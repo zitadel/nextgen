@@ -4370,6 +4370,22 @@ func (s *BrandingTypography) Validate() error {
 	return nil
 }
 
+func (s *BuildPlatformReleaseCreated) Validate() error {
+	alias := (*Release)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *BuildPlatformReleaseOK) Validate() error {
+	alias := (*Release)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (s *BuildReleaseBadRequest) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -5512,17 +5528,6 @@ func (s *CreateAuthAttemptRequest) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if err := s.ProjectID.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "project_id",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if value, ok := s.SessionID.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -5715,17 +5720,6 @@ func (s *CreateFlowDefinitionRequest) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if err := s.ProjectID.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "project_id",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if err := s.FlowDefinition.Validate(); err != nil {
 			return err
 		}
@@ -5748,17 +5742,6 @@ func (s *CreateFlowRequest) Validate() error {
 	}
 
 	var failures []validate.FieldError
-	if err := func() error {
-		if err := s.ProjectID.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "project_id",
-			Error: err,
-		})
-	}
 	if err := func() error {
 		if err := s.Purpose.Validate(); err != nil {
 			return err
@@ -6669,6 +6652,38 @@ func (s *CreatePersonalAccessTokenResponseHeaders) Validate() error {
 	return nil
 }
 
+func (s *CreatePlatformDeploymentCreated) Validate() error {
+	alias := (*Deployment)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *CreatePlatformDeploymentOK) Validate() error {
+	alias := (*Deployment)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *CreatePlatformReleaseCreated) Validate() error {
+	alias := (*Release)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *CreatePlatformReleaseOK) Validate() error {
+	alias := (*Release)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (s *CreateProjectRequest) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -6697,6 +6712,24 @@ func (s *CreateProjectRequest) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "origins",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Residency.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "residency",
 			Error: err,
 		})
 	}
@@ -6755,6 +6788,24 @@ func (s *CreateProjectResponse) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "team_id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Residency.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "residency",
 			Error: err,
 		})
 	}
@@ -6925,29 +6976,6 @@ func (s *CreateReleaseRequest) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "git_sha",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
-func (s *CreateSessionRequest) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if err := s.ProjectID.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "project_id",
 			Error: err,
 		})
 	}
@@ -13862,6 +13890,129 @@ func (s *ListPersonalAccessTokensResponseHeaders) Validate() error {
 	return nil
 }
 
+func (s ListPlatformEventsCategoryItem) Validate() error {
+	switch s {
+	case "request":
+		return nil
+	case "auth":
+		return nil
+	case "session":
+		return nil
+	case "admin":
+		return nil
+	case "entity":
+		return nil
+	case "signal":
+		return nil
+	case "policy":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ListPlatformEventsOrder) Validate() error {
+	switch s {
+	case "asc":
+		return nil
+	case "desc":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ListPlatformEventsStatusClassItem) Validate() error {
+	switch s {
+	case "1xx":
+		return nil
+	case "2xx":
+		return nil
+	case "3xx":
+		return nil
+	case "4xx":
+		return nil
+	case "5xx":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ListPlatformFlowDefinitionsPurpose) Validate() error {
+	switch s {
+	case "login":
+		return nil
+	case "register":
+		return nil
+	case "recovery":
+		return nil
+	case "profiling":
+		return nil
+	case "reauth":
+		return nil
+	case "link_account":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ListPlatformFlowDefinitionsRevisions) Validate() error {
+	switch s {
+	case "all":
+		return nil
+	case "latest":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ListPlatformInvitationsType) Validate() error {
+	switch s {
+	case "project_member":
+		return nil
+	case "team_member":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ListPlatformMembersRelation) Validate() error {
+	switch s {
+	case "viewer":
+		return nil
+	case "editor":
+		return nil
+	case "admin":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ListPlatformSchemasKind) Validate() error {
+	switch s {
+	case "user-schema":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s ListPlatformSchemasRevisions) Validate() error {
+	switch s {
+	case "all":
+		return nil
+	case "latest":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *ListPoliciesResponse) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -16817,6 +16968,24 @@ func (s *ProjectDetailResponse) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Residency.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "residency",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.PasswordHash.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -17148,6 +17317,24 @@ func (s *ProjectResponse) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Residency.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "residency",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.PasswordHash.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -17351,6 +17538,52 @@ func (s *PublishIdpOK) Validate() error {
 		return err
 	}
 	return nil
+}
+
+func (s *PublishPlatformApplicationCreated) Validate() error {
+	alias := (*CreateApplicationResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *PublishPlatformApplicationOK) Validate() error {
+	alias := (*CreateApplicationResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *PublishPlatformIdpCreated) Validate() error {
+	alias := (*IdpResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *PublishPlatformIdpOK) Validate() error {
+	alias := (*IdpResponse)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s PublishPlatformSchemaReq) Validate() error {
+	switch s.Type {
+	case UserSchemaPublishPlatformSchemaReq:
+		if err := s.UserSchema.Validate(); err != nil {
+			return err
+		}
+		return nil
+	case SchemaURLPublishPlatformSchemaReq:
+		return nil // no validation needed
+	default:
+		return errors.Errorf("invalid type %q", s.Type)
+	}
 }
 
 func (s PublishPolicyRequest) Validate() error {
@@ -19837,6 +20070,89 @@ func (s RequestAPIPayloadMethod) Validate() error {
 	}
 }
 
+func (s *ResidenciesResponse) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Residencies == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Residencies {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "residencies",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *Residency) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.ID.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "id",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s ResidencyID) Validate() error {
+	alias := (string)(s)
+	if err := (validate.String{
+		MinLength:     0,
+		MinLengthSet:  false,
+		MaxLength:     0,
+		MaxLengthSet:  false,
+		Email:         false,
+		Hostname:      false,
+		Regex:         regexMap["^[a-z]{2,8}$"],
+		MinNumeric:    0,
+		MinNumericSet: false,
+		MaxNumeric:    0,
+		MaxNumericSet: false,
+	}).Validate(string(alias)); err != nil {
+		return errors.Wrap(err, "string")
+	}
+	return nil
+}
+
 func (s *RevokeReleaseConflict) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -20025,6 +20341,22 @@ func (s *RollbackDeploymentRequest) Validate() error {
 	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *RollbackPlatformDeploymentCreated) Validate() error {
+	alias := (*Deployment)(s)
+	if err := alias.Validate(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *RollbackPlatformDeploymentOK) Validate() error {
+	alias := (*Deployment)(s)
+	if err := alias.Validate(); err != nil {
+		return err
 	}
 	return nil
 }
@@ -21428,6 +21760,43 @@ func (s SubmitFlowStepBadRequest) Validate() error {
 }
 
 func (s *SubmitFlowStepBadRequestHeaders) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Response.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "Response",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s SubmitPlatformFlowStepBadRequest) Validate() error {
+	switch s.Type {
+	case FlowResponseSubmitPlatformFlowStepBadRequest:
+		if err := s.FlowResponse.Validate(); err != nil {
+			return err
+		}
+		return nil
+	case ErrorDetailsSubmitPlatformFlowStepBadRequest:
+		return nil // no validation needed
+	default:
+		return errors.Errorf("invalid type %q", s.Type)
+	}
+}
+
+func (s *SubmitPlatformFlowStepBadRequestHeaders) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
 	}

@@ -331,6 +331,7 @@ func TestProjectSessionCaller(t *testing.T) {
 	grantee, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	grantee.SetSessionToken(platformSessionCookie(t, granteeID).Value)
+	grantee.SetProject(harness.EnsurePlatformProject(t).ID)
 
 	params := api.GetProjectParams{ProjectID: api.ProjectID(project.ID)}
 
@@ -356,6 +357,7 @@ func TestProjectSessionCaller(t *testing.T) {
 		viewer, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		viewer.SetSessionToken(platformSessionCookie(t, viewerID).Value)
+		viewer.SetProject(harness.EnsurePlatformProject(t).ID)
 
 		resp, err := viewer.GetProject(t.Context(), params)
 		require.NoError(t, err)
@@ -374,6 +376,7 @@ func TestProjectSessionCaller(t *testing.T) {
 		stranger, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		stranger.SetSessionToken(platformSessionCookie(t, strangerID).Value)
+		stranger.SetProject(harness.EnsurePlatformProject(t).ID)
 
 		notFound := domain.ErrProjectNotFound()
 		resp, err := stranger.GetProject(t.Context(), params)

@@ -18,7 +18,7 @@ import { stripAnsi } from "@tests/helpers/run-cli";
 // not an HTTP status — so the user-presence probe reads as "unknown" and
 // status keeps its lifecycle-only output.
 it.beforeEach(({ server }) => {
-  server.use(http.post("*/users/query", () => HttpResponse.error()));
+  server.use(http.post("*/projects/:project_id/users/query", () => HttpResponse.error()));
   server.use(
     http.get("*/projects/:project_id", () => {
       return HttpResponse.json({ owning_team_id: null });
@@ -479,7 +479,9 @@ describe("status command", () => {
     dir: cwd,
   }) => {
     await configuredProject(cwd);
-    server.use(http.post("*/users/query", () => HttpResponse.json({ users: [] })));
+    server.use(
+      http.post("*/projects/:project_id/users/query", () => HttpResponse.json({ users: [] })),
+    );
 
     const res = await status(cwd);
 
@@ -507,7 +509,11 @@ describe("status command", () => {
 
   it("switches to customize/publish guidance once users exist", async ({ server, dir: cwd }) => {
     await configuredProject(cwd);
-    server.use(http.post("*/users/query", () => HttpResponse.json({ users: [{ id: "usr_1" }] })));
+    server.use(
+      http.post("*/projects/:project_id/users/query", () =>
+        HttpResponse.json({ users: [{ id: "usr_1" }] }),
+      ),
+    );
 
     const res = await status(cwd);
 
@@ -547,7 +553,7 @@ describe("status command", () => {
     /** Answers the user-presence probe with `count` users. */
     function withUsers(server: SetupServer, count: number): void {
       server.use(
-        http.post("*/users/query", () => {
+        http.post("*/projects/:project_id/users/query", () => {
           return HttpResponse.json({
             users: Array.from({ length: count }, (_, at) => {
               return { id: `usr_${at}` };

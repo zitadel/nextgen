@@ -6,7 +6,13 @@ import { rejectionOf } from "@tests/helpers/thrown-value";
 import { createZitadelClient } from "@/lib/backend";
 import { ZitadelError } from "@/lib/errors";
 import { IdpService } from "@/lib/backend/services/idp";
-import { answering, answeringPages, refusal, TEST_SERVER } from "@tests/helpers/api-answers";
+import {
+  answering,
+  answeringPages,
+  refusal,
+  TEST_SERVER,
+  projectOf,
+} from "@tests/helpers/api-answers";
 
 describe("IdpService.list", () => {
   it("lists every connection of the project it is bound to", async ({ server, client }) => {
@@ -14,7 +20,7 @@ describe("IdpService.list", () => {
 
     await new IdpService(client, "proj_1").list();
 
-    expect(queried.map(({ url }) => url.searchParams.get("project_id"))).toEqual(["proj_1"]);
+    expect(queried.map(({ url }) => projectOf(url))).toEqual(["proj_1"]);
   });
 
   it("answers every connection the listing drained", async ({ server, client }) => {

@@ -154,6 +154,12 @@ FROM `)
 	writeTable(w, env, "resource_scope_index")
 	w.WriteString(` r
 WHERE `)
+	if params.Scopes != nil {
+		writeListAuthzRSIBase(w, env, params, "", func() { writeGrantScopeArms(w, *params.Scopes) })
+		w.WriteString(`
+ORDER BY r.resource_id`)
+		return
+	}
 	writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 	writeListAuthzRSIBase(w, env, params, "", func() {
 		writeConstantVisibilityArms(w, env, params.AuthzCheckParams)
@@ -180,6 +186,12 @@ ORDER BY r.resource_id`)
 // The principal's status test (writePrincipalActiveAnd) is constant too, so it
 // leads the whole predicate rather than repeating inside either half.
 func WriteListAuthzExistsPredicate(w ArgWriter, env Env, outerResourceIDExpr string, params domain.AuthzListObjectsParams) {
+	if params.Scopes != nil {
+		// The grants were read elsewhere, with the principal's status: only
+		// the local resource index is asked, one row at a time.
+		writeListAuthzRSIExists(w, env, params, outerResourceIDExpr, func() { writeGrantScopeArms(w, *params.Scopes) })
+		return
+	}
 	w.WriteString(`(`)
 	writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 	w.WriteString(`((`)
@@ -526,11 +538,23 @@ func writeProjectScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCh
 }
 
 func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckParams, scopeKind, scopeIDExpr string) {
+	w.WriteString(`EXISTS (
+        SELECT 1`)
+	writeScopedClosureFrom(w, env, params, scopeKind, scopeIDExpr, true)
+	w.WriteString(`
+    )`)
+}
+
+// writeScopedClosureFrom is the FROM and WHERE of a scoped closure: the
+// principal's live assignments of scopeKind that close to the checked
+// relation. With byID, a team or resource scope must be the one scopeIDExpr
+// (or the params) names; without, every such scope matches, for a list of
+// them (WriteListAuthzGrantScopes).
+func writeScopedClosureFrom(w ArgWriter, env Env, params domain.AuthzCheckParams, scopeKind, scopeIDExpr string, byID bool) {
 	home := params.HomeProjectID()
 	ptype := params.PrincipalType.String()
 
-	w.WriteString(`EXISTS (
-        SELECT 1
+	w.WriteString(`
         FROM `)
 	writeTable(w, env, "authz_assignments")
 	w.WriteString(` a
@@ -561,14 +585,22 @@ func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckPara
 	case "project":
 		w.WriteString("a.scope_kind = 'project'")
 	case "team":
-		w.WriteString("a.scope_kind = 'team' AND a.scope_team_id = ")
+		w.WriteString("a.scope_kind = 'team'")
+		if !byID {
+			break
+		}
+		w.WriteString(" AND a.scope_team_id = ")
 		if scopeIDExpr != "" {
 			w.WriteString(scopeIDExpr)
 		} else {
 			w.WriteArg(params.ResourceTeamID)
 		}
 	case "resource":
-		w.WriteString("a.scope_kind = 'resource' AND a.scope_resource_id = ")
+		w.WriteString("a.scope_kind = 'resource'")
+		if !byID {
+			break
+		}
+		w.WriteString(" AND a.scope_resource_id = ")
 		if scopeIDExpr != "" {
 			w.WriteString(scopeIDExpr)
 		} else {
@@ -580,8 +612,64 @@ func writeScopedClosureExists(w ArgWriter, env Env, params domain.AuthzCheckPara
 	w.WriteString(`
           AND `)
 	writePrincipalMatch(w, env, "a", ptype, params.PrincipalID, home)
+}
+
+// WriteListAuthzGrantScopes emits SELECT scope_kind, scope_id rows: where the
+// principal holds params' relation in params.ProjectID (domain.AuthzGrantScopes).
+// One ('project', ”) row when a project-wide arm holds (the constant arms of
+// a list), one ('team', id) or ('resource', id) row per scoped grant. Nothing
+// for a principal that is not active, as a list on the local tables would.
+func WriteListAuthzGrantScopes(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 	w.WriteString(`
-    )`)
+SELECT g.scope_kind, g.scope_id FROM (
+SELECT 'project' AS scope_kind, '' AS scope_id
+WHERE `)
+	writeConstantVisibilityArms(w, env, params)
+	w.WriteString(`
+UNION ALL
+SELECT DISTINCT 'team', a.scope_team_id`)
+	writeScopedClosureFrom(w, env, params, "team", "", false)
+	w.WriteString(`
+UNION ALL
+SELECT DISTINCT 'resource', a.scope_resource_id`)
+	writeScopedClosureFrom(w, env, params, "resource", "", false)
+	w.WriteString(`
+) g
+WHERE `)
+	writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
+	w.WriteString(`1 = 1`)
+}
+
+// writeGrantScopeArms is the visibility of a resource index row r under
+// grants read elsewhere: the project-wide grant, the row's team, or the row
+// itself.
+func writeGrantScopeArms(w ArgWriter, scopes domain.AuthzGrantScopes) {
+	if scopes.Project {
+		w.WriteString(`1 = 1`)
+		return
+	}
+	w.WriteString(`(r.team_id IS NOT NULL AND `)
+	writeIn(w, "r.team_id", scopes.TeamIDs)
+	w.WriteString(`)
+    OR `)
+	writeIn(w, "r.resource_id", scopes.ResourceIDs)
+}
+
+// writeIn writes expr IN (ids...), or a false condition for no ids.
+func writeIn(w ArgWriter, expr string, ids []string) {
+	if len(ids) == 0 {
+		w.WriteString(`1 = 0`)
+		return
+	}
+	w.WriteString(expr)
+	w.WriteString(` IN (`)
+	for i, id := range ids {
+		if i > 0 {
+			w.WriteString(`, `)
+		}
+		w.WriteArg(id)
+	}
+	w.WriteString(`)`)
 }
 
 // writeFullTTUExists is the tuple-to-userset arm of a Check. The edge is

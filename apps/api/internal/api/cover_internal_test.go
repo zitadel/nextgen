@@ -66,9 +66,11 @@ func TestCredentialTierOperationsRunTheCoverCheck(t *testing.T) {
 			t.Run(op+"/"+p.name+"/the target holds more", func(t *testing.T) {
 				t.Parallel()
 				f := coverFixture(t, admin, editor)
-				call := gateCall{project: p.scope.ProjectID, id: "user_target"}
+				// A session addresses the target in its project's path.
+				call := gateCall{project: contractTarget, id: "user_target"}
 				f.stmts.rsi["user_target"] = domain.ResourceScope{ResourceID: "user_target", ResourceKind: domain.ResourceKindUser, ProjectID: contractTarget}
 				if p.scope.PrincipalType != domain.AuthzPrincipalTypeUser {
+					call.project = p.scope.ProjectID
 					// A project secret looks the user up in its own project,
 					// here a platform project that mints one.
 					f.handler.platformProjectID = p.scope.ProjectID
@@ -234,10 +236,10 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 		change := map[bool]string{true: "adding", false: "removing"}[adding]
 		t.Run(change+" a member through the gate holds the team's grants", func(t *testing.T) {
 			t.Parallel()
-			_, err := fixture(t, viewer, false, editorGrant).handler.requireTeamMembershipChange(ctx(t), teamID, adding)
+			_, err := fixture(t, viewer, false, editorGrant).handler.requireTeamMembershipChange(ctx(t), "", teamID, adding)
 			assertCoverRefused(t, err, teamCodes.denied, domain.AuthzRefusalTargetHoldsMore)
 
-			projectID, err := fixture(t, editor, false, editorGrant).handler.requireTeamMembershipChange(ctx(t), teamID, adding)
+			projectID, err := fixture(t, editor, false, editorGrant).handler.requireTeamMembershipChange(ctx(t), "", teamID, adding)
 			require.NoError(t, err)
 			assert.Equal(t, contractTarget, projectID)
 		})

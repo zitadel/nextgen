@@ -4,9 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { consoleSessionProject } from "@/auth/session";
 import { avatarVars } from "@/components/user-avatar";
 import { scopedPath } from "@/test/project-scope.fixture";
+import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
 
@@ -15,20 +15,25 @@ import { createAppRouter } from "../../../router";
 vi.mock("@/auth/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/auth/session")>();
   const { makeTestSession } = await import("@/test/session.fixture");
-  return {
-    ...actual,
-    fetchSession: vi.fn(async () => makeTestSession()),
-    consoleSessionProject: vi.fn(actual.consoleSessionProject),
-  };
+  return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const ME_URL = "http://localhost/api/v1/users/me";
-const SCHEMA_URL = "*/api/v1/users/me/schema";
-const PASSKEYS_URL = "*/api/v1/users/me/passkeys";
-const PASSWORD_URL = "*/api/v1/users/me/password";
-const LINKS_URL = "*/api/v1/users/me/identity_links";
-const CONSENTS_URL = "*/api/v1/users/me/consents";
-const TOKENS_URL = "*/api/v1/users/me/personal_access_tokens";
+// A person's own reads name the console's project in their path.
+beforeEach(() => {
+  _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_test" });
+  // A linked account names its connection by id; the connections name it.
+  server.use(
+    http.post("*/api/v1/projects/:projectId/idps/query", () => HttpResponse.json({ idps: [] })),
+  );
+});
+
+const ME_URL = `http://localhost/api/v1/projects/:projectId/users/me`;
+const SCHEMA_URL = `*/api/v1/projects/:projectId/users/me/schema`;
+const PASSKEYS_URL = `*/api/v1/projects/:projectId/users/me/passkeys`;
+const PASSWORD_URL = `*/api/v1/projects/:projectId/users/me/password`;
+const LINKS_URL = `*/api/v1/projects/:projectId/users/me/identity_links`;
+const CONSENTS_URL = `*/api/v1/projects/:projectId/users/me/consents`;
+const TOKENS_URL = "*/api/v1/platform/me/personal_access_tokens";
 
 /** The shipped default: email only, nothing designated for display. */
 const DEFAULT_SCHEMA = {
@@ -68,7 +73,6 @@ async function renderAt(path: string) {
 describe("profile", () => {
   beforeEach(() => {
     server.use(schema(DEFAULT_SCHEMA));
-    vi.mocked(consoleSessionProject).mockReturnValue(undefined);
   });
 
   it("shows the signed-in person's email, disabled", async () => {
@@ -366,7 +370,6 @@ describe("settings profile, generated from the schema", () => {
 
   it("names a linked account by its provider when the connections can be read", async () => {
     // The connections are read from the console's own project.
-    vi.mocked(consoleSessionProject).mockReturnValue({ project_id: "proj_test" });
     server.use(
       http.get(ME_URL, () => HttpResponse.json(me())),
       http.get(LINKS_URL, () =>
@@ -376,7 +379,7 @@ describe("settings profile, generated from the schema", () => {
           ],
         }),
       ),
-      http.post("*/api/v1/idps/query", () =>
+      http.post("*/api/v1/projects/:projectId/idps/query", () =>
         HttpResponse.json({
           idps: [{ id: "idp_google", definition: { display_name: "Google" } }],
         }),

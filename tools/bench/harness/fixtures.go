@@ -177,7 +177,7 @@ func Bootstrap(ctx context.Context, base, lane string, fx Fixture) (Target, erro
 		return Target{}, fmt.Errorf("create user: unexpected response %T", userRes)
 	}
 
-	pwRes, err := c.SetUserPassword(ctx, &api.SetUserPasswordRequest{Password: fx.User.Password}, api.SetUserPasswordParams{UserID: user.ID})
+	pwRes, err := c.SetUserPassword(ctx, &api.SetUserPasswordRequest{Password: fx.User.Password}, api.SetUserPasswordParams{ProjectID: api.ProjectID(project.ID), UserID: user.ID})
 	if err != nil {
 		return Target{}, fmt.Errorf("set password: %w", err)
 	}

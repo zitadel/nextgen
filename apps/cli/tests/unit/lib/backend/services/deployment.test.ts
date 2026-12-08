@@ -244,7 +244,7 @@ describe("DeploymentService.servingLivePreviews", () => {
 
     await new DeploymentService(client, "proj_1").servingLivePreviews(page, false);
 
-    expect(reads.map(queryOf)).toEqual([{ project_id: "proj_1", live: "true", limit: "100" }]);
+    expect(reads.map(queryOf)).toEqual([{ live: "true", limit: "100" }]);
   });
 
   it("reads nothing for a page with no live preview deployment", async ({ client }) => {
@@ -288,7 +288,7 @@ describe("DeploymentService.list", () => {
 
     await new DeploymentService(client, "proj_1").list({ live: true });
 
-    expect(reads.map(queryOf)).toEqual([{ project_id: "proj_1", live: "true" }]);
+    expect(reads.map(queryOf)).toEqual([{ live: "true" }]);
   });
 });
 
@@ -329,7 +329,7 @@ describe("DeploymentService.page", () => {
 
     await new DeploymentService(client, "proj_1").page({ limit: 5 }, { all: true });
 
-    expect(reads.map(queryOf)).toEqual([{ project_id: "proj_1", limit: "5" }]);
+    expect(reads.map(queryOf)).toEqual([{ limit: "5" }]);
   });
 });
 
@@ -347,8 +347,8 @@ describe("DeploymentService.get", () => {
 
     await new DeploymentService(client, "proj_1").get("dep_1");
 
-    expect(reads.map((sent) => [sent.params.deployment_id, queryOf(sent)])).toEqual([
-      ["dep_1", { project_id: "proj_1" }],
+    expect(reads.map((sent) => [sent.params.deployment_id, sent.params.project_id])).toEqual([
+      ["dep_1", "proj_1"],
     ]);
   });
 
@@ -395,7 +395,6 @@ describe("DeploymentService.primary", () => {
 
     expect(reads.map(queryOf)).toEqual([
       {
-        project_id: "proj_1",
         origin: "https://app.test",
         live: "true",
       },
@@ -522,9 +521,7 @@ describe("DeploymentService.create", () => {
 
     await new DeploymentService(client, "proj_1").create(input);
 
-    expect(writes.map((sent) => [sent.body, queryOf(sent)])).toEqual([
-      [input, { project_id: "proj_1" }],
-    ]);
+    expect(writes.map((sent) => [sent.body, sent.params.project_id])).toEqual([[input, "proj_1"]]);
   });
 });
 
@@ -534,9 +531,9 @@ describe("DeploymentService.rollback", () => {
 
     await new DeploymentService(client, "proj_1").rollback("dep_1", { message: "undo" });
 
-    expect(writes.map((sent) => [sent.params.deployment_id, queryOf(sent), sent.body])).toEqual([
-      ["dep_1", { project_id: "proj_1" }, { message: "undo" }],
-    ]);
+    expect(
+      writes.map((sent) => [sent.params.deployment_id, sent.params.project_id, sent.body]),
+    ).toEqual([["dep_1", "proj_1", { message: "undo" }]]);
   });
 
   it("sends an empty body when it carries nothing", async ({ server, client }) => {
@@ -544,9 +541,9 @@ describe("DeploymentService.rollback", () => {
 
     await new DeploymentService(client, "proj_1").rollback("dep_1");
 
-    expect(writes.map((sent) => [sent.params.deployment_id, queryOf(sent), sent.body])).toEqual([
-      ["dep_1", { project_id: "proj_1" }, {}],
-    ]);
+    expect(
+      writes.map((sent) => [sent.params.deployment_id, sent.params.project_id, sent.body]),
+    ).toEqual([["dep_1", "proj_1", {}]]);
   });
 });
 
@@ -563,7 +560,7 @@ describe("DeploymentService.deployToPrimary", () => {
       message: "ship",
     });
 
-    expect(writes.map((sent) => [sent.body, queryOf(sent)])).toEqual([
+    expect(writes.map((sent) => [sent.body, sent.params.project_id])).toEqual([
       [
         {
           release_id: "rel_2",
@@ -571,7 +568,7 @@ describe("DeploymentService.deployToPrimary", () => {
           message: "ship",
           expected_deployment_id: "dep_1",
         },
-        { project_id: "proj_1" },
+        "proj_1",
       ],
     ]);
   });
@@ -587,8 +584,8 @@ describe("DeploymentService.deployToPrimary", () => {
       releaseId: "rel_1",
     });
 
-    expect(writes.map((sent) => [sent.body, queryOf(sent)])).toEqual([
-      [{ release_id: "rel_1", targets: "primary" }, { project_id: "proj_1" }],
+    expect(writes.map((sent) => [sent.body, sent.params.project_id])).toEqual([
+      [{ release_id: "rel_1", targets: "primary" }, "proj_1"],
     ]);
   });
 
@@ -603,8 +600,8 @@ describe("DeploymentService.deployToPrimary", () => {
       releaseId: "rel_2",
     });
 
-    expect(writes.map((sent) => [sent.body, queryOf(sent)])).toEqual([
-      [{ release_id: "rel_2", targets: "primary" }, { project_id: "proj_1" }],
+    expect(writes.map((sent) => [sent.body, sent.params.project_id])).toEqual([
+      [{ release_id: "rel_2", targets: "primary" }, "proj_1"],
     ]);
   });
 
@@ -706,7 +703,7 @@ describe("DeploymentService.extendPrimary", () => {
 
     await new DeploymentService(client, "proj_1").extendPrimary("http://localhost:3101", "moved");
 
-    expect(writes.map((sent) => [sent.body, queryOf(sent)])).toEqual([
+    expect(writes.map((sent) => [sent.body, sent.params.project_id])).toEqual([
       [
         {
           release_id: "rel_1",
@@ -714,7 +711,7 @@ describe("DeploymentService.extendPrimary", () => {
           message: "moved",
           expected_deployment_id: "dep_1",
         },
-        { project_id: "proj_1" },
+        "proj_1",
       ],
     ]);
   });
@@ -817,7 +814,7 @@ describe("DeploymentService.deployToPrimary when the run is cancelled", () => {
     server.use(
       // The first read is the guard this deploy sends; the second names the
       // deployment that won the race, and is the one Ctrl-C cuts off.
-      http.get(`${CANCEL_SERVER}/api/v1/deployments`, () => {
+      http.get(`${CANCEL_SERVER}/api/v1/projects/:projectId/deployments`, () => {
         reads.count += 1;
         if (reads.count === 1) {
           return HttpResponse.json({ deployments: [] });
@@ -825,7 +822,7 @@ describe("DeploymentService.deployToPrimary when the run is cancelled", () => {
         controller.abort(cancelled);
         return HttpResponse.error();
       }),
-      http.post(`${CANCEL_SERVER}/api/v1/deployments`, () => {
+      http.post(`${CANCEL_SERVER}/api/v1/projects/:projectId/deployments`, () => {
         return HttpResponse.json({ code: "dep.conflict", message: "raced" }, { status: 409 });
       }),
     );

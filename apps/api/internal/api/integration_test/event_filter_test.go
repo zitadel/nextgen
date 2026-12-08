@@ -149,7 +149,7 @@ func TestListEventsByRequestAndResourceType(t *testing.T) {
 	}
 
 	t.Run("an unknown status class is refused", func(t *testing.T) {
-		status, body := cookieRequest(t, nil, "GET", "/events?project_id="+project.ID+"&status_class=6xx", "",
+		status, body := cookieRequest(t, nil, "GET", "/projects/"+project.ID+"/events?status_class=6xx", "",
 			map[string]string{"Authorization": "Bearer " + harness.ProjectSecret(t, project)})
 		assert.Equal(t, 400, status, body)
 	})

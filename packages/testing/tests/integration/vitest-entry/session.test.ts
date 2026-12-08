@@ -27,11 +27,11 @@ describe.skipIf(!process.env.ZITADEL_SERVER_BINARY)(
 );
 
 /**
- * `GET /sessions/me` on the instance, authenticated by cookie under the
+ * `GET /projects/{project_id}/sessions/me` on the instance, authenticated by cookie under the
  * server's canonical name, as a direct call to the server sends it.
  */
 function getMySession(baseUrl: string, projectId: string, sessionToken: string): Promise<Response> {
-  return fetch(`${apiBaseUrl(baseUrl)}/sessions/me?project_id=${encodeURIComponent(projectId)}`, {
+  return fetch(`${apiBaseUrl(baseUrl)}/projects/${encodeURIComponent(projectId)}/sessions/me`, {
     headers: { cookie: `${SESSION_COOKIE_NAME}=${sessionToken}` },
   });
 }

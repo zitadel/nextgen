@@ -34,12 +34,13 @@ import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table"
 import { useLoadMore } from "@/hooks/use-load-more";
 import { formatDate } from "@/lib/date";
 import { primaryHost } from "@/features/projects/model";
+import { useResidencyName } from "@/features/projects/residencies";
 import { useSelectProjectTarget } from "@/features/projects/project-scope";
 import { Page } from "@/components/layout";
 import { SearchField } from "@/components/search-field";
 import { searchTerm } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
-import { listProjectsPage } from "@/features/projects/my-projects";
+import { listProjectsPage, loadProjectsPage } from "@/features/projects/my-projects";
 import { FormError } from "@/components/form-error";
 import { useSearchedLoad } from "@/hooks/use-searched-load";
 
@@ -93,7 +94,7 @@ export const Route = createFileRoute("/_authed/projects/")({
   // the field being typed in stays mounted, and the screen reads a term that
   // comes after the load itself (`useSearchedLoad`).
   // `location.search` is the URL's, which `validateSearch` has not been over.
-  loader: ({ location }) => listProjectsPage(searchTerm((location.search as { q?: unknown }).q)),
+  loader: ({ location }) => loadProjectsPage(searchTerm((location.search as { q?: unknown }).q)),
   component: ProjectsScreen,
 });
 
@@ -130,6 +131,8 @@ function ProjectsScreen() {
     "Could not load more projects.",
   );
   const projects = [...loaded.projects, ...paging.extra];
+  const showResidency = projects.some((project) => Boolean(project.residency));
+  const residencyName = useResidencyName();
 
   // Latched for the screen's lifetime: a cleared search drops `?q=` before the
   // full list is back, and the field must not unmount in between. A person
@@ -213,13 +216,19 @@ function ProjectsScreen() {
                 <ResourceHeaderRow>
                   <ResourceHeadCell>Name</ResourceHeadCell>
                   <ResourceHeadCell>ID</ResourceHeadCell>
+                  {/* Where each project's data is kept, on a server that
+                      offers a choice (Zitadel Cloud); a self-hosted list has
+                      no such column. */}
+                  {showResidency && <ResourceHeadCell>Residency</ResourceHeadCell>}
                   <ResourceHeadCell>Created</ResourceHeadCell>
                   <ResourceMenuHead narrow="phone" className="w-15" />
                 </ResourceHeaderRow>
               </TableHeader>
               <TableBody>
                 {projects.length === 0 ? (
-                  <ResourceEmptyRow colSpan={4}>No projects match “{loaded.q}”.</ResourceEmptyRow>
+                  <ResourceEmptyRow colSpan={showResidency ? 5 : 4}>
+                    No projects match “{loaded.q}”.
+                  </ResourceEmptyRow>
                 ) : (
                   projects.map((project) => {
                     const host = primaryHost(project.origins);
@@ -256,6 +265,11 @@ function ProjectsScreen() {
                           </span>
                         </TableCell>
                         <ResourceIdCell id={project.id} name={project.name} />
+                        {showResidency && (
+                          <TableCell className={RESOURCE_CELL_MUTED}>
+                            {residencyName(project.residency) ?? "—"}
+                          </TableCell>
+                        )}
                         <TableCell className={RESOURCE_CELL_MUTED}>
                           {formatDate(project.created_at)}
                         </TableCell>

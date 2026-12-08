@@ -74,7 +74,7 @@ const BOB = {
  * @returns The 401 handler of the teams read.
  */
 function teamsSignedOut(): ReturnType<typeof http.get> {
-  return http.get(`${API_ORIGIN}/api/v1/users/me/teams`, () => {
+  return http.get(`${API_ORIGIN}/api/v1/projects/proj-self/users/me/teams`, () => {
     return HttpResponse.json({ error: "unauthenticated" }, { status: 401 });
   });
 }
@@ -85,7 +85,7 @@ function teamsSignedOut(): ReturnType<typeof http.get> {
  * @returns The handler of the teams read.
  */
 function teamsSignedIn(): ReturnType<typeof http.get> {
-  return http.get(`${API_ORIGIN}/api/v1/users/me/teams`, () => {
+  return http.get(`${API_ORIGIN}/api/v1/projects/proj-self/users/me/teams`, () => {
     return HttpResponse.json({ teams: [] });
   });
 }
@@ -101,7 +101,8 @@ function teamReads(requests: readonly Request[], limit: number): Request[] {
   return requests.filter((request) => {
     const url = new URL(request.url);
     return (
-      url.pathname === "/api/v1/users/me/teams" && url.searchParams.get("limit") === String(limit)
+      url.pathname === "/api/v1/projects/proj-self/users/me/teams" &&
+      url.searchParams.get("limit") === String(limit)
     );
   });
 }
@@ -180,7 +181,7 @@ describe("self-scoped stores on a page", () => {
     unsubscribe();
 
     const reads = requests.filter(
-      (request) => new URL(request.url).pathname === "/api/v1/users/me/password",
+      (request) => new URL(request.url).pathname === "/api/v1/projects/proj-self/users/me/password",
     );
     expect(reads.map((request) => request.credentials)).toEqual(["include"]);
   });
@@ -195,7 +196,7 @@ describe("self-scoped stores on a page", () => {
     unsubscribe();
 
     const reads = requests.filter(
-      (request) => new URL(request.url).pathname === "/api/v1/users/me/teams",
+      (request) => new URL(request.url).pathname === "/api/v1/projects/proj-self/users/me/teams",
     );
     expect(reads).toHaveLength(1);
   });
@@ -253,7 +254,8 @@ describe("self-scoped stores on a page, by options", () => {
     await store.refresh();
 
     const reads = requests.filter(
-      (request) => new URL(request.url).pathname === "/api/v1/users/me/identity_links",
+      (request) =>
+        new URL(request.url).pathname === "/api/v1/projects/proj-self/users/me/identity_links",
     );
     expect(reads.map((request) => new URL(request.url).searchParams.get("page_token"))).toEqual([
       "first",
@@ -267,11 +269,10 @@ describe("self-scoped stores on a page, by options", () => {
     await store.refresh();
 
     const reads = requests.filter(
-      (request) => new URL(request.url).pathname === "/api/v1/sessions/me",
+      (request) =>
+        new URL(request.url).pathname === `/api/v1/projects/${PROJECT.projectId}/sessions/me`,
     );
-    expect(reads.map((request) => new URL(request.url).searchParams.get("project_id"))).toEqual([
-      PROJECT.projectId,
-    ]);
+    expect(reads).toHaveLength(1);
   });
 });
 
@@ -281,7 +282,7 @@ describe("self-scoped stores on a page, after an answer", () => {
     const store = selfStores.getMyUserSchema();
     await store.refresh();
     server.use(
-      http.get(`${API_ORIGIN}/api/v1/users/me/schema`, () => {
+      http.get(`${API_ORIGIN}/api/v1/projects/proj-self/users/me/schema`, () => {
         return HttpResponse.json({ error: "unauthenticated" }, { status: 401 });
       }),
     );
@@ -296,7 +297,7 @@ describe("self-scoped stores on a page, after an answer", () => {
     const store = selfStores.listMyConsents();
     await store.refresh();
     server.use(
-      http.get(`${API_ORIGIN}/api/v1/users/me/consents`, () => {
+      http.get(`${API_ORIGIN}/api/v1/projects/proj-self/users/me/consents`, () => {
         return HttpResponse.json({ error: "unavailable" }, { status: 503 });
       }),
     );
@@ -309,7 +310,7 @@ describe("self-scoped stores on a page, after an answer", () => {
   onPage("freeze the data so no caller can change what another reads", async ({ server }) => {
     configureZitadel(PROJECT);
     server.use(
-      http.get(`${API_ORIGIN}/api/v1/users/me/passkeys`, () => {
+      http.get(`${API_ORIGIN}/api/v1/projects/proj-self/users/me/passkeys`, () => {
         return HttpResponse.json({ passkeys: [] });
       }),
     );
@@ -328,7 +329,7 @@ describe("self-scoped stores on a page, after an answer", () => {
   onPage("keep the data unchanged when a caller tries to replace it", async ({ server }) => {
     configureZitadel(PROJECT);
     server.use(
-      http.get(`${API_ORIGIN}/api/v1/users/me/passkeys`, () => {
+      http.get(`${API_ORIGIN}/api/v1/projects/proj-self/users/me/passkeys`, () => {
         return HttpResponse.json({ passkeys: [], next_page_token: "next" });
       }),
     );

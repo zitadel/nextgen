@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -19,7 +20,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
  * the value each kind holds, read from one `GET /variables` without a kind.
  */
 const PROJECT_ID = "proj_1";
-const VARIABLES_URL = "http://localhost/api/v1/variables";
+const VARIABLES_URL = `http://localhost/api/v1/projects/:projectId/variables`;
 
 beforeEach(() =>
   server.use(
@@ -32,11 +33,13 @@ beforeEach(() =>
         updated_at: "2026-07-08T09:00:00Z",
       }),
     ),
-    http.post("http://localhost/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
-    http.get("http://localhost/api/v1/deployments", () =>
+    http.post(`http://localhost/api/v1/projects/:projectId/grants/query`, () =>
+      HttpResponse.json({ grants: [] }),
+    ),
+    http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
       HttpResponse.json({ deployments: [], next_page_token: null }),
     ),
-    http.get("http://localhost/api/v1/users/me/projects", () =>
+    http.get("http://localhost/api/v1/platform/me/projects", () =>
       HttpResponse.json({ projects: [{ id: PROJECT_ID, name: "River" }] }),
     ),
   ),
@@ -50,7 +53,7 @@ function stubVariables(body: Record<string, unknown>, status = 200) {
       HttpResponse.json({ members: [] }),
     ),
     http.get(VARIABLES_URL, ({ request }) => {
-      projects.push(new URL(request.url).searchParams.get("project_id"));
+      projects.push(projectOf(request.url));
       return HttpResponse.json(body, { status });
     }),
   );

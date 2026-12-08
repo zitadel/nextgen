@@ -94,19 +94,14 @@ export class InvitationService extends ApiService {
    * @returns The invitation and its link, which no later read returns.
    */
   async create(input: InvitationInput): Promise<CreatedInvitation> {
-    return this.client.createInvitation(
-      {
-        type: "project_member",
-        project_member: {
-          relation: input.relation,
-        },
-        ...(input.name === undefined ? {} : { metadata: { name: input.name } }),
-        ...(input.replaces === undefined ? {} : { replaces_invitation_id: input.replaces }),
+    return this.client.createInvitation(this.projectId, {
+      type: "project_member",
+      project_member: {
+        relation: input.relation,
       },
-      {
-        project_id: this.projectId,
-      },
-    );
+      ...(input.name === undefined ? {} : { metadata: { name: input.name } }),
+      ...(input.replaces === undefined ? {} : { replaces_invitation_id: input.replaces }),
+    });
   }
 
   /**
@@ -121,10 +116,7 @@ export class InvitationService extends ApiService {
     options: PageOptions = {},
   ): Promise<Page<Invitation>> {
     const paging = new Paging(pagedFunctions.listInvitations);
-    const pages = this.client.listInvitations.pages({
-      project_id: this.projectId,
-      ...query,
-    });
+    const pages = this.client.listInvitations.pages(this.projectId, { ...query });
     return paging.collect(pages, {
       all: options.all === true,
     });
@@ -137,8 +129,7 @@ export class InvitationService extends ApiService {
    * @returns The cancellable invitations, newest first.
    */
   async cancellable(): Promise<readonly Invitation[]> {
-    return this.client.listInvitations.all({
-      project_id: this.projectId,
+    return this.client.listInvitations.all(this.projectId, {
       status: [...UNACCEPTED_INVITATION_STATUSES],
     });
   }
@@ -150,9 +141,7 @@ export class InvitationService extends ApiService {
    * @returns The invitation, without its link.
    */
   async get(invitationId: string): Promise<Invitation> {
-    return this.client.getInvitation(invitationId, {
-      project_id: this.projectId,
-    });
+    return this.client.getInvitation(this.projectId, invitationId);
   }
 
   /**
@@ -161,8 +150,6 @@ export class InvitationService extends ApiService {
    * @param invitationId - The invitation to cancel.
    */
   async cancel(invitationId: string): Promise<void> {
-    await this.client.cancelInvitation(invitationId, {
-      project_id: this.projectId,
-    });
+    await this.client.cancelInvitation(this.projectId, invitationId);
   }
 }

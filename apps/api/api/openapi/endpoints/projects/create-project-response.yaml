@@ -40,3 +40,8 @@ properties:
       The team that owns the project: the personal team of the person whose
       token created it. Absent when the request carried no credential, since
       such a project has no owning team until it is claimed.
+  residency:
+    $ref: ../../components/schemas/residency-id.yaml
+    description: |
+      The data residency the project was created in. Absent on a server that
+      keeps every project where it runs.

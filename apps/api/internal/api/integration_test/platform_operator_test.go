@@ -57,7 +57,7 @@ func grantPlatformOperator(t *testing.T, userID string) {
 // first page.
 func listsProject(t *testing.T, cookie *http.Cookie, projectID string) bool {
 	t.Helper()
-	path := "/users/me/projects?limit=100"
+	path := "/platform/me/projects?limit=100"
 	for range 500 {
 		status, raw := consoleCall(t, cookie, http.MethodGet, path, "")
 		require.Equal(t, http.StatusOK, status, raw)
@@ -76,7 +76,7 @@ func listsProject(t *testing.T, cookie *http.Cookie, projectID string) bool {
 		if page.NextPageToken == "" {
 			return false
 		}
-		path = "/users/me/projects?limit=100&page_token=" + url.QueryEscape(page.NextPageToken)
+		path = "/platform/me/projects?limit=100&page_token=" + url.QueryEscape(page.NextPageToken)
 	}
 	t.Fatal("listMyProjects did not end")
 	return false
@@ -112,7 +112,7 @@ func TestPlatformOperatorConsoleSession(t *testing.T) {
 		status, body := consoleCall(t, operator, http.MethodGet, "/projects/"+customer.ID, "")
 		assert.Equal(t, http.StatusOK, status, body)
 
-		status, body = consoleCall(t, operator, http.MethodPost, "/users/query?project_id="+customer.ID, `{}`)
+		status, body = consoleCall(t, operator, http.MethodPost, "/projects/"+customer.ID+"/users/query", `{}`)
 		require.Equal(t, http.StatusOK, status, body)
 		assert.Contains(t, body, customerUserID)
 
@@ -176,8 +176,8 @@ func TestPlatformOperatorReadsUnclaimedEvents(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, stored.Items, "creating the project stores its first events")
 	eventID := stored.Items[0].ID
-	list := "/events?project_id=" + customer.ID
-	get := "/events/" + eventID + "?project_id=" + customer.ID
+	list := "/projects/" + customer.ID + "/events"
+	get := "/projects/" + customer.ID + "/events/" + eventID
 
 	listed := func(t *testing.T, status int, raw string) []string {
 		t.Helper()
@@ -232,8 +232,8 @@ func TestPlatformOperatorReadsUnclaimedEvents(t *testing.T) {
 }
 
 // TestPlatformProjectReadGatesTheRoot pins the read the console lists its root
-// pages on (D42, Console ADR 0004 §5): GET /projects/{platform project}
-// answers for someone who can act on that project and for nobody else. A
+// pages on (D42, Console ADR 0004 §5): GET /platform, the platform project's
+// record, answers for someone who can act on that project and for nobody else. A
 // person homed in it, and one who owns a team in it as every hosted customer
 // does, are refused: being signed in to the platform project grants nothing
 // (ADR 053 §9).
@@ -241,7 +241,7 @@ func TestPlatformProjectReadGatesTheRoot(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	path := "/projects/" + platform.ID
+	path := "/platform"
 
 	operatorID := platformUser(t)
 	grantPlatformOperator(t, operatorID)

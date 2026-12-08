@@ -89,3 +89,26 @@ func ConsumeAuthzListSkipOnce(ctx context.Context) bool {
 	v.consumed = true
 	return true
 }
+
+// AuthzGrantScopesLister lists where a principal holds a relation in one
+// project (domain.AuthzGrantScopes). A cell answers platform people's list
+// questions with it over its copy of the control plane's database; the SQL dialects implement it.
+type AuthzGrantScopesLister interface {
+	ListAuthzGrantScopes(ctx context.Context, params domain.AuthzCheckParams) (domain.AuthzGrantScopes, error)
+}
+
+// GrantScopesFromRows folds (scope_kind, scope_id) rows into scopes.
+func GrantScopesFromRows(kinds, ids []string) domain.AuthzGrantScopes {
+	scopes := domain.AuthzGrantScopes{TeamIDs: []string{}, ResourceIDs: []string{}}
+	for i, kind := range kinds {
+		switch kind {
+		case "project":
+			scopes.Project = true
+		case "team":
+			scopes.TeamIDs = append(scopes.TeamIDs, ids[i])
+		case "resource":
+			scopes.ResourceIDs = append(scopes.ResourceIDs, ids[i])
+		}
+	}
+	return scopes
+}

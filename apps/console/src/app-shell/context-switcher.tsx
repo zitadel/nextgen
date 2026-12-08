@@ -37,6 +37,7 @@ import { useAsync } from "@/hooks/use-async";
 import { withoutTrailingSlash } from "@/lib/base-path";
 import { byName, type ProjectRef } from "@/features/projects/model";
 import { useMyProjects, useProjectSearch } from "@/features/projects/my-projects";
+import { useResidencyName } from "@/features/projects/residencies";
 import {
   type SelectedProject,
   useProjectScope,
@@ -214,6 +215,8 @@ function ProjectSwitcher({
   // The first page says whether there are more projects than it shows, and so
   // whether the list can open on all of them.
   const mine = useMyProjects();
+  const residencyName = useResidencyName();
+  const option = (project: ProjectRef) => toOption(project, residencyName);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const found = useProjectSearch(query, PROJECT_RESULTS);
@@ -255,7 +258,7 @@ function ProjectSwitcher({
     const matches = (found?.projects ?? []).filter((project) =>
       project.name.toLowerCase().includes(term),
     );
-    groups = [platformGroup, { heading: "Projects", options: byName(matches).map(toOption) }];
+    groups = [platformGroup, { heading: "Projects", options: byName(matches).map(option) }];
     emptyLabel = found?.term.toLowerCase() === term ? NO_MATCHES : SEARCHING;
   } else if (mine) {
     const named =
@@ -263,8 +266,8 @@ function ProjectSwitcher({
     const { recent, rest } = openingList(mine, named, recents);
     groups = [
       platformGroup,
-      { heading: "Recent", options: recent.map(toOption) },
-      { heading: "Projects", options: rest.map(toOption) },
+      { heading: "Recent", options: recent.map(option) },
+      { heading: "Projects", options: rest.map(option) },
     ];
     emptyLabel = mine.projects.length === 0 && !mine.more ? NO_PROJECTS : TYPE_TO_FIND;
   }
@@ -331,13 +334,20 @@ function ProjectSwitcher({
 
 /**
  * A project as the list shows it: its mark, its name, and beneath it what
- * tells it from another of the same name — its site's host, or else its id.
+ * tells it from another of the same name — its site's host, or else its id —
+ * and where its data is kept.
  */
-function toOption(project: ProjectRef): ComboboxOption {
+function toOption(
+  project: ProjectRef,
+  residencyName: (residency: string | undefined) => string | undefined,
+): ComboboxOption {
   return {
     value: project.id,
     label: project.name,
-    description: project.host ?? project.id,
+    // Its data residency follows, on a server that offers one (Zitadel Cloud).
+    description: [project.host ?? project.id, residencyName(project.residency)]
+      .filter(Boolean)
+      .join(" · "),
     icon: <ProjectMark projectId={project.id} />,
   };
 }

@@ -10,13 +10,20 @@
  * - `GET    /sessions/me/csrf`  — `getMySessionCsrfToken`
  * - `DELETE /sessions/me`       — `revokeMySession`
  *
+ * The platform (Zitadel's console signs in to it) is not a project path: for a
+ * project handle marked `platform`, every call goes to the platform's own
+ * path, `/platform/flows/...` and `/platform/sessions/...` (`createPlatformFlow`,
+ * `submitPlatformFlowStep`, `getPlatformFlowStep`, `exchangePlatformHandoff`,
+ * `getMyPlatformSession`, `getMyPlatformSessionCsrfToken`,
+ * `revokeMyPlatformSession`).
+ *
  * The wrappers exist for one reason: every API call must run with
  * `credentials: "include"` so the stateless `_zflow_{flow_id}` and session
  * HttpOnly cookies round-trip. Centralising that here keeps every call site
  * honest.
  *
  * Each operation is imported on its own and called with the element's
- * {@link ZitadelClient}, so a bundle carries these seven and none of the rest,
+ * {@link ZitadelClient}, so a bundle carries these and none of the rest,
  * and nothing another client on the page sets reaches the element's requests.
  *
  * Types come straight from `@zitadel/api/generated/model`. Orval
@@ -27,19 +34,25 @@
  */
 import {
   createFlow,
+  createPlatformFlow,
   exchangeHandoff,
+  exchangePlatformHandoff,
   getFlowStep,
+  getMyPlatformSession,
+  getMyPlatformSessionCsrfToken,
   getMySession,
   getMySessionCsrfToken,
+  getPlatformFlowStep,
+  revokeMyPlatformSession,
   revokeMySession,
   submitFlowStep,
+  submitPlatformFlowStep,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type {
   CreateFlow201,
   CreateFlowBody,
   ExchangeHandoff200,
   ExchangeHandoffBody,
-  ExchangeHandoffParams,
   GetMySession200,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
@@ -52,18 +65,35 @@ const CSRF_HEADER = "X-Zitadel-CSRF";
 const apiRequestInit: RequestInit = { credentials: "include" };
 
 /**
- * The signed-in session as the orchestrator renders it. `GET /sessions/me`
+ * The signed-in session as the orchestrator renders it. `GET .../sessions/me`
  * hydrates the user's conventional identity attributes, so the generated
  * schema carries optional `name` and `email` alongside `user_id`; both stay
  * absent for anonymous sessions and schemas without those properties.
  */
 export type SessionIdentity = GetMySession200;
 
+/**
+ * The project a session call is for, and whether it is the platform (the
+ * `ZitadelProject` handle's `platform`).
+ */
+export type SessionProject = Readonly<{ projectId: string; platform?: boolean }>;
+
+/** A flow call's project: a project's id, or the handle that may say it is the platform. */
+export type FlowProject = string | SessionProject;
+
+function sessionProject(project: FlowProject): SessionProject {
+  return typeof project === "string" ? { projectId: project } : project;
+}
+
 export async function startFlow(
   client: ZitadelClient,
+  project: FlowProject,
   input: CreateFlowBody,
 ): Promise<CreateFlow201> {
-  return createFlow(client, input, apiRequestInit);
+  const { projectId, platform } = sessionProject(project);
+  return platform
+    ? createPlatformFlow(client, input, apiRequestInit)
+    : createFlow(client, projectId, input, apiRequestInit);
 }
 
 // Field validation errors come back as 400 with the step echoed and
@@ -71,11 +101,15 @@ export async function startFlow(
 // everything else bubbles.
 export async function submitStep(
   client: ZitadelClient,
+  project: FlowProject,
   id: string,
   body: SubmitFlowStepBody,
 ): Promise<CreateFlow201> {
+  const { projectId, platform } = sessionProject(project);
   try {
-    return await submitFlowStep(client, id, body, apiRequestInit);
+    return await (platform
+      ? submitPlatformFlowStep(client, id, body, apiRequestInit)
+      : submitFlowStep(client, projectId, id, body, apiRequestInit));
   } catch (error) {
     if (error instanceof ApiError && error.status === 400 && isFlowResponse(error.body)) {
       return error.body;
@@ -88,44 +122,53 @@ function isFlowResponse(body: unknown): body is CreateFlow201 {
   return typeof body === "object" && body !== null && "step" in body;
 }
 
-export async function getCurrentStep(client: ZitadelClient, id: string): Promise<CreateFlow201> {
-  return getFlowStep(client, id, apiRequestInit);
+export async function getCurrentStep(
+  client: ZitadelClient,
+  project: FlowProject,
+  id: string,
+): Promise<CreateFlow201> {
+  const { projectId, platform } = sessionProject(project);
+  return platform
+    ? getPlatformFlowStep(client, id, apiRequestInit)
+    : getFlowStep(client, projectId, id, apiRequestInit);
 }
 
 /**
- * Exchange a terminal-flow `handoff_token` for an authenticated session.
- * The server sets the HttpOnly session cookie on success.
- *
- * Uses the generated `exchangeHandoff`, which handles the
- * `project_id` query parameter via {@link ExchangeHandoffParams}.
+ * Exchange a terminal-flow `handoff_token` for an authenticated session of
+ * the project. The server sets the HttpOnly session cookie on success.
  */
 export async function exchangeSession(
   client: ZitadelClient,
+  project: SessionProject,
   body: ExchangeHandoffBody,
-  params: ExchangeHandoffParams,
 ): Promise<ExchangeHandoff200> {
-  return exchangeHandoff(client, body, params, apiRequestInit);
+  return project.platform
+    ? exchangePlatformHandoff(client, body, apiRequestInit)
+    : exchangeHandoff(client, project.projectId, body, apiRequestInit);
 }
 
 /**
- * Reads the current session (`GET /sessions/me`) with credentials so the
- * session cookie authenticates the request. Used by the
+ * Reads the current session (`GET /projects/{project_id}/sessions/me`) with
+ * credentials so the session cookie authenticates the request. Used by the
  * orchestrator's signed-in surfaces to render the user's identity.
  *
- * The read names the element's project. A session of another project on the
- * same server, which the server refuses (`403 sess.project_mismatch`) or a
- * server that predates the parameter answers for, resolves to `null`: it is
- * live, but not this app's. Any other failure rejects.
+ * A session of another project on the same server, which the server refuses
+ * (`403 sess.project_mismatch`), resolves to `null`: it is live, but not this
+ * app's. Without a project there is no session to read. Any other failure
+ * rejects.
  */
 export async function getSession(
   client: ZitadelClient,
-  projectId: string,
+  project: SessionProject,
 ): Promise<SessionIdentity | null> {
+  const { projectId } = project;
   if (!projectId) {
-    return getMySession(client, undefined, apiRequestInit);
+    return null;
   }
   try {
-    const session = await getMySession(client, { project_id: projectId }, apiRequestInit);
+    const session = project.platform
+      ? await getMyPlatformSession(client, apiRequestInit)
+      : await getMySession(client, projectId, apiRequestInit);
     return session.project_id === projectId ? session : null;
   } catch (error) {
     if (apiErrorCode(error) === "sess.project_mismatch") {
@@ -136,10 +179,11 @@ export async function getSession(
 }
 
 /**
- * Revokes the current session (`DELETE /sessions/me`) with credentials. The
+ * Revokes the current session (`DELETE /projects/{project_id}/sessions/me`)
+ * with credentials. The
  * server deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.
  * Sign-out is a write, so it carries the session's CSRF token (ADR 053 §5),
- * read first from `GET /sessions/me/csrf` and sent on this one request only:
+ * read first from `GET .../sessions/me/csrf` and sent on this one request only:
  * the element shares the page with the host app's own API client.
  *
  * Both calls name the element's project. Two refusals leave nothing of this
@@ -148,14 +192,19 @@ export async function getSession(
  * another project on the same server (`403 sess.project_mismatch`), which stays
  * live and keeps its cookie. Any other failure rejects.
  */
-export async function revokeSession(client: ZitadelClient, projectId: string): Promise<void> {
-  const params = projectId ? { project_id: projectId } : undefined;
+export async function revokeSession(client: ZitadelClient, project: SessionProject): Promise<void> {
+  const { projectId } = project;
+  if (!projectId) {
+    return;
+  }
   try {
-    const { csrf_token } = await getMySessionCsrfToken(client, params, apiRequestInit);
-    await revokeMySession(client, params, {
-      ...apiRequestInit,
-      headers: { [CSRF_HEADER]: csrf_token },
-    });
+    const { csrf_token } = project.platform
+      ? await getMyPlatformSessionCsrfToken(client, apiRequestInit)
+      : await getMySessionCsrfToken(client, projectId, apiRequestInit);
+    const init = { ...apiRequestInit, headers: { [CSRF_HEADER]: csrf_token } };
+    await (project.platform
+      ? revokeMyPlatformSession(client, init)
+      : revokeMySession(client, projectId, init));
   } catch (error) {
     const code = apiErrorCode(error);
     if (code === "auth.unauthorized" || code === "sess.project_mismatch") {

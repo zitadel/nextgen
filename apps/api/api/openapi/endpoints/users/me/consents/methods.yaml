@@ -10,7 +10,7 @@ get:
     A client whose answer goes to an `https` host is not asked again for
     scopes the user answered for; one that returns to a loopback address is
     asked each time, with the last answer ticked. `revokeMyConsent`
-    (`DELETE /users/me/consents/{consent_id}`) ends one.
+    (`DELETE /projects/{project_id}/users/me/consents/{consent_id}`) ends one.
 
     With `project_id`, the consents are listed only when the session belongs
     to that project.
@@ -27,7 +27,7 @@ get:
   parameters:
     - $ref: ../../../../components/parameters/limit.yaml
     - $ref: ../../../../components/parameters/page-token.yaml
-    - $ref: ../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The user's consents.
@@ -89,7 +89,7 @@ delete:
   security:
     - sessionCookie: []
   parameters:
-    - $ref: ../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
   responses:
     '204':
       description: Every consent was revoked and every refresh token ended.

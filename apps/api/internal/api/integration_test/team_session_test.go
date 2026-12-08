@@ -43,6 +43,7 @@ func TestQueryTeamsSessionAuthorization(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	client.SetSessionToken(sessionCookieIn(t, home, userID).Value)
+	client.SetProject(home.ID)
 	stmts := harness.EnsureServiceDB(t).Statements()
 
 	listTeams := func(t *testing.T, req *api.QueryTeamsRequest, params api.QueryTeamsParams) []string {
@@ -63,7 +64,7 @@ func TestQueryTeamsSessionAuthorization(t *testing.T) {
 			require.NoError(t, stmts.RevokeAuthzAssignment(context.Background(), grant.ProjectID, grant.ID))
 		})
 		assert.Equal(t, []string{foreignTeam.ID}, listTeams(t, &api.QueryTeamsRequest{},
-			api.QueryTeamsParams{ProjectID: api.NewOptProjectID(api.ProjectID(foreign.ID))}))
+			api.QueryTeamsParams{ProjectID: api.ProjectID(foreign.ID)}))
 		assert.Empty(t, listTeams(t, &api.QueryTeamsRequest{}, api.QueryTeamsParams{}))
 	})
 
@@ -126,7 +127,7 @@ func TestTeamReadsAcceptSession(t *testing.T) {
 
 	t.Run("queryTeams returns the claimer's team", func(t *testing.T) {
 		resp, err := session.QueryTeams(t.Context(), claimerTeamOnly,
-			api.QueryTeamsParams{ProjectID: api.NewOptProjectID(api.ProjectID(console.ID))})
+			api.QueryTeamsParams{ProjectID: api.ProjectID(console.ID)})
 		require.NoError(t, err)
 		listed, ok := resp.(*api.QueryTeamsResponse)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
@@ -149,7 +150,7 @@ func TestTeamReadsAcceptSession(t *testing.T) {
 		harness.SetProjectSecretOnApiClient(t, secret, console)
 
 		resp, err := secret.QueryTeams(t.Context(), claimerTeamOnly,
-			api.QueryTeamsParams{ProjectID: api.NewOptProjectID(api.ProjectID(console.ID))})
+			api.QueryTeamsParams{ProjectID: api.ProjectID(console.ID)})
 		require.NoError(t, err)
 		listed, ok := resp.(*api.QueryTeamsResponse)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
@@ -178,7 +179,7 @@ func TestTeamReadsAcceptSession(t *testing.T) {
 		cookie := platformSessionCookie(t, claimerID).Value
 		base := harness.APIBaseURL(t)
 
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, base+"/teams/"+claimerTeamID, nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, base+"/platform/teams/"+claimerTeamID, nil)
 		require.NoError(t, err)
 		req.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: cookie})
 
@@ -209,7 +210,7 @@ func TestTeamReadsSessionWithoutAccess(t *testing.T) {
 	// the rows a caller sees come from grants, and this caller has none.
 	t.Run("sees no teams in the console project without a grant", func(t *testing.T) {
 		resp, err := session.QueryTeams(t.Context(), &api.QueryTeamsRequest{},
-			api.QueryTeamsParams{ProjectID: api.NewOptProjectID(api.ProjectID(console.ID))})
+			api.QueryTeamsParams{ProjectID: api.ProjectID(console.ID)})
 		require.NoError(t, err)
 		listed, ok := resp.(*api.QueryTeamsResponse)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
@@ -244,7 +245,7 @@ func TestTeamReadsSessionWithoutAccess(t *testing.T) {
 	// green even if a stranger could list a foreign project's teams.
 	t.Run("cannot list teams of a project it has no foothold in", func(t *testing.T) {
 		resp, err := session.QueryTeams(t.Context(), &api.QueryTeamsRequest{},
-			api.QueryTeamsParams{ProjectID: api.NewOptProjectID(api.ProjectID(otherProject.ID))})
+			api.QueryTeamsParams{ProjectID: api.ProjectID(otherProject.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.QueryTeamsNotFound{}, resp, helpers.MustMarshal(t, resp))
 	})

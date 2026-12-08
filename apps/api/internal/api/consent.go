@@ -12,7 +12,7 @@ import (
 // ListMyConsents lists what the signed-in person consented to OAuth clients
 // doing (ADR 082, amendment of 2026-12-02).
 func (h *Handler) ListMyConsents(ctx context.Context, params api.ListMyConsentsParams) (api.ListMyConsentsRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, api.NewOptProjectID(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +41,7 @@ func (h *Handler) ListMyConsents(ctx context.Context, params api.ListMyConsentsP
 // RevokeMyConsent revokes one of the signed-in person's consents and ends
 // its client's refresh grants for them.
 func (h *Handler) RevokeMyConsent(ctx context.Context, params api.RevokeMyConsentParams) (api.RevokeMyConsentRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, api.NewOptProjectID(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func (h *Handler) RevokeMyConsent(ctx context.Context, params api.RevokeMyConsen
 // every consent, refresh grant and unredeemed code of theirs ends, a
 // first-party client's included (ADR 082, amendment of 2026-12-03).
 func (h *Handler) RevokeMyConsents(ctx context.Context, params api.RevokeMyConsentsParams) (api.RevokeMyConsentsRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, api.NewOptProjectID(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +77,7 @@ func (h *Handler) RevokeMyConsents(ctx context.Context, params api.RevokeMyConse
 // password asks: admin on the user's project and the cover check (ADR 094
 // §4), since it ends what the person connected.
 func (h *Handler) RevokeUserConsents(ctx context.Context, params api.RevokeUserConsentsParams) (api.RevokeUserConsentsRes, error) {
-	projectID, err := h.requireCredentialTier(ctx, string(params.UserID))
+	projectID, err := h.requireCredentialTier(ctx, string(params.ProjectID), string(params.UserID))
 	if err != nil {
 		return nil, err
 	}

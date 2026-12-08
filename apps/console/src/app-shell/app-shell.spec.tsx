@@ -15,6 +15,7 @@ import { THEME_STORAGE_KEY } from "@/theme";
 import { createAppRouter } from "@/router";
 import { server } from "@/test/msw";
 import { _setRuntimeForTesting } from "@/runtime/runtime";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -97,15 +98,15 @@ const NEVER_SHOWN = ["App groups", "Analytics", "Activity Log", "Sessions"];
 
 // `GET /users/me/projects` is the authorized-projects query (#1228): what the
 // signed-in person can act on, read with the session cookie.
-const MY_PROJECTS = "*/api/v1/users/me/projects";
+const MY_PROJECTS = "*/api/v1/platform/me/projects";
 // System, the portal screen that needs no project, reads the server's readiness.
 const READY = "*/api/v1/readyz";
 // Users is where most tests go once a project is selected.
-const USERS_QUERY = "*/api/v1/users/query";
+const USERS_QUERY = `*/api/v1/projects/:projectId/users/query`;
 // Some tests open on Teams to prove a switch keeps the screen.
-const TEAMS_QUERY = "*/api/v1/teams/query";
+const TEAMS_QUERY = `*/api/v1/projects/:projectId/teams/query`;
 // `/settings` lands on the profile, which reads the signed-in person's own record.
-const MY_USER = "*/api/v1/users/me";
+const MY_USER = `*/api/v1/projects/:projectId/users/me`;
 // The reserved platform project (D42): the console signs in to it. Whether its
 // read answers says whether the person may act on it.
 const PLATFORM = "*/api/v1/projects/proj_platform";
@@ -127,17 +128,17 @@ function actsOnPlatform() {
 }
 
 // What the palette asks once something is typed: users, then the other types.
-const SEARCH = "*/api/v1/search";
+const SEARCH = "*/api/v1/platform/search";
 interface SearchBody {
   query: string;
   types: string[];
   limit_per_type: number;
 }
 // Events reads the project's events, and Overview its newest few.
-const EVENTS = "*/api/v1/events";
+const EVENTS = `*/api/v1/projects/:projectId/events`;
 // Overview reads the selected project and what its primary origins serve.
 const PROJECT_1 = "*/api/v1/projects/proj_1";
-const DEPLOYMENTS = "*/api/v1/deployments";
+const DEPLOYMENTS = `*/api/v1/projects/:projectId/deployments`;
 beforeEach(() => {
   // The switcher's recent projects live in localStorage: none carry over.
   localStorage.clear();
@@ -392,6 +393,16 @@ describe("app shell navigation", () => {
     );
   });
 
+  it("goes on in their own project from the platform's URL", async () => {
+    const router = renderShell("/platform/users");
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" }),
+    );
+    expect(router.state.resolvedLocation?.pathname).toBe("/users");
+    expect(router.history.location.pathname).toBe("/users");
+  });
+
   it("goes home to Projects from the logo", async () => {
     const router = renderShell();
     await screen.findByRole("link", { name: /^Users/ });
@@ -442,22 +453,23 @@ describe("platform root", () => {
       ),
     );
     // A project's own screens, under a project's names, for the platform project.
-    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute(
-      "href",
-      scopedPath("/users", "proj_platform"),
-    );
+    // Their URLs are the platform's own, `/platform/...`, never the
+    // platform project's id (D42, amended 2026-12-08).
+    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("href", "/platform/users");
     expect(nav.getByRole("link", { name: "Deployments" })).toHaveAttribute(
       "href",
-      scopedPath("/deployments", "proj_platform"),
+      "/platform/deployments",
     );
     // The root's own screens hold the platform too (D44): Projects is opened
     // with it selected, not the one project, and so are its rows.
     await waitFor(() =>
       expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" }),
     );
+    expect(router.history.location.pathname).toBe("/platform/projects");
+    expect(router.history.location.search).toBe("");
     expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute(
       "href",
-      scopedPath("/projects", "proj_platform"),
+      "/platform/projects",
     );
     // The bar names the root, the platform, whose screen this is (D44).
     const pill = screen.getByRole("button", { name: /^Switch project/ });
@@ -590,25 +602,29 @@ describe("platform root", () => {
     );
     expect(nav.getByRole("link", { name: "General" })).toHaveAttribute(
       "href",
-      scopedPath("/project/general", "proj_platform"),
+      "/platform/project/general",
     );
     expect(nav.getByRole("link", { name: "Members" })).toHaveAttribute(
       "href",
-      scopedPath("/project/members", "proj_platform"),
+      "/platform/project/members",
     );
     expect(nav.getByRole("link", { name: "Settings: back to Projects" })).toBeInTheDocument();
   });
 
   it("draws the platform project's Settings pages under the root's Settings list", async () => {
     server.use(
-      http.get("*/api/v1/variables", () => HttpResponse.json({ variables: [] })),
+      http.get("*/api/v1/projects/:project_id/variables", () =>
+        HttpResponse.json({ variables: [] }),
+      ),
       http.get("*/api/v1/projects/proj_platform/members", () => HttpResponse.json({ members: [] })),
-      http.post("*/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
-      http.get("*/api/v1/invitations", () =>
+      http.post("*/api/v1/projects/:project_id/grants/query", () =>
+        HttpResponse.json({ grants: [] }),
+      ),
+      http.get("*/api/v1/projects/:project_id/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),
       ),
     );
-    renderShell("/project/members?project=proj_platform");
+    renderShell("/platform/project/members");
 
     // Not the project's Settings list, whose heading leads back to a project.
     const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
@@ -623,11 +639,11 @@ describe("platform root", () => {
   });
 
   it("opens the platform project's Events under a heading that leads back to Projects", async () => {
-    renderShell("/events?project=proj_platform");
+    renderShell("/platform/events");
     const nav = within(await screen.findByRole("navigation", { name: "Events" }));
     expect(nav.getByRole("link", { name: "Events: back to Projects" })).toHaveAttribute(
       "href",
-      scopedPath("/projects", "proj_platform"),
+      "/platform/projects",
     );
     expect(nav.getByRole("button", { name: "View: Audit events" })).toBeInTheDocument();
   });
@@ -735,15 +751,17 @@ describe("platform root", () => {
           more_projects: false,
         });
       }),
-      http.get("*/api/v1/users/user_p", () => HttpResponse.json(platformUser)),
-      http.get("*/api/v1/schemas/sch_platform", () =>
+      http.get(`*/api/v1/projects/:projectId/users/user_p`, () => HttpResponse.json(platformUser)),
+      http.get(`*/api/v1/projects/:projectId/schemas/sch_platform`, () =>
         HttpResponse.json({ id: "sch_platform", schema: { title: "Platform user" } }),
       ),
-      http.get("*/api/v1/users/user_p/passkeys", () => HttpResponse.json({ passkeys: [] })),
-      http.get("*/api/v1/users/user_p/identity_links", () =>
+      http.get(`*/api/v1/projects/:projectId/users/user_p/passkeys`, () =>
+        HttpResponse.json({ passkeys: [] }),
+      ),
+      http.get(`*/api/v1/projects/:projectId/users/user_p/identity_links`, () =>
         HttpResponse.json({ identity_links: [] }),
       ),
-      http.get("*/api/v1/users/user_p/password", () => HttpResponse.json({})),
+      http.get(`*/api/v1/projects/:projectId/users/user_p/password`, () => HttpResponse.json({})),
     );
     const router = renderShell("/projects");
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
@@ -971,11 +989,13 @@ describe("project settings view", () => {
   beforeEach(() => {
     server.use(
       http.get(`${PROJECT_1}/members`, () => HttpResponse.json({ members: [] })),
-      http.post("*/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
-      http.get("*/api/v1/invitations", () =>
+      http.post("*/api/v1/projects/:project_id/grants/query", () =>
+        HttpResponse.json({ grants: [] }),
+      ),
+      http.get("*/api/v1/projects/:project_id/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),
       ),
-      http.get("*/api/v1/variables", () => HttpResponse.json({})),
+      http.get("*/api/v1/projects/:project_id/variables", () => HttpResponse.json({})),
     );
   });
 
@@ -1103,7 +1123,7 @@ describe("team switcher", () => {
   it("names the open team and switches to another", async () => {
     server.use(
       http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
-      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+      http.get("*/api/v1/projects/:project_id/teams/:teamId", ({ params }) =>
         HttpResponse.json(TEAMS.find((team) => team.id === params.teamId)),
       ),
     );
@@ -1124,7 +1144,7 @@ describe("team switcher", () => {
     const created: unknown[] = [];
     server.use(
       http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
-      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+      http.get("*/api/v1/projects/:project_id/teams/:teamId", ({ params }) =>
         HttpResponse.json(
           TEAMS.find((team) => team.id === params.teamId) ?? {
             ...TEAMS[0],
@@ -1133,7 +1153,7 @@ describe("team switcher", () => {
           },
         ),
       ),
-      http.post("*/api/v1/teams", async ({ request }) => {
+      http.post("*/api/v1/projects/:project_id/teams", async ({ request }) => {
         created.push(await request.json());
         return HttpResponse.json({ ...TEAMS[0], id: "team_new", name: "Acme Labs" });
       }),
@@ -1436,7 +1456,7 @@ describe("project pill", () => {
     server.use(
       http.get(MY_PROJECTS, RIVER_AND_DELTA),
       http.post(TEAMS_QUERY, ({ request }) => {
-        queried.push(new URL(request.url).searchParams.get("project_id") ?? "");
+        queried.push(projectOf(request.url) ?? "");
         return HttpResponse.json({ teams: [] });
       }),
     );
@@ -1768,7 +1788,7 @@ describe("search", () => {
           incomplete_types: [],
         });
       }),
-      http.get("*/api/v1/teams/team_s", () =>
+      http.get(`*/api/v1/projects/:projectId/teams/team_s`, () =>
         HttpResponse.json({
           id: "team_s",
           name: "Support",
@@ -2040,7 +2060,7 @@ describe("search", () => {
           incomplete_types: [],
         });
       }),
-      http.get("*/api/v1/teams/team_s", () =>
+      http.get(`*/api/v1/projects/:projectId/teams/team_s`, () =>
         HttpResponse.json({
           id: "team_s",
           name: "Support",
@@ -2730,7 +2750,7 @@ describe("search", () => {
           more_projects: false,
         });
       }),
-      http.get("*/api/v1/teams/team_d", () =>
+      http.get(`*/api/v1/projects/:projectId/teams/team_d`, () =>
         HttpResponse.json({
           id: "team_d",
           name: "Support",

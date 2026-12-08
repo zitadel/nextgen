@@ -40,11 +40,11 @@ describe("the dev proxy's API route", () => {
   it.each(["", "/api/v1", "/gateway", "/gateway/api/v1", "/gateway/"])(
     "with VITE_CONSOLE_API_BASE=%j forwards the client's call under /api/v1",
     (base) => {
-      const called = `${apiBaseUrl(base)}/users/me?project_id=proj_1`;
+      const called = `${apiBaseUrl(base)}/projects/proj_1/users/me`;
       const { context, rewrite } = devApiRoute(base);
 
       expect(new RegExp(context).test(called), called).toBe(true);
-      expect(rewrite(called)).toBe("/api/v1/users/me?project_id=proj_1");
+      expect(rewrite(called)).toBe("/api/v1/projects/proj_1/users/me");
     },
   );
 

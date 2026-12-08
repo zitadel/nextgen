@@ -19,9 +19,9 @@ properties:
     type: string
     description: |
       The ID of the revision this entry holds, pinned by authentication
-      attempts and releases. `getIdp` (`GET /idps/{idp_id}`) and `queryIdps` (`POST /idps/query`)
-      return the newest one; `getIdpRevision` (`GET /idps/revisions/{revision_id}`)
-      (`GET /idps/revisions/{revision_id}`) returns the requested revision.
+      attempts and releases. `getIdp` (`GET /projects/{project_id}/idps/{idp_id}`) and `queryIdps` (`POST /projects/{project_id}/idps/query`)
+      return the newest one; `getIdpRevision` (`GET /projects/{project_id}/idps/revisions/{revision_id}`)
+      (`GET /projects/{project_id}/idps/revisions/{revision_id}`) returns the requested revision.
     example: idprev_01KWH3B72K7M7F0N9WD3P2E4YN
   slug:
     type: string

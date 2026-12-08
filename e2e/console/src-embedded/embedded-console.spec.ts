@@ -41,7 +41,7 @@ test("signs in end to end against the embedded API", async ({ page, seed }) => {
   // nothing. The widget below is what needs a live API.
   await expect(page).toHaveURL(/\/ui\/console\/login$/);
 
-  // `POST /api/v1/flows` — the first call whose result is visible on screen.
+  // `POST /api/v1/platform/flows` — the first call whose result is visible on screen.
   // With a wrong base the widget renders "POST … returned 404" here.
   await expect(page.getByLabel("Email")).toBeVisible();
   await page.getByLabel("Email").fill(user.email);
@@ -52,7 +52,7 @@ test("signs in end to end against the embedded API", async ({ page, seed }) => {
   // Registered before the terminal click, because the call fires as soon as
   // the console boots on the other side of the navigation.
   const myProjects = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/api/v1/users/me/projects",
+    (response) => new URL(response.url()).pathname === "/api/v1/platform/me/projects",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
@@ -99,7 +99,7 @@ test("manages the project with the session cookie alone", async ({ page, seed, z
   await addTeam.name.fill(name);
   const created = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === "/api/v1/teams" &&
+      /^\/api\/v1\/projects\/[^/]+\/teams$/.test(new URL(response.url()).pathname) &&
       response.request().method() === "POST",
   );
   await addTeam.submit.click();
@@ -119,14 +119,15 @@ test("shows each user's team on the Users screen with the session cookie", async
   // while every Go test stays green.
   const { projectId, schemaId } = zitadel.handle;
   const team = await withErrorBody(
-    zitadel.api.createTeam({ name: uniqueName("Support") }, { project_id: projectId }),
+    zitadel.api.createTeam(projectId, { name: uniqueName("Support") }),
   );
   // Created straight into the team: the membership the Member of column shows.
   const member = seed.identity().email;
   await withErrorBody(
     zitadel.api.createUser(
+      projectId,
       { schema: schemaId, attributes: { email: member } },
-      { project_id: projectId, team_id: team.id },
+      { team_id: team.id },
     ),
   );
   await signIn(page, zitadel, await seed.user(), EMBEDDED_LOGIN_URL);

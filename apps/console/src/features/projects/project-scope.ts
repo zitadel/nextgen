@@ -2,11 +2,13 @@ import { useRouter, useSearch } from "@tanstack/react-router";
 import { ApiError } from "@zitadel/api/runtime/fetch";
 
 import { api } from "@/api/zitadel";
+import { readPlatformAccess } from "@/features/platform/access";
 import { useAsync } from "@/hooks/use-async";
+import { sessionKept } from "@/lib/session-cache";
 import { getPlatformProjectId } from "@/runtime/runtime";
 
 import { toProjectRef } from "./model";
-import { listMyProjectsCached, useMyProjects } from "./my-projects";
+import { listMyProjectsCached, startProjectsFirstPage, useMyProjects } from "./my-projects";
 
 /**
  * The console's selected project (Console ADR 0004 §§1, 5–6).
@@ -41,14 +43,18 @@ export interface ProjectScopeSearch {
  * headings): from the person's first page of projects when it is there, and
  * otherwise by `GET /projects/{id}`, since a project found by searching, or
  * named by a shared link's `?project=`, is often past that page. `name` is
- * `undefined` until that read answers, and stays so if it is refused.
+ * `undefined` until that read answers, stays so if it is refused, and is
+ * never read for the reserved platform project, which the chrome calls the root.
  * `undefined` while nothing is selected or the first page is loading.
  */
 export function useSelectedProject(): SelectedProject | undefined {
   const selected = useProjectScope();
   const mine = useMyProjects();
   const listed = selected ? mine?.projects.find((project) => project.id === selected) : undefined;
-  const missing = selected !== undefined && mine !== undefined && listed === undefined;
+  // The reserved platform project is the root (D42): the chrome never names
+  // it, so it is not read for a name nothing shows.
+  const root = selected !== undefined && selected === getPlatformProjectId();
+  const missing = selected !== undefined && !root && mine !== undefined && listed === undefined;
   // Tagged with the id it answers for, a refusal too: a re-read keeps the last
   // answer until the next lands, and that must not name another project.
   const read = useAsync(
@@ -67,6 +73,7 @@ export function useSelectedProject(): SelectedProject | undefined {
   );
 
   if (listed) return listed;
+  if (root && selected) return { id: selected, name: undefined };
   if (!missing || !selected) return undefined;
   return read?.id === selected ? read : { id: selected, name: undefined };
 }
@@ -147,6 +154,33 @@ export async function resolveDefaultProjectScope(): Promise<string | undefined> 
   }
   const { projects } = page;
   return projects.length === 1 && !page.next_page_token ? projects[0]?.id : undefined;
+}
+
+/** Whether {@link startLandingReads} ran for the signed-in person. */
+const landing = sessionKept(() => ({ started: false }));
+
+/**
+ * Starts the two reads every landing makes once the session is known: the
+ * person's projects (the default selection here, the switcher) and whether
+ * they may act on the platform (the root's screens, the sidebar). The
+ * `_authed` guard asks for them one after another, a redirect apart, and each
+ * is a round trip to the server; started together they cost one. Both are
+ * shared reads (`sessionCached`), so the callers that follow get these
+ * answers. Once per signed-in person: a later navigation reads what it needs
+ * when it needs it. A failure is the caller's to meet, as before.
+ *
+ * `toProjects` says the landing is on its way to Projects (it asked for
+ * Projects, or for `/` with no project chosen, which ends there unless the
+ * person has exactly one): the list's first page then goes out with them,
+ * for the screen's loader to take (`loadProjectsPage`).
+ */
+export function startLandingReads(toProjects: boolean): void {
+  const state = landing();
+  if (state.started) return;
+  state.started = true;
+  void listMyProjectsCached().catch(() => undefined);
+  void readPlatformAccess().catch(() => undefined);
+  if (toProjects) startProjectsFirstPage();
 }
 
 /**

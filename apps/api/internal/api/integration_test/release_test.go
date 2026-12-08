@@ -307,7 +307,7 @@ func (f releaseFixture) postRaw(t *testing.T, body string) (int, *api.ErrorDetai
 	t.Helper()
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/releases?project_id="+url.QueryEscape(f.project),
+		harness.APIBaseURL(t)+"/projects/"+url.QueryEscape(f.project)+"/releases",
 		strings.NewReader(body),
 	)
 	require.NoError(t, err)
@@ -378,7 +378,8 @@ func TestCreateReleaseChecksFlowAgainstItsSchemaRevision(t *testing.T) {
 	definition := newFlowDefinitionFixture("release-fit-flow", "example-user")
 	definition.Steps[0].Fields = []string{"email", "firstName"}
 	created, err := client.PublishFlowDefinition(t.Context(),
-		newCreateFlowDefinitionRequest(api.ProjectID(project.ID), definition))
+		newCreateFlowDefinitionRequest(api.ProjectID(project.ID), definition),
+		api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, created, helpers.MustMarshal(t, created))
 	flowID := created.(*api.FlowDefinitionResponse).ID

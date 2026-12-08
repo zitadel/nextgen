@@ -278,10 +278,7 @@ export class DeploymentService extends ApiService {
    * @returns The deployments, newest first.
    */
   async list(query: DeploymentQuery = {}): Promise<readonly Deployment[]> {
-    const records = await this.client.listDeployments.all({
-      project_id: this.projectId,
-      ...query,
-    });
+    const records = await this.client.listDeployments.all(this.projectId, { ...query });
     return records.map((record) => {
       return Deployment.of(record);
     });
@@ -299,10 +296,7 @@ export class DeploymentService extends ApiService {
     options: PageOptions = {},
   ): Promise<Page<Deployment>> {
     const paging = new Paging(pagedFunctions.listDeployments);
-    const pages = this.client.listDeployments.pages({
-      project_id: this.projectId,
-      ...query,
-    });
+    const pages = this.client.listDeployments.pages(this.projectId, { ...query });
     const collected = await paging.collect(pages, {
       all: options.all === true,
     });
@@ -361,8 +355,7 @@ export class DeploymentService extends ApiService {
     }
     const found = new Map<string, Deployment>();
     const paging = new Paging(pagedFunctions.listDeployments);
-    const pages = this.client.listDeployments.pages({
-      project_id: this.projectId,
+    const pages = this.client.listDeployments.pages(this.projectId, {
       live: true,
       limit: PAGE_SIZE,
     });
@@ -392,9 +385,7 @@ export class DeploymentService extends ApiService {
    * @returns The deployment.
    */
   async get(deploymentId: string): Promise<Deployment> {
-    const record = await this.client.getDeployment(deploymentId, {
-      project_id: this.projectId,
-    });
+    const record = await this.client.getDeployment(this.projectId, deploymentId);
     return Deployment.of(record);
   }
 
@@ -405,9 +396,7 @@ export class DeploymentService extends ApiService {
    * @returns The frozen variables. A secret is named, never disclosed.
    */
   async variables(deploymentId: string): Promise<readonly Variable[]> {
-    const frozen = await this.client.listDeploymentVariables(deploymentId, {
-      project_id: this.projectId,
-    });
+    const frozen = await this.client.listDeploymentVariables(this.projectId, deploymentId);
     return Variable.fromValues(frozen);
   }
 
@@ -509,9 +498,7 @@ export class DeploymentService extends ApiService {
    * @throws ConflictError `409` (`dep.conflict`) when `expected_deployment_id` is no longer the newest.
    */
   async create(input: DeploymentInput): Promise<Deployment> {
-    const record = await this.client.createDeployment(input, {
-      project_id: this.projectId,
-    });
+    const record = await this.client.createDeployment(this.projectId, input);
     return Deployment.of(record);
   }
 
@@ -525,13 +512,7 @@ export class DeploymentService extends ApiService {
    * @throws ConflictError `409` (`dep.conflict`) when `expected_deployment_id` is no longer the newest.
    */
   async rollback(deploymentId: string, options: RollbackInput = {}): Promise<Deployment> {
-    const record = await this.client.rollbackDeployment(
-      deploymentId,
-      {
-        project_id: this.projectId,
-      },
-      options,
-    );
+    const record = await this.client.rollbackDeployment(this.projectId, deploymentId, options);
     return Deployment.of(record);
   }
 

@@ -97,10 +97,7 @@ func TestSpecValidatorPassesWhatTheSpecDeclares(t *testing.T) {
 	v := fixtureValidator(t)
 	for _, e := range []exchange{
 		jsonAnswer(http.MethodGet, "/api/v1/things/t1", http.StatusOK, goodThing),
-		jsonAnswer(http.MethodGet, "/things/t1", http.StatusOK, goodThing), // the root alias
 		jsonAnswer(http.MethodGet, "/api/v1/flows/f1", http.StatusOK, goodThing),
-		jsonAnswer(http.MethodGet, "/api/v1/flow/f1", http.StatusOK, goodThing), // the flow operations' old path
-		jsonAnswer(http.MethodGet, "/flow/f1", http.StatusOK, goodThing),
 		jsonAnswer(http.MethodGet, "/api/v1/flowsx/f1", http.StatusNotFound, `{}`),
 		jsonAnswer(http.MethodGet, "/api/v1/things/t1", http.StatusNotFound, thingNotFound),
 		jsonAnswer(http.MethodGet, "/api/v1/things/t1", http.StatusForbidden, thingNotFound),
@@ -138,8 +135,6 @@ func TestSpecValidatorCatchesWhatTheSpecDoesNotDeclare(t *testing.T) {
 			exchange{http.MethodDelete, "/api/v1/things/t1", http.StatusNoContent, http.Header{"X-Thing-Version": {"3"}, "Content-Type": {jsonContentType}}, `{}`}, "declares no body"},
 		{"a missing required header",
 			exchange{http.MethodDelete, "/api/v1/things/t1", http.StatusNoContent, http.Header{}, ""}, "X-Thing-Version"},
-		{"a body at the flow operations' old path, against the operation's schema",
-			jsonAnswer(http.MethodGet, "/api/v1/flow/f1", http.StatusOK, `{"id":"t1"}`), "created_at"},
 		{"a path that only starts as the flow collection does, answered",
 			jsonAnswer(http.MethodGet, "/api/v1/flowsx/f1", http.StatusOK, goodThing), "names no operation"},
 		{"a path the spec lacks, answered",

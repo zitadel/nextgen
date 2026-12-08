@@ -10,18 +10,15 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-func (h Handler) CreateAuthAttempt(ctx context.Context, req *api.CreateAuthAttemptRequest) (api.CreateAuthAttemptRes, error) {
-	scopeCtx, ok := GetScopeContext(ctx)
-	if !ok {
-		return nil, domain.ErrAuthUnauthorized(nil)
-	}
-	if bodyProjectID := string(req.GetProjectID()); bodyProjectID != "" && bodyProjectID != scopeCtx.ProjectID {
-		return nil, domain.ErrProjectMismatch()
+func (h Handler) CreateAuthAttempt(ctx context.Context, req *api.CreateAuthAttemptRequest, params api.CreateAuthAttemptParams) (api.CreateAuthAttemptRes, error) {
+	scopeCtx, err := secretOfPathProject(ctx, params.ProjectID)
+	if err != nil {
+		return nil, err
 	}
 
 	// The caller may send the console's Origin. The attempt follows the newest
 	// primary deployment, not that host, and keeps the seal for later checks.
-	ctx, err := h.resolvePrimaryRuntime(ctx, scopeCtx.ProjectID)
+	ctx, err = h.resolvePrimaryRuntime(ctx, scopeCtx.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +42,10 @@ func (h Handler) CreateAuthAttempt(ctx context.Context, req *api.CreateAuthAttem
 }
 
 func (h Handler) GetAuthAttempt(ctx context.Context, params api.GetAuthAttemptParams) (api.GetAuthAttemptRes, error) {
-	scopeCtx, _ := GetScopeContext(ctx)
+	scopeCtx, err := secretOfPathProject(ctx, params.ProjectID)
+	if err != nil {
+		return nil, err
+	}
 	attempt, err := h.authAttemptService.GetByID(ctx, scopeCtx.ProjectID, string(params.AttemptID))
 	if err != nil {
 		return nil, err
@@ -59,7 +59,10 @@ func (h Handler) GetAuthAttempt(ctx context.Context, params api.GetAuthAttemptPa
 }
 
 func (h Handler) CreateAuthAttemptChallenge(ctx context.Context, req *api.IssueChallengeRequest, params api.CreateAuthAttemptChallengeParams) (api.CreateAuthAttemptChallengeRes, error) {
-	scopeCtx, _ := GetScopeContext(ctx)
+	scopeCtx, err := secretOfPathProject(ctx, params.ProjectID)
+	if err != nil {
+		return nil, err
+	}
 
 	challenge, err := challengeRequestToChallenge(req)
 	if err != nil {
@@ -83,7 +86,10 @@ func (h Handler) CreateAuthAttemptChallenge(ctx context.Context, req *api.IssueC
 }
 
 func (h Handler) VerifyAuthAttemptChallenge(ctx context.Context, req *api.VerifyChallengeRequest, params api.VerifyAuthAttemptChallengeParams) (api.VerifyAuthAttemptChallengeRes, error) {
-	scopeCtx, _ := GetScopeContext(ctx)
+	scopeCtx, err := secretOfPathProject(ctx, params.ProjectID)
+	if err != nil {
+		return nil, err
+	}
 
 	proof, err := verifyRequestToProof(req)
 	if err != nil {
@@ -102,7 +108,10 @@ func (h Handler) VerifyAuthAttemptChallenge(ctx context.Context, req *api.Verify
 }
 
 func (h Handler) CreateAuthAttemptHandoff(ctx context.Context, params api.CreateAuthAttemptHandoffParams) (api.CreateAuthAttemptHandoffRes, error) {
-	scopeCtx, _ := GetScopeContext(ctx)
+	scopeCtx, err := secretOfPathProject(ctx, params.ProjectID)
+	if err != nil {
+		return nil, err
+	}
 	input := service.HandoffInput{
 		ProjectID: scopeCtx.ProjectID,
 		AttemptID: string(params.AttemptID),
@@ -320,4 +329,18 @@ func authAttemptErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	default:
 		return internalErrorResponse(err)
 	}
+}
+
+// secretOfPathProject is the project secret's scope, when the path names its
+// project: an attempt lives in the secret's project, and a path naming another
+// is refused with proj.mismatch before any service is asked.
+func secretOfPathProject(ctx context.Context, pathProject api.ProjectID) (ScopeContext, error) {
+	scopeCtx, ok := GetScopeContext(ctx)
+	if !ok {
+		return ScopeContext{}, domain.ErrAuthUnauthorized(nil)
+	}
+	if string(pathProject) != scopeCtx.ProjectID {
+		return ScopeContext{}, domain.ErrProjectMismatch()
+	}
+	return scopeCtx, nil
 }

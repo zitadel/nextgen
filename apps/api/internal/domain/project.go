@@ -108,6 +108,11 @@ type Project struct {
 	// OwningTeamID is the team that owns the project (ADR 054 §2), empty
 	// while none does. Read only when a project read asks for it.
 	OwningTeamID string
+	// Cell is the cell that holds the project's data, empty where this
+	// server does. Only a control plane reads a project with a cell: its
+	// registry's entry for a project a cell holds (D94), with the name,
+	// origins and times the entry keeps and no settings of its own.
+	Cell string
 }
 
 func NewProject(name string, origins []Origin) (*Project, error) {
@@ -223,4 +228,29 @@ func (s *ProjectKeySet) Activate(oldKeys *ProjectKeySet) {
 		s.CookieEncryptionKey.Activate(nil)
 		s.TokenSigningKey.Activate(nil)
 	}
+}
+
+// ErrProjectResidencyRequired refuses a create that names no residency where
+// the server places projects by residency (Zitadel Cloud). details lists the
+// residencies to choose from.
+func ErrProjectResidencyRequired(residencies []string) Error {
+	return newError(PrefixProject.ErrorCodePrefix("residency_required"), "Name the residency to keep the project's data in.", map[string]any{"residencies": residencies}, nil)
+}
+
+// ErrProjectResidencyUnknown refuses a residency the server does not offer;
+// details lists the ones it does.
+func ErrProjectResidencyUnknown(residencies []string) Error {
+	return newError(PrefixProject.ErrorCodePrefix("residency_unknown"), "This server offers no such residency.", map[string]any{"residencies": residencies}, nil)
+}
+
+// ErrProjectResidencyUnsupported refuses a residency on a server that keeps
+// every project where it runs (a self-hosted server).
+func ErrProjectResidencyUnsupported() Error {
+	return newError(PrefixProject.ErrorCodePrefix("residency_unsupported"), "This server keeps every project where it runs and takes no residency.", nil, nil)
+}
+
+// ErrProjectCellForbidden refuses naming a cell directly, which only a
+// platform operator may do; everyone else names a residency.
+func ErrProjectCellForbidden() Error {
+	return newError(PrefixProject.ErrorCodePrefix("cell_forbidden"), "Only a platform operator places a project in a named cell. Name a residency instead.", nil, nil)
 }

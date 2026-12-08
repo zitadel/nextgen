@@ -7,7 +7,7 @@ get:
     changes to the project's variables do not affect them. A secret reads
     back as `{"secret": true}`.
 
-    Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments` (`GET /deployments`) returns.
+    Pass the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`) or `listDeployments` (`GET /projects/{project_id}/deployments`) returns.
   tags:
     - Deployments
   security:
@@ -15,7 +15,7 @@ get:
         - deployment.read
         - variable.read
   parameters:
-    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/deployment-id.yaml
   responses:
     '200':

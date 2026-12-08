@@ -112,13 +112,13 @@ describe("customFetch", () => {
     });
     const base = await listening(http as unknown as Server);
 
-    const error = await send(clientOf(base), "/users/me", { method: "GET" }).catch(
+    const error = await send(clientOf(base), "/platform/me/projects", { method: "GET" }).catch(
       (e: unknown) => e,
     );
 
     expect(error).toBeInstanceOf(ApiError);
     expect((error as Error).message).toBe(
-      `GET ${base}/api/v1/users/me returned 404 (req.not_found): the server has no such operation; a server older than this client does not serve the API under /api/v1`,
+      `GET ${base}/api/v1/platform/me/projects returned 404 (req.not_found): the server has no such operation; a server older than this client does not serve the API under /api/v1`,
     );
   });
 
@@ -145,15 +145,18 @@ describe("customFetch", () => {
     });
     const base = await listening(http as unknown as Server);
 
-    const error = await send(clientOf(base), "/sessions/exchange", { method: "POST" }).catch(
-      (e: unknown) => e,
-    );
+    const error = await send(clientOf(base), "/projects/proj_1/sessions/exchange", {
+      method: "POST",
+    }).catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(NetworkError);
-    expect(error).toMatchObject({ reason: "unreadable", url: `${base}/api/v1/sessions/exchange` });
+    expect(error).toMatchObject({
+      reason: "unreadable",
+      url: `${base}/api/v1/projects/proj_1/sessions/exchange`,
+    });
     expect((error as Error).message).toMatch(
       new RegExp(
-        `^POST ${base}/api/v1/sessions/exchange answered 200, but its body could not be read`,
+        `^POST ${base}/api/v1/projects/proj_1/sessions/exchange answered 200, but its body could not be read`,
       ),
     );
   });

@@ -4,10 +4,11 @@
 // it, so the binary itself turns the environment a Vercel function receives
 // into what the server accepts:
 //
-//   - The database (database.go). CLOUD_DATABASE_URL (pooled, through
-//     PgBouncer) and CLOUD_MIGRATOR_DATABASE_URL (direct) name PlanetScale
-//     Postgres; a preview gets a database of its own on the preview cluster,
-//     created by its build. The server serves from the pooled URL with a small
+//   - The database (database.go). CLOUD_DATABASE_URL (serving: pooled through
+//     PgBouncer, or direct with CLOUD_DATABASE_POOLER=none) and
+//     CLOUD_MIGRATOR_DATABASE_URL (direct) name Postgres; a preview gets a
+//     database of its own on each cluster it uses (the control plane's and
+//     each cell's), created by its build. The server serves from the pooled URL with a small
 //     pgx pool, because a burst starts new instances and every instance holds
 //     its own pool, shared by the requests the instance has in flight.
 //   - The master key. server.master_keys can only come from a config file
@@ -54,9 +55,9 @@
 // scripts/run-cloud.mjs) has no build step, so it seeds when it starts, and
 // without CLOUD_DATABASE_URL migrates its own database first.
 //
-// `launcher drop-preview` removes preview databases from the preview cluster:
-// a merged branch's, or every one no deployment stamped for a while
-// (.github/workflows/preview-cleanup.yml).
+// `launcher drop-preview` removes preview databases from a preview cluster
+// (run once per cluster): a merged branch's, or every one no deployment
+// stamped for a while (.github/workflows/preview-cleanup.yml).
 package main
 
 import (
@@ -123,6 +124,55 @@ var servingParams = []struct{ key, value string }{
 var keyIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 func main() {
+	// The deployment's environment as it came, before applyCell points it
+	// at the cell's databases: the control plane a lead starts runs on it.
+	startEnv := os.Environ()
+	// The lead's function runs the control plane beside its cell, in this
+	// process: its configuration is rendered first, from the deployment's
+	// environment as it came.
+	if servingArgs(os.Args[1:]) && leadsPlatform() && !notProvisioned(cellID()) {
+		b, err := prepareBeside(startEnv)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "launcher: the control plane beside this cell:", err)
+			os.Exit(64)
+		}
+		platformBeside = b
+	}
+	// Every other region's function answers platform reads from its copy of
+	// the control plane's database. A read side that cannot be set up is
+	// no reason not to serve: the lead answers those reads then.
+	if servingArgs(os.Args[1:]) && readsPlatform() && !notProvisioned(cellID()) {
+		b, err := prepareReader(startEnv, platformCopyDSN())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "launcher: platform reads go to the lead, the read side beside this cell could not be set up:", err)
+		}
+		platformBeside = b
+	}
+	err := settleCell()
+	if errors.Is(err, errCellNotProvisioned) {
+		fmt.Fprintf(os.Stderr, "launcher: cell %s is not set up (no CLOUD_%s_DATABASE_URL, not in NEXTGEN_CELLS): nothing to migrate, answering 503\n",
+			cellID(), strings.ToUpper(cellID()))
+		if len(os.Args) > 1 && slices.Contains([]string{"migrate", "seed", "drop-preview"}, os.Args[1]) {
+			return
+		}
+		if err := serveNotProvisioned(cellID()); err != nil {
+			fmt.Fprintln(os.Stderr, "launcher:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "launcher:", err)
+		os.Exit(64)
+	}
+	// The lead's build migrates and seeds the control plane's database too,
+	// first, as the control plane's own process.
+	if len(os.Args) > 1 && (os.Args[1] == "migrate" || os.Args[1] == "seed") && leadsPlatform() {
+		if err := runPlatformStep(startEnv, os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "launcher:", err)
+			os.Exit(1)
+		}
+	}
 	if len(os.Args) > 1 && os.Args[1] == "migrate" {
 		if err := runMigrate(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "launcher:", err)
@@ -167,7 +217,11 @@ var errPrepareFailed = errors.New("prepare failed")
 
 // executeServer runs the nextgen server command with args. Tests replace it.
 var executeServer = func(args []string) error {
-	cmd := server.NewCommand()
+	var opts []server.Option
+	if platformBeside != nil {
+		opts = append(opts, server.WithPlatformBeside(*platformBeside))
+	}
+	cmd := server.NewCommand(opts...)
 	cmd.SetArgs(args)
 	return cmd.Execute()
 }
@@ -185,7 +239,7 @@ func runMigrate(extra []string) error {
 	}
 	if err := executeServer(args); err == nil {
 		return nil
-	} else if os.Getenv("VERCEL_ENV") != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
+	} else if deploymentEnv() != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
 		return err
 	}
 
@@ -211,7 +265,7 @@ func runMigrate(extra []string) error {
 // would otherwise each store the platform's schema and deploy a release of
 // their own. A local run has no build step and seeds when it starts.
 func runSeed() error {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	if !deployed(env) {
 		fmt.Fprintln(os.Stderr, "launcher: not a deployment, nothing to seed here: a local run seeds its database when it starts")
 		return nil
@@ -409,7 +463,25 @@ func productionBranch() string {
 	return "main"
 }
 
-// deployed reports whether the process runs in a Vercel deployment, where a
+// deploymentEnv is the deployment the process runs in: "production",
+// "preview", or "" for a local run. NEXTGEN_DEPLOYMENT_ENV names it on a
+// platform other than Vercel (Cloud Run), else Vercel's VERCEL_ENV does.
+func deploymentEnv() string {
+	if env := strings.TrimSpace(os.Getenv("NEXTGEN_DEPLOYMENT_ENV")); env != "" {
+		return env
+	}
+	return os.Getenv("VERCEL_ENV")
+}
+
+// onVercel reports whether the process runs as a Vercel function, the
+// launcher's default. A deployment elsewhere (Cloud Run) names itself with
+// NEXTGEN_DEPLOYMENT_ENV and has no VERCEL, which Vercel sets on every build
+// and function.
+func onVercel() bool {
+	return os.Getenv("VERCEL") != "" || strings.TrimSpace(os.Getenv("NEXTGEN_DEPLOYMENT_ENV")) == ""
+}
+
+// deployed reports whether the process runs in a deployment, where a
 // missing database URL is a misconfiguration and not a local run that may
 // fall back to the server's SQLite default.
 func deployed(env string) bool {
@@ -450,7 +522,7 @@ func vercelDefaults() error {
 // URL of the deployment's database (deploymentDatabase). A local run migrates
 // whatever the migrator URL, or else the server's own configuration, names.
 func prepareMigration(extra []string) ([]string, error) {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	dsn := os.Getenv(migratorDatabaseURLVar)
 	if deployed(env) {
 		target, preview, err := deploymentDatabase(env)
@@ -476,6 +548,11 @@ func prepareMigration(extra []string) ([]string, error) {
 	}
 	if dsn != "" {
 		if err := os.Setenv("NEXTGEN_DATABASE_POSTGRES", dsn); err != nil {
+			return nil, err
+		}
+		// The cell tables (cell.Migrate) live in the same database: migrate
+		// creates them there, as prepareServer points the function at it.
+		if err := setCellDirectory(dsn); err != nil {
 			return nil, err
 		}
 	}
@@ -625,9 +702,12 @@ type rendered struct {
 // the environment once they are on disk or parsed, so the server process does
 // not carry them.
 func render() (*rendered, error) {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	s, err := parseServing(env)
 	if err != nil {
+		return nil, err
+	}
+	if err := previewPlatformDSNs(env); err != nil {
 		return nil, err
 	}
 	if s.dsn != "" {
@@ -668,13 +748,23 @@ func render() (*rendered, error) {
 	// which reuses its connections, so the server never closes an idle one:
 	// an instance wakes from a pause with its idle timer long expired, and a
 	// POST the proxy sent on the connection the server then closed was a 502.
-	for key, value := range map[string]string{
+	forced := map[string]string{
 		"NEXTGEN_SERVER_ADDRESS":           ":" + port,
 		"NEXTGEN_SERVER_CONSOLE_ENABLED":   "false",
 		"NEXTGEN_SERVER_CONSOLE_PATH":      consolePath,
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER": "x-vercel-id",
 		"NEXTGEN_SERVER_IDLE_TIMEOUT":      "0",
-	} {
+	}
+	if !onVercel() {
+		// Off Vercel (Cloud Run) no edge serves the console or replaces
+		// x-vercel-id: a build with the console embedded serves it when
+		// NEXTGEN_SERVER_CONSOLE_ENABLED says so, and the server mints its
+		// own request IDs unless the deployment names a header its proxy
+		// overwrites.
+		delete(forced, "NEXTGEN_SERVER_CONSOLE_ENABLED")
+		delete(forced, "NEXTGEN_SERVER_REQUEST_ID_HEADER")
+	}
+	for key, value := range forced {
 		if err := os.Setenv(key, value); err != nil {
 			return nil, err
 		}
@@ -748,6 +838,11 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 	if r.dsn != "" {
 		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s\n", describeEnv(r.env), r.database)
+		// The control plane keeps its project directory in its own
+		// database (internal/cell).
+		if err := setCellDirectory(r.dsn); err != nil {
+			return nil, err
+		}
 	}
 	if r.previousID != "" {
 		fmt.Fprintf(os.Stderr, "launcher: master key %s, re-wrapping what %s wrapped; delete MASTER_KEY_PREVIOUS_PEM_B64 and MASTER_KEY_PREVIOUS_ID only after the runbook's re-wrap check (docs/runbooks/cloud.md, \"Rotating the master key\")\n", r.keyID, r.previousID)
@@ -761,8 +856,12 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
-		if err := vercelDefaults(); err != nil {
-			return nil, err
+		// A container platform (NEXTGEN_DEPLOYMENT_ENV) gives the server a
+		// cgroup limit to read; a Vercel function has none.
+		if os.Getenv("NEXTGEN_DEPLOYMENT_ENV") == "" {
+			if err := vercelDefaults(); err != nil {
+				return nil, err
+			}
 		}
 	} else {
 		if r.dsn == "" {

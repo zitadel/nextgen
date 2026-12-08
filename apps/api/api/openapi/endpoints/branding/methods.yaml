@@ -17,7 +17,7 @@ post:
   tags:
     - Branding
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - branding.write
@@ -54,12 +54,12 @@ get:
     Every publish adds a revision, so the list grows without bound. Pass
     `next_page_token` back as `page_token` to read the next page.
 
-    The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
+    The `id` of an entry is the revision ID that `getBranding` (`GET /projects/{project_id}/branding/{branding_id}`) takes and
     that a release pins for `kind: branding`.
   tags:
     - Branding
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
   security:

@@ -14,7 +14,8 @@ const SERVERS = [
 const platform = usePlatformMock();
 
 const DEPLOYMENT_ID = /^dep_[a-zA-Z0-9_-]+$/;
-const DEPLOYMENTS_URL = /^http:\/\/mock\.zitadel\.test\/api\/v1\/deployments\?project_id=proj-/;
+const DEPLOYMENTS_URL =
+  /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[^/?]+\/deployments/;
 const A_RELEASE = "rel_01M6KPFXAE68N6G2X1HN5XD29R";
 const A_DEPLOYMENT = "dep_01KX5N7C9D2E7F0N9WD3P2E4YM6";
 const INVALID_DEPLOYMENT_ID =
@@ -42,7 +43,9 @@ describe("deployment rollback", () => {
           command: "deployment:rollback",
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
-          message: expect.stringMatching(/^GET http:\/\/mock\.zitadel\.test\/api\/v1\/deployments/),
+          message: expect.stringMatching(
+            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments/,
+          ),
           details: {
             status: 404,
             url: expect.stringMatching(DEPLOYMENTS_URL),

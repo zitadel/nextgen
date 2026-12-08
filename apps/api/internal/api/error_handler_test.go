@@ -55,9 +55,9 @@ func TestOgenErrorHandlerMissingSessionCookie(t *testing.T) {
 		method string
 		path   string
 	}{
-		{http.MethodGet, "/sessions/me"},
-		{http.MethodDelete, "/sessions/me"},
-		{http.MethodGet, "/users/me"},
+		{http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me"},
+		{http.MethodDelete, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me"},
+		{http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/me"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
@@ -84,7 +84,7 @@ func TestOgenErrorHandlerInvalidSessionCookie(t *testing.T) {
 
 	srv := newErrorHandlerTestServer(t, tokenService)
 
-	req := httptest.NewRequest(http.MethodGet, "/sessions/me", nil)
+	req := httptest.NewRequest(http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me", nil)
 	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "garbage"})
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
@@ -103,7 +103,7 @@ func TestOgenErrorHandlerSecurityErrorNormalizedMessage(t *testing.T) {
 	// querySessions requires oauth2; without credentials the security check
 	// fails before body and parameter decode and before any handler method runs.
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/sessions/query", nil))
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/query", nil))
 
 	require.Equal(t, http.StatusUnauthorized, rec.Code)
 	require.JSONEq(t,
@@ -127,19 +127,19 @@ func TestOgenErrorHandlerGrantSecurityStaysCredentialNeutral(t *testing.T) {
 		}{
 			{
 				name: "create",
-				req:  httptest.NewRequest(http.MethodPost, "/grants?project_id=proj_1", strings.NewReader(`{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`)),
+				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/grants", strings.NewReader(`{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`)),
 			},
 			{
 				name: "get",
-				req:  httptest.NewRequest(http.MethodGet, "/grants/asgn_1?project_id=proj_1", nil),
+				req:  httptest.NewRequest(http.MethodGet, "/projects/proj_1/grants/asgn_1", nil),
 			},
 			{
 				name: "delete",
-				req:  httptest.NewRequest(http.MethodDelete, "/grants/asgn_1?project_id=proj_1", nil),
+				req:  httptest.NewRequest(http.MethodDelete, "/projects/proj_1/grants/asgn_1", nil),
 			},
 			{
 				name: "query",
-				req:  httptest.NewRequest(http.MethodPost, "/grants/query?project_id=proj_1", strings.NewReader(`{}`)),
+				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/grants/query", strings.NewReader(`{}`)),
 			},
 		}
 		for _, tc := range tests {
@@ -164,11 +164,11 @@ func TestOgenErrorHandlerGrantSecurityStaysCredentialNeutral(t *testing.T) {
 		}{
 			{
 				name: "create",
-				req:  httptest.NewRequest(http.MethodPost, "/grants?project_id=proj_1", strings.NewReader(`{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`)),
+				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/grants", strings.NewReader(`{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`)),
 			},
 			{
 				name: "query",
-				req:  httptest.NewRequest(http.MethodPost, "/grants/query?project_id=proj_1", strings.NewReader(`{}`)),
+				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/grants/query", strings.NewReader(`{}`)),
 			},
 		}
 		for _, tc := range tests {
@@ -200,7 +200,7 @@ func TestOgenErrorHandlerQueryUsersSecurityStaysCredentialNeutral(t *testing.T) 
 	t.Run("missing credentials", func(t *testing.T) {
 		t.Parallel()
 		srv := newErrorHandlerTestServer(t, nil)
-		req := httptest.NewRequest(http.MethodPost, "/users/query", strings.NewReader(`{}`))
+		req := httptest.NewRequest(http.MethodPost, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/query", strings.NewReader(`{}`))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
 		srv.ServeHTTP(rec, req)
@@ -215,7 +215,7 @@ func TestOgenErrorHandlerQueryUsersSecurityStaysCredentialNeutral(t *testing.T) 
 		tokenService.EXPECT().IntrospectToken(gomock.Any(), "garbage").Return(nil, domain.ErrInvalidToken())
 		srv := newErrorHandlerTestServer(t, tokenService)
 
-		req := httptest.NewRequest(http.MethodPost, "/users/query", strings.NewReader(`{}`))
+		req := httptest.NewRequest(http.MethodPost, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/query", strings.NewReader(`{}`))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer garbage")
 		rec := httptest.NewRecorder()
@@ -235,35 +235,35 @@ var dualSchemeRequests = []struct {
 	path   string
 	body   string
 }{
-	{"grant create", http.MethodPost, "/grants?project_id=proj_1", `{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`},
-	{"grant get", http.MethodGet, "/grants/asgn_1?project_id=proj_1", ""},
-	{"grant delete", http.MethodDelete, "/grants/asgn_1?project_id=proj_1", ""},
-	{"grant query", http.MethodPost, "/grants/query?project_id=proj_1", `{}`},
-	{"users query", http.MethodPost, "/users/query", `{}`},
-	{"teams query", http.MethodPost, "/teams/query?project_id=proj_1", `{}`},
-	{"team get", http.MethodGet, "/teams/team_1", ""},
-	{"user create", http.MethodPost, "/users?project_id=proj_1", `{}`},
-	{"user get", http.MethodGet, "/users/user_1", ""},
-	{"user passkeys", http.MethodGet, "/users/user_1/passkeys", ""},
-	{"user patch", http.MethodPatch, "/users/user_1", `{"attributes":{"nickname":"x"}}`},
-	{"user delete", http.MethodDelete, "/users/user_1", ""},
-	{"team create", http.MethodPost, "/teams?project_id=proj_1", `{"name":"x"}`},
-	{"team update", http.MethodPatch, "/teams/team_1", `{"name":"x"}`},
-	{"schemas list", http.MethodGet, "/schemas?project_id=proj_1", ""},
-	{"schema get", http.MethodGet, "/schemas/schema_1?project_id=proj_1", ""},
-	{"flow definitions list", http.MethodGet, "/flow_definitions?project_id=proj_1", ""},
-	{"flow definition get", http.MethodGet, "/flow_definitions/fdef_1?project_id=proj_1", ""},
-	{"branding list", http.MethodGet, "/branding?project_id=proj_1", ""},
-	{"branding get", http.MethodGet, "/branding/brand_1?project_id=proj_1", ""},
-	{"idps query", http.MethodPost, "/idps/query?project_id=proj_1", `{}`},
-	{"idp get", http.MethodGet, "/idps/idp_1?project_id=proj_1", ""},
-	{"releases list", http.MethodGet, "/releases?project_id=proj_1", ""},
-	{"release get", http.MethodGet, "/releases/rel_1?project_id=proj_1", ""},
-	{"deployments list", http.MethodGet, "/deployments?project_id=proj_1", ""},
-	{"deployment get", http.MethodGet, "/deployments/dep_1?project_id=proj_1", ""},
-	{"deployment create", http.MethodPost, "/deployments?project_id=proj_1", `{"release_id":"rel_1","targets":["primary"]}`},
-	{"deployment rollback", http.MethodPost, "/deployments/dep_1/rollback?project_id=proj_1", `{}`},
-	{"release revoke", http.MethodPost, "/releases/rel_1/revoke?project_id=proj_1", ""},
+	{"grant create", http.MethodPost, "/projects/proj_1/grants", `{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`},
+	{"grant get", http.MethodGet, "/projects/proj_1/grants/asgn_1", ""},
+	{"grant delete", http.MethodDelete, "/projects/proj_1/grants/asgn_1", ""},
+	{"grant query", http.MethodPost, "/projects/proj_1/grants/query", `{}`},
+	{"users query", http.MethodPost, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/query", `{}`},
+	{"teams query", http.MethodPost, "/projects/proj_1/teams/query", `{}`},
+	{"team get", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", ""},
+	{"user create", http.MethodPost, "/projects/proj_1/users", `{}`},
+	{"user get", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/user_1", ""},
+	{"user passkeys", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/user_1/passkeys", ""},
+	{"user patch", http.MethodPatch, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/user_1", `{"attributes":{"nickname":"x"}}`},
+	{"user delete", http.MethodDelete, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/user_1", ""},
+	{"team create", http.MethodPost, "/projects/proj_1/teams", `{"name":"x"}`},
+	{"team update", http.MethodPatch, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", `{"name":"x"}`},
+	{"schemas list", http.MethodGet, "/projects/proj_1/schemas", ""},
+	{"schema get", http.MethodGet, "/projects/proj_1/schemas/schema_1", ""},
+	{"flow definitions list", http.MethodGet, "/projects/proj_1/flow_definitions", ""},
+	{"flow definition get", http.MethodGet, "/projects/proj_1/flow_definitions/fdef_1", ""},
+	{"branding list", http.MethodGet, "/projects/proj_1/branding", ""},
+	{"branding get", http.MethodGet, "/projects/proj_1/branding/brand_1", ""},
+	{"idps query", http.MethodPost, "/projects/proj_1/idps/query", `{}`},
+	{"idp get", http.MethodGet, "/projects/proj_1/idps/idp_1", ""},
+	{"releases list", http.MethodGet, "/projects/proj_1/releases", ""},
+	{"release get", http.MethodGet, "/projects/proj_1/releases/rel_1", ""},
+	{"deployments list", http.MethodGet, "/projects/proj_1/deployments", ""},
+	{"deployment get", http.MethodGet, "/projects/proj_1/deployments/dep_1", ""},
+	{"deployment create", http.MethodPost, "/projects/proj_1/deployments", `{"release_id":"rel_1","targets":["primary"]}`},
+	{"deployment rollback", http.MethodPost, "/projects/proj_1/deployments/dep_1/rollback", `{}`},
+	{"release revoke", http.MethodPost, "/projects/proj_1/releases/rel_1/revoke", ""},
 }
 
 func TestOgenErrorHandlerDualSchemeInvalidCookieStaysCredentialNeutral(t *testing.T) {
@@ -655,7 +655,7 @@ func TestOgenErrorHandlerLogsTheCSRFErrorItWasGiven(t *testing.T) {
 		Err:      domain.ErrAuthCSRFInvalid().WithParent(errors.New("origin mismatch")),
 	}
 	rec := httptest.NewRecorder()
-	OgenErrorHandler(0)(t.Context(), rec, httptest.NewRequest(http.MethodPost, "/teams", nil), err)
+	OgenErrorHandler(0)(t.Context(), rec, httptest.NewRequest(http.MethodPost, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams", nil), err)
 
 	require.Equal(t, http.StatusForbidden, rec.Code)
 	want := domain.ErrAuthCSRFInvalid()
@@ -674,7 +674,7 @@ func TestOgenErrorHandlerSecurityInternalErrorIs500(t *testing.T) {
 		Err:      domain.ErrInternal(errors.New("WithCSRFRequest is not wired")),
 	}
 	rec := httptest.NewRecorder()
-	OgenErrorHandler(0)(t.Context(), rec, httptest.NewRequest(http.MethodPost, "/teams", nil), err)
+	OgenErrorHandler(0)(t.Context(), rec, httptest.NewRequest(http.MethodPost, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams", nil), err)
 
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
 	require.JSONEq(t, `{"code":"internal","message":"An unexpected error occurred."}`, rec.Body.String())
@@ -771,22 +771,22 @@ func TestOgenErrorHandlerIntrospectionFailure(t *testing.T) {
 		wantStatus int
 		wantBody   string
 	}{
-		{"session me, token store down", http.MethodGet, "/sessions/me", false, storeDown, http.StatusInternalServerError, internal},
-		{"session me, token store unavailable", http.MethodGet, "/sessions/me", false, storeUnavailable, http.StatusServiceUnavailable, unavailable},
-		{"session me, token store not implemented", http.MethodGet, "/sessions/me", false, domain.ErrNotImplemented(), http.StatusNotImplemented, notImplemented},
-		{"session me, key unwrap failed", http.MethodGet, "/sessions/me", false, keyUnwrapFailed, http.StatusInternalServerError, internal},
-		{"session me, unclassified error", http.MethodGet, "/sessions/me", false, unclassified, http.StatusInternalServerError, internal},
-		{"session me, revoked token", http.MethodGet, "/sessions/me", false, domain.ErrTokenRevoked(), http.StatusUnauthorized, sessionRefused},
-		{"session me, invalid token", http.MethodGet, "/sessions/me", false, domain.ErrInvalidToken(), http.StatusUnauthorized, sessionRefused},
-		{"user me, token store down", http.MethodGet, "/users/me", false, storeDown, http.StatusInternalServerError, internal},
-		{"dual-scheme cookie, token store down", http.MethodGet, "/teams/team_1", false, storeDown, http.StatusInternalServerError, internal},
-		{"dual-scheme cookie, token store unavailable", http.MethodGet, "/teams/team_1", false, storeUnavailable, http.StatusServiceUnavailable, unavailable},
-		{"dual-scheme cookie, revoked token", http.MethodGet, "/teams/team_1", false, domain.ErrTokenRevoked(), http.StatusUnauthorized, credentialRefused},
-		{"bearer, token store down", http.MethodGet, "/teams/team_1", true, storeDown, http.StatusInternalServerError, internal},
-		{"bearer, token store unavailable", http.MethodGet, "/teams/team_1", true, storeUnavailable, http.StatusServiceUnavailable, unavailable},
-		{"bearer, token store not implemented", http.MethodGet, "/teams/team_1", true, domain.ErrNotImplemented(), http.StatusNotImplemented, notImplemented},
-		{"bearer, unclassified error", http.MethodGet, "/teams/team_1", true, unclassified, http.StatusInternalServerError, internal},
-		{"bearer, revoked token", http.MethodGet, "/teams/team_1", true, domain.ErrTokenRevoked(), http.StatusUnauthorized, credentialRefused},
+		{"session me, token store down", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me", false, storeDown, http.StatusInternalServerError, internal},
+		{"session me, token store unavailable", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me", false, storeUnavailable, http.StatusServiceUnavailable, unavailable},
+		{"session me, token store not implemented", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me", false, domain.ErrNotImplemented(), http.StatusNotImplemented, notImplemented},
+		{"session me, key unwrap failed", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me", false, keyUnwrapFailed, http.StatusInternalServerError, internal},
+		{"session me, unclassified error", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me", false, unclassified, http.StatusInternalServerError, internal},
+		{"session me, revoked token", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me", false, domain.ErrTokenRevoked(), http.StatusUnauthorized, sessionRefused},
+		{"session me, invalid token", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me", false, domain.ErrInvalidToken(), http.StatusUnauthorized, sessionRefused},
+		{"user me, token store down", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/me", false, storeDown, http.StatusInternalServerError, internal},
+		{"dual-scheme cookie, token store down", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", false, storeDown, http.StatusInternalServerError, internal},
+		{"dual-scheme cookie, token store unavailable", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", false, storeUnavailable, http.StatusServiceUnavailable, unavailable},
+		{"dual-scheme cookie, revoked token", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", false, domain.ErrTokenRevoked(), http.StatusUnauthorized, credentialRefused},
+		{"bearer, token store down", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", true, storeDown, http.StatusInternalServerError, internal},
+		{"bearer, token store unavailable", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", true, storeUnavailable, http.StatusServiceUnavailable, unavailable},
+		{"bearer, token store not implemented", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", true, domain.ErrNotImplemented(), http.StatusNotImplemented, notImplemented},
+		{"bearer, unclassified error", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", true, unclassified, http.StatusInternalServerError, internal},
+		{"bearer, revoked token", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", true, domain.ErrTokenRevoked(), http.StatusUnauthorized, credentialRefused},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -846,8 +846,8 @@ func TestOgenErrorHandlerMalformedCredentialHeader(t *testing.T) {
 			bearer  bool
 			refused string
 		}{
-			{"session me", "/sessions/me", false, sessionRefused},
-			{"bearer", "/teams/team_1", true, credentialRefused},
+			{"session me", "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me", false, sessionRefused},
+			{"bearer", "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", true, credentialRefused},
 		} {
 			t.Run(scheme.name+", "+tc.name, func(t *testing.T) {
 				t.Parallel()
@@ -1058,7 +1058,7 @@ func TestOgenErrorHandlerLogsSecurityInternalErrorOnce(t *testing.T) {
 	tokenService := mocks.NewMockTokenService(mock)
 	tokenService.EXPECT().IntrospectToken(gomock.Any(), "credential").
 		Return(nil, domain.ErrInternal(errors.New("connection refused")).WithMessage("failed to read token record"))
-	req := httptest.NewRequest(http.MethodGet, "/sessions/me", nil)
+	req := httptest.NewRequest(http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me", nil)
 	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "credential"})
 
 	rec, records, operationID := serveAndRecordLogs(t, errorStubHandler{}, tokenService, req)
@@ -1299,7 +1299,7 @@ func TestOgenErrorHandlerNamesTheInvalidParameter(t *testing.T) {
 		Return(&domain.Token{Type: domain.TokenTypeProjectToken, ProjectID: "proj_1"}, nil)
 	srv := newErrorHandlerTestServer(t, tokenService)
 
-	req := httptest.NewRequest(http.MethodGet, "/users/123", nil)
+	req := httptest.NewRequest(http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/123", nil)
 	req.Header.Set("Authorization", "Bearer credential")
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
@@ -1319,7 +1319,7 @@ func TestOgenErrorHandlerLogsTheInvalidParameterName(t *testing.T) {
 	tokenService.EXPECT().IntrospectToken(gomock.Any(), "credential").
 		Return(&domain.Token{Type: domain.TokenTypeProjectToken, ProjectID: "proj_1"}, nil)
 
-	req := httptest.NewRequest(http.MethodGet, "/users/s3cr3t-value-xyz", nil)
+	req := httptest.NewRequest(http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/s3cr3t-value-xyz", nil)
 	req.Header.Set("Authorization", "Bearer credential")
 	rec, records, _ := serveAndRecordLogs(t, errorStubHandler{}, tokenService, req)
 
@@ -1385,8 +1385,8 @@ func TestOgenErrorHandlerChallengesForAnInsufficientScope(t *testing.T) {
 	}
 }
 
-// Only the password-hashing busy 429 carries Retry-After: the wait in whole
-// seconds, rounded and floored at minRetryAfter. The outermost domain code
+// The password-hashing busy 429 carries Retry-After: the wait in whole
+// seconds, rounded and floored at minRetryAfter. A 503 carries a short one. The outermost domain code
 // decides, so a wrapped busy error still gets it and a fault that wraps one
 // does not.
 func TestOgenErrorHandlerRetryAfter(t *testing.T) {
@@ -1426,6 +1426,13 @@ func TestOgenErrorHandlerRetryAfter(t *testing.T) {
 		rec := serve(time.Second, domain.ErrInternal(busy))
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
 		require.Empty(t, rec.Header().Get("Retry-After"))
+	})
+
+	t.Run("a 503 tells the client to retry shortly", func(t *testing.T) {
+		t.Parallel()
+		rec := serve(time.Second, domain.ErrUnavailable())
+		require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+		require.Equal(t, unavailableRetryAfter, rec.Header().Get("Retry-After"))
 	})
 
 	t.Run("other errors are left alone", func(t *testing.T) {

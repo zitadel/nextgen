@@ -246,6 +246,7 @@ func TestQueryUsersSessionCaller(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	client.SetSessionToken(sessionToken)
+	client.SetProject(project.ID)
 
 	resp, err := client.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{})
 	require.NoError(t, err)
@@ -267,6 +268,7 @@ func TestQueryUsersSessionCaller(t *testing.T) {
 		stranger, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		stranger.SetSessionToken(strangerToken)
+		stranger.SetProject(project.ID)
 		resp, err := stranger.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{})
 		require.NoError(t, err)
 		page, ok := resp.(*api.QueryUsersResponse)

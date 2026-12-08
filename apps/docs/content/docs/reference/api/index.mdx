@@ -17,7 +17,7 @@ Use it when you need exact request bodies, response shapes, auth requirements, a
 
 ## Base URL
 
-The API lives under `/api/v1` on the server's origin, and an operation's path follows it: `POST /projects` is `https://preview.zitadel.com/api/v1/projects` on the hosted preview.
+The API lives under `/api/v1` on the server's origin, and an operation's path follows it, under `/platform` for what concerns the people around projects or under `/projects/{project_id}` for everything inside one: `POST /projects` is `https://preview.zitadel.com/api/v1/projects` on the hosted preview.
 
 | Server | Base URL |
 | --- | --- |
@@ -84,7 +84,7 @@ A list is paged with a cursor. Set the page size with `limit`, from 1 to 100, 20
 A `GET` list takes both as query parameters, a `POST …/query` in its JSON body:
 
 ```bash
-curl -X POST "$ZITADEL_URL/api/v1/users/query" \
+curl -X POST "$ZITADEL_URL/api/v1/projects/$ZITADEL_PROJECT_ID/users/query" \
   -H "Authorization: Bearer $ZITADEL_PROJECT_SECRET" \
   -H "Content-Type: application/json" \
   -d '{"limit": 50, "page_token": "<next_page_token from the previous page>"}'
@@ -124,6 +124,8 @@ Some operations declare a `429 Too Many Requests` response, with the error envel
 
 <Cards>
   <Card title="Projects" href="/docs/reference/api/projects" description="Create, claim and manage projects and their origin patterns." />
+  <Card title="Platform" href="/docs/reference/api/platform" description="Manage the platform itself, the project behind the console's sign-in, at its own paths." />
+  <Card title="Platform accounts" href="/docs/reference/api/platform-accounts" description="Manage the people who sign in to Zitadel, with their teams and sessions." />
   <Card title="Teams" href="/docs/reference/api/teams" description="Create and manage the teams that group a project's users." />
   <Card title="Users" href="/docs/reference/api/users" description="Create and manage users, with their passwords, passkeys, identity links and teams." />
   <Card title="Grants" href="/docs/reference/api/grants" description="Give a user or team the viewer, editor or admin role on a project." />

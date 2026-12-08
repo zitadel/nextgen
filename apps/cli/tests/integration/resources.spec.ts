@@ -118,7 +118,8 @@ async function aGrant(app: ScaffoldedApp): Promise<string> {
  */
 async function aSession(app: ScaffoldedApp): Promise<string> {
   const { ZITADEL_PROJECT_ID } = await app.developmentValues();
-  const result = await app.api("createSession", "--field", `project_id=${ZITADEL_PROJECT_ID}`);
+  expect(ZITADEL_PROJECT_ID, "the app should have a project").toBeDefined();
+  const result = await app.api("createSession", ZITADEL_PROJECT_ID ?? "");
   expect(result, "arranging the session should have succeeded").toSucceed();
   return app.envelopeOf<{ session: { session_id: string } }>(result).data.session.session_id;
 }
@@ -192,7 +193,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 16 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -217,7 +218,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 16 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -242,7 +243,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 16 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -270,12 +271,12 @@ describe("resources", () => {
           source: MOCK_SERVER_URL,
           code: "E_NETWORK",
           message: expect.stringMatching(
-            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/idps\/query\?project_id=proj-\S+ got no response$/,
+            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-\S+\/idps\/query got no response$/,
           ),
           hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
           details: {
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/idps\/query\?project_id=proj-/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[^/?]+\/idps\/query/,
             ),
             reason: "unreachable",
           },
@@ -352,7 +353,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 16 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,

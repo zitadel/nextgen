@@ -55,7 +55,7 @@ get:
       schema:
         type: string
       example: acme
-    # The name, values and sort keys of `GET /events`' `order`. There it
+    # The name, values and sort keys of `GET /projects/{project_id}/events`' `order`. There it
     # defaults to `desc`; here leaving it out lists by project ID.
     - name: order
       in: query
@@ -82,7 +82,6 @@ get:
       schema:
         type: boolean
       example: true
-    - $ref: ../../../../components/parameters/session-project-id.yaml
   responses:
     '200':
       description: The projects the session user can act on.

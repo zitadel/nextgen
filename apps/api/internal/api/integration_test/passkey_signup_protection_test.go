@@ -48,7 +48,7 @@ func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 	client, err := helpers.NewApiClient(testServer.URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
-	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: passkeySignupFlowDefinition(defaultSchemaURL())})
+	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{FlowDefinition: passkeySignupFlowDefinition(defaultSchemaURL())}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
 	deployPrimary(t, project.ID)
@@ -56,7 +56,7 @@ func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 	origin := passkeyOrigin(t, testServer.URL)
 	rp := virtualwebauthn.RelyingParty{ID: origin.Hostname(), Name: origin.Hostname(), Origin: origin.String()}
 
-	started, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{ProjectID: api.ProjectID(project.ID), Purpose: api.CreateFlowRequestPurposeRegister}, api.CreateFlowParams{})
+	started, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{Purpose: api.CreateFlowRequestPurposeRegister}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, started, helpers.MustMarshal(t, started))
 	start := started.(*api.FlowResponseHeaders)
@@ -119,7 +119,7 @@ func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 
 	// The email is taken now: a second sign-up is refused before a ceremony
 	// reaches the browser, so no passkey is saved for a user never created.
-	restarted, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{ProjectID: api.ProjectID(project.ID), Purpose: api.CreateFlowRequestPurposeRegister}, api.CreateFlowParams{})
+	restarted, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{Purpose: api.CreateFlowRequestPurposeRegister}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, restarted, helpers.MustMarshal(t, restarted))
 	restart := restarted.(*api.FlowResponseHeaders)
@@ -158,13 +158,13 @@ func TestPasskeySignupFallsBackToAPasswordWithTheSignupProof(t *testing.T) {
 			"submit": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
 		}),
 	})
-	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: definition})
+	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{FlowDefinition: definition}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
 	deployPrimary(t, project.ID)
 
 	origin := passkeyOrigin(t, testServer.URL)
-	started, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{ProjectID: api.ProjectID(project.ID), Purpose: api.CreateFlowRequestPurposeRegister}, api.CreateFlowParams{})
+	started, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{Purpose: api.CreateFlowRequestPurposeRegister}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, started, helpers.MustMarshal(t, started))
 	start := started.(*api.FlowResponseHeaders)

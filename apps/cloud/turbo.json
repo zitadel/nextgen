@@ -21,7 +21,7 @@
     "build": {
       "cache": false,
       "dependsOn": ["nextgen#go-sources"],
-      "env": ["GOFLAGS", "GOEXPERIMENT", "GOOS", "GOARCH", "GOAMD64", "GOARM64"],
+      "env": ["GOFLAGS", "GOEXPERIMENT", "GOOS", "GOARCH", "GOAMD64", "GOARM64", "NEXTGEN_CELL"],
       "inputs": ["package.json", "turbo.json", "build-launcher.sh", "$TURBO_ROOT$/apps/server/package.json", "$TURBO_ROOT$/go.work", "$TURBO_ROOT$/go.work.sum"],
       "outputs": ["dist/nextgen-launcher"]
     },

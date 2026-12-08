@@ -34,7 +34,7 @@ description: |
 
   **The two team fields answer different questions.** `team_id` is membership:
   which team the user collaborates in, readable per user at
-  `GET /users/{user_id}/teams`. `lifecycle_owner_team_id` is ownership: which
+  `GET /projects/{project_id}/users/{user_id}/teams`. `lifecycle_owner_team_id` is ownership: which
   team may deprovision the user. A user can belong to many teams while owning
   their own lifecycle, so the two disagree often and neither implies the other.
 

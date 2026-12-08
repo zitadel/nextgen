@@ -43,7 +43,7 @@ post:
     - oauth2:
         - idp.write
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   requestBody:
     required: true
     content:

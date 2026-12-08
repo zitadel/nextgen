@@ -5,7 +5,7 @@ post:
   summary: Revoke a release
   description: |
     Revokes a release, so that its content is never served again. Pass the
-    `id` that `createRelease` (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`) returns. It
+    `id` that `createRelease` (`POST /projects/{project_id}/releases`), `buildRelease` (`POST /projects/{project_id}/releases/build`) or `listReleases` (`GET /projects/{project_id}/releases`) returns. It
     records a `release.revoked` event.
 
     From then on the release cannot be deployed. Every path that would serve
@@ -35,7 +35,7 @@ post:
         - release.write
     - sessionCookie: []
   parameters:
-    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/release-id.yaml
   responses:
     '200':

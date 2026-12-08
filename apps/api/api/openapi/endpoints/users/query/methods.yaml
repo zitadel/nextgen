@@ -31,7 +31,7 @@ post:
         - user.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id-query.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the users of a project.
     required: true

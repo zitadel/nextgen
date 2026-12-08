@@ -5,6 +5,14 @@ const grace = { user_id: "usr_picker_grace", display: "Grace Picker" };
 const shop = { id: "proj_picker_shop", name: "Shop" };
 const store = { id: "proj_picker_store", name: "Store" };
 
+/** Where the page reads the reader's session: the platform's own. */
+const sessionRead = "/api/v1/platform/sessions/me";
+
+/** The project a sent request's path names. */
+function projectIn(url: URL | undefined): string | undefined {
+  return url?.pathname.match(/^\/api\/v1\/(?:platform\/)?projects\/([^/]+)/)?.[1];
+}
+
 // Every API call is answered here, including Send: these tests can also run
 // against a deployment without reading or changing anyone's real projects.
 async function stubApi(context: BrowserContext, baseURL: string) {
@@ -20,9 +28,9 @@ async function stubApi(context: BrowserContext, baseURL: string) {
     (url) => url.origin === origin && !url.pathname.startsWith("/docs"),
     async (route) => {
       const url = new URL(route.request().url());
-      if (url.pathname === "/api/v1/sessions/me") {
+      if (url.pathname === sessionRead) {
         await route.fulfill({ status: state.reader ? 200 : 401, json: { user: state.reader } });
-      } else if (url.pathname === "/api/v1/users/me/projects") {
+      } else if (url.pathname === "/api/v1/platform/me/projects") {
         state.listed.push(url);
         // Status 0: the request fails without an answer.
         if (state.status === 0) {
@@ -38,7 +46,7 @@ async function stubApi(context: BrowserContext, baseURL: string) {
           },
         });
       } else if (
-        url.pathname === "/api/v1/teams/query" ||
+        url.pathname.startsWith("/api/v1/projects/") ||
         url.pathname.startsWith("/api/v1/projects/")
       ) {
         state.sent.push(url);
@@ -53,7 +61,7 @@ async function stubApi(context: BrowserContext, baseURL: string) {
 
 async function openPlayground(page: Page, operation = "teams/queryTeams", title = "Query teams") {
   const session = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/api/v1/sessions/me",
+    (response) => new URL(response.url()).pathname === sessionRead,
   );
   await page.goto(`/docs/reference/api/${operation}`);
   // Wait for session discovery before opening: the operation's auth order
@@ -70,7 +78,7 @@ test("project selection is lazy, searchable, paginated, and updates the request 
 }) => {
   const state = await stubApi(context, baseURL!);
   const playground = await openPlayground(page);
-  const project = playground.getByRole("textbox", { name: "project_id", exact: true });
+  const project = playground.getByRole("textbox", { name: "project_id", exact: true }).first();
   const original = await project.inputValue();
   expect(state.listed).toEqual([]);
   await playground.getByRole("button", { name: "Choose project…" }).click();
@@ -93,7 +101,7 @@ test("project selection is lazy, searchable, paginated, and updates the request 
   await expect(project).toHaveValue(store.id);
   await expect(playground.locator("pre").filter({ hasText: "queryTeams" })).toContainText(store.id);
   await playground.getByRole("button", { name: /^Send/ }).click();
-  await expect.poll(() => state.sent.at(-1)?.searchParams.get("project_id")).toBe(store.id);
+  await expect.poll(() => projectIn(state.sent.at(-1))).toBe(store.id);
 
   // Reopening starts at the first page rather than appending the last page
   // again, while retaining the explicitly selected value.
@@ -110,11 +118,9 @@ test("project selection is lazy, searchable, paginated, and updates the request 
   await project.fill("proj_manual");
   await expect(playground.getByRole("button", { name: "Choose project…" })).toBeVisible();
   await playground.getByRole("button", { name: /^Send/ }).click();
-  await expect.poll(() => state.sent.at(-1)?.searchParams.get("project_id")).toBe("proj_manual");
-  await playground.getByRole("button", { name: "Use session’s project" }).click();
-  await playground.getByRole("button", { name: /^Send/ }).click();
-  await expect.poll(() => state.sent.length).toBe(3);
-  expect(state.sent[2]?.searchParams.has("project_id")).toBe(false);
+  await expect.poll(() => projectIn(state.sent.at(-1))).toBe("proj_manual");
+  // The project is a required part of the path: there is no session scope.
+  await expect(playground.getByRole("button", { name: "Use session’s project" })).toBeHidden();
 });
 
 test("errors and empty results keep manual entry usable and allow retry", async ({
@@ -133,16 +139,19 @@ test("errors and empty results keep manual entry usable and allow retry", async 
   state.status = 503;
   await playground.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(playground.getByRole("alert")).toContainText("503");
-  await playground.getByRole("textbox", { name: "project_id", exact: true }).fill("proj_manual");
+  await playground
+    .getByRole("textbox", { name: "project_id", exact: true })
+    .first()
+    .fill("proj_manual");
   state.status = 200;
   state.projects = [];
   await playground.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(playground.getByText("No accessible projects.", { exact: true })).toBeVisible();
   await playground.getByRole("searchbox").fill("absent");
   await expect(playground.getByText("No matching projects.", { exact: true })).toBeVisible();
-  await expect(playground.getByRole("textbox", { name: "project_id", exact: true })).toHaveValue(
-    "proj_manual",
-  );
+  await expect(
+    playground.getByRole("textbox", { name: "project_id", exact: true }).first(),
+  ).toHaveValue("proj_manual");
 });
 
 test("account changes discard a picked project and load the new account's projects", async ({
@@ -170,7 +179,7 @@ test("account changes discard a picked project and load the new account's projec
   ).toContainText(grace.display);
   expect(state.sent).toEqual([]);
   // An ID entered by hand sets the project again too.
-  const project = playground.getByRole("textbox", { name: "project_id", exact: true });
+  const project = playground.getByRole("textbox", { name: "project_id", exact: true }).first();
   await project.fill("proj_manual");
   await expect(changed).toBeHidden();
   await playground.getByRole("button", { name: "Choose project…" }).click();
@@ -182,7 +191,7 @@ test("account changes discard a picked project and load the new account's projec
   ).toBeHidden();
   await playground.getByRole("button", { name: "Store proj_picker_store", exact: true }).click();
   await playground.getByRole("button", { name: /^Send/ }).click();
-  await expect.poll(() => state.sent.at(-1)?.searchParams.get("project_id")).toBe(store.id);
+  await expect.poll(() => projectIn(state.sent.at(-1))).toBe(store.id);
 });
 
 test("bearer authentication hides session project suggestions and keeps manual scope", async ({
@@ -195,7 +204,10 @@ test("bearer authentication hides session project suggestions and keeps manual s
   await playground.getByRole("combobox").filter({ hasText: "sessionCookie" }).click();
   await page.getByRole("option", { name: "oauth2", exact: true }).click();
   await expect(playground.getByRole("button", { name: "Choose project…" })).toBeHidden();
-  await playground.getByRole("textbox", { name: "project_id", exact: true }).fill("proj_bearer");
+  await playground
+    .getByRole("textbox", { name: "project_id", exact: true })
+    .first()
+    .fill("proj_bearer");
   expect(state.listed).toEqual([]);
 });
 
@@ -213,18 +225,16 @@ test("project path parameters use the picker without offering an implicit sessio
   await expect.poll(() => state.sent.at(-1)?.pathname).toBe(`/api/v1/projects/${shop.id}`);
 });
 
-test("session home-project assertions never offer the target-project picker", async ({
+test("the signed-in user's own reads never offer the target-project picker", async ({
   page,
   context,
   baseURL,
 }) => {
   const state = await stubApi(context, baseURL!);
-  const playground = await openPlayground(
-    page,
-    "projects/listMyProjects",
-    "List the projects I can act on",
-  );
-  await expect(playground.getByRole("textbox", { name: "project_id", exact: true })).toBeVisible();
+  const playground = await openPlayground(page, "users/getMyUser", "Get my user information");
+  await expect(
+    playground.getByRole("textbox", { name: "project_id", exact: true }).first(),
+  ).toBeVisible();
   await expect(playground.getByRole("button", { name: "Choose project…" })).toBeHidden();
   expect(state.listed).toEqual([]);
 });
@@ -241,6 +251,9 @@ test("a signed-out reader can enter an ID but cannot load session projects", asy
   await page.getByRole("option", { name: "sessionCookie", exact: true }).click();
   await expect(playground.getByText("Sign in to the", { exact: false })).toBeVisible();
   await expect(playground.getByRole("button", { name: "Choose project…" })).toBeHidden();
-  await playground.getByRole("textbox", { name: "project_id", exact: true }).fill("proj_manual");
+  await playground
+    .getByRole("textbox", { name: "project_id", exact: true })
+    .first()
+    .fill("proj_manual");
   expect(state.listed).toEqual([]);
 });

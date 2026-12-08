@@ -180,7 +180,7 @@ describe("guidance content", () => {
     } as PatchContext;
     const reactAgents = agentsGuidanceSection(reactCtx);
     expect(reactAgents).toContain("`useSession()` hook from `@zitadel/sdk-react`");
-    expect(reactAgents).toContain("/__nextgen/api/v1/sessions/me?project_id=");
+    expect(reactAgents).toContain("/__nextgen/api/v1/projects/<project id>/sessions/me");
     expect(reactAgents).toContain("`error` is unknown, never signed-out");
     expect(reactAgents).not.toContain("@zitadel/sdk-next/session");
     expect(reactAgents).not.toContain("useAuth()");
@@ -198,7 +198,7 @@ describe("guidance content", () => {
       framework: { id: "unknown-spa", devPort: 5173, url: "http://localhost:5173" },
     } as PatchContext;
     const rawAgents = agentsGuidanceSection(rawCtx);
-    expect(rawAgents).toContain("/__nextgen/api/v1/sessions/me?project_id=");
+    expect(rawAgents).toContain("/__nextgen/api/v1/projects/<project id>/sessions/me");
     expect(rawAgents).toContain('cache: "no-store"');
     expect(rawAgents).toContain("401/auth.unauthorized");
     expect(rawAgents).toContain("403/sess.project_mismatch");

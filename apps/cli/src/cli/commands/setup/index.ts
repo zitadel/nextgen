@@ -302,6 +302,10 @@ export default class Setup extends Telemetered(
       description:
         "Dev-server port; also the issuer origin registered with Zitadel. Defaults to the detected port. Use distinct ports to run several scaffolded apps side by side. In an app already set up, moves it to this port: the dev script, ZITADEL_ISSUER and the allowed origin.",
     }),
+    residency: nonBlankString({
+      description:
+        "Where the project's data is kept, such as eu or us. Zitadel Cloud needs one and asks in a terminal; a self-hosted or local server takes none. It cannot be changed later.",
+    }),
     "skip-install": Flags.boolean({
       description: "Do not install dependencies after setup updates package.json.",
     }),
@@ -607,8 +611,10 @@ export default class Setup extends Telemetered(
       )
       .step(
         new CreateProject({
+          ask: this.ask,
           cwd: this.cwd,
           dryRun: this.dryRun,
+          nonInteractive: this.nonInteractive,
           signal: this.signal,
           suggest: this.suggest,
           ui: this.ui,

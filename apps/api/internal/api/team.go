@@ -25,7 +25,7 @@ func (h *Handler) CreateTeam(ctx context.Context, req *api.CreateTeamRequest, pa
 }
 
 func (h *Handler) GetTeam(ctx context.Context, params api.GetTeamParams) (api.GetTeamRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.TeamID), teamAccess, opRead)
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), string(params.TeamID), teamAccess, opRead)
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func (h *Handler) GetTeam(ctx context.Context, params api.GetTeamParams) (api.Ge
 }
 
 func (h *Handler) UpdateTeam(ctx context.Context, req *api.UpdateTeamRequest, params api.UpdateTeamParams) (api.UpdateTeamRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.TeamID), teamAccess, opWrite)
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), string(params.TeamID), teamAccess, opWrite)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (h *Handler) UpdateTeam(ctx context.Context, req *api.UpdateTeamRequest, pa
 }
 
 func (h *Handler) DeactivateTeam(ctx context.Context, params api.DeactivateTeamParams) (api.DeactivateTeamRes, error) {
-	projectID, err := h.requireTeamDelete(ctx, string(params.TeamID))
+	projectID, err := h.requireTeamDelete(ctx, string(params.ProjectID), string(params.TeamID))
 	if err != nil {
 		if errors.Is(err, errResourceGone) {
 			return &api.DeactivateTeamNoContent{}, nil
@@ -74,7 +74,7 @@ func (h *Handler) DeactivateTeam(ctx context.Context, params api.DeactivateTeamP
 }
 
 func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamMembershipRequest, params api.CreateTeamMembershipParams) (api.CreateTeamMembershipRes, error) {
-	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID), true)
+	projectID, err := h.requireTeamMembershipChange(ctx, string(params.ProjectID), string(params.TeamID), true)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamM
 // DeleteTeamMembership is held to the team rule as adding one is: removing a
 // member ends the roles the team gave them (ADR 094 §7).
 func (h *Handler) DeleteTeamMembership(ctx context.Context, params api.DeleteTeamMembershipParams) (api.DeleteTeamMembershipRes, error) {
-	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID), false)
+	projectID, err := h.requireTeamMembershipChange(ctx, string(params.ProjectID), string(params.TeamID), false)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func (h *Handler) DeleteTeamMembership(ctx context.Context, params api.DeleteTea
 }
 
 func (h *Handler) QueryTeams(ctx context.Context, req *api.QueryTeamsRequest, params api.QueryTeamsParams) (api.QueryTeamsRes, error) {
-	projectID := listProjectID(ctx, params.ProjectID)
+	projectID := listProjectID(ctx, api.NewOptProjectID(params.ProjectID))
 	ctx, _, err := h.requireProjectListAccess(ctx, projectID, teamAccess, domain.ResourceKindTeam)
 	if err != nil {
 		return nil, err

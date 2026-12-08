@@ -181,7 +181,7 @@ func TestBranding(t *testing.T) {
 	postBranding := func(t *testing.T, body string) (int, string) {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-			harness.APIBaseURL(t)+"/branding?project_id="+project.ID,
+			harness.APIBaseURL(t)+"/projects/"+project.ID+"/branding",
 			strings.NewReader(body))
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
@@ -301,9 +301,7 @@ func TestBranding(t *testing.T) {
 	t.Run("flow responses carry the latest revision", func(t *testing.T) {
 		schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 		defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-			ProjectID:      api.ProjectID(project.ID),
-			FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-		})
+			FlowDefinition: passwordLoginFlowDefinition(schemaURL)}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 
@@ -386,9 +384,7 @@ func TestBranding(t *testing.T) {
 
 		schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 		defResp, err := bareClient.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-			ProjectID:      api.ProjectID(bare.ID),
-			FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-		})
+			FlowDefinition: passwordLoginFlowDefinition(schemaURL)}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(bare.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 
@@ -402,9 +398,7 @@ func createBrandingTestFlow(t *testing.T, client *helpers.ApiClient, projectID s
 	t.Helper()
 	deployPrimary(t, projectID)
 	resp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(projectID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, "create flow: %s", helpers.MustMarshal(t, resp))
 	withHeaders := resp.(*api.FlowResponseHeaders)

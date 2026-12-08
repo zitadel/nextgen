@@ -11,21 +11,38 @@ type AddProjectOriginParams struct {
 
 // BuildReleaseParams is parameters of buildRelease operation.
 type BuildReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // CancelInvitationParams is parameters of cancelInvitation operation.
 type CancelInvitationParams struct {
-	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
-	// or `listInvitations` (`GET /invitations`) lists.
+	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation`
+	// (`POST /projects/{project_id}/invitations`) returns or `listInvitations`
+	// (`GET /projects/{project_id}/invitations`) lists.
 	InvitationID InvitationID
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// CancelPlatformInvitationParams is parameters of cancelPlatformInvitation operation.
+type CancelPlatformInvitationParams struct {
+	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation`
+	// (`POST /projects/{project_id}/invitations`) returns or `listInvitations`
+	// (`GET /projects/{project_id}/invitations`) lists.
+	InvitationID InvitationID
+}
+
+// CompletePlatformUserPasskeyRegistrationParams is parameters of completePlatformUserPasskeyRegistration operation.
+type CompletePlatformUserPasskeyRegistrationParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+	// The `registration_id` that `createUserPasskeyRegistration`
+	// (`POST /projects/{project_id}/users/{user_id}/passkeys/registrations`) returns.
+	RegistrationID string
 }
 
 // CompleteProjectClaimParams is parameters of completeProjectClaim operation.
@@ -37,23 +54,39 @@ type CompleteProjectClaimParams struct {
 
 // CompleteUserPasskeyRegistrationParams is parameters of completeUserPasskeyRegistration operation.
 type CompleteUserPasskeyRegistrationParams struct {
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
 	// The `registration_id` that `createUserPasskeyRegistration`
-	// (`POST /users/{user_id}/passkeys/registrations`) returns.
+	// (`POST /projects/{project_id}/users/{user_id}/passkeys/registrations`) returns.
 	RegistrationID string
+}
+
+// CreateAuthAttemptParams is parameters of createAuthAttempt operation.
+type CreateAuthAttemptParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // CreateAuthAttemptChallengeParams is parameters of createAuthAttemptChallenge operation.
 type CreateAuthAttemptChallengeParams struct {
-	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
 	AttemptID AttemptID
 }
 
 // CreateAuthAttemptHandoffParams is parameters of createAuthAttemptHandoff operation.
 type CreateAuthAttemptHandoffParams struct {
-	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
 	AttemptID AttemptID
 	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
 	// window return the cached payload without creating a new resource. See details in the endpoint
@@ -63,14 +96,16 @@ type CreateAuthAttemptHandoffParams struct {
 
 // CreateDeploymentParams is parameters of createDeployment operation.
 type CreateDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // CreateFlowParams is parameters of createFlow operation.
 type CreateFlowParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 	// Standard browser `Origin` header. Selects the deployment that serves this attempt: matched against
 	// the project's origin patterns and live previews, then against the deployment that origin serves.
 	// Browsers send it automatically; no client action is required. Absent when the caller is not a
@@ -80,18 +115,71 @@ type CreateFlowParams struct {
 
 // CreateGrantParams is parameters of createGrant operation.
 type CreateGrantParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // CreateInvitationParams is parameters of createInvitation operation.
 type CreateInvitationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// CreatePlatformAuthAttemptChallengeParams is parameters of createPlatformAuthAttemptChallenge operation.
+type CreatePlatformAuthAttemptChallengeParams struct {
+	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
+	AttemptID AttemptID
+}
+
+// CreatePlatformAuthAttemptHandoffParams is parameters of createPlatformAuthAttemptHandoff operation.
+type CreatePlatformAuthAttemptHandoffParams struct {
+	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
+	AttemptID AttemptID
+	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
+	// window return the cached payload without creating a new resource. See details in the endpoint
+	// description.
+	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+// CreatePlatformFlowParams is parameters of createPlatformFlow operation.
+type CreatePlatformFlowParams struct {
+	// Standard browser `Origin` header. Selects the deployment that serves this attempt: matched against
+	// the project's origin patterns and live previews, then against the deployment that origin serves.
+	// Browsers send it automatically; no client action is required. Absent when the caller is not a
+	// browser.
+	Origin OptURI `json:",omitempty,omitzero"`
+}
+
+// CreatePlatformTeamMembershipParams is parameters of createPlatformTeamMembership operation.
+type CreatePlatformTeamMembershipParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID TeamID
+}
+
+// CreatePlatformUserParams is parameters of createPlatformUser operation.
+type CreatePlatformUserParams struct {
+	// Adds the new user to this team: creating the user also creates an active membership in it. Omit it
+	// to create a user with no memberships. Use the `id` that `createTeam`
+	// (`POST /projects/{project_id}/teams`) returns or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) lists.
+	//
+	// This is team membership, not lifecycle ownership. It does not decide who may deprovision the user,
+	// and the created user stays self-owned either way. The owning team is reported on reads as
+	// `metadata.lifecycle_owner_team_id` and cannot be set through this API.
+	//
+	// The team also scopes team-unique attributes for this create: an attribute the schema marks unique
+	// per team is checked against this team's members.
+	TeamID OptTeamID `json:",omitempty,omitzero"`
+}
+
+// CreatePlatformUserPasskeyRegistrationParams is parameters of createPlatformUserPasskeyRegistration operation.
+type CreatePlatformUserPasskeyRegistrationParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
 }
 
 // CreateProjectClaimParams is parameters of createProjectClaim operation.
@@ -103,36 +191,44 @@ type CreateProjectClaimParams struct {
 
 // CreateReleaseParams is parameters of createRelease operation.
 type CreateReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// CreateSessionParams is parameters of createSession operation.
+type CreateSessionParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // CreateTeamParams is parameters of createTeam operation.
 type CreateTeamParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // CreateTeamMembershipParams is parameters of createTeamMembership operation.
 type CreateTeamMembershipParams struct {
-	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
-	// returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
 	TeamID TeamID
 }
 
 // CreateUserParams is parameters of createUser operation.
 type CreateUserParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Adds the new user to this team: creating the user also creates an active membership in it. Omit it
-	// to create a user with no memberships. Use the `id` that `createTeam` (`POST /teams`) returns or
-	// `queryTeams` (`POST /teams/query`) lists.
+	// to create a user with no memberships. Use the `id` that `createTeam`
+	// (`POST /projects/{project_id}/teams`) returns or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) lists.
 	//
 	// This is team membership, not lifecycle ownership. It does not decide who may deprovision the user,
 	// and the created user stays self-owned either way. The owning team is reported on reads as
@@ -145,51 +241,100 @@ type CreateUserParams struct {
 
 // CreateUserPasskeyRegistrationParams is parameters of createUserPasskeyRegistration operation.
 type CreateUserPasskeyRegistrationParams struct {
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
+}
+
+// DeactivatePlatformTeamParams is parameters of deactivatePlatformTeam operation.
+type DeactivatePlatformTeamParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID TeamID
 }
 
 // DeactivateTeamParams is parameters of deactivateTeam operation.
 type DeactivateTeamParams struct {
-	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
-	// returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
 	TeamID TeamID
 }
 
 // DeleteGrantParams is parameters of deleteGrant operation.
 type DeleteGrantParams struct {
-	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /grants`) returns or
-	// `queryGrants` (`POST /grants/query`) lists.
+	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /projects/{project_id}/grants`)
+	// returns or `queryGrants` (`POST /projects/{project_id}/grants/query`) lists.
 	GrantID string
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// DeletePlatformGrantParams is parameters of deletePlatformGrant operation.
+type DeletePlatformGrantParams struct {
+	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /projects/{project_id}/grants`)
+	// returns or `queryGrants` (`POST /projects/{project_id}/grants/query`) lists.
+	GrantID string
+}
+
+// DeletePlatformTeamMembershipParams is parameters of deletePlatformTeamMembership operation.
+type DeletePlatformTeamMembershipParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID TeamID
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+}
+
+// DeletePlatformUserParams is parameters of deletePlatformUser operation.
+type DeletePlatformUserParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+}
+
+// DeletePlatformVariableParams is parameters of deletePlatformVariable operation.
+type DeletePlatformVariableParams struct {
+	// The name of the variable.
+	VariableName VariableName
+	// The kind of value to address. Omit it for both kinds.
+	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
 // DeleteTeamMembershipParams is parameters of deleteTeamMembership operation.
 type DeleteTeamMembershipParams struct {
-	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
-	// returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
 	TeamID TeamID
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
 }
 
 // DeleteUserParams is parameters of deleteUser operation.
 type DeleteUserParams struct {
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
 }
 
 // DeleteVariableParams is parameters of deleteVariable operation.
 type DeleteVariableParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The name of the variable.
 	VariableName VariableName
@@ -199,18 +344,24 @@ type DeleteVariableParams struct {
 
 // EvaluatePolicyParams is parameters of evaluatePolicy operation.
 type EvaluatePolicyParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // ExchangeHandoffParams is parameters of exchangeHandoff operation.
 type ExchangeHandoffParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
+	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
+	// window return the cached payload without creating a new resource. See details in the endpoint
+	// description.
+	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+// ExchangePlatformHandoffParams is parameters of exchangePlatformHandoff operation.
+type ExchangePlatformHandoffParams struct {
 	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
 	// window return the cached payload without creating a new resource. See details in the endpoint
 	// description.
@@ -219,208 +370,355 @@ type ExchangeHandoffParams struct {
 
 // GetApplicationParams is parameters of getApplication operation.
 type GetApplicationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns.
+	// The application ID: the `id` that `publishApplication` (`POST /projects/{project_id}/applications`)
+	// returns.
 	ApplicationID string
 }
 
 // GetApplicationRevisionParams is parameters of getApplicationRevision operation.
 type GetApplicationRevisionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The revision ID: the `revision_id` that `publishApplication` (`POST /applications`) or
-	// `getApplication` returns, or that a release pins.
+	// The revision ID: the `revision_id` that `publishApplication`
+	// (`POST /projects/{project_id}/applications`) or `getApplication` returns, or that a release pins.
 	RevisionID ApplicationRevisionID
 }
 
 // GetAuthAttemptParams is parameters of getAuthAttempt operation.
 type GetAuthAttemptParams struct {
-	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
 	AttemptID AttemptID
 }
 
 // GetBrandingParams is parameters of getBranding operation.
 type GetBrandingParams struct {
-	// The branding revision ID: the `id` that `publishBranding` (`POST /branding`) returns or
-	// `listBranding` (`GET /branding`) lists.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The branding revision ID: the `id` that `publishBranding` (`POST /projects/{project_id}/branding`)
+	// returns or `listBranding` (`GET /projects/{project_id}/branding`) lists.
 	BrandingID string
 }
 
 // GetDeploymentParams is parameters of getDeployment operation.
 type GetDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
-	// `listDeployments` (`GET /deployments`) lists.
+	// The deployment ID: the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`)
+	// returns or `listDeployments` (`GET /projects/{project_id}/deployments`) lists.
 	DeploymentID DeploymentID
 }
 
 // GetEventParams is parameters of getEvent operation.
 type GetEventParams struct {
-	// The event ID (`evt_<opaque>`): the `id` that `listEvents` (`GET /events`) returns.
+	// The event ID (`evt_<opaque>`): the `id` that `listEvents` (`GET /projects/{project_id}/events`)
+	// returns.
 	EventID string
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // GetFlowDefinitionParams is parameters of getFlowDefinition operation.
 type GetFlowDefinitionParams struct {
-	// The `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The `id` that `publishFlowDefinition` (`POST /projects/{project_id}/flow_definitions`) returns.
 	FlowDefinitionID string
 }
 
 // GetFlowStepParams is parameters of getFlowStep operation.
 type GetFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
-	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
-	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
-	// response.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// Flow ID returned by POST /projects/{project_id}/flows or the latest POST
+	// /projects/{project_id}/flows/{flow_id}/submit. Names the flow's encrypted cookie,
+	// `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May change between
+	// responses when a flow pivot or pop occurs — always use the `id` from the latest response.
 	FlowID string
 }
 
 // GetGrantParams is parameters of getGrant operation.
 type GetGrantParams struct {
-	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /grants`) returns or
-	// `queryGrants` (`POST /grants/query`) lists.
+	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /projects/{project_id}/grants`)
+	// returns or `queryGrants` (`POST /projects/{project_id}/grants/query`) lists.
 	GrantID string
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Extra principal fields to add onto `user` or `team`. It takes the same values and needs the same
-	// `user.read` and `team.read` scopes as `POST /grants/query`.
+	// `user.read` and `team.read` scopes as `POST /projects/{project_id}/grants/query`.
 	Expand []GrantExpand `json:",omitempty"`
 }
 
 // GetIdpParams is parameters of getIdp operation.
 type GetIdpParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The connection ID: the `id` that `publishIdp` (`POST /idps`) returns or `queryIdps`
-	// (`POST /idps/query`) lists.
+	// The connection ID: the `id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns or
+	// `queryIdps` (`POST /projects/{project_id}/idps/query`) lists.
 	IdpID string
 }
 
 // GetIdpRevisionParams is parameters of getIdpRevision operation.
 type GetIdpRevisionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The revision ID: the `revision_id` that `publishIdp` (`POST /idps`) returns, or that
-	// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists.
+	// The revision ID: the `revision_id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns,
+	// or that `listIdpRevisions` (`GET /projects/{project_id}/idps/{idp_id}/revisions`) lists.
 	RevisionID string
 }
 
 // GetInvitationParams is parameters of getInvitation operation.
 type GetInvitationParams struct {
-	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
-	// or `listInvitations` (`GET /invitations`) lists.
+	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation`
+	// (`POST /projects/{project_id}/invitations`) returns or `listInvitations`
+	// (`GET /projects/{project_id}/invitations`) lists.
 	InvitationID InvitationID
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // GetMyPasswordStateParams is parameters of getMyPasswordState operation.
 type GetMyPasswordStateParams struct {
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // GetMySessionParams is parameters of getMySession operation.
 type GetMySessionParams struct {
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // GetMySessionCsrfTokenParams is parameters of getMySessionCsrfToken operation.
 type GetMySessionCsrfTokenParams struct {
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // GetMyUserParams is parameters of getMyUser operation.
 type GetMyUserParams struct {
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // GetMyUserSchemaParams is parameters of getMyUserSchema operation.
 type GetMyUserSchemaParams struct {
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // GetOAuthSettingsParams is parameters of getOAuthSettings operation.
 type GetOAuthSettingsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` pointer on the release that
-	// `buildRelease` (`POST /releases/build`) or `getRelease` (`GET /releases/{release_id}`) returns.
+	// `buildRelease` (`POST /projects/{project_id}/releases/build`) or `getRelease`
+	// (`GET /projects/{project_id}/releases/{release_id}`) returns.
 	OAuthSettingsID string
+}
+
+// GetPlatformApplicationParams is parameters of getPlatformApplication operation.
+type GetPlatformApplicationParams struct {
+	// The application ID: the `id` that `publishApplication` (`POST /projects/{project_id}/applications`)
+	// returns.
+	ApplicationID string
+}
+
+// GetPlatformApplicationRevisionParams is parameters of getPlatformApplicationRevision operation.
+type GetPlatformApplicationRevisionParams struct {
+	// The revision ID: the `revision_id` that `publishApplication`
+	// (`POST /projects/{project_id}/applications`) or `getApplication` returns, or that a release pins.
+	RevisionID ApplicationRevisionID
+}
+
+// GetPlatformAuthAttemptParams is parameters of getPlatformAuthAttempt operation.
+type GetPlatformAuthAttemptParams struct {
+	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
+	AttemptID AttemptID
+}
+
+// GetPlatformBrandingParams is parameters of getPlatformBranding operation.
+type GetPlatformBrandingParams struct {
+	// The branding revision ID: the `id` that `publishBranding` (`POST /projects/{project_id}/branding`)
+	// returns or `listBranding` (`GET /projects/{project_id}/branding`) lists.
+	BrandingID string
+}
+
+// GetPlatformDeploymentParams is parameters of getPlatformDeployment operation.
+type GetPlatformDeploymentParams struct {
+	// The deployment ID: the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`)
+	// returns or `listDeployments` (`GET /projects/{project_id}/deployments`) lists.
+	DeploymentID DeploymentID
+}
+
+// GetPlatformEventParams is parameters of getPlatformEvent operation.
+type GetPlatformEventParams struct {
+	// The event ID (`evt_<opaque>`): the `id` that `listEvents` (`GET /projects/{project_id}/events`)
+	// returns.
+	EventID string
+}
+
+// GetPlatformFlowDefinitionParams is parameters of getPlatformFlowDefinition operation.
+type GetPlatformFlowDefinitionParams struct {
+	// The `id` that `publishFlowDefinition` (`POST /projects/{project_id}/flow_definitions`) returns.
+	FlowDefinitionID string
+}
+
+// GetPlatformFlowStepParams is parameters of getPlatformFlowStep operation.
+type GetPlatformFlowStepParams struct {
+	// Flow ID returned by POST /projects/{project_id}/flows or the latest POST
+	// /projects/{project_id}/flows/{flow_id}/submit. Names the flow's encrypted cookie,
+	// `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May change between
+	// responses when a flow pivot or pop occurs — always use the `id` from the latest response.
+	FlowID string
+}
+
+// GetPlatformGrantParams is parameters of getPlatformGrant operation.
+type GetPlatformGrantParams struct {
+	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /projects/{project_id}/grants`)
+	// returns or `queryGrants` (`POST /projects/{project_id}/grants/query`) lists.
+	GrantID string
+	// Extra principal fields to add onto `user` or `team`. It takes the same values and needs the same
+	// `user.read` and `team.read` scopes as `POST /projects/{project_id}/grants/query`.
+	Expand []GrantExpand `json:",omitempty"`
+}
+
+// GetPlatformIdpParams is parameters of getPlatformIdp operation.
+type GetPlatformIdpParams struct {
+	// The connection ID: the `id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns or
+	// `queryIdps` (`POST /projects/{project_id}/idps/query`) lists.
+	IdpID string
+}
+
+// GetPlatformIdpRevisionParams is parameters of getPlatformIdpRevision operation.
+type GetPlatformIdpRevisionParams struct {
+	// The revision ID: the `revision_id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns,
+	// or that `listIdpRevisions` (`GET /projects/{project_id}/idps/{idp_id}/revisions`) lists.
+	RevisionID string
+}
+
+// GetPlatformInvitationParams is parameters of getPlatformInvitation operation.
+type GetPlatformInvitationParams struct {
+	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation`
+	// (`POST /projects/{project_id}/invitations`) returns or `listInvitations`
+	// (`GET /projects/{project_id}/invitations`) lists.
+	InvitationID InvitationID
+}
+
+// GetPlatformOAuthSettingsParams is parameters of getPlatformOAuthSettings operation.
+type GetPlatformOAuthSettingsParams struct {
+	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` pointer on the release that
+	// `buildRelease` (`POST /projects/{project_id}/releases/build`) or `getRelease`
+	// (`GET /projects/{project_id}/releases/{release_id}`) returns.
+	OAuthSettingsID string
+}
+
+// GetPlatformPolicyParams is parameters of getPlatformPolicy operation.
+type GetPlatformPolicyParams struct {
+	// The identifier of the policy, shared by all of its revisions.
+	PolicyID PolicyID
+}
+
+// GetPlatformPolicyRevisionParams is parameters of getPlatformPolicyRevision operation.
+type GetPlatformPolicyRevisionParams struct {
+	// The identifier of the policy revision.
+	RevisionID PolicyRevisionID
+}
+
+// GetPlatformReleaseParams is parameters of getPlatformRelease operation.
+type GetPlatformReleaseParams struct {
+	// The release ID: the `id` that `createRelease` (`POST /projects/{project_id}/releases`) returns or
+	// `listReleases` (`GET /projects/{project_id}/releases`) lists.
+	ReleaseID ReleaseID
+}
+
+// GetPlatformSchemaParams is parameters of getPlatformSchema operation.
+type GetPlatformSchemaParams struct {
+	// The schema ID: the `id` that `publishSchema` (`POST /projects/{project_id}/schemas`) returns or
+	// `listSchemas` (`GET /projects/{project_id}/schemas`) lists.
+	SchemaID string
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID OptTeamID `json:",omitempty,omitzero"`
+}
+
+// GetPlatformSessionParams is parameters of getPlatformSession operation.
+type GetPlatformSessionParams struct {
+	// The `session_id` that `createSession` (`POST /projects/{project_id}/sessions`) or `exchangeHandoff`
+	// (`POST /projects/{project_id}/sessions/exchange`) returns, or that `querySessions`
+	// (`POST /projects/{project_id}/sessions/query`) lists.
+	SessionID SessionID
+}
+
+// GetPlatformTeamParams is parameters of getPlatformTeam operation.
+type GetPlatformTeamParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID TeamID
+}
+
+// GetPlatformUserParams is parameters of getPlatformUser operation.
+type GetPlatformUserParams struct {
+	// Serves the user only when they hold an active membership in this team, and answers `404` otherwise.
+	// Use the `id` that `createTeam` (`POST /projects/{project_id}/teams`) returns or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) lists.
+	//
+	// This is team membership, not lifecycle ownership: it asks which team the user collaborates in, not
+	// which team may deprovision them. The owning team is reported separately as
+	// `metadata.lifecycle_owner_team_id`, and a user can belong to many teams while owning their own
+	// lifecycle.
+	//
+	// Only active memberships match. A user who has been invited but has not accepted is not served.
+	//
+	// It reads the user's memberships, so it takes the same permission as the `team_id` filter on
+	// `POST /projects/{project_id}/users/query`: `team_membership.read` for a project secret, read on the
+	// whole project for a console session. Otherwise the answer is `403 user.permission_denied`.
+	TeamID OptTeamID `json:",omitempty,omitzero"`
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+}
+
+// GetPlatformUserPasswordStateParams is parameters of getPlatformUserPasswordState operation.
+type GetPlatformUserPasswordStateParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+}
+
+// GetPlatformVariableParams is parameters of getPlatformVariable operation.
+type GetPlatformVariableParams struct {
+	// The name of the variable.
+	VariableName VariableName
+	// The kind of value to address. Omit it for both kinds.
+	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
 // GetPolicyParams is parameters of getPolicy operation.
 type GetPolicyParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The identifier of the policy, shared by all of its revisions.
 	PolicyID PolicyID
@@ -428,9 +726,8 @@ type GetPolicyParams struct {
 
 // GetPolicyRevisionParams is parameters of getPolicyRevision operation.
 type GetPolicyRevisionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The identifier of the policy revision.
 	RevisionID PolicyRevisionID
@@ -465,46 +762,56 @@ type GetProjectClaimWindowParams struct {
 
 // GetReleaseParams is parameters of getRelease operation.
 type GetReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The release ID: the `id` that `createRelease` (`POST /releases`) returns or `listReleases`
-	// (`GET /releases`) lists.
+	// The release ID: the `id` that `createRelease` (`POST /projects/{project_id}/releases`) returns or
+	// `listReleases` (`GET /projects/{project_id}/releases`) lists.
 	ReleaseID ReleaseID
 }
 
 // GetSchemaParams is parameters of getSchema operation.
 type GetSchemaParams struct {
-	// The schema ID: the `id` that `publishSchema` (`POST /schemas`) returns or `listSchemas`
-	// (`GET /schemas`) lists.
+	// The schema ID: the `id` that `publishSchema` (`POST /projects/{project_id}/schemas`) returns or
+	// `listSchemas` (`GET /projects/{project_id}/schemas`) lists.
 	SchemaID string
-	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
-	// returns.
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
-	// The project the request addresses, by the `id` that `createProject` (`POST /projects`) returns. Omit
-	// it to address the credential's own project.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // GetSessionParams is parameters of getSession operation.
 type GetSessionParams struct {
-	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
-	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) lists.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The `session_id` that `createSession` (`POST /projects/{project_id}/sessions`) or `exchangeHandoff`
+	// (`POST /projects/{project_id}/sessions/exchange`) returns, or that `querySessions`
+	// (`POST /projects/{project_id}/sessions/query`) lists.
 	SessionID SessionID
 }
 
 // GetTeamParams is parameters of getTeam operation.
 type GetTeamParams struct {
-	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
-	// returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
 	TeamID TeamID
 }
 
 // GetUserParams is parameters of getUser operation.
 type GetUserParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 	// Serves the user only when they hold an active membership in this team, and answers `404` otherwise.
-	// Use the `id` that `createTeam` (`POST /teams`) returns or `queryTeams` (`POST /teams/query`) lists.
+	// Use the `id` that `createTeam` (`POST /projects/{project_id}/teams`) returns or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) lists.
 	//
 	// This is team membership, not lifecycle ownership: it asks which team the user collaborates in, not
 	// which team may deprovision them. The owning team is reported separately as
@@ -514,26 +821,28 @@ type GetUserParams struct {
 	// Only active memberships match. A user who has been invited but has not accepted is not served.
 	//
 	// It reads the user's memberships, so it takes the same permission as the `team_id` filter on
-	// `POST /users/query`: `team_membership.read` for a project secret, read on the whole project for a
-	// console session. Otherwise the answer is `403 user.permission_denied`.
+	// `POST /projects/{project_id}/users/query`: `team_membership.read` for a project secret, read on the
+	// whole project for a console session. Otherwise the answer is `403 user.permission_denied`.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
 }
 
 // GetUserPasswordStateParams is parameters of getUserPasswordState operation.
 type GetUserPasswordStateParams struct {
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
 }
 
 // GetVariableParams is parameters of getVariable operation.
 type GetVariableParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The name of the variable.
 	VariableName VariableName
@@ -543,9 +852,8 @@ type GetVariableParams struct {
 
 // ListBrandingParams is parameters of listBranding operation.
 type ListBrandingParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -557,28 +865,27 @@ type ListBrandingParams struct {
 
 // ListDeploymentVariablesParams is parameters of listDeploymentVariables operation.
 type ListDeploymentVariablesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
-	// `listDeployments` (`GET /deployments`) lists.
+	// The deployment ID: the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`)
+	// returns or `listDeployments` (`GET /projects/{project_id}/deployments`) lists.
 	DeploymentID DeploymentID
 }
 
 // ListDeploymentsParams is parameters of listDeployments operation.
 type ListDeploymentsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Narrows the list to the deployments that targeted this origin, given exactly as the deployment
 	// records it. An origin no deployment targeted answers an empty list, not an error.
 	Origin OptOrigin `json:",omitempty,omitzero"`
 	// Narrows the list to the deployments of this release: the `id` that `createRelease`
-	// (`POST /releases`) returns or `listReleases` (`GET /releases`) lists. A release with nothing to
-	// list, one never deployed, one no longer served with `live=true`, or one of another project, answers
-	// an empty list, not an error.
+	// (`POST /projects/{project_id}/releases`) returns or `listReleases`
+	// (`GET /projects/{project_id}/releases`) lists. A release with nothing to list, one never deployed,
+	// one no longer served with `live=true`, or one of another project, answers an empty list, not an
+	// error.
 	ReleaseID OptReleaseID `json:",omitempty,omitzero"`
 	// Lists what each target serves now instead of the history. Defaults to `false`.
 	Live OptBool `json:",omitempty,omitzero"`
@@ -594,9 +901,8 @@ type ListDeploymentsParams struct {
 
 // ListEventsParams is parameters of listEvents operation.
 type ListEventsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Only events of this category. Repeat the parameter to match any of several categories.
 	Category []ListEventsCategoryItem `json:",omitempty"`
@@ -662,9 +968,8 @@ type ListFlowDefinitionsParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Only flow definitions with this purpose, for example `login`.
 	Purpose OptListFlowDefinitionsPurpose `json:",omitempty,omitzero"`
@@ -685,12 +990,11 @@ type ListFlowDefinitionsParams struct {
 
 // ListIdpRevisionsParams is parameters of listIdpRevisions operation.
 type ListIdpRevisionsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The connection ID: the `id` that `publishIdp` (`POST /idps`) returns or `queryIdps`
-	// (`POST /idps/query`) lists.
+	// The connection ID: the `id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns or
+	// `queryIdps` (`POST /projects/{project_id}/idps/query`) lists.
 	IdpID string
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -702,9 +1006,8 @@ type ListIdpRevisionsParams struct {
 
 // ListInvitationsParams is parameters of listInvitations operation.
 type ListInvitationsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -728,17 +1031,9 @@ type ListMyConsentsParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // ListMyIdentityLinksParams is parameters of listMyIdentityLinks operation.
@@ -749,17 +1044,9 @@ type ListMyIdentityLinksParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // ListMyPasskeysParams is parameters of listMyPasskeys operation.
@@ -770,21 +1057,63 @@ type ListMyPasskeysParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // ListMyPersonalAccessTokensParams is parameters of listMyPersonalAccessTokens operation.
 type ListMyPersonalAccessTokensParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListMyPlatformConsentsParams is parameters of listMyPlatformConsents operation.
+type ListMyPlatformConsentsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListMyPlatformIdentityLinksParams is parameters of listMyPlatformIdentityLinks operation.
+type ListMyPlatformIdentityLinksParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListMyPlatformPasskeysParams is parameters of listMyPlatformPasskeys operation.
+type ListMyPlatformPasskeysParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListMyPlatformSessionsParams is parameters of listMyPlatformSessions operation.
+type ListMyPlatformSessionsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListMyPlatformTeamsParams is parameters of listMyPlatformTeams operation.
+type ListMyPlatformTeamsParams struct {
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
 	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
@@ -813,17 +1142,6 @@ type ListMyProjectsParams struct {
 	// Leaves out the deployment's reserved platform project, the one the console signs in to. Defaults to
 	// `false`. Send the same value with every `page_token` the list returns.
 	ExcludePlatform OptBool `json:",omitempty,omitzero"`
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
 }
 
 // ListMySessionsParams is parameters of listMySessions operation.
@@ -834,17 +1152,9 @@ type ListMySessionsParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // ListMyTeamsParams is parameters of listMyTeams operation.
@@ -855,24 +1165,307 @@ type ListMyTeamsParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// ListPlatformBrandingParams is parameters of listPlatformBranding operation.
+type ListPlatformBrandingParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformDeploymentVariablesParams is parameters of listPlatformDeploymentVariables operation.
+type ListPlatformDeploymentVariablesParams struct {
+	// The deployment ID: the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`)
+	// returns or `listDeployments` (`GET /projects/{project_id}/deployments`) lists.
+	DeploymentID DeploymentID
+}
+
+// ListPlatformDeploymentsParams is parameters of listPlatformDeployments operation.
+type ListPlatformDeploymentsParams struct {
+	// Narrows the list to the deployments that targeted this origin, given exactly as the deployment
+	// records it. An origin no deployment targeted answers an empty list, not an error.
+	Origin OptOrigin `json:",omitempty,omitzero"`
+	// Narrows the list to the deployments of this release: the `id` that `createRelease`
+	// (`POST /projects/{project_id}/releases`) returns or `listReleases`
+	// (`GET /projects/{project_id}/releases`) lists. A release with nothing to list, one never deployed,
+	// one no longer served with `live=true`, or one of another project, answers an empty list, not an
+	// error.
+	ReleaseID OptReleaseID `json:",omitempty,omitzero"`
+	// Lists what each target serves now instead of the history. Defaults to `false`.
+	Live OptBool `json:",omitempty,omitzero"`
+	// Related objects to embed on each returned deployment.
+	Expand []DeploymentExpand `json:",omitempty"`
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformEventsParams is parameters of listPlatformEvents operation.
+type ListPlatformEventsParams struct {
+	// Only events of this category. Repeat the parameter to match any of several categories.
+	Category []ListPlatformEventsCategoryItem `json:",omitempty"`
+	// Only events with exactly this `event_type`. Repeat the parameter to match any of several types.
+	EventType []string `json:",omitempty"`
+	// Only events triggered by this actor ID.
+	ActorID OptString `json:",omitempty,omitzero"`
+	// Only events that concern this user ID, whoever triggered them: the user's sign-ins, sessions and
+	// credentials, and the changes made to the user. Events recorded by a server version before this
+	// filter existed are not matched; they leave the list as retention removes them.
+	UserID OptString `json:",omitempty,omitzero"`
+	// Only events produced by this application or agent.
+	ClientID OptString `json:",omitempty,omitzero"`
+	// Only events of this session ID.
+	SessionID OptString `json:",omitempty,omitzero"`
+	// Only events of this login flow ID.
+	FlowID OptString `json:",omitempty,omitzero"`
+	// Only events of this chain: the requests that one sign-in, invitation or project claim took, whoever
+	// sent them. Read the ID from the `correlation_id` of an event in the chain. Events recorded by a
+	// server version before this filter existed are not matched; they leave the list as retention removes
+	// them.
+	CorrelationID OptString `json:",omitempty,omitzero"`
+	// Only events of this HTTP request ID.
+	RequestID OptString `json:",omitempty,omitzero"`
+	// Only events with this device fingerprint ID.
+	Fingerprint OptString `json:",omitempty,omitzero"`
+	// Only events that affected this type of resource, such as `user`.
+	EntityType OptString `json:",omitempty,omitzero"`
+	// Only events that affected the resource with this ID.
+	EntityID OptString `json:",omitempty,omitzero"`
+	// Only events emitted under this team, as stored on the event.
+	TeamID OptString `json:",omitempty,omitzero"`
+	// Only `request.api` events of this API operation, the `payload.operation_id` they record, such as
+	// `createUser`. Repeat the parameter to match any of up to 10 operations. Requests recorded by a
+	// server version before this filter existed are not matched; they leave the list as retention removes
+	// them.
+	OperationID []string `json:",omitempty"`
+	// Only `request.api` events whose response status, the `payload.status` they record, is in this class:
+	// `4xx` is 400 to 499. Repeat the parameter to match any of several classes: `4xx` and `5xx` are the
+	// failed requests. Requests recorded by a server version before this filter existed are not matched;
+	// they leave the list as retention removes them.
+	StatusClass []ListPlatformEventsStatusClassItem `json:",omitempty"`
+	// Inclusive lower bound on `created_at` (RFC 3339).
+	CreatedAfter OptDateTime `json:",omitempty,omitzero"`
+	// Exclusive upper bound on `created_at` (RFC 3339).
+	CreatedBefore OptDateTime `json:",omitempty,omitzero"`
+	// The sort direction, by `created_at` and then `id`. The default `desc` lists the newest event first;
+	// `asc` lists the oldest first.
+	Order OptListPlatformEventsOrder `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+}
+
+// ListPlatformFlowDefinitionsParams is parameters of listPlatformFlowDefinitions operation.
+type ListPlatformFlowDefinitionsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Only flow definitions with this purpose, for example `login`.
+	Purpose OptListPlatformFlowDefinitionsPurpose `json:",omitempty,omitzero"`
+	// The flow name to filter by. Every revision of a flow shares its `name`, so the result is that flow's
+	// revisions, newest by creation time first.
+	Name OptString `json:",omitempty,omitzero"`
+	// Which revisions to return. Every revision of a flow shares its `name`, so publishing a definition
+	// under an existing `name` adds a new revision.
 	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
+	// `all` (the default) returns every revision: the full history an export, an audit or a GitOps diff
+	// needs. `latest` returns the newest revision of each `name`, which is one entry per flow.
 	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
+	Revisions OptListPlatformFlowDefinitionsRevisions `json:",omitempty,omitzero"`
+	// Related entities to embed on each returned flow definition.
+	Expand []FlowDefinitionExpand `json:",omitempty"`
+}
+
+// ListPlatformIdpRevisionsParams is parameters of listPlatformIdpRevisions operation.
+type ListPlatformIdpRevisionsParams struct {
+	// The connection ID: the `id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns or
+	// `queryIdps` (`POST /projects/{project_id}/idps/query`) lists.
+	IdpID string
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformInvitationsParams is parameters of listPlatformInvitations operation.
+type ListPlatformInvitationsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Only invitations with this status. Repeat the parameter to match any of several statuses.
+	Status []InvitationStatus `json:",omitempty"`
+	// Only invitations of this type.
+	Type OptListPlatformInvitationsType `json:",omitempty,omitzero"`
+	// Related objects to embed on each returned invitation.
+	Expand []InvitationExpand `json:",omitempty"`
+}
+
+// ListPlatformMembersParams is parameters of listPlatformMembers operation.
+type ListPlatformMembersParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Only the people whose strongest role is at least this strong. Absent lists everyone with a role.
+	Relation OptListPlatformMembersRelation `json:",omitempty,omitzero"`
+}
+
+// ListPlatformPoliciesParams is parameters of listPlatformPolicies operation.
+type ListPlatformPoliciesParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Only the policy of this name.
+	Policy OptPolicyName `json:",omitempty,omitzero"`
+}
+
+// ListPlatformPolicyRevisionsParams is parameters of listPlatformPolicyRevisions operation.
+type ListPlatformPolicyRevisionsParams struct {
+	// The identifier of the policy, shared by all of its revisions.
+	PolicyID PolicyID
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformPreviewsParams is parameters of listPlatformPreviews operation.
+type ListPlatformPreviewsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformReleasesParams is parameters of listPlatformReleases operation.
+type ListPlatformReleasesParams struct {
+	// Narrows the list to the release with this content digest, given in full with its `sha256:` prefix. A
+	// project holds at most one release per digest, so the result has one entry or none.
+	//
+	// A digest no release of the project carries answers an empty list, not an error: the filter asks
+	// which release has this content, and "none" is a valid answer. Paths never take a digest; read the
+	// matched entry's `id` and use that.
+	ContentHash OptReleaseContentHash `json:",omitempty,omitzero"`
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformSchemasParams is parameters of listPlatformSchemas operation.
+type ListPlatformSchemasParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// The type of object of the schema to filter by.
+	ObjectType OptString `json:",omitempty,omitzero"`
+	// Which revisions to return. Schemas are immutable and versioned by URL, so editing one creates a new
+	// revision that shares its `objectType`.
+	//
+	// `all` (the default) returns every revision: the full history an export, an audit or a GitOps diff
+	// needs. `latest` returns the newest revision of each `objectType`, which is one entry per schema.
+	//
+	// A schema stored without an `objectType` is a revision of nothing, and is returned by both.
+	//
+	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
+	Revisions OptListPlatformSchemasRevisions `json:",omitempty,omitzero"`
+	// The kind of schema to filter by, read from the stored document's `kind` property.
+	//
+	// `schema-url` is not a kind: it discriminates the create request body, not a stored schema. A schema
+	// registered by URL is stored as whatever document the URL served, and declares its own kind.
+	//
+	// A schema stored without its document being parsed has no kind that could be read, and is excluded
+	// from every filtered result.
+	Kind OptListPlatformSchemasKind `json:",omitempty,omitzero"`
+	// Extra fields to add onto each returned schema.
+	Expand []SchemaExpand `json:",omitempty"`
+}
+
+// ListPlatformUserIdentityLinksParams is parameters of listPlatformUserIdentityLinks operation.
+type ListPlatformUserIdentityLinksParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+}
+
+// ListPlatformUserPasskeysParams is parameters of listPlatformUserPasskeys operation.
+type ListPlatformUserPasskeysParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+}
+
+// ListPlatformUserTeamsParams is parameters of listPlatformUserTeams operation.
+type ListPlatformUserTeamsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+}
+
+// ListPlatformVariablesParams is parameters of listPlatformVariables operation.
+type ListPlatformVariablesParams struct {
+	// The kind of value to address. Omit it for both kinds.
+	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
 // ListPoliciesParams is parameters of listPolicies operation.
 type ListPoliciesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -886,9 +1479,8 @@ type ListPoliciesParams struct {
 
 // ListPolicyRevisionsParams is parameters of listPolicyRevisions operation.
 type ListPolicyRevisionsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The identifier of the policy, shared by all of its revisions.
 	PolicyID PolicyID
@@ -928,9 +1520,8 @@ type ListProjectPreviewsParams struct {
 
 // ListReleasesParams is parameters of listReleases operation.
 type ListReleasesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Narrows the list to the release with this content digest, given in full with its `sha256:` prefix. A
 	// project holds at most one release per digest, so the result has one entry or none.
@@ -949,9 +1540,8 @@ type ListReleasesParams struct {
 
 // ListSchemasParams is parameters of listSchemas operation.
 type ListSchemasParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -985,48 +1575,56 @@ type ListSchemasParams struct {
 
 // ListUserIdentityLinksParams is parameters of listUserIdentityLinks operation.
 type ListUserIdentityLinksParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
 	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
 }
 
 // ListUserPasskeysParams is parameters of listUserPasskeys operation.
 type ListUserPasskeysParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
 	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
 }
 
 // ListUserTeamsParams is parameters of listUserTeams operation.
 type ListUserTeamsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
 	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
 }
 
 // ListVariablesParams is parameters of listVariables operation.
 type ListVariablesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The kind of value to address. Omit it for both kinds.
 	Kind OptVariableKind `json:",omitempty,omitzero"`
@@ -1034,9 +1632,8 @@ type ListVariablesParams struct {
 
 // PublishApplicationParams is parameters of publishApplication operation.
 type PublishApplicationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
 	// window return the cached payload without creating a new resource. See details in the endpoint
@@ -1046,83 +1643,97 @@ type PublishApplicationParams struct {
 
 // PublishBrandingParams is parameters of publishBranding operation.
 type PublishBrandingParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// PublishFlowDefinitionParams is parameters of publishFlowDefinition operation.
+type PublishFlowDefinitionParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // PublishIdpParams is parameters of publishIdp operation.
 type PublishIdpParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// PublishPlatformApplicationParams is parameters of publishPlatformApplication operation.
+type PublishPlatformApplicationParams struct {
+	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
+	// window return the cached payload without creating a new resource. See details in the endpoint
+	// description.
+	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+// PublishPlatformSchemaParams is parameters of publishPlatformSchema operation.
+type PublishPlatformSchemaParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID OptTeamID `json:",omitempty,omitzero"`
 }
 
 // PublishPolicyParams is parameters of publishPolicy operation.
 type PublishPolicyParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // PublishSchemaParams is parameters of publishSchema operation.
 type PublishSchemaParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
-	// returns.
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
 }
 
 // QueryApplicationsParams is parameters of queryApplications operation.
 type QueryApplicationsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // QueryGrantsParams is parameters of queryGrants operation.
 type QueryGrantsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // QueryIdpsParams is parameters of queryIdps operation.
 type QueryIdpsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // QuerySessionsParams is parameters of querySessions operation.
 type QuerySessionsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
 // QueryTeamsParams is parameters of queryTeams operation.
 type QueryTeamsParams struct {
-	// The project the request addresses, by the `id` that `createProject` (`POST /projects`) returns. Omit
-	// it to address the credential's own project.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // QueryUsersParams is parameters of queryUsers operation.
 type QueryUsersParams struct {
-	// The project the request addresses, by the `id` that `createProject` (`POST /projects`) returns. Omit
-	// it to address the credential's own project.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // RemoveProjectOriginParams is parameters of removeProjectOrigin operation.
@@ -1141,102 +1752,126 @@ type RemoveProjectPreviewParams struct {
 
 // RevokeMyConsentParams is parameters of revokeMyConsent operation.
 type RevokeMyConsentParams struct {
-	// The consent ID (`consent_<opaque>`): the `id` that `listMyConsents` (`GET /users/me/consents`)
-	// lists.
+	// The consent ID (`consent_<opaque>`): the `id` that `listMyConsents`
+	// (`GET /projects/{project_id}/users/me/consents`) lists.
 	ConsentID ConsentID
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // RevokeMyConsentsParams is parameters of revokeMyConsents operation.
 type RevokeMyConsentsParams struct {
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // RevokeMyPersonalAccessTokenParams is parameters of revokeMyPersonalAccessToken operation.
 type RevokeMyPersonalAccessTokenParams struct {
 	// The personal access token's ID (`tkn_<opaque>`): the `id` that `createMyPersonalAccessToken`
-	// (`POST /users/me/personal_access_tokens`) returns or `listMyPersonalAccessTokens` lists.
+	// (`POST /platform/me/personal_access_tokens`) returns or `listMyPersonalAccessTokens` lists.
 	PersonalAccessTokenID PersonalAccessTokenID
+}
+
+// RevokeMyPlatformConsentParams is parameters of revokeMyPlatformConsent operation.
+type RevokeMyPlatformConsentParams struct {
+	// The consent ID (`consent_<opaque>`): the `id` that `listMyConsents`
+	// (`GET /projects/{project_id}/users/me/consents`) lists.
+	ConsentID ConsentID
 }
 
 // RevokeMySessionParams is parameters of revokeMySession operation.
 type RevokeMySessionParams struct {
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// RevokePlatformReleaseParams is parameters of revokePlatformRelease operation.
+type RevokePlatformReleaseParams struct {
+	// The release ID: the `id` that `createRelease` (`POST /projects/{project_id}/releases`) returns or
+	// `listReleases` (`GET /projects/{project_id}/releases`) lists.
+	ReleaseID ReleaseID
+}
+
+// RevokePlatformSessionParams is parameters of revokePlatformSession operation.
+type RevokePlatformSessionParams struct {
+	// The `session_id` that `createSession` (`POST /projects/{project_id}/sessions`) or `exchangeHandoff`
+	// (`POST /projects/{project_id}/sessions/exchange`) returns, or that `querySessions`
+	// (`POST /projects/{project_id}/sessions/query`) lists.
+	SessionID SessionID
+}
+
+// RevokePlatformUserConsentsParams is parameters of revokePlatformUserConsents operation.
+type RevokePlatformUserConsentsParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
 }
 
 // RevokeReleaseParams is parameters of revokeRelease operation.
 type RevokeReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The release ID: the `id` that `createRelease` (`POST /releases`) returns or `listReleases`
-	// (`GET /releases`) lists.
+	// The release ID: the `id` that `createRelease` (`POST /projects/{project_id}/releases`) returns or
+	// `listReleases` (`GET /projects/{project_id}/releases`) lists.
 	ReleaseID ReleaseID
 }
 
 // RevokeSessionParams is parameters of revokeSession operation.
 type RevokeSessionParams struct {
-	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
-	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) lists.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The `session_id` that `createSession` (`POST /projects/{project_id}/sessions`) or `exchangeHandoff`
+	// (`POST /projects/{project_id}/sessions/exchange`) returns, or that `querySessions`
+	// (`POST /projects/{project_id}/sessions/query`) lists.
 	SessionID SessionID
 }
 
 // RevokeUserConsentsParams is parameters of revokeUserConsents operation.
 type RevokeUserConsentsParams struct {
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
 }
 
 // RollbackDeploymentParams is parameters of rollbackDeployment operation.
 type RollbackDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
-	// `listDeployments` (`GET /deployments`) lists.
+	// The deployment ID: the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`)
+	// returns or `listDeployments` (`GET /projects/{project_id}/deployments`) lists.
+	DeploymentID DeploymentID
+}
+
+// RollbackPlatformDeploymentParams is parameters of rollbackPlatformDeployment operation.
+type RollbackPlatformDeploymentParams struct {
+	// The deployment ID: the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`)
+	// returns or `listDeployments` (`GET /projects/{project_id}/deployments`) lists.
 	DeploymentID DeploymentID
 }
 
 // RotateApplicationClientSecretParams is parameters of rotateApplicationClientSecret operation.
 type RotateApplicationClientSecretParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns.
+	// The application ID: the `id` that `publishApplication` (`POST /projects/{project_id}/applications`)
+	// returns.
+	ApplicationID string
+}
+
+// RotatePlatformApplicationClientSecretParams is parameters of rotatePlatformApplicationClientSecret operation.
+type RotatePlatformApplicationClientSecretParams struct {
+	// The application ID: the `id` that `publishApplication` (`POST /projects/{project_id}/applications`)
+	// returns.
 	ApplicationID string
 }
 
@@ -1248,10 +1883,29 @@ type SearchParams struct {
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
 }
 
+// SetPlatformUserPasswordParams is parameters of setPlatformUserPassword operation.
+type SetPlatformUserPasswordParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+	// Standard browser `Origin` header. Selects the deployment whose password policy applies. Browsers
+	// send it automatically; no client action is required. Absent when the caller is not a browser.
+	Origin OptURI `json:",omitempty,omitzero"`
+}
+
+// SetPlatformVariablesParams is parameters of setPlatformVariables operation.
+type SetPlatformVariablesParams struct {
+	// The kind of value to address. Omit it for both kinds.
+	Kind OptVariableKind `json:",omitempty,omitzero"`
+}
+
 // SetUserPasswordParams is parameters of setUserPassword operation.
 type SetUserPasswordParams struct {
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
 	// Standard browser `Origin` header. Selects the deployment whose password policy applies. Browsers
 	// send it automatically; no client action is required. Absent when the caller is not a browser.
@@ -1260,9 +1914,8 @@ type SetUserPasswordParams struct {
 
 // SetVariablesParams is parameters of setVariables operation.
 type SetVariablesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
-	// `ZITADEL_PROJECT_ID`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The kind of value to address. Omit it for both kinds.
 	Kind OptVariableKind `json:",omitempty,omitzero"`
@@ -1270,10 +1923,28 @@ type SetVariablesParams struct {
 
 // SubmitFlowStepParams is parameters of submitFlowStep operation.
 type SubmitFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
-	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
-	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
-	// response.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// Flow ID returned by POST /projects/{project_id}/flows or the latest POST
+	// /projects/{project_id}/flows/{flow_id}/submit. Names the flow's encrypted cookie,
+	// `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May change between
+	// responses when a flow pivot or pop occurs — always use the `id` from the latest response.
+	FlowID string
+	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
+	// WebAuthn relying-party ID and the allowed origin from this value. An sso submission is bound to it
+	// as well: `return_target` must be on this origin, and the callback route is built under it (see
+	// External sign-in above). Browsers send it automatically on the fetch POST; no client action is
+	// required.
+	Origin OptURI `json:",omitempty,omitzero"`
+}
+
+// SubmitPlatformFlowStepParams is parameters of submitPlatformFlowStep operation.
+type SubmitPlatformFlowStepParams struct {
+	// Flow ID returned by POST /projects/{project_id}/flows or the latest POST
+	// /projects/{project_id}/flows/{flow_id}/submit. Names the flow's encrypted cookie,
+	// `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May change between
+	// responses when a flow pivot or pop occurs — always use the `id` from the latest response.
 	FlowID string
 	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
 	// WebAuthn relying-party ID and the allowed origin from this value. An sso submission is bound to it
@@ -1285,17 +1956,23 @@ type SubmitFlowStepParams struct {
 
 // UpdateMyUserParams is parameters of updateMyUser operation.
 type UpdateMyUserParams struct {
-	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
-	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
-	//
-	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
-	// app passes its own project, so that a session of another project never reads or acts as one of its
-	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
-	// out.
-	//
-	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
-	// its cookie.
-	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// UpdatePlatformTeamParams is parameters of updatePlatformTeam operation.
+type UpdatePlatformTeamParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID TeamID
+}
+
+// UpdatePlatformUserParams is parameters of updatePlatformUser operation.
+type UpdatePlatformUserParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
 }
 
 // UpdateProjectParams is parameters of updateProject operation.
@@ -1307,24 +1984,46 @@ type UpdateProjectParams struct {
 
 // UpdateTeamParams is parameters of updateTeam operation.
 type UpdateTeamParams struct {
-	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
-	// returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
 	TeamID TeamID
 }
 
 // UpdateUserParams is parameters of updateUser operation.
 type UpdateUserParams struct {
-	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
 }
 
 // VerifyAuthAttemptChallengeParams is parameters of verifyAuthAttemptChallenge operation.
 type VerifyAuthAttemptChallengeParams struct {
-	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
+	ProjectID ProjectID
+	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
 	AttemptID AttemptID
-	// The `challenge_id` that `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`)
-	// returns.
+	// The `challenge_id` that `createAuthAttemptChallenge`
+	// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges`) returns.
+	ChallengeID ChallengeID
+	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
+	// window return the cached payload without creating a new resource. See details in the endpoint
+	// description.
+	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+// VerifyPlatformAuthAttemptChallengeParams is parameters of verifyPlatformAuthAttemptChallenge operation.
+type VerifyPlatformAuthAttemptChallengeParams struct {
+	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
+	AttemptID AttemptID
+	// The `challenge_id` that `createAuthAttemptChallenge`
+	// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges`) returns.
 	ChallengeID ChallengeID
 	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
 	// window return the cached payload without creating a new resource. See details in the endpoint

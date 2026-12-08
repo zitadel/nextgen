@@ -71,10 +71,10 @@ import { clearTerminalResume, resumesTerminal } from "./resumed-flow.js";
 import { consentGrantAccepted } from "./consent-scope.js";
 
 export type CapturedRequest =
-  | { kind: "createFlow"; body: CreateFlowBody }
-  | { kind: "submitFlowStep"; flowId: string; body: SubmitFlowStepBody }
-  | { kind: "getFlowStep"; flowId: string }
-  | { kind: "exchangeHandoff"; body: ExchangeHandoffBody; projectId?: string };
+  | { kind: "createFlow"; projectId: string; body: CreateFlowBody }
+  | { kind: "submitFlowStep"; projectId: string; flowId: string; body: SubmitFlowStepBody }
+  | { kind: "getFlowStep"; projectId: string; flowId: string }
+  | { kind: "exchangeHandoff"; projectId: string; body: ExchangeHandoffBody };
 
 export type MockHandle = {
   handlers: RequestHandler[];
@@ -299,13 +299,13 @@ const PROJECT_ID = /^[a-zA-Z0-9_-]+$/;
  * factor a completed sign-in leaves, and ids in the spec's patterns. The
  * project is the one the request names, when it is a valid project id.
  */
-function exchangedSession(projectId: string | undefined): ExchangeHandoff200 {
+function exchangedSession(projectId: string): ExchangeHandoff200 {
   const created = new Date();
   const expires = new Date(created.getTime() + 3600 * 1000);
   return {
     session: {
       session_id: "sess_mock",
-      project_id: projectId && PROJECT_ID.test(projectId) ? projectId : "proj_mock",
+      project_id: PROJECT_ID.test(projectId) ? projectId : "proj_mock",
       state: "active",
       user_id: "user_mock",
       factors: [{ method: "password", verified_at: created.toISOString() }],
@@ -669,9 +669,9 @@ export function setupMockHandlers(
   const handlers: RequestHandler[] = [
     // Hand-written rather than the generated wrapper: that one answers 201
     // with whatever it is given, and the refusal below is a 400.
-    http.post("*/flows", async ({ request }) => {
+    http.post("*/projects/:project_id/flows", async ({ params, request }) => {
       const body = (await request.clone().json()) as CreateFlowBody;
-      captured.push({ kind: "createFlow", body });
+      captured.push({ kind: "createFlow", projectId: String(params.project_id), body });
       const refusal = redirectUriRefusal(request, body);
       if (refusal !== null) {
         return HttpResponse.json({ code: "req.invalid", message: refusal }, { status: 400 });
@@ -692,11 +692,11 @@ export function setupMockHandlers(
     }),
     // Hand-written rather than the generated wrapper: that one answers 200
     // with whatever it is given, and the refusal below is a 400.
-    http.post("*/flows/:flow_id/submit", async ({ params, request }) => {
+    http.post("*/projects/:project_id/flows/:flow_id/submit", async ({ params, request }) => {
       const ok = (step: CreateFlow201) => HttpResponse.json(step, { status: 200 });
       const flowId = String(params.flow_id);
       const body = (await request.clone().json()) as SubmitFlowStepBody;
-      captured.push({ kind: "submitFlowStep", flowId, body });
+      captured.push({ kind: "submitFlowStep", projectId: String(params.project_id), flowId, body });
       const delayed = submitDelay;
       const rejected = submitError;
       submitDelay = undefined;
@@ -908,7 +908,11 @@ export function setupMockHandlers(
       );
     }),
     getGetFlowStepMockHandler(async ({ params }) => {
-      captured.push({ kind: "getFlowStep", flowId: String(params.flowId) });
+      captured.push({
+        kind: "getFlowStep",
+        projectId: String(params.projectId),
+        flowId: String(params.flowId),
+      });
       const response = resumesTerminal() ? await terminalResponse() : await currentResponse();
       // As on the server, only GET prepares the announced signup challenge.
       if (response.step.gates.signup_pow) {
@@ -924,11 +928,10 @@ export function setupMockHandlers(
     // prefix.
     http.get("*/__nextgen/idp/callback", idpCallback),
     http.get("*/idp/callback", idpCallback),
-    http.post("*/sessions/exchange", async ({ request }) => {
+    http.post("*/projects/:project_id/sessions/exchange", async ({ params, request }) => {
       const body = (await request.clone().json()) as ExchangeHandoffBody;
-      const url = new URL(request.url);
-      const projectId = url.searchParams.get("project_id") ?? undefined;
-      captured.push({ kind: "exchangeHandoff", body, projectId });
+      const projectId = String(params.project_id);
+      captured.push({ kind: "exchangeHandoff", projectId, body });
       if (exchangeFails) {
         exchangeFails = false;
         return HttpResponse.json(
@@ -942,7 +945,7 @@ export function setupMockHandlers(
     // mount and on sign-out. In-process there is no session cookie to present, so
     // `GET /sessions/me` answers the session `applySession` seeded, or the contract's
     // 401 without one; the CSRF read and the sign-out always answer 401.
-    http.get("*/sessions/me", async ({ request }) => {
+    http.get("*/projects/:project_id/sessions/me", async ({ params }) => {
       const delayed = sessionReadDelay;
       const refusal = sessionReadRefusal;
       const networkError = sessionReadNetworkError;
@@ -974,37 +977,27 @@ export function setupMockHandlers(
           { status: 401, headers },
         );
       }
-      // As the server does (its inline refusal in server.ts): a malformed project id is a bad
-      // request, and a session of another project is refused rather than handed over.
-      const projectId = new URL(request.url).searchParams.get("project_id");
-      if (projectId !== null && !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
-        return HttpResponse.json(
-          { code: "req.invalid", message: "project_id is not a valid project id." },
-          { status: 400, headers },
-        );
-      }
-      if (projectId !== null && projectId !== session.project_id) {
-        return HttpResponse.json(
-          { code: "sess.project_mismatch", message: "The session belongs to a different project." },
-          { status: 403, headers },
-        );
-      }
-      return HttpResponse.json(session, { headers });
+      // As the server does: a malformed path project is a bad request, and a session of another
+      // project than the path names is refused rather than handed over.
+      return (
+        refuseForProject(String(params.project_id), session) ??
+        HttpResponse.json(session, { headers })
+      );
     }),
-    http.get("*/sessions/me/csrf", ({ request }) => {
+    http.get("*/projects/:project_id/sessions/me/csrf", ({ params }) => {
       const session = currentSession();
       if (session?.state !== "active") {
         return noSession();
       }
       return (
-        refuseForProject(request, session) ??
+        refuseForProject(String(params.project_id), session) ??
         HttpResponse.json(
           { csrf_token: csrfTokenOf(session) },
           { headers: { "Cache-Control": "private, no-store" } },
         )
       );
     }),
-    http.delete("*/sessions/me", ({ request }) => {
+    http.delete("*/projects/:project_id/sessions/me", ({ params, request }) => {
       if (signOutNetworkError) {
         signOutNetworkError = false;
         return HttpResponse.error();
@@ -1027,7 +1020,7 @@ export function setupMockHandlers(
           { status: 403 },
         );
       }
-      const refused = refuseForProject(request, session);
+      const refused = refuseForProject(String(params.project_id), session);
       if (refused) {
         return refused;
       }
@@ -1098,22 +1091,21 @@ function csrfTokenOf(session: GetMySession200): string {
 }
 
 /**
- * The refusal the server answers a request on a live session with, as its inline refusal in
- * `server.ts`: a malformed project id is a 400, a session of another project a 403.
+ * The refusal the server answers a request on a live session with: a malformed path project is a
+ * 400, a session of another project than the path names a 403.
  *
- * @param request - The intercepted request.
+ * @param projectId - The project the request's path names.
  * @param session - The live seeded session.
  * @returns The refusal, or `undefined` when the request may read or end the session.
  */
-function refuseForProject(request: Request, session: GetMySession200): Response | undefined {
-  const projectId = new URL(request.url).searchParams.get("project_id");
-  if (projectId !== null && !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
+function refuseForProject(projectId: string, session: GetMySession200): Response | undefined {
+  if (!/^[a-zA-Z0-9_-]+$/.test(projectId)) {
     return HttpResponse.json(
       { code: "req.invalid", message: "project_id is not a valid project id." },
       { status: 400, headers: { "Cache-Control": "private, no-store" } },
     );
   }
-  if (projectId !== null && projectId !== session.project_id) {
+  if (projectId !== session.project_id) {
     return HttpResponse.json(
       { code: "sess.project_mismatch", message: "The session belongs to a different project." },
       { status: 403, headers: { "Cache-Control": "private, no-store" } },

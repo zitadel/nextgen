@@ -101,7 +101,7 @@ properties:
       the deployment serving the request froze, and a deploy is refused while
       the variable has no value or holds a plain value instead of a secret.
 
-      A client registered through `POST /applications` leaves it out: the
+      A client registered through `POST /projects/{project_id}/applications` leaves it out: the
       server generates that client's secret and returns it once.
     examples:
       - '${{ SHOP_WEB_CLIENT_SECRET }}'

@@ -57,9 +57,7 @@ func TestListEventsByUser(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
-		FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-	})
+		FlowDefinition: passwordLoginFlowDefinition(schemaURL)}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 	deployPrimary(t, project.ID)
@@ -70,9 +68,7 @@ func TestListEventsByUser(t *testing.T) {
 	signIn := func(t *testing.T, email string, passwords ...string) (sessionID api.SessionID) {
 		t.Helper()
 		createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-			ProjectID: api.ProjectID(project.ID),
-			Purpose:   api.CreateFlowRequestPurposeLogin,
-		}, api.CreateFlowParams{})
+			Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 		flow := createResp.(*api.FlowResponseHeaders)

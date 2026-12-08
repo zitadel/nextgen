@@ -79,6 +79,11 @@ between files are the sign the component is missing.
   with every `listMyProjects`.
 - Its screens are the project screens with it selected: never add a route or
   a copy of a screen for the root. A row that opens one sets `project` to it.
+- No URL names the platform project (D93): the router's `platformPathRewrite`
+  (`features/projects/platform-path.ts`) writes that selection as
+  `/platform/...` and reads it back; never build a `/platform` link by hand.
+  API calls reach it at `/api/v1/platform/...` through `withPlatformPaths`
+  (`api/platform-paths.ts`): call the project operation with its id.
 - The chrome treats that selection as the root (`usePlatformSelected`): never
   show the platform project's name, or list or remember it as a project.
 - The bar names where the person is (D44): on a root screen the root alone

@@ -186,6 +186,19 @@ which ships in this package.
 * [`zitadel personal-access-token create`](#zitadel-personal-access-token-create)
 * [`zitadel personal-access-token list`](#zitadel-personal-access-token-list)
 * [`zitadel personal-access-token revoke [TOKEN_ID]`](#zitadel-personal-access-token-revoke-token_id)
+* [`zitadel platform session get ID`](#zitadel-platform-session-get-id)
+* [`zitadel platform session list`](#zitadel-platform-session-list)
+* [`zitadel platform session revoke ID`](#zitadel-platform-session-revoke-id)
+* [`zitadel platform team create`](#zitadel-platform-team-create)
+* [`zitadel platform team deactivate ID`](#zitadel-platform-team-deactivate-id)
+* [`zitadel platform team get ID`](#zitadel-platform-team-get-id)
+* [`zitadel platform team list`](#zitadel-platform-team-list)
+* [`zitadel platform team update ID`](#zitadel-platform-team-update-id)
+* [`zitadel platform user create`](#zitadel-platform-user-create)
+* [`zitadel platform user delete ID`](#zitadel-platform-user-delete-id)
+* [`zitadel platform user get ID`](#zitadel-platform-user-get-id)
+* [`zitadel platform user list`](#zitadel-platform-user-list)
+* [`zitadel platform user update ID`](#zitadel-platform-user-update-id)
 * [`zitadel policy get POLICY`](#zitadel-policy-get-policy)
 * [`zitadel policy list`](#zitadel-policy-list)
 * [`zitadel policy test [POLICY]`](#zitadel-policy-test-policy)
@@ -1307,27 +1320,29 @@ Bind an environment to a project, creating the project if needed.
 ```
 USAGE
   $ zitadel env add NAME [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [--telemetry] [--project <value>] [--app-url <value>] [--force]
+    [--dry-run] [--telemetry] [--project <value>] [--app-url <value>] [--residency <value>] [--force]
 
 ARGUMENTS
   NAME  The environment name, e.g. production.
 
 FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>   Override the resolved server URL.
-  -v, --verbose          Verbose logging.
-      --app-url=<value>  The URL this environment's app is served from. It becomes ZITADEL_ISSUER and is registered with
-                         a new project.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --force            Overwrite an existing .env.<name>.local.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --project=<value>  Bind this existing project instead of creating one. Its secrets come from
-                         ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY in the process environment.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+  -c, --cwd=<value>        Project directory to operate on.
+  -n, --non-interactive    Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>     Override the resolved server URL.
+  -v, --verbose            Verbose logging.
+      --app-url=<value>    The URL this environment's app is served from. It becomes ZITADEL_ISSUER and is registered
+                           with a new project.
+      --[no-]color         Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug              Debug logging.
+      --dry-run            Preview without mutating files or the platform.
+      --force              Overwrite an existing .env.<name>.local.
+      --input=<value>      The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                           positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<value>    Bind this existing project instead of creating one. Its secrets come from
+                           ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY in the process environment.
+      --residency=<value>  Where a new project's data is kept, such as eu or us. Zitadel Cloud needs one and asks in a
+                           terminal; a self-hosted or local server takes none. It cannot be changed later.
+      --[no-]telemetry     Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -2562,6 +2577,618 @@ EXAMPLES
   $ zitadel personal-access-token revoke tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E --force
 ```
 
+## `zitadel platform session get ID`
+
+Get one platform session by id.
+
+```
+USAGE
+  $ zitadel platform session get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--telemetry] [--fields <value>]
+
+ARGUMENTS
+  ID  platform session id
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --fields=<value>   Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                         id,attributes.email). Defaults to the command's own columns.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Get one platform session by id.
+
+EXAMPLES
+  $ zitadel platform session get <id>
+
+  $ zitadel platform session get <id> --json
+```
+
+## `zitadel platform session list`
+
+List platform sessions.
+
+```
+USAGE
+  $ zitadel platform session list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>] [--filter <value>...] [--sort
+    <value>] [--plain]
+
+FLAGS
+  -a, --all
+      Fetch every page instead of one.
+
+  -c, --cwd=<value>
+      Project directory to operate on.
+
+  -n, --non-interactive
+      Disable prompts. Required when scripting or running as an agent.
+
+  -s, --server=<value>
+      Override the resolved server URL.
+
+  -v, --verbose
+      Verbose logging.
+
+  --[no-]color
+      Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+
+  --debug
+      Debug logging.
+
+  --fields=<value>
+      Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the
+      command's own columns.
+
+  --filter=<value>...
+      Filter as field=operation:value (operation defaults to equals). Fields: created_at
+      (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), user_id
+      (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), state
+      (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal),
+      lifecycle_owner_team_id
+      (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).
+
+  --input=<value>
+      The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names; positional arguments go
+      under "args". Only the global flags may stand beside it.
+
+  --limit=<value>
+      Page size (server default 20, max 100).
+
+  --page-token=<value>
+      Continue from a previous page's next_page_token.
+
+  --plain
+      Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+
+  --sort=<value>
+      Sort as field:direction (asc|desc). Fields: created_at, user_id.
+
+  --[no-]telemetry
+      Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  List platform sessions.
+
+EXAMPLES
+  $ zitadel platform session list --json
+
+  $ zitadel platform session list --all --json
+
+  $ zitadel platform session list --filter created_at=equals:<value> --sort created_at:desc
+```
+
+## `zitadel platform session revoke ID`
+
+Revoke a platform session by id.
+
+```
+USAGE
+  $ zitadel platform session revoke ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [-f] [--telemetry]
+
+ARGUMENTS
+  ID  platform session id
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -f, --force            Revoke the platform session without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Revoke a platform session by id.
+
+EXAMPLES
+  $ zitadel platform session revoke <id> --force --json
+```
+
+## `zitadel platform team create`
+
+Create a platform team.
+
+```
+USAGE
+  $ zitadel platform team create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [--telemetry] [--name <value>] [--data <value> | --file <value>] [--set <value>...]
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+RAW BODY FLAGS
+  --data=<value>    Whole body as a JSON object. Field flags and --set apply over it.
+  --file=<value>    Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.
+  --set=<value>...  Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the
+                    field flags, in order. A key that contains a dot is set through its parent: --set
+                    'parent:={"a.b":"x"}'.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+REQUIRED FIELD FLAGS
+  --name=<value>  (required) The name of the team.
+
+DESCRIPTION
+  Create a platform team.
+
+EXAMPLES
+  $ zitadel platform team create --name <name> --json
+
+  $ zitadel platform team create --data '{...}' --json
+
+  $ zitadel platform team create --file ./platform-team.json
+```
+
+## `zitadel platform team deactivate ID`
+
+Deactivate a platform team by id.
+
+```
+USAGE
+  $ zitadel platform team deactivate ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [-f] [--telemetry]
+
+ARGUMENTS
+  ID  platform team id
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -f, --force            Deactivate the platform team without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Deactivate a platform team by id.
+
+EXAMPLES
+  $ zitadel platform team deactivate <id> --force --json
+```
+
+## `zitadel platform team get ID`
+
+Get one platform team by id.
+
+```
+USAGE
+  $ zitadel platform team get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--telemetry] [--fields <value>]
+
+ARGUMENTS
+  ID  platform team id
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --fields=<value>   Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                         id,attributes.email). Defaults to the command's own columns.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Get one platform team by id.
+
+EXAMPLES
+  $ zitadel platform team get <id>
+
+  $ zitadel platform team get <id> --json
+```
+
+## `zitadel platform team list`
+
+List platform teams.
+
+```
+USAGE
+  $ zitadel platform team list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>] [--filter <value>...] [--sort
+    <value>] [--plain]
+
+FLAGS
+  -a, --all                 Fetch every page instead of one.
+  -c, --cwd=<value>         Project directory to operate on.
+  -n, --non-interactive     Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>      Override the resolved server URL.
+  -v, --verbose             Verbose logging.
+      --[no-]color          Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug               Debug logging.
+      --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                            id,attributes.email). Defaults to the command's own columns.
+      --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: created_at
+                            (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_t
+                            han_or_equal), name (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|gr
+                            eater_than|greater_than_or_equal), status (equals|not_equals|contains|not_contains|less_than
+                            |less_than_or_equal|greater_than|greater_than_or_equal).
+      --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                            positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>       Page size (server default 20, max 100).
+      --page-token=<value>  Continue from a previous page's next_page_token.
+      --plain               Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --sort=<value>        Sort as field:direction (asc|desc). Fields: created_at, name, status.
+      --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  List platform teams.
+
+EXAMPLES
+  $ zitadel platform team list --json
+
+  $ zitadel platform team list --all --json
+
+  $ zitadel platform team list --filter created_at=equals:<value> --sort created_at:desc
+```
+
+## `zitadel platform team update ID`
+
+Update a platform team by id.
+
+```
+USAGE
+  $ zitadel platform team update ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [-f] [--telemetry] [--name <value>] [--data <value> | --file <value>] [--set <value>...]
+
+ARGUMENTS
+  ID  platform team id
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -f, --force            Remove the fields set to null without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+RAW BODY FLAGS
+  --data=<value>    Whole body as a JSON object. Field flags and --set apply over it.
+  --file=<value>    Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.
+  --set=<value>...  Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the
+                    field flags, in order. A key that contains a dot is set through its parent: --set
+                    'parent:={"a.b":"x"}'.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+OPTIONAL FIELD FLAGS
+  --name=<value>  The new name of the team.
+
+DESCRIPTION
+  Update a platform team by id.
+
+EXAMPLES
+  $ zitadel platform team update <id> --data '{...}' --json
+
+  $ zitadel platform team update <id> --file ./platform-team.json
+```
+
+## `zitadel platform user create`
+
+Create a platform user.
+
+```
+USAGE
+  $ zitadel platform user create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [--telemetry] [--schema <value>] [--attributes <value>...] [--data <value> | --file <value>] [--set
+    <value>...]
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+REQUIRED FIELD FLAGS
+  --attributes=<value>...  (required) Repeatable attributes entry: key=value for a string, key:=value for JSON. The
+                           user's schema-defined content.
+  --schema=<value>         (required) The ID of the schema that defines the content of `attributes`: the `id` that
+                           `publishSchema` (`POST…
+
+RAW BODY FLAGS
+  --data=<value>    Whole body as a JSON object. Field flags and --set apply over it.
+  --file=<value>    Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.
+  --set=<value>...  Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the
+                    field flags, in order. A key that contains a dot is set through its parent: --set
+                    'parent:={"a.b":"x"}'.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Create a platform user.
+
+EXAMPLES
+  $ zitadel platform user create --schema <schema> --attributes <key>=<value> --json
+
+  $ zitadel platform user create --data '{...}' --json
+
+  $ zitadel platform user create --file ./platform-user.json
+```
+
+## `zitadel platform user delete ID`
+
+Delete a platform user by id.
+
+```
+USAGE
+  $ zitadel platform user delete ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [-f] [--telemetry]
+
+ARGUMENTS
+  ID  platform user id
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -f, --force            Delete the platform user without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Delete a platform user by id.
+
+EXAMPLES
+  $ zitadel platform user delete <id> --force --json
+```
+
+## `zitadel platform user get ID`
+
+Get one platform user by id.
+
+```
+USAGE
+  $ zitadel platform user get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--telemetry] [--fields <value>]
+
+ARGUMENTS
+  ID  platform user id
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --fields=<value>   Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                         id,attributes.email). Defaults to the command's own columns.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Get one platform user by id.
+
+EXAMPLES
+  $ zitadel platform user get <id>
+
+  $ zitadel platform user get <id> --json
+```
+
+## `zitadel platform user list`
+
+List platform users.
+
+```
+USAGE
+  $ zitadel platform user list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>] [--filter <value>...] [--sort
+    <value>] [--plain]
+
+FLAGS
+  -a, --all
+      Fetch every page instead of one.
+
+  -c, --cwd=<value>
+      Project directory to operate on.
+
+  -n, --non-interactive
+      Disable prompts. Required when scripting or running as an agent.
+
+  -s, --server=<value>
+      Override the resolved server URL.
+
+  -v, --verbose
+      Verbose logging.
+
+  --[no-]color
+      Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+
+  --debug
+      Debug logging.
+
+  --fields=<value>
+      Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the
+      command's own columns.
+
+  --filter=<value>...
+      Filter as field=operation:value (operation defaults to equals). Fields: created_at
+      (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), id
+      (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal),
+      identifier (starts_with), schema
+      (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal),
+      schema_object_type (equals|not_equals|contains), status
+      (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), team_id
+      (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal),
+      lifecycle_owner_team_id
+      (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).
+
+  --input=<value>
+      The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names; positional arguments go
+      under "args". Only the global flags may stand beside it.
+
+  --limit=<value>
+      Page size (server default 20, max 100).
+
+  --page-token=<value>
+      Continue from a previous page's next_page_token.
+
+  --plain
+      Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+
+  --sort=<value>
+      Sort as field:direction (asc|desc). Fields: created_at, id, schema, status, lifecycle_owner_team_id.
+
+  --[no-]telemetry
+      Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  List platform users.
+
+EXAMPLES
+  $ zitadel platform user list --json
+
+  $ zitadel platform user list --all --json
+
+  $ zitadel platform user list --filter created_at=equals:<value> --sort created_at:desc
+```
+
+## `zitadel platform user update ID`
+
+Update a platform user by id.
+
+```
+USAGE
+  $ zitadel platform user update ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [-f] [--telemetry] [--schema <value>] [--attributes <value>...] [--data <value> | --file <value>] [--set
+    <value>...]
+
+ARGUMENTS
+  ID  platform user id
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -f, --force            Remove the fields set to null without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+OPTIONAL FIELD FLAGS
+  --attributes=<value>...  Repeatable attributes entry: key=value for a string, key:=value for JSON. The changed
+                           attributes only.
+  --schema=<value>         The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST…
+
+RAW BODY FLAGS
+  --data=<value>    Whole body as a JSON object. Field flags and --set apply over it.
+  --file=<value>    Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.
+  --set=<value>...  Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the
+                    field flags, in order. A key that contains a dot is set through its parent: --set
+                    'parent:={"a.b":"x"}'.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Update a platform user by id.
+
+EXAMPLES
+  $ zitadel platform user update <id> --data '{...}' --json
+
+  $ zitadel platform user update <id> --file ./platform-user.json
+```
+
 ## `zitadel policy get POLICY`
 
 Get one policy by policy id or name.
@@ -3577,9 +4204,9 @@ USAGE
   $ zitadel setup [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
     [--dry-run] [-f] [--telemetry] [--framework
     next|nuxt|tanstack-start|react|vue|solid-start|solid|sveltekit|svelte|qwik-router|qwik|angular] [--renderer react]
-    [--dev-port <value>] [--skip-install] [--git] [--preset password-first|passkey-first] [--use-case
-    minimal|consumer|business] [--password-min-length <value>] [--sso google|custom] [--sso-client-id <value>]
-    [--sso-slug <value>] [--sso-display-name <value>] [--sso-issuer <value>] [--sso-scopes <value>]
+    [--dev-port <value>] [--residency <value>] [--skip-install] [--git] [--preset password-first|passkey-first]
+    [--use-case minimal|consumer|business] [--password-min-length <value>] [--sso google|custom] [--sso-client-id
+    <value>] [--sso-slug <value>] [--sso-display-name <value>] [--sso-issuer <value>] [--sso-scopes <value>]
 
 FLAGS
   -c, --cwd=<value>                  Project directory to operate on.
@@ -3612,6 +4239,9 @@ FLAGS
                                      <options: password-first|passkey-first>
       --renderer=<option>            Renderer (default: react). Not yet available: web-component.
                                      <options: react>
+      --residency=<value>            Where the project's data is kept, such as eu or us. Zitadel Cloud needs one and
+                                     asks in a terminal; a self-hosted or local server takes none. It cannot be changed
+                                     later.
       --skip-install                 Do not install dependencies after setup updates package.json.
       --sso=<option>                 Social sign-in provider to enable while scaffolding, e.g. google. Skips the
                                      wizard's provider question; needs --sso-client-id, and the OAuth application must
@@ -4388,8 +5018,7 @@ FLAGS
 OPTIONAL FIELD FLAGS
   --attributes=<value>...  Repeatable attributes entry: key=value for a string, key:=value for JSON. The changed
                            attributes only.
-  --schema=<value>         The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST
-                           /schemas`)…
+  --schema=<value>         The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST…
 
 RAW BODY FLAGS
   --data=<value>    Whole body as a JSON object. Field flags and --set apply over it.

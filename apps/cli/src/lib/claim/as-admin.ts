@@ -52,15 +52,14 @@ export class AdminClaim {
     // claim/complete authenticates by the admin's session cookie, not a bearer
     // token, so this client carries none. As a cookie-authenticated write it
     // also needs the session's CSRF token (ADR 053 §5), which the same cookie
-    // reads from GET /sessions/me/csrf.
+    // reads from GET /platform/sessions/me/csrf.
     const cookie = await this.sessionCookie();
     const client = createZitadelClient({
       userAgent: Runtime.current().userAgent(),
       baseUrl: serverUrl,
       signal,
     });
-    const { csrf_token } = await client.getMySessionCsrfToken(
-      undefined,
+    const { csrf_token } = await client.getMyPlatformSessionCsrfToken(
       this.sessionRequest({ cookie }),
     );
     const { team_id, claimed_at } = await client.completeProjectClaim(

@@ -4,7 +4,7 @@ required:
 properties:
   user_id:
     description: |
-      The user to add: the `id` that `createUser` (`POST /users`) or
-      `queryUsers` (`POST /users/query`) returns. The user must be active and
+      The user to add: the `id` that `createUser` (`POST /projects/{project_id}/users`) or
+      `queryUsers` (`POST /projects/{project_id}/users/query`) returns. The user must be active and
       belong to the team's project.
     $ref: ../../../../components/schemas/user-id.yaml

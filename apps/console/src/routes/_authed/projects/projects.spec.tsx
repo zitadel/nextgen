@@ -19,7 +19,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 // `GET /users/me/projects`: the projects the signed-in person can act on, read
 // with the session cookie (#1237). Not `POST /projects/query`, which the server
 // pins to the calling credential's one home project.
-const PROJECTS_URL = "http://localhost/api/v1/users/me/projects";
+const PROJECTS_URL = "http://localhost/api/v1/platform/me/projects";
 
 /** A project as `GET /users/me/projects` lists it. */
 function listed(id: string, name: string) {
@@ -157,6 +157,55 @@ describe("projects screen", () => {
     expect(within(second).getByText("proj_2")).toBeInTheDocument();
     expect(within(second).getByText("shop.example.com")).toBeInTheDocument();
     expect(table.getAllByRole("button", { name: "Copy the ID of maxtest1" })).toHaveLength(2);
+  });
+
+  it("shows where each project's data is kept when the server offers residencies", async () => {
+    server.use(
+      http.get(PROJECTS_URL, () =>
+        HttpResponse.json({
+          projects: [
+            { ...listed("proj_1", "River"), residency: "us" },
+            { ...listed("proj_2", "Delta"), residency: "eu" },
+          ],
+        }),
+      ),
+    );
+    await renderProjects();
+
+    const table = within(await screen.findByRole("table"));
+    expect(table.getByRole("columnheader", { name: "Residency" })).toBeInTheDocument();
+    const [first, second] = table.getAllByRole("row").slice(1) as [HTMLElement, HTMLElement];
+    expect(within(first).getByText("US")).toBeInTheDocument();
+    expect(within(second).getByText("EU")).toBeInTheDocument();
+  });
+
+  // The same words as the choice at creation and the project's header.
+  it("names a residency as the server names it", async () => {
+    server.use(
+      http.get(PROJECTS_URL, () =>
+        HttpResponse.json({ projects: [{ ...listed("proj_1", "River"), residency: "us" }] }),
+      ),
+      http.get("*/api/v1/platform/residencies", () =>
+        HttpResponse.json({
+          residencies: [{ id: "us", name: "United States", jurisdiction: "US" }],
+          required: true,
+        }),
+      ),
+    );
+    await renderProjects();
+
+    const table = within(await screen.findByRole("table"));
+    expect(await table.findByText("United States")).toBeInTheDocument();
+  });
+
+  it("has no residency column on a server without residencies", async () => {
+    server.use(
+      http.get(PROJECTS_URL, () => HttpResponse.json({ projects: [listed("proj_1", "River")] })),
+    );
+    await renderProjects();
+
+    const table = within(await screen.findByRole("table"));
+    expect(table.queryByRole("columnheader", { name: "Residency" })).not.toBeInTheDocument();
   });
 
   it("holds the root rather than the project it was opened from, and singles out no row", async () => {
@@ -585,7 +634,7 @@ describe("projects screen", () => {
   // On localhost the cookie may hold an app's session. Every read of the list
   // names the console's project, so the server refuses that session instead of
   // listing the app user's projects.
-  it("names the console's project in every read of the list", async () => {
+  it("reads the list on the platform's path, naming no project, on every page", async () => {
     _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_platform" });
     const reads: URLSearchParams[] = [];
     server.use(
@@ -613,9 +662,7 @@ describe("projects screen", () => {
     // The guard's and the switcher's shared read, the screen's and Load more.
     expect(reads.some((params) => !params.has("limit"))).toBe(true);
     expect(reads.some((params) => params.get("page_token") === "page-2")).toBe(true);
-    expect(reads.map((params) => params.get("project_id"))).toEqual(
-      reads.map(() => "proj_platform"),
-    );
+    expect(reads.map((params) => params.get("project_id"))).toEqual(reads.map(() => null));
     // And every read leaves the reserved platform project out: the root draws
     // it, and it is never a project to choose (D42).
     expect(reads.map((params) => params.get("exclude_platform"))).toEqual(reads.map(() => "true"));
@@ -705,7 +752,9 @@ describe("project picker", () => {
       http.get(PROJECTS_URL, () =>
         HttpResponse.json({ projects: [listed("proj_1", "River"), listed("proj_2", "Delta")] }),
       ),
-      http.get("http://localhost/api/v1/events", () => HttpResponse.json({ events: [] })),
+      http.get(`http://localhost/api/v1/projects/:projectId/events`, () =>
+        HttpResponse.json({ events: [] }),
+      ),
     );
     const router = await renderProjects(TO_EVENTS);
 

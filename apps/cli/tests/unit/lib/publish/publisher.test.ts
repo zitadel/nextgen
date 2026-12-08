@@ -18,6 +18,7 @@ import {
   type Sent,
   TEST_SERVER,
   answeringVariables,
+  projectOf,
 } from "@tests/helpers/api-answers";
 import { it, test } from "@tests/fixtures";
 import { aDeployment, PRIMARY_ORIGIN, PROJECT_ID, SECRET_VARIABLE } from "@tests/helpers/records";
@@ -156,7 +157,7 @@ function buildingRelease(server: SetupServer, revokedAt?: string): void {
  */
 function bodiesAndScopes(sent: readonly Sent[]) {
   return sent.map(({ body, url }) => {
-    return [body, Object.fromEntries(url.searchParams)];
+    return [body, { project_id: projectOf(url) }];
   });
 }
 

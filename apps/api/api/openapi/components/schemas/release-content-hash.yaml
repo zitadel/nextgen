@@ -15,7 +15,7 @@ description: |
   To compute it:
 
   1. Take every resource in the release as the `bundle` of
-     `POST /releases/build` carries it, with `kind` set to `schema`,
+     `POST /projects/{project_id}/releases/build` carries it, with `kind` set to `schema`,
      `flow_definition`, `branding`, `idp`, `oauth`, `policy` or
      `application`, and `handle` set to the schema's `objectType`, the flow
      definition's `name`, `default` for branding and oauth, the identity
@@ -34,8 +34,8 @@ description: |
 
   The digest identifies a release on the wire but never appears in a path,
   which takes the `rel_` id. Fields that look a release up by content say
-  so by name: the `content_hash` filter of `GET /releases`, and
-  `content_hash` in place of `release_id` on `POST /deployments`.
+  so by name: the `content_hash` filter of `GET /projects/{project_id}/releases`, and
+  `content_hash` in place of `release_id` on `POST /projects/{project_id}/deployments`.
 pattern: '^sha256:[0-9a-f]{64}$'
 x-zitadel-pattern-message: "must be sha256: followed by 64 lowercase hex digits"
 minLength: 71

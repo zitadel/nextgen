@@ -18,7 +18,8 @@ const LONG_ENOUGH = {
   expect: { allowed: true },
 };
 
-const EVALUATE_URL = /^http:\/\/mock\.zitadel\.test\/api\/v1\/policies\/evaluate\?project_id=proj-/;
+const EVALUATE_URL =
+  /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[^/?]+\/policies\/evaluate/;
 const POLICY_FILE = ".zitadel/policies/password.json";
 const TEST_FILE = ".zitadel/policies/password.test.json";
 const TOO_SHORT_REFUSED = {
@@ -52,7 +53,7 @@ describe("policy test", () => {
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/policies\/evaluate\?project_id=proj-\S+ returned 404 .* is this a Zitadel platform API\?$/,
+            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-\S+\/policies\/evaluate returned 404 .* is this a Zitadel platform API\?$/,
           ),
           details: {
             status: 404,
@@ -357,7 +358,7 @@ describe("policy test", () => {
           details: {
             status: 404,
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/releases\/rel_nope\?project_id=proj-/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[^/?]+\/releases\/rel_nope/,
             ),
             body: { code: "rel.not_found", message: "release: not found" },
           },

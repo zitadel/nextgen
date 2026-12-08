@@ -65,5 +65,5 @@ properties:
     description: |
       The release named by `release_id`, present only when the request asked
       for it with `expand: ["release"]`, in the same representation
-      `GET /releases/{release_id}` serves. Absent means it was not requested.
+      `GET /projects/{project_id}/releases/{release_id}` serves. Absent means it was not requested.
     $ref: ../releases/release.yaml

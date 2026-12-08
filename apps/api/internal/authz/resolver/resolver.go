@@ -97,6 +97,7 @@ func (r *Resolver) Check(ctx context.Context, stmts service.AuthzResolverStateme
 // operator path get a say (ADR 075 §3). It allows outright: an operator
 // administers every project, so it never turns a denial into a foothold.
 func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverStatements, req Request) (Decision, Path, error) {
+	stmts = statementsFor(ctx, stmts)
 	if err := validateCheckRequest(req); err != nil {
 		return DecisionUnspecified, PathNone, err
 	}
@@ -168,6 +169,7 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 // projectIDs' order. It answers the questions CheckPath answers without a
 // target resource; a check naming one (ResourceID) goes through CheckPath.
 func (r *Resolver) CheckProjects(ctx context.Context, stmts service.AuthzResolverStatements, req Request, projectIDs []string) ([]Decision, []Path, error) {
+	stmts = statementsFor(ctx, stmts)
 	decisions := make([]Decision, len(projectIDs))
 	paths := make([]Path, len(projectIDs))
 	if len(projectIDs) == 0 {
@@ -234,6 +236,7 @@ func (r *Resolver) CheckProjects(ctx context.Context, stmts service.AuthzResolve
 // the session user's projects are every project. ProjectID is not consulted;
 // a principal that cannot hold the relation is answered without a query.
 func (r *Resolver) PlatformOperator(ctx context.Context, stmts service.AuthzResolverStatements, req Request) (bool, error) {
+	stmts = statementsFor(ctx, stmts)
 	if err := validateQuestion(req); err != nil {
 		return false, err
 	}
@@ -277,6 +280,7 @@ func (req Request) PlatformOperatorEligible() bool {
 
 // ListObjects returns resource_scope_index ids of ResourceKind the principal may see.
 func (r *Resolver) ListObjects(ctx context.Context, stmts service.AuthzResolverStatements, req ListRequest) ([]string, error) {
+	stmts = statementsFor(ctx, stmts)
 	if err := validateCheckRequest(req.Request); err != nil {
 		return nil, err
 	}
@@ -311,6 +315,7 @@ func (r *Resolver) ListObjects(ctx context.Context, stmts service.AuthzResolverS
 // never take the Forbidden / filter branch for those principals. ConstraintTeamID
 // plumbing stays so a future allowlisted project relation still constrains SQL.
 func (r *Resolver) CheckParams(ctx context.Context, stmts service.AuthzResolverStatements, req Request) (domain.AuthzCheckParams, error) {
+	stmts = statementsFor(ctx, stmts)
 	catalogID, err := r.ActiveCatalogID(ctx, stmts)
 	if err != nil {
 		return domain.AuthzCheckParams{}, err
@@ -341,6 +346,7 @@ func checkParams(catalogID string, req Request) domain.AuthzCheckParams {
 }
 
 func (r *Resolver) ActiveCatalogID(ctx context.Context, stmts service.AuthzResolverStatements) (string, error) {
+	stmts = statementsFor(ctx, stmts)
 	if r.catalogID != "" {
 		return r.catalogID, nil
 	}

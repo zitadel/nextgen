@@ -80,7 +80,7 @@ afterAll(async () => {
  */
 async function sessionCookie(project: string): Promise<string> {
   const handoff = await signHandoffToken({ sub: project, iss: BASE });
-  const exchange = await fetch(`${API}/sessions/exchange?project_id=${project}`, {
+  const exchange = await fetch(`${API}/projects/${project}/sessions/exchange`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ handoff_token: handoff }),
@@ -120,7 +120,7 @@ function validFlowDefinitionBody(): Record<string, unknown> {
 describe("api-mock spec conformance — sessions, projects, schemas and flow definitions", () => {
   test("POST /sessions/exchange exchanges a handoff token", async () => {
     const handoff = await signHandoffToken({ sub: "proj_test", iss: BASE });
-    const res = await fetch(`${API}/sessions/exchange?project_id=proj_test`, {
+    const res = await fetch(`${API}/projects/proj_test/sessions/exchange`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ handoff_token: handoff }),
@@ -130,7 +130,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
 
   test("GET /sessions/me resolves a display for the known demo identities", async () => {
     const handoff = await signHandoffToken({ sub: "ada@example.com", iss: BASE });
-    const exchange = await fetch(`${API}/sessions/exchange?project_id=proj_me_display`, {
+    const exchange = await fetch(`${API}/projects/proj_me_display/sessions/exchange`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ handoff_token: handoff }),
@@ -141,7 +141,9 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
       .find((c) => c.startsWith("zitadel_session="))
       ?.split(";")[0];
 
-    const res = await fetch(`${API}/sessions/me`, { headers: { cookie: cookie ?? "" } });
+    const res = await fetch(`${API}/projects/proj_me_display/sessions/me`, {
+      headers: { cookie: cookie ?? "" },
+    });
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.user).toMatchObject({
@@ -166,7 +168,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
       [`__nextgen_session=${token}`, 401],
       [`__nextgen_session_proj_me_names=${token}`, 401],
     ] as const) {
-      const res = await fetch(`${BASE}/sessions/me`, { headers: { cookie } });
+      const res = await fetch(`${API}/projects/proj_me_names/sessions/me`, { headers: { cookie } });
       expect({ cookie, status: res.status }).toEqual({ cookie, status });
     }
   });
@@ -175,7 +177,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   // other project, and serves its own as before.
   test("GET /sessions/me with project_id refuses a session of another project", async () => {
     const handoff = await signHandoffToken({ sub: "app-user@example.com", iss: BASE });
-    const exchange = await fetch(`${API}/sessions/exchange?project_id=proj_me_app`, {
+    const exchange = await fetch(`${API}/projects/proj_me_app/sessions/exchange`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ handoff_token: handoff }),
@@ -186,13 +188,13 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
       .find((c) => c.startsWith("zitadel_session="))
       ?.split(";")[0];
 
-    const refused = await fetch(`${API}/sessions/me?project_id=proj_me_other`, {
+    const refused = await fetch(`${API}/projects/proj_me_other/sessions/me`, {
       headers: { cookie: cookie ?? "" },
     });
     expect(refused.status).toBe(403);
     expect(await refused.json()).toMatchObject({ code: "sess.project_mismatch" });
 
-    const served = await fetch(`${API}/sessions/me?project_id=proj_me_app`, {
+    const served = await fetch(`${API}/projects/proj_me_app/sessions/me`, {
       headers: { cookie: cookie ?? "" },
     });
     expect(served.status).toBe(200);
@@ -200,8 +202,8 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
 
     // Like the server, a project_id outside the project-id pattern is a bad
     // request, not a verdict on the session.
-    for (const invalid of ["", "proj%20me"]) {
-      const rejected = await fetch(`${API}/sessions/me?project_id=${invalid}`, {
+    for (const invalid of ["proj%20me", "proj.me"]) {
+      const rejected = await fetch(`${API}/projects/${invalid}/sessions/me`, {
         headers: { cookie: cookie ?? "" },
       });
       expect(rejected.status).toBe(400);
@@ -211,21 +213,21 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   // Mirrors the server: the CSRF token read and sign-out hold the session to
   // the project they name the way the read does, and a refused sign-out leaves
   // the session and its cookie alone.
-  test("GET /sessions/me/csrf and DELETE /sessions/me with project_id refuse a session of another project", async () => {
+  test("GET /sessions/me/csrf and DELETE /sessions/me refuse a session of another project", async () => {
     const cookie = await sessionCookie("proj_me_signout");
     const headers = { cookie };
     // Sign-out is a write: it carries the session's CSRF token, which is
     // checked before the project hold and the parameter, as on the server.
     const signOutHeaders = { cookie, "x-zitadel-csrf": csrfTokenFor(cookie.split("=")[1] ?? "") };
 
-    const refusedToken = await fetch(`${API}/sessions/me/csrf?project_id=proj_me_other`, {
+    const refusedToken = await fetch(`${API}/projects/proj_me_other/sessions/me/csrf`, {
       headers,
     });
     expect(refusedToken.status).toBe(403);
     expect(refusedToken.headers.get("cache-control")).toBe("private, no-store");
     expect(await refusedToken.json()).toMatchObject({ code: "sess.project_mismatch" });
 
-    const refusedSignOut = await fetch(`${API}/sessions/me?project_id=proj_me_other`, {
+    const refusedSignOut = await fetch(`${API}/projects/proj_me_other/sessions/me`, {
       method: "DELETE",
       headers: signOutHeaders,
     });
@@ -233,35 +235,36 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(await refusedSignOut.json()).toMatchObject({ code: "sess.project_mismatch" });
     expect(refusedSignOut.headers.getSetCookie()).toEqual([]);
 
-    // A project_id that is no project id is a bad request, one shaped as an
-    // object by the query parser too. The server authenticates first, so
-    // without a cookie the answer is the 401.
-    for (const query of ["project_id=", "project_id=proj%20me", "project_id[toString]=x"]) {
-      const rejectedToken = await fetch(`${API}/sessions/me/csrf?${query}`, { headers });
+    // A path project_id that is no project id is a bad request. The server
+    // authenticates first, so without a cookie the answer is the 401.
+    for (const invalid of ["proj%20me", "proj.me"]) {
+      const rejectedToken = await fetch(`${API}/projects/${invalid}/sessions/me/csrf`, { headers });
       expect(rejectedToken.status).toBe(400);
-      const rejectedSignOut = await fetch(`${API}/sessions/me?${query}`, {
+      const rejectedSignOut = await fetch(`${API}/projects/${invalid}/sessions/me`, {
         method: "DELETE",
         headers: signOutHeaders,
       });
       expect(rejectedSignOut.status).toBe(400);
-      const forgedSignOut = await fetch(`${API}/sessions/me?${query}`, {
+      const forgedSignOut = await fetch(`${API}/projects/${invalid}/sessions/me`, {
         method: "DELETE",
         headers,
       });
       expect(forgedSignOut.status).toBe(403);
-      expect((await fetch(`${API}/sessions/me/csrf?${query}`)).status).toBe(401);
-      expect((await fetch(`${API}/sessions/me?${query}`, { method: "DELETE" })).status).toBe(401);
+      expect((await fetch(`${API}/projects/${invalid}/sessions/me/csrf`)).status).toBe(401);
+      expect(
+        (await fetch(`${API}/projects/${invalid}/sessions/me`, { method: "DELETE" })).status,
+      ).toBe(401);
     }
 
     // The refusals ended nothing: its own project still gets its token and
     // signs it out.
-    const token = await fetch(`${API}/sessions/me/csrf?project_id=proj_me_signout`, {
+    const token = await fetch(`${API}/projects/proj_me_signout/sessions/me/csrf`, {
       headers,
     });
     expect(token.status).toBe(200);
     expect(await token.json()).toEqual({ csrf_token: csrfTokenFor(cookie.split("=")[1] ?? "") });
 
-    const signedOut = await fetch(`${API}/sessions/me?project_id=proj_me_signout`, {
+    const signedOut = await fetch(`${API}/projects/proj_me_signout/sessions/me`, {
       method: "DELETE",
       headers: signOutHeaders,
     });
@@ -271,7 +274,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
 
   test("GET /sessions/me answers the session with a user ref", async () => {
     const handoff = await signHandoffToken({ sub: "me@example.com", iss: BASE });
-    const exchange = await fetch(`${API}/sessions/exchange?project_id=proj_me`, {
+    const exchange = await fetch(`${API}/projects/proj_me/sessions/exchange`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ handoff_token: handoff }),
@@ -283,7 +286,9 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
       ?.split(";")[0];
     expect(cookie).toBeDefined();
 
-    const res = await fetch(`${API}/sessions/me`, { headers: { cookie: cookie ?? "" } });
+    const res = await fetch(`${API}/projects/proj_me/sessions/me`, {
+      headers: { cookie: cookie ?? "" },
+    });
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     // The identity contract (ADR 058): the ref carries the sign-in email as
@@ -297,9 +302,9 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(body.user).not.toHaveProperty("display");
   });
 
-  test("POST /sessions/exchange without project_id returns 400", async () => {
+  test("POST /sessions/exchange with a malformed project_id returns 400", async () => {
     const handoff = await signHandoffToken({ sub: "proj_test", iss: BASE });
-    const res = await fetch(`${API}/sessions/exchange`, {
+    const res = await fetch(`${API}/projects/proj.test/sessions/exchange`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ handoff_token: handoff }),
@@ -314,7 +319,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   // with the same 400 (internal/api/integration_test/session_exchange_test.go).
   describe("POST /sessions/exchange refuses a handoff token it will not exchange", () => {
     const exchange = (handoffToken: string) =>
-      fetch(`${API}/sessions/exchange?project_id=proj_refused`, {
+      fetch(`${API}/projects/proj_refused/sessions/exchange`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ handoff_token: handoffToken }),
@@ -351,7 +356,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
 
   test("DELETE /sessions/me revokes an active session and clears the cookie", async () => {
     const handoff = await signHandoffToken({ sub: "proj_revoke", iss: BASE });
-    const exchange = await fetch(`${API}/sessions/exchange?project_id=proj_revoke`, {
+    const exchange = await fetch(`${API}/projects/proj_revoke/sessions/exchange`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ handoff_token: handoff }),
@@ -361,11 +366,13 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     const sessionCookie = setCookie?.split(";")[0] ?? "";
 
     // Session is reachable before revocation.
-    const before = await fetch(`${API}/sessions/me`, { headers: { cookie: sessionCookie } });
+    const before = await fetch(`${API}/projects/proj_revoke/sessions/me`, {
+      headers: { cookie: sessionCookie },
+    });
     expect(before.status).toBe(200);
 
     // Without the session's CSRF token, sign-out is refused and ends nothing.
-    const forged = await fetch(`${API}/sessions/me`, {
+    const forged = await fetch(`${API}/projects/proj_revoke/sessions/me`, {
       method: "DELETE",
       headers: { cookie: sessionCookie },
     });
@@ -373,7 +380,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(await forged.json()).toMatchObject({ code: "auth.csrf_invalid" });
     expect(forged.headers.getSetCookie()).toEqual([]);
 
-    const revoke = await fetch(`${API}/sessions/me`, {
+    const revoke = await fetch(`${API}/projects/proj_revoke/sessions/me`, {
       method: "DELETE",
       headers: {
         cookie: sessionCookie,
@@ -384,7 +391,9 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(revoke.headers.getSetCookie().some((c) => /^zitadel_session=;/.test(c))).toBe(true);
 
     // Session is gone after revocation.
-    const after = await fetch(`${API}/sessions/me`, { headers: { cookie: sessionCookie } });
+    const after = await fetch(`${API}/projects/proj_revoke/sessions/me`, {
+      headers: { cookie: sessionCookie },
+    });
     expect(after.status).toBe(401);
   });
 
@@ -394,13 +403,13 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("GET /sessions/me/csrf without a session answers a 401 that is not stored", async () => {
-    const res = await fetch(`${API}/sessions/me/csrf`);
+    const res = await fetch(`${API}/projects/proj_test/sessions/me/csrf`);
     expect(res.status).toBe(401);
     expect(res.headers.get("cache-control")).toBe("private, no-store");
   });
 
   test("a cross-origin preflight allows the X-Zitadel-CSRF header", async () => {
-    const res = await fetch(`${API}/users?project_id=proj_test`, {
+    const res = await fetch(`${API}/projects/proj_test/users`, {
       method: "OPTIONS",
       headers: {
         origin: "http://localhost:4200",
@@ -414,7 +423,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("DELETE /sessions/me without a session cookie returns 401", async () => {
-    const res = await fetch(`${API}/sessions/me`, { method: "DELETE" });
+    const res = await fetch(`${API}/projects/proj_test/sessions/me`, { method: "DELETE" });
     expect(res.status).toBe(401);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.code).toBe("auth.unauthorized");
@@ -424,7 +433,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   // issued, revoked) or expired before the handler runs, so it answers 401
   // whatever project the request names.
   test("DELETE /sessions/me with an unknown session token returns 401", async () => {
-    const res = await fetch(`${API}/sessions/me`, {
+    const res = await fetch(`${API}/projects/proj_test/sessions/me`, {
       method: "DELETE",
       headers: { cookie: "zitadel_session=deadbeefdeadbeef" },
     });
@@ -440,10 +449,10 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
       // Past the mock's one-hour session lifetime.
       vi.setSystemTime(Date.now() + 2 * 3_600_000);
       for (const route of [
-        { path: "/sessions/me", method: "DELETE" },
-        { path: "/sessions/me/csrf", method: "GET" },
+        { path: "/projects/proj_me_other/sessions/me", method: "DELETE" },
+        { path: "/projects/proj_me_other/sessions/me/csrf", method: "GET" },
       ]) {
-        const res = await fetch(`${API}${route.path}?project_id=proj_me_other`, {
+        const res = await fetch(`${API}${route.path}`, {
           method: route.method,
           headers: { cookie },
         });
@@ -453,21 +462,6 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  // Like the server until 1.0.0 (ADR 077): an app on an older SDK still calls
-  // the root paths.
-  test.each([
-    ["POST", "/sessions/exchange?project_id=proj_root", 400],
-    ["GET", "/sessions/me", 401],
-    ["GET", "/sessions/me/csrf", 401],
-    ["DELETE", "/sessions/me", 401],
-  ])("answers %s %s at the old root path too", async (method, path, status) => {
-    const prefixed = await fetch(`${API}${path}`, { method });
-    const root = await fetch(`${BASE}${path}`, { method });
-
-    expect(prefixed.status).toBe(status);
-    expect(root.status).toBe(status);
   });
 
   test("GET /console/runtime.json names the project the console signs into", async () => {
@@ -598,7 +592,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("POST /schemas returns 201 with the stored schema", async () => {
-    const res = await fetch(`${API}/schemas?project_id=proj_conformance`, {
+    const res = await fetch(`${API}/projects/proj_conformance/schemas`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -621,7 +615,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("GET /schemas/:schema_id looks up by id without project_id", async () => {
-    const create = await fetch(`${API}/schemas?project_id=proj_schema_owner`, {
+    const create = await fetch(`${API}/projects/proj_schema_owner/schemas`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -639,10 +633,10 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
 
     // Flat-by-id: OpenAPI dropped the project_id query; ownership is an
     // authz concern on the real server (RSI + Check).
-    const missing = await fetch(`${API}/schemas/sch_does_not_exist`);
+    const missing = await fetch(`${API}/projects/proj_schema_owner/schemas/sch_does_not_exist`);
     expect(missing.status).toBe(404);
 
-    const ownerGet = await fetch(`${API}/schemas/${id}`);
+    const ownerGet = await fetch(`${API}/projects/proj_schema_owner/schemas/${id}`);
     expect(ownerGet.status).toBe(200);
   });
 
@@ -660,14 +654,14 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
       title: "CustomTitle",
       description: "Kept verbatim",
     };
-    const create = await fetch(`${API}/schemas?project_id=proj_schema_raw`, {
+    const create = await fetch(`${API}/projects/proj_schema_raw/schemas`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(doc),
     });
     const { id } = (await create.json()) as { id: string };
 
-    const res = await fetch(`${API}/schemas/${id}`);
+    const res = await fetch(`${API}/projects/proj_schema_raw/schemas/${id}`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       id: string;
@@ -686,14 +680,14 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
       objectType: "conformance-list",
       "x-auth-methods": { password: { enabled: true } },
     };
-    const create = await fetch(`${API}/schemas?project_id=proj_schema_list`, {
+    const create = await fetch(`${API}/projects/proj_schema_list/schemas`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(doc),
     });
     const { id } = (await create.json()) as { id: string };
 
-    const res = await fetch(`${API}/schemas?project_id=proj_schema_list`);
+    const res = await fetch(`${API}/projects/proj_schema_list/schemas`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       schemas: Array<{ id: string; schema: unknown; metadata: { created_at: string } }>;
@@ -704,7 +698,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("GET /schemas adds metadata.in_use only when expanded", async () => {
-    const create = await fetch(`${BASE}/schemas?project_id=proj_schema_in_use`, {
+    const create = await fetch(`${API}/projects/proj_schema_in_use/schemas`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -716,7 +710,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     });
     const { id } = (await create.json()) as { id: string };
     const metadataOf = async (query: string) => {
-      const res = await fetch(`${BASE}/schemas?project_id=proj_schema_in_use${query}`);
+      const res = await fetch(`${API}/projects/proj_schema_in_use/schemas${query}`);
       expect(res.status).toBe(200);
       const body = (await res.json()) as {
         schemas: Array<{ id: string; metadata: Record<string, unknown> }>;
@@ -726,7 +720,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
 
     expect(await metadataOf("")).not.toHaveProperty("in_use");
     // The mock keeps no users, so an expanded revision is never in use.
-    expect(await metadataOf("&expand=in_use")).toMatchObject({ in_use: false });
+    expect(await metadataOf("?expand=in_use")).toMatchObject({ in_use: false });
   });
 
   test("GET /schemas pages with limit and next_page_token", async () => {
@@ -734,7 +728,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     // the mock's own slicing, token emission and continuation are only
     // proven here.
     for (let i = 0; i < 5; i += 1) {
-      const create = await fetch(`${API}/schemas?project_id=proj_schema_paging`, {
+      const create = await fetch(`${API}/projects/proj_schema_paging/schemas`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -748,7 +742,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     }
 
     // The whole set fits in the default limit of 20: no token.
-    const full = await fetch(`${API}/schemas?project_id=proj_schema_paging`);
+    const full = await fetch(`${API}/projects/proj_schema_paging/schemas`);
     expect(full.status).toBe(200);
     const fullBody = (await full.json()) as {
       schemas: Array<{ id: string }>;
@@ -763,8 +757,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     const gotIds: string[] = [];
     let token: string | undefined;
     for (const wantSize of [2, 2, 1]) {
-      const url = new URL(`${API}/schemas`);
-      url.searchParams.set("project_id", "proj_schema_paging");
+      const url = new URL(`${API}/projects/proj_schema_paging/schemas`);
       url.searchParams.set("limit", "2");
       if (token !== undefined) url.searchParams.set("page_token", token);
       const page = await fetch(url);
@@ -781,18 +774,18 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(gotIds).toEqual(wantIds);
 
     // A token the mock never minted is rejected, like the real server.
-    const bad = await fetch(`${API}/schemas?project_id=proj_schema_paging&page_token=not-a-cursor`);
+    const bad = await fetch(`${API}/projects/proj_schema_paging/schemas?page_token=not-a-cursor`);
     expect(bad.status).toBe(400);
     expect(((await bad.json()) as { code: string }).code).toBe("req.invalid");
 
     // An out-of-range limit is rejected by the generated query schema, not
     // silently clamped.
-    const oversized = await fetch(`${API}/schemas?project_id=proj_schema_paging&limit=101`);
+    const oversized = await fetch(`${API}/projects/proj_schema_paging/schemas?limit=101`);
     expect(oversized.status).toBe(400);
   });
 
   test("POST /schemas refuses a key the user meta-schema does not allow, as the server does", async () => {
-    const res = await fetch(`${API}/schemas?project_id=proj_conformance`, {
+    const res = await fetch(`${API}/projects/proj_conformance/schemas`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -812,7 +805,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("POST /schemas with invalid kind returns spec-compliant 400 envelope", async () => {
-    const res = await fetch(`${API}/schemas?project_id=proj_conformance`, {
+    const res = await fetch(`${API}/projects/proj_conformance/schemas`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ kind: "not-a-real-kind" }),
@@ -823,11 +816,10 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("POST /flow_definitions answers 201 with the flow-definition envelope", async () => {
-    const res = await fetch(`${API}/flow_definitions`, {
+    const res = await fetch(`${API}/projects/proj_conformance/flow_definitions`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        project_id: "proj_conformance",
         flow_definition: validFlowDefinitionBody(),
       }),
     });
@@ -835,7 +827,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("POST /flow_definitions stores a schema id as the objectType it names", async () => {
-    const schema = await fetch(`${API}/schemas?project_id=proj_conformance_handle`, {
+    const schema = await fetch(`${API}/projects/proj_conformance_handle/schemas`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -848,11 +840,10 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     });
     const { id } = (await schema.json()) as { id: string };
 
-    const res = await fetch(`${API}/flow_definitions`, {
+    const res = await fetch(`${API}/projects/proj_conformance_handle/flow_definitions`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        project_id: "proj_conformance_handle",
         flow_definition: { ...validFlowDefinitionBody(), user_schema: id },
       }),
     });
@@ -874,10 +865,10 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
       },
       { name: "done", complete: "show" },
     ];
-    const res = await fetch(`${API}/flow_definitions`, {
+    const res = await fetch(`${API}/projects/proj_conformance/flow_definitions`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ project_id: "proj_conformance", flow_definition: flowDefinition }),
+      body: JSON.stringify({ flow_definition: flowDefinition }),
     });
     expect(res.status).toBe(400);
     const body = (await res.json()) as {
@@ -891,11 +882,10 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("POST /flow_definitions refuses a key the definition does not have, as the server does", async () => {
-    const res = await fetch(`${API}/flow_definitions`, {
+    const res = await fetch(`${API}/projects/proj_conformance/flow_definitions`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        project_id: "proj_conformance",
         flow_definition: { ...validFlowDefinitionBody(), status: "active" },
       }),
     });
@@ -905,11 +895,10 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
 
   test("POST /flow_definitions with a repeated name publishes a new revision", async () => {
     const publish = async () => {
-      const res = await fetch(`${API}/flow_definitions`, {
+      const res = await fetch(`${API}/projects/proj_conformance_revisions/flow_definitions`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          project_id: "proj_conformance_revisions",
           flow_definition: validFlowDefinitionBody(),
         }),
       });
@@ -924,25 +913,24 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
 
     // The name filter lists that flow's revisions, newest first.
     const res = await fetch(
-      `${API}/flow_definitions?project_id=proj_conformance_revisions&name=login-flow`,
+      `${API}/projects/proj_conformance_revisions/flow_definitions?name=login-flow`,
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as { flow_definitions: { id: string }[] };
     expect(body.flow_definitions.map((entry) => entry.id)).toEqual([second, first]);
 
     const none = await fetch(
-      `${API}/flow_definitions?project_id=proj_conformance_revisions&name=no-such-flow`,
+      `${API}/projects/proj_conformance_revisions/flow_definitions?name=no-such-flow`,
     );
     expect(((await none.json()) as { flow_definitions: unknown[] }).flow_definitions).toEqual([]);
   });
 
   test("GET /flow_definitions?revisions=latest keeps one revision per name and honours purpose", async () => {
     const publish = async (overrides: Record<string, unknown>) => {
-      const res = await fetch(`${API}/flow_definitions`, {
+      const res = await fetch(`${API}/projects/proj_conformance_latest/flow_definitions`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          project_id: "proj_conformance_latest",
           flow_definition: { ...validFlowDefinitionBody(), ...overrides },
         }),
       });
@@ -957,9 +945,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     });
 
     const list = async (params: string) => {
-      const res = await fetch(
-        `${API}/flow_definitions?project_id=proj_conformance_latest${params}`,
-      );
+      const res = await fetch(`${API}/projects/proj_conformance_latest/flow_definitions${params}`);
       expect(res.status).toBe(200);
       const body = (await res.json()) as { flow_definitions: { id: string }[] };
       return body.flow_definitions.map((entry) => entry.id);
@@ -968,25 +954,24 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     // `all` stays the default and keeps every revision, newest first.
     expect(await list("")).toEqual([registerV1, loginV2, loginV1]);
     // `latest` keeps the newest revision of each name.
-    expect(await list("&revisions=latest")).toEqual([registerV1, loginV2]);
+    expect(await list("?revisions=latest")).toEqual([registerV1, loginV2]);
     // The purpose filter applies to the surviving revisions.
-    expect(await list("&revisions=latest&purpose=register")).toEqual([registerV1]);
-    expect(await list("&revisions=latest&purpose=login")).toEqual([loginV2]);
+    expect(await list("?revisions=latest&purpose=register")).toEqual([registerV1]);
+    expect(await list("?revisions=latest&purpose=login")).toEqual([loginV2]);
   });
 
   test("GET /flow_definitions lists the project's definitions", async () => {
     // Ensure at least one entry exists so the list is non-trivial.
-    const create = await fetch(`${API}/flow_definitions`, {
+    const create = await fetch(`${API}/projects/proj_conformance_list/flow_definitions`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        project_id: "proj_conformance_list",
         flow_definition: validFlowDefinitionBody(),
       }),
     });
     const { id } = (await create.json()) as { id: string };
     // Spec: `ListFlowDefinitionsQueryParams` requires `project_id`.
-    const res = await fetch(`${API}/flow_definitions?project_id=proj_conformance_list`);
+    const res = await fetch(`${API}/projects/proj_conformance_list/flow_definitions`);
     expect(res.status).toBe(200);
     const body = await res.json();
 
@@ -995,21 +980,22 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     const row = (body as { flow_definitions: { id: string }[] }).flow_definitions.find(
       (entry) => entry.id === id,
     );
-    const detail = await (await fetch(`${API}/flow_definitions/${id}`)).json();
+    const detail = await (
+      await fetch(`${API}/projects/proj_conformance_list/flow_definitions/${id}`)
+    ).json();
     expect(row).toEqual(detail);
   });
 
   test("GET /flow_definitions/:flow_definition_id reads a definition back", async () => {
-    const create = await fetch(`${API}/flow_definitions`, {
+    const create = await fetch(`${API}/projects/proj_conformance_get/flow_definitions`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        project_id: "proj_conformance_get",
         flow_definition: validFlowDefinitionBody(),
       }),
     });
     const { id } = (await create.json()) as { id: string };
-    const res = await fetch(`${API}/flow_definitions/${id}`);
+    const res = await fetch(`${API}/projects/proj_conformance_get/flow_definitions/${id}`);
     expect(res.status).toBe(200);
   });
 });
@@ -1050,12 +1036,16 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
 
   /**
    * The headers a cookie-authenticated claim/complete sends: the cookie plus
-   * the session's CSRF token from GET /sessions/me/csrf (ADR 053 §5). A session
-   * it rejects gets an empty token, which the credential check
-   * refuses first anyway.
+   * the session's CSRF token from GET /projects/{project}/sessions/me/csrf
+   * (ADR 053 §5), read in the project the session belongs to.
    */
-  async function claimHeaders(cookie: string): Promise<Record<string, string>> {
-    const me = await fetch(`${API}/sessions/me/csrf`, { headers: { cookie } });
+  async function claimHeaders(
+    cookie: string,
+    sessionProject = PLATFORM_PROJECT_ID,
+  ): Promise<Record<string, string>> {
+    const me = await fetch(`${API}/projects/${sessionProject}/sessions/me/csrf`, {
+      headers: { cookie },
+    });
     const token = me.ok ? (((await me.json()) as { csrf_token?: string }).csrf_token ?? "") : "";
     return { "content-type": "application/json", cookie, "x-zitadel-csrf": token };
   }
@@ -1313,7 +1303,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const cookie = await sessionCookie(project.id);
     const res = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
-      headers: await claimHeaders(cookie),
+      headers: await claimHeaders(cookie, project.id),
       body: JSON.stringify({ challenge_id }),
     });
     expect(res.status).toBe(401);
@@ -1438,7 +1428,7 @@ describe("api-mock idp connections and variables", () => {
   }
 
   async function putIdp(projectId: string, idp: object): Promise<Response> {
-    return fetch(`${BASE}/idps?project_id=${projectId}`, {
+    return fetch(`${API}/projects/${projectId}/idps`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ idp }),
@@ -1548,10 +1538,10 @@ describe("api-mock idp connections and variables", () => {
     const other = await newProject("idp-read-other");
     const created = (await (await putIdp(mine, connection())).json()) as { id: string };
 
-    const ok = await fetch(`${BASE}/idps/${created.id}?project_id=${mine}`);
+    const ok = await fetch(`${API}/projects/${mine}/idps/${created.id}`);
     expect(ok.status).toBe(200);
 
-    const foreign = await fetch(`${BASE}/idps/${created.id}?project_id=${other}`);
+    const foreign = await fetch(`${API}/projects/${other}/idps/${created.id}`);
     expect(foreign.status).toBe(404);
     expect(((await foreign.json()) as { code: string }).code).toBe("idp.not_found");
   });
@@ -1562,7 +1552,7 @@ describe("api-mock idp connections and variables", () => {
     await putIdp(mine, connection());
     await putIdp(other, connection({ slug: "github", template: "github" }));
 
-    const res = await fetch(`${BASE}/idps/query?project_id=${mine}`, { method: "POST" });
+    const res = await fetch(`${API}/projects/${mine}/idps/query`, { method: "POST" });
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as { idps: { slug: string }[] };
@@ -1572,7 +1562,7 @@ describe("api-mock idp connections and variables", () => {
   test("stores a variable and reads it back", async () => {
     const projectId = await newProject("vars-plain");
 
-    const patch = await fetch(`${BASE}/variables?project_id=${projectId}`, {
+    const patch = await fetch(`${API}/projects/${projectId}/variables`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -1586,7 +1576,7 @@ describe("api-mock idp connections and variables", () => {
       preview: "824.apps.googleusercontent.com",
     });
 
-    const res = await fetch(`${BASE}/variables?project_id=${projectId}`);
+    const res = await fetch(`${API}/projects/${projectId}/variables`);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.GOOGLE_CLIENT_ID).toEqual({
       primary: "824.apps.googleusercontent.com",
@@ -1596,27 +1586,27 @@ describe("api-mock idp connections and variables", () => {
 
   test("reads and deletes one variable by name", async () => {
     const projectId = await newProject("vars-by-name");
-    await fetch(`${BASE}/variables?project_id=${projectId}`, {
+    await fetch(`${API}/projects/${projectId}/variables`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ SESSION_TTL: { value: 900, secret: false } }),
     });
 
-    const read = await fetch(`${BASE}/variables/SESSION_TTL?project_id=${projectId}`);
+    const read = await fetch(`${API}/projects/${projectId}/variables/SESSION_TTL`);
     expect(read.status).toBe(200);
     expect(await read.json()).toEqual({ primary: 900, preview: 900 });
 
-    const removed = await fetch(`${BASE}/variables/SESSION_TTL?project_id=${projectId}`, {
+    const removed = await fetch(`${API}/projects/${projectId}/variables/SESSION_TTL`, {
       method: "DELETE",
     });
     expect(removed.status).toBe(204);
-    expect((await fetch(`${BASE}/variables/SESSION_TTL?project_id=${projectId}`)).status).toBe(404);
+    expect((await fetch(`${API}/projects/${projectId}/variables/SESSION_TTL`)).status).toBe(404);
   });
 
   test("answers var.not_found for a name the project does not hold", async () => {
     const projectId = await newProject("vars-missing");
 
-    const res = await fetch(`${BASE}/variables/ABSENT?project_id=${projectId}`);
+    const res = await fetch(`${API}/projects/${projectId}/variables/ABSENT`);
 
     expect(res.status).toBe(404);
     expect(((await res.json()) as { code?: string }).code).toBe("var.not_found");
@@ -1632,7 +1622,7 @@ describe("api-mock idp connections and variables", () => {
     const projectId = await newProject("vars-invalid-name");
 
     for (const method of ["GET", "DELETE"]) {
-      const res = await fetch(`${BASE}/variables/${name}?project_id=${projectId}`, { method });
+      const res = await fetch(`${API}/projects/${projectId}/variables/${name}`, { method });
       expect(res.status, `${method} ${name}`).toBe(400);
     }
   });
@@ -1641,15 +1631,16 @@ describe("api-mock idp connections and variables", () => {
     // ADR 062 §7: a secret can be replaced but not read. Returning the value
     // here would make the encryption it stands for pointless.
     const projectId = await newProject("vars-secret");
-    await fetch(`${BASE}/variables?project_id=${projectId}`, {
+    await fetch(`${API}/projects/${projectId}/variables`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ GOOGLE_CLIENT_SECRET: { value: "GOCSPX-real", secret: true } }),
     });
 
-    const body = (await (
-      await fetch(`${BASE}/variables?project_id=${projectId}`)
-    ).json()) as Record<string, unknown>;
+    const body = (await (await fetch(`${API}/projects/${projectId}/variables`)).json()) as Record<
+      string,
+      unknown
+    >;
 
     expect(body.GOOGLE_CLIENT_SECRET).toEqual({ primary: { secret: true } });
     expect(JSON.stringify(body)).not.toContain("GOCSPX-real");
@@ -1657,7 +1648,7 @@ describe("api-mock idp connections and variables", () => {
 
   test("patches rather than replaces, and null removes a name", async () => {
     const projectId = await newProject("vars-patch");
-    const url = `${BASE}/variables?project_id=${projectId}`;
+    const url = `${API}/projects/${projectId}/variables`;
     const patch = (payload: object) =>
       fetch(url, {
         method: "PATCH",
@@ -1676,13 +1667,13 @@ describe("api-mock idp connections and variables", () => {
   test("keeps one project's variables out of another's", async () => {
     const mine = await newProject("vars-mine");
     const other = await newProject("vars-other");
-    await fetch(`${BASE}/variables?project_id=${mine}`, {
+    await fetch(`${API}/projects/${mine}/variables`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ MINE: { value: "x", secret: false } }),
     });
 
-    const body = (await (await fetch(`${BASE}/variables?project_id=${other}`)).json()) as object;
+    const body = (await (await fetch(`${API}/projects/${other}/variables`)).json()) as object;
 
     expect(body).toEqual({});
   });
@@ -1715,14 +1706,14 @@ describe("api-mock idp and variable contract details", () => {
   }
 
   const putIdp = (projectId: string, idp: object) =>
-    fetch(`${BASE}/idps?project_id=${projectId}`, {
+    fetch(`${API}/projects/${projectId}/idps`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ idp }),
     });
 
   const queryIdps = (projectId: string, body: object) =>
-    fetch(`${BASE}/idps/query?project_id=${projectId}`, {
+    fetch(`${API}/projects/${projectId}/idps/query`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -1812,7 +1803,7 @@ describe("api-mock idp and variable contract details", () => {
     // removal naming a kind leaves the other kind's value.
     const projectId = await newProject("vars-kinds");
     const url = (kind?: string) =>
-      `${BASE}/variables?project_id=${projectId}${kind === undefined ? "" : `&kind=${kind}`}`;
+      `${API}/projects/${projectId}/variables${kind === undefined ? "" : `?kind=${kind}`}`;
     const write = (kind: string | undefined, payload: object) =>
       fetch(url(kind), {
         method: "PATCH",
@@ -1827,19 +1818,19 @@ describe("api-mock idp and variable contract details", () => {
     });
     expect(await (await fetch(url("primary"))).json()).toEqual({ SHARED: { primary: "prod" } });
 
-    const removed = await fetch(`${BASE}/variables/SHARED?project_id=${projectId}&kind=preview`, {
+    const removed = await fetch(`${API}/projects/${projectId}/variables/SHARED?kind=preview`, {
       method: "DELETE",
     });
     expect(removed.status).toBe(204);
-    expect(
-      (await fetch(`${BASE}/variables/SHARED?project_id=${projectId}&kind=preview`)).status,
-    ).toBe(404);
+    expect((await fetch(`${API}/projects/${projectId}/variables/SHARED?kind=preview`)).status).toBe(
+      404,
+    );
     expect(await (await fetch(url())).json()).toEqual({ SHARED: { primary: "prod" } });
   });
 
   test("writes a secret naming no kind for primary only, removing the preview value", async () => {
     const projectId = await newProject("vars-secret-kind");
-    const url = `${BASE}/variables?project_id=${projectId}`;
+    const url = `${API}/projects/${projectId}/variables`;
     await fetch(url, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
@@ -1861,7 +1852,7 @@ describe("api-mock idp and variable contract details", () => {
     const projectId = await newProject("vars-deployment");
 
     const res = await fetch(
-      `${BASE}/deployments/dep_01KX5N7C9D2E7F0N9WD3P2E4YM6/variables?project_id=${projectId}`,
+      `${API}/projects/${projectId}/deployments/dep_01KX5N7C9D2E7F0N9WD3P2E4YM6/variables`,
     );
 
     expect(res.status).toBe(404);
@@ -1870,7 +1861,7 @@ describe("api-mock idp and variable contract details", () => {
 
   test("reads back what the write did not touch", async () => {
     const projectId = await newProject("vars-readback");
-    const url = `${BASE}/variables?project_id=${projectId}`;
+    const url = `${API}/projects/${projectId}/variables`;
     const write = (payload: object) =>
       fetch(url, {
         method: "PATCH",
@@ -1907,7 +1898,7 @@ describe("api-mock releases and deployments", () => {
     });
 
   const addPreview = (id: string, secret: string, pattern: string) =>
-    fetch(`${BASE}/projects/${id}/origins`, {
+    fetch(`${API}/projects/${id}/origins`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
       body: JSON.stringify({ pattern, kind: "preview" }),
@@ -1917,14 +1908,14 @@ describe("api-mock releases and deployments", () => {
   const rel2 = { pointers: [{ kind: "schema", revision_id: "sch_b" }] };
 
   const createRelease = (id: string, secret: string, body: object) =>
-    fetch(`${BASE}/releases?project_id=${id}`, {
+    fetch(`${API}/projects/${id}/releases`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
       body: JSON.stringify(body),
     });
 
   const createDeployment = (id: string, secret: string, body: object) =>
-    fetch(`${BASE}/deployments?project_id=${id}`, {
+    fetch(`${API}/projects/${id}/deployments`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
       body: JSON.stringify(body),
@@ -1977,7 +1968,7 @@ describe("api-mock releases and deployments", () => {
     project: { id: string; secret: string },
     origin: string,
   ): Promise<Response> {
-    return fetch(`${BASE}/projects/${project.id}/previews/remove`, {
+    return fetch(`${API}/projects/${project.id}/previews/remove`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
       body: JSON.stringify({ origin }),
@@ -1987,9 +1978,9 @@ describe("api-mock releases and deployments", () => {
   test("freezes the variables of the deployment's kind, untouched by later writes", async () => {
     const project = await newProject("deployment-frozen-variables");
     await addPrimary(project.id, project.secret, "https://app.acme.com");
-    const variables = `${BASE}/variables?project_id=${project.id}`;
+    const variables = `${API}/projects/${project.id}/variables`;
     const write = (kind: string, payload: object) =>
-      fetch(`${variables}&kind=${kind}`, {
+      fetch(`${variables}?kind=${kind}`, {
         method: "PATCH",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify(payload),
@@ -2008,7 +1999,7 @@ describe("api-mock releases and deployments", () => {
     await write("primary", { HOST: "changed.acme.com" });
 
     const res = await fetch(
-      `${BASE}/deployments/${deployment.id}/variables?project_id=${project.id}`,
+      `${API}/projects/${project.id}/deployments/${deployment.id}/variables`,
       { headers: { authorization: `Bearer ${project.secret}` } },
     );
 
@@ -2020,7 +2011,7 @@ describe("api-mock releases and deployments", () => {
     const project = await newProject("rollback-frozen-variables");
     await addPrimary(project.id, project.secret, "https://app.acme.com");
     const write = (payload: object) =>
-      fetch(`${BASE}/variables?project_id=${project.id}`, {
+      fetch(`${API}/projects/${project.id}/variables`, {
         method: "PATCH",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify(payload),
@@ -2041,7 +2032,7 @@ describe("api-mock releases and deployments", () => {
     await write({ HOST: "second.acme.com" });
     await deploy(rel2);
     const rolledBack = (await (
-      await fetch(`${BASE}/deployments/${first.id}/rollback?project_id=${project.id}`, {
+      await fetch(`${API}/projects/${project.id}/deployments/${first.id}/rollback`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify({}),
@@ -2049,7 +2040,7 @@ describe("api-mock releases and deployments", () => {
     ).json()) as { id: string };
 
     const res = await fetch(
-      `${BASE}/deployments/${rolledBack.id}/variables?project_id=${project.id}`,
+      `${API}/projects/${project.id}/deployments/${rolledBack.id}/variables`,
       { headers: { authorization: `Bearer ${project.secret}` } },
     );
 
@@ -2058,7 +2049,7 @@ describe("api-mock releases and deployments", () => {
 
   test("refuses a bundled flow definition with a key the definition does not have", async () => {
     const project = await newProject("release-build-flow-key");
-    const res = await fetch(`${BASE}/releases/build?project_id=${project.id}`, {
+    const res = await fetch(`${API}/projects/${project.id}/releases/build`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
       body: JSON.stringify({
@@ -2084,7 +2075,7 @@ describe("api-mock releases and deployments", () => {
       },
     });
     const build = (body: object) =>
-      fetch(`${BASE}/releases/build?project_id=${project.id}`, {
+      fetch(`${API}/projects/${project.id}/releases/build`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify(body),
@@ -2102,7 +2093,7 @@ describe("api-mock releases and deployments", () => {
     // The connection is the project's now, created by the build rather than by
     // a separate write before it.
     const listed = (await (
-      await fetch(`${BASE}/idps/query?project_id=${project.id}`, {
+      await fetch(`${API}/projects/${project.id}/idps/query`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify({}),
@@ -2116,7 +2107,7 @@ describe("api-mock releases and deployments", () => {
       bundle: { schemas: [], flow_definitions: [], idps: [connection("${{ B }}")] },
     });
     const again = (await (
-      await fetch(`${BASE}/idps/query?project_id=${project.id}`, {
+      await fetch(`${API}/projects/${project.id}/idps/query`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify({}),
@@ -2142,7 +2133,7 @@ describe("api-mock releases and deployments", () => {
       ],
     });
     const build = async (redirect: string) => {
-      const res = await fetch(`${BASE}/releases/build?project_id=${project.id}`, {
+      const res = await fetch(`${API}/projects/${project.id}/releases/build`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify({ bundle: { applications: [application(redirect)] } }),
@@ -2158,7 +2149,7 @@ describe("api-mock releases and deployments", () => {
       return pointer?.revision_id as string;
     };
     const read = async (revisionId: string) =>
-      fetch(`${BASE}/applications/revisions/${revisionId}?project_id=${project.id}`, {
+      fetch(`${API}/projects/${project.id}/applications/revisions/${revisionId}`, {
         headers: { authorization: `Bearer ${project.secret}` },
       });
 
@@ -2193,7 +2184,7 @@ describe("api-mock releases and deployments", () => {
       },
     });
     const build = (body: object) =>
-      fetch(`${BASE}/releases/build?project_id=${project.id}`, {
+      fetch(`${API}/projects/${project.id}/releases/build`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify(body),
@@ -2233,7 +2224,7 @@ describe("api-mock releases and deployments", () => {
   test("evaluates a password policy as a password set would, storing nothing", async () => {
     const project = await newProject("policy-evaluate");
     const evaluate = (body: object) =>
-      fetch(`${BASE}/policies/evaluate?project_id=${project.id}`, {
+      fetch(`${API}/projects/${project.id}/policies/evaluate`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify({ policy: "password", ...body }),
@@ -2305,7 +2296,7 @@ describe("api-mock releases and deployments", () => {
     }
 
     const listed = (await (
-      await fetch(`${BASE}/policies?project_id=${project.id}`, {
+      await fetch(`${API}/projects/${project.id}/policies`, {
         headers: { authorization: `Bearer ${project.secret}` },
       })
     ).json()) as { policies: unknown[] };
@@ -2315,7 +2306,7 @@ describe("api-mock releases and deployments", () => {
   test("evaluates a client admission policy as the OAuth server would, fetching nothing", async () => {
     const project = await newProject("policy-evaluate-client");
     const evaluate = (body: object): Promise<Response> =>
-      fetch(`${BASE}/policies/evaluate?project_id=${project.id}`, {
+      fetch(`${API}/projects/${project.id}/policies/evaluate`, {
         method: "POST",
         headers: { authorization: `Bearer ${project.secret}`, "content-type": "application/json" },
         body: JSON.stringify({ policy: "client_admission", ...body }),
@@ -2395,7 +2386,7 @@ describe("api-mock releases and deployments", () => {
       config: { min_length },
     });
     const build = (body: object) =>
-      fetch(`${BASE}/releases/build?project_id=${project.id}`, {
+      fetch(`${API}/projects/${project.id}/releases/build`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify(body),
@@ -2403,7 +2394,7 @@ describe("api-mock releases and deployments", () => {
     const listed = async () =>
       (
         (await (
-          await fetch(`${BASE}/policies?project_id=${project.id}`, {
+          await fetch(`${API}/projects/${project.id}/policies`, {
             headers: { authorization: `Bearer ${project.secret}` },
           })
         ).json()) as { policies: { id: string; revision_id: string; config: object }[] }
@@ -2437,7 +2428,7 @@ describe("api-mock releases and deployments", () => {
   test("refuses a bundle whose policy breaks its template's rule, or carries one twice", async () => {
     const project = await newProject("release-build-policy-invalid");
     const build = (body: object) =>
-      fetch(`${BASE}/releases/build?project_id=${project.id}`, {
+      fetch(`${API}/projects/${project.id}/releases/build`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify(body),
@@ -2487,12 +2478,12 @@ describe("api-mock releases and deployments", () => {
     };
 
     const match = await fetch(
-      `${BASE}/releases?project_id=${project.id}&content_hash=${encodeURIComponent(created.content_hash)}`,
+      `${API}/projects/${project.id}/releases?content_hash=${encodeURIComponent(created.content_hash)}`,
     );
     expect(((await match.json()) as { releases: unknown[] }).releases).toHaveLength(1);
 
     const miss = await fetch(
-      `${BASE}/releases?project_id=${project.id}&content_hash=sha256:${"0".repeat(64)}`,
+      `${API}/projects/${project.id}/releases?content_hash=sha256:${"0".repeat(64)}`,
     );
     expect(((await miss.json()) as { releases: unknown[] }).releases).toHaveLength(0);
   });
@@ -2565,7 +2556,7 @@ describe("api-mock releases and deployments", () => {
     });
 
     const history = (await (
-      await fetch(`${BASE}/deployments?project_id=${project.id}`, {
+      await fetch(`${API}/projects/${project.id}/deployments`, {
         headers: { authorization: `Bearer ${project.secret}` },
       })
     ).json()) as { deployments: { release_id: string; status: string }[] };
@@ -2614,7 +2605,7 @@ describe("api-mock releases and deployments", () => {
     });
 
     const rollback = await fetch(
-      `${BASE}/deployments/${firstDeploy.id}/rollback?project_id=${project.id}`,
+      `${API}/projects/${project.id}/deployments/${firstDeploy.id}/rollback`,
       {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
@@ -2750,7 +2741,7 @@ describe("api-mock releases and deployments", () => {
     });
 
     const rollback = await fetch(
-      `${BASE}/deployments/${deployment.id}/rollback?project_id=${project.id}`,
+      `${API}/projects/${project.id}/deployments/${deployment.id}/rollback`,
       {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
@@ -2783,14 +2774,14 @@ describe("api-mock releases and deployments", () => {
       release_id: release.id,
       targets: "primary",
     });
-    await fetch(`${BASE}/deployments/${narrow.id}/rollback?project_id=${project.id}`, {
+    await fetch(`${API}/projects/${project.id}/deployments/${narrow.id}/rollback`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
       body: JSON.stringify({ message: "revert" }),
     });
 
     const live = (await (
-      await fetch(`${BASE}/deployments?project_id=${project.id}&live=true`, {
+      await fetch(`${API}/projects/${project.id}/deployments?live=true`, {
         headers: { authorization: `Bearer ${project.secret}` },
       })
     ).json()) as { deployments: { targets: { origin: string }[] }[] };
@@ -2822,7 +2813,7 @@ describe("api-mock releases and deployments", () => {
     });
 
     const rollback = await fetch(
-      `${BASE}/deployments/${firstDeploy.id}/rollback?project_id=${project.id}`,
+      `${API}/projects/${project.id}/deployments/${firstDeploy.id}/rollback`,
       {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
@@ -2839,7 +2830,7 @@ describe("api-mock releases and deployments", () => {
     expect(rolled.metadata.rollback_to).toBe(firstDeploy.id);
 
     const live = (await (
-      await fetch(`${BASE}/deployments?project_id=${project.id}&live=true`)
+      await fetch(`${API}/projects/${project.id}/deployments?live=true`)
     ).json()) as { deployments: { release_id: string }[] };
     expect(live.deployments).toHaveLength(1);
     expect(live.deployments[0]?.release_id).toBe(first.id);
@@ -2863,7 +2854,7 @@ describe("api-mock releases and deployments", () => {
     const body = (await deployed.json()) as { targets: { origin: string }[] };
     expect(body.targets).toEqual([{ origin: url }]);
 
-    const listed = (await (await fetch(`${BASE}/projects/${project.id}/previews`)).json()) as {
+    const listed = (await (await fetch(`${API}/projects/${project.id}/previews`)).json()) as {
       previews: { origin: string; expires_at: string }[];
     };
     expect(listed.previews.map((preview) => preview.origin)).toEqual([url]);
@@ -2921,14 +2912,14 @@ describe("api-mock releases and deployments", () => {
     });
 
     const removeProjectPreview = () =>
-      fetch(`${BASE}/projects/${project.id}/previews/remove`, {
+      fetch(`${API}/projects/${project.id}/previews/remove`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify({ origin: url }),
       });
 
     expect((await removeProjectPreview()).status).toBe(204);
-    const afterFirst = (await (await fetch(`${BASE}/projects/${project.id}/previews`)).json()) as {
+    const afterFirst = (await (await fetch(`${API}/projects/${project.id}/previews`)).json()) as {
       previews: unknown[];
     };
     expect(afterFirst.previews).toHaveLength(0);
@@ -2949,13 +2940,13 @@ describe("api-mock releases and deployments", () => {
       targets: [url],
       ttl: "PT168H",
     });
-    await fetch(`${BASE}/projects/${project.id}/previews/remove`, {
+    await fetch(`${API}/projects/${project.id}/previews/remove`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
       body: JSON.stringify({ origin: url }),
     });
 
-    const revoked = await fetch(`${BASE}/releases/${release.id}/revoke?project_id=${project.id}`, {
+    const revoked = await fetch(`${API}/projects/${project.id}/releases/${release.id}/revoke`, {
       method: "POST",
       headers: { authorization: `Bearer ${project.secret}` },
     });
@@ -2978,7 +2969,7 @@ describe("api-mock releases and deployments", () => {
     });
     expect(first.status).toBe(201);
     const expiresFirst = (
-      (await (await fetch(`${BASE}/projects/${project.id}/previews`)).json()) as {
+      (await (await fetch(`${API}/projects/${project.id}/previews`)).json()) as {
         previews: { expires_at: string }[];
       }
     ).previews[0]?.expires_at as string;
@@ -2992,7 +2983,7 @@ describe("api-mock releases and deployments", () => {
     });
     expect(again.status).toBe(201);
     const expiresAgain = (
-      (await (await fetch(`${BASE}/projects/${project.id}/previews`)).json()) as {
+      (await (await fetch(`${API}/projects/${project.id}/previews`)).json()) as {
         previews: { expires_at: string }[];
       }
     ).previews[0]?.expires_at as string;
@@ -3017,14 +3008,14 @@ describe("api-mock releases and deployments", () => {
     });
 
     const first = (await (
-      await fetch(`${BASE}/projects/${project.id}/previews?limit=2`)
+      await fetch(`${API}/projects/${project.id}/previews?limit=2`)
     ).json()) as { previews: { origin: string }[]; next_page_token?: string | null };
     expect(first.previews).toHaveLength(2);
     const token = first.next_page_token;
     expect(typeof token).toBe("string");
 
     const second = (await (
-      await fetch(`${BASE}/projects/${project.id}/previews?limit=2&page_token=${token}`)
+      await fetch(`${API}/projects/${project.id}/previews?limit=2&page_token=${token}`)
     ).json()) as { previews: { origin: string }[]; next_page_token?: string | null };
     expect(second.previews).toHaveLength(1);
     expect(second.next_page_token ?? null).toBeNull();
@@ -3034,7 +3025,7 @@ describe("api-mock releases and deployments", () => {
     expect(seen).toEqual([...urls].sort());
 
     // A token the mock never minted is rejected, like the real server.
-    const bad = await fetch(`${BASE}/projects/${project.id}/previews?page_token=not-a-cursor`);
+    const bad = await fetch(`${API}/projects/${project.id}/previews?page_token=not-a-cursor`);
     expect(bad.status).toBe(400);
   });
 
@@ -3053,10 +3044,10 @@ describe("api-mock releases and deployments", () => {
       })
     ).json()) as { id: string };
     const historyBefore = (await (
-      await fetch(`${BASE}/deployments/${deployed.id}?project_id=${project.id}`)
+      await fetch(`${API}/projects/${project.id}/deployments/${deployed.id}`)
     ).json()) as { deployed_at: string; targets: { origin: string }[] };
 
-    const removed = await fetch(`${BASE}/projects/${project.id}/previews/remove`, {
+    const removed = await fetch(`${API}/projects/${project.id}/previews/remove`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
       body: JSON.stringify({ origin: url }),
@@ -3064,20 +3055,20 @@ describe("api-mock releases and deployments", () => {
     expect(removed.status).toBe(204);
 
     // The live preview list no longer admits the URL — its preview is gone.
-    const listed = (await (await fetch(`${BASE}/projects/${project.id}/previews`)).json()) as {
+    const listed = (await (await fetch(`${API}/projects/${project.id}/previews`)).json()) as {
       previews: unknown[];
     };
     expect(listed.previews).toHaveLength(0);
     // Nor does the live deployments view.
     const liveDeployments = (await (
-      await fetch(`${BASE}/deployments?project_id=${project.id}&live=true`)
+      await fetch(`${API}/projects/${project.id}/deployments?live=true`)
     ).json()) as { deployments: unknown[] };
     expect(liveDeployments.deployments).toHaveLength(0);
 
     // But the deployment that served it keeps its real timestamps — removal
     // ends the preview, it does not rewrite history.
     const historyAfter = (await (
-      await fetch(`${BASE}/deployments/${deployed.id}?project_id=${project.id}`)
+      await fetch(`${API}/projects/${project.id}/deployments/${deployed.id}`)
     ).json()) as { deployed_at: string; targets: { origin: string }[] };
     expect(historyAfter.deployed_at).toBe(historyBefore.deployed_at);
     expect(historyAfter.targets).toEqual(historyBefore.targets);
@@ -3094,7 +3085,7 @@ describe("api-mock releases and deployments", () => {
       targets: "primary",
     });
 
-    const inUse = await fetch(`${BASE}/releases/${served.id}/revoke?project_id=${project.id}`, {
+    const inUse = await fetch(`${API}/projects/${project.id}/releases/${served.id}/revoke`, {
       method: "POST",
       headers: { authorization: `Bearer ${project.secret}` },
     });
@@ -3109,7 +3100,7 @@ describe("api-mock releases and deployments", () => {
       targets: "primary",
     });
 
-    const ok = await fetch(`${BASE}/releases/${served.id}/revoke?project_id=${project.id}`, {
+    const ok = await fetch(`${API}/projects/${project.id}/releases/${served.id}/revoke`, {
       method: "POST",
       headers: { authorization: `Bearer ${project.secret}` },
     });
@@ -3167,7 +3158,7 @@ describe("api-mock releases and deployments", () => {
      * @returns The platform's answer.
      */
     function revoke(project: { id: string; secret: string }, releaseId: string): Promise<Response> {
-      return fetch(`${BASE}/releases/${releaseId}/revoke?project_id=${project.id}`, {
+      return fetch(`${API}/projects/${project.id}/releases/${releaseId}/revoke`, {
         method: "POST",
         headers: { authorization: `Bearer ${project.secret}` },
       });
@@ -3184,7 +3175,7 @@ describe("api-mock releases and deployments", () => {
       project: { id: string; secret: string },
       pattern: string,
     ): Promise<Response> {
-      return fetch(`${BASE}/projects/${project.id}/origins/remove`, {
+      return fetch(`${API}/projects/${project.id}/origins/remove`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify({ pattern }),
@@ -3202,7 +3193,7 @@ describe("api-mock releases and deployments", () => {
     async function liveView(projectId: string, origin?: string) {
       const filter = origin === undefined ? "" : `&origin=${encodeURIComponent(origin)}`;
       const live = (await (
-        await fetch(`${BASE}/deployments?project_id=${projectId}&live=true${filter}`)
+        await fetch(`${API}/projects/${projectId}/deployments?live=true${filter}`)
       ).json()) as {
         deployments: { id: string; release_id: string; targets: { origin: string }[] }[];
       };
@@ -3250,7 +3241,7 @@ describe("api-mock releases and deployments", () => {
      * @returns Its status, `live` or `inactive`.
      */
     async function statusOf(projectId: string, deploymentId: string): Promise<string> {
-      const response = await fetch(`${BASE}/deployments/${deploymentId}?project_id=${projectId}`);
+      const response = await fetch(`${API}/projects/${projectId}/deployments/${deploymentId}`);
       const deployment = (await response.json()) as { status: string };
 
       return deployment.status;
@@ -3263,7 +3254,7 @@ describe("api-mock releases and deployments", () => {
      * @returns Each deployment's id and status, newest first.
      */
     async function historyStatuses(projectId: string) {
-      const response = await fetch(`${BASE}/deployments?project_id=${projectId}`);
+      const response = await fetch(`${API}/projects/${projectId}/deployments`);
       const history = (await response.json()) as {
         deployments: { id: string; status: string }[];
       };
@@ -3474,7 +3465,7 @@ describe("api-mock releases and deployments", () => {
       async function ofRelease(projectId: string, releaseId: string, live = false) {
         const view = live ? "&live=true" : "";
         const response = await fetch(
-          `${BASE}/deployments?project_id=${projectId}&release_id=${releaseId}${view}`,
+          `${API}/projects/${projectId}/deployments?release_id=${releaseId}${view}`,
         );
         const listed = (await response.json()) as { deployments: { id: string }[] };
 
@@ -3597,13 +3588,13 @@ describe("api-mock error paths — each refusal a handler names", () => {
       `/projects/${id}/origins`,
       `/projects/${id}/origins/remove`,
       `/projects/${id}/previews/remove`,
-      `/releases?project_id=${id}`,
-      `/policies?project_id=${id}`,
+      `/projects/${id}/releases`,
+      `/projects/${id}/policies`,
     ]) {
       await expectRefusal(await send("POST", path, "{not json"), 400, "req.invalid");
     }
     await expectRefusal(
-      await send("PATCH", `/variables?project_id=${id}`, "{not json"),
+      await send("PATCH", `/projects/${id}/variables`, "{not json"),
       400,
       "req.invalid",
     );
@@ -3627,14 +3618,14 @@ describe("api-mock error paths — each refusal a handler names", () => {
 
   test("a release of a project the mock does not hold is rel.project_not_found", async () => {
     await expectRefusal(
-      await send("POST", `/releases?project_id=${UNKNOWN_PROJECT}`, {
+      await send("POST", `/projects/${UNKNOWN_PROJECT}/releases`, {
         pointers: [{ kind: "schema", revision_id: "sch_a" }],
       }),
       404,
       "rel.project_not_found",
     );
     await expectRefusal(
-      await send("POST", `/releases/build?project_id=${UNKNOWN_PROJECT}`, {
+      await send("POST", `/projects/${UNKNOWN_PROJECT}/releases/build`, {
         bundle: { schemas: [] },
       }),
       404,
@@ -3644,18 +3635,18 @@ describe("api-mock error paths — each refusal a handler names", () => {
 
   test("a release reads back by id, and an unknown one is rel.not_found", async () => {
     const { id } = await newProject("error-paths-release");
-    const created = await send("POST", `/releases?project_id=${id}`, {
+    const created = await send("POST", `/projects/${id}/releases`, {
       pointers: [{ kind: "schema", revision_id: "sch_a" }],
     });
     const release = (await created.json()) as { id: string };
-    expect((await send("GET", `/releases/${release.id}?project_id=${id}`)).status).toBe(200);
+    expect((await send("GET", `/projects/${id}/releases/${release.id}`)).status).toBe(200);
     await expectRefusal(
-      await send("GET", `/releases/rel_missing?project_id=${id}`),
+      await send("GET", `/projects/${id}/releases/rel_missing`),
       404,
       "rel.not_found",
     );
     await expectRefusal(
-      await send("POST", `/releases/rel_missing/revoke?project_id=${id}`),
+      await send("POST", `/projects/${id}/releases/rel_missing/revoke`),
       404,
       "rel.not_found",
     );
@@ -3674,7 +3665,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
     const release = async (revision: string) =>
       (
         (await (
-          await send("POST", `/releases?project_id=${id}`, {
+          await send("POST", `/projects/${id}/releases`, {
             pointers: [{ kind: "schema", revision_id: revision }],
           })
         ).json()) as { id: string }
@@ -3683,7 +3674,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
     const second = await release("sch_second");
 
     await expectRefusal(
-      await send("POST", `/deployments?project_id=${UNKNOWN_PROJECT}`, {
+      await send("POST", `/projects/${UNKNOWN_PROJECT}/deployments`, {
         release_id: first,
         targets: "primary",
       }),
@@ -3691,7 +3682,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
       "env.project_not_found",
     );
     await expectRefusal(
-      await send("POST", `/deployments?project_id=${id}`, {
+      await send("POST", `/projects/${id}/deployments`, {
         release_id: "rel_missing",
         targets: "primary",
       }),
@@ -3700,7 +3691,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
     );
     const preview = "https://one.preview.acme.com";
     await expectRefusal(
-      await send("POST", `/deployments?project_id=${id}`, {
+      await send("POST", `/projects/${id}/deployments`, {
         release_id: first,
         targets: [preview, preview],
       }),
@@ -3708,13 +3699,13 @@ describe("api-mock error paths — each refusal a handler names", () => {
       "req.invalid",
     );
 
-    const deployFirst = await send("POST", `/deployments?project_id=${id}`, {
+    const deployFirst = await send("POST", `/projects/${id}/deployments`, {
       release_id: first,
       targets: "primary",
     });
     const firstDeployment = (await deployFirst.json()) as { id: string };
     await expectRefusal(
-      await send("POST", `/deployments?project_id=${id}`, {
+      await send("POST", `/projects/${id}/deployments`, {
         release_id: second,
         targets: "primary",
         expected_deployment_id: "dep_not_the_newest",
@@ -3724,14 +3715,14 @@ describe("api-mock error paths — each refusal a handler names", () => {
     );
     expect(
       (
-        await send("POST", `/deployments?project_id=${id}`, {
+        await send("POST", `/projects/${id}/deployments`, {
           release_id: second,
           targets: "primary",
         })
       ).status,
     ).toBe(201);
     const previewDeployment = (await (
-      await send("POST", `/deployments?project_id=${id}`, {
+      await send("POST", `/projects/${id}/deployments`, {
         release_id: second,
         targets: [preview],
       })
@@ -3739,9 +3730,9 @@ describe("api-mock error paths — each refusal a handler names", () => {
 
     // The first release is served nowhere now, so it can be revoked: neither
     // a deploy nor a rollback may serve it again.
-    expect((await send("POST", `/releases/${first}/revoke?project_id=${id}`)).status).toBe(200);
+    expect((await send("POST", `/projects/${id}/releases/${first}/revoke`)).status).toBe(200);
     await expectRefusal(
-      await send("POST", `/deployments?project_id=${id}`, {
+      await send("POST", `/projects/${id}/deployments`, {
         release_id: first,
         targets: "primary",
       }),
@@ -3749,39 +3740,45 @@ describe("api-mock error paths — each refusal a handler names", () => {
       "rel.revoked",
     );
     await expectRefusal(
-      await send("POST", `/deployments/${firstDeployment.id}/rollback?project_id=${id}`, {}),
+      await send("POST", `/projects/${id}/deployments/${firstDeployment.id}/rollback`, {}),
       409,
       "rel.revoked",
     );
     await expectRefusal(
-      await send("POST", `/deployments/${previewDeployment.id}/rollback?project_id=${id}`, {}),
+      await send("POST", `/projects/${id}/deployments/${previewDeployment.id}/rollback`, {}),
       400,
       "dep.invalid",
     );
     await expectRefusal(
-      await send("POST", `/deployments/dep_missing/rollback?project_id=${id}`, {}),
+      await send("POST", `/projects/${id}/deployments/dep_missing/rollback`, {}),
       404,
       "dep.not_found",
     );
     await expectRefusal(
       await send(
         "POST",
-        `/deployments/${firstDeployment.id}/rollback?project_id=${UNKNOWN_PROJECT}`,
+        `/projects/${UNKNOWN_PROJECT}/deployments/${firstDeployment.id}/rollback`,
         {},
       ),
       404,
       "env.project_not_found",
     );
     await expectRefusal(
-      await send("GET", `/deployments/dep_missing?project_id=${id}`),
+      await send("GET", `/projects/${id}/deployments/dep_missing`),
       404,
       "dep.not_found",
     );
     await expectRefusal(
-      await send("GET", `/deployments?project_id=${id}&page_token=not-a-cursor`),
+      await send("GET", `/projects/${id}/deployments?page_token=not-a-cursor`),
       400,
       "req.invalid",
     );
+  });
+
+  test("residencies are public, and the mock keeps every project where it runs", async () => {
+    const residencies = await send("GET", "/platform/residencies");
+    expect(residencies.status).toBe(200);
+    expect(await residencies.json()).toEqual({ residencies: [], required: false });
   });
 
   test("a claim needs the project secret, and an unknown challenge is claim_challenge.not_found", async () => {
@@ -3809,15 +3806,26 @@ describe("api-mock error paths — each refusal a handler names", () => {
   });
 
   test("POST /users/query answers the project secret's users, and refuses without it", async () => {
-    const { secret } = await newProject("error-paths-users");
-    const ok = await send("POST", "/users/query", {}, { authorization: `Bearer ${secret}` });
+    const { id, secret } = await newProject("error-paths-users");
+    const ok = await send(
+      "POST",
+      `/projects/${id}/users/query`,
+      {},
+      {
+        authorization: `Bearer ${secret}`,
+      },
+    );
     expect(ok.status).toBe(200);
-    await expectRefusal(await send("POST", "/users/query", {}), 401, "auth.unauthorized");
+    await expectRefusal(
+      await send("POST", `/projects/${id}/users/query`, {}),
+      401,
+      "auth.unauthorized",
+    );
   });
 
   test("an unknown flow definition is flowdef.not_found", async () => {
     await expectRefusal(
-      await send("GET", "/flow_definitions/flowdef_missing"),
+      await send("GET", "/projects/proj_error_paths/flow_definitions/flowdef_missing"),
       404,
       "flowdef.not_found",
     );
@@ -3827,36 +3835,36 @@ describe("api-mock error paths — each refusal a handler names", () => {
     const { id } = await newProject("error-paths-policy");
     const name = "password";
     await expectRefusal(
-      await send("POST", `/policies?project_id=${id}`, {
+      await send("POST", `/projects/${id}/policies`, {
         policy: name,
         config: { min_length: 20, max_length: 10 },
       }),
       400,
       "pol.invalid",
     );
-    const published = await send("POST", `/policies?project_id=${id}`, {
+    const published = await send("POST", `/projects/${id}/policies`, {
       policy: name,
       config: { min_length: 12 },
     });
     expect(published.status).toBe(201);
     const policy = (await published.json()) as { id: string; revision_id: string };
     for (const path of [
-      `/policies/${policy.id}`,
-      `/policies/${policy.id}/revisions`,
-      `/policies/revisions/${policy.revision_id}`,
+      `/projects/${id}/policies/${policy.id}`,
+      `/projects/${id}/policies/${policy.id}/revisions`,
+      `/projects/${id}/policies/revisions/${policy.revision_id}`,
     ]) {
-      expect((await send("GET", `${path}?project_id=${id}`)).status, path).toBe(200);
+      expect((await send("GET", path)).status, path).toBe(200);
       const missing = path
         .replace(policy.id, "pol_missing")
         .replace(policy.revision_id, "polrev_missing");
-      await expectRefusal(await send("GET", `${missing}?project_id=${id}`), 404, "pol.not_found");
+      await expectRefusal(await send("GET", missing), 404, "pol.not_found");
     }
   });
 
   test("deleting a variable the project does not hold is var.not_found", async () => {
     const { id } = await newProject("error-paths-variables");
     await expectRefusal(
-      await send("DELETE", `/variables/MISSING?project_id=${id}`),
+      await send("DELETE", `/projects/${id}/variables/MISSING`),
       404,
       "var.not_found",
     );
@@ -3864,15 +3872,15 @@ describe("api-mock error paths — each refusal a handler names", () => {
 
   describe("the login flow", () => {
     const start = async (purpose: "login" | "register") => {
-      const res = await send("POST", "/flows", { purpose, project_id: "proj_error_paths" });
+      const res = await send("POST", "/projects/proj_error_paths/flows", { purpose });
       expect(res.status).toBe(201);
       return (await res.json()) as { id: string; session_token: string };
     };
 
     test("starts, reads back and advances a sign-in", async () => {
       const flow = await start("login");
-      expect((await send("GET", `/flows/${flow.id}`)).status).toBe(200);
-      const next = await send("POST", `/flows/${flow.id}/submit`, {
+      expect((await send("GET", `/projects/proj_error_paths/flows/${flow.id}`)).status).toBe(200);
+      const next = await send("POST", `/projects/proj_error_paths/flows/${flow.id}/submit`, {
         session_token: flow.session_token,
         action: "submit",
         fields: { email: "error-paths@example.com" },
@@ -3888,14 +3896,21 @@ describe("api-mock error paths — each refusal a handler names", () => {
         fields: {},
         sso_provider_id: "google",
       };
-      await expectRefusal(await send("POST", `/flows/${flow.id}/submit`, sso), 400, "req.invalid");
-      const redirect = await send("POST", `/flows/${flow.id}/submit`, {
+      await expectRefusal(
+        await send("POST", `/projects/proj_error_paths/flows/${flow.id}/submit`, sso),
+        400,
+        "req.invalid",
+      );
+      const redirect = await send("POST", `/projects/proj_error_paths/flows/${flow.id}/submit`, {
         ...sso,
         return_target: `${BASE}/login`,
       });
       expect(redirect.status).toBe(200);
       await expectRefusal(
-        await send("POST", `/flows/${flow.id}/submit`, { action: "submit", fields: {} }),
+        await send("POST", `/projects/proj_error_paths/flows/${flow.id}/submit`, {
+          action: "submit",
+          fields: {},
+        }),
         400,
         "flow.invalid_action",
       );
@@ -3907,8 +3922,8 @@ describe("api-mock error paths — each refusal a handler names", () => {
     ])("starts a flow whose redirect_uri is %s", async (_title, redirectUri) => {
       const res = await send(
         "POST",
-        "/flows",
-        { purpose: "login", project_id: "proj_error_paths", redirect_uri: redirectUri },
+        "/projects/proj_error_paths/flows",
+        { purpose: "login", redirect_uri: redirectUri },
         { origin: BASE },
       );
       expect(res.status).toBe(201);
@@ -3932,8 +3947,8 @@ describe("api-mock error paths — each refusal a handler names", () => {
       await expectRefusal(
         await send(
           "POST",
-          "/flows",
-          { purpose: "login", project_id: "proj_error_paths", ...fields },
+          "/projects/proj_error_paths/flows",
+          { purpose: "login", ...fields },
           headers,
         ),
         400,
@@ -3944,7 +3959,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
     test("refuses a sign-up without its proof of work", async () => {
       const flow = await start("register");
       const password = (await (
-        await send("POST", `/flows/${flow.id}/submit`, {
+        await send("POST", `/projects/proj_error_paths/flows/${flow.id}/submit`, {
           session_token: flow.session_token,
           action: "submit",
           fields: { email: "error-paths-signup@example.com", given_name: "E", family_name: "P" },
@@ -3952,7 +3967,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
       ).json()) as { id: string; session_token: string; step: { name: string } };
       expect(password.step.name).toBe("register-password");
       await expectRefusal(
-        await send("POST", `/flows/${password.id}/submit`, {
+        await send("POST", `/projects/proj_error_paths/flows/${password.id}/submit`, {
           session_token: password.session_token,
           action: "submit",
           fields: { [PASSWORD_FIELD]: "hunter2-hunter2" },
@@ -3983,14 +3998,14 @@ describe("api-mock error paths — each refusal a handler names", () => {
     test("exchanges a handoff token, and answers 503 when told to fail", async () => {
       expect(
         (
-          await call("POST", "/sessions/exchange?project_id=proj_in_process", {
+          await call("POST", "/projects/proj_in_process/sessions/exchange", {
             handoff_token: "t",
           })
         ).status,
       ).toBe(200);
       mock.failNextExchange();
       await expectRefusal(
-        await call("POST", "/sessions/exchange?project_id=proj_in_process", { handoff_token: "t" }),
+        await call("POST", "/projects/proj_in_process/sessions/exchange", { handoff_token: "t" }),
         503,
         "unavailable",
       );
@@ -3999,13 +4014,12 @@ describe("api-mock error paths — each refusal a handler names", () => {
     // submitFlowStep's 400 is either shape: this is the step with its error,
     // the server-transport tests above send the error envelope.
     test("refuses a submit as the same step with an error when told to", async () => {
-      const start = await call("POST", "/flows", {
+      const start = await call("POST", "/projects/proj_in_process/flows", {
         purpose: "login",
-        project_id: "proj_in_process",
       });
       const flow = (await start.json()) as { id: string; session_token: string };
       mock.rejectNextSubmit("error.invalid_credentials");
-      const res = await call("POST", `/flows/${flow.id}/submit`, {
+      const res = await call("POST", `/projects/proj_in_process/flows/${flow.id}/submit`, {
         session_token: flow.session_token,
         action: "submit",
         fields: { email: "in-process@example.com" },
@@ -4025,9 +4039,8 @@ describe("api-mock error paths — each refusal a handler names", () => {
         resource: "https://zitadel.example/api/v1/mcp",
         scopes: ["user.read"],
       });
-      const start = await call("POST", "/flows", {
+      const start = await call("POST", "/projects/proj_in_process/flows", {
         purpose: "login",
-        project_id: "proj_in_process",
         auth_request_id: "authreq_in_process",
       });
       expect(start.status).toBe(201);
@@ -4041,7 +4054,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
         { email: "in-process@example.com" },
         { [PASSWORD_FIELD]: "hunter2-hunter2" },
       ]) {
-        const res = await call("POST", `/flows/${flow.id}/submit`, {
+        const res = await call("POST", `/projects/proj_in_process/flows/${flow.id}/submit`, {
           session_token: flow.session_token,
           action: "submit",
           fields,
@@ -4050,12 +4063,12 @@ describe("api-mock error paths — each refusal a handler names", () => {
         flow = (await res.json()) as typeof flow;
       }
       expect(flow.step.name).toBe("consent");
-      expect((await call("GET", `/flows/${flow.id}`)).status).toBe(200);
+      expect((await call("GET", `/projects/proj_in_process/flows/${flow.id}`)).status).toBe(200);
 
       // An allow that grants what the request did not ask for is refused,
       // and the step stays.
       await expectRefusal(
-        await call("POST", `/flows/${flow.id}/submit`, {
+        await call("POST", `/projects/proj_in_process/flows/${flow.id}/submit`, {
           session_token: flow.session_token,
           action: "accept",
           fields: { scopes: ["user.read", "user.delete"] },
@@ -4067,7 +4080,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
       // An allow must name what it grants when the request asks for an API
       // scope.
       await expectRefusal(
-        await call("POST", `/flows/${flow.id}/submit`, {
+        await call("POST", `/projects/proj_in_process/flows/${flow.id}/submit`, {
           session_token: flow.session_token,
           action: "accept",
           fields: {},
@@ -4076,7 +4089,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
         "flow.consent_scopes_invalid",
       );
 
-      const answered = await call("POST", `/flows/${flow.id}/submit`, {
+      const answered = await call("POST", `/projects/proj_in_process/flows/${flow.id}/submit`, {
         session_token: flow.session_token,
         action: "accept",
         fields: { scopes: ["user.read"] },
@@ -4087,9 +4100,9 @@ describe("api-mock error paths — each refusal a handler names", () => {
       expect(flow.redirect_uri).toContain("https://reports.acme.example/callback?code=");
 
       await expectRefusal(
-        await call("POST", "/flows", {
+        await call("POST", "/projects/proj_in_process/flows", {
           purpose: "login",
-          project_id: "proj_in_process",
+
           auth_request_id: "authreq_of_nobody",
         }),
         400,
@@ -4098,9 +4111,21 @@ describe("api-mock error paths — each refusal a handler names", () => {
     });
 
     test("answers the session reads and sign-out of a signed-out browser with 401", async () => {
-      await expectRefusal(await call("GET", "/sessions/me"), 401, "auth.unauthorized");
-      await expectRefusal(await call("GET", "/sessions/me/csrf"), 401, "auth.unauthorized");
-      await expectRefusal(await call("DELETE", "/sessions/me"), 401, "auth.unauthorized");
+      await expectRefusal(
+        await call("GET", "/projects/proj_in_process/sessions/me"),
+        401,
+        "auth.unauthorized",
+      );
+      await expectRefusal(
+        await call("GET", "/projects/proj_in_process/sessions/me/csrf"),
+        401,
+        "auth.unauthorized",
+      );
+      await expectRefusal(
+        await call("DELETE", "/projects/proj_in_process/sessions/me"),
+        401,
+        "auth.unauthorized",
+      );
     });
   });
 });
@@ -4118,7 +4143,7 @@ describe("api-mock invitations", () => {
   type Created = { id: string; journey_id: string; link?: string; metadata?: unknown };
 
   const invite = (projectId: string, body: Record<string, unknown> = {}) =>
-    fetch(`${API}/invitations?project_id=${projectId}`, {
+    fetch(`${API}/projects/${projectId}/invitations`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -4156,9 +4181,9 @@ describe("api-mock invitations", () => {
     const created = await invited(projectId);
 
     const one = (await (
-      await fetch(`${API}/invitations/${created.id}?project_id=${projectId}`)
+      await fetch(`${API}/projects/${projectId}/invitations/${created.id}`)
     ).json()) as Record<string, unknown>;
-    const listed = (await (await fetch(`${API}/invitations?project_id=${projectId}`)).json()) as {
+    const listed = (await (await fetch(`${API}/projects/${projectId}/invitations`)).json()) as {
       invitations: Record<string, unknown>[];
     };
 
@@ -4172,13 +4197,13 @@ describe("api-mock invitations", () => {
     acceptInvitation(first.id);
 
     const page = (await (
-      await fetch(`${API}/invitations?project_id=${projectId}&limit=1`)
+      await fetch(`${API}/projects/${projectId}/invitations?limit=1`)
     ).json()) as { invitations: { id: string }[]; next_page_token?: string | null };
     const pending = (await (
-      await fetch(`${API}/invitations?project_id=${projectId}&status=pending`)
+      await fetch(`${API}/projects/${projectId}/invitations?status=pending`)
     ).json()) as { invitations: { id: string }[] };
     const teams = (await (
-      await fetch(`${API}/invitations?project_id=${projectId}&type=team_member`)
+      await fetch(`${API}/projects/${projectId}/invitations?type=team_member`)
     ).json()) as { invitations: unknown[] };
 
     expect({
@@ -4198,7 +4223,7 @@ describe("api-mock invitations", () => {
     expect({
       journey: replacement.journey_id,
       metadata: replacement.metadata,
-      original: (await fetch(`${API}/invitations/${original.id}?project_id=${projectId}`)).status,
+      original: (await fetch(`${API}/projects/${projectId}/invitations/${original.id}`)).status,
     }).toEqual({ journey: original.journey_id, metadata: { name: "Ada" }, original: 404 });
   });
 
@@ -4206,7 +4231,7 @@ describe("api-mock invitations", () => {
     const projectId = await newProject("invitations-cancel");
     const created = await invited(projectId);
 
-    const res = await fetch(`${API}/invitations/${created.id}?project_id=${projectId}`, {
+    const res = await fetch(`${API}/projects/${projectId}/invitations/${created.id}`, {
       method: "DELETE",
     });
 
@@ -4218,7 +4243,7 @@ describe("api-mock invitations", () => {
     const created = await invited(projectId);
     expireInvitation(created.id);
 
-    const res = await fetch(`${API}/invitations/${created.id}?project_id=${projectId}`, {
+    const res = await fetch(`${API}/projects/${projectId}/invitations/${created.id}`, {
       method: "DELETE",
     });
 
@@ -4228,7 +4253,7 @@ describe("api-mock invitations", () => {
   test("refuses a team invitation as not implemented", async () => {
     const projectId = await newProject("invitations-team");
 
-    const res = await fetch(`${API}/invitations?project_id=${projectId}`, {
+    const res = await fetch(`${API}/projects/${projectId}/invitations`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -4243,7 +4268,7 @@ describe("api-mock invitations", () => {
   test("answers inv.not_found for an invitation the project does not hold", async () => {
     const projectId = await newProject("invitations-missing");
 
-    const res = await fetch(`${API}/invitations/inv_missing?project_id=${projectId}`);
+    const res = await fetch(`${API}/projects/${projectId}/invitations/inv_missing`);
 
     expect(await code(res)).toEqual({ status: 404, code: "inv.not_found" });
   });
@@ -4254,7 +4279,7 @@ describe("api-mock invitations", () => {
     acceptInvitation(created.id);
 
     const replaced = await invite(projectId, { replaces_invitation_id: created.id });
-    const cancelled = await fetch(`${API}/invitations/${created.id}?project_id=${projectId}`, {
+    const cancelled = await fetch(`${API}/projects/${projectId}/invitations/${created.id}`, {
       method: "DELETE",
     });
 
@@ -4281,7 +4306,7 @@ describe("api-mock teams, users and grants", () => {
       body: JSON.stringify({ name }),
     });
     const body = (await res.json()) as { id: string; project_secret: string };
-    const schema = await fetch(`${API}/schemas?project_id=${body.id}`, {
+    const schema = await fetch(`${API}/projects/${body.id}/schemas`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -4319,14 +4344,14 @@ describe("api-mock teams, users and grants", () => {
 
   test("keeps a deactivated team readable, as deactivated", async () => {
     const project = await newProject("teams-deactivate");
-    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
 
-    const deactivated = await fetch(`${API}/teams/${teamId}`, {
+    const deactivated = await fetch(`${API}/projects/${project.id}/teams/${teamId}`, {
       method: "DELETE",
       headers: project.auth,
     });
     const read = (await (
-      await fetch(`${API}/teams/${teamId}`, { headers: project.auth })
+      await fetch(`${API}/projects/${project.id}/teams/${teamId}`, { headers: project.auth })
     ).json()) as { status: string };
 
     expect({ deactivated: deactivated.status, status: read.status }).toEqual({
@@ -4337,13 +4362,15 @@ describe("api-mock teams, users and grants", () => {
 
   test("removes a deleted user", async () => {
     const project = await newProject("users-delete");
-    const userId = await created(project, `/users?project_id=${project.id}`, {
+    const userId = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
-    const read = await fetch(`${API}/users/${userId}`, { headers: project.auth });
+    const read = await fetch(`${API}/projects/${project.id}/users/${userId}`, {
+      headers: project.auth,
+    });
 
-    const deleted = await fetch(`${API}/users/${userId}`, {
+    const deleted = await fetch(`${API}/projects/${project.id}/users/${userId}`, {
       method: "DELETE",
       headers: project.auth,
     });
@@ -4351,18 +4378,20 @@ describe("api-mock teams, users and grants", () => {
     expect({
       read: read.status,
       deleted: deleted.status,
-      after: (await fetch(`${API}/users/${userId}`, { headers: project.auth })).status,
+      after: (
+        await fetch(`${API}/projects/${project.id}/users/${userId}`, { headers: project.auth })
+      ).status,
     }).toEqual({ read: 200, deleted: 204, after: 404 });
   });
 
   test("lists the users the project created", async () => {
     const project = await newProject("users-query");
-    const userId = await created(project, `/users?project_id=${project.id}`, {
+    const userId = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
 
-    const res = await fetch(`${API}/users/query`, {
+    const res = await fetch(`${API}/projects/${project.id}/users/query`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({}),
@@ -4376,15 +4405,15 @@ describe("api-mock teams, users and grants", () => {
   test("answers 404 for another project's team and user", async () => {
     const owner = await newProject("scoped-owner");
     const other = await newProject("scoped-other");
-    const teamId = await created(owner, `/teams?project_id=${owner.id}`, { name: "Support" });
-    const userId = await created(owner, `/users?project_id=${owner.id}`, {
+    const teamId = await created(owner, `/projects/${owner.id}/teams`, { name: "Support" });
+    const userId = await created(owner, `/projects/${owner.id}/users`, {
       schema: owner.schemaId,
       attributes: { email: "ada@example.com" },
     });
 
     const answers = await Promise.all([
-      fetch(`${API}/teams/${teamId}`, { headers: other.auth }),
-      fetch(`${API}/users/${userId}`, { headers: other.auth }),
+      fetch(`${API}/projects/${owner.id}/teams/${teamId}`, { headers: other.auth }),
+      fetch(`${API}/projects/${owner.id}/users/${userId}`, { headers: other.auth }),
     ]);
 
     expect(answers.map((answer) => answer.status)).toEqual([404, 404]);
@@ -4393,20 +4422,28 @@ describe("api-mock teams, users and grants", () => {
   test("leaves another project's team and user as they were on a delete", async () => {
     const owner = await newProject("idempotent-owner");
     const other = await newProject("idempotent-other");
-    const teamId = await created(owner, `/teams?project_id=${owner.id}`, { name: "Support" });
-    const userId = await created(owner, `/users?project_id=${owner.id}`, {
+    const teamId = await created(owner, `/projects/${owner.id}/teams`, { name: "Support" });
+    const userId = await created(owner, `/projects/${owner.id}/users`, {
       schema: owner.schemaId,
       attributes: { email: "ada@example.com" },
     });
 
     const deletes = await Promise.all([
-      fetch(`${API}/teams/${teamId}`, { method: "DELETE", headers: other.auth }),
-      fetch(`${API}/users/${userId}`, { method: "DELETE", headers: other.auth }),
+      fetch(`${API}/projects/${owner.id}/teams/${teamId}`, {
+        method: "DELETE",
+        headers: other.auth,
+      }),
+      fetch(`${API}/projects/${owner.id}/users/${userId}`, {
+        method: "DELETE",
+        headers: other.auth,
+      }),
     ]);
     const team = (await (
-      await fetch(`${API}/teams/${teamId}`, { headers: owner.auth })
+      await fetch(`${API}/projects/${owner.id}/teams/${teamId}`, { headers: owner.auth })
     ).json()) as { status: string };
-    const user = await fetch(`${API}/users/${userId}`, { headers: owner.auth });
+    const user = await fetch(`${API}/projects/${owner.id}/users/${userId}`, {
+      headers: owner.auth,
+    });
 
     expect({
       deletes: deletes.map((answer) => answer.status),
@@ -4417,9 +4454,9 @@ describe("api-mock teams, users and grants", () => {
 
   test("refuses a second active team with the same name", async () => {
     const project = await newProject("teams-duplicate");
-    await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await created(project, `/projects/${project.id}/teams`, { name: "Support" });
 
-    const res = await fetch(`${API}/teams?project_id=${project.id}`, {
+    const res = await fetch(`${API}/projects/${project.id}/teams`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({ name: "support" }),
@@ -4431,7 +4468,7 @@ describe("api-mock teams, users and grants", () => {
   test("refuses a user with an invalid body", async () => {
     const project = await newProject("users-invalid");
 
-    const res = await fetch(`${API}/users?project_id=${project.id}`, {
+    const res = await fetch(`${API}/projects/${project.id}/users`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({}),
@@ -4442,10 +4479,13 @@ describe("api-mock teams, users and grants", () => {
 
   test("keeps a deactivated team's name taken", async () => {
     const project = await newProject("teams-deactivated-name");
-    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
-    await fetch(`${API}/teams/${teamId}`, { method: "DELETE", headers: project.auth });
+    const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
+    await fetch(`${API}/projects/${project.id}/teams/${teamId}`, {
+      method: "DELETE",
+      headers: project.auth,
+    });
 
-    const res = await fetch(`${API}/teams?project_id=${project.id}`, {
+    const res = await fetch(`${API}/projects/${project.id}/teams`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({ name: "Support" }),
@@ -4456,12 +4496,12 @@ describe("api-mock teams, users and grants", () => {
 
   test("refuses a second user with the same email", async () => {
     const project = await newProject("users-duplicate");
-    await created(project, `/users?project_id=${project.id}`, {
+    await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
 
-    const res = await fetch(`${API}/users?project_id=${project.id}`, {
+    const res = await fetch(`${API}/projects/${project.id}/users`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({ schema: project.schemaId, attributes: { email: "ADA@example.com" } }),
@@ -4473,7 +4513,7 @@ describe("api-mock teams, users and grants", () => {
   test("refuses a user on a schema the project does not hold", async () => {
     const project = await newProject("users-unknown-schema");
 
-    const res = await fetch(`${API}/users?project_id=${project.id}`, {
+    const res = await fetch(`${API}/projects/${project.id}/users`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({ schema: "sch_missing", attributes: { email: "ada@example.com" } }),
@@ -4487,7 +4527,8 @@ describe("api-mock teams, users and grants", () => {
     async (path) => {
       const project = await newProject(`unauthenticated-${path}`);
 
-      const res = await fetch(`${API}/${path}?project_id=${project.id}`, {
+      const prefix = path === "grants" ? "/platform" : "";
+      const res = await fetch(`${API}${prefix}/projects/${project.id}/${path}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ name: "Support" }),
@@ -4498,13 +4539,13 @@ describe("api-mock teams, users and grants", () => {
   );
 
   test.each([
-    ["teams", 404],
-    ["users", 401],
-    ["grants", 401],
-  ])("refuses a %s create for a project that does not exist", async (path, status) => {
-    const project = await newProject(`missing-${path}`);
+    ["teams", "/projects/proj_missing/teams", 404],
+    ["users", "/projects/proj_missing/users", 401],
+    ["grants", "/projects/proj_missing/grants", 401],
+  ])("refuses a %s create for a project that does not exist", async (name, path, status) => {
+    const project = await newProject(`missing-${name}`);
 
-    const res = await fetch(`${API}/${path}?project_id=proj_missing`, {
+    const res = await fetch(`${API}${path}`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({ name: "Support" }),
@@ -4514,7 +4555,7 @@ describe("api-mock teams, users and grants", () => {
   });
 
   test("refuses a user list without a project secret", async () => {
-    const res = await fetch(`${API}/users/query`, {
+    const res = await fetch(`${API}/projects/proj_test/users/query`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({}),
@@ -4525,18 +4566,18 @@ describe("api-mock teams, users and grants", () => {
 
   test("pages the user list", async () => {
     const project = await newProject("users-paging");
-    const first = await created(project, `/users?project_id=${project.id}`, {
+    const first = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
-    const second = await created(project, `/users?project_id=${project.id}`, {
+    const second = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "bob@example.com" },
     });
     const page = async (token: string | null) => {
       const res = await listed<{ users: { id: string }[]; next_page_token: string | null }>(
         project,
-        "/users/query",
+        `/projects/${project.id}/users/query`,
         { limit: 1, page_token: token },
       );
       return res.body;
@@ -4556,18 +4597,18 @@ describe("api-mock teams, users and grants", () => {
 
   test("grants a user named by an identifier, answering 202", async () => {
     const project = await newProject("grants-identifier");
-    const userId = await created(project, `/users?project_id=${project.id}`, {
+    const userId = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
 
-    const res = await fetch(`${API}/grants?project_id=${project.id}`, {
+    const res = await fetch(`${API}/projects/${project.id}/grants`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({ relation: "viewer", user: { identifier: "ADA@example.com" } }),
     });
     const listed = (await (
-      await fetch(`${API}/grants/query?project_id=${project.id}`, {
+      await fetch(`${API}/projects/${project.id}/grants/query`, {
         method: "POST",
         headers: { "content-type": "application/json", ...project.auth },
         body: JSON.stringify({}),
@@ -4583,9 +4624,9 @@ describe("api-mock teams, users and grants", () => {
   test("answers 404 for a grant on another project's team", async () => {
     const owner = await newProject("grants-owner");
     const other = await newProject("grants-other");
-    const teamId = await created(owner, `/teams?project_id=${owner.id}`, { name: "Support" });
+    const teamId = await created(owner, `/projects/${owner.id}/teams`, { name: "Support" });
 
-    const res = await fetch(`${API}/grants?project_id=${other.id}`, {
+    const res = await fetch(`${API}/projects/${other.id}/grants`, {
       method: "POST",
       headers: { "content-type": "application/json", ...other.auth },
       body: JSON.stringify({ relation: "viewer", team: { team_id: teamId } }),
@@ -4596,13 +4637,13 @@ describe("api-mock teams, users and grants", () => {
 
   test("refuses a grant the principal already holds", async () => {
     const project = await newProject("grants-duplicate");
-    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
-    await created(project, `/grants?project_id=${project.id}`, {
+    const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
+    await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       team: { team_id: teamId },
     });
 
-    const res = await fetch(`${API}/grants?project_id=${project.id}`, {
+    const res = await fetch(`${API}/projects/${project.id}/grants`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({ relation: "viewer", team: { team_id: teamId } }),
@@ -4614,7 +4655,7 @@ describe("api-mock teams, users and grants", () => {
   test("answers 404 for a grant delete it does not hold", async () => {
     const project = await newProject("grants-unknown");
 
-    const res = await fetch(`${API}/grants/asgn_missing?project_id=${project.id}`, {
+    const res = await fetch(`${API}/projects/${project.id}/grants/asgn_missing`, {
       method: "DELETE",
       headers: project.auth,
     });
@@ -4624,18 +4665,21 @@ describe("api-mock teams, users and grants", () => {
 
   test("revokes a deleted user's grants", async () => {
     const project = await newProject("grants-user-deleted");
-    const userId = await created(project, `/users?project_id=${project.id}`, {
+    const userId = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
-    await created(project, `/grants?project_id=${project.id}`, {
+    await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       user: { user_id: userId },
     });
 
-    await fetch(`${API}/users/${userId}`, { method: "DELETE", headers: project.auth });
+    await fetch(`${API}/projects/${project.id}/users/${userId}`, {
+      method: "DELETE",
+      headers: project.auth,
+    });
     const listed = (await (
-      await fetch(`${API}/grants/query?project_id=${project.id}`, {
+      await fetch(`${API}/projects/${project.id}/grants/query`, {
         method: "POST",
         headers: { "content-type": "application/json", ...project.auth },
         body: JSON.stringify({}),
@@ -4647,15 +4691,15 @@ describe("api-mock teams, users and grants", () => {
 
   test("lists a team's grant until it is deleted", async () => {
     const project = await newProject("grants-delete");
-    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
-    const grantId = await created(project, `/grants?project_id=${project.id}`, {
+    const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
+    const grantId = await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       team: { team_id: teamId },
     });
     const query = async () => {
       const res = await listed<{ grants: { id: string }[] }>(
         project,
-        `/grants/query?project_id=${project.id}`,
+        `/projects/${project.id}/grants/query`,
         {},
       );
       return res.body.grants.map((grant) => {
@@ -4664,7 +4708,7 @@ describe("api-mock teams, users and grants", () => {
     };
     const before = await query();
 
-    const deleted = await fetch(`${API}/grants/${grantId}?project_id=${project.id}`, {
+    const deleted = await fetch(`${API}/projects/${project.id}/grants/${grantId}`, {
       method: "DELETE",
       headers: project.auth,
     });
@@ -4705,11 +4749,11 @@ describe("api-mock teams, users and grants", () => {
    */
   async function twoUsers(name: string): Promise<{ project: Project; ada: string; bob: string }> {
     const project = await newProject(name);
-    const ada = await created(project, `/users?project_id=${project.id}`, {
+    const ada = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
-    const bob = await created(project, `/users?project_id=${project.id}`, {
+    const bob = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "bob@example.com" },
     });
@@ -4719,9 +4763,13 @@ describe("api-mock teams, users and grants", () => {
   test("filters the user list by identifier", async () => {
     const { project, bob } = await twoUsers("users-filter-identifier");
 
-    const res = await listed<{ users: { id: string }[] }>(project, "/users/query", {
-      filter: [{ field: "identifier", operation: "starts_with", value: "BO" }],
-    });
+    const res = await listed<{ users: { id: string }[] }>(
+      project,
+      `/projects/${project.id}/users/query`,
+      {
+        filter: [{ field: "identifier", operation: "starts_with", value: "BO" }],
+      },
+    );
 
     expect(res.body.users.map((user) => user.id)).toEqual([bob]);
   });
@@ -4729,9 +4777,13 @@ describe("api-mock teams, users and grants", () => {
   test("sorts the user list by the field asked for", async () => {
     const { project, ada, bob } = await twoUsers("users-sort");
 
-    const res = await listed<{ users: { id: string }[] }>(project, "/users/query", {
-      sorting: { field: "id", direction: "asc" },
-    });
+    const res = await listed<{ users: { id: string }[] }>(
+      project,
+      `/projects/${project.id}/users/query`,
+      {
+        sorting: { field: "id", direction: "asc" },
+      },
+    );
 
     expect(res.body.users.map((user) => user.id)).toEqual([ada, bob].sort());
   });
@@ -4739,7 +4791,7 @@ describe("api-mock teams, users and grants", () => {
   test("refuses an identifier filter combined with sorting", async () => {
     const { project } = await twoUsers("users-identifier-sorted");
 
-    const res = await listed<unknown>(project, "/users/query", {
+    const res = await listed<unknown>(project, `/projects/${project.id}/users/query`, {
       filter: [{ field: "identifier", operation: "starts_with", value: "a" }],
       sorting: { field: "id", direction: "asc" },
     });
@@ -4750,7 +4802,7 @@ describe("api-mock teams, users and grants", () => {
   test("refuses a user filter whose value is not text", async () => {
     const { project } = await twoUsers("users-filter-value");
 
-    const res = await listed<unknown>(project, "/users/query", {
+    const res = await listed<unknown>(project, `/projects/${project.id}/users/query`, {
       filter: [{ field: "status", operation: "equals", value: 1 }],
     });
 
@@ -4759,14 +4811,16 @@ describe("api-mock teams, users and grants", () => {
 
   test("embeds the expansions a user list asks for", async () => {
     const project = await newProject("users-expand");
-    await created(project, `/users?project_id=${project.id}`, {
+    await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
 
     const res = await listed<{
       users: { teams?: unknown[]; metadata: { lifecycle_owner_team?: unknown } }[];
-    }>(project, "/users/query", { expand: ["teams", "lifecycle_owner_team"] });
+    }>(project, `/projects/${project.id}/users/query`, {
+      expand: ["teams", "lifecycle_owner_team"],
+    });
 
     expect(
       res.body.users.map((user) => {
@@ -4777,20 +4831,20 @@ describe("api-mock teams, users and grants", () => {
 
   test("filters the grant list by relation", async () => {
     const project = await newProject("grants-filter");
-    const support = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
-    const ops = await created(project, `/teams?project_id=${project.id}`, { name: "Ops" });
-    await created(project, `/grants?project_id=${project.id}`, {
+    const support = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
+    const ops = await created(project, `/projects/${project.id}/teams`, { name: "Ops" });
+    await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       team: { team_id: support },
     });
-    const admin = await created(project, `/grants?project_id=${project.id}`, {
+    const admin = await created(project, `/projects/${project.id}/grants`, {
       relation: "admin",
       team: { team_id: ops },
     });
 
     const res = await listed<{ grants: { id: string }[] }>(
       project,
-      `/grants/query?project_id=${project.id}`,
+      `/projects/${project.id}/grants/query`,
       { filter: [{ field: "relation", operation: "equals", value: "admin" }] },
     );
 
@@ -4799,20 +4853,20 @@ describe("api-mock teams, users and grants", () => {
 
   test("sorts the grant list in the direction asked for", async () => {
     const project = await newProject("grants-sort");
-    const support = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
-    const ops = await created(project, `/teams?project_id=${project.id}`, { name: "Ops" });
-    const first = await created(project, `/grants?project_id=${project.id}`, {
+    const support = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
+    const ops = await created(project, `/projects/${project.id}/teams`, { name: "Ops" });
+    const first = await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       team: { team_id: support },
     });
-    const second = await created(project, `/grants?project_id=${project.id}`, {
+    const second = await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       team: { team_id: ops },
     });
 
     const res = await listed<{ grants: { id: string }[] }>(
       project,
-      `/grants/query?project_id=${project.id}`,
+      `/projects/${project.id}/grants/query`,
       { sorting: { field: "created_at", direction: "desc" } },
     );
 
@@ -4821,18 +4875,18 @@ describe("api-mock teams, users and grants", () => {
 
   test("expands a grant's principal when asked", async () => {
     const project = await newProject("grants-expand");
-    const userId = await created(project, `/users?project_id=${project.id}`, {
+    const userId = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
-    await created(project, `/grants?project_id=${project.id}`, {
+    await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       user: { user_id: userId },
     });
 
     const res = await listed<{ grants: { user?: Record<string, unknown> }[] }>(
       project,
-      `/grants/query?project_id=${project.id}`,
+      `/projects/${project.id}/grants/query`,
       { expand: ["principal"] },
     );
 
@@ -4849,12 +4903,12 @@ describe("api-mock teams, users and grants", () => {
   test("refuses a grant list and a grant delete without the project's secret", async () => {
     const project = await newProject("grants-unauthenticated");
 
-    const listedWithout = await fetch(`${API}/grants/query?project_id=${project.id}`, {
+    const listedWithout = await fetch(`${API}/projects/${project.id}/grants/query`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({}),
     });
-    const deletedWithout = await fetch(`${API}/grants/asgn_1?project_id=${project.id}`, {
+    const deletedWithout = await fetch(`${API}/projects/${project.id}/grants/asgn_1`, {
       method: "DELETE",
     });
 
@@ -4863,18 +4917,18 @@ describe("api-mock teams, users and grants", () => {
 
   test("refuses a team or user read and delete without a bearer", async () => {
     const project = await newProject("by-id-unauthenticated");
-    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
-    const userId = await created(project, `/users?project_id=${project.id}`, {
+    const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
+    const userId = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
 
     const statuses = await Promise.all(
       [
-        ["GET", `/teams/${teamId}`],
-        ["DELETE", `/teams/${teamId}`],
-        ["GET", `/users/${userId}`],
-        ["DELETE", `/users/${userId}`],
+        ["GET", `/projects/${project.id}/teams/${teamId}`],
+        ["DELETE", `/projects/${project.id}/teams/${teamId}`],
+        ["GET", `/projects/${project.id}/users/${userId}`],
+        ["DELETE", `/projects/${project.id}/users/${userId}`],
       ].map(async ([method, path]) => {
         return (await fetch(`${API}${path}`, { method })).status;
       }),
@@ -4885,27 +4939,35 @@ describe("api-mock teams, users and grants", () => {
 
   test("leaves a deactivated team as it was on a second deactivate", async () => {
     const project = await newProject("teams-deactivate-twice");
-    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
     const read = async () => {
-      return (await fetch(`${API}/teams/${teamId}`, { headers: project.auth })).json();
+      return (
+        await fetch(`${API}/projects/${project.id}/teams/${teamId}`, { headers: project.auth })
+      ).json();
     };
-    await fetch(`${API}/teams/${teamId}`, { method: "DELETE", headers: project.auth });
+    await fetch(`${API}/projects/${project.id}/teams/${teamId}`, {
+      method: "DELETE",
+      headers: project.auth,
+    });
     const first = await read();
 
-    await fetch(`${API}/teams/${teamId}`, { method: "DELETE", headers: project.auth });
+    await fetch(`${API}/projects/${project.id}/teams/${teamId}`, {
+      method: "DELETE",
+      headers: project.auth,
+    });
 
     expect(await read()).toEqual(first);
   });
 
   test("answers 404 for a user read through a team it is not a member of", async () => {
     const project = await newProject("users-team-scoped");
-    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
-    const userId = await created(project, `/users?project_id=${project.id}`, {
+    const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
+    const userId = await created(project, `/projects/${project.id}/users`, {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
 
-    const res = await fetch(`${API}/users/${userId}?team_id=${teamId}`, {
+    const res = await fetch(`${API}/projects/${project.id}/users/${userId}?team_id=${teamId}`, {
       headers: project.auth,
     });
 
@@ -4920,7 +4982,7 @@ describe("api-mock teams, users and grants", () => {
   ])("refuses a grant with %s as grant.invalid", async (_label, locator) => {
     const project = await newProject("grants-invalid");
 
-    const res = await fetch(`${API}/grants?project_id=${project.id}`, {
+    const res = await fetch(`${API}/projects/${project.id}/grants`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({ relation: "viewer", ...locator }),
@@ -4945,7 +5007,7 @@ describe("api-mock teams, users and grants", () => {
   ])("refuses a grant filter on %s", async (_label, filter, status) => {
     const project = await newProject("grants-filter-refused");
 
-    const res = await listed<unknown>(project, `/grants/query?project_id=${project.id}`, {
+    const res = await listed<unknown>(project, `/projects/${project.id}/grants/query`, {
       filter: [filter],
     });
 
@@ -4954,19 +5016,22 @@ describe("api-mock teams, users and grants", () => {
 
   test("reads a session until it is revoked, and revokes it again as a no-op", async () => {
     const project = await newProject("sessions-revoke");
-    const createdRes = await fetch(`${API}/sessions`, {
+    const createdRes = await fetch(`${API}/projects/${project.id}/sessions`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ project_id: project.id }),
+      body: JSON.stringify({}),
     });
     const { session } = (await createdRes.json()) as { session: { session_id: string } };
     const read = async () => {
-      return (await fetch(`${API}/sessions/${session.session_id}`, { headers: project.auth }))
-        .status;
+      return (
+        await fetch(`${API}/projects/${project.id}/sessions/${session.session_id}`, {
+          headers: project.auth,
+        })
+      ).status;
     };
     const revoke = async () => {
       return (
-        await fetch(`${API}/sessions/${session.session_id}`, {
+        await fetch(`${API}/projects/${project.id}/sessions/${session.session_id}`, {
           method: "DELETE",
           headers: project.auth,
         })
@@ -4988,7 +5053,7 @@ describe("api-mock teams, users and grants", () => {
   test("refuses a session read or revoke without a bearer", async () => {
     const statuses = await Promise.all(
       ["GET", "DELETE"].map(async (method) => {
-        return (await fetch(`${API}/sessions/sess_1`, { method })).status;
+        return (await fetch(`${API}/projects/proj_test/sessions/sess_1`, { method })).status;
       }),
     );
 
@@ -4997,15 +5062,15 @@ describe("api-mock teams, users and grants", () => {
 
   test("lists the grants that never expire, and names their teams", async () => {
     const project = await newProject("grants-never-expire");
-    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
-    await created(project, `/grants?project_id=${project.id}`, {
+    const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
+    await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       team: { team_id: teamId },
     });
 
     const res = await listed<{ grants: { team?: unknown }[] }>(
       project,
-      `/grants/query?project_id=${project.id}`,
+      `/projects/${project.id}/grants/query`,
       { filter: [{ field: "expires_at", operation: "equals", value: null }] },
     );
 
@@ -5018,7 +5083,7 @@ describe("api-mock teams, users and grants", () => {
 });
 
 describe("api-mock personal access tokens", () => {
-  const PATS = `${API}/users/me/personal_access_tokens`;
+  const PATS = `${API}/platform/me/personal_access_tokens`;
 
   /** A request with `bearer` as the person's credential. */
   const as = (bearer: string, init: RequestInit = {}): RequestInit => ({

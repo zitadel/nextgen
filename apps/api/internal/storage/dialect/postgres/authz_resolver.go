@@ -131,3 +131,24 @@ func (s authzResolverStatements) ListAuthzObjectIDs(ctx context.Context, params 
 }
 
 var _ service.AuthzResolverStatements = (*authzResolverStatements)(nil)
+
+// ListAuthzGrantScopes implements [service.AuthzGrantScopesLister].
+func (s authzResolverStatements) ListAuthzGrantScopes(ctx context.Context, params domain.AuthzCheckParams) (domain.AuthzGrantScopes, error) {
+	var c statementCompiler
+	authz.WriteListAuthzGrantScopes(&c, postgresAuthzEnv(), params)
+	rows, err := s.client.Query(ctx, c.String(), c.args...)
+	if err != nil {
+		return domain.AuthzGrantScopes{}, wrapError(err)
+	}
+	var kinds, ids []string
+	var kind, id string
+	if _, err := pgx.ForEachRow(rows, []any{&kind, &id}, func() error {
+		kinds, ids = append(kinds, kind), append(ids, id)
+		return nil
+	}); err != nil {
+		return domain.AuthzGrantScopes{}, wrapError(err)
+	}
+	return service.GrantScopesFromRows(kinds, ids), nil
+}
+
+var _ service.AuthzGrantScopesLister = (*authzResolverStatements)(nil)

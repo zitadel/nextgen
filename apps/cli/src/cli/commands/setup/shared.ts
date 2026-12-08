@@ -725,6 +725,11 @@ export type SetupRetryOptions = Readonly<{
   devPort?: number;
 
   /**
+   * The data residency the project is created in, when the server asked for one.
+   */
+  residency?: string;
+
+  /**
    * The `--sso` flags as typed, when they could not be resolved to a provider
    * yet: a custom connection described in part, which the wizard completes.
    * Dropping them would send the developer back without what they typed.
@@ -1284,6 +1289,7 @@ export function setupRetryFlags(opts: SetupRetryOptions): SuggestFlags<"setup"> 
     useCase: opts.useCase === DEFAULT_SETUP_USE_CASE ? undefined : opts.useCase,
     renderer: opts.renderer === DEFAULT_RENDERER ? undefined : opts.renderer,
     devPort: opts.devPort,
+    residency: opts.residency,
     passwordMinLength: opts.passwordMinLength === null ? 0 : opts.passwordMinLength,
     ...(firstSso === undefined
       ? opts.ssoTyped
@@ -1332,6 +1338,7 @@ export function retryOptionsFromFlags(
     useCase?: string;
     renderer?: string;
     devPort?: number;
+    residency?: string;
     passwordMinLength?: PasswordMinLength;
     sso?: string;
     ssoClientId?: string;
@@ -1377,6 +1384,7 @@ export function retryOptionsFromFlags(
     }),
     renderer: flags.renderer,
     devPort: flags.devPort,
+    residency: flags.residency,
     passwordMinLength: flags.passwordMinLength,
     sso: selection === undefined ? undefined : [selection],
   };

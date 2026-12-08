@@ -14,24 +14,36 @@ import (
 )
 
 const (
-	createProjectStmt = `INSERT INTO projects (id, name, password_hash_policy, created_at, updated_at)
+	// The project's registry entry (D94) is written, renamed and removed with
+	// the project.
+	createProjectEntryStmt = `INSERT INTO project_registry (project_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`
+	createProjectStmt      = `INSERT INTO projects (id, name, password_hash_policy, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?) RETURNING id, created_at, updated_at`
 
-	deleteByIDProjectStmt = `DELETE FROM projects WHERE id = ?`
+	deleteByIDProjectEntryStmt = `DELETE FROM project_registry WHERE project_id = ?`
+	deleteByIDProjectStmt      = `DELETE FROM projects WHERE id = ?`
 
-	updateProjectStmt = `UPDATE projects SET name = ?, updated_at = ? WHERE id = ?
+	updateProjectEntryStmt = `UPDATE project_registry SET name = ?, updated_at = ? WHERE project_id = ?`
+	updateProjectStmt      = `UPDATE projects SET name = ?, updated_at = ? WHERE id = ?
 RETURNING id, name, password_hash_policy, created_at, updated_at`
 
 	setProjectPasswordHashPolicyStmt = `UPDATE projects SET password_hash_policy = ?, updated_at = ? WHERE id = ?
 RETURNING id`
 
-	projectQuery = `SELECT id, name, password_hash_policy, created_at, updated_at FROM projects`
+	// projectsSource is every project a read can name: the ones this
+	// database holds, and the active registry entries of projects a cell
+	// holds, which a SQLite server never has but the statement contract
+	// tests write (see the postgres peer).
+	projectsSource = `(SELECT id, name, password_hash_policy, created_at, updated_at, '' AS cell FROM projects
+UNION ALL SELECT project_id, name, NULL, created_at, updated_at, cell FROM project_registry
+WHERE cell <> '' AND state = 'active') AS projects`
+	projectQuery = `SELECT id, name, password_hash_policy, created_at, updated_at, cell FROM ` + projectsSource
 
 	// No FOR UPDATE: the dialect begins every transaction with
 	// _txlock=immediate (BEGIN IMMEDIATE) on a single connection, so the
 	// database write lock is already held from BEGIN and a second writer waits
 	// for the first to commit. The select only reports an unknown project.
-	lockProjectStmt = `SELECT id FROM projects WHERE id = ?`
+	lockProjectStmt = `SELECT project_id FROM project_registry WHERE project_id = ? AND state = 'active'`
 )
 
 type projectStatements struct{ statement }
@@ -52,6 +64,9 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 	origins := domain.NormalizeOrigins(project.Origins)
 	now := nowUnixNano()
 	return withTransaction(ctx, ps.client, func(ctx context.Context, tx queryExecutor) error {
+		if _, err := tx.Exec(ctx, createProjectEntryStmt, project.ID, project.Name, now, now); err != nil {
+			return wrapError(err)
+		}
 		var createdNano, updatedNano int64
 		if err := tx.QueryRow(ctx, createProjectStmt,
 			project.ID, project.Name, nullBytesArg(policy), now, now,
@@ -77,15 +92,23 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 
 // DeleteProjectByID implements [service.ProjectStatements].
 func (ps projectStatements) DeleteProjectByID(ctx context.Context, id string) (bool, error) {
-	res, err := ps.client.Exec(ctx, deleteByIDProjectStmt, id)
-	if err != nil {
-		return false, wrapError(err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, wrapError(err)
-	}
-	return n > 0, nil
+	var changed bool
+	err := withTransaction(ctx, ps.client, func(ctx context.Context, tx queryExecutor) error {
+		changed = false
+		for _, stmt := range []string{deleteByIDProjectStmt, deleteByIDProjectEntryStmt} {
+			res, err := tx.Exec(ctx, stmt, id)
+			if err != nil {
+				return wrapError(err)
+			}
+			n, err := res.RowsAffected()
+			if err != nil {
+				return wrapError(err)
+			}
+			changed = changed || n > 0
+		}
+		return nil
+	})
+	return changed, err
 }
 
 // GetProjectByID implements [service.ProjectStatements].
@@ -114,8 +137,12 @@ func (ps projectStatements) GetProjectByID(ctx context.Context, id string) (*dom
 // UpdateProject implements [service.ProjectStatements].
 func (ps projectStatements) UpdateProject(ctx context.Context, project *domain.Project) error {
 	now := nowUnixNano()
-	row := ps.client.QueryRow(ctx, updateProjectStmt, project.Name, now, project.ID)
-	if err := wrapError(ps.scanProjectRow(row, project)); err != nil {
+	if err := withTransaction(ctx, ps.client, func(ctx context.Context, tx queryExecutor) error {
+		if _, err := tx.Exec(ctx, updateProjectEntryStmt, project.Name, now, project.ID); err != nil {
+			return wrapError(err)
+		}
+		return wrapError(ps.scanProjectRow(tx.QueryRow(ctx, updateProjectStmt, project.Name, now, project.ID), project))
+	}); err != nil {
 		return err
 	}
 	return ps.hydrateOrigins(ctx, project)
@@ -178,19 +205,28 @@ func (ps projectStatements) ListProjects(ctx context.Context, filter *database.L
 	return &database.ListResult[*domain.Project]{Items: projects, NextCursor: nextCursor}, nil
 }
 
+// hydrateOrigins reads the origins of a project this database holds from its
+// origins, and those of a project a cell holds from its registry entry.
 func (ps projectStatements) hydrateOrigins(ctx context.Context, projects ...*domain.Project) error {
-	if len(projects) == 0 {
-		return nil
+	local, remote := storageproject.SplitByCell(projects)
+	if len(local) > 0 {
+		ids := make([]string, len(local))
+		for i, p := range local {
+			ids[i] = p.ID
+		}
+		listed, err := newOriginStatements(ps.client).ListOrigins(ctx, storageproject.ListOriginsOptions(ids))
+		if err != nil {
+			return err
+		}
+		storageproject.AssignOrigins(local, listed.Items)
 	}
-	ids := make([]string, len(projects))
-	for i, p := range projects {
-		ids[i] = p.ID
+	for _, p := range remote {
+		entry, err := newProjectRegistryStatements(ps.client).GetProjectEntry(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		p.Origins = entry.Origins
 	}
-	listed, err := newOriginStatements(ps.client).ListOrigins(ctx, storageproject.ListOriginsOptions(ids))
-	if err != nil {
-		return err
-	}
-	storageproject.AssignOrigins(projects, listed.Items)
 	return nil
 }
 
@@ -205,7 +241,7 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 		policyStr            sql.NullString
 		createdNano, updNano int64
 	)
-	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &createdNano, &updNano}, extra...)...); err != nil {
+	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &createdNano, &updNano, &project.Cell}, extra...)...); err != nil {
 		return nil, err
 	}
 	policy, err := storageproject.UnmarshalPasswordHashPolicy([]byte(policyStr.String))
@@ -223,9 +259,11 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 // column, in one round trip. GetProject runs it only when asked for the owning
 // team: GetProjectByID runs on hot paths and stays a plain read.
 func writeProjectWithOwningTeam(c *statementCompiler, id string) {
-	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, (")
+	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, cell, (")
 	authz.WriteActiveOwningTeamID(c, sqliteAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
-	c.WriteString(") FROM projects WHERE id = ")
+	c.WriteString(") FROM ")
+	c.WriteString(projectsSource)
+	c.WriteString(" WHERE id = ")
 	c.WriteArg(id)
 }
 

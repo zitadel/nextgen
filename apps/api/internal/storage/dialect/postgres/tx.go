@@ -17,7 +17,9 @@ type beginner interface {
 	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
-func executeTransaction(ctx context.Context, begin beginner, callback func(ctx context.Context, tx service.Statementer[service.AllStatements]) error) (err error) {
+// executeTransaction runs callback in a transaction; committing is set once
+// COMMIT is sent, so a caller can tell a transaction that may have committed.
+func executeTransaction(ctx context.Context, begin beginner, committing *bool, callback func(ctx context.Context, tx service.Statementer[service.AllStatements]) error) (err error) {
 	tx, err := begin.Begin(ctx)
 	if err != nil {
 		return err
@@ -27,6 +29,7 @@ func executeTransaction(ctx context.Context, begin beginner, callback func(ctx c
 			err = errors.Join(err, tx.Rollback(ctx))
 			return
 		}
+		*committing = true
 		err = tx.Commit(ctx)
 	}()
 	return callback(ctx, transaction{tx: tx, statements: newStatements(tx)})

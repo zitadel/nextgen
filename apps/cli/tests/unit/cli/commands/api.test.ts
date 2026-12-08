@@ -70,14 +70,21 @@ describe("zitadel api help", () => {
 });
 
 describe("zitadel api without an operation, at a terminal", () => {
-  const choosingRevokeSession = ["Sessions", "DELETE /sessions/{session_id}", "sess_1"];
+  const choosingRevokeSession = [
+    "Sessions",
+    "DELETE /projects/{project_id}/sessions/{session_id}",
+    "sess_1",
+  ];
 
   it("asks for the part of the API, the operation and its path parameters", async ({ dir }) => {
     const { result } = await asking(dir, choosingRevokeSession, "--dry-run");
 
     expect(result).toMatchObject({
       status: "ok",
-      data: { operation: "revokeSession", url: "http://localhost:8080/api/v1/sessions/sess_1" },
+      data: {
+        operation: "revokeSession",
+        url: `http://localhost:8080/api/v1/projects/proj_01TEST/sessions/sess_1`,
+      },
     });
   });
 
@@ -103,8 +110,8 @@ describe("zitadel api without an operation, at a terminal", () => {
     const { talk } = await asking(dir, choosingRevokeSession, "--dry-run");
 
     const operations = JSON.stringify(talk.options()[1]);
-    expect(operations).toContain("GET /sessions/{session_id}");
-    expect(operations).not.toContain("GET /sessions/me");
+    expect(operations).toContain("GET /projects/{project_id}/sessions/{session_id}");
+    expect(operations).not.toContain("GET /projects/{project_id}/sessions/me");
   });
 });
 

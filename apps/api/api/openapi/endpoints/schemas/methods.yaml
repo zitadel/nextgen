@@ -7,8 +7,8 @@ post:
 
     The request is either a user schema (`kind: user-schema`) or a schema URL
     (`kind: schema-url`) that the server resolves. The response is the stored
-    schema, as `getSchema` (`GET /schemas/{schema_id}`) returns it; its `id` is
-    what `createUser` (`POST /users`) takes as `schema`.
+    schema, as `getSchema` (`GET /projects/{project_id}/schemas/{schema_id}`) returns it; its `id` is
+    what `createUser` (`POST /projects/{project_id}/users`) takes as `schema`.
 
     The optional `$id` is the JSON Schema document URI that identifies the
     schema in later requests. It is a stable identity for GitOps, not a
@@ -20,7 +20,7 @@ post:
   tags:
     - Schemas
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/team-id.yaml
   security:
     - oauth2:
@@ -74,11 +74,11 @@ get:
     Filter by `object_type` or `kind`, and choose which revisions to return
     with `revisions`.
 
-    A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+    A schema's `id` is what `createUser` (`POST /projects/{project_id}/users`) takes as `schema`.
   tags:
     - Schemas
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
     - name: object_type

@@ -6,7 +6,7 @@ description: |
   against the one a release pins. Each case states the operation's input
   and, where it matters, the facts the operation would look up, and the
   decision it expects. The server evaluates every case
-  (`POST /policies/evaluate`); `zitadel deploy` does not carry test files.
+  (`POST /projects/{project_id}/policies/evaluate`); `zitadel deploy` does not carry test files.
 type: object
 properties:
   $schema:

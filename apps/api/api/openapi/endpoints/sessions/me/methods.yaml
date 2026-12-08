@@ -15,7 +15,7 @@ get:
   tags:
     - Sessions
   parameters:
-    - $ref: ../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   security:
     - sessionCookie: []
   responses:
@@ -67,7 +67,7 @@ delete:
 
     The request needs the session cookie issued at creation (or superseded by a
     handoff exchange). It also needs the session's CSRF token from
-    `GET /sessions/me/csrf` in the `X-Zitadel-CSRF` header. Idempotent: if the session is already gone,
+    `GET /projects/{project_id}/sessions/me/csrf` in the `X-Zitadel-CSRF` header. Idempotent: if the session is already gone,
     this still returns `204`. Any tokens derived from the session are
     invalidated, and the response clears the cookie.
 
@@ -76,7 +76,7 @@ delete:
   tags:
     - Sessions
   parameters:
-    - $ref: ../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   security:
     - sessionCookie: []
   responses:
@@ -99,7 +99,7 @@ delete:
         `auth.csrf_invalid`: the request came from another site, or did not carry
         the session's `X-Zitadel-CSRF` token (see the `sessionCookie` scheme).
         It is refused before the session is looked at. Fetch the token from
-        `GET /sessions/me/csrf` and send it.
+        `GET /projects/{project_id}/sessions/me/csrf` and send it.
       content:
         application/json:
           schema:

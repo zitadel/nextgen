@@ -2,7 +2,7 @@ name: idp_id
 in: path
 required: true
 description: |
-  The connection ID: the `id` that `publishIdp` (`POST /idps`) returns or `queryIdps` (`POST /idps/query`) lists.
+  The connection ID: the `id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns or `queryIdps` (`POST /projects/{project_id}/idps/query`) lists.
 schema:
   type: string
 example: idp_01KWH3B72K7M7F0N9WD3P2E4YM

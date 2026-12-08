@@ -8,6 +8,7 @@ import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { expectPinnedMenu } from "@/test/pinned-menu";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -17,7 +18,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const SCHEMAS_URL = "http://localhost/api/v1/schemas";
+const SCHEMAS_URL = `http://localhost/api/v1/projects/:projectId/schemas`;
 
 /**
  * Shaped like the shipped presets: `x-auth-methods` with passkey on and
@@ -493,12 +494,12 @@ describe("user schema detail", () => {
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
       http.get(`${SCHEMAS_URL}/sch_business`, ({ request }) => {
-        projects.push(new URL(request.url).searchParams.get("project_id"));
+        projects.push(projectOf(request.url));
         return HttpResponse.json(envelope("sch_business", BUSINESS));
       }),
       // The history and latest reads are scoped the same way.
       http.get(SCHEMAS_URL, ({ request }) => {
-        projects.push(new URL(request.url).searchParams.get("project_id"));
+        projects.push(projectOf(request.url));
         return HttpResponse.json({ schemas: [envelope("sch_business", BUSINESS)] });
       }),
     );

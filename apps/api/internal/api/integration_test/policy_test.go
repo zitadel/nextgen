@@ -50,7 +50,7 @@ func passwordSetPolicy(t *testing.T, resp any) api.PasswordSetPolicy {
 func publishRawPolicy(t *testing.T, token, projectID, body string) (int, api.ErrorCode) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/policies?project_id="+url.QueryEscape(projectID),
+		harness.APIBaseURL(t)+"/projects/"+url.QueryEscape(projectID)+"/policies",
 		strings.NewReader(body),
 	)
 	require.NoError(t, err)
@@ -351,17 +351,13 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 	t.Run("registration", func(t *testing.T) {
 		schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 		defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-			ProjectID:      api.ProjectID(project.ID),
-			FlowDefinition: passwordRegisterFlowDefinition(schemaURL),
-		})
+			FlowDefinition: passwordRegisterFlowDefinition(schemaURL)}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, defResp)
 
 		deployPrimary(t, project.ID)
 		createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-			ProjectID: api.ProjectID(project.ID),
-			Purpose:   api.CreateFlowRequestPurposeRegister,
-		}, api.CreateFlowParams{})
+			Purpose: api.CreateFlowRequestPurposeRegister}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 		flowHeaders := createResp.(*api.FlowResponseHeaders)
@@ -419,9 +415,9 @@ func TestPasswordPolicyFollowsTheRelease(t *testing.T) {
 	// its password step shows, 0 without a policy.
 	shownMinimum := func(t *testing.T) int {
 		t.Helper()
-		body, err := json.Marshal(map[string]string{"project_id": project.ID, "purpose": "register"})
+		body, err := json.Marshal(map[string]string{"purpose": "register"})
 		require.NoError(t, err)
-		resp, raw := postFlow(t, "/flows", body, origin, nil)
+		resp, raw := postFlow(t, "/projects/"+project.ID+"/flows", body, origin, nil)
 		require.Equal(t, http.StatusCreated, resp.StatusCode, string(raw))
 		var opened api.FlowResponse
 		require.NoError(t, opened.UnmarshalJSON(raw), string(raw))

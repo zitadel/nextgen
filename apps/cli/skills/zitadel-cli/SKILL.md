@@ -182,6 +182,12 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `ZITADEL_URL` and `--server` are the server's origin: the API lives under
   `/api/v1` there, which the CLI adds (and drops from a URL that already ends
   in it).
+- **Data residency.** A command that creates a project (`setup`, `env add`
+  without `--project`) asks Zitadel Cloud where to keep its data: pass
+  `--residency` (`eu`, `us`). Your runs are never asked; without the flag they
+  fail with `E_VALIDATION`, whose `details.residencies` lists the values. Ask
+  the person which one, never pick it yourself: it cannot be changed later. A
+  self-hosted or local server (`--server local`) takes none and refuses one.
 - **Project credentials are not an OAuth client.** The project id and project
   secret are how the app and the CLI prove they belong to the project. They are
   **not** an OAuth or OIDC client id and secret, and a project `setup` made has
@@ -319,8 +325,8 @@ nothing; `data.skills` and `data.directories` say what it added where.
   non-interactive, as the command that covers it does. An update called
   through it is not asked about, even one whose `null` removes what it names.
   Name it by its `operationId` (`queryUsers`, as the API reference and
-  `@zitadel/api` spell it) or by its path as the spec has it (`/users/query`,
-  which the server serves at `/api/v1/users/query`; a path copied with the
+  `@zitadel/api` spell it) or by its path as the spec has it (`/projects/{project_id}/users/query`,
+  which the server serves at `/api/v1/projects/{project_id}/users/query`; a path copied with the
   prefix works too, and `-X` picks the method where a path has several). Path parameters follow as arguments, in
   path order; a `project_id` left out is the project's own. `-F name=value`
   (or `name:=json`) sets a query parameter when the operation declares one by
@@ -1414,9 +1420,14 @@ owner alone; no token is ever printed. The consent page ticks only reads: the
 person ticks each change, and `personal_access_token.create` to let the CLI
 create tokens.
 
-The `pat` commands act as the signed-in person, take no project, and refuse
-with `E_CREDENTIAL_MISSING` and `next_commands` naming `login` when nobody
-signed in at `--server`, or `E_AUTH` when the sign-in ended:
+The `pat` commands and the platform's own accounts (`platform user`,
+`platform team`, `platform session`) act as the person, take no project and no
+`--env` or `--env-file`, and never read a project secret. They send the
+personal access token in `ZITADEL_TOKEN` when the process environment sets one
+(never read from a `.env` file), else the sign-in `login` kept for `--server`.
+They refuse with `E_CREDENTIAL_MISSING` and `next_commands` naming `login`
+when there is neither, or `E_AUTH` when the token or the sign-in ended. An
+agent or a CI job with no person to sign in sets `ZITADEL_TOKEN`:
 
 - `personal-access-token create --name <name> --scope <scope> [--scope …] [--expires-in <days>]`
   creates a personal access token for a CI job or an agent with no person at
@@ -1439,7 +1450,7 @@ signed in at `--server`, or `E_AUTH` when the sign-in ended:
 the grant yet, so `data.revoked` is `false` and the refresh token lives until
 it expires. Personal access tokens are untouched: revoke them with
 `personal-access-token revoke`. An agent with no person to sign in uses a token the person
-created for it.
+created for it, in `ZITADEL_TOKEN`.
 
 ## Reference files
 

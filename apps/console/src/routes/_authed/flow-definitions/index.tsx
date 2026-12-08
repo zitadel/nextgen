@@ -56,8 +56,7 @@ export const Route = createFileRoute("/_authed/flow-definitions/")({
     // `latest` because this is a directory of flows, not a revision history:
     // publishing under an existing name generates a new row, and only the newest
     // one is the flow.
-    const page = await api.listFlowDefinitions({
-      project_id: requireProjectScope(deps.project),
+    const page = await api.listFlowDefinitions(requireProjectScope(deps.project), {
       revisions: "latest",
       expand: ["user_schema"],
       limit: LIST_PAGE_SIZE,
@@ -106,8 +105,7 @@ function LoginFlowsScreen() {
     async (pageToken) => {
       // Same `revisions` and `expand` as the loader: the cursor only pins the
       // ordering, so a filter drift between pages would page over another set.
-      const page = await api.listFlowDefinitions({
-        project_id: projectId,
+      const page = await api.listFlowDefinitions(projectId, {
         revisions: "latest",
         expand: ["user_schema"],
         limit: LIST_PAGE_SIZE,

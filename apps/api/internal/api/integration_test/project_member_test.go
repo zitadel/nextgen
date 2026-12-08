@@ -49,6 +49,7 @@ func TestProjectMembers(t *testing.T) {
 	owner, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	owner.SetSessionToken(platformSessionCookie(t, ownerID).Value)
+	owner.SetProject(harness.EnsurePlatformProject(t).ID)
 
 	projectParams := api.GetProjectParams{ProjectID: api.ProjectID(project.ID)}
 	memberParams := api.ListProjectMembersParams{ProjectID: api.ProjectID(project.ID)}
@@ -192,9 +193,11 @@ func TestProjectMembers(t *testing.T) {
 		colleague, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		colleague.SetSessionToken(platformSessionCookie(t, colleagueID).Value)
+		colleague.SetProject(harness.EnsurePlatformProject(t).ID)
 		reader, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		reader.SetSessionToken(platformSessionCookie(t, viewerID).Value)
+		reader.SetProject(harness.EnsurePlatformProject(t).ID)
 
 		want := queryMembers(t, owner, api.OptListProjectMembersRelation{})
 		for name, client := range map[string]*helpers.ApiClient{"a direct admin": colleague, "a viewer": reader, "a project secret": secret} {
@@ -234,6 +237,7 @@ func TestProjectMembers(t *testing.T) {
 		stranger, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		stranger.SetSessionToken(platformSessionCookie(t, cleanupPlatformUser(t, harness.CreateUserWithTeam(t, platform.ID))).Value)
+		stranger.SetProject(harness.EnsurePlatformProject(t).ID)
 		resp, err := stranger.ListProjectMembers(t.Context(), memberParams)
 		require.NoError(t, err)
 		notFound, ok := resp.(*api.ListProjectMembersNotFound)

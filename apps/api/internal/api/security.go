@@ -14,6 +14,8 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/authz/resolver"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/service"
@@ -38,6 +40,12 @@ type SecurityHandler struct {
 	// personalAccessTokens verifies a personal access token (ADR 095). Nil
 	// refuses every one.
 	personalAccessTokens PersonalAccessTokenVerifier
+	// cellPlatform authenticates platform people on a cell in the global
+	// control plane mode ([SecurityHandler.WithCellPlatform]); nil elsewhere.
+	cellPlatform *CellPlatform
+	// cell is this server's cell layer (see WithCell); nil is a server
+	// without cells.
+	cell *cell.Runtime
 }
 
 // PersonalAccessTokenVerifier verifies a personal access token: the
@@ -52,6 +60,14 @@ func NewSecurityHandler(
 	return &SecurityHandler{
 		tokenService: tokenService,
 	}
+}
+
+// WithCell gives the handler its server's cell layer: a cell takes the
+// control plane's hop tokens and answers platform people's Checks from its
+// copy of the control plane's grants.
+func (s *SecurityHandler) WithCell(rt *cell.Runtime) *SecurityHandler {
+	s.cell = rt
+	return s
 }
 
 // WithPlatformProject names the deployment's platform project (ADR 075). A
@@ -87,6 +103,9 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	if strings.HasPrefix(t.Token, domain.PersonalAccessTokenPrefix) {
 		return s.handlePersonalAccessToken(ctx, operationName, t)
 	}
+	if strings.HasPrefix(t.Token, cell.HopPrefix) && s.cell.Config().IsCell() {
+		return s.handleCellHop(ctx, operationName, t)
+	}
 	if isAccessToken(t.Token) {
 		return s.handleAccessToken(ctx, operationName, t)
 	}
@@ -121,6 +140,65 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	ctx = WithScopeContext(ctx, scope)
 	ctx = withActorFromToken(ctx, payload)
 	return ctx, nil
+}
+
+// handleCellHop takes the control plane's signed hop: the control plane
+// authenticated a person and forwarded their request here. The request runs
+// as that person's would: every Check reads the control plane's grants from
+// the cell's copy (resolver.WithRemote over cell.PlatformRemote), and a
+// token's scopes stay its ceiling, held to the operation here as the control
+// plane would have.
+func (s SecurityHandler) handleCellHop(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
+	hop, err := s.cell.Config().VerifyHop(t.Token)
+	if err != nil {
+		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	// A hop serves one project's own paths; a path that names none (the
+	// platform's, a search) is not one the control plane signs a hop for.
+	if pathProject, ok := PathProject(ctx); !ok || pathProject != hop.Project {
+		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The hop names another project than the path.")
+	}
+	if err := admitCellPerson(operationName, t.Scopes, hop.Person); err != nil {
+		return nil, err
+	}
+	return s.asCellPerson(ctx, hop.Person)
+}
+
+// admitCellPerson holds a person's hop to what the person could
+// call at the control plane: only where a Console session may, and a token's
+// scopes as its ceiling. Every other operation (a project secret's, a
+// sign-in's) is refused, whatever the cell would otherwise make of it.
+func admitCellPerson(operationName api.OperationName, needed []string, person cell.Person) error {
+	if !userBoundSessionOperations[operationName] {
+		return ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	if person.Limited {
+		return admitPersonToken(operationName, needed, person.Ceiling)
+	}
+	return nil
+}
+
+// asCellPerson makes ctx the context of person's request on a cell: their
+// scope, the control plane's grants (from the cell's copy) for every grant
+// question, and events that name them.
+func (s SecurityHandler) asCellPerson(ctx context.Context, person cell.Person) (context.Context, error) {
+	remote := s.cell.PlatformRemote()
+	if remote == nil {
+		return nil, domain.ErrUnavailable().WithMessage("this cell cannot read platform data to authorize a person")
+	}
+	scope := ScopeContext{
+		ProjectID:     person.Home,
+		PrincipalType: domain.AuthzPrincipalTypeUser,
+		PrincipalID:   person.User,
+		Ceiling:       person.Ceiling,
+		Limited:       person.Limited,
+	}
+	if s.platformProjectID != "" && person.Home == s.platformProjectID {
+		scope.PlatformProjectID = s.platformProjectID
+	}
+	ctx = resolver.WithRemote(ctx, remote)
+	ctx = WithScopeContext(ctx, scope)
+	return withActorFromToken(ctx, &domain.Token{ProjectID: person.Home, UserID: person.User, Type: domain.TokenTypeSessionToken}), nil
 }
 
 // isAccessToken reports whether a bearer has the shape of a signed token
@@ -171,7 +249,7 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 	if s.platformProjectID != "" && token.ProjectID == s.platformProjectID {
 		scope.PlatformProjectID = s.platformProjectID
 	}
-	return WithScopeContext(ctx, scope), nil
+	return s.withCellPlatformRemote(WithScopeContext(ctx, scope), scope), nil
 }
 
 // handlePersonalAccessToken takes a personal access token (ADR 095). Its
@@ -202,7 +280,7 @@ func (s SecurityHandler) handlePersonalAccessToken(ctx context.Context, operatio
 	// for an access token issued for them.
 	ctx = context.WithValue(ctx, sessionTokenKey{}, token)
 	ctx = withActorFromToken(ctx, token)
-	return WithScopeContext(ctx, ScopeContext{
+	scope := ScopeContext{
 		ProjectID:     token.ProjectID,
 		PrincipalType: domain.AuthzPrincipalTypeUser,
 		PrincipalID:   token.UserID,
@@ -210,7 +288,8 @@ func (s SecurityHandler) handlePersonalAccessToken(ctx context.Context, operatio
 		Ceiling:           token.Scope,
 		Limited:           true,
 		PlatformProjectID: s.platformProjectID,
-	}), nil
+	}
+	return s.withCellPlatformRemote(WithScopeContext(ctx, scope), scope), nil
 }
 
 // admitPersonToken decides whether a token held for a person, an access token
@@ -341,6 +420,7 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 			scope.PlatformProjectID = s.platformProjectID
 		}
 		ctx = WithScopeContext(ctx, scope)
+		ctx = s.withCellPlatformRemote(ctx, scope)
 	}
 	return ctx, nil
 }
@@ -729,24 +809,37 @@ type contextKey struct{}
 // do not send the Origin header, so the handler falls back to this value.
 type requestHostKey struct{}
 
+// requestHost is what WithRequestHostMiddleware read: the origin the client's
+// request claims to have arrived at, whether the server believes it on its
+// own.
+type requestHost struct {
+	claimed string
+	vouched bool
+}
+
 // WithRequestHostMiddleware injects the effective request proto+host into the
 // context so handlers can derive a WebAuthn RPID even when the browser omits
 // the Origin header (same-origin fetches). The origin is the one the client's
-// request arrived at, read as httputil.ForwardedOrigin does.
+// request arrived at, read as httputil.RequestOrigin does: a forwarded host
+// the server cannot vouch for stays a claim (see claimedOriginFromContext).
 func WithRequestHostMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if origin := httputil.ForwardedOrigin(r); origin != "" {
-			ctx := context.WithValue(r.Context(), requestHostKey{}, origin)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		claimed, vouched := httputil.RequestOrigin(r)
+		if claimed == "" {
+			next.ServeHTTP(w, r)
 			return
 		}
-		next.ServeHTTP(w, r)
+		host := requestHost{claimed: claimed, vouched: vouched}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestHostKey{}, host)))
 	})
 }
 
-func requestOriginFromContext(ctx context.Context) (string, bool) {
-	v, ok := ctx.Value(requestHostKey{}).(string)
-	return v, ok && v != ""
+// claimedOriginFromContext is the origin the request claims to have arrived
+// at (X-Forwarded-Host before Host) and whether the server vouches for it. An
+// unvouched one counts only once a project admits it as one of its origins.
+func claimedOriginFromContext(ctx context.Context) (origin string, vouched, ok bool) {
+	host, ok := ctx.Value(requestHostKey{}).(requestHost)
+	return host.claimed, host.vouched, ok
 }
 
 // cookieSecureFromContext reports whether Set-Cookie should include Secure.
@@ -761,8 +854,14 @@ func requestOriginFromContext(ctx context.Context) (string, bool) {
 // When the request host was never injected (callers that skip
 // WithRequestHostMiddleware), or the origin cannot be parsed, default to
 // Secure=true so production-shaped paths stay locked down.
+//
+// It reads the claimed origin, vouched for or not: a scaffolded app on
+// http://localhost proxies to a hosted server, and Safari keeps the cookie
+// only without Secure. A false claim weakens only the cookie handed back to
+// the caller that made it; a browser cannot send another site's request with
+// a forwarded host of the page's choosing (it is not a CORS-safelisted header).
 func cookieSecureFromContext(ctx context.Context) bool {
-	origin, ok := requestOriginFromContext(ctx)
+	origin, _, ok := claimedOriginFromContext(ctx)
 	if !ok {
 		return true
 	}

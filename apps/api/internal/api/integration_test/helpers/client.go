@@ -5,6 +5,7 @@ package helpers
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -23,6 +24,10 @@ type FakeSecuritySource struct {
 	// OmitCSRF stops the client sending X-Zitadel-CSRF with the session
 	// cookie, for tests of the server refusing a write without it.
 	OmitCSRF bool
+
+	// Project fills the {project_id} of a path the call left empty, as an
+	// SDK fills it with the project its secret belongs to.
+	Project string
 }
 
 func (f FakeSecuritySource) OAuth2(ctx context.Context, operationName api.OperationName) (api.OAuth2, error) {
@@ -79,6 +84,11 @@ func NewApiClient(
 func (c *ApiClient) SetToken(token string) {
 	c.securitySource.Token = token
 }
+
+// SetProject names the project a call that leaves {project_id} empty goes to.
+func (c *ApiClient) SetProject(projectID string) {
+	c.securitySource.Project = projectID
+}
 func (c *ApiClient) Token() string {
 	return c.securitySource.Token
 }
@@ -104,6 +114,22 @@ type browserTransport struct {
 }
 
 func (c browserTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if c.source.Project != "" && strings.Contains(req.URL.Path, "/projects//") {
+		req = req.Clone(req.Context())
+		req.URL.Path = strings.Replace(req.URL.Path, "/projects//", "/projects/"+c.source.Project+"/", 1)
+		if req.URL.RawPath != "" {
+			req.URL.RawPath = strings.Replace(req.URL.RawPath, "/projects//", "/projects/"+c.source.Project+"/", 1)
+		}
+	}
+	// A call for the platform goes to its /platform path, as the console
+	// and the CLI send it: the platform is not a project path.
+	if use, ok := PlatformPath(req.URL.EscapedPath()); ok {
+		req = req.Clone(req.Context())
+		req.URL.Path, req.URL.RawPath = use, ""
+		if unescaped, err := url.PathUnescape(use); err == nil && unescaped != use {
+			req.URL.Path, req.URL.RawPath = unescaped, use
+		}
+	}
 	switch req.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 	default:
@@ -153,6 +179,7 @@ func (h *Harness) SetProjectSecretOnApiClient(t testing.TB, client *ApiClient, p
 	t.Helper()
 
 	client.SetToken(h.ProjectSecret(t, project))
+	client.SetProject(project.ID)
 }
 
 // SetScopedTokenOnApiClient mints a bearer with exactly the given scopes.
@@ -168,6 +195,7 @@ func (h *Harness) SetScopedTokenOnApiClient(t testing.TB, client *ApiClient, pro
 	require.NoError(t, err)
 
 	client.SetToken(secret)
+	client.SetProject(project.ID)
 }
 
 func (h *Harness) SetPreviewSecretOnApiClient(t testing.TB, client *ApiClient, project *domain.Project) {
@@ -178,4 +206,5 @@ func (h *Harness) SetPreviewSecretOnApiClient(t testing.TB, client *ApiClient, p
 	require.NoError(t, err)
 
 	client.SetToken(secret)
+	client.SetProject(project.ID)
 }

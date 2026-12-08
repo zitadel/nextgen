@@ -219,7 +219,7 @@ const { server: platform } = usePlatformServer();
  */
 function refusePublishes(): void {
   platform.use(
-    http.patch("*/variables", () => {
+    http.patch("*/projects/:project_id/variables", () => {
       return HttpResponse.error();
     }),
   );
@@ -1088,7 +1088,7 @@ describe("auth-method sso enable", () => {
       const publish = vi.fn(() => {
         return HttpResponse.json({});
       });
-      platform.use(http.patch("*/variables", publish));
+      platform.use(http.patch("*/projects/:project_id/variables", publish));
 
       await runCliForTest(authMethodText(cwd, ...GOOGLE, "--dry-run"));
 
@@ -1555,7 +1555,7 @@ describe("auth-method sso enable", () => {
       const publish = vi.fn(() => {
         return HttpResponse.json({});
       });
-      platform.use(http.patch("*/variables", publish));
+      platform.use(http.patch("*/projects/:project_id/variables", publish));
 
       await withStdin(SECRET, () => {
         return runCliForTest(authMethodJson(cwd, ...GOOGLE, "--client-id", CLIENT_ID));

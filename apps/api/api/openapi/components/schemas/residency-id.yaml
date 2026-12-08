@@ -1,0 +1,6 @@
+type: string
+description: |
+  A data residency, such as `eu` or `us`: the legal area a project's data is
+  kept in. `getResidencies` lists the ones a server offers.
+pattern: '^[a-z]{2,8}$'
+x-zitadel-pattern-message: must be a residency such as eu or us, 2 to 8 lowercase letters

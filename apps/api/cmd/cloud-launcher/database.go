@@ -21,8 +21,9 @@ import (
 
 // The database contract, the same variable names in both Vercel targets:
 //
-//   - CLOUD_DATABASE_URL is the pooled URL (PgBouncer, port 6432) the server
-//     serves from.
+//   - CLOUD_DATABASE_URL is the URL the server serves from: pooled
+//     (PgBouncer, port 6432), or the direct endpoint with
+//     CLOUD_DATABASE_POOLER=none where the database has no pooler (Aurora).
 //   - CLOUD_MIGRATOR_DATABASE_URL is the direct URL (port 5432) the build
 //     migrates through: migrations hold a session advisory lock, which a
 //     transaction pooler cannot keep.
@@ -31,6 +32,12 @@ import (
 // the preview cluster's base database (postgres) with a role that may create
 // databases, and the launcher swaps in the preview's own database: one per
 // Git branch, created by the build when it is missing.
+//
+// With cells, every service of the Vercel project has its own cluster: the
+// control plane's (CLOUD_*), each cell's (CLOUD_<CELL>_*, applyCell). Each
+// service's build creates the branch's database on its own cluster, under the
+// same name, and a cell reads the control plane's branch database through
+// NEXTGEN_CELL_PLATFORM_DSN and _PRIMARY_DSN (previewPlatformDSNs).
 const (
 	databaseURLVar         = "CLOUD_DATABASE_URL"
 	migratorDatabaseURLVar = "CLOUD_MIGRATOR_DATABASE_URL"
@@ -104,7 +111,15 @@ func parsePostgresURL(dsn string) (*url.URL, error) {
 // instances, every instance holds its own connections, and without the
 // pooler a burst exhausts the cluster's connection slots within seconds.
 // Instances that find none fail to start.
+//
+// A deployment whose database has no pooler in front (Aurora, RDS) says so
+// with CLOUD_DATABASE_POOLER=none, and serves from the direct endpoint: the
+// function's pool stays small (servingParams) and the cluster's
+// max_connections has to cover the instances a burst starts.
 func checkServedThroughPooler(servingDSN, migratorDSN string) error {
+	if noPooler() {
+		return nil
+	}
 	serving, err := url.Parse(servingDSN)
 	if err != nil || servingDSN == "" {
 		return nil // prepareServer reports a missing or malformed URL
@@ -116,6 +131,47 @@ func checkServedThroughPooler(servingDSN, migratorDSN string) error {
 	if serving.Host != "" && serving.Host == migrator.Host {
 		return fmt.Errorf("%s reaches %s like %s: serve through PgBouncer (PlanetScale: port 6432), migrate on the direct port (5432)",
 			databaseURLVar, serving.Host, migratorDatabaseURLVar)
+	}
+	return nil
+}
+
+// poolerVar says whether the serving URL goes through a pooler: "none" for
+// a database served directly (Aurora, RDS), anything else or unset for
+// PgBouncer.
+const poolerVar = "CLOUD_DATABASE_POOLER"
+
+func noPooler() bool {
+	return strings.EqualFold(strings.TrimSpace(os.Getenv(poolerVar)), "none")
+}
+
+// previewPlatformDSNs points a preview cell at its branch's database on the
+// control plane's clusters: the control plane's build creates and migrates a
+// database of the preview's name there (as every service's build does on its
+// own cluster), and its global database replicates it to the cell's region
+// under the same name. NEXTGEN_CELL_PLATFORM_DSN and
+// NEXTGEN_CELL_PLATFORM_PRIMARY_DSN name the cluster's base database in the
+// Preview environment; the branch's name replaces it here. Nothing outside a
+// preview.
+func previewPlatformDSNs(env string) error {
+	if env != "preview" {
+		return nil
+	}
+	name, err := previewDatabaseName(gitRef())
+	if err != nil {
+		return err
+	}
+	for _, key := range []string{"NEXTGEN_CELL_PLATFORM_DSN", "NEXTGEN_CELL_PLATFORM_PRIMARY_DSN"} {
+		v := os.Getenv(key)
+		if v == "" {
+			continue
+		}
+		swapped, err := withDatabase(v, name)
+		if err != nil {
+			return fmt.Errorf("%s: %w", key, err)
+		}
+		if err := os.Setenv(key, swapped); err != nil {
+			return err
+		}
 	}
 	return nil
 }

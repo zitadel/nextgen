@@ -462,6 +462,25 @@ func TestPrepareServerPinsTheDeploymentShape(t *testing.T) {
 		"the platform issuer fetches no client document from any other host")
 }
 
+// Off Vercel (Cloud Run) no edge serves the console or replaces x-vercel-id,
+// so the deployment's own console switch and request ID header stand.
+func TestPrepareServerOffVercelKeepsConsoleAndRequestID(t *testing.T) {
+	setLauncherEnv(t, t.TempDir())
+	t.Setenv("VERCEL", "")
+	t.Setenv("NEXTGEN_DEPLOYMENT_ENV", "production")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://api.example.test")
+	t.Setenv("NEXTGEN_SERVER_CONSOLE_ENABLED", "true")
+	t.Setenv("NEXTGEN_SERVER_REQUEST_ID_HEADER", "")
+
+	_, err := prepareServer(nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, "true", os.Getenv("NEXTGEN_SERVER_CONSOLE_ENABLED"), "a build with the console embedded serves it")
+	assert.Empty(t, os.Getenv("NEXTGEN_SERVER_REQUEST_ID_HEADER"), "a client could choose its own x-vercel-id")
+	assert.Equal(t, "/console", os.Getenv("NEXTGEN_SERVER_CONSOLE_PATH"))
+}
+
 // The server starts only with a host list the client_admission policy takes:
 // a list it refuses would fail the build's seeding.
 func TestClientDocumentHostsAreAListTheServerTakes(t *testing.T) {
@@ -508,7 +527,9 @@ func TestVercelJSONServesTheConsoleAtConsolePath(t *testing.T) {
 			routes = append(routes, rewrite.Source+" → "+destination.Service)
 		}
 	}
-	assert.Equal(t, []string{"/console/runtime.json → server", consolePath + "/(.*) → console"}, routes)
+	// The runtime document is the control plane's: the nearest region's
+	// function answers it, by the control plane in the lead's.
+	assert.Equal(t, []string{"/console/runtime.json → cell-us", "/console/runtime.json → cell-eu", consolePath + "/(.*) → console"}, routes)
 }
 
 // go.zitadel.com serves Go's vanity-import metadata for the client module
@@ -584,10 +605,11 @@ func TestVercelJSONServesGoImportMetadataOnGoHost(t *testing.T) {
 	assert.Equal(t, "packages/go", fields[3], "the module's directory in the repository")
 }
 
-// The other services' functions run in the project-wide regions; the server
-// stays beside its database in Frankfurt. @vercel/go matches a functions key
-// against the entrypoint's path and silently ignores one that does not match.
-func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
+// One function per region: each cell's service runs in its cell's region,
+// and the control plane runs in the lead's function beside its cell (no
+// service of its own). @vercel/go matches a functions key against the
+// entrypoint's path and silently ignores one that does not match.
+func TestVercelJSONRunsOneFunctionPerRegion(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vercel.json"))
 	require.NoError(t, err)
 	var config struct {
@@ -600,11 +622,15 @@ func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	server := config.Services["server"]
-	require.Len(t, server.Functions, 1)
-	function, ok := server.Functions[server.Entrypoint]
-	require.True(t, ok, "the server's functions key is its entrypoint, %q", server.Entrypoint)
-	assert.Equal(t, []string{"fra1"}, function.Regions, "the region of the PlanetScale databases")
+	_, ok := config.Services["server"]
+	assert.False(t, ok, "the control plane runs in the lead's function, not a service of its own")
+	for service, region := range map[string]string{"cell-eu": "fra1", "cell-us": "iad1"} {
+		s := config.Services[service]
+		require.Len(t, s.Functions, 1, service)
+		function, ok := s.Functions[s.Entrypoint]
+		require.True(t, ok, "%s's functions key is its entrypoint, %q", service, s.Entrypoint)
+		assert.Equal(t, []string{region}, function.Regions, service)
+	}
 }
 
 // The cron job is the only caller of the audit event purge in the cloud, so
@@ -630,13 +656,18 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	require.Len(t, config.Crons, 2)
-	assert.Equal(t, audit.RetentionTriggerPath, config.Crons[0].Path)
-	assert.Equal(t, "17 * * * *", config.Crons[0].Schedule, "hourly, as a self-hosted server purges")
-	assert.Equal(t, jobs.TriggerPath, config.Crons[1].Path)
-	assert.Equal(t, "*/1 * * * *", config.Crons[1].Schedule, "every minute for sessions.gc")
+	// The control plane's (the unprefixed path, which the nearest cell
+	// passes on) and each cell's own: a cell's jobs and events are in its
+	// database, and the control plane drains only its own.
+	require.Len(t, config.Crons, 6)
+	for i, prefix := range []string{"", "/eu1", "/us1"} {
+		assert.Equal(t, prefix+audit.RetentionTriggerPath, config.Crons[2*i].Path)
+		assert.Equal(t, "17 * * * *", config.Crons[2*i].Schedule, "hourly, as a self-hosted server purges")
+		assert.Equal(t, prefix+jobs.TriggerPath, config.Crons[2*i+1].Path)
+		assert.Equal(t, "*/1 * * * *", config.Crons[2*i+1].Schedule, "every minute for sessions.gc")
+	}
 
-	for _, path := range []string{audit.RetentionTriggerPath, jobs.TriggerPath} {
+	for _, path := range []string{audit.RetentionTriggerPath, jobs.TriggerPath, "/eu1" + jobs.TriggerPath, "/us1" + jobs.TriggerPath} {
 		for _, redirect := range config.Redirects {
 			assert.False(t, routeMatches(redirect.Source, path), "%s redirected by %s", path, redirect.Source)
 		}
@@ -644,7 +675,7 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 		for _, rewrite := range config.Rewrites {
 			// The cron job calls the cloud's own host, so go.zitadel.com's rule
 			// does not apply; every other rule still does.
-			if forGoImportHost(rewrite.Has) {
+			if forGoImportHost(rewrite.Has) || onlyWithHeader(rewrite.Has) || !hasCookies(rewrite.Has, nil) {
 				continue
 			}
 			if routeMatches(rewrite.Source, path) {
@@ -654,7 +685,11 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 				break
 			}
 		}
-		assert.Equal(t, "server", service, "the first rewrite that matches %s", path)
+		want := "cell-eu"
+		if strings.HasPrefix(path, "/us1/") {
+			want = "cell-us"
+		}
+		assert.Equal(t, want, service, "the first rewrite that matches %s: the cell's own function, or the nearest region's, which passes it to the control plane", path)
 	}
 }
 
@@ -680,11 +715,19 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		} `json:"rewrites"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
-	serviceFor := func(path string) string {
+	// serviceForCaller routes path for a caller on continent ("" for one the
+	// rules do not name) that carries cookies: a rule on the caller's
+	// continent applies, any other header rule does not, and a cookie rule
+	// only for a caller with that cookie.
+	serviceForCaller := func(continent string, cookies map[string]string, path string) string {
+		path, rawQuery, _ := strings.Cut(path, "?")
+		query, err := url.ParseQuery(rawQuery)
+		require.NoError(t, err)
 		for _, rewrite := range config.Rewrites {
 			// These paths are the cloud's own host's, so go.zitadel.com's rule
 			// does not apply; every other rule still does.
-			if forGoImportHost(rewrite.Has) || !routeMatches(rewrite.Source, path) {
+			if forGoImportHost(rewrite.Has) || onlyWithHeader(rewrite.Has) && !onContinent(rewrite.Has, continent) ||
+				!hasCookies(rewrite.Has, cookies) || !hasQuery(rewrite.Has, query) || !routeMatches(rewrite.Source, path) {
 				continue
 			}
 			var destination struct{ Service string }
@@ -695,10 +738,11 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		}
 		return "(none)"
 	}
+	serviceForFrom := func(continent, path string) string { return serviceForCaller(continent, nil, path) }
+	serviceFor := func(path string) string { return serviceForFrom("", path) }
 
 	server := []string{
 		client.PathPrefix,
-		client.PathPrefix + "/users/me",
 		"/console/runtime.json",
 		"/livez",
 		"/readyz",
@@ -707,25 +751,49 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		jobs.TriggerPath,
 		mcp.Path,
 		mcp.MetadataPath,
-		api.IDPCallbackUpstreamPath("github"),
-		api.IDPCallbackPath("github"),
-		// The platform project's issuer and a project's.
+		// The platform project's issuer.
 		oauth.Prefix + "/authorize",
 		oauth.Prefix + "/token",
-		oauth.Prefix + "/proj_1/token",
-		oauth.Prefix + "/proj_1/jwks",
 		"/.well-known/oauth-authorization-server" + oauth.Prefix,
-		"/.well-known/oauth-authorization-server" + oauth.Prefix + "/proj_1",
-	}
-	for _, name := range []string{
-		"auth_attempts", "branding", "deployments", "events", "flow", "flow_definitions",
-		"grants", "idps", "policies", "projects", "releases", "schemas", "sessions", "teams",
-		"users", "variables",
-	} {
-		server = append(server, "/"+name, "/"+name+"/x_1/y")
+		// A cell's explicit path to the control plane.
+		"/cp/oauth/proj_1/jwks",
 	}
 	for _, path := range server {
-		assert.Equal(t, "server", serviceFor(path), path)
+		assert.Equal(t, "cell-eu", serviceFor(path), path)
+	}
+
+	// Every API call enters at the nearest region's function, which routes
+	// it by its path alone: /api/v1/platform/... to the control plane,
+	// /api/v1/projects/{id}/... to the project's cell (its copy of the
+	// placements says which).
+	for _, path := range []string{
+		api.IDPCallbackUpstreamPath("github"),
+		api.IDPCallbackPath("github"),
+		oauth.Prefix + "/proj_1",
+		oauth.Prefix + "/proj_1/token",
+		oauth.Prefix + "/proj_1/jwks",
+		"/.well-known/oauth-authorization-server" + oauth.Prefix + "/proj_1",
+		"/.well-known/oauth-authorization-server/sdk" + oauth.Prefix + "/proj_1",
+		client.PathPrefix + "/projects/proj_1/flows",
+		client.PathPrefix + "/projects/proj_1/flows/flow_1/submit",
+		client.PathPrefix + "/projects/proj_1/sessions/me",
+		client.PathPrefix + "/projects/proj_1/auth_attempts",
+		client.PathPrefix + "/projects/proj_1/users/me",
+		client.PathPrefix + "/projects/proj_1/deployments",
+		client.PathPrefix + "/projects/proj_1/users/usr_1",
+		client.PathPrefix + "/projects",
+		client.PathPrefix + "/projects/proj_1/members",
+		client.PathPrefix + "/platform/me/projects",
+	} {
+		assert.Equal(t, "cell-eu", serviceFor(path), path)
+		assert.Equal(t, "cell-eu", serviceForFrom("EU", path), path)
+		// The Americas enter at the US function, the nearest one.
+		assert.Equal(t, "cell-us", serviceForFrom("NA", path), path)
+		assert.Equal(t, "cell-us", serviceForFrom("SA", path), path)
+		// Everywhere else enters at the EU function.
+		assert.Equal(t, "cell-eu", serviceForFrom("AS", path), path)
+		assert.Equal(t, "cell-eu", serviceForFrom("OC", path), path)
+		assert.Equal(t, "cell-eu", serviceForFrom("AF", path), path)
 	}
 
 	others := map[string]string{
@@ -735,6 +803,8 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/.env":                             "website",
 		"/api":                              "website",
 		"/flows":                            "website",
+		"/users/x_1/y":                      "website",
+		"/projects":                         "website",
 		"/userss/x":                         "website",
 		"/idp/github":                       "website",
 		"/oauth":                            "website",
@@ -762,7 +832,68 @@ const goImportHost = "go.zitadel.com"
 // property it is conditioned on (host, header, cookie or query) and its value.
 type hasCondition struct {
 	Type  string `json:"type"`
+	Key   string `json:"key"`
 	Value string `json:"value"`
+}
+
+// onlyWithHeader reports whether a rule applies only to requests that carry
+// a header, such as a cell-issued secret's Authorization (cell POC). A path
+// alone never reaches it, so the path tables below skip it.
+func onlyWithHeader(has []hasCondition) bool {
+	return slices.ContainsFunc(has, func(c hasCondition) bool { return c.Type == "header" })
+}
+
+// hasCookies reports whether a caller with cookies meets every cookie
+// condition of a rule.
+func hasCookies(has []hasCondition, cookies map[string]string) bool {
+	for _, c := range has {
+		if c.Type != "cookie" {
+			continue
+		}
+		if v, ok := cookies[c.Key]; !ok || c.Value != "" && v != c.Value {
+			return false
+		}
+	}
+	return true
+}
+
+// hasQuery reports whether a request with query meets every query condition
+// of a rule: the parameter is there and, where the rule gives a value, the
+// value matches it whole (Vercel reads a `has` value as a regular expression).
+// A rule with a query condition is only met by a path that carries the query.
+func hasQuery(has []hasCondition, query url.Values) bool {
+	for _, c := range has {
+		if c.Type != "query" {
+			continue
+		}
+		if !query.Has(c.Key) {
+			return false
+		}
+		if c.Value != "" && !regexp.MustCompile("^(?:"+c.Value+")$").MatchString(query.Get(c.Key)) {
+			return false
+		}
+	}
+	return true
+}
+
+// onContinent reports whether a rule's only header condition is the caller's
+// continent and it names continent (as the alternation "(NA|SA)").
+func onContinent(has []hasCondition, continent string) bool {
+	if continent == "" {
+		return false
+	}
+	for _, c := range has {
+		if c.Type != "header" {
+			continue
+		}
+		if c.Key != "x-vercel-ip-continent" {
+			return false
+		}
+		if !slices.Contains(strings.Split(strings.Trim(c.Value, "()"), "|"), continent) {
+			return false
+		}
+	}
+	return true
 }
 
 // forGoImportHost reports whether a rule applies only on goImportHost, never
@@ -1536,6 +1667,36 @@ func TestPrepareMigrationCreatesAndMigratesAPreviewDatabase(t *testing.T) {
 	assert.Equal(t, "eu-central.pg.psdb.cloud:5432", migrated.Host, "the migration lock needs a session, which the pooler cannot hold")
 	assert.Equal(t, "/"+previewName(t), migrated.Path)
 	assert.Equal(t, defaultDataDir, os.Getenv("NEXTGEN_SERVER_DATA_DIR"))
+}
+
+// TestPrepareMigrationCreatesTheCellTablesInTheMigratedDatabase: the cell
+// POC's tables (cell.Migrate) are created by launcher migrate, so it names
+// them the database it migrates; a fresh database otherwise serves without
+// them. Outside a cell deployment nothing is set.
+func TestPrepareMigrationCreatesTheCellTablesInTheMigratedDatabase(t *testing.T) {
+	stubEnsureDatabase(t)
+	prev := buildCell
+	buildCell = ""
+	t.Cleanup(func() { buildCell = prev })
+	setLauncherEnv(t, "")
+	t.Setenv("VERCEL_ENV", "preview")
+	t.Setenv("VERCEL_GIT_COMMIT_REF", branch)
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+	t.Setenv("NEXTGEN_CELL_ID", "")
+	t.Setenv("NEXTGEN_CELL_DIRECTORY_DSN", "")
+
+	t.Setenv("NEXTGEN_CELLS", "")
+	_, err := prepareMigration(nil)
+	require.NoError(t, err)
+	assert.Empty(t, os.Getenv("NEXTGEN_CELL_DIRECTORY_DSN"), "no cell deployment, no cell tables")
+
+	t.Setenv("NEXTGEN_CELLS", "eu1,us1")
+	_, err = prepareMigration(nil)
+	require.NoError(t, err)
+	assert.NotEmpty(t, os.Getenv("NEXTGEN_CELL_DIRECTORY_DSN"))
+	assert.Equal(t, os.Getenv("NEXTGEN_DATABASE_POSTGRES"), os.Getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
+		"the control plane's directory is created in the database migrate migrates")
 }
 
 func TestShouldRecreatePreviewOnMigrateError(t *testing.T) {

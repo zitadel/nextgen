@@ -74,9 +74,16 @@ export function refreshSession(): void {
  */
 export function invalidateSessionCache(): void {
   cachedSession = null;
+  dropped += 1;
   csrf.forget();
   clearSessionCaches();
 }
+
+/**
+ * How many times the session was dropped. A token read that started before a
+ * drop belongs to the session that ended, and is not kept when it lands.
+ */
+let dropped = 0;
 
 /**
  * Reloads the page, once. Returns a promise that never settles, for callers to
@@ -109,28 +116,16 @@ export function _resetSessionForTesting(): void {
  */
 async function readSession(): Promise<ConsoleSession | null> {
   const projectId = getConsoleProjectId();
-  if (!projectId) {
-    return api.getMySession(undefined, withCredentials);
-  }
+  // Without a sign-in project there is no console session to read: the
+  // session's path names its project.
+  if (!projectId) return null;
   try {
-    const session = await api.getMySession({ project_id: projectId }, withCredentials);
+    const session = await api.getMySession(projectId, withCredentials);
     return session.project_id === projectId ? session : null;
   } catch (cause) {
     if (apiErrorCode(cause) === "sess.project_mismatch") return null;
     throw cause;
   }
-}
-
-/**
- * The `project_id` the calls on the cookie's session and its user hold that
- * session to: the token read, sign-out, and every `/users/me` call. It is the console's, once the runtime document
- * names it, and the server refuses an app's session there too
- * (`403 sess.project_mismatch`). It is not a management scope: those name the
- * selected project (`features/projects/project-scope.ts`).
- */
-export function consoleSessionProject(): { project_id: string } | undefined {
-  const projectId = getConsoleProjectId();
-  return projectId ? { project_id: projectId } : undefined;
 }
 
 /**
@@ -175,14 +170,16 @@ export async function fetchSession(): Promise<ConsoleSession | null> {
   // a cookie, so it is read only when there is none yet, and only once the
   // session is known to be active: a signed-out check never asks for one. Only
   // the session decides whether someone is signed in, and a failed token read
-  // never replaces a token that works.
-  if (!csrf.token) await loadCsrfToken();
+  // never replaces a token that works. Nothing waits for the read but a write
+  // (`SessionCsrf.awaiting`): the screen's own reads go out beside it rather
+  // than a round trip later.
+  if (!csrf.token) csrf.awaiting(loadCsrfToken());
   return session;
 }
 
 /** Reads the token; `undefined` when the read fails, for an app's session too. */
 function readCsrfToken(): Promise<string | undefined> {
-  return api.getMySessionCsrfToken(consoleSessionProject(), withCredentials).then(
+  return api.getMySessionCsrfToken(getConsoleProjectId(), withCredentials).then(
     (body) => body.csrf_token,
     () => undefined,
   );
@@ -193,8 +190,9 @@ function readCsrfToken(): Promise<string | undefined> {
  * read failed. Returns the token it stored, if any.
  */
 async function loadCsrfToken(pending?: Promise<string | undefined>): Promise<string | undefined> {
+  const before = dropped;
   const token = await (pending ?? readCsrfToken());
-  if (!token) return undefined;
+  if (!token || before !== dropped) return undefined;
   // The console's client adds it to every unsafe request to the API from here on.
   csrf.remember(token);
   return token;
@@ -259,7 +257,7 @@ csrf.recheckWith(() => {
  */
 export async function signOut(): Promise<void> {
   try {
-    await api.revokeMySession(consoleSessionProject(), withCredentials);
+    await api.revokeMySession(getConsoleProjectId(), withCredentials);
   } catch {
     // Already signed out (401), an app's session (403 sess.project_mismatch)
     // or unreachable — the redirect to /login is the user-visible outcome

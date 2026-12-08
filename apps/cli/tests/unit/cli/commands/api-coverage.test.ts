@@ -45,7 +45,11 @@ const queryCollections = (operations: ClientOperations): ReadonlySet<string> =>
 /** Collections with no resource commands at all, and why. */
 const NOT_RESOURCES: Readonly<Record<string, string>> = {
   livez: "liveness probe, not a resource",
+  origins: "a project's origins, served by the hand-written `zitadel origin` commands (STANDALONE)",
+  me: "the signed-in person's own projects and tokens, read by `zitadel project list` and `zitadel personal-access-token`",
   readyz: "readiness probe, not a resource",
+  residencies:
+    "where a new project's data is kept, a choice `zitadel setup` and `zitadel env add` ask for",
   flows: "the runtime login flow protocol, driven by the login UI and the SDKs",
   auth_attempts: "the runtime authentication protocol, driven by the login UI and the SDKs",
   // Deployments are acts, not files: creating one is `zitadel deploy`'s
@@ -53,6 +57,8 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   // history is that command's to read. Registry CRUD would offer a `create`
   // that skips the release construction the command exists to do.
   deployments: "created and read through `zitadel deploy` orchestration, not registry CRUD (#529)",
+  members: "who can act on a project; no command reads them yet",
+  claim: "the browser claim flow, driven by `zitadel claim`",
   search: "finds resources across types (ADR 087); a `zitadel search` command is not built yet",
   // OAuth settings are written only through a release, so there is nothing to
   // create or update here; reading them is `zitadel oauth`'s, which comes with
@@ -72,6 +78,7 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
     "unauthenticated bootstrap minting secrets; `zitadel setup` and `zitadel env add` own it",
   createProjectClaim: "the browser claim flow; `zitadel claim` calls it",
   getProjectClaimStatus: "the browser claim flow; `zitadel claim` calls it",
+  getResidencies: "read by `zitadel setup` and `zitadel env add` before they create a project",
   // These two are reached by nothing in the CLI at all — not the registry, not
   // `zitadel claim`. Either the claim flow is incomplete or they are dead
   // generated surface; recorded as a question rather than implied to be owned.
@@ -180,11 +187,31 @@ type ClientOperations = ReadonlyMap<string, string>;
  *
  * @returns Each operation's client name, with its collection.
  */
+/**
+ * The collection a path reads: its first segment past the scope, so
+ * `/projects/{project_id}/users/query` and `/projects` read `users`
+ * and `projects`.
+ *
+ * @param path - The operation's path.
+ * @returns The collection.
+ */
+const collectionOf = (path: string): string => {
+  const segments = path.split("/").filter(Boolean);
+  if (segments[0] === "projects" && segments[1] === "{project_id}" && segments.length > 2) {
+    return segments[2] ?? "";
+  }
+  if (segments[0] === "platform") {
+    // `/platform` itself is the platform project's record.
+    return segments[1] ?? "projects";
+  }
+  return segments[0] ?? "";
+};
+
 const clientOperations = (): ClientOperations => {
   const named = specOperations.map((operation) => {
     return [
       operation.id.charAt(0).toLowerCase() + operation.id.slice(1),
-      operation.path.split("/")[1] ?? "",
+      collectionOf(operation.path),
     ] as const;
   });
   expect(named.length, "no operations found in the generated client").toBeGreaterThan(20);
@@ -367,7 +394,11 @@ const verbOperations = async (): Promise<ReadonlyMap<string, ReadonlySet<string>
         await spec.call(context, ref as never).catch(() => undefined);
       }
       // A delete may be named after what it does instead (`deactivate`).
-      operations.set(`${topic} ${verb === "delete" ? (spec.verb ?? verb) : verb}`, called);
+      // A scoped topic is typed in words: `platform user list`.
+      operations.set(
+        `${topic.replaceAll(":", " ")} ${verb === "delete" ? (spec.verb ?? verb) : verb}`,
+        called,
+      );
     }
   }
   return operations;
@@ -446,6 +477,15 @@ const specCommands = async (): Promise<ReadonlyMap<string, string>> => {
   return commands;
 };
 
+/**
+ * The platform's own operations (`createPlatformUser`, `getPlatformBranding`,
+ * `getPlatform` and the like, api/cmd/gen_platform_paths): the same operations
+ * as a project's, for the platform. Its account commands act as the person
+ * (`zitadel platform user list`); the rest configure the platform, which has no
+ * folder to deploy from, so the CLI has no command for them.
+ */
+const PLATFORM_OPERATION = /^[a-z]+(?:My)?Platform(?:[A-Z]|$)/;
+
 describe("the CLI covers the API client", () => {
   it("calls, or explains, every operation the client offers", async () => {
     const called = await calledOperations();
@@ -453,6 +493,9 @@ describe("the CLI covers the API client", () => {
     const unaccounted = [...clientOperations()]
       .filter(([operation, collection]) => {
         if (called.has(operation) || standalone.has(operation) || operation in NOT_CALLED) {
+          return false;
+        }
+        if (PLATFORM_OPERATION.test(operation)) {
           return false;
         }
         return !(collection in NOT_RESOURCES);

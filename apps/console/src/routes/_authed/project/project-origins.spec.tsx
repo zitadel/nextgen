@@ -23,7 +23,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
  */
 const PROJECT_ID = "proj_1";
 const PROJECT_URL = `http://localhost/api/v1/projects/${PROJECT_ID}`;
-const ORIGINS_URL = `${PROJECT_URL}/origins`;
+const ORIGINS_URL = `http://localhost/api/v1/projects/${PROJECT_ID}/origins`;
 
 interface Origin {
   pattern: string;
@@ -37,15 +37,17 @@ const PREVIEW: Origin = { pattern: "https://*-acmeinc.vercel.app", kind: "previe
 // these tests about the origins.
 beforeEach(() =>
   server.use(
-    http.post("http://localhost/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
+    http.post(`http://localhost/api/v1/projects/:projectId/grants/query`, () =>
+      HttpResponse.json({ grants: [] }),
+    ),
     http.get("http://localhost/api/v1/projects/:id/members", () =>
       HttpResponse.json({ members: [] }),
     ),
-    http.get("http://localhost/api/v1/variables", () => HttpResponse.json({})),
-    http.get("http://localhost/api/v1/deployments", () =>
+    http.get(`http://localhost/api/v1/projects/:projectId/variables`, () => HttpResponse.json({})),
+    http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
       HttpResponse.json({ deployments: [], next_page_token: null }),
     ),
-    http.get("http://localhost/api/v1/users/me/projects", () =>
+    http.get("http://localhost/api/v1/platform/me/projects", () =>
       HttpResponse.json({ projects: [{ id: PROJECT_ID, name: "River" }] }),
     ),
   ),
@@ -407,7 +409,7 @@ describe("OAuth issuers", () => {
    */
   function serveLive(served: Origin[], enabled: boolean) {
     server.use(
-      http.get("http://localhost/api/v1/deployments", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
         HttpResponse.json({
           deployments: [
             {
@@ -432,7 +434,7 @@ describe("OAuth issuers", () => {
           next_page_token: null,
         }),
       ),
-      http.get("http://localhost/api/v1/oauth_settings/oauthset_1", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/oauth_settings/oauthset_1`, () =>
         HttpResponse.json({
           id: "oauthset_1",
           created_at: "2026-07-08T09:00:00Z",
@@ -539,7 +541,7 @@ describe("OAuth issuers", () => {
   it("says Unknown, and nothing of the origins, when the deployment cannot be read", async () => {
     stubProject([PRIMARY]);
     server.use(
-      http.get("http://localhost/api/v1/deployments", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
         HttpResponse.json({ code: "internal", message: "down" }, { status: 500 }),
       ),
     );
@@ -553,7 +555,7 @@ describe("OAuth issuers", () => {
     stubProject([PRIMARY, STAGING]);
     serveLive([PRIMARY], true);
     server.use(
-      http.get("http://localhost/api/v1/oauth_settings/:id", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/oauth_settings/:id`, () =>
         HttpResponse.json({ code: "internal", message: "down" }, { status: 500 }),
       ),
     );

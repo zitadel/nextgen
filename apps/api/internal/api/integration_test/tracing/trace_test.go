@@ -55,6 +55,7 @@ func newFixture(tb testing.TB) fixture {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(tb).URL)
 	require.NoError(tb, err)
 	client.SetToken(secret)
+	client.SetProject(project.ID)
 	return fixture{client: client, secret: secret, userID: user.ID}
 }
 
@@ -87,6 +88,11 @@ var allowedAttributes = map[attribute.Key]bool{
 	"db.system.name": true,
 	// The database name, from which tracing backends infer the database.
 	"db.namespace": true,
+	// The Postgres host and port, which tell the clusters of databases with
+	// the same name apart (Datadog: peer.hostname). Infrastructure names,
+	// never user values.
+	"server.address": true,
+	"server.port":    true,
 	// The verb of a pgx query, the one piece of a statement a span carries.
 	"db.operation.name": true,
 	"error.type":        true,

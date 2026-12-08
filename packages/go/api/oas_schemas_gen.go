@@ -494,7 +494,8 @@ func (s *AddOriginResponse) SetKind(val AddOriginResponseKind) {
 	s.Kind = val
 }
 
-func (*AddOriginResponse) addProjectOriginRes() {}
+func (*AddOriginResponse) addPlatformOriginRes() {}
+func (*AddOriginResponse) addProjectOriginRes()  {}
 
 // What the pattern is for, `primary` or `preview`.
 type AddOriginResponseKind string
@@ -997,7 +998,8 @@ func (s *AddProjectOriginErrorResponseStatusCode) SetResponse(val AddProjectOrig
 	s.Response = val
 }
 
-func (*AddProjectOriginErrorResponseStatusCode) addProjectOriginRes() {}
+func (*AddProjectOriginErrorResponseStatusCode) addPlatformOriginRes() {}
+func (*AddProjectOriginErrorResponseStatusCode) addProjectOriginRes()  {}
 
 // Merged schema.
 // Ref: #
@@ -1624,7 +1626,7 @@ func (s *AppRevisionConflictDetails) init() AppRevisionConflictDetails {
 
 // An application that authenticates its users via Zitadel, with its OAuth clients. The document is a
 // `.zitadel/applications/<slug>.json` file, which a release declares, or the `application` field of
-// the `publishApplication` (`POST /applications`) body, which registers it.
+// the `publishApplication` (`POST /projects/{project_id}/applications`) body, which registers it.
 // Ref: #
 type Application struct {
 	// Editor affordance: path or URL of this schema so editors validate and autocomplete the file. Ignored
@@ -1720,8 +1722,8 @@ type ApplicationClient struct {
 	// serving the request froze, and a deploy is refused while the variable has no value or holds a plain
 	// value instead of a secret.
 	//
-	// A client registered through `POST /applications` leaves it out: the server generates that client's
-	// secret and returns it once.
+	// A client registered through `POST /projects/{project_id}/applications` leaves it out: the server
+	// generates that client's secret and returns it once.
 	Secret OptString `json:"secret"`
 	// A first-party client belongs to the project's own product and skips consent unless the request asks
 	// for it. A client declared in a release is first-party, and one registered through the API
@@ -3023,14 +3025,15 @@ func (s *ApplicationPayload) SetPreviousSecretsEndAt(val OptDateTime) {
 type ApplicationResponse struct {
 	// A unique ID, generated when the application is created and shared by every revision.
 	ID string `json:"id"`
-	// The ID of the revision this entry holds. `getApplication` (`GET /applications/{application_id}`)
-	// returns the newest one.
+	// The ID of the revision this entry holds. `getApplication`
+	// (`GET /projects/{project_id}/applications/{application_id}`) returns the newest one.
 	RevisionID string `json:"revision_id"`
 	// The identifier by which other documents reference the application. Fixed for the life of the
 	// application.
 	Slug string `json:"slug"`
 	// True when a release declares the application, from a file under `.zitadel/applications/`, and only a
-	// deploy revises it. False when it was registered through `publishApplication` (`POST /applications`).
+	// deploy revises it. False when it was registered through `publishApplication`
+	// (`POST /projects/{project_id}/applications`).
 	Declared bool `json:"declared"`
 	// When the application was created.
 	CreatedAt time.Time `json:"created_at"`
@@ -3111,8 +3114,10 @@ func (s *ApplicationResponse) SetDefinition(val Application) {
 	s.Definition = val
 }
 
-func (*ApplicationResponse) getApplicationRes()         {}
-func (*ApplicationResponse) getApplicationRevisionRes() {}
+func (*ApplicationResponse) getApplicationRes()                 {}
+func (*ApplicationResponse) getApplicationRevisionRes()         {}
+func (*ApplicationResponse) getPlatformApplicationRes()         {}
+func (*ApplicationResponse) getPlatformApplicationRevisionRes() {}
 
 type ApplicationRevisionID string
 
@@ -5042,9 +5047,11 @@ func (s *AuthAttemptHandedOffEventDelegationType) UnmarshalText(data []byte) err
 // An authentication attempt is one sign-in round, and it expires 15 minutes after creation. It accepts
 // factor challenges, verifies proofs and completes into a handoff token. Clients drive the attempt by:
 //
-// 1. Issuing challenges: `POST /auth_attempts/{attempt_id}/challenges`
-// 2. Verifying proofs: `POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`
-// 3. Completing: `POST /auth_attempts/{attempt_id}/handoff`
+//  1. Issuing challenges: `POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges`
+//  2. Verifying proofs:
+//     `POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`
+//  3. Completing: `POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff`
+//
 // Ref: #
 type AuthAttemptResponse struct {
 	AttemptID AttemptID `json:"attempt_id"`
@@ -5185,9 +5192,12 @@ func (s *AuthAttemptResponse) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
-func (*AuthAttemptResponse) createAuthAttemptRes()          {}
-func (*AuthAttemptResponse) getAuthAttemptRes()             {}
-func (*AuthAttemptResponse) verifyAuthAttemptChallengeRes() {}
+func (*AuthAttemptResponse) createAuthAttemptRes()                  {}
+func (*AuthAttemptResponse) createPlatformAuthAttemptRes()          {}
+func (*AuthAttemptResponse) getAuthAttemptRes()                     {}
+func (*AuthAttemptResponse) getPlatformAuthAttemptRes()             {}
+func (*AuthAttemptResponse) verifyAuthAttemptChallengeRes()         {}
+func (*AuthAttemptResponse) verifyPlatformAuthAttemptChallengeRes() {}
 
 // Overall state of the authentication attempt:
 //
@@ -11240,18 +11250,28 @@ func (s *AuthUnauthorized) SetDetails(val OptAuthUnauthorizedDetails) {
 	s.Details = val
 }
 
-func (*AuthUnauthorized) completeProjectClaimRes() {}
-func (*AuthUnauthorized) getMyPasswordStateRes()   {}
-func (*AuthUnauthorized) getMyUserSchemaRes()      {}
-func (*AuthUnauthorized) listMyConsentsRes()       {}
-func (*AuthUnauthorized) listMyIdentityLinksRes()  {}
-func (*AuthUnauthorized) listMyPasskeysRes()       {}
-func (*AuthUnauthorized) listMyProjectsRes()       {}
-func (*AuthUnauthorized) listMySessionsRes()       {}
-func (*AuthUnauthorized) listMyTeamsRes()          {}
-func (*AuthUnauthorized) revokeMyConsentRes()      {}
-func (*AuthUnauthorized) revokeMyConsentsRes()     {}
-func (*AuthUnauthorized) revokeMySessionRes()      {}
+func (*AuthUnauthorized) completeProjectClaimRes()        {}
+func (*AuthUnauthorized) getMyPasswordStateRes()          {}
+func (*AuthUnauthorized) getMyPlatformPasswordStateRes()  {}
+func (*AuthUnauthorized) getMyPlatformUserSchemaRes()     {}
+func (*AuthUnauthorized) getMyUserSchemaRes()             {}
+func (*AuthUnauthorized) listMyConsentsRes()              {}
+func (*AuthUnauthorized) listMyIdentityLinksRes()         {}
+func (*AuthUnauthorized) listMyPasskeysRes()              {}
+func (*AuthUnauthorized) listMyPlatformConsentsRes()      {}
+func (*AuthUnauthorized) listMyPlatformIdentityLinksRes() {}
+func (*AuthUnauthorized) listMyPlatformPasskeysRes()      {}
+func (*AuthUnauthorized) listMyPlatformSessionsRes()      {}
+func (*AuthUnauthorized) listMyPlatformTeamsRes()         {}
+func (*AuthUnauthorized) listMyProjectsRes()              {}
+func (*AuthUnauthorized) listMySessionsRes()              {}
+func (*AuthUnauthorized) listMyTeamsRes()                 {}
+func (*AuthUnauthorized) revokeMyConsentRes()             {}
+func (*AuthUnauthorized) revokeMyConsentsRes()            {}
+func (*AuthUnauthorized) revokeMyPlatformConsentRes()     {}
+func (*AuthUnauthorized) revokeMyPlatformConsentsRes()    {}
+func (*AuthUnauthorized) revokeMyPlatformSessionRes()     {}
+func (*AuthUnauthorized) revokeMySessionRes()             {}
 
 // Additional error-specific context.
 type AuthUnauthorizedDetails map[string]jx.Raw
@@ -11291,8 +11311,10 @@ func (s *AuthUnauthorizedHeaders) SetResponse(val AuthUnauthorized) {
 	s.Response = val
 }
 
-func (*AuthUnauthorizedHeaders) getMySessionCsrfTokenRes() {}
-func (*AuthUnauthorizedHeaders) getMySessionRes()          {}
+func (*AuthUnauthorizedHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*AuthUnauthorizedHeaders) getMyPlatformSessionRes()          {}
+func (*AuthUnauthorizedHeaders) getMySessionCsrfTokenRes()         {}
+func (*AuthUnauthorizedHeaders) getMySessionRes()                  {}
 
 // Merged schema.
 // Ref: #
@@ -12414,7 +12436,8 @@ func (s *BeginUserPasskeyRegistrationRequest) SetDisplayName(val OptString) {
 // Ref: #
 type BeginUserPasskeyRegistrationResponse struct {
 	// The ID of this ceremony. Pass it back as `registration_id` on
-	// `POST /users/{user_id}/passkeys/registrations/{registration_id}`, together with the attestation.
+	// `POST /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}`, together
+	// with the attestation.
 	RegistrationID string `json:"registration_id"`
 	// The `PublicKeyCredentialCreationOptions` object, passed directly to the browser's
 	// `navigator.credentials.create()`.
@@ -12441,7 +12464,8 @@ func (s *BeginUserPasskeyRegistrationResponse) SetOptions(val BeginUserPasskeyRe
 	s.Options = val
 }
 
-func (*BeginUserPasskeyRegistrationResponse) createUserPasskeyRegistrationRes() {}
+func (*BeginUserPasskeyRegistrationResponse) createPlatformUserPasskeyRegistrationRes() {}
+func (*BeginUserPasskeyRegistrationResponse) createUserPasskeyRegistrationRes()         {}
 
 // The `PublicKeyCredentialCreationOptions` object, passed directly to the browser's
 // `navigator.credentials.create()`.
@@ -12457,9 +12481,10 @@ func (s *BeginUserPasskeyRegistrationResponseOptions) init() BeginUserPasskeyReg
 }
 
 // The branding of the login: logo, theme colors, typography, shape and template. It has one shape in
-// two places: the request body of `publishBranding` (`POST /branding`), which publishes it as a new
-// immutable revision, and a read-only copy on flow responses, which carries the revision the request's
-// release pins. Locally it is the `.zitadel/branding/` descriptor that `zitadel deploy` publishes.
+// two places: the request body of `publishBranding` (`POST /projects/{project_id}/branding`), which
+// publishes it as a new immutable revision, and a read-only copy on flow responses, which carries the
+// revision the request's release pins. Locally it is the `.zitadel/branding/` descriptor that
+// `zitadel deploy` publishes.
 //
 // Every field is optional. An omitted key uses Zitadel's default, so a revision carrying one color is
 // as valid as one carrying the whole object.
@@ -13417,11 +13442,13 @@ func (s *BrandingRevisionResponse) SetBranding(val Branding) {
 	s.Branding = val
 }
 
-func (*BrandingRevisionResponse) getBrandingRes()     {}
-func (*BrandingRevisionResponse) publishBrandingRes() {}
+func (*BrandingRevisionResponse) getBrandingRes()             {}
+func (*BrandingRevisionResponse) getPlatformBrandingRes()     {}
+func (*BrandingRevisionResponse) publishBrandingRes()         {}
+func (*BrandingRevisionResponse) publishPlatformBrandingRes() {}
 
-// A branding revision without its configuration: the shape `GET /branding` returns. Read the
-// configuration with `GET /branding/{branding_id}`.
+// A branding revision without its configuration: the shape `GET /projects/{project_id}/branding`
+// returns. Read the configuration with `GET /projects/{project_id}/branding/{branding_id}`.
 // Ref: #
 type BrandingRevisionSummary struct {
 	// The unique identifier of this branding revision.
@@ -14005,6 +14032,14 @@ func (s *BrndPermissionDeniedDetails) init() BrndPermissionDeniedDetails {
 	return m
 }
 
+type BuildPlatformReleaseCreated Release
+
+func (*BuildPlatformReleaseCreated) buildPlatformReleaseRes() {}
+
+type BuildPlatformReleaseOK Release
+
+func (*BuildPlatformReleaseOK) buildPlatformReleaseRes() {}
+
 // Merged schema.
 // Ref: #
 type BuildReleaseBadRequest struct {
@@ -14045,7 +14080,8 @@ func (s *BuildReleaseBadRequest) SetDetails(val OptBuildReleaseBadRequestDetails
 	s.Details = val
 }
 
-func (*BuildReleaseBadRequest) buildReleaseRes() {}
+func (*BuildReleaseBadRequest) buildPlatformReleaseRes() {}
+func (*BuildReleaseBadRequest) buildReleaseRes()         {}
 
 // Merged schema.
 type BuildReleaseBadRequestDetails struct {
@@ -14940,7 +14976,8 @@ func (s *BuildReleaseErrorResponseStatusCode) SetResponse(val BuildReleaseErrorR
 	s.Response = val
 }
 
-func (*BuildReleaseErrorResponseStatusCode) buildReleaseRes() {}
+func (*BuildReleaseErrorResponseStatusCode) buildPlatformReleaseRes() {}
+func (*BuildReleaseErrorResponseStatusCode) buildReleaseRes()         {}
 
 type BuildReleaseOK Release
 
@@ -15410,7 +15447,8 @@ func (s *CancelInvitationErrorResponseStatusCode) SetResponse(val CancelInvitati
 	s.Response = val
 }
 
-func (*CancelInvitationErrorResponseStatusCode) cancelInvitationRes() {}
+func (*CancelInvitationErrorResponseStatusCode) cancelInvitationRes()         {}
+func (*CancelInvitationErrorResponseStatusCode) cancelPlatformInvitationRes() {}
 
 type CancelInvitationForbidden ErrorDetails
 
@@ -15428,6 +15466,23 @@ func (*CancelInvitationNotFound) cancelInvitationRes() {}
 type CancelInvitationUnauthorized ErrorDetails
 
 func (*CancelInvitationUnauthorized) cancelInvitationRes() {}
+
+type CancelPlatformInvitationForbidden ErrorDetails
+
+func (*CancelPlatformInvitationForbidden) cancelPlatformInvitationRes() {}
+
+// CancelPlatformInvitationNoContent is response for CancelPlatformInvitation operation.
+type CancelPlatformInvitationNoContent struct{}
+
+func (*CancelPlatformInvitationNoContent) cancelPlatformInvitationRes() {}
+
+type CancelPlatformInvitationNotFound ErrorDetails
+
+func (*CancelPlatformInvitationNotFound) cancelPlatformInvitationRes() {}
+
+type CancelPlatformInvitationUnauthorized ErrorDetails
+
+func (*CancelPlatformInvitationUnauthorized) cancelPlatformInvitationRes() {}
 
 type ChallengeID string
 
@@ -15488,14 +15543,14 @@ type ChallengeNonce string
 //
 // A challenge asks the user to prove one factor: a password, a TOTP code, a passkey assertion and so
 // on. The client submits the proof with `verifyAuthAttemptChallenge`
-// (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`)
-// (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`).
+// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`)
+// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`).
 // Ref: #
 type ChallengeResponse struct {
 	ChallengeID ChallengeID `json:"challenge_id"`
 	// The authentication method this challenge represents. It determines which proof
-	// `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`)
-	// expects.
+	// `verifyAuthAttemptChallenge`
+	// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) expects.
 	Method ChallengeMethod `json:"method"`
 	// Current state of this challenge:
 	//
@@ -15575,7 +15630,8 @@ func (s *ChallengeResponse) SetPayload(val OptChallengeResponsePayload) {
 	s.Payload = val
 }
 
-func (*ChallengeResponse) createAuthAttemptChallengeRes() {}
+func (*ChallengeResponse) createAuthAttemptChallengeRes()         {}
+func (*ChallengeResponse) createPlatformAuthAttemptChallengeRes() {}
 
 // Method-specific challenge data. Structure depends on the `method` field.
 //
@@ -16644,6 +16700,31 @@ func (s *CompleteClaimResponse) SetClaimedAt(val time.Time) {
 }
 
 func (*CompleteClaimResponse) completeProjectClaimRes() {}
+
+type CompletePlatformUserPasskeyRegistrationBadRequest ErrorDetails
+
+func (*CompletePlatformUserPasskeyRegistrationBadRequest) completePlatformUserPasskeyRegistrationRes() {
+}
+
+type CompletePlatformUserPasskeyRegistrationForbidden ErrorDetails
+
+func (*CompletePlatformUserPasskeyRegistrationForbidden) completePlatformUserPasskeyRegistrationRes() {
+}
+
+type CompletePlatformUserPasskeyRegistrationInternalServerError ErrorDetails
+
+func (*CompletePlatformUserPasskeyRegistrationInternalServerError) completePlatformUserPasskeyRegistrationRes() {
+}
+
+type CompletePlatformUserPasskeyRegistrationNotFound ErrorDetails
+
+func (*CompletePlatformUserPasskeyRegistrationNotFound) completePlatformUserPasskeyRegistrationRes() {
+}
+
+type CompletePlatformUserPasskeyRegistrationUnauthorized ErrorDetails
+
+func (*CompletePlatformUserPasskeyRegistrationUnauthorized) completePlatformUserPasskeyRegistrationRes() {
+}
 
 type CompleteProjectClaimBadRequest ErrorDetails
 
@@ -17891,6 +17972,8 @@ func (s *CompleteUserPasskeyRegistrationErrorResponseStatusCode) SetResponse(val
 	s.Response = val
 }
 
+func (*CompleteUserPasskeyRegistrationErrorResponseStatusCode) completePlatformUserPasskeyRegistrationRes() {
+}
 func (*CompleteUserPasskeyRegistrationErrorResponseStatusCode) completeUserPasskeyRegistrationRes() {}
 
 type CompleteUserPasskeyRegistrationForbidden ErrorDetails
@@ -18087,7 +18170,8 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 // `rel.invalid`. Unknown keys are refused.
 // Ref: #
 type ConfigurationBundle struct {
-	// User schemas, one per `.zitadel/schemas/*.json`, in either form `POST /schemas` takes.
+	// User schemas, one per `.zitadel/schemas/*.json`, in either form
+	// `POST /projects/{project_id}/schemas` takes.
 	//
 	// An inline `user-schema` must not declare `$id`: a schema's `$id` is its revision's identity, so a
 	// changed schema under the same `$id` could never become a new revision. Such a schema gets a
@@ -18099,14 +18183,14 @@ type ConfigurationBundle struct {
 	Schemas []ConfigurationBundleSchemasItem `json:"schemas"`
 	// Flow definitions, one per `.zitadel/flows/*.json`.
 	FlowDefinitions []FlowDefinition `json:"flow_definitions"`
-	// IdP connections, one per `.zitadel/idps/<slug>.json`, each the connection document `POST /idps`
-	// takes as `idp`. Secrets appear only as `${{ NAME }}` references to variables, never as values, so a
-	// bundle carries no credentials.
+	// IdP connections, one per `.zitadel/idps/<slug>.json`, each the connection document
+	// `POST /projects/{project_id}/idps` takes as `idp`. Secrets appear only as `${{ NAME }}` references
+	// to variables, never as values, so a bundle carries no credentials.
 	Idps []IdpConnection `json:"idps"`
 	// Declared applications, one per `.zitadel/applications/<slug>.json`, each the document
-	// `POST /applications` takes as `application`. The handle is `slug`. A release is the only writer of a
-	// declared application: the build refuses a slug an application registered through
-	// `POST /applications` holds, with an `app.registered` entry.
+	// `POST /projects/{project_id}/applications` takes as `application`. The handle is `slug`. A release
+	// is the only writer of a declared application: the build refuses a slug an application registered
+	// through `POST /projects/{project_id}/applications` holds, with an `app.registered` entry.
 	//
 	// A declared application differs from a registered one in three ways, each refused with an
 	// `app.invalid` entry naming the setting:
@@ -18121,25 +18205,26 @@ type ConfigurationBundle struct {
 	// entry, and a variable another client of the project names, or once named, an `app.invalid` entry: a
 	// variable stays the client's that first named it, so no other client is handed its secret. A revision
 	// may not change a client's `client_id` (`app.field_immutable`), even for a client an earlier release
-	// dropped. Unlike on `POST /applications`, a revision may drop a client: the deployments of that
-	// release stop serving it. A deploy is refused while a variable a client names has no value for the
-	// target (`dep.variables_missing`), or holds a plain value instead of a secret
+	// dropped. Unlike on `POST /projects/{project_id}/applications`, a revision may drop a client: the
+	// deployments of that release stop serving it. A deploy is refused while a variable a client names has
+	// no value for the target (`dep.variables_missing`), or holds a plain value instead of a secret
 	// (`dep.variables_not_secret`).
 	//
 	// A declared application's clients are first-party unless their `first_party` says otherwise.
 	Applications []Application `json:"applications"`
-	// Operation policies, one per `.zitadel/policies/<policy>.json`, each the body `POST /policies` takes.
-	// The handle is `policy`: a project has one policy per policy name. An unknown setting or a value
-	// outside a setting's bounds is refused while the request is decoded, with `req.invalid` and no
-	// `details.resources`. A config the policy template refuses beyond that, such as settings that
-	// contradict each other, gets a `rel.invalid` entry.
+	// Operation policies, one per `.zitadel/policies/<policy>.json`, each the body
+	// `POST /projects/{project_id}/policies` takes. The handle is `policy`: a project has one policy per
+	// policy name. An unknown setting or a value outside a setting's bounds is refused while the request
+	// is decoded, with `req.invalid` and no `details.resources`. A config the policy template refuses
+	// beyond that, such as settings that contradict each other, gets a `rel.invalid` entry.
 	//
 	// A request served this release reads the policy revision it pins for the operation, as it reads the
 	// user schema, branding and identity providers. That holds once the release pins a flow. A release
 	// that pins a flow and no policy for an operation means no policy for it.
 	Policies []PublishPolicyRequest `json:"policies"`
 	// The descriptor from `.zitadel/branding/branding.json` with its template inlined, exactly as
-	// `POST /branding` takes it. A project has one branding, so this is a single object.
+	// `POST /projects/{project_id}/branding` takes it. A project has one branding, so this is a single
+	// object.
 	Branding OptBranding `json:"branding"`
 	// The project's OAuth settings. A project has one set of them, so this is a single object, and the
 	// release is its only writer: there is no per-kind create endpoint. Omit it to leave the project's
@@ -18434,7 +18519,8 @@ func (s *ConsentNotFound) SetDetails(val OptConsentNotFoundDetails) {
 	s.Details = val
 }
 
-func (*ConsentNotFound) revokeMyConsentRes() {}
+func (*ConsentNotFound) revokeMyConsentRes()         {}
+func (*ConsentNotFound) revokeMyPlatformConsentRes() {}
 
 // Additional error-specific context.
 type ConsentNotFoundDetails map[string]jx.Raw
@@ -18473,14 +18559,15 @@ func (s *CreateApplicationRequest) SetApplication(val Application) {
 type CreateApplicationResponse struct {
 	// A unique ID, generated when the application is created and shared by every revision.
 	ID string `json:"id"`
-	// The ID of the revision this entry holds. `getApplication` (`GET /applications/{application_id}`)
-	// returns the newest one.
+	// The ID of the revision this entry holds. `getApplication`
+	// (`GET /projects/{project_id}/applications/{application_id}`) returns the newest one.
 	RevisionID string `json:"revision_id"`
 	// The identifier by which other documents reference the application. Fixed for the life of the
 	// application.
 	Slug string `json:"slug"`
 	// True when a release declares the application, from a file under `.zitadel/applications/`, and only a
-	// deploy revises it. False when it was registered through `publishApplication` (`POST /applications`).
+	// deploy revises it. False when it was registered through `publishApplication`
+	// (`POST /projects/{project_id}/applications`).
 	Declared bool `json:"declared"`
 	// When the application was created.
 	CreatedAt time.Time `json:"created_at"`
@@ -18585,6 +18672,7 @@ type CreateAuthAttemptChallengeErrorResponse struct {
 	AuthUnauthorized    AuthUnauthorized
 	Internal            Internal
 	NotImplemented      NotImplemented
+	ProjMismatch        ProjMismatch
 	ReqInvalid          ReqInvalid
 	Unavailable         Unavailable
 }
@@ -18601,6 +18689,7 @@ const (
 	AuthUnauthorizedCreateAuthAttemptChallengeErrorResponse    CreateAuthAttemptChallengeErrorResponseType = "auth.unauthorized"
 	InternalCreateAuthAttemptChallengeErrorResponse            CreateAuthAttemptChallengeErrorResponseType = "internal"
 	NotImplementedCreateAuthAttemptChallengeErrorResponse      CreateAuthAttemptChallengeErrorResponseType = "not_implemented"
+	ProjMismatchCreateAuthAttemptChallengeErrorResponse        CreateAuthAttemptChallengeErrorResponseType = "proj.mismatch"
 	ReqInvalidCreateAuthAttemptChallengeErrorResponse          CreateAuthAttemptChallengeErrorResponseType = "req.invalid"
 	UnavailableCreateAuthAttemptChallengeErrorResponse         CreateAuthAttemptChallengeErrorResponseType = "unavailable"
 )
@@ -18638,6 +18727,11 @@ func (s CreateAuthAttemptChallengeErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether CreateAuthAttemptChallengeErrorResponse is NotImplemented.
 func (s CreateAuthAttemptChallengeErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedCreateAuthAttemptChallengeErrorResponse
+}
+
+// IsProjMismatch reports whether CreateAuthAttemptChallengeErrorResponse is ProjMismatch.
+func (s CreateAuthAttemptChallengeErrorResponse) IsProjMismatch() bool {
+	return s.Type == ProjMismatchCreateAuthAttemptChallengeErrorResponse
 }
 
 // IsReqInvalid reports whether CreateAuthAttemptChallengeErrorResponse is ReqInvalid.
@@ -18797,6 +18891,27 @@ func NewNotImplementedCreateAuthAttemptChallengeErrorResponse(v NotImplemented) 
 	return s
 }
 
+// SetProjMismatch sets CreateAuthAttemptChallengeErrorResponse to ProjMismatch.
+func (s *CreateAuthAttemptChallengeErrorResponse) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchCreateAuthAttemptChallengeErrorResponse
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if CreateAuthAttemptChallengeErrorResponse is ProjMismatch.
+func (s CreateAuthAttemptChallengeErrorResponse) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchCreateAuthAttemptChallengeErrorResponse returns new CreateAuthAttemptChallengeErrorResponse from ProjMismatch.
+func NewProjMismatchCreateAuthAttemptChallengeErrorResponse(v ProjMismatch) CreateAuthAttemptChallengeErrorResponse {
+	var s CreateAuthAttemptChallengeErrorResponse
+	s.SetProjMismatch(v)
+	return s
+}
+
 // SetReqInvalid sets CreateAuthAttemptChallengeErrorResponse to ReqInvalid.
 func (s *CreateAuthAttemptChallengeErrorResponse) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidCreateAuthAttemptChallengeErrorResponse
@@ -18865,7 +18980,8 @@ func (s *CreateAuthAttemptChallengeErrorResponseStatusCode) SetResponse(val Crea
 	s.Response = val
 }
 
-func (*CreateAuthAttemptChallengeErrorResponseStatusCode) createAuthAttemptChallengeRes() {}
+func (*CreateAuthAttemptChallengeErrorResponseStatusCode) createAuthAttemptChallengeRes()         {}
+func (*CreateAuthAttemptChallengeErrorResponseStatusCode) createPlatformAuthAttemptChallengeRes() {}
 
 // CreateAuthAttemptErrorResponse represents sum type.
 type CreateAuthAttemptErrorResponse struct {
@@ -19382,7 +19498,8 @@ func (s *CreateAuthAttemptErrorResponseStatusCode) SetResponse(val CreateAuthAtt
 	s.Response = val
 }
 
-func (*CreateAuthAttemptErrorResponseStatusCode) createAuthAttemptRes() {}
+func (*CreateAuthAttemptErrorResponseStatusCode) createAuthAttemptRes()         {}
+func (*CreateAuthAttemptErrorResponseStatusCode) createPlatformAuthAttemptRes() {}
 
 // CreateAuthAttemptHandoffErrorResponse represents sum type.
 type CreateAuthAttemptHandoffErrorResponse struct {
@@ -19396,6 +19513,7 @@ type CreateAuthAttemptHandoffErrorResponse struct {
 	EvtInvalid          EvtInvalid
 	Internal            Internal
 	NotImplemented      NotImplemented
+	ProjMismatch        ProjMismatch
 	ReqInvalid          ReqInvalid
 	Unavailable         Unavailable
 }
@@ -19413,6 +19531,7 @@ const (
 	EvtInvalidCreateAuthAttemptHandoffErrorResponse          CreateAuthAttemptHandoffErrorResponseType = "evt.invalid"
 	InternalCreateAuthAttemptHandoffErrorResponse            CreateAuthAttemptHandoffErrorResponseType = "internal"
 	NotImplementedCreateAuthAttemptHandoffErrorResponse      CreateAuthAttemptHandoffErrorResponseType = "not_implemented"
+	ProjMismatchCreateAuthAttemptHandoffErrorResponse        CreateAuthAttemptHandoffErrorResponseType = "proj.mismatch"
 	ReqInvalidCreateAuthAttemptHandoffErrorResponse          CreateAuthAttemptHandoffErrorResponseType = "req.invalid"
 	UnavailableCreateAuthAttemptHandoffErrorResponse         CreateAuthAttemptHandoffErrorResponseType = "unavailable"
 )
@@ -19455,6 +19574,11 @@ func (s CreateAuthAttemptHandoffErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether CreateAuthAttemptHandoffErrorResponse is NotImplemented.
 func (s CreateAuthAttemptHandoffErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedCreateAuthAttemptHandoffErrorResponse
+}
+
+// IsProjMismatch reports whether CreateAuthAttemptHandoffErrorResponse is ProjMismatch.
+func (s CreateAuthAttemptHandoffErrorResponse) IsProjMismatch() bool {
+	return s.Type == ProjMismatchCreateAuthAttemptHandoffErrorResponse
 }
 
 // IsReqInvalid reports whether CreateAuthAttemptHandoffErrorResponse is ReqInvalid.
@@ -19635,6 +19759,27 @@ func NewNotImplementedCreateAuthAttemptHandoffErrorResponse(v NotImplemented) Cr
 	return s
 }
 
+// SetProjMismatch sets CreateAuthAttemptHandoffErrorResponse to ProjMismatch.
+func (s *CreateAuthAttemptHandoffErrorResponse) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchCreateAuthAttemptHandoffErrorResponse
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if CreateAuthAttemptHandoffErrorResponse is ProjMismatch.
+func (s CreateAuthAttemptHandoffErrorResponse) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchCreateAuthAttemptHandoffErrorResponse returns new CreateAuthAttemptHandoffErrorResponse from ProjMismatch.
+func NewProjMismatchCreateAuthAttemptHandoffErrorResponse(v ProjMismatch) CreateAuthAttemptHandoffErrorResponse {
+	var s CreateAuthAttemptHandoffErrorResponse
+	s.SetProjMismatch(v)
+	return s
+}
+
 // SetReqInvalid sets CreateAuthAttemptHandoffErrorResponse to ReqInvalid.
 func (s *CreateAuthAttemptHandoffErrorResponse) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidCreateAuthAttemptHandoffErrorResponse
@@ -19703,23 +19848,18 @@ func (s *CreateAuthAttemptHandoffErrorResponseStatusCode) SetResponse(val Create
 	s.Response = val
 }
 
-func (*CreateAuthAttemptHandoffErrorResponseStatusCode) createAuthAttemptHandoffRes() {}
+func (*CreateAuthAttemptHandoffErrorResponseStatusCode) createAuthAttemptHandoffRes()         {}
+func (*CreateAuthAttemptHandoffErrorResponseStatusCode) createPlatformAuthAttemptHandoffRes() {}
 
 // Request to create an authentication attempt.
 // Ref: #
 type CreateAuthAttemptRequest struct {
-	ProjectID      ProjectID         `json:"project_id"`
 	ChallengeNonce OptChallengeNonce `json:"challenge_nonce"`
 	// Optional. If provided, this attempt adds factors to an existing session (step-up authentication). If
 	// omitted, a new session is created implicitly when the handoff is exchanged. Requires
 	// `session_token`.
 	SessionID    OptNilSessionID      `json:"session_id"`
 	SessionToken OptSessionProofToken `json:"session_token"`
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *CreateAuthAttemptRequest) GetProjectID() ProjectID {
-	return s.ProjectID
 }
 
 // GetChallengeNonce returns the value of ChallengeNonce.
@@ -19735,11 +19875,6 @@ func (s *CreateAuthAttemptRequest) GetSessionID() OptNilSessionID {
 // GetSessionToken returns the value of SessionToken.
 func (s *CreateAuthAttemptRequest) GetSessionToken() OptSessionProofToken {
 	return s.SessionToken
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateAuthAttemptRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetChallengeNonce sets the value of ChallengeNonce.
@@ -19884,7 +20019,8 @@ func NewReqInvalidCreateDeploymentBadRequest(v ReqInvalid) CreateDeploymentBadRe
 	return s
 }
 
-func (*CreateDeploymentBadRequest) createDeploymentRes() {}
+func (*CreateDeploymentBadRequest) createDeploymentRes()         {}
+func (*CreateDeploymentBadRequest) createPlatformDeploymentRes() {}
 
 type CreateDeploymentCreated Deployment
 
@@ -20517,7 +20653,8 @@ func (s *CreateDeploymentErrorResponseStatusCode) SetResponse(val CreateDeployme
 	s.Response = val
 }
 
-func (*CreateDeploymentErrorResponseStatusCode) createDeploymentRes() {}
+func (*CreateDeploymentErrorResponseStatusCode) createDeploymentRes()         {}
+func (*CreateDeploymentErrorResponseStatusCode) createPlatformDeploymentRes() {}
 
 type CreateDeploymentForbidden ErrorDetails
 
@@ -20633,14 +20770,8 @@ func (*CreateFlowConflict) createFlowRes() {}
 // The request body for creating a flow definition.
 // Ref: #
 type CreateFlowDefinitionRequest struct {
-	ProjectID      ProjectID      `json:"project_id"`
 	SchemaURI      OptSchemaURI   `json:"schema_uri"`
 	FlowDefinition FlowDefinition `json:"flow_definition"`
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *CreateFlowDefinitionRequest) GetProjectID() ProjectID {
-	return s.ProjectID
 }
 
 // GetSchemaURI returns the value of SchemaURI.
@@ -20651,11 +20782,6 @@ func (s *CreateFlowDefinitionRequest) GetSchemaURI() OptSchemaURI {
 // GetFlowDefinition returns the value of FlowDefinition.
 func (s *CreateFlowDefinitionRequest) GetFlowDefinition() FlowDefinition {
 	return s.FlowDefinition
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateFlowDefinitionRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetSchemaURI sets the value of SchemaURI.
@@ -21601,7 +21727,8 @@ func (s *CreateFlowErrorResponseStatusCode) SetResponse(val CreateFlowErrorRespo
 	s.Response = val
 }
 
-func (*CreateFlowErrorResponseStatusCode) createFlowRes() {}
+func (*CreateFlowErrorResponseStatusCode) createFlowRes()         {}
+func (*CreateFlowErrorResponseStatusCode) createPlatformFlowRes() {}
 
 type CreateFlowForbidden ErrorDetails
 
@@ -21610,7 +21737,6 @@ func (*CreateFlowForbidden) createFlowRes() {}
 // The request body for starting a flow.
 // Ref: #
 type CreateFlowRequest struct {
-	ProjectID ProjectID `json:"project_id"`
 	// What the user is doing. It selects the entry step the flow definition lists for this purpose.
 	Purpose CreateFlowRequestPurpose `json:"purpose"`
 	// Name of a specific flow definition to use. When omitted, the server selects the best-matching
@@ -21680,11 +21806,6 @@ type CreateFlowRequest struct {
 	Hint        OptFlowHint `json:"hint"`
 }
 
-// GetProjectID returns the value of ProjectID.
-func (s *CreateFlowRequest) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
 // GetPurpose returns the value of Purpose.
 func (s *CreateFlowRequest) GetPurpose() CreateFlowRequestPurpose {
 	return s.Purpose
@@ -21733,11 +21854,6 @@ func (s *CreateFlowRequest) GetRedirectURI() OptString {
 // GetHint returns the value of Hint.
 func (s *CreateFlowRequest) GetHint() OptFlowHint {
 	return s.Hint
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateFlowRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetPurpose sets the value of Purpose.
@@ -22304,7 +22420,8 @@ func (s *CreateGrantErrorResponseStatusCode) SetResponse(val CreateGrantErrorRes
 	s.Response = val
 }
 
-func (*CreateGrantErrorResponseStatusCode) createGrantRes() {}
+func (*CreateGrantErrorResponseStatusCode) createGrantRes()         {}
+func (*CreateGrantErrorResponseStatusCode) createPlatformGrantRes() {}
 
 type CreateGrantForbidden ErrorDetails
 
@@ -23027,7 +23144,8 @@ func (s *CreateInvitationErrorResponseStatusCode) SetResponse(val CreateInvitati
 	s.Response = val
 }
 
-func (*CreateInvitationErrorResponseStatusCode) createInvitationRes() {}
+func (*CreateInvitationErrorResponseStatusCode) createInvitationRes()         {}
+func (*CreateInvitationErrorResponseStatusCode) createPlatformInvitationRes() {}
 
 type CreateInvitationForbidden ErrorDetails
 
@@ -23045,7 +23163,8 @@ type CreateInvitationProjectMemberRequest struct {
 	// When set, this create replaces that invitation: the new invitation keeps the original's `journey_id`
 	// and, without `metadata` of its own, the original's metadata. The original is deleted in the same
 	// transaction. An accepted invitation cannot be replaced. Use the `id` that `createInvitation`
-	// (`POST /invitations`) or `listInvitations` (`GET /invitations`) returns.
+	// (`POST /projects/{project_id}/invitations`) or `listInvitations`
+	// (`GET /projects/{project_id}/invitations`) returns.
 	ReplacesInvitationID OptInvitationID                          `json:"replaces_invitation_id"`
 	Type                 CreateInvitationProjectMemberRequestType `json:"type"`
 	ProjectMember        InvitationProjectMemberPayload           `json:"project_member"`
@@ -23543,7 +23662,8 @@ func NewCreateInvitationTeamMemberResponseCreateInvitationResponse(v CreateInvit
 	return s
 }
 
-func (*CreateInvitationResponse) createInvitationRes() {}
+func (*CreateInvitationResponse) createInvitationRes()         {}
+func (*CreateInvitationResponse) createPlatformInvitationRes() {}
 
 // Merged schema.
 // Ref: #
@@ -23553,7 +23673,8 @@ type CreateInvitationTeamMemberRequest struct {
 	// When set, this create replaces that invitation: the new invitation keeps the original's `journey_id`
 	// and, without `metadata` of its own, the original's metadata. The original is deleted in the same
 	// transaction. An accepted invitation cannot be replaced. Use the `id` that `createInvitation`
-	// (`POST /invitations`) or `listInvitations` (`GET /invitations`) returns.
+	// (`POST /projects/{project_id}/invitations`) or `listInvitations`
+	// (`GET /projects/{project_id}/invitations`) returns.
 	ReplacesInvitationID OptInvitationID                       `json:"replaces_invitation_id"`
 	Type                 CreateInvitationTeamMemberRequestType `json:"type"`
 	TeamMember           InvitationTeamMemberPayload           `json:"team_member"`
@@ -24493,6 +24614,177 @@ func (s *CreatePersonalAccessTokenResponseHeaders) SetResponse(val CreatePersona
 
 func (*CreatePersonalAccessTokenResponseHeaders) createMyPersonalAccessTokenRes() {}
 
+type CreatePlatformDeploymentCreated Deployment
+
+func (*CreatePlatformDeploymentCreated) createPlatformDeploymentRes() {}
+
+type CreatePlatformDeploymentForbidden ErrorDetails
+
+func (*CreatePlatformDeploymentForbidden) createPlatformDeploymentRes() {}
+
+type CreatePlatformDeploymentNotFound ErrorDetails
+
+func (*CreatePlatformDeploymentNotFound) createPlatformDeploymentRes() {}
+
+type CreatePlatformDeploymentOK Deployment
+
+func (*CreatePlatformDeploymentOK) createPlatformDeploymentRes() {}
+
+type CreatePlatformFlowBadRequest ErrorDetails
+
+func (*CreatePlatformFlowBadRequest) createPlatformFlowRes() {}
+
+type CreatePlatformFlowConflict ErrorDetails
+
+func (*CreatePlatformFlowConflict) createPlatformFlowRes() {}
+
+type CreatePlatformFlowForbidden ErrorDetails
+
+func (*CreatePlatformFlowForbidden) createPlatformFlowRes() {}
+
+// CreatePlatformGrantAccepted is response for CreatePlatformGrant operation.
+type CreatePlatformGrantAccepted struct{}
+
+func (*CreatePlatformGrantAccepted) createPlatformGrantRes() {}
+
+type CreatePlatformGrantBadRequest ErrorDetails
+
+func (*CreatePlatformGrantBadRequest) createPlatformGrantRes() {}
+
+type CreatePlatformGrantConflict ErrorDetails
+
+func (*CreatePlatformGrantConflict) createPlatformGrantRes() {}
+
+type CreatePlatformGrantForbidden ErrorDetails
+
+func (*CreatePlatformGrantForbidden) createPlatformGrantRes() {}
+
+type CreatePlatformGrantNotFound ErrorDetails
+
+func (*CreatePlatformGrantNotFound) createPlatformGrantRes() {}
+
+type CreatePlatformGrantTooManyRequests ErrorDetails
+
+func (*CreatePlatformGrantTooManyRequests) createPlatformGrantRes() {}
+
+type CreatePlatformGrantUnauthorized ErrorDetails
+
+func (*CreatePlatformGrantUnauthorized) createPlatformGrantRes() {}
+
+type CreatePlatformInvitationBadRequest ErrorDetails
+
+func (*CreatePlatformInvitationBadRequest) createPlatformInvitationRes() {}
+
+type CreatePlatformInvitationConflict ErrorDetails
+
+func (*CreatePlatformInvitationConflict) createPlatformInvitationRes() {}
+
+type CreatePlatformInvitationForbidden ErrorDetails
+
+func (*CreatePlatformInvitationForbidden) createPlatformInvitationRes() {}
+
+type CreatePlatformInvitationNotFound ErrorDetails
+
+func (*CreatePlatformInvitationNotFound) createPlatformInvitationRes() {}
+
+type CreatePlatformInvitationUnauthorized ErrorDetails
+
+func (*CreatePlatformInvitationUnauthorized) createPlatformInvitationRes() {}
+
+type CreatePlatformReleaseCreated Release
+
+func (*CreatePlatformReleaseCreated) createPlatformReleaseRes() {}
+
+type CreatePlatformReleaseOK Release
+
+func (*CreatePlatformReleaseOK) createPlatformReleaseRes() {}
+
+type CreatePlatformTeamBadRequest ErrorDetails
+
+func (*CreatePlatformTeamBadRequest) createPlatformTeamRes() {}
+
+type CreatePlatformTeamConflict ErrorDetails
+
+func (*CreatePlatformTeamConflict) createPlatformTeamRes() {}
+
+type CreatePlatformTeamForbidden ErrorDetails
+
+func (*CreatePlatformTeamForbidden) createPlatformTeamRes() {}
+
+type CreatePlatformTeamMembershipBadRequest ErrorDetails
+
+func (*CreatePlatformTeamMembershipBadRequest) createPlatformTeamMembershipRes() {}
+
+type CreatePlatformTeamMembershipConflict ErrorDetails
+
+func (*CreatePlatformTeamMembershipConflict) createPlatformTeamMembershipRes() {}
+
+type CreatePlatformTeamMembershipForbidden ErrorDetails
+
+func (*CreatePlatformTeamMembershipForbidden) createPlatformTeamMembershipRes() {}
+
+type CreatePlatformTeamMembershipNotFound ErrorDetails
+
+func (*CreatePlatformTeamMembershipNotFound) createPlatformTeamMembershipRes() {}
+
+type CreatePlatformTeamMembershipUnauthorized ErrorDetails
+
+func (*CreatePlatformTeamMembershipUnauthorized) createPlatformTeamMembershipRes() {}
+
+type CreatePlatformTeamNotFound ErrorDetails
+
+func (*CreatePlatformTeamNotFound) createPlatformTeamRes() {}
+
+type CreatePlatformTeamTooManyRequests ErrorDetails
+
+func (*CreatePlatformTeamTooManyRequests) createPlatformTeamRes() {}
+
+type CreatePlatformTeamUnauthorized ErrorDetails
+
+func (*CreatePlatformTeamUnauthorized) createPlatformTeamRes() {}
+
+type CreatePlatformUserBadRequest ErrorDetails
+
+func (*CreatePlatformUserBadRequest) createPlatformUserRes() {}
+
+type CreatePlatformUserConflict ErrorDetails
+
+func (*CreatePlatformUserConflict) createPlatformUserRes() {}
+
+type CreatePlatformUserForbidden ErrorDetails
+
+func (*CreatePlatformUserForbidden) createPlatformUserRes() {}
+
+type CreatePlatformUserInternalServerError ErrorDetails
+
+func (*CreatePlatformUserInternalServerError) createPlatformUserRes() {}
+
+type CreatePlatformUserPasskeyRegistrationBadRequest ErrorDetails
+
+func (*CreatePlatformUserPasskeyRegistrationBadRequest) createPlatformUserPasskeyRegistrationRes() {}
+
+type CreatePlatformUserPasskeyRegistrationForbidden ErrorDetails
+
+func (*CreatePlatformUserPasskeyRegistrationForbidden) createPlatformUserPasskeyRegistrationRes() {}
+
+type CreatePlatformUserPasskeyRegistrationInternalServerError ErrorDetails
+
+func (*CreatePlatformUserPasskeyRegistrationInternalServerError) createPlatformUserPasskeyRegistrationRes() {
+}
+
+type CreatePlatformUserPasskeyRegistrationNotFound ErrorDetails
+
+func (*CreatePlatformUserPasskeyRegistrationNotFound) createPlatformUserPasskeyRegistrationRes() {}
+
+type CreatePlatformUserPasskeyRegistrationUnauthorized ErrorDetails
+
+func (*CreatePlatformUserPasskeyRegistrationUnauthorized) createPlatformUserPasskeyRegistrationRes() {
+}
+
+type CreatePlatformUserUnauthorized ErrorDetails
+
+func (*CreatePlatformUserUnauthorized) createPlatformUserRes() {}
+
 // CreateProjectClaimErrorResponse represents sum type.
 type CreateProjectClaimErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -24833,7 +25125,11 @@ type CreateProjectErrorResponse struct {
 	OriginKindConflict         OriginKindConflict
 	OriginPrimaryNotExact      OriginPrimaryNotExact
 	ClaimPersonalTeamNotActive ClaimPersonalTeamNotActive
+	ProjCellForbidden          ProjCellForbidden
 	ProjNameInvalid            ProjNameInvalid
+	ProjResidencyRequired      ProjResidencyRequired
+	ProjResidencyUnknown       ProjResidencyUnknown
+	ProjResidencyUnsupported   ProjResidencyUnsupported
 	ReqInvalid                 ReqInvalid
 	EncKeyUnknownAlg           EncKeyUnknownAlg
 	Unavailable                Unavailable
@@ -24859,7 +25155,11 @@ const (
 	OriginKindConflictCreateProjectErrorResponse         CreateProjectErrorResponseType = "origin.kind_conflict"
 	OriginPrimaryNotExactCreateProjectErrorResponse      CreateProjectErrorResponseType = "origin.primary_not_exact"
 	ClaimPersonalTeamNotActiveCreateProjectErrorResponse CreateProjectErrorResponseType = "claim.personal_team_not_active"
+	ProjCellForbiddenCreateProjectErrorResponse          CreateProjectErrorResponseType = "proj.cell_forbidden"
 	ProjNameInvalidCreateProjectErrorResponse            CreateProjectErrorResponseType = "proj.name_invalid"
+	ProjResidencyRequiredCreateProjectErrorResponse      CreateProjectErrorResponseType = "proj.residency_required"
+	ProjResidencyUnknownCreateProjectErrorResponse       CreateProjectErrorResponseType = "proj.residency_unknown"
+	ProjResidencyUnsupportedCreateProjectErrorResponse   CreateProjectErrorResponseType = "proj.residency_unsupported"
 	ReqInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "req.invalid"
 	EncKeyUnknownAlgCreateProjectErrorResponse           CreateProjectErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateProjectErrorResponse                CreateProjectErrorResponseType = "unavailable"
@@ -24940,9 +25240,29 @@ func (s CreateProjectErrorResponse) IsClaimPersonalTeamNotActive() bool {
 	return s.Type == ClaimPersonalTeamNotActiveCreateProjectErrorResponse
 }
 
+// IsProjCellForbidden reports whether CreateProjectErrorResponse is ProjCellForbidden.
+func (s CreateProjectErrorResponse) IsProjCellForbidden() bool {
+	return s.Type == ProjCellForbiddenCreateProjectErrorResponse
+}
+
 // IsProjNameInvalid reports whether CreateProjectErrorResponse is ProjNameInvalid.
 func (s CreateProjectErrorResponse) IsProjNameInvalid() bool {
 	return s.Type == ProjNameInvalidCreateProjectErrorResponse
+}
+
+// IsProjResidencyRequired reports whether CreateProjectErrorResponse is ProjResidencyRequired.
+func (s CreateProjectErrorResponse) IsProjResidencyRequired() bool {
+	return s.Type == ProjResidencyRequiredCreateProjectErrorResponse
+}
+
+// IsProjResidencyUnknown reports whether CreateProjectErrorResponse is ProjResidencyUnknown.
+func (s CreateProjectErrorResponse) IsProjResidencyUnknown() bool {
+	return s.Type == ProjResidencyUnknownCreateProjectErrorResponse
+}
+
+// IsProjResidencyUnsupported reports whether CreateProjectErrorResponse is ProjResidencyUnsupported.
+func (s CreateProjectErrorResponse) IsProjResidencyUnsupported() bool {
+	return s.Type == ProjResidencyUnsupportedCreateProjectErrorResponse
 }
 
 // IsReqInvalid reports whether CreateProjectErrorResponse is ReqInvalid.
@@ -25275,6 +25595,27 @@ func NewClaimPersonalTeamNotActiveCreateProjectErrorResponse(v ClaimPersonalTeam
 	return s
 }
 
+// SetProjCellForbidden sets CreateProjectErrorResponse to ProjCellForbidden.
+func (s *CreateProjectErrorResponse) SetProjCellForbidden(v ProjCellForbidden) {
+	s.Type = ProjCellForbiddenCreateProjectErrorResponse
+	s.ProjCellForbidden = v
+}
+
+// GetProjCellForbidden returns ProjCellForbidden and true boolean if CreateProjectErrorResponse is ProjCellForbidden.
+func (s CreateProjectErrorResponse) GetProjCellForbidden() (v ProjCellForbidden, ok bool) {
+	if !s.IsProjCellForbidden() {
+		return v, false
+	}
+	return s.ProjCellForbidden, true
+}
+
+// NewProjCellForbiddenCreateProjectErrorResponse returns new CreateProjectErrorResponse from ProjCellForbidden.
+func NewProjCellForbiddenCreateProjectErrorResponse(v ProjCellForbidden) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetProjCellForbidden(v)
+	return s
+}
+
 // SetProjNameInvalid sets CreateProjectErrorResponse to ProjNameInvalid.
 func (s *CreateProjectErrorResponse) SetProjNameInvalid(v ProjNameInvalid) {
 	s.Type = ProjNameInvalidCreateProjectErrorResponse
@@ -25293,6 +25634,69 @@ func (s CreateProjectErrorResponse) GetProjNameInvalid() (v ProjNameInvalid, ok 
 func NewProjNameInvalidCreateProjectErrorResponse(v ProjNameInvalid) CreateProjectErrorResponse {
 	var s CreateProjectErrorResponse
 	s.SetProjNameInvalid(v)
+	return s
+}
+
+// SetProjResidencyRequired sets CreateProjectErrorResponse to ProjResidencyRequired.
+func (s *CreateProjectErrorResponse) SetProjResidencyRequired(v ProjResidencyRequired) {
+	s.Type = ProjResidencyRequiredCreateProjectErrorResponse
+	s.ProjResidencyRequired = v
+}
+
+// GetProjResidencyRequired returns ProjResidencyRequired and true boolean if CreateProjectErrorResponse is ProjResidencyRequired.
+func (s CreateProjectErrorResponse) GetProjResidencyRequired() (v ProjResidencyRequired, ok bool) {
+	if !s.IsProjResidencyRequired() {
+		return v, false
+	}
+	return s.ProjResidencyRequired, true
+}
+
+// NewProjResidencyRequiredCreateProjectErrorResponse returns new CreateProjectErrorResponse from ProjResidencyRequired.
+func NewProjResidencyRequiredCreateProjectErrorResponse(v ProjResidencyRequired) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetProjResidencyRequired(v)
+	return s
+}
+
+// SetProjResidencyUnknown sets CreateProjectErrorResponse to ProjResidencyUnknown.
+func (s *CreateProjectErrorResponse) SetProjResidencyUnknown(v ProjResidencyUnknown) {
+	s.Type = ProjResidencyUnknownCreateProjectErrorResponse
+	s.ProjResidencyUnknown = v
+}
+
+// GetProjResidencyUnknown returns ProjResidencyUnknown and true boolean if CreateProjectErrorResponse is ProjResidencyUnknown.
+func (s CreateProjectErrorResponse) GetProjResidencyUnknown() (v ProjResidencyUnknown, ok bool) {
+	if !s.IsProjResidencyUnknown() {
+		return v, false
+	}
+	return s.ProjResidencyUnknown, true
+}
+
+// NewProjResidencyUnknownCreateProjectErrorResponse returns new CreateProjectErrorResponse from ProjResidencyUnknown.
+func NewProjResidencyUnknownCreateProjectErrorResponse(v ProjResidencyUnknown) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetProjResidencyUnknown(v)
+	return s
+}
+
+// SetProjResidencyUnsupported sets CreateProjectErrorResponse to ProjResidencyUnsupported.
+func (s *CreateProjectErrorResponse) SetProjResidencyUnsupported(v ProjResidencyUnsupported) {
+	s.Type = ProjResidencyUnsupportedCreateProjectErrorResponse
+	s.ProjResidencyUnsupported = v
+}
+
+// GetProjResidencyUnsupported returns ProjResidencyUnsupported and true boolean if CreateProjectErrorResponse is ProjResidencyUnsupported.
+func (s CreateProjectErrorResponse) GetProjResidencyUnsupported() (v ProjResidencyUnsupported, ok bool) {
+	if !s.IsProjResidencyUnsupported() {
+		return v, false
+	}
+	return s.ProjResidencyUnsupported, true
+}
+
+// NewProjResidencyUnsupportedCreateProjectErrorResponse returns new CreateProjectErrorResponse from ProjResidencyUnsupported.
+func NewProjResidencyUnsupportedCreateProjectErrorResponse(v ProjResidencyUnsupported) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetProjResidencyUnsupported(v)
 	return s
 }
 
@@ -25397,6 +25801,10 @@ type CreateProjectRequest struct {
 	// Whether the server creates a default user schema and flow for the project. CLI-managed projects set
 	// this to `false` and upload their local `.zitadel/` files through the schema and flow APIs.
 	SeedDefaults OptBool `json:"seed_defaults"`
+	// The data residency to create the project in, one `getResidencies` lists. Required where
+	// `getResidencies` answers `required: true`, as on Zitadel Cloud; refused where it lists none, as on a
+	// self-hosted server. A project keeps its residency: it cannot be changed later.
+	Residency OptResidencyID `json:"residency"`
 }
 
 // GetName returns the value of Name.
@@ -25414,6 +25822,11 @@ func (s *CreateProjectRequest) GetSeedDefaults() OptBool {
 	return s.SeedDefaults
 }
 
+// GetResidency returns the value of Residency.
+func (s *CreateProjectRequest) GetResidency() OptResidencyID {
+	return s.Residency
+}
+
 // SetName sets the value of Name.
 func (s *CreateProjectRequest) SetName(val string) {
 	s.Name = val
@@ -25427,6 +25840,11 @@ func (s *CreateProjectRequest) SetOrigins(val []ProjectOrigin) {
 // SetSeedDefaults sets the value of SeedDefaults.
 func (s *CreateProjectRequest) SetSeedDefaults(val OptBool) {
 	s.SeedDefaults = val
+}
+
+// SetResidency sets the value of Residency.
+func (s *CreateProjectRequest) SetResidency(val OptResidencyID) {
+	s.Residency = val
 }
 
 // Ref: #
@@ -25447,6 +25865,9 @@ type CreateProjectResponse struct {
 	// The team that owns the project: the personal team of the person whose token created it. Absent when
 	// the request carried no credential, since such a project has no owning team until it is claimed.
 	TeamID OptTeamID `json:"team_id"`
+	// The data residency the project was created in. Absent on a server that keeps every project where it
+	// runs.
+	Residency OptResidencyID `json:"residency"`
 }
 
 // GetID returns the value of ID.
@@ -25484,6 +25905,11 @@ func (s *CreateProjectResponse) GetTeamID() OptTeamID {
 	return s.TeamID
 }
 
+// GetResidency returns the value of Residency.
+func (s *CreateProjectResponse) GetResidency() OptResidencyID {
+	return s.Residency
+}
+
 // SetID sets the value of ID.
 func (s *CreateProjectResponse) SetID(val string) {
 	s.ID = val
@@ -25517,6 +25943,11 @@ func (s *CreateProjectResponse) SetCreatedAt(val time.Time) {
 // SetTeamID sets the value of TeamID.
 func (s *CreateProjectResponse) SetTeamID(val OptTeamID) {
 	s.TeamID = val
+}
+
+// SetResidency sets the value of Residency.
+func (s *CreateProjectResponse) SetResidency(val OptResidencyID) {
+	s.Residency = val
 }
 
 func (*CreateProjectResponse) createProjectRes() {}
@@ -25984,7 +26415,8 @@ func (s *CreateReleaseErrorResponseStatusCode) SetResponse(val CreateReleaseErro
 	s.Response = val
 }
 
-func (*CreateReleaseErrorResponseStatusCode) createReleaseRes() {}
+func (*CreateReleaseErrorResponseStatusCode) createPlatformReleaseRes() {}
+func (*CreateReleaseErrorResponseStatusCode) createReleaseRes()         {}
 
 type CreateReleaseOK Release
 
@@ -26492,30 +26924,20 @@ func (s *CreateSessionErrorResponseStatusCode) SetResponse(val CreateSessionErro
 	s.Response = val
 }
 
-func (*CreateSessionErrorResponseStatusCode) createSessionRes() {}
+func (*CreateSessionErrorResponseStatusCode) createPlatformSessionRes() {}
+func (*CreateSessionErrorResponseStatusCode) createSessionRes()         {}
 
 // Request to create an anonymous session.
 // Ref: #
 type CreateSessionRequest struct {
-	ProjectID ProjectID `json:"project_id"`
 	// Optional user agent / device context to attach to the session. Useful for correlating telemetry and
 	// device signals with the eventual authenticated session from the start.
 	UserAgent OptCreateSessionRequestUserAgent `json:"user_agent"`
 }
 
-// GetProjectID returns the value of ProjectID.
-func (s *CreateSessionRequest) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
 // GetUserAgent returns the value of UserAgent.
 func (s *CreateSessionRequest) GetUserAgent() OptCreateSessionRequestUserAgent {
 	return s.UserAgent
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateSessionRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetUserAgent sets the value of UserAgent.
@@ -26983,7 +27405,8 @@ func (s *CreateTeamErrorResponseStatusCode) SetResponse(val CreateTeamErrorRespo
 	s.Response = val
 }
 
-func (*CreateTeamErrorResponseStatusCode) createTeamRes() {}
+func (*CreateTeamErrorResponseStatusCode) createPlatformTeamRes() {}
+func (*CreateTeamErrorResponseStatusCode) createTeamRes()         {}
 
 type CreateTeamForbidden ErrorDetails
 
@@ -27372,7 +27795,8 @@ func (s *CreateTeamMembershipErrorResponseStatusCode) SetResponse(val CreateTeam
 	s.Response = val
 }
 
-func (*CreateTeamMembershipErrorResponseStatusCode) createTeamMembershipRes() {}
+func (*CreateTeamMembershipErrorResponseStatusCode) createPlatformTeamMembershipRes() {}
+func (*CreateTeamMembershipErrorResponseStatusCode) createTeamMembershipRes()         {}
 
 type CreateTeamMembershipForbidden ErrorDetails
 
@@ -27384,8 +27808,9 @@ func (*CreateTeamMembershipNotFound) createTeamMembershipRes() {}
 
 // Ref: #
 type CreateTeamMembershipRequest struct {
-	// The user to add: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns. The user must be active and belong to the team's project.
+	// The user to add: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns. The user must be active and belong to the
+	// team's project.
 	UserID UserID `json:"user_id"`
 }
 
@@ -27812,7 +28237,8 @@ func (s *CreateUserErrorResponseStatusCode) SetResponse(val CreateUserErrorRespo
 	s.Response = val
 }
 
-func (*CreateUserErrorResponseStatusCode) createUserRes() {}
+func (*CreateUserErrorResponseStatusCode) createPlatformUserRes() {}
+func (*CreateUserErrorResponseStatusCode) createUserRes()         {}
 
 type CreateUserForbidden ErrorDetails
 
@@ -28229,6 +28655,8 @@ func (s *CreateUserPasskeyRegistrationErrorResponseStatusCode) SetResponse(val C
 	s.Response = val
 }
 
+func (*CreateUserPasskeyRegistrationErrorResponseStatusCode) createPlatformUserPasskeyRegistrationRes() {
+}
 func (*CreateUserPasskeyRegistrationErrorResponseStatusCode) createUserPasskeyRegistrationRes() {}
 
 type CreateUserPasskeyRegistrationForbidden ErrorDetails
@@ -28259,7 +28687,8 @@ func (*CreateUserPasskeyRegistrationUnauthorized) createUserPasskeyRegistrationR
 // Ref: #
 type CreateUserRequest struct {
 	// The ID of the schema that defines the content of `attributes`: the `id` that `publishSchema`
-	// (`POST /schemas`) returns or `listSchemas` (`GET /schemas`) lists. A default schema is provided.
+	// (`POST /projects/{project_id}/schemas`) returns or `listSchemas`
+	// (`GET /projects/{project_id}/schemas`) lists. A default schema is provided.
 	Schema string `json:"schema"`
 	// The user's schema-defined content. Validated against `schema`; a property the schema does not permit
 	// is rejected with `req.invalid`.
@@ -28346,7 +28775,29 @@ func (s *CsrfTokenResponseHeaders) SetResponse(val CsrfTokenResponse) {
 	s.Response = val
 }
 
-func (*CsrfTokenResponseHeaders) getMySessionCsrfTokenRes() {}
+func (*CsrfTokenResponseHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*CsrfTokenResponseHeaders) getMySessionCsrfTokenRes()         {}
+
+type DeactivatePlatformTeamBadRequest ErrorDetails
+
+func (*DeactivatePlatformTeamBadRequest) deactivatePlatformTeamRes() {}
+
+type DeactivatePlatformTeamConflict ErrorDetails
+
+func (*DeactivatePlatformTeamConflict) deactivatePlatformTeamRes() {}
+
+type DeactivatePlatformTeamForbidden ErrorDetails
+
+func (*DeactivatePlatformTeamForbidden) deactivatePlatformTeamRes() {}
+
+// DeactivatePlatformTeamNoContent is response for DeactivatePlatformTeam operation.
+type DeactivatePlatformTeamNoContent struct{}
+
+func (*DeactivatePlatformTeamNoContent) deactivatePlatformTeamRes() {}
+
+type DeactivatePlatformTeamUnauthorized ErrorDetails
+
+func (*DeactivatePlatformTeamUnauthorized) deactivatePlatformTeamRes() {}
 
 type DeactivateTeamBadRequest ErrorDetails
 
@@ -28703,7 +29154,8 @@ func (s *DeactivateTeamErrorResponseStatusCode) SetResponse(val DeactivateTeamEr
 	s.Response = val
 }
 
-func (*DeactivateTeamErrorResponseStatusCode) deactivateTeamRes() {}
+func (*DeactivateTeamErrorResponseStatusCode) deactivatePlatformTeamRes() {}
+func (*DeactivateTeamErrorResponseStatusCode) deactivateTeamRes()         {}
 
 type DeactivateTeamForbidden ErrorDetails
 
@@ -29037,7 +29489,8 @@ func (s *DeleteGrantErrorResponseStatusCode) SetResponse(val DeleteGrantErrorRes
 	s.Response = val
 }
 
-func (*DeleteGrantErrorResponseStatusCode) deleteGrantRes() {}
+func (*DeleteGrantErrorResponseStatusCode) deleteGrantRes()         {}
+func (*DeleteGrantErrorResponseStatusCode) deletePlatformGrantRes() {}
 
 type DeleteGrantForbidden ErrorDetails
 
@@ -29055,6 +29508,70 @@ func (*DeleteGrantNotFound) deleteGrantRes() {}
 type DeleteGrantUnauthorized ErrorDetails
 
 func (*DeleteGrantUnauthorized) deleteGrantRes() {}
+
+type DeletePlatformGrantForbidden ErrorDetails
+
+func (*DeletePlatformGrantForbidden) deletePlatformGrantRes() {}
+
+// DeletePlatformGrantNoContent is response for DeletePlatformGrant operation.
+type DeletePlatformGrantNoContent struct{}
+
+func (*DeletePlatformGrantNoContent) deletePlatformGrantRes() {}
+
+type DeletePlatformGrantNotFound ErrorDetails
+
+func (*DeletePlatformGrantNotFound) deletePlatformGrantRes() {}
+
+type DeletePlatformGrantUnauthorized ErrorDetails
+
+func (*DeletePlatformGrantUnauthorized) deletePlatformGrantRes() {}
+
+type DeletePlatformTeamMembershipBadRequest ErrorDetails
+
+func (*DeletePlatformTeamMembershipBadRequest) deletePlatformTeamMembershipRes() {}
+
+type DeletePlatformTeamMembershipConflict ErrorDetails
+
+func (*DeletePlatformTeamMembershipConflict) deletePlatformTeamMembershipRes() {}
+
+type DeletePlatformTeamMembershipForbidden ErrorDetails
+
+func (*DeletePlatformTeamMembershipForbidden) deletePlatformTeamMembershipRes() {}
+
+// DeletePlatformTeamMembershipNoContent is response for DeletePlatformTeamMembership operation.
+type DeletePlatformTeamMembershipNoContent struct{}
+
+func (*DeletePlatformTeamMembershipNoContent) deletePlatformTeamMembershipRes() {}
+
+type DeletePlatformTeamMembershipNotFound ErrorDetails
+
+func (*DeletePlatformTeamMembershipNotFound) deletePlatformTeamMembershipRes() {}
+
+type DeletePlatformTeamMembershipUnauthorized ErrorDetails
+
+func (*DeletePlatformTeamMembershipUnauthorized) deletePlatformTeamMembershipRes() {}
+
+type DeletePlatformUserConflict ErrorDetails
+
+func (*DeletePlatformUserConflict) deletePlatformUserRes() {}
+
+// DeletePlatformUserNoContent is response for DeletePlatformUser operation.
+type DeletePlatformUserNoContent struct{}
+
+func (*DeletePlatformUserNoContent) deletePlatformUserRes() {}
+
+type DeletePlatformUserNotFound ErrorDetails
+
+func (*DeletePlatformUserNotFound) deletePlatformUserRes() {}
+
+type DeletePlatformUserUnauthorized ErrorDetails
+
+func (*DeletePlatformUserUnauthorized) deletePlatformUserRes() {}
+
+// DeletePlatformVariableNoContent is response for DeletePlatformVariable operation.
+type DeletePlatformVariableNoContent struct{}
+
+func (*DeletePlatformVariableNoContent) deletePlatformVariableRes() {}
 
 type DeleteTeamMembershipBadRequest ErrorDetails
 
@@ -29439,7 +29956,8 @@ func (s *DeleteTeamMembershipErrorResponseStatusCode) SetResponse(val DeleteTeam
 	s.Response = val
 }
 
-func (*DeleteTeamMembershipErrorResponseStatusCode) deleteTeamMembershipRes() {}
+func (*DeleteTeamMembershipErrorResponseStatusCode) deletePlatformTeamMembershipRes() {}
+func (*DeleteTeamMembershipErrorResponseStatusCode) deleteTeamMembershipRes()         {}
 
 type DeleteTeamMembershipForbidden ErrorDetails
 
@@ -29807,7 +30325,8 @@ func (s *DeleteUserErrorResponseStatusCode) SetResponse(val DeleteUserErrorRespo
 	s.Response = val
 }
 
-func (*DeleteUserErrorResponseStatusCode) deleteUserRes() {}
+func (*DeleteUserErrorResponseStatusCode) deletePlatformUserRes() {}
+func (*DeleteUserErrorResponseStatusCode) deleteUserRes()         {}
 
 // DeleteUserNoContent is response for DeleteUser operation.
 type DeleteUserNoContent struct{}
@@ -30113,7 +30632,8 @@ func (s *DeleteVariableErrorResponseStatusCode) SetResponse(val DeleteVariableEr
 	s.Response = val
 }
 
-func (*DeleteVariableErrorResponseStatusCode) deleteVariableRes() {}
+func (*DeleteVariableErrorResponseStatusCode) deletePlatformVariableRes() {}
+func (*DeleteVariableErrorResponseStatusCode) deleteVariableRes()         {}
 
 // DeleteVariableNoContent is response for DeleteVariable operation.
 type DeleteVariableNoContent struct{}
@@ -30465,8 +30985,8 @@ type Deployment struct {
 	DeployedAt time.Time          `json:"deployed_at"`
 	Metadata   DeploymentMetadata `json:"metadata"`
 	// The release named by `release_id`, present only when the request asked for it with
-	// `expand: ["release"]`, in the same representation `GET /releases/{release_id}` serves. Absent means
-	// it was not requested.
+	// `expand: ["release"]`, in the same representation `GET /projects/{project_id}/releases/{release_id}`
+	// serves. Absent means it was not requested.
 	Release OptRelease `json:"release"`
 }
 
@@ -30560,7 +31080,8 @@ func (s *Deployment) SetRelease(val OptRelease) {
 	s.Release = val
 }
 
-func (*Deployment) getDeploymentRes() {}
+func (*Deployment) getDeploymentRes()         {}
+func (*Deployment) getPlatformDeploymentRes() {}
 
 // The deployment conflicts with the project, told apart by `code`: `dep.conflict` (guard mismatch) or
 // `rel.revoked`.
@@ -30634,8 +31155,10 @@ func NewReleaseRevokedConflictDeploymentConflict(v ReleaseRevokedConflict) Deplo
 	return s
 }
 
-func (*DeploymentConflict) createDeploymentRes()   {}
-func (*DeploymentConflict) rollbackDeploymentRes() {}
+func (*DeploymentConflict) createDeploymentRes()           {}
+func (*DeploymentConflict) createPlatformDeploymentRes()   {}
+func (*DeploymentConflict) rollbackDeploymentRes()         {}
+func (*DeploymentConflict) rollbackPlatformDeploymentRes() {}
 
 // Merged schema.
 // Ref: #
@@ -31186,9 +31709,9 @@ func (s *DeploymentCreatedPayload) SetRollbackTo(val OptString) {
 // A related object to embed on each returned deployment.
 //
 //   - `release`: the release this deployment made live, as `release` on each deployment, in the same
-//     representation `GET /releases/{release_id}` serves. The property is omitted when not requested,
-//     so "did not ask" is distinguishable from asked-for content. There is one release per deployment,
-//     so there is no cap and no truncation flag.
+//     representation `GET /projects/{project_id}/releases/{release_id}` serves. The property is omitted
+//     when not requested, so "did not ask" is distinguishable from asked-for content. There is one
+//     release per deployment, so there is no cap and no truncation flag.
 //     Requires `release.read` in addition to `deployment.read`.
 //
 // Ref: #
@@ -31485,8 +32008,8 @@ func (s *DeploymentPrimaryTarget) UnmarshalText(data []byte) error {
 }
 
 // Why the deployment was created: `deploy`, or `rollback` when an earlier release goes live again. The
-// rollback operation always records `rollback`; `POST /deployments` may too, and then `rollback_to` is
-// null.
+// rollback operation always records `rollback`; `POST /projects/{project_id}/deployments` may too, and
+// then `rollback_to` is null.
 // Ref: #
 type DeploymentReason string
 
@@ -32111,24 +32634,40 @@ func (s *ErrorDetails) SetDetails(val OptErrorDetailsDetails) {
 	s.Details = val
 }
 
-func (*ErrorDetails) createAuthAttemptHandoffRes()   {}
-func (*ErrorDetails) createAuthAttemptRes()          {}
-func (*ErrorDetails) createProjectClaimRes()         {}
-func (*ErrorDetails) createProjectRes()              {}
-func (*ErrorDetails) createSessionRes()              {}
-func (*ErrorDetails) getBrandingRes()                {}
-func (*ErrorDetails) getMyPasswordStateRes()         {}
-func (*ErrorDetails) getMyUserSchemaRes()            {}
-func (*ErrorDetails) getOAuthSettingsRes()           {}
-func (*ErrorDetails) listFlowDefinitionsRes()        {}
-func (*ErrorDetails) publishBrandingRes()            {}
-func (*ErrorDetails) publishFlowDefinitionRes()      {}
-func (*ErrorDetails) revokeMyConsentRes()            {}
-func (*ErrorDetails) revokeMyConsentsRes()           {}
-func (*ErrorDetails) revokeMySessionRes()            {}
-func (*ErrorDetails) rollbackDeploymentRes()         {}
-func (*ErrorDetails) submitFlowStepRes()             {}
-func (*ErrorDetails) verifyAuthAttemptChallengeRes() {}
+func (*ErrorDetails) createAuthAttemptHandoffRes()           {}
+func (*ErrorDetails) createAuthAttemptRes()                  {}
+func (*ErrorDetails) createPlatformAuthAttemptHandoffRes()   {}
+func (*ErrorDetails) createPlatformAuthAttemptRes()          {}
+func (*ErrorDetails) createPlatformSessionRes()              {}
+func (*ErrorDetails) createProjectClaimRes()                 {}
+func (*ErrorDetails) createProjectRes()                      {}
+func (*ErrorDetails) createSessionRes()                      {}
+func (*ErrorDetails) getBrandingRes()                        {}
+func (*ErrorDetails) getMyPasswordStateRes()                 {}
+func (*ErrorDetails) getMyPlatformPasswordStateRes()         {}
+func (*ErrorDetails) getMyPlatformUserSchemaRes()            {}
+func (*ErrorDetails) getMyUserSchemaRes()                    {}
+func (*ErrorDetails) getOAuthSettingsRes()                   {}
+func (*ErrorDetails) getPlatformBrandingRes()                {}
+func (*ErrorDetails) getPlatformOAuthSettingsRes()           {}
+func (*ErrorDetails) listFlowDefinitionsRes()                {}
+func (*ErrorDetails) listPlatformFlowDefinitionsRes()        {}
+func (*ErrorDetails) publishBrandingRes()                    {}
+func (*ErrorDetails) publishFlowDefinitionRes()              {}
+func (*ErrorDetails) publishPlatformBrandingRes()            {}
+func (*ErrorDetails) publishPlatformFlowDefinitionRes()      {}
+func (*ErrorDetails) revokeMyConsentRes()                    {}
+func (*ErrorDetails) revokeMyConsentsRes()                   {}
+func (*ErrorDetails) revokeMyPlatformConsentRes()            {}
+func (*ErrorDetails) revokeMyPlatformConsentsRes()           {}
+func (*ErrorDetails) revokeMyPlatformSessionRes()            {}
+func (*ErrorDetails) revokeMySessionRes()                    {}
+func (*ErrorDetails) rollbackDeploymentRes()                 {}
+func (*ErrorDetails) rollbackPlatformDeploymentRes()         {}
+func (*ErrorDetails) submitFlowStepRes()                     {}
+func (*ErrorDetails) submitPlatformFlowStepRes()             {}
+func (*ErrorDetails) verifyAuthAttemptChallengeRes()         {}
+func (*ErrorDetails) verifyPlatformAuthAttemptChallengeRes() {}
 
 // Additional error-specific context.
 type ErrorDetailsDetails map[string]jx.Raw
@@ -32490,7 +33029,8 @@ func (s *EvaluatePolicyErrorResponseStatusCode) SetResponse(val EvaluatePolicyEr
 	s.Response = val
 }
 
-func (*EvaluatePolicyErrorResponseStatusCode) evaluatePolicyRes() {}
+func (*EvaluatePolicyErrorResponseStatusCode) evaluatePlatformPolicyRes() {}
+func (*EvaluatePolicyErrorResponseStatusCode) evaluatePolicyRes()         {}
 
 // One dry run of a policy. `policy` selects the policy's template. `config` is the policy to evaluate,
 // checked exactly as a publish checks it. `input` is what the operation's request carries, in the
@@ -32641,7 +33181,8 @@ func (s *EvaluatePolicyResponse) SetViolations(val OptEvaluatePolicyResponseViol
 	s.Violations = val
 }
 
-func (*EvaluatePolicyResponse) evaluatePolicyRes() {}
+func (*EvaluatePolicyResponse) evaluatePlatformPolicyRes() {}
+func (*EvaluatePolicyResponse) evaluatePolicyRes()         {}
 
 // Every failed rule keyed by name, with the value of the setting it reads, for example
 // `{"min_length": 12}`. It matches the live error's `details.violations`. Set only with
@@ -34249,7 +34790,8 @@ func NewVariableSetEventEvent(v VariableSetEvent) Event {
 	return s
 }
 
-func (*Event) getEventRes() {}
+func (*Event) getEventRes()         {}
+func (*Event) getPlatformEventRes() {}
 
 // Metadata the server records when it emits the event, already redacted when written. An event from an
 // API request (`request.api`) may set `client` (`ip`, `user_agent`, `origin`), so a SIEM can join it
@@ -35271,7 +35813,8 @@ func (s *ExchangeHandoffErrorResponseStatusCode) SetResponse(val ExchangeHandoff
 	s.Response = val
 }
 
-func (*ExchangeHandoffErrorResponseStatusCode) exchangeHandoffRes() {}
+func (*ExchangeHandoffErrorResponseStatusCode) exchangeHandoffRes()         {}
+func (*ExchangeHandoffErrorResponseStatusCode) exchangePlatformHandoffRes() {}
 
 type ExchangeHandoffForbidden ErrorDetails
 
@@ -35281,13 +35824,29 @@ type ExchangeHandoffUnauthorized ErrorDetails
 
 func (*ExchangeHandoffUnauthorized) exchangeHandoffRes() {}
 
+type ExchangePlatformHandoffBadRequest ErrorDetails
+
+func (*ExchangePlatformHandoffBadRequest) exchangePlatformHandoffRes() {}
+
+type ExchangePlatformHandoffConflict ErrorDetails
+
+func (*ExchangePlatformHandoffConflict) exchangePlatformHandoffRes() {}
+
+type ExchangePlatformHandoffForbidden ErrorDetails
+
+func (*ExchangePlatformHandoffForbidden) exchangePlatformHandoffRes() {}
+
+type ExchangePlatformHandoffUnauthorized ErrorDetails
+
+func (*ExchangePlatformHandoffUnauthorized) exchangePlatformHandoffRes() {}
+
 // Request to exchange a handoff token for a session and session_token.
 // Ref: #
 type ExchangeRequest struct {
 	// The one-time handoff token that `createAuthAttemptHandoff`
-	// (`POST /auth_attempts/{attempt_id}/handoff`) returns as `handoff_token`. It is single-use. Replaying
-	// it after a successful exchange returns `400` with `sess.invalid_handoff_token`, the same answer as
-	// for an unknown or expired token.
+	// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff`) returns as `handoff_token`. It is
+	// single-use. Replaying it after a successful exchange returns `400` with
+	// `sess.invalid_handoff_token`, the same answer as for an unknown or expired token.
 	HandoffToken string `json:"handoff_token"`
 	// Optional session lifetime after exchange, as an ISO-8601 duration. When omitted, the server uses the
 	// configured default. It must not exceed the configured maximum.
@@ -36082,7 +36641,8 @@ func (s *FinishUserPasskeyRegistrationResponse) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
-func (*FinishUserPasskeyRegistrationResponse) completeUserPasskeyRegistrationRes() {}
+func (*FinishUserPasskeyRegistrationResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*FinishUserPasskeyRegistrationResponse) completeUserPasskeyRegistrationRes()         {}
 
 // Scopes which teams or apps this flow definition applies to. Empty or omitted fields mean "no
 // restriction"; when both are empty the definition matches every request in the project. The server
@@ -36475,7 +37035,7 @@ func (s *FlowCookieInvalidDetails) init() FlowCookieInvalidDetails {
 // Administrators create flow definitions, either as `.zitadel/flows/` files that `zitadel deploy`
 // publishes or through the API, and they are stored in the project/team configuration hierarchy. The
 // server selects the matching definition from the purpose and audience when a flow starts with
-// `createFlow` (`POST /flows`).
+// `createFlow` (`POST /projects/{project_id}/flows`).
 // Ref: #
 type FlowDefinition struct {
 	// Editor affordance: path or URL of this file's JSON meta-schema, so an editor validates and
@@ -36489,12 +37049,12 @@ type FlowDefinition struct {
 	Name string `json:"name"`
 	// The user schema this flow operates on, named by its `objectType`. The flow runs against the revision
 	// of that schema its release pins, so publishing a schema revision needs no change to the flow. A
-	// schema ID as `publishSchema` (`POST /schemas`) returns it is also accepted and is stored as that
-	// schema's `objectType`; reading the definition back returns the `objectType`. A value naming no
-	// schema of the project is refused with `flowdef.invalid`; use the `objectType` of a schema that
-	// `listSchemas` (`GET /schemas`) returns. Step `fields` reference properties defined in the resolved
-	// schema; the server resolves field types, validation, and implicit outcomes from schema annotations
-	// at runtime.
+	// schema ID as `publishSchema` (`POST /projects/{project_id}/schemas`) returns it is also accepted and
+	// is stored as that schema's `objectType`; reading the definition back returns the `objectType`. A
+	// value naming no schema of the project is refused with `flowdef.invalid`; use the `objectType` of a
+	// schema that `listSchemas` (`GET /projects/{project_id}/schemas`) returns. Step `fields` reference
+	// properties defined in the resolved schema; the server resolves field types, validation, and implicit
+	// outcomes from schema annotations at runtime.
 	UserSchema string `json:"user_schema"`
 	// Maps each purpose this definition handles to its entry-point step. A purpose is what the user is
 	// doing, such as `login` or `recovery`. Keys are purpose names; values must match a `name` in `steps`.
@@ -36576,10 +37136,11 @@ func (s *FlowDefinition) SetSteps(val []FlowDefinitionStep) {
 // A related entity to embed on each returned flow definition.
 //
 //   - `user_schema`: the user schema the flow operates on, embedded as `user_schema` on each entry. It
-//     is the same object `GET /schemas/{schema_id}` returns. The property is omitted when not
-//     requested. It is `null` when the referenced schema no longer resolves or the caller may not read
-//     it, so "did not ask" stays distinguishable from "cannot resolve". Requesting it requires read
-//     access to schemas, and of an access token issued for a person the scope `schema.read`.
+//     is the same object `GET /projects/{project_id}/schemas/{schema_id}` returns. The property is
+//     omitted when not requested. It is `null` when the referenced schema no longer resolves or the
+//     caller may not read it, so "did not ask" stays distinguishable from "cannot resolve". Requesting
+//     it requires read access to schemas, and of an access token issued for a person the scope
+//     `schema.read`.
 //
 // Ref: #
 type FlowDefinitionExpand string
@@ -36644,7 +37205,8 @@ func (s *FlowDefinitionListResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*FlowDefinitionListResponse) listFlowDefinitionsRes() {}
+func (*FlowDefinitionListResponse) listFlowDefinitionsRes()         {}
+func (*FlowDefinitionListResponse) listPlatformFlowDefinitionsRes() {}
 
 // Maps each purpose this definition handles to its entry-point step. A purpose is what the user is
 // doing, such as `login` or `recovery`. Keys are purpose names; values must match a `name` in `steps`.
@@ -36674,9 +37236,10 @@ type FlowDefinitionResponse struct {
 	// The ID of the project this flow definition belongs to.
 	ProjectID      string         `json:"project_id"`
 	FlowDefinition FlowDefinition `json:"flow_definition"`
-	// The user schema this flow operates on: the same object `getSchema` (`GET /schemas/{schema_id}`)
-	// returns. Present only when the request asked for it with `expand=user_schema`; `null` when it was
-	// requested but the referenced schema no longer resolves or the caller may not read it.
+	// The user schema this flow operates on: the same object `getSchema`
+	// (`GET /projects/{project_id}/schemas/{schema_id}`) returns. Present only when the request asked for
+	// it with `expand=user_schema`; `null` when it was requested but the referenced schema no longer
+	// resolves or the caller may not read it.
 	UserSchema OptNilSchema `json:"user_schema"`
 	// When the flow definition was created.
 	CreatedAt time.Time `json:"created_at"`
@@ -36744,8 +37307,10 @@ func (s *FlowDefinitionResponse) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*FlowDefinitionResponse) getFlowDefinitionRes()     {}
-func (*FlowDefinitionResponse) publishFlowDefinitionRes() {}
+func (*FlowDefinitionResponse) getFlowDefinitionRes()             {}
+func (*FlowDefinitionResponse) getPlatformFlowDefinitionRes()     {}
+func (*FlowDefinitionResponse) publishFlowDefinitionRes()         {}
+func (*FlowDefinitionResponse) publishPlatformFlowDefinitionRes() {}
 
 // A step in a flow definition: one screen of the flow, as an administrator writes it. This is
 // configuration, not the runtime payload sent to the frontend.
@@ -37596,7 +38161,7 @@ type FlowResponse struct {
 	// Present when `step.complete` is `redirect`.
 	RedirectURI OptURI `json:"redirect_uri"`
 	// Short-lived, audience-bound token produced on flow completion. Exchange it for a session via
-	// `POST /sessions/exchange`. Only present when `step.complete` is set.
+	// `POST /projects/{project_id}/sessions/exchange`. Only present when `step.complete` is set.
 	HandoffToken OptString `json:"handoff_token"`
 	// Expiry timestamp for `handoff_token`. Only present when `handoff_token` is set.
 	HandoffTokenExpiresAt OptDateTime `json:"handoff_token_expires_at"`
@@ -37729,9 +38294,12 @@ func (s *FlowResponseHeaders) SetResponse(val FlowResponse) {
 	s.Response = val
 }
 
-func (*FlowResponseHeaders) createFlowRes()     {}
-func (*FlowResponseHeaders) getFlowStepRes()    {}
-func (*FlowResponseHeaders) submitFlowStepRes() {}
+func (*FlowResponseHeaders) createFlowRes()             {}
+func (*FlowResponseHeaders) createPlatformFlowRes()     {}
+func (*FlowResponseHeaders) getFlowStepRes()            {}
+func (*FlowResponseHeaders) getPlatformFlowStepRes()    {}
+func (*FlowResponseHeaders) submitFlowStepRes()         {}
+func (*FlowResponseHeaders) submitPlatformFlowStepRes() {}
 
 // Merged schema.
 // Ref: #
@@ -39771,11 +40339,11 @@ type FlowSubmitRequest struct {
 	// ID of the selected SSO provider (from `sso_providers[].id`). Required when `action` is "sso".
 	SSOProviderID OptString `json:"sso_provider_id"`
 	// The page hosting the login component, where the flow resumes after an external sign-in: the callback
-	// sends the browser here unchanged, and the page loads `GET /flows/{flow_id}` to render the next step.
-	// The client puts the flow ID in it; the login component reads `?flow=<id>` on the reload. Required
-	// when `action` is "sso". An absolute URL; the server parses it and keeps a fragment, so a hash-routed
-	// page returns to its route. Its origin must equal the request origin; any other origin is rejected
-	// and no sign-in is started.
+	// sends the browser here unchanged, and the page loads `GET /projects/{project_id}/flows/{flow_id}` to
+	// render the next step. The client puts the flow ID in it; the login component reads `?flow=<id>` on
+	// the reload. Required when `action` is "sso". An absolute URL; the server parses it and keeps a
+	// fragment, so a hash-routed page returns to its route. Its origin must equal the request origin; any
+	// other origin is rejected and no sign-in is started.
 	ReturnTarget OptString `json:"return_target"`
 }
 
@@ -42306,7 +42874,8 @@ func (s *GetApplicationErrorResponseStatusCode) SetResponse(val GetApplicationEr
 	s.Response = val
 }
 
-func (*GetApplicationErrorResponseStatusCode) getApplicationRes() {}
+func (*GetApplicationErrorResponseStatusCode) getApplicationRes()         {}
+func (*GetApplicationErrorResponseStatusCode) getPlatformApplicationRes() {}
 
 type GetApplicationForbidden ErrorDetails
 
@@ -42579,7 +43148,8 @@ func (s *GetApplicationRevisionErrorResponseStatusCode) SetResponse(val GetAppli
 	s.Response = val
 }
 
-func (*GetApplicationRevisionErrorResponseStatusCode) getApplicationRevisionRes() {}
+func (*GetApplicationRevisionErrorResponseStatusCode) getApplicationRevisionRes()         {}
+func (*GetApplicationRevisionErrorResponseStatusCode) getPlatformApplicationRevisionRes() {}
 
 type GetApplicationRevisionForbidden ErrorDetails
 
@@ -42605,6 +43175,7 @@ type GetAuthAttemptErrorResponse struct {
 	AuthUnauthorized AuthUnauthorized
 	Internal         Internal
 	NotImplemented   NotImplemented
+	ProjMismatch     ProjMismatch
 	ReqInvalid       ReqInvalid
 	Unavailable      Unavailable
 }
@@ -42618,6 +43189,7 @@ const (
 	AuthUnauthorizedGetAuthAttemptErrorResponse GetAuthAttemptErrorResponseType = "auth.unauthorized"
 	InternalGetAuthAttemptErrorResponse         GetAuthAttemptErrorResponseType = "internal"
 	NotImplementedGetAuthAttemptErrorResponse   GetAuthAttemptErrorResponseType = "not_implemented"
+	ProjMismatchGetAuthAttemptErrorResponse     GetAuthAttemptErrorResponseType = "proj.mismatch"
 	ReqInvalidGetAuthAttemptErrorResponse       GetAuthAttemptErrorResponseType = "req.invalid"
 	UnavailableGetAuthAttemptErrorResponse      GetAuthAttemptErrorResponseType = "unavailable"
 )
@@ -42640,6 +43212,11 @@ func (s GetAuthAttemptErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether GetAuthAttemptErrorResponse is NotImplemented.
 func (s GetAuthAttemptErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedGetAuthAttemptErrorResponse
+}
+
+// IsProjMismatch reports whether GetAuthAttemptErrorResponse is ProjMismatch.
+func (s GetAuthAttemptErrorResponse) IsProjMismatch() bool {
+	return s.Type == ProjMismatchGetAuthAttemptErrorResponse
 }
 
 // IsReqInvalid reports whether GetAuthAttemptErrorResponse is ReqInvalid.
@@ -42736,6 +43313,27 @@ func NewNotImplementedGetAuthAttemptErrorResponse(v NotImplemented) GetAuthAttem
 	return s
 }
 
+// SetProjMismatch sets GetAuthAttemptErrorResponse to ProjMismatch.
+func (s *GetAuthAttemptErrorResponse) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchGetAuthAttemptErrorResponse
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if GetAuthAttemptErrorResponse is ProjMismatch.
+func (s GetAuthAttemptErrorResponse) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchGetAuthAttemptErrorResponse returns new GetAuthAttemptErrorResponse from ProjMismatch.
+func NewProjMismatchGetAuthAttemptErrorResponse(v ProjMismatch) GetAuthAttemptErrorResponse {
+	var s GetAuthAttemptErrorResponse
+	s.SetProjMismatch(v)
+	return s
+}
+
 // SetReqInvalid sets GetAuthAttemptErrorResponse to ReqInvalid.
 func (s *GetAuthAttemptErrorResponse) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidGetAuthAttemptErrorResponse
@@ -42804,7 +43402,8 @@ func (s *GetAuthAttemptErrorResponseStatusCode) SetResponse(val GetAuthAttemptEr
 	s.Response = val
 }
 
-func (*GetAuthAttemptErrorResponseStatusCode) getAuthAttemptRes() {}
+func (*GetAuthAttemptErrorResponseStatusCode) getAuthAttemptRes()         {}
+func (*GetAuthAttemptErrorResponseStatusCode) getPlatformAuthAttemptRes() {}
 
 // GetBrandingErrorResponse represents sum type.
 type GetBrandingErrorResponse struct {
@@ -43069,7 +43668,8 @@ func (s *GetBrandingErrorResponseStatusCode) SetResponse(val GetBrandingErrorRes
 	s.Response = val
 }
 
-func (*GetBrandingErrorResponseStatusCode) getBrandingRes() {}
+func (*GetBrandingErrorResponseStatusCode) getBrandingRes()         {}
+func (*GetBrandingErrorResponseStatusCode) getPlatformBrandingRes() {}
 
 // GetDeploymentErrorResponse represents sum type.
 type GetDeploymentErrorResponse struct {
@@ -43334,7 +43934,8 @@ func (s *GetDeploymentErrorResponseStatusCode) SetResponse(val GetDeploymentErro
 	s.Response = val
 }
 
-func (*GetDeploymentErrorResponseStatusCode) getDeploymentRes() {}
+func (*GetDeploymentErrorResponseStatusCode) getDeploymentRes()         {}
+func (*GetDeploymentErrorResponseStatusCode) getPlatformDeploymentRes() {}
 
 // GetEventErrorResponse represents sum type.
 type GetEventErrorResponse struct {
@@ -43621,7 +44222,8 @@ func (s *GetEventErrorResponseStatusCode) SetResponse(val GetEventErrorResponse)
 	s.Response = val
 }
 
-func (*GetEventErrorResponseStatusCode) getEventRes() {}
+func (*GetEventErrorResponseStatusCode) getEventRes()         {}
+func (*GetEventErrorResponseStatusCode) getPlatformEventRes() {}
 
 type GetEventForbidden ErrorDetails
 
@@ -43954,7 +44556,8 @@ func (s *GetFlowDefinitionErrorResponseStatusCode) SetResponse(val GetFlowDefini
 	s.Response = val
 }
 
-func (*GetFlowDefinitionErrorResponseStatusCode) getFlowDefinitionRes() {}
+func (*GetFlowDefinitionErrorResponseStatusCode) getFlowDefinitionRes()         {}
+func (*GetFlowDefinitionErrorResponseStatusCode) getPlatformFlowDefinitionRes() {}
 
 type GetFlowStepConflict ErrorDetails
 
@@ -45399,7 +46002,8 @@ func (s *GetFlowStepErrorResponseStatusCode) SetResponse(val GetFlowStepErrorRes
 	s.Response = val
 }
 
-func (*GetFlowStepErrorResponseStatusCode) getFlowStepRes() {}
+func (*GetFlowStepErrorResponseStatusCode) getFlowStepRes()         {}
+func (*GetFlowStepErrorResponseStatusCode) getPlatformFlowStepRes() {}
 
 type GetFlowStepGone ErrorDetails
 
@@ -45696,7 +46300,8 @@ func (s *GetGrantErrorResponseStatusCode) SetResponse(val GetGrantErrorResponse)
 	s.Response = val
 }
 
-func (*GetGrantErrorResponseStatusCode) getGrantRes() {}
+func (*GetGrantErrorResponseStatusCode) getGrantRes()         {}
+func (*GetGrantErrorResponseStatusCode) getPlatformGrantRes() {}
 
 type GetGrantForbidden ErrorDetails
 
@@ -45965,7 +46570,8 @@ func (s *GetIdpErrorResponseStatusCode) SetResponse(val GetIdpErrorResponse) {
 	s.Response = val
 }
 
-func (*GetIdpErrorResponseStatusCode) getIdpRes() {}
+func (*GetIdpErrorResponseStatusCode) getIdpRes()         {}
+func (*GetIdpErrorResponseStatusCode) getPlatformIdpRes() {}
 
 type GetIdpForbidden ErrorDetails
 
@@ -46238,7 +46844,8 @@ func (s *GetIdpRevisionErrorResponseStatusCode) SetResponse(val GetIdpRevisionEr
 	s.Response = val
 }
 
-func (*GetIdpRevisionErrorResponseStatusCode) getIdpRevisionRes() {}
+func (*GetIdpRevisionErrorResponseStatusCode) getIdpRevisionRes()         {}
+func (*GetIdpRevisionErrorResponseStatusCode) getPlatformIdpRevisionRes() {}
 
 type GetIdpRevisionForbidden ErrorDetails
 
@@ -46519,7 +47126,8 @@ func (s *GetInvitationErrorResponseStatusCode) SetResponse(val GetInvitationErro
 	s.Response = val
 }
 
-func (*GetInvitationErrorResponseStatusCode) getInvitationRes() {}
+func (*GetInvitationErrorResponseStatusCode) getInvitationRes()         {}
+func (*GetInvitationErrorResponseStatusCode) getPlatformInvitationRes() {}
 
 type GetInvitationForbidden ErrorDetails
 
@@ -46905,7 +47513,16 @@ func (s *GetMyPasswordStateErrorResponseStatusCode) SetResponse(val GetMyPasswor
 	s.Response = val
 }
 
-func (*GetMyPasswordStateErrorResponseStatusCode) getMyPasswordStateRes() {}
+func (*GetMyPasswordStateErrorResponseStatusCode) getMyPasswordStateRes()         {}
+func (*GetMyPasswordStateErrorResponseStatusCode) getMyPlatformPasswordStateRes() {}
+
+type GetMyPlatformUserForbidden ErrorDetails
+
+func (*GetMyPlatformUserForbidden) getMyPlatformUserRes() {}
+
+type GetMyPlatformUserUnauthorized ErrorDetails
+
+func (*GetMyPlatformUserUnauthorized) getMyPlatformUserRes() {}
 
 // GetMySessionCsrfTokenErrorResponse represents sum type.
 type GetMySessionCsrfTokenErrorResponse struct {
@@ -47142,7 +47759,8 @@ func (s *GetMySessionCsrfTokenErrorResponseStatusCode) SetResponse(val GetMySess
 	s.Response = val
 }
 
-func (*GetMySessionCsrfTokenErrorResponseStatusCode) getMySessionCsrfTokenRes() {}
+func (*GetMySessionCsrfTokenErrorResponseStatusCode) getMyPlatformSessionCsrfTokenRes() {}
+func (*GetMySessionCsrfTokenErrorResponseStatusCode) getMySessionCsrfTokenRes()         {}
 
 // GetMySessionErrorResponse represents sum type.
 type GetMySessionErrorResponse struct {
@@ -47379,7 +47997,8 @@ func (s *GetMySessionErrorResponseStatusCode) SetResponse(val GetMySessionErrorR
 	s.Response = val
 }
 
-func (*GetMySessionErrorResponseStatusCode) getMySessionRes() {}
+func (*GetMySessionErrorResponseStatusCode) getMyPlatformSessionRes() {}
+func (*GetMySessionErrorResponseStatusCode) getMySessionRes()         {}
 
 // GetMyUserErrorResponse represents sum type.
 type GetMyUserErrorResponse struct {
@@ -47642,7 +48261,8 @@ func (s *GetMyUserErrorResponseStatusCode) SetResponse(val GetMyUserErrorRespons
 	s.Response = val
 }
 
-func (*GetMyUserErrorResponseStatusCode) getMyUserRes() {}
+func (*GetMyUserErrorResponseStatusCode) getMyPlatformUserRes() {}
+func (*GetMyUserErrorResponseStatusCode) getMyUserRes()         {}
 
 type GetMyUserForbidden ErrorDetails
 
@@ -47911,7 +48531,8 @@ func (s *GetMyUserSchemaErrorResponseStatusCode) SetResponse(val GetMyUserSchema
 	s.Response = val
 }
 
-func (*GetMyUserSchemaErrorResponseStatusCode) getMyUserSchemaRes() {}
+func (*GetMyUserSchemaErrorResponseStatusCode) getMyPlatformUserSchemaRes() {}
+func (*GetMyUserSchemaErrorResponseStatusCode) getMyUserSchemaRes()         {}
 
 type GetMyUserUnauthorized ErrorDetails
 
@@ -48180,7 +48801,156 @@ func (s *GetOAuthSettingsErrorResponseStatusCode) SetResponse(val GetOAuthSettin
 	s.Response = val
 }
 
-func (*GetOAuthSettingsErrorResponseStatusCode) getOAuthSettingsRes() {}
+func (*GetOAuthSettingsErrorResponseStatusCode) getOAuthSettingsRes()         {}
+func (*GetOAuthSettingsErrorResponseStatusCode) getPlatformOAuthSettingsRes() {}
+
+type GetPlatformApplicationForbidden ErrorDetails
+
+func (*GetPlatformApplicationForbidden) getPlatformApplicationRes() {}
+
+type GetPlatformApplicationNotFound ErrorDetails
+
+func (*GetPlatformApplicationNotFound) getPlatformApplicationRes() {}
+
+type GetPlatformApplicationRevisionForbidden ErrorDetails
+
+func (*GetPlatformApplicationRevisionForbidden) getPlatformApplicationRevisionRes() {}
+
+type GetPlatformApplicationRevisionNotFound ErrorDetails
+
+func (*GetPlatformApplicationRevisionNotFound) getPlatformApplicationRevisionRes() {}
+
+type GetPlatformApplicationRevisionUnauthorized ErrorDetails
+
+func (*GetPlatformApplicationRevisionUnauthorized) getPlatformApplicationRevisionRes() {}
+
+type GetPlatformApplicationUnauthorized ErrorDetails
+
+func (*GetPlatformApplicationUnauthorized) getPlatformApplicationRes() {}
+
+type GetPlatformEventForbidden ErrorDetails
+
+func (*GetPlatformEventForbidden) getPlatformEventRes() {}
+
+type GetPlatformEventNotFound ErrorDetails
+
+func (*GetPlatformEventNotFound) getPlatformEventRes() {}
+
+type GetPlatformEventUnauthorized ErrorDetails
+
+func (*GetPlatformEventUnauthorized) getPlatformEventRes() {}
+
+type GetPlatformFlowStepConflict ErrorDetails
+
+func (*GetPlatformFlowStepConflict) getPlatformFlowStepRes() {}
+
+type GetPlatformFlowStepGone ErrorDetails
+
+func (*GetPlatformFlowStepGone) getPlatformFlowStepRes() {}
+
+type GetPlatformFlowStepNotFound ErrorDetails
+
+func (*GetPlatformFlowStepNotFound) getPlatformFlowStepRes() {}
+
+type GetPlatformGrantForbidden ErrorDetails
+
+func (*GetPlatformGrantForbidden) getPlatformGrantRes() {}
+
+type GetPlatformGrantNotFound ErrorDetails
+
+func (*GetPlatformGrantNotFound) getPlatformGrantRes() {}
+
+type GetPlatformGrantUnauthorized ErrorDetails
+
+func (*GetPlatformGrantUnauthorized) getPlatformGrantRes() {}
+
+type GetPlatformIdpForbidden ErrorDetails
+
+func (*GetPlatformIdpForbidden) getPlatformIdpRes() {}
+
+type GetPlatformIdpNotFound ErrorDetails
+
+func (*GetPlatformIdpNotFound) getPlatformIdpRes() {}
+
+type GetPlatformIdpRevisionForbidden ErrorDetails
+
+func (*GetPlatformIdpRevisionForbidden) getPlatformIdpRevisionRes() {}
+
+type GetPlatformIdpRevisionNotFound ErrorDetails
+
+func (*GetPlatformIdpRevisionNotFound) getPlatformIdpRevisionRes() {}
+
+type GetPlatformIdpRevisionUnauthorized ErrorDetails
+
+func (*GetPlatformIdpRevisionUnauthorized) getPlatformIdpRevisionRes() {}
+
+type GetPlatformIdpUnauthorized ErrorDetails
+
+func (*GetPlatformIdpUnauthorized) getPlatformIdpRes() {}
+
+type GetPlatformInvitationForbidden ErrorDetails
+
+func (*GetPlatformInvitationForbidden) getPlatformInvitationRes() {}
+
+type GetPlatformInvitationNotFound ErrorDetails
+
+func (*GetPlatformInvitationNotFound) getPlatformInvitationRes() {}
+
+type GetPlatformInvitationUnauthorized ErrorDetails
+
+func (*GetPlatformInvitationUnauthorized) getPlatformInvitationRes() {}
+
+type GetPlatformNotFound ErrorDetails
+
+func (*GetPlatformNotFound) getPlatformRes() {}
+
+type GetPlatformSessionForbidden ErrorDetails
+
+func (*GetPlatformSessionForbidden) getPlatformSessionRes() {}
+
+type GetPlatformSessionNotFound ErrorDetails
+
+func (*GetPlatformSessionNotFound) getPlatformSessionRes() {}
+
+type GetPlatformSessionUnauthorized ErrorDetails
+
+func (*GetPlatformSessionUnauthorized) getPlatformSessionRes() {}
+
+type GetPlatformTeamNotFound ErrorDetails
+
+func (*GetPlatformTeamNotFound) getPlatformTeamRes() {}
+
+type GetPlatformTeamUnauthorized ErrorDetails
+
+func (*GetPlatformTeamUnauthorized) getPlatformTeamRes() {}
+
+type GetPlatformUnauthorized ErrorDetails
+
+func (*GetPlatformUnauthorized) getPlatformRes() {}
+
+type GetPlatformUserNotFound ErrorDetails
+
+func (*GetPlatformUserNotFound) getPlatformUserRes() {}
+
+type GetPlatformUserPasswordStateForbidden ErrorDetails
+
+func (*GetPlatformUserPasswordStateForbidden) getPlatformUserPasswordStateRes() {}
+
+type GetPlatformUserPasswordStateInternalServerError ErrorDetails
+
+func (*GetPlatformUserPasswordStateInternalServerError) getPlatformUserPasswordStateRes() {}
+
+type GetPlatformUserPasswordStateNotFound ErrorDetails
+
+func (*GetPlatformUserPasswordStateNotFound) getPlatformUserPasswordStateRes() {}
+
+type GetPlatformUserPasswordStateUnauthorized ErrorDetails
+
+func (*GetPlatformUserPasswordStateUnauthorized) getPlatformUserPasswordStateRes() {}
+
+type GetPlatformUserUnauthorized ErrorDetails
+
+func (*GetPlatformUserUnauthorized) getPlatformUserRes() {}
 
 // GetPolicyErrorResponse represents sum type.
 type GetPolicyErrorResponse struct {
@@ -48443,7 +49213,8 @@ func (s *GetPolicyErrorResponseStatusCode) SetResponse(val GetPolicyErrorRespons
 	s.Response = val
 }
 
-func (*GetPolicyErrorResponseStatusCode) getPolicyRes() {}
+func (*GetPolicyErrorResponseStatusCode) getPlatformPolicyRes() {}
+func (*GetPolicyErrorResponseStatusCode) getPolicyRes()         {}
 
 // GetPolicyRevisionErrorResponse represents sum type.
 type GetPolicyRevisionErrorResponse struct {
@@ -48708,7 +49479,8 @@ func (s *GetPolicyRevisionErrorResponseStatusCode) SetResponse(val GetPolicyRevi
 	s.Response = val
 }
 
-func (*GetPolicyRevisionErrorResponseStatusCode) getPolicyRevisionRes() {}
+func (*GetPolicyRevisionErrorResponseStatusCode) getPlatformPolicyRevisionRes() {}
+func (*GetPolicyRevisionErrorResponseStatusCode) getPolicyRevisionRes()         {}
 
 // GetProjectClaimStatusErrorResponse represents sum type.
 type GetProjectClaimStatusErrorResponse struct {
@@ -49255,6 +50027,7 @@ type GetProjectErrorResponse struct {
 	AuthUnauthorized      AuthUnauthorized
 	Internal              Internal
 	NotImplemented        NotImplemented
+	ProjCellForbidden     ProjCellForbidden
 	ProjNotFound          ProjNotFound
 	ProjPermissionDenied  ProjPermissionDenied
 	ReqInvalid            ReqInvalid
@@ -49270,6 +50043,7 @@ const (
 	AuthUnauthorizedGetProjectErrorResponse      GetProjectErrorResponseType = "auth.unauthorized"
 	InternalGetProjectErrorResponse              GetProjectErrorResponseType = "internal"
 	NotImplementedGetProjectErrorResponse        GetProjectErrorResponseType = "not_implemented"
+	ProjCellForbiddenGetProjectErrorResponse     GetProjectErrorResponseType = "proj.cell_forbidden"
 	ProjNotFoundGetProjectErrorResponse          GetProjectErrorResponseType = "proj.not_found"
 	ProjPermissionDeniedGetProjectErrorResponse  GetProjectErrorResponseType = "proj.permission_denied"
 	ReqInvalidGetProjectErrorResponse            GetProjectErrorResponseType = "req.invalid"
@@ -49292,6 +50066,11 @@ func (s GetProjectErrorResponse) IsInternal() bool { return s.Type == InternalGe
 // IsNotImplemented reports whether GetProjectErrorResponse is NotImplemented.
 func (s GetProjectErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedGetProjectErrorResponse
+}
+
+// IsProjCellForbidden reports whether GetProjectErrorResponse is ProjCellForbidden.
+func (s GetProjectErrorResponse) IsProjCellForbidden() bool {
+	return s.Type == ProjCellForbiddenGetProjectErrorResponse
 }
 
 // IsProjNotFound reports whether GetProjectErrorResponse is ProjNotFound.
@@ -49395,6 +50174,27 @@ func (s GetProjectErrorResponse) GetNotImplemented() (v NotImplemented, ok bool)
 func NewNotImplementedGetProjectErrorResponse(v NotImplemented) GetProjectErrorResponse {
 	var s GetProjectErrorResponse
 	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjCellForbidden sets GetProjectErrorResponse to ProjCellForbidden.
+func (s *GetProjectErrorResponse) SetProjCellForbidden(v ProjCellForbidden) {
+	s.Type = ProjCellForbiddenGetProjectErrorResponse
+	s.ProjCellForbidden = v
+}
+
+// GetProjCellForbidden returns ProjCellForbidden and true boolean if GetProjectErrorResponse is ProjCellForbidden.
+func (s GetProjectErrorResponse) GetProjCellForbidden() (v ProjCellForbidden, ok bool) {
+	if !s.IsProjCellForbidden() {
+		return v, false
+	}
+	return s.ProjCellForbidden, true
+}
+
+// NewProjCellForbiddenGetProjectErrorResponse returns new GetProjectErrorResponse from ProjCellForbidden.
+func NewProjCellForbiddenGetProjectErrorResponse(v ProjCellForbidden) GetProjectErrorResponse {
+	var s GetProjectErrorResponse
+	s.SetProjCellForbidden(v)
 	return s
 }
 
@@ -49508,7 +50308,8 @@ func (s *GetProjectErrorResponseStatusCode) SetResponse(val GetProjectErrorRespo
 	s.Response = val
 }
 
-func (*GetProjectErrorResponseStatusCode) getProjectRes() {}
+func (*GetProjectErrorResponseStatusCode) getPlatformRes() {}
+func (*GetProjectErrorResponseStatusCode) getProjectRes()  {}
 
 type GetProjectNotFound ErrorDetails
 
@@ -49904,7 +50705,105 @@ func (s *GetReleaseErrorResponseStatusCode) SetResponse(val GetReleaseErrorRespo
 	s.Response = val
 }
 
-func (*GetReleaseErrorResponseStatusCode) getReleaseRes() {}
+func (*GetReleaseErrorResponseStatusCode) getPlatformReleaseRes() {}
+func (*GetReleaseErrorResponseStatusCode) getReleaseRes()         {}
+
+// GetResidenciesErrorResponse represents sum type.
+type GetResidenciesErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       GetResidenciesErrorResponseType
+	Internal   Internal
+	ReqInvalid ReqInvalid
+}
+
+// GetResidenciesErrorResponseType is oneOf type of GetResidenciesErrorResponse.
+type GetResidenciesErrorResponseType string
+
+// Possible values for GetResidenciesErrorResponseType.
+const (
+	InternalGetResidenciesErrorResponse   GetResidenciesErrorResponseType = "internal"
+	ReqInvalidGetResidenciesErrorResponse GetResidenciesErrorResponseType = "req.invalid"
+)
+
+// IsInternal reports whether GetResidenciesErrorResponse is Internal.
+func (s GetResidenciesErrorResponse) IsInternal() bool {
+	return s.Type == InternalGetResidenciesErrorResponse
+}
+
+// IsReqInvalid reports whether GetResidenciesErrorResponse is ReqInvalid.
+func (s GetResidenciesErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidGetResidenciesErrorResponse
+}
+
+// SetInternal sets GetResidenciesErrorResponse to Internal.
+func (s *GetResidenciesErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalGetResidenciesErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if GetResidenciesErrorResponse is Internal.
+func (s GetResidenciesErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalGetResidenciesErrorResponse returns new GetResidenciesErrorResponse from Internal.
+func NewInternalGetResidenciesErrorResponse(v Internal) GetResidenciesErrorResponse {
+	var s GetResidenciesErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetReqInvalid sets GetResidenciesErrorResponse to ReqInvalid.
+func (s *GetResidenciesErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetResidenciesErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetResidenciesErrorResponse is ReqInvalid.
+func (s GetResidenciesErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetResidenciesErrorResponse returns new GetResidenciesErrorResponse from ReqInvalid.
+func NewReqInvalidGetResidenciesErrorResponse(v ReqInvalid) GetResidenciesErrorResponse {
+	var s GetResidenciesErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// GetResidenciesErrorResponseStatusCode wraps GetResidenciesErrorResponse with StatusCode.
+type GetResidenciesErrorResponseStatusCode struct {
+	StatusCode int
+	Response   GetResidenciesErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *GetResidenciesErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *GetResidenciesErrorResponseStatusCode) GetResponse() GetResidenciesErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *GetResidenciesErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GetResidenciesErrorResponseStatusCode) SetResponse(val GetResidenciesErrorResponse) {
+	s.Response = val
+}
+
+func (*GetResidenciesErrorResponseStatusCode) getResidenciesRes() {}
 
 // GetSchemaErrorResponse represents sum type.
 type GetSchemaErrorResponse struct {
@@ -50167,7 +51066,8 @@ func (s *GetSchemaErrorResponseStatusCode) SetResponse(val GetSchemaErrorRespons
 	s.Response = val
 }
 
-func (*GetSchemaErrorResponseStatusCode) getSchemaRes() {}
+func (*GetSchemaErrorResponseStatusCode) getPlatformSchemaRes() {}
+func (*GetSchemaErrorResponseStatusCode) getSchemaRes()         {}
 
 // GetSessionErrorResponse represents sum type.
 type GetSessionErrorResponse struct {
@@ -50430,7 +51330,8 @@ func (s *GetSessionErrorResponseStatusCode) SetResponse(val GetSessionErrorRespo
 	s.Response = val
 }
 
-func (*GetSessionErrorResponseStatusCode) getSessionRes() {}
+func (*GetSessionErrorResponseStatusCode) getPlatformSessionRes() {}
+func (*GetSessionErrorResponseStatusCode) getSessionRes()         {}
 
 type GetSessionForbidden ErrorDetails
 
@@ -50701,7 +51602,8 @@ func (s *GetTeamErrorResponseStatusCode) SetResponse(val GetTeamErrorResponse) {
 	s.Response = val
 }
 
-func (*GetTeamErrorResponseStatusCode) getTeamRes() {}
+func (*GetTeamErrorResponseStatusCode) getPlatformTeamRes() {}
+func (*GetTeamErrorResponseStatusCode) getTeamRes()         {}
 
 type GetTeamNotFound ErrorDetails
 
@@ -50968,7 +51870,8 @@ func (s *GetUserErrorResponseStatusCode) SetResponse(val GetUserErrorResponse) {
 	s.Response = val
 }
 
-func (*GetUserErrorResponseStatusCode) getUserRes() {}
+func (*GetUserErrorResponseStatusCode) getPlatformUserRes() {}
+func (*GetUserErrorResponseStatusCode) getUserRes()         {}
 
 type GetUserNotFound ErrorDetails
 
@@ -51237,7 +52140,8 @@ func (s *GetUserPasswordStateErrorResponseStatusCode) SetResponse(val GetUserPas
 	s.Response = val
 }
 
-func (*GetUserPasswordStateErrorResponseStatusCode) getUserPasswordStateRes() {}
+func (*GetUserPasswordStateErrorResponseStatusCode) getPlatformUserPasswordStateRes() {}
+func (*GetUserPasswordStateErrorResponseStatusCode) getUserPasswordStateRes()         {}
 
 type GetUserPasswordStateForbidden ErrorDetails
 
@@ -51522,7 +52426,8 @@ func (s *GetVariableErrorResponseStatusCode) SetResponse(val GetVariableErrorRes
 	s.Response = val
 }
 
-func (*GetVariableErrorResponseStatusCode) getVariableRes() {}
+func (*GetVariableErrorResponseStatusCode) getPlatformVariableRes() {}
+func (*GetVariableErrorResponseStatusCode) getVariableRes()         {}
 
 // A collaboration grant: it gives a user or a team a role on a project. Check which of `user` or
 // `team` is present. Those objects are always refs (`user_id` / `team_id`); expand adds extra fields
@@ -51630,8 +52535,10 @@ func (s *Grant) SetTeam(val OptGrantTeam) {
 	s.Team = val
 }
 
-func (*Grant) createGrantRes() {}
-func (*Grant) getGrantRes()    {}
+func (*Grant) createGrantRes()         {}
+func (*Grant) createPlatformGrantRes() {}
+func (*Grant) getGrantRes()            {}
+func (*Grant) getPlatformGrantRes()    {}
 
 // Merged schema.
 // Ref: #
@@ -52371,13 +53278,13 @@ func (s *GrantUser) SetMetadata(val OptUserMetadata) {
 // The handoff token and its expiry.
 //
 // The handoff token is a short-lived credential, valid for 60 seconds at most. The client exchanges it
-// at `POST /sessions/exchange` to receive the final session and `session_token`. It is single-use and
-// bound to the project.
+// at `POST /projects/{project_id}/sessions/exchange` to receive the final session and `session_token`.
+// It is single-use and bound to the project.
 // Ref: #
 type HandoffResponse struct {
 	// The short-lived handoff token for session exchange.
 	//
-	// Exchange at: `POST /sessions/exchange`
+	// Exchange at: `POST /projects/{project_id}/sessions/exchange`
 	//
 	// Requirements:
 	//
@@ -52409,7 +53316,8 @@ func (s *HandoffResponse) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
-func (*HandoffResponse) createAuthAttemptHandoffRes() {}
+func (*HandoffResponse) createAuthAttemptHandoffRes()         {}
+func (*HandoffResponse) createPlatformAuthAttemptHandoffRes() {}
 
 // An identifier challenge has no data beyond the base challenge fields.
 // Ref: #
@@ -54506,9 +55414,10 @@ type IdpResponse struct {
 	// identity links reference this ID.
 	ID string `json:"id"`
 	// The ID of the revision this entry holds, pinned by authentication attempts and releases. `getIdp`
-	// (`GET /idps/{idp_id}`) and `queryIdps` (`POST /idps/query`) return the newest one; `getIdpRevision`
-	// (`GET /idps/revisions/{revision_id}`) (`GET /idps/revisions/{revision_id}`) returns the requested
-	// revision.
+	// (`GET /projects/{project_id}/idps/{idp_id}`) and `queryIdps`
+	// (`POST /projects/{project_id}/idps/query`) return the newest one; `getIdpRevision`
+	// (`GET /projects/{project_id}/idps/revisions/{revision_id}`)
+	// (`GET /projects/{project_id}/idps/revisions/{revision_id}`) returns the requested revision.
 	RevisionID string `json:"revision_id"`
 	// The identifier by which user schemas and flow definitions reference the identity provider. Fixed for
 	// the life of the identity provider.
@@ -54582,8 +55491,10 @@ func (s *IdpResponse) SetDefinition(val IdpConnection) {
 	s.Definition = val
 }
 
-func (*IdpResponse) getIdpRes()         {}
-func (*IdpResponse) getIdpRevisionRes() {}
+func (*IdpResponse) getIdpRes()                 {}
+func (*IdpResponse) getIdpRevisionRes()         {}
+func (*IdpResponse) getPlatformIdpRes()         {}
+func (*IdpResponse) getPlatformIdpRevisionRes() {}
 
 // Merged schema.
 // Ref: #
@@ -55871,9 +56782,10 @@ func NewInvitationTeamMemberInvitation(v InvitationTeamMember) Invitation {
 	return s
 }
 
-func (*Invitation) acceptInvitationRes() {}
-func (*Invitation) getInvitationRes()    {}
-func (*Invitation) rejectInvitationRes() {}
+func (*Invitation) acceptInvitationRes()      {}
+func (*Invitation) getInvitationRes()         {}
+func (*Invitation) getPlatformInvitationRes() {}
+func (*Invitation) rejectInvitationRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -58890,7 +59802,7 @@ func (s *InvitationProjectMemberCreatedByType) UnmarshalText(data []byte) error 
 // Type-specific input for a `project_member` invitation.
 // Ref: #
 type InvitationProjectMemberPayload struct {
-	// The project role the accepter receives, as in `POST /grants`.
+	// The project role the accepter receives, as in `POST /projects/{project_id}/grants`.
 	Relation InvitationProjectMemberPayloadRelation `json:"relation"`
 }
 
@@ -58904,7 +59816,7 @@ func (s *InvitationProjectMemberPayload) SetRelation(val InvitationProjectMember
 	s.Relation = val
 }
 
-// The project role the accepter receives, as in `POST /grants`.
+// The project role the accepter receives, as in `POST /projects/{project_id}/grants`.
 type InvitationProjectMemberPayloadRelation string
 
 const (
@@ -60291,7 +61203,8 @@ func (s *ListBrandingErrorResponseStatusCode) SetResponse(val ListBrandingErrorR
 	s.Response = val
 }
 
-func (*ListBrandingErrorResponseStatusCode) listBrandingRes() {}
+func (*ListBrandingErrorResponseStatusCode) listBrandingRes()         {}
+func (*ListBrandingErrorResponseStatusCode) listPlatformBrandingRes() {}
 
 // A page of the project's branding revisions, newest first.
 // Ref: #
@@ -60322,7 +61235,8 @@ func (s *ListBrandingResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListBrandingResponse) listBrandingRes() {}
+func (*ListBrandingResponse) listBrandingRes()         {}
+func (*ListBrandingResponse) listPlatformBrandingRes() {}
 
 // ListDeploymentVariablesErrorResponse represents sum type.
 type ListDeploymentVariablesErrorResponse struct {
@@ -60643,7 +61557,8 @@ func (s *ListDeploymentVariablesErrorResponseStatusCode) SetResponse(val ListDep
 	s.Response = val
 }
 
-func (*ListDeploymentVariablesErrorResponseStatusCode) listDeploymentVariablesRes() {}
+func (*ListDeploymentVariablesErrorResponseStatusCode) listDeploymentVariablesRes()         {}
+func (*ListDeploymentVariablesErrorResponseStatusCode) listPlatformDeploymentVariablesRes() {}
 
 // ListDeploymentsErrorResponse represents sum type.
 type ListDeploymentsErrorResponse struct {
@@ -60908,7 +61823,8 @@ func (s *ListDeploymentsErrorResponseStatusCode) SetResponse(val ListDeployments
 	s.Response = val
 }
 
-func (*ListDeploymentsErrorResponseStatusCode) listDeploymentsRes() {}
+func (*ListDeploymentsErrorResponseStatusCode) listDeploymentsRes()         {}
+func (*ListDeploymentsErrorResponseStatusCode) listPlatformDeploymentsRes() {}
 
 // One page of deployments, ordered as the operation describes.
 // Ref: #
@@ -60939,7 +61855,8 @@ func (s *ListDeploymentsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListDeploymentsResponse) listDeploymentsRes() {}
+func (*ListDeploymentsResponse) listDeploymentsRes()         {}
+func (*ListDeploymentsResponse) listPlatformDeploymentsRes() {}
 
 type ListEventsBadRequest ErrorDetails
 
@@ -61310,7 +62227,8 @@ func (s *ListEventsErrorResponseStatusCode) SetResponse(val ListEventsErrorRespo
 	s.Response = val
 }
 
-func (*ListEventsErrorResponseStatusCode) listEventsRes() {}
+func (*ListEventsErrorResponseStatusCode) listEventsRes()         {}
+func (*ListEventsErrorResponseStatusCode) listPlatformEventsRes() {}
 
 type ListEventsForbidden ErrorDetails
 
@@ -61389,7 +62307,8 @@ func (s *ListEventsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListEventsResponse) listEventsRes() {}
+func (*ListEventsResponse) listEventsRes()         {}
+func (*ListEventsResponse) listPlatformEventsRes() {}
 
 type ListEventsStatusClassItem string
 
@@ -61832,7 +62751,8 @@ func (s *ListFlowDefinitionsErrorResponseStatusCode) SetResponse(val ListFlowDef
 	s.Response = val
 }
 
-func (*ListFlowDefinitionsErrorResponseStatusCode) listFlowDefinitionsRes() {}
+func (*ListFlowDefinitionsErrorResponseStatusCode) listFlowDefinitionsRes()         {}
+func (*ListFlowDefinitionsErrorResponseStatusCode) listPlatformFlowDefinitionsRes() {}
 
 type ListFlowDefinitionsPurpose string
 
@@ -62207,7 +63127,8 @@ func (s *ListIdpRevisionsErrorResponseStatusCode) SetResponse(val ListIdpRevisio
 	s.Response = val
 }
 
-func (*ListIdpRevisionsErrorResponseStatusCode) listIdpRevisionsRes() {}
+func (*ListIdpRevisionsErrorResponseStatusCode) listIdpRevisionsRes()         {}
+func (*ListIdpRevisionsErrorResponseStatusCode) listPlatformIdpRevisionsRes() {}
 
 type ListIdpRevisionsForbidden ErrorDetails
 
@@ -62246,7 +63167,8 @@ func (s *ListIdpRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListIdpRevisionsResponse) listIdpRevisionsRes() {}
+func (*ListIdpRevisionsResponse) listIdpRevisionsRes()         {}
+func (*ListIdpRevisionsResponse) listPlatformIdpRevisionsRes() {}
 
 type ListIdpRevisionsUnauthorized ErrorDetails
 
@@ -62519,7 +63441,8 @@ func (s *ListInvitationsErrorResponseStatusCode) SetResponse(val ListInvitations
 	s.Response = val
 }
 
-func (*ListInvitationsErrorResponseStatusCode) listInvitationsRes() {}
+func (*ListInvitationsErrorResponseStatusCode) listInvitationsRes()         {}
+func (*ListInvitationsErrorResponseStatusCode) listPlatformInvitationsRes() {}
 
 type ListInvitationsForbidden ErrorDetails
 
@@ -62558,7 +63481,8 @@ func (s *ListInvitationsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListInvitationsResponse) listInvitationsRes() {}
+func (*ListInvitationsResponse) listInvitationsRes()         {}
+func (*ListInvitationsResponse) listPlatformInvitationsRes() {}
 
 type ListInvitationsType string
 
@@ -62844,7 +63768,8 @@ func (s *ListMyConsentsErrorResponseStatusCode) SetResponse(val ListMyConsentsEr
 	s.Response = val
 }
 
-func (*ListMyConsentsErrorResponseStatusCode) listMyConsentsRes() {}
+func (*ListMyConsentsErrorResponseStatusCode) listMyConsentsRes()         {}
+func (*ListMyConsentsErrorResponseStatusCode) listMyPlatformConsentsRes() {}
 
 type ListMyConsentsForbidden ErrorDetails
 
@@ -62905,7 +63830,8 @@ func (s *ListMyConsentsResponseHeaders) SetResponse(val ListMyConsentsResponse) 
 	s.Response = val
 }
 
-func (*ListMyConsentsResponseHeaders) listMyConsentsRes() {}
+func (*ListMyConsentsResponseHeaders) listMyConsentsRes()         {}
+func (*ListMyConsentsResponseHeaders) listMyPlatformConsentsRes() {}
 
 type ListMyIdentityLinksBadRequest ErrorDetails
 
@@ -63174,7 +64100,8 @@ func (s *ListMyIdentityLinksErrorResponseStatusCode) SetResponse(val ListMyIdent
 	s.Response = val
 }
 
-func (*ListMyIdentityLinksErrorResponseStatusCode) listMyIdentityLinksRes() {}
+func (*ListMyIdentityLinksErrorResponseStatusCode) listMyIdentityLinksRes()         {}
+func (*ListMyIdentityLinksErrorResponseStatusCode) listMyPlatformIdentityLinksRes() {}
 
 type ListMyIdentityLinksForbidden ErrorDetails
 
@@ -63447,7 +64374,8 @@ func (s *ListMyPasskeysErrorResponseStatusCode) SetResponse(val ListMyPasskeysEr
 	s.Response = val
 }
 
-func (*ListMyPasskeysErrorResponseStatusCode) listMyPasskeysRes() {}
+func (*ListMyPasskeysErrorResponseStatusCode) listMyPasskeysRes()         {}
+func (*ListMyPasskeysErrorResponseStatusCode) listMyPlatformPasskeysRes() {}
 
 type ListMyPasskeysForbidden ErrorDetails
 
@@ -63729,6 +64657,46 @@ func (*ListMyPersonalAccessTokensForbidden) listMyPersonalAccessTokensRes() {}
 type ListMyPersonalAccessTokensUnauthorized ErrorDetails
 
 func (*ListMyPersonalAccessTokensUnauthorized) listMyPersonalAccessTokensRes() {}
+
+type ListMyPlatformConsentsBadRequest ErrorDetails
+
+func (*ListMyPlatformConsentsBadRequest) listMyPlatformConsentsRes() {}
+
+type ListMyPlatformConsentsForbidden ErrorDetails
+
+func (*ListMyPlatformConsentsForbidden) listMyPlatformConsentsRes() {}
+
+type ListMyPlatformIdentityLinksBadRequest ErrorDetails
+
+func (*ListMyPlatformIdentityLinksBadRequest) listMyPlatformIdentityLinksRes() {}
+
+type ListMyPlatformIdentityLinksForbidden ErrorDetails
+
+func (*ListMyPlatformIdentityLinksForbidden) listMyPlatformIdentityLinksRes() {}
+
+type ListMyPlatformPasskeysBadRequest ErrorDetails
+
+func (*ListMyPlatformPasskeysBadRequest) listMyPlatformPasskeysRes() {}
+
+type ListMyPlatformPasskeysForbidden ErrorDetails
+
+func (*ListMyPlatformPasskeysForbidden) listMyPlatformPasskeysRes() {}
+
+type ListMyPlatformSessionsBadRequest ErrorDetails
+
+func (*ListMyPlatformSessionsBadRequest) listMyPlatformSessionsRes() {}
+
+type ListMyPlatformSessionsForbidden ErrorDetails
+
+func (*ListMyPlatformSessionsForbidden) listMyPlatformSessionsRes() {}
+
+type ListMyPlatformTeamsBadRequest ErrorDetails
+
+func (*ListMyPlatformTeamsBadRequest) listMyPlatformTeamsRes() {}
+
+type ListMyPlatformTeamsForbidden ErrorDetails
+
+func (*ListMyPlatformTeamsForbidden) listMyPlatformTeamsRes() {}
 
 type ListMyProjectsBadRequest ErrorDetails
 
@@ -64303,7 +65271,8 @@ func (s *ListMySessionsErrorResponseStatusCode) SetResponse(val ListMySessionsEr
 	s.Response = val
 }
 
-func (*ListMySessionsErrorResponseStatusCode) listMySessionsRes() {}
+func (*ListMySessionsErrorResponseStatusCode) listMyPlatformSessionsRes() {}
+func (*ListMySessionsErrorResponseStatusCode) listMySessionsRes()         {}
 
 type ListMySessionsForbidden ErrorDetails
 
@@ -64576,7 +65545,8 @@ func (s *ListMyTeamsErrorResponseStatusCode) SetResponse(val ListMyTeamsErrorRes
 	s.Response = val
 }
 
-func (*ListMyTeamsErrorResponseStatusCode) listMyTeamsRes() {}
+func (*ListMyTeamsErrorResponseStatusCode) listMyPlatformTeamsRes() {}
+func (*ListMyTeamsErrorResponseStatusCode) listMyTeamsRes()         {}
 
 type ListMyTeamsForbidden ErrorDetails
 
@@ -64638,6 +65608,575 @@ func (s *ListPersonalAccessTokensResponseHeaders) SetResponse(val ListPersonalAc
 }
 
 func (*ListPersonalAccessTokensResponseHeaders) listMyPersonalAccessTokensRes() {}
+
+type ListPlatformEventsBadRequest ErrorDetails
+
+func (*ListPlatformEventsBadRequest) listPlatformEventsRes() {}
+
+type ListPlatformEventsCategoryItem string
+
+const (
+	ListPlatformEventsCategoryItemRequest ListPlatformEventsCategoryItem = "request"
+	ListPlatformEventsCategoryItemAuth    ListPlatformEventsCategoryItem = "auth"
+	ListPlatformEventsCategoryItemSession ListPlatformEventsCategoryItem = "session"
+	ListPlatformEventsCategoryItemAdmin   ListPlatformEventsCategoryItem = "admin"
+	ListPlatformEventsCategoryItemEntity  ListPlatformEventsCategoryItem = "entity"
+	ListPlatformEventsCategoryItemSignal  ListPlatformEventsCategoryItem = "signal"
+	ListPlatformEventsCategoryItemPolicy  ListPlatformEventsCategoryItem = "policy"
+)
+
+// AllValues returns all ListPlatformEventsCategoryItem values.
+func (ListPlatformEventsCategoryItem) AllValues() []ListPlatformEventsCategoryItem {
+	return []ListPlatformEventsCategoryItem{
+		ListPlatformEventsCategoryItemRequest,
+		ListPlatformEventsCategoryItemAuth,
+		ListPlatformEventsCategoryItemSession,
+		ListPlatformEventsCategoryItemAdmin,
+		ListPlatformEventsCategoryItemEntity,
+		ListPlatformEventsCategoryItemSignal,
+		ListPlatformEventsCategoryItemPolicy,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformEventsCategoryItem) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformEventsCategoryItemRequest:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemAuth:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemSession:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemAdmin:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemEntity:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemSignal:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemPolicy:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformEventsCategoryItem) UnmarshalText(data []byte) error {
+	switch ListPlatformEventsCategoryItem(data) {
+	case ListPlatformEventsCategoryItemRequest:
+		*s = ListPlatformEventsCategoryItemRequest
+		return nil
+	case ListPlatformEventsCategoryItemAuth:
+		*s = ListPlatformEventsCategoryItemAuth
+		return nil
+	case ListPlatformEventsCategoryItemSession:
+		*s = ListPlatformEventsCategoryItemSession
+		return nil
+	case ListPlatformEventsCategoryItemAdmin:
+		*s = ListPlatformEventsCategoryItemAdmin
+		return nil
+	case ListPlatformEventsCategoryItemEntity:
+		*s = ListPlatformEventsCategoryItemEntity
+		return nil
+	case ListPlatformEventsCategoryItemSignal:
+		*s = ListPlatformEventsCategoryItemSignal
+		return nil
+	case ListPlatformEventsCategoryItemPolicy:
+		*s = ListPlatformEventsCategoryItemPolicy
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformEventsForbidden ErrorDetails
+
+func (*ListPlatformEventsForbidden) listPlatformEventsRes() {}
+
+type ListPlatformEventsOrder string
+
+const (
+	ListPlatformEventsOrderAsc  ListPlatformEventsOrder = "asc"
+	ListPlatformEventsOrderDesc ListPlatformEventsOrder = "desc"
+)
+
+// AllValues returns all ListPlatformEventsOrder values.
+func (ListPlatformEventsOrder) AllValues() []ListPlatformEventsOrder {
+	return []ListPlatformEventsOrder{
+		ListPlatformEventsOrderAsc,
+		ListPlatformEventsOrderDesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformEventsOrder) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformEventsOrderAsc:
+		return []byte(s), nil
+	case ListPlatformEventsOrderDesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformEventsOrder) UnmarshalText(data []byte) error {
+	switch ListPlatformEventsOrder(data) {
+	case ListPlatformEventsOrderAsc:
+		*s = ListPlatformEventsOrderAsc
+		return nil
+	case ListPlatformEventsOrderDesc:
+		*s = ListPlatformEventsOrderDesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformEventsStatusClassItem string
+
+const (
+	ListPlatformEventsStatusClassItem1xx ListPlatformEventsStatusClassItem = "1xx"
+	ListPlatformEventsStatusClassItem2xx ListPlatformEventsStatusClassItem = "2xx"
+	ListPlatformEventsStatusClassItem3xx ListPlatformEventsStatusClassItem = "3xx"
+	ListPlatformEventsStatusClassItem4xx ListPlatformEventsStatusClassItem = "4xx"
+	ListPlatformEventsStatusClassItem5xx ListPlatformEventsStatusClassItem = "5xx"
+)
+
+// AllValues returns all ListPlatformEventsStatusClassItem values.
+func (ListPlatformEventsStatusClassItem) AllValues() []ListPlatformEventsStatusClassItem {
+	return []ListPlatformEventsStatusClassItem{
+		ListPlatformEventsStatusClassItem1xx,
+		ListPlatformEventsStatusClassItem2xx,
+		ListPlatformEventsStatusClassItem3xx,
+		ListPlatformEventsStatusClassItem4xx,
+		ListPlatformEventsStatusClassItem5xx,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformEventsStatusClassItem) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformEventsStatusClassItem1xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem2xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem3xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem4xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem5xx:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformEventsStatusClassItem) UnmarshalText(data []byte) error {
+	switch ListPlatformEventsStatusClassItem(data) {
+	case ListPlatformEventsStatusClassItem1xx:
+		*s = ListPlatformEventsStatusClassItem1xx
+		return nil
+	case ListPlatformEventsStatusClassItem2xx:
+		*s = ListPlatformEventsStatusClassItem2xx
+		return nil
+	case ListPlatformEventsStatusClassItem3xx:
+		*s = ListPlatformEventsStatusClassItem3xx
+		return nil
+	case ListPlatformEventsStatusClassItem4xx:
+		*s = ListPlatformEventsStatusClassItem4xx
+		return nil
+	case ListPlatformEventsStatusClassItem5xx:
+		*s = ListPlatformEventsStatusClassItem5xx
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformEventsUnauthorized ErrorDetails
+
+func (*ListPlatformEventsUnauthorized) listPlatformEventsRes() {}
+
+type ListPlatformFlowDefinitionsPurpose string
+
+const (
+	ListPlatformFlowDefinitionsPurposeLogin       ListPlatformFlowDefinitionsPurpose = "login"
+	ListPlatformFlowDefinitionsPurposeRegister    ListPlatformFlowDefinitionsPurpose = "register"
+	ListPlatformFlowDefinitionsPurposeRecovery    ListPlatformFlowDefinitionsPurpose = "recovery"
+	ListPlatformFlowDefinitionsPurposeProfiling   ListPlatformFlowDefinitionsPurpose = "profiling"
+	ListPlatformFlowDefinitionsPurposeReauth      ListPlatformFlowDefinitionsPurpose = "reauth"
+	ListPlatformFlowDefinitionsPurposeLinkAccount ListPlatformFlowDefinitionsPurpose = "link_account"
+)
+
+// AllValues returns all ListPlatformFlowDefinitionsPurpose values.
+func (ListPlatformFlowDefinitionsPurpose) AllValues() []ListPlatformFlowDefinitionsPurpose {
+	return []ListPlatformFlowDefinitionsPurpose{
+		ListPlatformFlowDefinitionsPurposeLogin,
+		ListPlatformFlowDefinitionsPurposeRegister,
+		ListPlatformFlowDefinitionsPurposeRecovery,
+		ListPlatformFlowDefinitionsPurposeProfiling,
+		ListPlatformFlowDefinitionsPurposeReauth,
+		ListPlatformFlowDefinitionsPurposeLinkAccount,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformFlowDefinitionsPurpose) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformFlowDefinitionsPurposeLogin:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeRegister:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeRecovery:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeProfiling:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeReauth:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeLinkAccount:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformFlowDefinitionsPurpose) UnmarshalText(data []byte) error {
+	switch ListPlatformFlowDefinitionsPurpose(data) {
+	case ListPlatformFlowDefinitionsPurposeLogin:
+		*s = ListPlatformFlowDefinitionsPurposeLogin
+		return nil
+	case ListPlatformFlowDefinitionsPurposeRegister:
+		*s = ListPlatformFlowDefinitionsPurposeRegister
+		return nil
+	case ListPlatformFlowDefinitionsPurposeRecovery:
+		*s = ListPlatformFlowDefinitionsPurposeRecovery
+		return nil
+	case ListPlatformFlowDefinitionsPurposeProfiling:
+		*s = ListPlatformFlowDefinitionsPurposeProfiling
+		return nil
+	case ListPlatformFlowDefinitionsPurposeReauth:
+		*s = ListPlatformFlowDefinitionsPurposeReauth
+		return nil
+	case ListPlatformFlowDefinitionsPurposeLinkAccount:
+		*s = ListPlatformFlowDefinitionsPurposeLinkAccount
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformFlowDefinitionsRevisions string
+
+const (
+	ListPlatformFlowDefinitionsRevisionsAll    ListPlatformFlowDefinitionsRevisions = "all"
+	ListPlatformFlowDefinitionsRevisionsLatest ListPlatformFlowDefinitionsRevisions = "latest"
+)
+
+// AllValues returns all ListPlatformFlowDefinitionsRevisions values.
+func (ListPlatformFlowDefinitionsRevisions) AllValues() []ListPlatformFlowDefinitionsRevisions {
+	return []ListPlatformFlowDefinitionsRevisions{
+		ListPlatformFlowDefinitionsRevisionsAll,
+		ListPlatformFlowDefinitionsRevisionsLatest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformFlowDefinitionsRevisions) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformFlowDefinitionsRevisionsAll:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsRevisionsLatest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
+	switch ListPlatformFlowDefinitionsRevisions(data) {
+	case ListPlatformFlowDefinitionsRevisionsAll:
+		*s = ListPlatformFlowDefinitionsRevisionsAll
+		return nil
+	case ListPlatformFlowDefinitionsRevisionsLatest:
+		*s = ListPlatformFlowDefinitionsRevisionsLatest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformIdpRevisionsForbidden ErrorDetails
+
+func (*ListPlatformIdpRevisionsForbidden) listPlatformIdpRevisionsRes() {}
+
+type ListPlatformIdpRevisionsNotFound ErrorDetails
+
+func (*ListPlatformIdpRevisionsNotFound) listPlatformIdpRevisionsRes() {}
+
+type ListPlatformIdpRevisionsUnauthorized ErrorDetails
+
+func (*ListPlatformIdpRevisionsUnauthorized) listPlatformIdpRevisionsRes() {}
+
+type ListPlatformInvitationsBadRequest ErrorDetails
+
+func (*ListPlatformInvitationsBadRequest) listPlatformInvitationsRes() {}
+
+type ListPlatformInvitationsForbidden ErrorDetails
+
+func (*ListPlatformInvitationsForbidden) listPlatformInvitationsRes() {}
+
+type ListPlatformInvitationsNotFound ErrorDetails
+
+func (*ListPlatformInvitationsNotFound) listPlatformInvitationsRes() {}
+
+type ListPlatformInvitationsType string
+
+const (
+	ListPlatformInvitationsTypeProjectMember ListPlatformInvitationsType = "project_member"
+	ListPlatformInvitationsTypeTeamMember    ListPlatformInvitationsType = "team_member"
+)
+
+// AllValues returns all ListPlatformInvitationsType values.
+func (ListPlatformInvitationsType) AllValues() []ListPlatformInvitationsType {
+	return []ListPlatformInvitationsType{
+		ListPlatformInvitationsTypeProjectMember,
+		ListPlatformInvitationsTypeTeamMember,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformInvitationsType) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformInvitationsTypeProjectMember:
+		return []byte(s), nil
+	case ListPlatformInvitationsTypeTeamMember:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformInvitationsType) UnmarshalText(data []byte) error {
+	switch ListPlatformInvitationsType(data) {
+	case ListPlatformInvitationsTypeProjectMember:
+		*s = ListPlatformInvitationsTypeProjectMember
+		return nil
+	case ListPlatformInvitationsTypeTeamMember:
+		*s = ListPlatformInvitationsTypeTeamMember
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformInvitationsUnauthorized ErrorDetails
+
+func (*ListPlatformInvitationsUnauthorized) listPlatformInvitationsRes() {}
+
+type ListPlatformMembersBadRequest ErrorDetails
+
+func (*ListPlatformMembersBadRequest) listPlatformMembersRes() {}
+
+type ListPlatformMembersForbidden ErrorDetails
+
+func (*ListPlatformMembersForbidden) listPlatformMembersRes() {}
+
+type ListPlatformMembersNotFound ErrorDetails
+
+func (*ListPlatformMembersNotFound) listPlatformMembersRes() {}
+
+type ListPlatformMembersRelation string
+
+const (
+	ListPlatformMembersRelationViewer ListPlatformMembersRelation = "viewer"
+	ListPlatformMembersRelationEditor ListPlatformMembersRelation = "editor"
+	ListPlatformMembersRelationAdmin  ListPlatformMembersRelation = "admin"
+)
+
+// AllValues returns all ListPlatformMembersRelation values.
+func (ListPlatformMembersRelation) AllValues() []ListPlatformMembersRelation {
+	return []ListPlatformMembersRelation{
+		ListPlatformMembersRelationViewer,
+		ListPlatformMembersRelationEditor,
+		ListPlatformMembersRelationAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformMembersRelation) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformMembersRelationViewer:
+		return []byte(s), nil
+	case ListPlatformMembersRelationEditor:
+		return []byte(s), nil
+	case ListPlatformMembersRelationAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformMembersRelation) UnmarshalText(data []byte) error {
+	switch ListPlatformMembersRelation(data) {
+	case ListPlatformMembersRelationViewer:
+		*s = ListPlatformMembersRelationViewer
+		return nil
+	case ListPlatformMembersRelationEditor:
+		*s = ListPlatformMembersRelationEditor
+		return nil
+	case ListPlatformMembersRelationAdmin:
+		*s = ListPlatformMembersRelationAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformMembersUnauthorized ErrorDetails
+
+func (*ListPlatformMembersUnauthorized) listPlatformMembersRes() {}
+
+type ListPlatformSchemasKind string
+
+const (
+	ListPlatformSchemasKindUserSchema ListPlatformSchemasKind = "user-schema"
+)
+
+// AllValues returns all ListPlatformSchemasKind values.
+func (ListPlatformSchemasKind) AllValues() []ListPlatformSchemasKind {
+	return []ListPlatformSchemasKind{
+		ListPlatformSchemasKindUserSchema,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformSchemasKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformSchemasKindUserSchema:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformSchemasKind) UnmarshalText(data []byte) error {
+	switch ListPlatformSchemasKind(data) {
+	case ListPlatformSchemasKindUserSchema:
+		*s = ListPlatformSchemasKindUserSchema
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformSchemasRevisions string
+
+const (
+	ListPlatformSchemasRevisionsAll    ListPlatformSchemasRevisions = "all"
+	ListPlatformSchemasRevisionsLatest ListPlatformSchemasRevisions = "latest"
+)
+
+// AllValues returns all ListPlatformSchemasRevisions values.
+func (ListPlatformSchemasRevisions) AllValues() []ListPlatformSchemasRevisions {
+	return []ListPlatformSchemasRevisions{
+		ListPlatformSchemasRevisionsAll,
+		ListPlatformSchemasRevisionsLatest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformSchemasRevisions) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformSchemasRevisionsAll:
+		return []byte(s), nil
+	case ListPlatformSchemasRevisionsLatest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformSchemasRevisions) UnmarshalText(data []byte) error {
+	switch ListPlatformSchemasRevisions(data) {
+	case ListPlatformSchemasRevisionsAll:
+		*s = ListPlatformSchemasRevisionsAll
+		return nil
+	case ListPlatformSchemasRevisionsLatest:
+		*s = ListPlatformSchemasRevisionsLatest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformUserIdentityLinksBadRequest ErrorDetails
+
+func (*ListPlatformUserIdentityLinksBadRequest) listPlatformUserIdentityLinksRes() {}
+
+type ListPlatformUserIdentityLinksForbidden ErrorDetails
+
+func (*ListPlatformUserIdentityLinksForbidden) listPlatformUserIdentityLinksRes() {}
+
+type ListPlatformUserIdentityLinksInternalServerError ErrorDetails
+
+func (*ListPlatformUserIdentityLinksInternalServerError) listPlatformUserIdentityLinksRes() {}
+
+type ListPlatformUserIdentityLinksNotFound ErrorDetails
+
+func (*ListPlatformUserIdentityLinksNotFound) listPlatformUserIdentityLinksRes() {}
+
+type ListPlatformUserIdentityLinksUnauthorized ErrorDetails
+
+func (*ListPlatformUserIdentityLinksUnauthorized) listPlatformUserIdentityLinksRes() {}
+
+type ListPlatformUserPasskeysBadRequest ErrorDetails
+
+func (*ListPlatformUserPasskeysBadRequest) listPlatformUserPasskeysRes() {}
+
+type ListPlatformUserPasskeysForbidden ErrorDetails
+
+func (*ListPlatformUserPasskeysForbidden) listPlatformUserPasskeysRes() {}
+
+type ListPlatformUserPasskeysInternalServerError ErrorDetails
+
+func (*ListPlatformUserPasskeysInternalServerError) listPlatformUserPasskeysRes() {}
+
+type ListPlatformUserPasskeysNotFound ErrorDetails
+
+func (*ListPlatformUserPasskeysNotFound) listPlatformUserPasskeysRes() {}
+
+type ListPlatformUserPasskeysUnauthorized ErrorDetails
+
+func (*ListPlatformUserPasskeysUnauthorized) listPlatformUserPasskeysRes() {}
+
+type ListPlatformUserTeamsBadRequest ErrorDetails
+
+func (*ListPlatformUserTeamsBadRequest) listPlatformUserTeamsRes() {}
+
+type ListPlatformUserTeamsForbidden ErrorDetails
+
+func (*ListPlatformUserTeamsForbidden) listPlatformUserTeamsRes() {}
+
+type ListPlatformUserTeamsInternalServerError ErrorDetails
+
+func (*ListPlatformUserTeamsInternalServerError) listPlatformUserTeamsRes() {}
+
+type ListPlatformUserTeamsNotFound ErrorDetails
+
+func (*ListPlatformUserTeamsNotFound) listPlatformUserTeamsRes() {}
+
+type ListPlatformUserTeamsUnauthorized ErrorDetails
+
+func (*ListPlatformUserTeamsUnauthorized) listPlatformUserTeamsRes() {}
 
 // ListPoliciesErrorResponse represents sum type.
 type ListPoliciesErrorResponse struct {
@@ -64902,7 +66441,8 @@ func (s *ListPoliciesErrorResponseStatusCode) SetResponse(val ListPoliciesErrorR
 	s.Response = val
 }
 
-func (*ListPoliciesErrorResponseStatusCode) listPoliciesRes() {}
+func (*ListPoliciesErrorResponseStatusCode) listPlatformPoliciesRes() {}
+func (*ListPoliciesErrorResponseStatusCode) listPoliciesRes()         {}
 
 // A page of the project's policies, one per policy name, each as its newest revision.
 // Ref: #
@@ -64933,7 +66473,8 @@ func (s *ListPoliciesResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListPoliciesResponse) listPoliciesRes() {}
+func (*ListPoliciesResponse) listPlatformPoliciesRes() {}
+func (*ListPoliciesResponse) listPoliciesRes()         {}
 
 // ListPolicyRevisionsErrorResponse represents sum type.
 type ListPolicyRevisionsErrorResponse struct {
@@ -65198,7 +66739,8 @@ func (s *ListPolicyRevisionsErrorResponseStatusCode) SetResponse(val ListPolicyR
 	s.Response = val
 }
 
-func (*ListPolicyRevisionsErrorResponseStatusCode) listPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsErrorResponseStatusCode) listPlatformPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsErrorResponseStatusCode) listPolicyRevisionsRes()         {}
 
 // A page of the revisions of one policy, newest first.
 // Ref: #
@@ -65229,7 +66771,8 @@ func (s *ListPolicyRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListPolicyRevisionsResponse) listPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsResponse) listPlatformPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsResponse) listPolicyRevisionsRes()         {}
 
 // The project's live previews, newest first.
 // Ref: #
@@ -65260,7 +66803,8 @@ func (s *ListPreviewsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListPreviewsResponse) listProjectPreviewsRes() {}
+func (*ListPreviewsResponse) listPlatformPreviewsRes() {}
+func (*ListPreviewsResponse) listProjectPreviewsRes()  {}
 
 type ListProjectMembersBadRequest ErrorDetails
 
@@ -65557,7 +67101,8 @@ func (s *ListProjectMembersErrorResponseStatusCode) SetResponse(val ListProjectM
 	s.Response = val
 }
 
-func (*ListProjectMembersErrorResponseStatusCode) listProjectMembersRes() {}
+func (*ListProjectMembersErrorResponseStatusCode) listPlatformMembersRes() {}
+func (*ListProjectMembersErrorResponseStatusCode) listProjectMembersRes()  {}
 
 type ListProjectMembersForbidden ErrorDetails
 
@@ -65644,7 +67189,8 @@ func (s *ListProjectMembersResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListProjectMembersResponse) listProjectMembersRes() {}
+func (*ListProjectMembersResponse) listPlatformMembersRes() {}
+func (*ListProjectMembersResponse) listProjectMembersRes()  {}
 
 type ListProjectMembersUnauthorized ErrorDetails
 
@@ -65913,7 +67459,8 @@ func (s *ListProjectPreviewsErrorResponseStatusCode) SetResponse(val ListProject
 	s.Response = val
 }
 
-func (*ListProjectPreviewsErrorResponseStatusCode) listProjectPreviewsRes() {}
+func (*ListProjectPreviewsErrorResponseStatusCode) listPlatformPreviewsRes() {}
+func (*ListProjectPreviewsErrorResponseStatusCode) listProjectPreviewsRes()  {}
 
 // ListReleasesErrorResponse represents sum type.
 type ListReleasesErrorResponse struct {
@@ -66178,7 +67725,8 @@ func (s *ListReleasesErrorResponseStatusCode) SetResponse(val ListReleasesErrorR
 	s.Response = val
 }
 
-func (*ListReleasesErrorResponseStatusCode) listReleasesRes() {}
+func (*ListReleasesErrorResponseStatusCode) listPlatformReleasesRes() {}
+func (*ListReleasesErrorResponseStatusCode) listReleasesRes()         {}
 
 // A page of the project's releases, newest first.
 // Ref: #
@@ -66209,7 +67757,8 @@ func (s *ListReleasesResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListReleasesResponse) listReleasesRes() {}
+func (*ListReleasesResponse) listPlatformReleasesRes() {}
+func (*ListReleasesResponse) listReleasesRes()         {}
 
 // ListSchemasErrorResponse represents sum type.
 type ListSchemasErrorResponse struct {
@@ -66474,7 +68023,8 @@ func (s *ListSchemasErrorResponseStatusCode) SetResponse(val ListSchemasErrorRes
 	s.Response = val
 }
 
-func (*ListSchemasErrorResponseStatusCode) listSchemasRes() {}
+func (*ListSchemasErrorResponseStatusCode) listPlatformSchemasRes() {}
+func (*ListSchemasErrorResponseStatusCode) listSchemasRes()         {}
 
 type ListSchemasKind string
 
@@ -66539,7 +68089,8 @@ func (s *ListSchemasResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListSchemasResponse) listSchemasRes() {}
+func (*ListSchemasResponse) listPlatformSchemasRes() {}
+func (*ListSchemasResponse) listSchemasRes()         {}
 
 type ListSchemasRevisions string
 
@@ -66849,7 +68400,8 @@ func (s *ListUserIdentityLinksErrorResponseStatusCode) SetResponse(val ListUserI
 	s.Response = val
 }
 
-func (*ListUserIdentityLinksErrorResponseStatusCode) listUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksErrorResponseStatusCode) listPlatformUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksErrorResponseStatusCode) listUserIdentityLinksRes()         {}
 
 type ListUserIdentityLinksForbidden ErrorDetails
 
@@ -66892,7 +68444,8 @@ func (s *ListUserIdentityLinksResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListUserIdentityLinksResponse) listUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksResponse) listPlatformUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksResponse) listUserIdentityLinksRes()         {}
 
 // ListUserIdentityLinksResponseHeaders wraps ListUserIdentityLinksResponse with response headers.
 type ListUserIdentityLinksResponseHeaders struct {
@@ -66920,7 +68473,8 @@ func (s *ListUserIdentityLinksResponseHeaders) SetResponse(val ListUserIdentityL
 	s.Response = val
 }
 
-func (*ListUserIdentityLinksResponseHeaders) listMyIdentityLinksRes() {}
+func (*ListUserIdentityLinksResponseHeaders) listMyIdentityLinksRes()         {}
+func (*ListUserIdentityLinksResponseHeaders) listMyPlatformIdentityLinksRes() {}
 
 type ListUserIdentityLinksUnauthorized ErrorDetails
 
@@ -67193,7 +68747,8 @@ func (s *ListUserPasskeysErrorResponseStatusCode) SetResponse(val ListUserPasske
 	s.Response = val
 }
 
-func (*ListUserPasskeysErrorResponseStatusCode) listUserPasskeysRes() {}
+func (*ListUserPasskeysErrorResponseStatusCode) listPlatformUserPasskeysRes() {}
+func (*ListUserPasskeysErrorResponseStatusCode) listUserPasskeysRes()         {}
 
 type ListUserPasskeysForbidden ErrorDetails
 
@@ -67236,7 +68791,8 @@ func (s *ListUserPasskeysResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListUserPasskeysResponse) listUserPasskeysRes() {}
+func (*ListUserPasskeysResponse) listPlatformUserPasskeysRes() {}
+func (*ListUserPasskeysResponse) listUserPasskeysRes()         {}
 
 // ListUserPasskeysResponseHeaders wraps ListUserPasskeysResponse with response headers.
 type ListUserPasskeysResponseHeaders struct {
@@ -67264,7 +68820,8 @@ func (s *ListUserPasskeysResponseHeaders) SetResponse(val ListUserPasskeysRespon
 	s.Response = val
 }
 
-func (*ListUserPasskeysResponseHeaders) listMyPasskeysRes() {}
+func (*ListUserPasskeysResponseHeaders) listMyPasskeysRes()         {}
+func (*ListUserPasskeysResponseHeaders) listMyPlatformPasskeysRes() {}
 
 type ListUserPasskeysResponsePasskeysItem struct {
 	// The unique identifier of the passkey.
@@ -67576,7 +69133,8 @@ func (s *ListUserTeamsErrorResponseStatusCode) SetResponse(val ListUserTeamsErro
 	s.Response = val
 }
 
-func (*ListUserTeamsErrorResponseStatusCode) listUserTeamsRes() {}
+func (*ListUserTeamsErrorResponseStatusCode) listPlatformUserTeamsRes() {}
+func (*ListUserTeamsErrorResponseStatusCode) listUserTeamsRes()         {}
 
 type ListUserTeamsForbidden ErrorDetails
 
@@ -67619,7 +69177,8 @@ func (s *ListUserTeamsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListUserTeamsResponse) listUserTeamsRes() {}
+func (*ListUserTeamsResponse) listPlatformUserTeamsRes() {}
+func (*ListUserTeamsResponse) listUserTeamsRes()         {}
 
 // ListUserTeamsResponseHeaders wraps ListUserTeamsResponse with response headers.
 type ListUserTeamsResponseHeaders struct {
@@ -67647,7 +69206,8 @@ func (s *ListUserTeamsResponseHeaders) SetResponse(val ListUserTeamsResponse) {
 	s.Response = val
 }
 
-func (*ListUserTeamsResponseHeaders) listMyTeamsRes() {}
+func (*ListUserTeamsResponseHeaders) listMyPlatformTeamsRes() {}
+func (*ListUserTeamsResponseHeaders) listMyTeamsRes()         {}
 
 type ListUserTeamsUnauthorized ErrorDetails
 
@@ -67916,7 +69476,8 @@ func (s *ListVariablesErrorResponseStatusCode) SetResponse(val ListVariablesErro
 	s.Response = val
 }
 
-func (*ListVariablesErrorResponseStatusCode) listVariablesRes() {}
+func (*ListVariablesErrorResponseStatusCode) listPlatformVariablesRes() {}
+func (*ListVariablesErrorResponseStatusCode) listVariablesRes()         {}
 
 type LookupInvitationBadRequest ErrorDetails
 
@@ -68371,7 +69932,8 @@ func (s *NotImplemented) SetDetails(val OptNotImplementedDetails) {
 	s.Details = val
 }
 
-func (*NotImplemented) createInvitationRes() {}
+func (*NotImplemented) createInvitationRes()         {}
+func (*NotImplemented) createPlatformInvitationRes() {}
 
 // Additional error-specific context.
 type NotImplementedDetails map[string]jx.Raw
@@ -68411,10 +69973,11 @@ func (s *OAuth2) SetScopes(val []string) {
 }
 
 // The OAuth settings of a project: whether the project's OAuth authorization server answers. It has
-// one shape in two places: the `oauth` resource of the bundle `buildRelease` (`POST /releases/build`)
-// takes, which publishes it as a new immutable revision, and the read-only revision `getOAuthSettings`
-// (`GET /oauth_settings/{oauth_settings_id}`) returns. Locally it is the `.zitadel/oauth/` descriptor
-// that `zitadel deploy` publishes with the rest of the bundle.
+// one shape in two places: the `oauth` resource of the bundle `buildRelease`
+// (`POST /projects/{project_id}/releases/build`) takes, which publishes it as a new immutable
+// revision, and the read-only revision `getOAuthSettings`
+// (`GET /projects/{project_id}/oauth_settings/{oauth_settings_id}`) returns. Locally it is the
+// `.zitadel/oauth/` descriptor that `zitadel deploy` publishes with the rest of the bundle.
 //
 // A release is the only writer: there is no operation that publishes OAuth settings on their own. A
 // release without `oauth` leaves the authorization server off.
@@ -68992,7 +70555,8 @@ func (s *OAuthSettingsRevisionResponse) SetOAuth(val OAuthSettings) {
 	s.OAuth = val
 }
 
-func (*OAuthSettingsRevisionResponse) getOAuthSettingsRes() {}
+func (*OAuthSettingsRevisionResponse) getOAuthSettingsRes()         {}
+func (*OAuthSettingsRevisionResponse) getPlatformOAuthSettingsRes() {}
 
 // Merged schema.
 // Ref: #
@@ -78484,6 +80048,328 @@ func (o OptListInvitationsType) Or(d ListInvitationsType) ListInvitationsType {
 	return d
 }
 
+// NewOptListPlatformEventsOrder returns new OptListPlatformEventsOrder with value set to v.
+func NewOptListPlatformEventsOrder(v ListPlatformEventsOrder) OptListPlatformEventsOrder {
+	return OptListPlatformEventsOrder{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformEventsOrder is optional ListPlatformEventsOrder.
+type OptListPlatformEventsOrder struct {
+	Value ListPlatformEventsOrder
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformEventsOrder was set.
+func (o OptListPlatformEventsOrder) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformEventsOrder) Reset() {
+	var v ListPlatformEventsOrder
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformEventsOrder) SetTo(v ListPlatformEventsOrder) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformEventsOrder) Get() (v ListPlatformEventsOrder, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformEventsOrder) Or(d ListPlatformEventsOrder) ListPlatformEventsOrder {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformFlowDefinitionsPurpose returns new OptListPlatformFlowDefinitionsPurpose with value set to v.
+func NewOptListPlatformFlowDefinitionsPurpose(v ListPlatformFlowDefinitionsPurpose) OptListPlatformFlowDefinitionsPurpose {
+	return OptListPlatformFlowDefinitionsPurpose{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformFlowDefinitionsPurpose is optional ListPlatformFlowDefinitionsPurpose.
+type OptListPlatformFlowDefinitionsPurpose struct {
+	Value ListPlatformFlowDefinitionsPurpose
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformFlowDefinitionsPurpose was set.
+func (o OptListPlatformFlowDefinitionsPurpose) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformFlowDefinitionsPurpose) Reset() {
+	var v ListPlatformFlowDefinitionsPurpose
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformFlowDefinitionsPurpose) SetTo(v ListPlatformFlowDefinitionsPurpose) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformFlowDefinitionsPurpose) Get() (v ListPlatformFlowDefinitionsPurpose, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformFlowDefinitionsPurpose) Or(d ListPlatformFlowDefinitionsPurpose) ListPlatformFlowDefinitionsPurpose {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformFlowDefinitionsRevisions returns new OptListPlatformFlowDefinitionsRevisions with value set to v.
+func NewOptListPlatformFlowDefinitionsRevisions(v ListPlatformFlowDefinitionsRevisions) OptListPlatformFlowDefinitionsRevisions {
+	return OptListPlatformFlowDefinitionsRevisions{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformFlowDefinitionsRevisions is optional ListPlatformFlowDefinitionsRevisions.
+type OptListPlatformFlowDefinitionsRevisions struct {
+	Value ListPlatformFlowDefinitionsRevisions
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformFlowDefinitionsRevisions was set.
+func (o OptListPlatformFlowDefinitionsRevisions) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformFlowDefinitionsRevisions) Reset() {
+	var v ListPlatformFlowDefinitionsRevisions
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformFlowDefinitionsRevisions) SetTo(v ListPlatformFlowDefinitionsRevisions) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformFlowDefinitionsRevisions) Get() (v ListPlatformFlowDefinitionsRevisions, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformFlowDefinitionsRevisions) Or(d ListPlatformFlowDefinitionsRevisions) ListPlatformFlowDefinitionsRevisions {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformInvitationsType returns new OptListPlatformInvitationsType with value set to v.
+func NewOptListPlatformInvitationsType(v ListPlatformInvitationsType) OptListPlatformInvitationsType {
+	return OptListPlatformInvitationsType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformInvitationsType is optional ListPlatformInvitationsType.
+type OptListPlatformInvitationsType struct {
+	Value ListPlatformInvitationsType
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformInvitationsType was set.
+func (o OptListPlatformInvitationsType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformInvitationsType) Reset() {
+	var v ListPlatformInvitationsType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformInvitationsType) SetTo(v ListPlatformInvitationsType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformInvitationsType) Get() (v ListPlatformInvitationsType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformInvitationsType) Or(d ListPlatformInvitationsType) ListPlatformInvitationsType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformMembersRelation returns new OptListPlatformMembersRelation with value set to v.
+func NewOptListPlatformMembersRelation(v ListPlatformMembersRelation) OptListPlatformMembersRelation {
+	return OptListPlatformMembersRelation{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformMembersRelation is optional ListPlatformMembersRelation.
+type OptListPlatformMembersRelation struct {
+	Value ListPlatformMembersRelation
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformMembersRelation was set.
+func (o OptListPlatformMembersRelation) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformMembersRelation) Reset() {
+	var v ListPlatformMembersRelation
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformMembersRelation) SetTo(v ListPlatformMembersRelation) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformMembersRelation) Get() (v ListPlatformMembersRelation, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformMembersRelation) Or(d ListPlatformMembersRelation) ListPlatformMembersRelation {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformSchemasKind returns new OptListPlatformSchemasKind with value set to v.
+func NewOptListPlatformSchemasKind(v ListPlatformSchemasKind) OptListPlatformSchemasKind {
+	return OptListPlatformSchemasKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformSchemasKind is optional ListPlatformSchemasKind.
+type OptListPlatformSchemasKind struct {
+	Value ListPlatformSchemasKind
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformSchemasKind was set.
+func (o OptListPlatformSchemasKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformSchemasKind) Reset() {
+	var v ListPlatformSchemasKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformSchemasKind) SetTo(v ListPlatformSchemasKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformSchemasKind) Get() (v ListPlatformSchemasKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformSchemasKind) Or(d ListPlatformSchemasKind) ListPlatformSchemasKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformSchemasRevisions returns new OptListPlatformSchemasRevisions with value set to v.
+func NewOptListPlatformSchemasRevisions(v ListPlatformSchemasRevisions) OptListPlatformSchemasRevisions {
+	return OptListPlatformSchemasRevisions{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformSchemasRevisions is optional ListPlatformSchemasRevisions.
+type OptListPlatformSchemasRevisions struct {
+	Value ListPlatformSchemasRevisions
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformSchemasRevisions was set.
+func (o OptListPlatformSchemasRevisions) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformSchemasRevisions) Reset() {
+	var v ListPlatformSchemasRevisions
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformSchemasRevisions) SetTo(v ListPlatformSchemasRevisions) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformSchemasRevisions) Get() (v ListPlatformSchemasRevisions, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformSchemasRevisions) Or(d ListPlatformSchemasRevisions) ListPlatformSchemasRevisions {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptListProjectMembersRelation returns new OptListProjectMembersRelation with value set to v.
 func NewOptListProjectMembersRelation(v ListProjectMembersRelation) OptListProjectMembersRelation {
 	return OptListProjectMembersRelation{
@@ -85920,6 +87806,52 @@ func (o OptProjAlreadyClaimedDetails) Or(d ProjAlreadyClaimedDetails) ProjAlread
 	return d
 }
 
+// NewOptProjCellForbiddenDetails returns new OptProjCellForbiddenDetails with value set to v.
+func NewOptProjCellForbiddenDetails(v ProjCellForbiddenDetails) OptProjCellForbiddenDetails {
+	return OptProjCellForbiddenDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjCellForbiddenDetails is optional ProjCellForbiddenDetails.
+type OptProjCellForbiddenDetails struct {
+	Value ProjCellForbiddenDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjCellForbiddenDetails was set.
+func (o OptProjCellForbiddenDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjCellForbiddenDetails) Reset() {
+	var v ProjCellForbiddenDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjCellForbiddenDetails) SetTo(v ProjCellForbiddenDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjCellForbiddenDetails) Get() (v ProjCellForbiddenDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjCellForbiddenDetails) Or(d ProjCellForbiddenDetails) ProjCellForbiddenDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptProjClaimExpiredDetails returns new OptProjClaimExpiredDetails with value set to v.
 func NewOptProjClaimExpiredDetails(v ProjClaimExpiredDetails) OptProjClaimExpiredDetails {
 	return OptProjClaimExpiredDetails{
@@ -86420,6 +88352,144 @@ func (o OptProjPreviewNotLiveDetails) Get() (v ProjPreviewNotLiveDetails, ok boo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptProjPreviewNotLiveDetails) Or(d ProjPreviewNotLiveDetails) ProjPreviewNotLiveDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptProjResidencyRequiredDetails returns new OptProjResidencyRequiredDetails with value set to v.
+func NewOptProjResidencyRequiredDetails(v ProjResidencyRequiredDetails) OptProjResidencyRequiredDetails {
+	return OptProjResidencyRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjResidencyRequiredDetails is optional ProjResidencyRequiredDetails.
+type OptProjResidencyRequiredDetails struct {
+	Value ProjResidencyRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjResidencyRequiredDetails was set.
+func (o OptProjResidencyRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjResidencyRequiredDetails) Reset() {
+	var v ProjResidencyRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjResidencyRequiredDetails) SetTo(v ProjResidencyRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjResidencyRequiredDetails) Get() (v ProjResidencyRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjResidencyRequiredDetails) Or(d ProjResidencyRequiredDetails) ProjResidencyRequiredDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptProjResidencyUnknownDetails returns new OptProjResidencyUnknownDetails with value set to v.
+func NewOptProjResidencyUnknownDetails(v ProjResidencyUnknownDetails) OptProjResidencyUnknownDetails {
+	return OptProjResidencyUnknownDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjResidencyUnknownDetails is optional ProjResidencyUnknownDetails.
+type OptProjResidencyUnknownDetails struct {
+	Value ProjResidencyUnknownDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjResidencyUnknownDetails was set.
+func (o OptProjResidencyUnknownDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjResidencyUnknownDetails) Reset() {
+	var v ProjResidencyUnknownDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjResidencyUnknownDetails) SetTo(v ProjResidencyUnknownDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjResidencyUnknownDetails) Get() (v ProjResidencyUnknownDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjResidencyUnknownDetails) Or(d ProjResidencyUnknownDetails) ProjResidencyUnknownDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptProjResidencyUnsupportedDetails returns new OptProjResidencyUnsupportedDetails with value set to v.
+func NewOptProjResidencyUnsupportedDetails(v ProjResidencyUnsupportedDetails) OptProjResidencyUnsupportedDetails {
+	return OptProjResidencyUnsupportedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjResidencyUnsupportedDetails is optional ProjResidencyUnsupportedDetails.
+type OptProjResidencyUnsupportedDetails struct {
+	Value ProjResidencyUnsupportedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjResidencyUnsupportedDetails was set.
+func (o OptProjResidencyUnsupportedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjResidencyUnsupportedDetails) Reset() {
+	var v ProjResidencyUnsupportedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjResidencyUnsupportedDetails) SetTo(v ProjResidencyUnsupportedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjResidencyUnsupportedDetails) Get() (v ProjResidencyUnsupportedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjResidencyUnsupportedDetails) Or(d ProjResidencyUnsupportedDetails) ProjResidencyUnsupportedDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -87754,6 +89824,52 @@ func (o OptRequestAPIEventDelegationType) Get() (v RequestAPIEventDelegationType
 
 // Or returns value if set, or given parameter if does not.
 func (o OptRequestAPIEventDelegationType) Or(d RequestAPIEventDelegationType) RequestAPIEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptResidencyID returns new OptResidencyID with value set to v.
+func NewOptResidencyID(v ResidencyID) OptResidencyID {
+	return OptResidencyID{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptResidencyID is optional ResidencyID.
+type OptResidencyID struct {
+	Value ResidencyID
+	Set   bool
+}
+
+// IsSet returns true if OptResidencyID was set.
+func (o OptResidencyID) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptResidencyID) Reset() {
+	var v ResidencyID
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptResidencyID) SetTo(v ResidencyID) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptResidencyID) Get() (v ResidencyID, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptResidencyID) Or(d ResidencyID) ResidencyID {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -94230,8 +96346,8 @@ func (s *PasswordSetPolicyInput) SetConfig(val PasswordSetConfig) {
 // untouched, an object merges recursively, `null` deletes the attribute, and any other value replaces
 // the stored one. The merged result is validated as a whole against the user's schema.
 //
-// Unlike `updateUser` (`PATCH /users/{user_id}`), this request cannot move the user to another schema:
-// schema upgrades are a management operation.
+// Unlike `updateUser` (`PATCH /projects/{project_id}/users/{user_id}`), this request cannot move the
+// user to another schema: schema upgrades are a management operation.
 // Ref: #
 type PatchMyUserRequest struct {
 	// The changed attributes only. `null` deletes an attribute; omitted keys are untouched.
@@ -94307,8 +96423,9 @@ func (s *PatchProjectRequest) SetPasswordHash(val OptNilPasswordHashPolicy) {
 // Ref: #
 type PatchUserRequest struct {
 	// The ID of the schema the user follows after this patch: the `id` that `publishSchema`
-	// (`POST /schemas`) returns or `listSchemas` (`GET /schemas`) lists. Omit it to keep the current
-	// schema. The schema must already be registered and be a revision of the user's current schema.
+	// (`POST /projects/{project_id}/schemas`) returns or `listSchemas`
+	// (`GET /projects/{project_id}/schemas`) lists. Omit it to keep the current schema. The schema must
+	// already be registered and be a revision of the user's current schema.
 	Schema OptString `json:"schema"`
 	// Set to `true` to check the patch without applying it. The response is what the real request would
 	// answer now; a `200` holds the user as the patch would leave them, with `metadata.updated_at`
@@ -94748,9 +96865,12 @@ func NewUserCreatePolicyPolicy(v UserCreatePolicy) Policy {
 	return s
 }
 
-func (*Policy) getPolicyRes()         {}
-func (*Policy) getPolicyRevisionRes() {}
-func (*Policy) publishPolicyRes()     {}
+func (*Policy) getPlatformPolicyRes()         {}
+func (*Policy) getPlatformPolicyRevisionRes() {}
+func (*Policy) getPolicyRes()                 {}
+func (*Policy) getPolicyRevisionRes()         {}
+func (*Policy) publishPlatformPolicyRes()     {}
+func (*Policy) publishPolicyRes()             {}
 
 // Merged schema.
 // Ref: #
@@ -97528,6 +99648,59 @@ func (s *ProjAlreadyClaimedDetails) init() ProjAlreadyClaimedDetails {
 
 // Merged schema.
 // Ref: #
+type ProjCellForbidden struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjCellForbiddenDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjCellForbidden) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjCellForbidden) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjCellForbidden) GetDetails() OptProjCellForbiddenDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjCellForbidden) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjCellForbidden) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjCellForbidden) SetDetails(val OptProjCellForbiddenDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjCellForbiddenDetails map[string]jx.Raw
+
+func (s *ProjCellForbiddenDetails) init() ProjCellForbiddenDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type ProjClaimExpired struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -98107,6 +100280,165 @@ func (s *ProjPreviewNotLive) SetDetails(val OptProjPreviewNotLiveDetails) {
 type ProjPreviewNotLiveDetails map[string]jx.Raw
 
 func (s *ProjPreviewNotLiveDetails) init() ProjPreviewNotLiveDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ProjResidencyRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjResidencyRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjResidencyRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjResidencyRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjResidencyRequired) GetDetails() OptProjResidencyRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjResidencyRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjResidencyRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjResidencyRequired) SetDetails(val OptProjResidencyRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjResidencyRequiredDetails map[string]jx.Raw
+
+func (s *ProjResidencyRequiredDetails) init() ProjResidencyRequiredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ProjResidencyUnknown struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjResidencyUnknownDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjResidencyUnknown) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjResidencyUnknown) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjResidencyUnknown) GetDetails() OptProjResidencyUnknownDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjResidencyUnknown) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjResidencyUnknown) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjResidencyUnknown) SetDetails(val OptProjResidencyUnknownDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjResidencyUnknownDetails map[string]jx.Raw
+
+func (s *ProjResidencyUnknownDetails) init() ProjResidencyUnknownDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ProjResidencyUnsupported struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjResidencyUnsupportedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjResidencyUnsupported) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjResidencyUnsupported) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjResidencyUnsupported) GetDetails() OptProjResidencyUnsupportedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjResidencyUnsupported) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjResidencyUnsupported) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjResidencyUnsupported) SetDetails(val OptProjResidencyUnsupportedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjResidencyUnsupportedDetails map[string]jx.Raw
+
+func (s *ProjResidencyUnsupportedDetails) init() ProjResidencyUnsupportedDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -99097,6 +101429,9 @@ type ProjectDetailResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 	// The time when the project was last updated.
 	UpdatedAt time.Time `json:"updated_at"`
+	// The data residency the project's data is kept in. Absent where the server keeps every project where
+	// it runs, as on a self-hosted server. It cannot be changed.
+	Residency OptResidencyID `json:"residency"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
 	// The team that owns the project, which is how its members administer it. Null when no team owns the
@@ -99131,6 +101466,11 @@ func (s *ProjectDetailResponse) GetCreatedAt() time.Time {
 // GetUpdatedAt returns the value of UpdatedAt.
 func (s *ProjectDetailResponse) GetUpdatedAt() time.Time {
 	return s.UpdatedAt
+}
+
+// GetResidency returns the value of Residency.
+func (s *ProjectDetailResponse) GetResidency() OptResidencyID {
+	return s.Residency
 }
 
 // GetPasswordHash returns the value of PasswordHash.
@@ -99168,6 +101508,11 @@ func (s *ProjectDetailResponse) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
+// SetResidency sets the value of Residency.
+func (s *ProjectDetailResponse) SetResidency(val OptResidencyID) {
+	s.Residency = val
+}
+
 // SetPasswordHash sets the value of PasswordHash.
 func (s *ProjectDetailResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
@@ -99178,8 +101523,10 @@ func (s *ProjectDetailResponse) SetOwningTeamID(val NilTeamID) {
 	s.OwningTeamID = val
 }
 
-func (*ProjectDetailResponse) getProjectRes()    {}
-func (*ProjectDetailResponse) updateProjectRes() {}
+func (*ProjectDetailResponse) getPlatformRes()    {}
+func (*ProjectDetailResponse) getProjectRes()     {}
+func (*ProjectDetailResponse) updatePlatformRes() {}
+func (*ProjectDetailResponse) updateProjectRes()  {}
 
 type ProjectID string
 
@@ -99229,7 +101576,7 @@ func (s *ProjectMember) SetSources(val []ProjectMemberSource) {
 // Ref: #
 type ProjectMemberGrantSource struct {
 	Type ProjectMemberGrantSourceType `json:"type"`
-	// The grant (`asgn_<opaque>`), as served by `GET /grants/{id}`.
+	// The grant (`asgn_<opaque>`), as served by `GET /projects/{project_id}/grants/{id}`.
 	GrantID string `json:"grant_id"`
 	// The team the grant is to, absent for a grant to the person directly.
 	Team OptTeamRef `json:"team"`
@@ -99623,6 +101970,9 @@ type ProjectResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 	// The time when the project was last updated.
 	UpdatedAt time.Time `json:"updated_at"`
+	// The data residency the project's data is kept in. Absent where the server keeps every project where
+	// it runs, as on a self-hosted server. It cannot be changed.
+	Residency OptResidencyID `json:"residency"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
 }
@@ -99650,6 +102000,11 @@ func (s *ProjectResponse) GetCreatedAt() time.Time {
 // GetUpdatedAt returns the value of UpdatedAt.
 func (s *ProjectResponse) GetUpdatedAt() time.Time {
 	return s.UpdatedAt
+}
+
+// GetResidency returns the value of Residency.
+func (s *ProjectResponse) GetResidency() OptResidencyID {
+	return s.Residency
 }
 
 // GetPasswordHash returns the value of PasswordHash.
@@ -99680,6 +102035,11 @@ func (s *ProjectResponse) SetCreatedAt(val time.Time) {
 // SetUpdatedAt sets the value of UpdatedAt.
 func (s *ProjectResponse) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
+}
+
+// SetResidency sets the value of Residency.
+func (s *ProjectResponse) SetResidency(val OptResidencyID) {
+	s.Residency = val
 }
 
 // SetPasswordHash sets the value of PasswordHash.
@@ -100642,7 +103002,8 @@ func (s *PublishApplicationErrorResponseStatusCode) SetResponse(val PublishAppli
 	s.Response = val
 }
 
-func (*PublishApplicationErrorResponseStatusCode) publishApplicationRes() {}
+func (*PublishApplicationErrorResponseStatusCode) publishApplicationRes()         {}
+func (*PublishApplicationErrorResponseStatusCode) publishPlatformApplicationRes() {}
 
 type PublishApplicationForbidden ErrorDetails
 
@@ -101011,7 +103372,8 @@ func (s *PublishBrandingErrorResponseStatusCode) SetResponse(val PublishBranding
 	s.Response = val
 }
 
-func (*PublishBrandingErrorResponseStatusCode) publishBrandingRes() {}
+func (*PublishBrandingErrorResponseStatusCode) publishBrandingRes()         {}
+func (*PublishBrandingErrorResponseStatusCode) publishPlatformBrandingRes() {}
 
 // PublishFlowDefinitionErrorResponse represents sum type.
 type PublishFlowDefinitionErrorResponse struct {
@@ -101416,7 +103778,8 @@ func (s *PublishFlowDefinitionErrorResponseStatusCode) SetResponse(val PublishFl
 	s.Response = val
 }
 
-func (*PublishFlowDefinitionErrorResponseStatusCode) publishFlowDefinitionRes() {}
+func (*PublishFlowDefinitionErrorResponseStatusCode) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionErrorResponseStatusCode) publishPlatformFlowDefinitionRes() {}
 
 type PublishIdpBadRequest ErrorDetails
 
@@ -101799,7 +104162,8 @@ func (s *PublishIdpErrorResponseStatusCode) SetResponse(val PublishIdpErrorRespo
 	s.Response = val
 }
 
-func (*PublishIdpErrorResponseStatusCode) publishIdpRes() {}
+func (*PublishIdpErrorResponseStatusCode) publishIdpRes()         {}
+func (*PublishIdpErrorResponseStatusCode) publishPlatformIdpRes() {}
 
 type PublishIdpForbidden ErrorDetails
 
@@ -101816,6 +104180,131 @@ func (*PublishIdpOK) publishIdpRes() {}
 type PublishIdpUnauthorized ErrorDetails
 
 func (*PublishIdpUnauthorized) publishIdpRes() {}
+
+type PublishPlatformApplicationBadRequest ErrorDetails
+
+func (*PublishPlatformApplicationBadRequest) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationConflict ErrorDetails
+
+func (*PublishPlatformApplicationConflict) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationCreated CreateApplicationResponse
+
+func (*PublishPlatformApplicationCreated) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationForbidden ErrorDetails
+
+func (*PublishPlatformApplicationForbidden) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationNotFound ErrorDetails
+
+func (*PublishPlatformApplicationNotFound) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationOK CreateApplicationResponse
+
+func (*PublishPlatformApplicationOK) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationUnauthorized ErrorDetails
+
+func (*PublishPlatformApplicationUnauthorized) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationUnprocessableEntity ErrorDetails
+
+func (*PublishPlatformApplicationUnprocessableEntity) publishPlatformApplicationRes() {}
+
+type PublishPlatformIdpBadRequest ErrorDetails
+
+func (*PublishPlatformIdpBadRequest) publishPlatformIdpRes() {}
+
+type PublishPlatformIdpCreated IdpResponse
+
+func (*PublishPlatformIdpCreated) publishPlatformIdpRes() {}
+
+type PublishPlatformIdpForbidden ErrorDetails
+
+func (*PublishPlatformIdpForbidden) publishPlatformIdpRes() {}
+
+type PublishPlatformIdpNotFound ErrorDetails
+
+func (*PublishPlatformIdpNotFound) publishPlatformIdpRes() {}
+
+type PublishPlatformIdpOK IdpResponse
+
+func (*PublishPlatformIdpOK) publishPlatformIdpRes() {}
+
+type PublishPlatformIdpUnauthorized ErrorDetails
+
+func (*PublishPlatformIdpUnauthorized) publishPlatformIdpRes() {}
+
+// PublishPlatformSchemaReq represents sum type.
+type PublishPlatformSchemaReq struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       PublishPlatformSchemaReqType
+	UserSchema UserSchema
+	SchemaURL  SchemaURL
+}
+
+// PublishPlatformSchemaReqType is oneOf type of PublishPlatformSchemaReq.
+type PublishPlatformSchemaReqType string
+
+// Possible values for PublishPlatformSchemaReqType.
+const (
+	UserSchemaPublishPlatformSchemaReq PublishPlatformSchemaReqType = "user-schema"
+	SchemaURLPublishPlatformSchemaReq  PublishPlatformSchemaReqType = "schema-url"
+)
+
+// IsUserSchema reports whether PublishPlatformSchemaReq is UserSchema.
+func (s PublishPlatformSchemaReq) IsUserSchema() bool {
+	return s.Type == UserSchemaPublishPlatformSchemaReq
+}
+
+// IsSchemaURL reports whether PublishPlatformSchemaReq is SchemaURL.
+func (s PublishPlatformSchemaReq) IsSchemaURL() bool {
+	return s.Type == SchemaURLPublishPlatformSchemaReq
+}
+
+// SetUserSchema sets PublishPlatformSchemaReq to UserSchema.
+func (s *PublishPlatformSchemaReq) SetUserSchema(v UserSchema) {
+	s.Type = UserSchemaPublishPlatformSchemaReq
+	s.UserSchema = v
+}
+
+// GetUserSchema returns UserSchema and true boolean if PublishPlatformSchemaReq is UserSchema.
+func (s PublishPlatformSchemaReq) GetUserSchema() (v UserSchema, ok bool) {
+	if !s.IsUserSchema() {
+		return v, false
+	}
+	return s.UserSchema, true
+}
+
+// NewUserSchemaPublishPlatformSchemaReq returns new PublishPlatformSchemaReq from UserSchema.
+func NewUserSchemaPublishPlatformSchemaReq(v UserSchema) PublishPlatformSchemaReq {
+	var s PublishPlatformSchemaReq
+	s.SetUserSchema(v)
+	return s
+}
+
+// SetSchemaURL sets PublishPlatformSchemaReq to SchemaURL.
+func (s *PublishPlatformSchemaReq) SetSchemaURL(v SchemaURL) {
+	s.Type = SchemaURLPublishPlatformSchemaReq
+	s.SchemaURL = v
+}
+
+// GetSchemaURL returns SchemaURL and true boolean if PublishPlatformSchemaReq is SchemaURL.
+func (s PublishPlatformSchemaReq) GetSchemaURL() (v SchemaURL, ok bool) {
+	if !s.IsSchemaURL() {
+		return v, false
+	}
+	return s.SchemaURL, true
+}
+
+// NewSchemaURLPublishPlatformSchemaReq returns new PublishPlatformSchemaReq from SchemaURL.
+func NewSchemaURLPublishPlatformSchemaReq(v SchemaURL) PublishPlatformSchemaReq {
+	var s PublishPlatformSchemaReq
+	s.SetSchemaURL(v)
+	return s
+}
 
 // PublishPolicyErrorResponse represents sum type.
 type PublishPolicyErrorResponse struct {
@@ -102164,7 +104653,8 @@ func (s *PublishPolicyErrorResponseStatusCode) SetResponse(val PublishPolicyErro
 	s.Response = val
 }
 
-func (*PublishPolicyErrorResponseStatusCode) publishPolicyRes() {}
+func (*PublishPolicyErrorResponseStatusCode) publishPlatformPolicyRes() {}
+func (*PublishPolicyErrorResponseStatusCode) publishPolicyRes()         {}
 
 // One publish of a policy of the project. `policy` selects the template, and `config` sets that
 // template's settings. A setting left out is off, and `{}` switches every rule off. The policy catalog
@@ -102782,7 +105272,8 @@ func (s *PublishSchemaErrorResponseStatusCode) SetResponse(val PublishSchemaErro
 	s.Response = val
 }
 
-func (*PublishSchemaErrorResponseStatusCode) publishSchemaRes() {}
+func (*PublishSchemaErrorResponseStatusCode) publishPlatformSchemaRes() {}
+func (*PublishSchemaErrorResponseStatusCode) publishSchemaRes()         {}
 
 // PublishSchemaReq represents sum type.
 type PublishSchemaReq struct {
@@ -103144,7 +105635,8 @@ func (s *QueryApplicationsErrorResponseStatusCode) SetResponse(val QueryApplicat
 	s.Response = val
 }
 
-func (*QueryApplicationsErrorResponseStatusCode) queryApplicationsRes() {}
+func (*QueryApplicationsErrorResponseStatusCode) queryApplicationsRes()         {}
+func (*QueryApplicationsErrorResponseStatusCode) queryPlatformApplicationsRes() {}
 
 type QueryApplicationsForbidden ErrorDetails
 
@@ -103302,7 +105794,8 @@ func (s *QueryApplicationsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryApplicationsResponse) queryApplicationsRes() {}
+func (*QueryApplicationsResponse) queryApplicationsRes()         {}
+func (*QueryApplicationsResponse) queryPlatformApplicationsRes() {}
 
 type QueryApplicationsUnauthorized ErrorDetails
 
@@ -103659,7 +106152,8 @@ func (s *QueryGrantsErrorResponseStatusCode) SetResponse(val QueryGrantsErrorRes
 	s.Response = val
 }
 
-func (*QueryGrantsErrorResponseStatusCode) queryGrantsRes() {}
+func (*QueryGrantsErrorResponseStatusCode) queryGrantsRes()         {}
+func (*QueryGrantsErrorResponseStatusCode) queryPlatformGrantsRes() {}
 
 type QueryGrantsForbidden ErrorDetails
 
@@ -103825,7 +106319,8 @@ func (s *QueryGrantsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryGrantsResponse) queryGrantsRes() {}
+func (*QueryGrantsResponse) queryGrantsRes()         {}
+func (*QueryGrantsResponse) queryPlatformGrantsRes() {}
 
 type QueryGrantsUnauthorized ErrorDetails
 
@@ -104124,7 +106619,8 @@ func (s *QueryIdpsErrorResponseStatusCode) SetResponse(val QueryIdpsErrorRespons
 	s.Response = val
 }
 
-func (*QueryIdpsErrorResponseStatusCode) queryIdpsRes() {}
+func (*QueryIdpsErrorResponseStatusCode) queryIdpsRes()         {}
+func (*QueryIdpsErrorResponseStatusCode) queryPlatformIdpsRes() {}
 
 type QueryIdpsForbidden ErrorDetails
 
@@ -104283,11 +106779,100 @@ func (s *QueryIdpsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryIdpsResponse) queryIdpsRes() {}
+func (*QueryIdpsResponse) queryIdpsRes()         {}
+func (*QueryIdpsResponse) queryPlatformIdpsRes() {}
 
 type QueryIdpsUnauthorized ErrorDetails
 
 func (*QueryIdpsUnauthorized) queryIdpsRes() {}
+
+type QueryPlatformApplicationsBadRequest ErrorDetails
+
+func (*QueryPlatformApplicationsBadRequest) queryPlatformApplicationsRes() {}
+
+type QueryPlatformApplicationsForbidden ErrorDetails
+
+func (*QueryPlatformApplicationsForbidden) queryPlatformApplicationsRes() {}
+
+type QueryPlatformApplicationsNotFound ErrorDetails
+
+func (*QueryPlatformApplicationsNotFound) queryPlatformApplicationsRes() {}
+
+type QueryPlatformApplicationsUnauthorized ErrorDetails
+
+func (*QueryPlatformApplicationsUnauthorized) queryPlatformApplicationsRes() {}
+
+type QueryPlatformGrantsBadRequest ErrorDetails
+
+func (*QueryPlatformGrantsBadRequest) queryPlatformGrantsRes() {}
+
+type QueryPlatformGrantsForbidden ErrorDetails
+
+func (*QueryPlatformGrantsForbidden) queryPlatformGrantsRes() {}
+
+type QueryPlatformGrantsUnauthorized ErrorDetails
+
+func (*QueryPlatformGrantsUnauthorized) queryPlatformGrantsRes() {}
+
+type QueryPlatformIdpsBadRequest ErrorDetails
+
+func (*QueryPlatformIdpsBadRequest) queryPlatformIdpsRes() {}
+
+type QueryPlatformIdpsForbidden ErrorDetails
+
+func (*QueryPlatformIdpsForbidden) queryPlatformIdpsRes() {}
+
+type QueryPlatformIdpsNotFound ErrorDetails
+
+func (*QueryPlatformIdpsNotFound) queryPlatformIdpsRes() {}
+
+type QueryPlatformIdpsUnauthorized ErrorDetails
+
+func (*QueryPlatformIdpsUnauthorized) queryPlatformIdpsRes() {}
+
+type QueryPlatformSessionsBadRequest ErrorDetails
+
+func (*QueryPlatformSessionsBadRequest) queryPlatformSessionsRes() {}
+
+type QueryPlatformSessionsForbidden ErrorDetails
+
+func (*QueryPlatformSessionsForbidden) queryPlatformSessionsRes() {}
+
+type QueryPlatformSessionsUnauthorized ErrorDetails
+
+func (*QueryPlatformSessionsUnauthorized) queryPlatformSessionsRes() {}
+
+type QueryPlatformTeamsBadRequest ErrorDetails
+
+func (*QueryPlatformTeamsBadRequest) queryPlatformTeamsRes() {}
+
+type QueryPlatformTeamsForbidden ErrorDetails
+
+func (*QueryPlatformTeamsForbidden) queryPlatformTeamsRes() {}
+
+type QueryPlatformTeamsNotFound ErrorDetails
+
+func (*QueryPlatformTeamsNotFound) queryPlatformTeamsRes() {}
+
+type QueryPlatformTeamsTooManyRequests ErrorDetails
+
+func (*QueryPlatformTeamsTooManyRequests) queryPlatformTeamsRes() {}
+
+type QueryPlatformTeamsUnauthorized ErrorDetails
+
+func (*QueryPlatformTeamsUnauthorized) queryPlatformTeamsRes() {}
+
+type QueryPlatformUsersBadRequest ErrorDetails
+
+func (*QueryPlatformUsersBadRequest) queryPlatformUsersRes() {}
+
+type QueryPlatformUsersForbidden ErrorDetails
+
+func (*QueryPlatformUsersForbidden) queryPlatformUsersRes() {}
+
+type QueryPlatformUsersUnauthorized ErrorDetails
+
+func (*QueryPlatformUsersUnauthorized) queryPlatformUsersRes() {}
 
 type QueryProjectsBadRequest ErrorDetails
 
@@ -105014,7 +107599,8 @@ func (s *QuerySessionsErrorResponseStatusCode) SetResponse(val QuerySessionsErro
 	s.Response = val
 }
 
-func (*QuerySessionsErrorResponseStatusCode) querySessionsRes() {}
+func (*QuerySessionsErrorResponseStatusCode) queryPlatformSessionsRes() {}
+func (*QuerySessionsErrorResponseStatusCode) querySessionsRes()         {}
 
 type QuerySessionsForbidden ErrorDetails
 
@@ -105164,7 +107750,8 @@ func (s *QuerySessionsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QuerySessionsResponse) querySessionsRes() {}
+func (*QuerySessionsResponse) queryPlatformSessionsRes() {}
+func (*QuerySessionsResponse) querySessionsRes()         {}
 
 // QuerySessionsResponseHeaders wraps QuerySessionsResponse with response headers.
 type QuerySessionsResponseHeaders struct {
@@ -105192,7 +107779,8 @@ func (s *QuerySessionsResponseHeaders) SetResponse(val QuerySessionsResponse) {
 	s.Response = val
 }
 
-func (*QuerySessionsResponseHeaders) listMySessionsRes() {}
+func (*QuerySessionsResponseHeaders) listMyPlatformSessionsRes() {}
+func (*QuerySessionsResponseHeaders) listMySessionsRes()         {}
 
 type QuerySessionsUnauthorized ErrorDetails
 
@@ -105519,7 +108107,8 @@ func (s *QueryTeamsErrorResponseStatusCode) SetResponse(val QueryTeamsErrorRespo
 	s.Response = val
 }
 
-func (*QueryTeamsErrorResponseStatusCode) queryTeamsRes() {}
+func (*QueryTeamsErrorResponseStatusCode) queryPlatformTeamsRes() {}
+func (*QueryTeamsErrorResponseStatusCode) queryTeamsRes()         {}
 
 type QueryTeamsForbidden ErrorDetails
 
@@ -105676,7 +108265,8 @@ func (s *QueryTeamsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryTeamsResponse) queryTeamsRes() {}
+func (*QueryTeamsResponse) queryPlatformTeamsRes() {}
+func (*QueryTeamsResponse) queryTeamsRes()         {}
 
 type QueryTeamsTooManyRequests ErrorDetails
 
@@ -105979,7 +108569,8 @@ func (s *QueryUsersErrorResponseStatusCode) SetResponse(val QueryUsersErrorRespo
 	s.Response = val
 }
 
-func (*QueryUsersErrorResponseStatusCode) queryUsersRes() {}
+func (*QueryUsersErrorResponseStatusCode) queryPlatformUsersRes() {}
+func (*QueryUsersErrorResponseStatusCode) queryUsersRes()         {}
 
 type QueryUsersForbidden ErrorDetails
 
@@ -106144,7 +108735,8 @@ func (s *QueryUsersResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryUsersResponse) queryUsersRes() {}
+func (*QueryUsersResponse) queryPlatformUsersRes() {}
+func (*QueryUsersResponse) queryUsersRes()         {}
 
 type QueryUsersUnauthorized ErrorDetails
 
@@ -107107,10 +109699,11 @@ func (s *RelUnresolvedReferenceDetails) init() RelUnresolvedReferenceDetails {
 //
 // A release owns pointers and metadata, not content: it records which revisions belong together. To
 // get the resource bytes, resolve each `revision_id` through the per-kind read endpoints
-// (`GET /schemas/{schema_id}`, `GET /flow_definitions/{flow_definition_id}`, …).
+// (`GET /projects/{project_id}/schemas/{schema_id}`,
+// `GET /projects/{project_id}/flow_definitions/{flow_definition_id}`, …).
 //
 // A release exists on its own and is not tied to an origin. Deploying it is a separate call
-// (`createDeployment` (`POST /deployments`)).
+// (`createDeployment` (`POST /projects/{project_id}/deployments`)).
 //
 // A release has two identifiers. `id` is the one paths and `release_id` fields take. `content_hash` is
 // the digest of the content the release pins. The CLI prints it, builds pin it, and fields that name
@@ -107131,7 +109724,8 @@ type Release struct {
 	// named it stay in the history.
 	RevokedAt NilDateTime `json:"revoked_at"`
 	// The revisions this release pins, one entry per `(kind, handle)`. Never empty, because a release must
-	// contain at least one resource, and never longer than the set `POST /releases` accepts.
+	// contain at least one resource, and never longer than the set `POST /projects/{project_id}/releases`
+	// accepts.
 	Pointers []ReleasePointer `json:"pointers"`
 }
 
@@ -107195,8 +109789,10 @@ func (s *Release) SetPointers(val []ReleasePointer) {
 	s.Pointers = val
 }
 
-func (*Release) getReleaseRes()    {}
-func (*Release) revokeReleaseRes() {}
+func (*Release) getPlatformReleaseRes()    {}
+func (*Release) getReleaseRes()            {}
+func (*Release) revokePlatformReleaseRes() {}
+func (*Release) revokeReleaseRes()         {}
 
 type ReleaseContentHash string
 
@@ -107990,8 +110586,8 @@ func (s *ReleasePointer) SetRevisionID(val string) {
 // The kind is explicit, not inferred from `revision_id`, because a revision ID does not always
 // identify its kind: a schema's is its `$id`, which may be any URL.
 //
-// `flow_definition` rather than `flow`: a release pins the definitions served at `/flow_definitions`,
-// not the runtime flows at `/flows`.
+// `flow_definition` rather than `flow`: a release pins the definitions served at
+// `/projects/{project_id}/flow_definitions`, not the runtime flows at `/projects/{project_id}/flows`.
 // Ref: #
 type ReleasePointerKind string
 
@@ -108600,10 +111196,10 @@ func (s *ReleaseRevokedPayload) SetContentHash(val ReleaseContentHash) {
 	s.ContentHash = val
 }
 
-// A release without its pinned set: the shape `GET /releases` returns.
+// A release without its pinned set: the shape `GET /projects/{project_id}/releases` returns.
 //
 // Pointers are omitted rather than optional, so a list entry can never be mistaken for a release that
-// pins nothing. Fetch them with `GET /releases/{release_id}`.
+// pins nothing. Fetch them with `GET /projects/{project_id}/releases/{release_id}`.
 // Ref: #
 type ReleaseSummary struct {
 	// The release ID, opaque and immutable, assigned when the release is assembled.
@@ -108666,6 +111262,33 @@ func (s *ReleaseSummary) SetMetadata(val ReleaseMetadata) {
 func (s *ReleaseSummary) SetRevokedAt(val NilDateTime) {
 	s.RevokedAt = val
 }
+
+// RemovePlatformOriginNoContent is response for RemovePlatformOrigin operation.
+type RemovePlatformOriginNoContent struct{}
+
+func (*RemovePlatformOriginNoContent) removePlatformOriginRes() {}
+
+type RemovePlatformOriginReq struct {
+	// The origin pattern exactly as stored on the project: the string that `createProject`
+	// (`POST /projects`), `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin`
+	// (`POST /projects/{project_id}/origins`) returns.
+	Pattern string `json:"pattern"`
+}
+
+// GetPattern returns the value of Pattern.
+func (s *RemovePlatformOriginReq) GetPattern() string {
+	return s.Pattern
+}
+
+// SetPattern sets the value of Pattern.
+func (s *RemovePlatformOriginReq) SetPattern(val string) {
+	s.Pattern = val
+}
+
+// RemovePlatformPreviewNoContent is response for RemovePlatformPreview operation.
+type RemovePlatformPreviewNoContent struct{}
+
+func (*RemovePlatformPreviewNoContent) removePlatformPreviewRes() {}
 
 // The preview to remove.
 // Ref: #
@@ -109060,7 +111683,8 @@ func (s *RemoveProjectOriginErrorResponseStatusCode) SetResponse(val RemoveProje
 	s.Response = val
 }
 
-func (*RemoveProjectOriginErrorResponseStatusCode) removeProjectOriginRes() {}
+func (*RemoveProjectOriginErrorResponseStatusCode) removePlatformOriginRes() {}
+func (*RemoveProjectOriginErrorResponseStatusCode) removeProjectOriginRes()  {}
 
 // RemoveProjectOriginNoContent is response for RemoveProjectOrigin operation.
 type RemoveProjectOriginNoContent struct{}
@@ -109403,7 +112027,8 @@ func (s *RemoveProjectPreviewErrorResponseStatusCode) SetResponse(val RemoveProj
 	s.Response = val
 }
 
-func (*RemoveProjectPreviewErrorResponseStatusCode) removeProjectPreviewRes() {}
+func (*RemoveProjectPreviewErrorResponseStatusCode) removePlatformPreviewRes() {}
+func (*RemoveProjectPreviewErrorResponseStatusCode) removeProjectPreviewRes()  {}
 
 // RemoveProjectPreviewNoContent is response for RemoveProjectPreview operation.
 type RemoveProjectPreviewNoContent struct{}
@@ -110085,6 +112710,79 @@ func (s *RequestAPIPayloadMethod) UnmarshalText(data []byte) error {
 	}
 }
 
+// The residencies a project can be created in.
+// Ref: #
+type ResidenciesResponse struct {
+	// The residencies, ordered by `id`. Empty when the server keeps every project where it runs.
+	Residencies []Residency `json:"residencies"`
+	// Whether `createProject` must name a residency. When false, it takes none.
+	Required bool `json:"required"`
+}
+
+// GetResidencies returns the value of Residencies.
+func (s *ResidenciesResponse) GetResidencies() []Residency {
+	return s.Residencies
+}
+
+// GetRequired returns the value of Required.
+func (s *ResidenciesResponse) GetRequired() bool {
+	return s.Required
+}
+
+// SetResidencies sets the value of Residencies.
+func (s *ResidenciesResponse) SetResidencies(val []Residency) {
+	s.Residencies = val
+}
+
+// SetRequired sets the value of Required.
+func (s *ResidenciesResponse) SetRequired(val bool) {
+	s.Required = val
+}
+
+func (*ResidenciesResponse) getResidenciesRes() {}
+
+// A legal area a project's data can be kept in.
+// Ref: #
+type Residency struct {
+	ID ResidencyID `json:"id"`
+	// The residency's name, for a person to choose by, such as `European Union`.
+	Name string `json:"name"`
+	// The legal area the data stays in, such as `EU` or `US`.
+	Jurisdiction string `json:"jurisdiction"`
+}
+
+// GetID returns the value of ID.
+func (s *Residency) GetID() ResidencyID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *Residency) GetName() string {
+	return s.Name
+}
+
+// GetJurisdiction returns the value of Jurisdiction.
+func (s *Residency) GetJurisdiction() string {
+	return s.Jurisdiction
+}
+
+// SetID sets the value of ID.
+func (s *Residency) SetID(val ResidencyID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *Residency) SetName(val string) {
+	s.Name = val
+}
+
+// SetJurisdiction sets the value of Jurisdiction.
+func (s *Residency) SetJurisdiction(val string) {
+	s.Jurisdiction = val
+}
+
+type ResidencyID string
+
 // RevokeMyConsentErrorResponse represents sum type.
 type RevokeMyConsentErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -110348,7 +113046,8 @@ func (s *RevokeMyConsentErrorResponseStatusCode) SetResponse(val RevokeMyConsent
 	s.Response = val
 }
 
-func (*RevokeMyConsentErrorResponseStatusCode) revokeMyConsentRes() {}
+func (*RevokeMyConsentErrorResponseStatusCode) revokeMyConsentRes()         {}
+func (*RevokeMyConsentErrorResponseStatusCode) revokeMyPlatformConsentRes() {}
 
 // RevokeMyConsentNoContent is response for RevokeMyConsent operation.
 type RevokeMyConsentNoContent struct{}
@@ -110618,7 +113317,8 @@ func (s *RevokeMyConsentsErrorResponseStatusCode) SetResponse(val RevokeMyConsen
 	s.Response = val
 }
 
-func (*RevokeMyConsentsErrorResponseStatusCode) revokeMyConsentsRes() {}
+func (*RevokeMyConsentsErrorResponseStatusCode) revokeMyConsentsRes()         {}
+func (*RevokeMyConsentsErrorResponseStatusCode) revokeMyPlatformConsentsRes() {}
 
 // RevokeMyConsentsNoContent is response for RevokeMyConsents operation.
 type RevokeMyConsentsNoContent struct{}
@@ -110991,6 +113691,33 @@ type RevokeMyPersonalAccessTokenUnauthorized ErrorDetails
 
 func (*RevokeMyPersonalAccessTokenUnauthorized) revokeMyPersonalAccessTokenRes() {}
 
+// RevokeMyPlatformConsentNoContent is response for RevokeMyPlatformConsent operation.
+type RevokeMyPlatformConsentNoContent struct{}
+
+func (*RevokeMyPlatformConsentNoContent) revokeMyPlatformConsentRes() {}
+
+// RevokeMyPlatformConsentsNoContent is response for RevokeMyPlatformConsents operation.
+type RevokeMyPlatformConsentsNoContent struct{}
+
+func (*RevokeMyPlatformConsentsNoContent) revokeMyPlatformConsentsRes() {}
+
+// RevokeMyPlatformSessionNoContent is response for RevokeMyPlatformSession operation.
+type RevokeMyPlatformSessionNoContent struct {
+	SetCookie string
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *RevokeMyPlatformSessionNoContent) GetSetCookie() string {
+	return s.SetCookie
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *RevokeMyPlatformSessionNoContent) SetSetCookie(val string) {
+	s.SetCookie = val
+}
+
+func (*RevokeMyPlatformSessionNoContent) revokeMyPlatformSessionRes() {}
+
 // RevokeMySessionErrorResponse represents sum type.
 type RevokeMySessionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -111282,7 +114009,8 @@ func (s *RevokeMySessionErrorResponseStatusCode) SetResponse(val RevokeMySession
 	s.Response = val
 }
 
-func (*RevokeMySessionErrorResponseStatusCode) revokeMySessionRes() {}
+func (*RevokeMySessionErrorResponseStatusCode) revokeMyPlatformSessionRes() {}
+func (*RevokeMySessionErrorResponseStatusCode) revokeMySessionRes()         {}
 
 // RevokeMySessionNoContent is response for RevokeMySession operation.
 type RevokeMySessionNoContent struct {
@@ -111300,6 +114028,40 @@ func (s *RevokeMySessionNoContent) SetSetCookie(val string) {
 }
 
 func (*RevokeMySessionNoContent) revokeMySessionRes() {}
+
+type RevokePlatformSessionForbidden ErrorDetails
+
+func (*RevokePlatformSessionForbidden) revokePlatformSessionRes() {}
+
+// RevokePlatformSessionNoContent is response for RevokePlatformSession operation.
+type RevokePlatformSessionNoContent struct{}
+
+func (*RevokePlatformSessionNoContent) revokePlatformSessionRes() {}
+
+type RevokePlatformSessionUnauthorized ErrorDetails
+
+func (*RevokePlatformSessionUnauthorized) revokePlatformSessionRes() {}
+
+type RevokePlatformUserConsentsForbidden ErrorDetails
+
+func (*RevokePlatformUserConsentsForbidden) revokePlatformUserConsentsRes() {}
+
+type RevokePlatformUserConsentsInternalServerError ErrorDetails
+
+func (*RevokePlatformUserConsentsInternalServerError) revokePlatformUserConsentsRes() {}
+
+// RevokePlatformUserConsentsNoContent is response for RevokePlatformUserConsents operation.
+type RevokePlatformUserConsentsNoContent struct{}
+
+func (*RevokePlatformUserConsentsNoContent) revokePlatformUserConsentsRes() {}
+
+type RevokePlatformUserConsentsNotFound ErrorDetails
+
+func (*RevokePlatformUserConsentsNotFound) revokePlatformUserConsentsRes() {}
+
+type RevokePlatformUserConsentsUnauthorized ErrorDetails
+
+func (*RevokePlatformUserConsentsUnauthorized) revokePlatformUserConsentsRes() {}
 
 // The release cannot be revoked because origins still serve it.
 // Ref: #
@@ -111340,7 +114102,8 @@ func (s *RevokeReleaseConflict) SetDetails(val RevokeReleaseConflictDetails) {
 	s.Details = val
 }
 
-func (*RevokeReleaseConflict) revokeReleaseRes() {}
+func (*RevokeReleaseConflict) revokePlatformReleaseRes() {}
+func (*RevokeReleaseConflict) revokeReleaseRes()         {}
 
 type RevokeReleaseConflictDetails struct {
 	// Every origin that still serves the release.
@@ -111771,7 +114534,8 @@ func (s *RevokeReleaseErrorResponseStatusCode) SetResponse(val RevokeReleaseErro
 	s.Response = val
 }
 
-func (*RevokeReleaseErrorResponseStatusCode) revokeReleaseRes() {}
+func (*RevokeReleaseErrorResponseStatusCode) revokePlatformReleaseRes() {}
+func (*RevokeReleaseErrorResponseStatusCode) revokeReleaseRes()         {}
 
 // RevokeSessionErrorResponse represents sum type.
 type RevokeSessionErrorResponse struct {
@@ -112064,7 +114828,8 @@ func (s *RevokeSessionErrorResponseStatusCode) SetResponse(val RevokeSessionErro
 	s.Response = val
 }
 
-func (*RevokeSessionErrorResponseStatusCode) revokeSessionRes() {}
+func (*RevokeSessionErrorResponseStatusCode) revokePlatformSessionRes() {}
+func (*RevokeSessionErrorResponseStatusCode) revokeSessionRes()         {}
 
 type RevokeSessionForbidden ErrorDetails
 
@@ -112370,7 +115135,8 @@ func (s *RevokeUserConsentsErrorResponseStatusCode) SetResponse(val RevokeUserCo
 	s.Response = val
 }
 
-func (*RevokeUserConsentsErrorResponseStatusCode) revokeUserConsentsRes() {}
+func (*RevokeUserConsentsErrorResponseStatusCode) revokePlatformUserConsentsRes() {}
+func (*RevokeUserConsentsErrorResponseStatusCode) revokeUserConsentsRes()         {}
 
 type RevokeUserConsentsForbidden ErrorDetails
 
@@ -112996,7 +115762,8 @@ func (s *RollbackDeploymentErrorResponseStatusCode) SetResponse(val RollbackDepl
 	s.Response = val
 }
 
-func (*RollbackDeploymentErrorResponseStatusCode) rollbackDeploymentRes() {}
+func (*RollbackDeploymentErrorResponseStatusCode) rollbackDeploymentRes()         {}
+func (*RollbackDeploymentErrorResponseStatusCode) rollbackPlatformDeploymentRes() {}
 
 type RollbackDeploymentOK Deployment
 
@@ -113031,6 +115798,14 @@ func (s *RollbackDeploymentRequest) SetMessage(val OptString) {
 func (s *RollbackDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID) {
 	s.ExpectedDeploymentID = val
 }
+
+type RollbackPlatformDeploymentCreated Deployment
+
+func (*RollbackPlatformDeploymentCreated) rollbackPlatformDeploymentRes() {}
+
+type RollbackPlatformDeploymentOK Deployment
+
+func (*RollbackPlatformDeploymentOK) rollbackPlatformDeploymentRes() {}
 
 type RotateApplicationClientSecretBadRequest ErrorDetails
 
@@ -113416,6 +116191,8 @@ func (s *RotateApplicationClientSecretErrorResponseStatusCode) SetResponse(val R
 }
 
 func (*RotateApplicationClientSecretErrorResponseStatusCode) rotateApplicationClientSecretRes() {}
+func (*RotateApplicationClientSecretErrorResponseStatusCode) rotatePlatformApplicationClientSecretRes() {
+}
 
 type RotateApplicationClientSecretForbidden ErrorDetails
 
@@ -113537,7 +116314,29 @@ func (s *RotateClientSecretResponse) SetPreviousSecretsEndAt(val time.Time) {
 	s.PreviousSecretsEndAt = val
 }
 
-func (*RotateClientSecretResponse) rotateApplicationClientSecretRes() {}
+func (*RotateClientSecretResponse) rotateApplicationClientSecretRes()         {}
+func (*RotateClientSecretResponse) rotatePlatformApplicationClientSecretRes() {}
+
+type RotatePlatformApplicationClientSecretBadRequest ErrorDetails
+
+func (*RotatePlatformApplicationClientSecretBadRequest) rotatePlatformApplicationClientSecretRes() {}
+
+type RotatePlatformApplicationClientSecretConflict ErrorDetails
+
+func (*RotatePlatformApplicationClientSecretConflict) rotatePlatformApplicationClientSecretRes() {}
+
+type RotatePlatformApplicationClientSecretForbidden ErrorDetails
+
+func (*RotatePlatformApplicationClientSecretForbidden) rotatePlatformApplicationClientSecretRes() {}
+
+type RotatePlatformApplicationClientSecretNotFound ErrorDetails
+
+func (*RotatePlatformApplicationClientSecretNotFound) rotatePlatformApplicationClientSecretRes() {}
+
+type RotatePlatformApplicationClientSecretUnauthorized ErrorDetails
+
+func (*RotatePlatformApplicationClientSecretUnauthorized) rotatePlatformApplicationClientSecretRes() {
+}
 
 // A runtime security challenge that must be satisfied before this step's submission is accepted. The
 // engine may also inject gates at runtime based on policy or risk evaluation.
@@ -114291,8 +117090,10 @@ func (s *Schema) SetMetadata(val SchemaMetadata) {
 	s.Metadata = val
 }
 
-func (*Schema) getSchemaRes()     {}
-func (*Schema) publishSchemaRes() {}
+func (*Schema) getPlatformSchemaRes()     {}
+func (*Schema) getSchemaRes()             {}
+func (*Schema) publishPlatformSchemaRes() {}
+func (*Schema) publishSchemaRes()         {}
 
 // Merged schema.
 // Ref: #
@@ -114853,9 +117654,9 @@ func NewUserSchemaSchemaDocument(v UserSchema) SchemaDocument {
 // Extra fields to add onto each returned schema.
 //
 //   - `in_use`: whether any user of the project is on this revision, as `metadata.in_use`. A revision
-//     in use cannot be deleted, and the users on it are found with `queryUsers` (`POST /users/query`)
-//     filtering on `schema`. The property is omitted entirely when not requested, so "did not ask" is
-//     distinguishable from `false`.
+//     in use cannot be deleted, and the users on it are found with `queryUsers`
+//     (`POST /projects/{project_id}/users/query`) filtering on `schema`. The property is omitted
+//     entirely when not requested, so "did not ask" is distinguishable from `false`.
 //     The flag counts every user of the project, not only those the caller may list, so it requires
 //     read on the whole project, and for a token also `user.read` in addition to `schema.read`. A
 //     caller without them is refused with `403`.
@@ -114921,14 +117722,15 @@ func (s *SchemaHeaders) SetResponse(val Schema) {
 	s.Response = val
 }
 
-func (*SchemaHeaders) getMyUserSchemaRes() {}
+func (*SchemaHeaders) getMyPlatformUserSchemaRes() {}
+func (*SchemaHeaders) getMyUserSchemaRes()         {}
 
 // Ref: #
 type SchemaMetadata struct {
 	// The time when the schema was created.
 	CreatedAt time.Time `json:"created_at"`
-	// Whether any user of the project is on this revision. Only set when `listSchemas` (`GET /schemas`) is
-	// asked for it with `expand=in_use`; omitted otherwise.
+	// Whether any user of the project is on this revision. Only set when `listSchemas`
+	// (`GET /projects/{project_id}/schemas`) is asked for it with `expand=in_use`; omitted otherwise.
 	InUse OptBool `json:"in_use"`
 }
 
@@ -115602,7 +118404,7 @@ func (s *SearchResult) SetSubtitle(val OptString) {
 	s.Subtitle = val
 }
 
-// A type of result `search` (`POST /search`) finds:
+// A type of result `search` (`POST /platform/search`) finds:
 //
 //   - `user`: a user, matched on the start of the value they carry as `identifier` or of a part of
 //     their `display` name
@@ -115982,7 +118784,8 @@ func (s *SessNotFoundHeaders) SetResponse(val SessNotFound) {
 	s.Response = val
 }
 
-func (*SessNotFoundHeaders) getMySessionRes() {}
+func (*SessNotFoundHeaders) getMyPlatformSessionRes() {}
+func (*SessNotFoundHeaders) getMySessionRes()         {}
 
 // Merged schema.
 // Ref: #
@@ -116116,8 +118919,10 @@ func (s *SessProjectMismatchHeaders) SetResponse(val SessProjectMismatch) {
 	s.Response = val
 }
 
-func (*SessProjectMismatchHeaders) getMySessionCsrfTokenRes() {}
-func (*SessProjectMismatchHeaders) getMySessionRes()          {}
+func (*SessProjectMismatchHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*SessProjectMismatchHeaders) getMyPlatformSessionRes()          {}
+func (*SessProjectMismatchHeaders) getMySessionCsrfTokenRes()         {}
+func (*SessProjectMismatchHeaders) getMySessionRes()                  {}
 
 // Merged schema.
 // Ref: #
@@ -117827,9 +120632,10 @@ type SessionResponse struct {
 	// through an authentication attempt.
 	UserID OptNilUserID `json:"user_id"`
 	// The authenticated user's resolved reference, derived live from the user schema's
-	// `x-identifier`/`x-display` designations. Present on identity-hydrating reads (`GET /sessions/me`,
-	// session get and query) whenever the session has an authenticated user; absent for anonymous
-	// sessions. Clients render `display`, falling back to `identifier`, then `user_id`.
+	// `x-identifier`/`x-display` designations. Present on identity-hydrating reads
+	// (`GET /projects/{project_id}/sessions/me`, session get and query) whenever the session has an
+	// authenticated user; absent for anonymous sessions. Clients render `display`, falling back to
+	// `identifier`, then `user_id`.
 	User OptUserRef `json:"user"`
 	// Verified authentication factors accumulated by this session. Each key is a factor type, for example
 	// `password`, `totp` or `passkey`. Each value is a factor event object with at least `verified_at` and
@@ -117960,7 +120766,8 @@ func (s *SessionResponse) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
-func (*SessionResponse) getSessionRes() {}
+func (*SessionResponse) getPlatformSessionRes() {}
+func (*SessionResponse) getSessionRes()         {}
 
 // SessionResponseHeaders wraps SessionResponse with response headers.
 type SessionResponseHeaders struct {
@@ -117988,7 +120795,8 @@ func (s *SessionResponseHeaders) SetResponse(val SessionResponse) {
 	s.Response = val
 }
 
-func (*SessionResponseHeaders) getMySessionRes() {}
+func (*SessionResponseHeaders) getMyPlatformSessionRes() {}
+func (*SessionResponseHeaders) getMySessionRes()         {}
 
 type SessionResponseMetadata map[string]jx.Raw
 
@@ -118205,8 +121013,27 @@ func (s *SessionWithTokenResponseHeaders) SetResponse(val SessionWithTokenRespon
 	s.Response = val
 }
 
-func (*SessionWithTokenResponseHeaders) createSessionRes()   {}
-func (*SessionWithTokenResponseHeaders) exchangeHandoffRes() {}
+func (*SessionWithTokenResponseHeaders) createPlatformSessionRes()   {}
+func (*SessionWithTokenResponseHeaders) createSessionRes()           {}
+func (*SessionWithTokenResponseHeaders) exchangeHandoffRes()         {}
+func (*SessionWithTokenResponseHeaders) exchangePlatformHandoffRes() {}
+
+type SetPlatformUserPasswordBadRequest ErrorDetails
+
+func (*SetPlatformUserPasswordBadRequest) setPlatformUserPasswordRes() {}
+
+type SetPlatformUserPasswordInternalServerError ErrorDetails
+
+func (*SetPlatformUserPasswordInternalServerError) setPlatformUserPasswordRes() {}
+
+// SetPlatformUserPasswordNoContent is response for SetPlatformUserPassword operation.
+type SetPlatformUserPasswordNoContent struct{}
+
+func (*SetPlatformUserPasswordNoContent) setPlatformUserPasswordRes() {}
+
+type SetPlatformUserPasswordNotFound ErrorDetails
+
+func (*SetPlatformUserPasswordNotFound) setPlatformUserPasswordRes() {}
 
 type SetUserPasswordBadRequest ErrorDetails
 
@@ -118867,7 +121694,8 @@ func (s *SetUserPasswordErrorResponseStatusCode) SetResponse(val SetUserPassword
 	s.Response = val
 }
 
-func (*SetUserPasswordErrorResponseStatusCode) setUserPasswordRes() {}
+func (*SetUserPasswordErrorResponseStatusCode) setPlatformUserPasswordRes() {}
+func (*SetUserPasswordErrorResponseStatusCode) setUserPasswordRes()         {}
 
 type SetUserPasswordInternalServerError ErrorDetails
 
@@ -119442,7 +122270,8 @@ func (s *SetVariablesErrorResponseStatusCode) SetResponse(val SetVariablesErrorR
 	s.Response = val
 }
 
-func (*SetVariablesErrorResponseStatusCode) setVariablesRes() {}
+func (*SetVariablesErrorResponseStatusCode) setPlatformVariablesRes() {}
+func (*SetVariablesErrorResponseStatusCode) setVariablesRes()         {}
 
 // The name of the sign-up policy.
 // Ref: #
@@ -121318,7 +124147,116 @@ func (s *SubmitFlowStepErrorResponseStatusCode) SetResponse(val SubmitFlowStepEr
 	s.Response = val
 }
 
-func (*SubmitFlowStepErrorResponseStatusCode) submitFlowStepRes() {}
+func (*SubmitFlowStepErrorResponseStatusCode) submitFlowStepRes()         {}
+func (*SubmitFlowStepErrorResponseStatusCode) submitPlatformFlowStepRes() {}
+
+// SubmitPlatformFlowStepBadRequest represents sum type.
+type SubmitPlatformFlowStepBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         SubmitPlatformFlowStepBadRequestType
+	FlowResponse FlowResponse
+	ErrorDetails ErrorDetails
+}
+
+// SubmitPlatformFlowStepBadRequestType is oneOf type of SubmitPlatformFlowStepBadRequest.
+type SubmitPlatformFlowStepBadRequestType string
+
+// Possible values for SubmitPlatformFlowStepBadRequestType.
+const (
+	FlowResponseSubmitPlatformFlowStepBadRequest SubmitPlatformFlowStepBadRequestType = "FlowResponse"
+	ErrorDetailsSubmitPlatformFlowStepBadRequest SubmitPlatformFlowStepBadRequestType = "ErrorDetails"
+)
+
+// IsFlowResponse reports whether SubmitPlatformFlowStepBadRequest is FlowResponse.
+func (s SubmitPlatformFlowStepBadRequest) IsFlowResponse() bool {
+	return s.Type == FlowResponseSubmitPlatformFlowStepBadRequest
+}
+
+// IsErrorDetails reports whether SubmitPlatformFlowStepBadRequest is ErrorDetails.
+func (s SubmitPlatformFlowStepBadRequest) IsErrorDetails() bool {
+	return s.Type == ErrorDetailsSubmitPlatformFlowStepBadRequest
+}
+
+// SetFlowResponse sets SubmitPlatformFlowStepBadRequest to FlowResponse.
+func (s *SubmitPlatformFlowStepBadRequest) SetFlowResponse(v FlowResponse) {
+	s.Type = FlowResponseSubmitPlatformFlowStepBadRequest
+	s.FlowResponse = v
+}
+
+// GetFlowResponse returns FlowResponse and true boolean if SubmitPlatformFlowStepBadRequest is FlowResponse.
+func (s SubmitPlatformFlowStepBadRequest) GetFlowResponse() (v FlowResponse, ok bool) {
+	if !s.IsFlowResponse() {
+		return v, false
+	}
+	return s.FlowResponse, true
+}
+
+// NewFlowResponseSubmitPlatformFlowStepBadRequest returns new SubmitPlatformFlowStepBadRequest from FlowResponse.
+func NewFlowResponseSubmitPlatformFlowStepBadRequest(v FlowResponse) SubmitPlatformFlowStepBadRequest {
+	var s SubmitPlatformFlowStepBadRequest
+	s.SetFlowResponse(v)
+	return s
+}
+
+// SetErrorDetails sets SubmitPlatformFlowStepBadRequest to ErrorDetails.
+func (s *SubmitPlatformFlowStepBadRequest) SetErrorDetails(v ErrorDetails) {
+	s.Type = ErrorDetailsSubmitPlatformFlowStepBadRequest
+	s.ErrorDetails = v
+}
+
+// GetErrorDetails returns ErrorDetails and true boolean if SubmitPlatformFlowStepBadRequest is ErrorDetails.
+func (s SubmitPlatformFlowStepBadRequest) GetErrorDetails() (v ErrorDetails, ok bool) {
+	if !s.IsErrorDetails() {
+		return v, false
+	}
+	return s.ErrorDetails, true
+}
+
+// NewErrorDetailsSubmitPlatformFlowStepBadRequest returns new SubmitPlatformFlowStepBadRequest from ErrorDetails.
+func NewErrorDetailsSubmitPlatformFlowStepBadRequest(v ErrorDetails) SubmitPlatformFlowStepBadRequest {
+	var s SubmitPlatformFlowStepBadRequest
+	s.SetErrorDetails(v)
+	return s
+}
+
+// SubmitPlatformFlowStepBadRequestHeaders wraps SubmitPlatformFlowStepBadRequest with response headers.
+type SubmitPlatformFlowStepBadRequestHeaders struct {
+	CacheControl OptString
+	SetCookie    []string
+	Response     SubmitPlatformFlowStepBadRequest
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) GetSetCookie() []string {
+	return s.SetCookie
+}
+
+// GetResponse returns the value of Response.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) GetResponse() SubmitPlatformFlowStepBadRequest {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) SetSetCookie(val []string) {
+	s.SetCookie = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) SetResponse(val SubmitPlatformFlowStepBadRequest) {
+	s.Response = val
+}
+
+func (*SubmitPlatformFlowStepBadRequestHeaders) submitPlatformFlowStepRes() {}
 
 // Merged schema.
 // Ref: #
@@ -122492,7 +125430,8 @@ func (s *TeamMembership) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*TeamMembership) createTeamMembershipRes() {}
+func (*TeamMembership) createPlatformTeamMembershipRes() {}
+func (*TeamMembership) createTeamMembershipRes()         {}
 
 // The user's participation state on the team.
 type TeamMembershipStatus string
@@ -123445,9 +126384,12 @@ func (s *TeamResponse) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*TeamResponse) createTeamRes() {}
-func (*TeamResponse) getTeamRes()    {}
-func (*TeamResponse) updateTeamRes() {}
+func (*TeamResponse) createPlatformTeamRes() {}
+func (*TeamResponse) createTeamRes()         {}
+func (*TeamResponse) getPlatformTeamRes()    {}
+func (*TeamResponse) getTeamRes()            {}
+func (*TeamResponse) updatePlatformTeamRes() {}
+func (*TeamResponse) updateTeamRes()         {}
 
 // The lifecycle state of a team.
 //
@@ -124475,11 +127417,16 @@ func (s *TooManyRequestsHeaders) SetResponse(val TooManyRequests) {
 	s.Response = val
 }
 
-func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes() {}
-func (*TooManyRequestsHeaders) getFlowStepRes()                     {}
-func (*TooManyRequestsHeaders) setUserPasswordRes()                 {}
-func (*TooManyRequestsHeaders) submitFlowStepRes()                  {}
-func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()      {}
+func (*TooManyRequestsHeaders) completePlatformUserPasskeyRegistrationRes() {}
+func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes()         {}
+func (*TooManyRequestsHeaders) getFlowStepRes()                             {}
+func (*TooManyRequestsHeaders) getPlatformFlowStepRes()                     {}
+func (*TooManyRequestsHeaders) setPlatformUserPasswordRes()                 {}
+func (*TooManyRequestsHeaders) setUserPasswordRes()                         {}
+func (*TooManyRequestsHeaders) submitFlowStepRes()                          {}
+func (*TooManyRequestsHeaders) submitPlatformFlowStepRes()                  {}
+func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()              {}
+func (*TooManyRequestsHeaders) verifyPlatformAuthAttemptChallengeRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -124533,6 +127480,22 @@ func (s *UnavailableDetails) init() UnavailableDetails {
 	}
 	return m
 }
+
+type UpdateMyPlatformUserBadRequest ErrorDetails
+
+func (*UpdateMyPlatformUserBadRequest) updateMyPlatformUserRes() {}
+
+type UpdateMyPlatformUserConflict ErrorDetails
+
+func (*UpdateMyPlatformUserConflict) updateMyPlatformUserRes() {}
+
+type UpdateMyPlatformUserForbidden ErrorDetails
+
+func (*UpdateMyPlatformUserForbidden) updateMyPlatformUserRes() {}
+
+type UpdateMyPlatformUserUnauthorized ErrorDetails
+
+func (*UpdateMyPlatformUserUnauthorized) updateMyPlatformUserRes() {}
 
 type UpdateMyUserBadRequest ErrorDetails
 
@@ -124945,7 +127908,8 @@ func (s *UpdateMyUserErrorResponseStatusCode) SetResponse(val UpdateMyUserErrorR
 	s.Response = val
 }
 
-func (*UpdateMyUserErrorResponseStatusCode) updateMyUserRes() {}
+func (*UpdateMyUserErrorResponseStatusCode) updateMyPlatformUserRes() {}
+func (*UpdateMyUserErrorResponseStatusCode) updateMyUserRes()         {}
 
 type UpdateMyUserForbidden ErrorDetails
 
@@ -124954,6 +127918,58 @@ func (*UpdateMyUserForbidden) updateMyUserRes() {}
 type UpdateMyUserUnauthorized ErrorDetails
 
 func (*UpdateMyUserUnauthorized) updateMyUserRes() {}
+
+type UpdatePlatformBadRequest ErrorDetails
+
+func (*UpdatePlatformBadRequest) updatePlatformRes() {}
+
+type UpdatePlatformNotFound ErrorDetails
+
+func (*UpdatePlatformNotFound) updatePlatformRes() {}
+
+type UpdatePlatformTeamBadRequest ErrorDetails
+
+func (*UpdatePlatformTeamBadRequest) updatePlatformTeamRes() {}
+
+type UpdatePlatformTeamConflict ErrorDetails
+
+func (*UpdatePlatformTeamConflict) updatePlatformTeamRes() {}
+
+type UpdatePlatformTeamForbidden ErrorDetails
+
+func (*UpdatePlatformTeamForbidden) updatePlatformTeamRes() {}
+
+type UpdatePlatformTeamNotFound ErrorDetails
+
+func (*UpdatePlatformTeamNotFound) updatePlatformTeamRes() {}
+
+type UpdatePlatformTeamUnauthorized ErrorDetails
+
+func (*UpdatePlatformTeamUnauthorized) updatePlatformTeamRes() {}
+
+type UpdatePlatformUnauthorized ErrorDetails
+
+func (*UpdatePlatformUnauthorized) updatePlatformRes() {}
+
+type UpdatePlatformUserBadRequest ErrorDetails
+
+func (*UpdatePlatformUserBadRequest) updatePlatformUserRes() {}
+
+type UpdatePlatformUserConflict ErrorDetails
+
+func (*UpdatePlatformUserConflict) updatePlatformUserRes() {}
+
+type UpdatePlatformUserForbidden ErrorDetails
+
+func (*UpdatePlatformUserForbidden) updatePlatformUserRes() {}
+
+type UpdatePlatformUserNotFound ErrorDetails
+
+func (*UpdatePlatformUserNotFound) updatePlatformUserRes() {}
+
+type UpdatePlatformUserUnauthorized ErrorDetails
+
+func (*UpdatePlatformUserUnauthorized) updatePlatformUserRes() {}
 
 type UpdateProjectBadRequest ErrorDetails
 
@@ -124969,6 +127985,7 @@ type UpdateProjectErrorResponse struct {
 	EvtInvalid              EvtInvalid
 	Internal                Internal
 	NotImplemented          NotImplemented
+	ProjCellForbidden       ProjCellForbidden
 	ProjMissingID           ProjMissingID
 	ProjNameInvalid         ProjNameInvalid
 	ProjNotFound            ProjNotFound
@@ -124989,6 +128006,7 @@ const (
 	EvtInvalidUpdateProjectErrorResponse              UpdateProjectErrorResponseType = "evt.invalid"
 	InternalUpdateProjectErrorResponse                UpdateProjectErrorResponseType = "internal"
 	NotImplementedUpdateProjectErrorResponse          UpdateProjectErrorResponseType = "not_implemented"
+	ProjCellForbiddenUpdateProjectErrorResponse       UpdateProjectErrorResponseType = "proj.cell_forbidden"
 	ProjMissingIDUpdateProjectErrorResponse           UpdateProjectErrorResponseType = "proj.missing_id"
 	ProjNameInvalidUpdateProjectErrorResponse         UpdateProjectErrorResponseType = "proj.name_invalid"
 	ProjNotFoundUpdateProjectErrorResponse            UpdateProjectErrorResponseType = "proj.not_found"
@@ -125026,6 +128044,11 @@ func (s UpdateProjectErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether UpdateProjectErrorResponse is NotImplemented.
 func (s UpdateProjectErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedUpdateProjectErrorResponse
+}
+
+// IsProjCellForbidden reports whether UpdateProjectErrorResponse is ProjCellForbidden.
+func (s UpdateProjectErrorResponse) IsProjCellForbidden() bool {
+	return s.Type == ProjCellForbiddenUpdateProjectErrorResponse
 }
 
 // IsProjMissingID reports whether UpdateProjectErrorResponse is ProjMissingID.
@@ -125186,6 +128209,27 @@ func (s UpdateProjectErrorResponse) GetNotImplemented() (v NotImplemented, ok bo
 func NewNotImplementedUpdateProjectErrorResponse(v NotImplemented) UpdateProjectErrorResponse {
 	var s UpdateProjectErrorResponse
 	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjCellForbidden sets UpdateProjectErrorResponse to ProjCellForbidden.
+func (s *UpdateProjectErrorResponse) SetProjCellForbidden(v ProjCellForbidden) {
+	s.Type = ProjCellForbiddenUpdateProjectErrorResponse
+	s.ProjCellForbidden = v
+}
+
+// GetProjCellForbidden returns ProjCellForbidden and true boolean if UpdateProjectErrorResponse is ProjCellForbidden.
+func (s UpdateProjectErrorResponse) GetProjCellForbidden() (v ProjCellForbidden, ok bool) {
+	if !s.IsProjCellForbidden() {
+		return v, false
+	}
+	return s.ProjCellForbidden, true
+}
+
+// NewProjCellForbiddenUpdateProjectErrorResponse returns new UpdateProjectErrorResponse from ProjCellForbidden.
+func NewProjCellForbiddenUpdateProjectErrorResponse(v ProjCellForbidden) UpdateProjectErrorResponse {
+	var s UpdateProjectErrorResponse
+	s.SetProjCellForbidden(v)
 	return s
 }
 
@@ -125362,7 +128406,8 @@ func (s *UpdateProjectErrorResponseStatusCode) SetResponse(val UpdateProjectErro
 	s.Response = val
 }
 
-func (*UpdateProjectErrorResponseStatusCode) updateProjectRes() {}
+func (*UpdateProjectErrorResponseStatusCode) updatePlatformRes() {}
+func (*UpdateProjectErrorResponseStatusCode) updateProjectRes()  {}
 
 type UpdateProjectNotFound ErrorDetails
 
@@ -125781,7 +128826,8 @@ func (s *UpdateTeamErrorResponseStatusCode) SetResponse(val UpdateTeamErrorRespo
 	s.Response = val
 }
 
-func (*UpdateTeamErrorResponseStatusCode) updateTeamRes() {}
+func (*UpdateTeamErrorResponseStatusCode) updatePlatformTeamRes() {}
+func (*UpdateTeamErrorResponseStatusCode) updateTeamRes()         {}
 
 type UpdateTeamForbidden ErrorDetails
 
@@ -126220,7 +129266,8 @@ func (s *UpdateUserErrorResponseStatusCode) SetResponse(val UpdateUserErrorRespo
 	s.Response = val
 }
 
-func (*UpdateUserErrorResponseStatusCode) updateUserRes() {}
+func (*UpdateUserErrorResponseStatusCode) updatePlatformUserRes() {}
+func (*UpdateUserErrorResponseStatusCode) updateUserRes()         {}
 
 type UpdateUserForbidden ErrorDetails
 
@@ -126240,8 +129287,8 @@ func (*UpdateUserUnauthorized) updateUserRes() {}
 // This is a patch. A name present here is written, replacing whatever the project held under it, and a
 // name absent here is left alone. A name whose value is `null` is removed (RFC 7386), so one request
 // can enter, replace and remove names together. That is also the way to remove several at once.
-// `DELETE /variables/{variable_name}` remains the way to remove exactly one name and be told whether
-// it was there.
+// `DELETE /projects/{project_id}/variables/{variable_name}` remains the way to remove exactly one name
+// and be told whether it was there.
 //
 // Removing a name the project does not hold is not an error: a patch states what the project holds
 // afterwards, and that name is already absent. That makes a retry safe, and it is the one place this
@@ -126274,7 +129321,8 @@ func (s *UpdateVariablesRequest) init() UpdateVariablesRequest {
 type User struct {
 	ID UserID `json:"id"`
 	// The ID of the schema that defines the content of `attributes`. `getSchema`
-	// (`GET /schemas/{schema_id}`) returns it, and `publishSchema` (`POST /schemas`) creates one.
+	// (`GET /projects/{project_id}/schemas/{schema_id}`) returns it, and `publishSchema`
+	// (`POST /projects/{project_id}/schemas`) creates one.
 	Schema     string         `json:"schema"`
 	Attributes UserAttributes `json:"attributes"`
 	Metadata   UserMetadata   `json:"metadata"`
@@ -126297,8 +129345,8 @@ type User struct {
 	// that owns the user's lifecycle.
 	Teams []UserTeam `json:"teams"`
 	// True when the user is on more teams than the embedded list carries. The embedded list is capped and
-	// cannot be paged; read every team with `listUserTeams` (`GET /users/{user_id}/teams`). Present only
-	// alongside `teams`.
+	// cannot be paged; read every team with `listUserTeams`
+	// (`GET /projects/{project_id}/users/{user_id}/teams`). Present only alongside `teams`.
 	TeamsTruncated OptBool `json:"teams_truncated"`
 }
 
@@ -126392,11 +129440,16 @@ func (s *User) SetTeamsTruncated(val OptBool) {
 	s.TeamsTruncated = val
 }
 
-func (*User) createUserRes()   {}
-func (*User) getMyUserRes()    {}
-func (*User) getUserRes()      {}
-func (*User) updateMyUserRes() {}
-func (*User) updateUserRes()   {}
+func (*User) createPlatformUserRes()   {}
+func (*User) createUserRes()           {}
+func (*User) getMyPlatformUserRes()    {}
+func (*User) getMyUserRes()            {}
+func (*User) getPlatformUserRes()      {}
+func (*User) getUserRes()              {}
+func (*User) updateMyPlatformUserRes() {}
+func (*User) updateMyUserRes()         {}
+func (*User) updatePlatformUserRes()   {}
+func (*User) updateUserRes()           {}
 
 // Merged schema.
 // Ref: #
@@ -128310,15 +131363,16 @@ func (s *UserDeletedEventDelegationType) UnmarshalText(data []byte) error {
 //     when not requested and `[]` when the user has none, so "did not ask" is distinguishable from
 //     "there are none". Embedded lists are capped and are not paginated: past the cap the user carries
 //     `teams_truncated: true` and the whole list is read with `listUserTeams`
-//     (`GET /users/{user_id}/teams`) (`GET /users/{user_id}/teams`).
+//     (`GET /projects/{project_id}/users/{user_id}/teams`)
+//     (`GET /projects/{project_id}/users/{user_id}/teams`).
 //     Membership is team participation, not lifecycle ownership. The owning team stays at
 //     `metadata.lifecycle_owner_team_id`.
 //     Requires `team_membership.read` in addition to `user.read`.
 //   - `lifecycle_owner_team`: the team that owns the user's identity lifecycle, as
 //     `metadata.lifecycle_owner_team`. It resolves the ID already carried at
 //     `metadata.lifecycle_owner_team_id`, and serves the same representation as `getTeam`
-//     (`GET /teams/{team_id}`). The property is omitted when not requested and `null` when the user is
-//     self-owned. One team, so no cap and no truncation flag.
+//     (`GET /projects/{project_id}/teams/{team_id}`). The property is omitted when not requested and
+//     `null` when the user is self-owned. One team, so no cap and no truncation flag.
 //     Requires `team.read` in addition to `user.read`.
 //
 // The two are independent: asking for one says nothing about the other, and neither implies the
@@ -128397,9 +131451,10 @@ func (s *UserExpand) UnmarshalText(data []byte) error {
 //     by this field.
 //
 // The two team fields answer different questions. `team_id` is membership: which team the user
-// collaborates in, readable per user at `GET /users/{user_id}/teams`. `lifecycle_owner_team_id` is
-// ownership: which team may deprovision the user. A user can belong to many teams while owning their
-// own lifecycle, so the two disagree often and neither implies the other.
+// collaborates in, readable per user at `GET /projects/{project_id}/users/{user_id}/teams`.
+// `lifecycle_owner_team_id` is ownership: which team may deprovision the user. A user can belong to
+// many teams while owning their own lifecycle, so the two disagree often and neither implies the
+// other.
 //
 // `identifier`, `team_id` and `schema_object_type` are filterable but not sortable, so none is a valid
 // sort field.
@@ -128500,7 +131555,7 @@ type UserIdentityLink struct {
 	// The unique identifier of the link.
 	ID string `json:"id"`
 	// The ID of the identity provider connection the account signs in through, not a revision ID. `getIdp`
-	// (`GET /idps/{idp_id}`) resolves it.
+	// (`GET /projects/{project_id}/idps/{idp_id}`) resolves it.
 	ConnectionID string `json:"connection_id"`
 	// When the account was linked to the user.
 	CreatedAt time.Time `json:"created_at"`
@@ -128634,7 +131689,7 @@ type UserMetadata struct {
 	// The team that owns this user's identity lifecycle, or `null` when the user is self-owned. This is a
 	// single team and a different concept from the user's team memberships: it decides who may deprovision
 	// the user, not which teams the user collaborates in. Memberships are their own paginated resource,
-	// read with `listUserTeams` (`GET /users/{user_id}/teams`).
+	// read with `listUserTeams` (`GET /projects/{project_id}/users/{user_id}/teams`).
 	LifecycleOwnerTeamID OptNilString `json:"lifecycle_owner_team_id"`
 	// The team named by `lifecycle_owner_team_id`, present only when the request asked for it with
 	// `expand: ["lifecycle_owner_team"]`. Absent means it was not requested; `null` means the user is
@@ -128645,8 +131700,8 @@ type UserMetadata struct {
 	// caller may not read. Such a row answers with neither the team nor `null`, because `null` already
 	// means self-owned. Do not treat the two cases above as the complete set.
 	//
-	// This is the same representation `getTeam` (`GET /teams/{team_id}`) serves. It is a single team, not
-	// a collection, so it carries no cap and no truncation flag.
+	// This is the same representation `getTeam` (`GET /projects/{project_id}/teams/{team_id}`) serves. It
+	// is a single team, not a collection, so it carries no cap and no truncation flag.
 	LifecycleOwnerTeam OptNilTeamResponse `json:"lifecycle_owner_team"`
 }
 
@@ -128797,9 +131852,12 @@ func (s *UserNotFound) SetDetails(val OptUserNotFoundDetails) {
 	s.Details = val
 }
 
-func (*UserNotFound) getMyUserRes()       {}
-func (*UserNotFound) getMyUserSchemaRes() {}
-func (*UserNotFound) updateMyUserRes()    {}
+func (*UserNotFound) getMyPlatformUserRes()       {}
+func (*UserNotFound) getMyPlatformUserSchemaRes() {}
+func (*UserNotFound) getMyUserRes()               {}
+func (*UserNotFound) getMyUserSchemaRes()         {}
+func (*UserNotFound) updateMyPlatformUserRes()    {}
+func (*UserNotFound) updateMyUserRes()            {}
 
 // Additional error-specific context.
 type UserNotFoundDetails map[string]jx.Raw
@@ -128989,7 +132047,8 @@ func (s *UserPasswordState) SetSetAt(val OptDateTime) {
 	s.SetAt = val
 }
 
-func (*UserPasswordState) getUserPasswordStateRes() {}
+func (*UserPasswordState) getPlatformUserPasswordStateRes() {}
+func (*UserPasswordState) getUserPasswordStateRes()         {}
 
 // UserPasswordStateHeaders wraps UserPasswordState with response headers.
 type UserPasswordStateHeaders struct {
@@ -129017,7 +132076,8 @@ func (s *UserPasswordStateHeaders) SetResponse(val UserPasswordState) {
 	s.Response = val
 }
 
-func (*UserPasswordStateHeaders) getMyPasswordStateRes() {}
+func (*UserPasswordStateHeaders) getMyPasswordStateRes()         {}
+func (*UserPasswordStateHeaders) getMyPlatformPasswordStateRes() {}
 
 // Merged schema.
 // Ref: #
@@ -129550,7 +132610,7 @@ func (s *UserSortField) UnmarshalText(data []byte) error {
 
 // One entry of a user's team memberships: a team the user belongs to, with the membership's
 // participation state. The team's `name` travels with the entry, so a page renders without a follow-up
-// `POST /teams/query` per row.
+// `POST /projects/{project_id}/teams/query` per row.
 //
 // Membership is not lifecycle ownership. A user can belong to many teams while still owning their own
 // lifecycle. That single owning team is reported as `metadata.lifecycle_owner_team_id` on the user
@@ -130713,7 +133773,8 @@ func (s *VariableByKind) SetPreview(val OptVariable) {
 	s.Preview = val
 }
 
-func (*VariableByKind) getVariableRes() {}
+func (*VariableByKind) getPlatformVariableRes() {}
+func (*VariableByKind) getVariableRes()         {}
 
 // One entry of an update. A bare scalar enters a non-secret value, an object states the flag
 // explicitly, and `null` removes the name.
@@ -130725,8 +133786,8 @@ func (*VariableByKind) getVariableRes() {}
 // `null` is the RFC 7386 merge-patch convention: the name is removed, which is what lets one request
 // enter, replace and remove names together. Removing a name the project does not hold is not an error,
 // because a patch states what the project holds afterwards and that name is already absent.
-// `DELETE /variables/{variable_name}` addresses one name deliberately and still answers
-// `var.not_found` there.
+// `DELETE /projects/{project_id}/variables/{variable_name}` addresses one name deliberately and still
+// answers `var.not_found` there.
 //
 // A `null` is a removal wherever it appears. A body built from client state, in which an unset field
 // serializes to `null`, removes that variable instead of leaving it alone. A secret removed this way
@@ -132079,7 +135140,8 @@ func (s *Variables) init() Variables {
 	return m
 }
 
-func (*Variables) listDeploymentVariablesRes() {}
+func (*Variables) listDeploymentVariablesRes()         {}
+func (*Variables) listPlatformDeploymentVariablesRes() {}
 
 // The project's variables, keyed by name, each with its value per kind.
 //
@@ -132096,8 +135158,10 @@ func (s *VariablesByKind) init() VariablesByKind {
 	return m
 }
 
-func (*VariablesByKind) listVariablesRes() {}
-func (*VariablesByKind) setVariablesRes()  {}
+func (*VariablesByKind) listPlatformVariablesRes() {}
+func (*VariablesByKind) listVariablesRes()         {}
+func (*VariablesByKind) setPlatformVariablesRes()  {}
+func (*VariablesByKind) setVariablesRes()          {}
 
 // VerifyAuthAttemptChallengeErrorResponse represents sum type.
 type VerifyAuthAttemptChallengeErrorResponse struct {
@@ -132114,6 +135178,7 @@ type VerifyAuthAttemptChallengeErrorResponse struct {
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
 	NotImplemented              NotImplemented
+	ProjMismatch                ProjMismatch
 	ReqInvalid                  ReqInvalid
 	Unavailable                 Unavailable
 	UserAlreadyExists           UserAlreadyExists
@@ -132141,6 +135206,7 @@ const (
 	EvtInvalidVerifyAuthAttemptChallengeErrorResponse                  VerifyAuthAttemptChallengeErrorResponseType = "evt.invalid"
 	InternalVerifyAuthAttemptChallengeErrorResponse                    VerifyAuthAttemptChallengeErrorResponseType = "internal"
 	NotImplementedVerifyAuthAttemptChallengeErrorResponse              VerifyAuthAttemptChallengeErrorResponseType = "not_implemented"
+	ProjMismatchVerifyAuthAttemptChallengeErrorResponse                VerifyAuthAttemptChallengeErrorResponseType = "proj.mismatch"
 	ReqInvalidVerifyAuthAttemptChallengeErrorResponse                  VerifyAuthAttemptChallengeErrorResponseType = "req.invalid"
 	UnavailableVerifyAuthAttemptChallengeErrorResponse                 VerifyAuthAttemptChallengeErrorResponseType = "unavailable"
 	UserAlreadyExistsVerifyAuthAttemptChallengeErrorResponse           VerifyAuthAttemptChallengeErrorResponseType = "user.already_exists"
@@ -132205,6 +135271,11 @@ func (s VerifyAuthAttemptChallengeErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether VerifyAuthAttemptChallengeErrorResponse is NotImplemented.
 func (s VerifyAuthAttemptChallengeErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedVerifyAuthAttemptChallengeErrorResponse
+}
+
+// IsProjMismatch reports whether VerifyAuthAttemptChallengeErrorResponse is ProjMismatch.
+func (s VerifyAuthAttemptChallengeErrorResponse) IsProjMismatch() bool {
+	return s.Type == ProjMismatchVerifyAuthAttemptChallengeErrorResponse
 }
 
 // IsReqInvalid reports whether VerifyAuthAttemptChallengeErrorResponse is ReqInvalid.
@@ -132483,6 +135554,27 @@ func NewNotImplementedVerifyAuthAttemptChallengeErrorResponse(v NotImplemented) 
 	return s
 }
 
+// SetProjMismatch sets VerifyAuthAttemptChallengeErrorResponse to ProjMismatch.
+func (s *VerifyAuthAttemptChallengeErrorResponse) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchVerifyAuthAttemptChallengeErrorResponse
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if VerifyAuthAttemptChallengeErrorResponse is ProjMismatch.
+func (s VerifyAuthAttemptChallengeErrorResponse) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchVerifyAuthAttemptChallengeErrorResponse returns new VerifyAuthAttemptChallengeErrorResponse from ProjMismatch.
+func NewProjMismatchVerifyAuthAttemptChallengeErrorResponse(v ProjMismatch) VerifyAuthAttemptChallengeErrorResponse {
+	var s VerifyAuthAttemptChallengeErrorResponse
+	s.SetProjMismatch(v)
+	return s
+}
+
 // SetReqInvalid sets VerifyAuthAttemptChallengeErrorResponse to ReqInvalid.
 func (s *VerifyAuthAttemptChallengeErrorResponse) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidVerifyAuthAttemptChallengeErrorResponse
@@ -132698,7 +135790,8 @@ func (s *VerifyAuthAttemptChallengeErrorResponseStatusCode) SetResponse(val Veri
 	s.Response = val
 }
 
-func (*VerifyAuthAttemptChallengeErrorResponseStatusCode) verifyAuthAttemptChallengeRes() {}
+func (*VerifyAuthAttemptChallengeErrorResponseStatusCode) verifyAuthAttemptChallengeRes()         {}
+func (*VerifyAuthAttemptChallengeErrorResponseStatusCode) verifyPlatformAuthAttemptChallengeRes() {}
 
 // Proof for verifying a factor challenge.
 //

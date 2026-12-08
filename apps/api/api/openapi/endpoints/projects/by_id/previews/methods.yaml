@@ -7,7 +7,7 @@ get:
 
     A preview is a URL with a deployment on it, served until it expires.
     An expired or removed preview is not listed. What was deployed to it stays
-    in `GET /deployments`.
+    in `GET /projects/{project_id}/deployments`.
   tags:
     - Previews
   parameters:

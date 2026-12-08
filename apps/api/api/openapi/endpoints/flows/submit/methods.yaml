@@ -8,7 +8,7 @@ post:
     validates it, processes it (for example, verifies a credential), advances
     the flow through any invisible steps, and returns the next visible step.
     The flow endpoints are the runtime calls the login component
-    (`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.
+    (`<zitadel-login>`) makes, step by step; `createFlow` (`POST /projects/{project_id}/flows`) starts a flow.
 
     The browser sends the flow's encrypted `HttpOnly` cookie,
     `_zflow_{flow_id}`, and the response sets it again with the new flow
@@ -76,6 +76,7 @@ post:
     - Flows
   security: []
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/flow-id.yaml
     - name: Origin
       in: header

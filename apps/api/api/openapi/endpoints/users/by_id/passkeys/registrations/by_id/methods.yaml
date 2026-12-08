@@ -5,7 +5,7 @@ post:
   description: |
     Verifies the attestation against the registration ceremony and stores
     the new passkey for the user. `registration_id` is the one that
-    `createUserPasskeyRegistration` (`POST /users/{user_id}/passkeys/registrations`)
+    `createUserPasskeyRegistration` (`POST /projects/{project_id}/users/{user_id}/passkeys/registrations`)
     returned when it started the ceremony. The attestation is
     the browser's answer from `navigator.credentials.create()`.
 
@@ -27,6 +27,7 @@ post:
   tags:
     - Users
   parameters:
+    - $ref: ../../../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../../../components/parameters/user-id.yaml
     - $ref: ../../../../../../components/parameters/passkey-registration-id.yaml
   security:

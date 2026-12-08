@@ -63,7 +63,6 @@ func doubleServers(t *testing.T, serve func(mount string) http.HandlerFunc) api.
 	return api.Servers{
 		API:    double(servers.API, "api"),
 		Probes: double(servers.Probes, "probes"),
-		Root:   double(servers.Root, "root"),
 	}
 }
 
@@ -138,21 +137,17 @@ func TestBuildHTTPMuxServesTheConsoleBesideTheAPI(t *testing.T) {
 	assert.Empty(t, rec.Header().Get("X-Test-Handler"), "the console must not reach the API")
 
 	// The server serves no login page of its own: the customer's app does.
-	assert.Equal(t, "root", get(t, mux, "/ui/login/").Header().Get("X-Test-Handler"))
+	assert.Equal(t, "api", get(t, mux, "/ui/login/").Header().Get("X-Test-Handler"))
 
 	rec = get(t, mux, consoleRuntimePath)
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.JSONEq(t, `{"mode":"standalone","console_project_id":"proj_first","oauth_enabled":false}`, rec.Body.String())
 }
 
-// The API answers under /api/v1, and until 1.0.0 at the root, where a
-// response for an operation says it is deprecated (ADR 077). The probes
-// answer at the root for good. The flow operations' old `/flow` path reaches
-// its mount as `/flows`, deprecated on both mounts, and no other path is
-// rewritten on the way. `/api/flow` is the base the embedded console once
-// called: under no prefix the API serves, it is no operation of the root
-// alias either, and stays a 404.
-func TestBuildHTTPMuxRoutesThePrefixTheProbesAndTheRootAlias(t *testing.T) {
+// The API answers under /api/v1 only, and the probes at the root too. Every
+// other path reaches the API's mount, unrewritten, for its 404: an old root
+// path or `/flow` path is no operation any more.
+func TestBuildHTTPMuxRoutesThePrefixAndTheProbes(t *testing.T) {
 	serveTheSourceConsole(t)
 	mux := newTestMux(t, uiConfig(true))
 
@@ -161,34 +156,30 @@ func TestBuildHTTPMuxRoutesThePrefixTheProbesAndTheRootAlias(t *testing.T) {
 		deprecated          bool
 		reaches             string // the path the mount receives, when not path
 	}{
-		{method: http.MethodGet, path: "/api/v1/users/me", mount: "api"},
-		{method: http.MethodPost, path: "/api/v1/flows", mount: "api"},
-		{method: http.MethodPost, path: "/api/v1/flow", mount: "api", deprecated: true, reaches: "/api/v1/flows"},
-		{method: http.MethodGet, path: "/api/v1/flow_definitions", mount: "api"},
+		{method: http.MethodGet, path: "/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/me", mount: "api"},
+		{method: http.MethodPost, path: "/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/flows", mount: "api"},
+		{method: http.MethodPost, path: "/api/v1/flow", mount: "api"},
+		{method: http.MethodGet, path: "/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/flow_definitions", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1/livez", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1/", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1/nope", mount: "api"},
-		{method: http.MethodOptions, path: "/api/v1/users/me", mount: "api"},
+		{method: http.MethodOptions, path: "/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/me", mount: "api"},
 
 		{method: http.MethodGet, path: "/livez", mount: "probes"},
 		{method: http.MethodGet, path: "/readyz", mount: "probes"},
 		{method: http.MethodPost, path: "/livez", mount: "probes"},
 
-		{method: http.MethodGet, path: "/users/me", mount: "root", deprecated: true},
-		{method: http.MethodPost, path: "/flows", mount: "root", deprecated: true},
-		{method: http.MethodPost, path: "/flow", mount: "root", deprecated: true, reaches: "/flows"},
-		{method: http.MethodGet, path: "/sessions/me", mount: "root", deprecated: true},
-		{method: http.MethodOptions, path: "/users/me", mount: "root"},
-		{method: http.MethodPost, path: "/sessions/me/csrf", mount: "root"},
-		{method: http.MethodGet, path: "/nope", mount: "root"},
-		{method: http.MethodGet, path: "/livez/", mount: "root"},
-		{method: http.MethodGet, path: "/api/flow", mount: "root"},
-		{method: http.MethodGet, path: "/api/v2/users/me", mount: "root"},
+		{method: http.MethodOptions, path: "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/me", mount: "api"},
+		{method: http.MethodPost, path: "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me/csrf", mount: "api"},
+		{method: http.MethodGet, path: "/nope", mount: "api"},
+		{method: http.MethodGet, path: "/livez/", mount: "api"},
+		{method: http.MethodGet, path: "/api/flow", mount: "api"},
+		{method: http.MethodGet, path: "/api/v2/users/me", mount: "api"},
 		// With oauth.enabled off, the OAuth server's paths are nobody's.
-		{method: http.MethodGet, path: "/.well-known/oauth-authorization-server/oauth/proj_123", mount: "root"},
-		{method: http.MethodGet, path: "/oauth/proj_123/.well-known/openid-configuration", mount: "root"},
-		{method: http.MethodPost, path: "/oauth/proj_123/token", mount: "root"},
+		{method: http.MethodGet, path: "/.well-known/oauth-authorization-server/oauth/proj_123", mount: "api"},
+		{method: http.MethodGet, path: "/oauth/proj_123/.well-known/openid-configuration", mount: "api"},
+		{method: http.MethodPost, path: "/oauth/proj_123/token", mount: "api"},
 	} {
 		name := tt.method + " " + tt.path
 		rec := serve(t, mux, tt.method, tt.path)
@@ -252,8 +243,8 @@ func TestBuildHTTPMuxMountsTheOAuthServer(t *testing.T) {
 		assert.Contains(t, rec.Body.String(), `"error":`, "%s: the OAuth server's error body", name)
 		assert.NotEmpty(t, rec.Header().Get("X-Request-Id"), "%s: the request ID chain", name)
 	}
-	for _, path := range []string{"/oauth-not", "/users/me", "/nope"} {
-		assert.Equal(t, "root", get(t, mux, path).Header().Get("X-Test-Handler"), path)
+	for _, path := range []string{"/oauth-not", "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/me", "/nope"} {
+		assert.Equal(t, "api", get(t, mux, path).Header().Get("X-Test-Handler"), path)
 	}
 }
 
@@ -264,7 +255,7 @@ func TestBuildHTTPMuxMountsTheOAuthServer(t *testing.T) {
 func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	resolver := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil)
 	mounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
-		resolver, nil, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil))
+		resolver, nil, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil, nil))
 	require.NoError(t, err)
 	unmounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
 		resolver, nil, nil, nil, nil)
@@ -279,7 +270,7 @@ func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	assert.Equal(t, "/api/v1/mcp", mcp.Path, "the path clients store in their configuration")
 	assert.Equal(t, "api", serve(t, unmounted, http.MethodPost, mcp.Path).Header().Get("X-Test-Handler"))
 	assert.Equal(t, "api", get(t, mounted, mcp.Path+"-not").Header().Get("X-Test-Handler"))
-	assert.Equal(t, "root", serve(t, mounted, http.MethodPost, "/mcp").Header().Get("X-Test-Handler"))
+	assert.Equal(t, "api", serve(t, mounted, http.MethodPost, "/mcp").Header().Get("X-Test-Handler"))
 
 	// The URLs below the endpoint that choose its tool sets are its own, and
 	// one its grammar has no place for is its refusal, not the API's.
@@ -306,10 +297,10 @@ func TestBuildHTTPMuxServesTheMCPEndpointsMetadata(t *testing.T) {
 		Scopes:               func() ([]string, error) { return []string{"user.read"}, nil },
 	}
 	discovering, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
-		resolver, nil, nil, nil, handlers, mountMCP(api.NewSecurityHandler(nil), discovery))
+		resolver, nil, nil, nil, handlers, mountMCP(api.NewSecurityHandler(nil), discovery, nil))
 	require.NoError(t, err)
 	silent, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
-		resolver, nil, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil))
+		resolver, nil, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil, nil))
 	require.NoError(t, err)
 
 	challenged := serve(t, discovering, http.MethodPost, mcp.Path)
@@ -336,7 +327,7 @@ func TestBuildHTTPMuxServesTheMCPEndpointsMetadata(t *testing.T) {
 	require.Equal(t, http.StatusOK, below.Code, below.Body.String())
 	assert.Contains(t, below.Body.String(), `"resource":"https://api.example.com/api/v1/mcp/readonly"`)
 
-	assert.Equal(t, "root", get(t, silent, mcp.MetadataPath).Header().Get("X-Test-Handler"))
+	assert.Equal(t, "api", get(t, silent, mcp.MetadataPath).Header().Get("X-Test-Handler"))
 }
 
 // The IdP callback is mounted per connection ahead of the API catch-all: the
@@ -352,7 +343,7 @@ func TestBuildHTTPMuxMountsTheIDPCallback(t *testing.T) {
 		assert.Equal(t, "idp-callback", rec.Header().Get("X-Test-Handler"), path)
 		assert.Empty(t, rec.Header().Get("Deprecation"), path)
 		// A longer path is not the callback and stays with the API namespace.
-		assert.Equal(t, "root", get(t, mux, path+"/x").Header().Get("X-Test-Handler"), path)
+		assert.Equal(t, "api", get(t, mux, path+"/x").Header().Get("X-Test-Handler"), path)
 	}
 }
 
@@ -363,7 +354,7 @@ func TestBuildHTTPMuxServesNoSharedIDPCallback(t *testing.T) {
 	mux := newTestMux(t, uiConfig(false))
 
 	for _, path := range []string{"/__nextgen/idp/callback", "/idp/callback"} {
-		assert.Equal(t, "root", get(t, mux, path+"?state=s&code=c").Header().Get("X-Test-Handler"), path)
+		assert.Equal(t, "api", get(t, mux, path+"?state=s&code=c").Header().Get("X-Test-Handler"), path)
 	}
 }
 
@@ -406,7 +397,7 @@ func TestBuildHTTPMuxServesRuntimeDocumentWithTheConsoleOff(t *testing.T) {
 	assert.JSONEq(t, `{"mode":"standalone","console_project_id":"proj_first","oauth_enabled":false}`, rec.Body.String())
 
 	// With the console off, its prefix is not a mount at all.
-	assert.Equal(t, "root", get(t, mux, "/ui/console/").Header().Get("X-Test-Handler"))
+	assert.Equal(t, "api", get(t, mux, "/ui/console/").Header().Get("X-Test-Handler"))
 }
 
 // The event retention trigger is a mount only when a scheduler outside the
@@ -430,9 +421,9 @@ func TestBuildHTTPMuxMountsTheRetentionTriggerOnlyWhenGiven(t *testing.T) {
 	assert.Equal(t, "retention-trigger", rec.Header().Get("X-Test-Handler"))
 	assert.Equal(t, "req_2vxlh-1792820352212-3ce3eb4ad630", rec.Header().Get("X-Request-Id"))
 	// A longer path is not the trigger and stays with the API's root alias.
-	assert.Equal(t, "root", get(t, mux, audit.RetentionTriggerPath+"/x").Header().Get("X-Test-Handler"))
+	assert.Equal(t, "api", get(t, mux, audit.RetentionTriggerPath+"/x").Header().Get("X-Test-Handler"))
 
-	assert.Equal(t, "root", get(t, newTestMux(t, cfg), audit.RetentionTriggerPath).Header().Get("X-Test-Handler"),
+	assert.Equal(t, "api", get(t, newTestMux(t, cfg), audit.RetentionTriggerPath).Header().Get("X-Test-Handler"),
 		"without a trigger the path falls through to the API's root alias")
 }
 
@@ -454,9 +445,9 @@ func TestBuildHTTPMuxMountsTheJobsTriggerOnlyWhenGiven(t *testing.T) {
 	mux.ServeHTTP(rec, r)
 	assert.Equal(t, "jobs-trigger", rec.Header().Get("X-Test-Handler"))
 	assert.Equal(t, "req_2vxlh-1792820352212-3ce3eb4ad630", rec.Header().Get("X-Request-Id"))
-	assert.Equal(t, "root", get(t, mux, jobs.TriggerPath+"/x").Header().Get("X-Test-Handler"))
+	assert.Equal(t, "api", get(t, mux, jobs.TriggerPath+"/x").Header().Get("X-Test-Handler"))
 
-	assert.Equal(t, "root", get(t, newTestMux(t, cfg), jobs.TriggerPath).Header().Get("X-Test-Handler"),
+	assert.Equal(t, "api", get(t, newTestMux(t, cfg), jobs.TriggerPath).Header().Get("X-Test-Handler"),
 		"without a trigger the path falls through to the API's root alias")
 }
 
@@ -479,11 +470,11 @@ func TestBuildHTTPMuxRecordsCSRFRequestState(t *testing.T) {
 		nil, nil, nil, nil)
 	require.NoError(t, err)
 
-	for _, path := range []string{"/api/v1/teams", "/teams", "/livez"} {
+	for _, path := range []string{"/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams", "/livez"} {
 		rec := serve(t, mux, http.MethodPost, path)
 		require.Equal(t, http.StatusTeapot, rec.Code, "%s must reach the API", path)
 	}
-	assert.Equal(t, map[string]bool{"api": true, "root": true, "probes": true}, recorded,
+	assert.Equal(t, map[string]bool{"api": true, "probes": true}, recorded,
 		"api.WithCSRFRequest must wrap every mount of the API")
 }
 
@@ -511,7 +502,7 @@ func TestBuildHTTPMuxHandsTheAPITheLoopbackSessionCookie(t *testing.T) {
 	require.NoError(t, err)
 
 	// Under the prefix and at the root alias (ADR 077).
-	for _, path := range []string{"/api/v1/sessions/me", "/sessions/me"} {
+	for _, path := range []string{"/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me", "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/sessions/me"} {
 		loopback := httptest.NewRequest(http.MethodGet, "http://localhost:8080"+path, nil)
 		loopback.Header.Set("Cookie", "zitadel_session=tok")
 		rec := httptest.NewRecorder()
@@ -549,7 +540,7 @@ func TestBuildHTTPMuxHandsTheFlowsTheBrowsersCookies(t *testing.T) {
 	require.NoError(t, err)
 
 	// Under the prefix and at the root alias (ADR 077).
-	for _, path := range []string{"/api/v1/flows", "/flows"} {
+	for _, path := range []string{"/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/flows", "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/flows"} {
 		flow, session = "", ""
 		req := httptest.NewRequest(http.MethodPost, "http://localhost:8080"+path, nil)
 		req.Header.Set("Cookie", api.FlowCookieName("flow_1")+"=sealed; zitadel_session=tok")
@@ -568,7 +559,7 @@ func TestBuildHTTPMuxSendsTheSecurityHeaders(t *testing.T) {
 	serveTheSourceConsole(t)
 	mux := newTestMux(t, uiConfig(true))
 
-	for _, path := range []string{"/ui/console/", "/ui/console/assets/missing.js", "/api/v1/users", "/users", consoleRuntimePath} {
+	for _, path := range []string{"/ui/console/", "/ui/console/assets/missing.js", "/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users", "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users", consoleRuntimePath} {
 		header := get(t, mux, path).Header()
 		assert.Equal(t, "nosniff", header.Get("X-Content-Type-Options"), path)
 		assert.Equal(t, "strict-origin-when-cross-origin", header.Get("Referrer-Policy"), path)
@@ -579,7 +570,7 @@ func TestBuildHTTPMuxSendsTheSecurityHeaders(t *testing.T) {
 	console := get(t, mux, "/ui/console/").Header()
 	assert.Contains(t, console.Get(securityheaders.PolicyHeader), "script-src 'self' 'sha256-")
 	assert.Contains(t, console.Get(securityheaders.ReportOnlyPolicyHeader), "default-src 'self'")
-	api := get(t, mux, "/users").Header()
+	api := get(t, mux, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users").Header()
 	assert.Equal(t, "default-src 'none'; frame-ancestors 'none'", api.Get(securityheaders.PolicyHeader))
 	assert.Empty(t, api.Get(securityheaders.ReportOnlyPolicyHeader))
 }

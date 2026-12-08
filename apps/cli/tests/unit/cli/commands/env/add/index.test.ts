@@ -30,6 +30,9 @@ const created: Array<Record<string, unknown>> = [];
 it.beforeEach(({ server }) => {
   created.length = 0;
   server.use(
+    http.get(`${SERVER}/api/v1/platform/residencies`, () => {
+      return HttpResponse.json({ residencies: [], required: false });
+    }),
     http.post(`${SERVER}/api/v1/projects`, async ({ request }) => {
       created.push((await request.json()) as Record<string, unknown>);
       return HttpResponse.json(
@@ -749,10 +752,10 @@ describe("env add asked on a terminal", () => {
   /** The platform accepts the release and the deployment. */
   function platformDeploys(server: SetupServer): void {
     server.use(
-      http.post(`${SERVER}/api/v1/releases/build`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/releases/build`, () =>
         HttpResponse.json({ id: "rel_1", content_hash: "sha256:abc" }, { status: 201 }),
       ),
-      http.post(`${SERVER}/api/v1/deployments`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/deployments`, () =>
         HttpResponse.json({ id: "dep_1", targets: [{ origin: PRIMARY_ORIGIN }] }, { status: 201 }),
       ),
     );
@@ -761,7 +764,7 @@ describe("env add asked on a terminal", () => {
   /** The platform refuses to build the release. */
   function platformRefusesTheRelease(server: SetupServer): void {
     server.use(
-      http.post(`${SERVER}/api/v1/releases/build`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/releases/build`, () =>
         HttpResponse.json({ code: "rel.invalid", message: "no" }, { status: 400 }),
       ),
     );

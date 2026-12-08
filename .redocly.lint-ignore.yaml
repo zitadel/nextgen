@@ -24,9 +24,13 @@ apps/api/api/openapi/openapi-spec.yaml:
     # because ids carry the `idp_` prefix, and the generated router matches the
     # literal before `{idp_id}`, so such a request is a 404 on the revision read.
     # ADR 063 gives every revisioned kind this pair.
-    - '#/paths/~1idps~1revisions~1{revision_id}'
+    - '#/paths/~1projects~1{project_id}~1idps~1revisions~1{revision_id}'
     # The same for policies, whose ids carry the `pol_` prefix.
-    - '#/paths/~1policies~1revisions~1{revision_id}'
+    - '#/paths/~1projects~1{project_id}~1policies~1revisions~1{revision_id}'
+    # The platform's twins of both pairs (api/cmd/gen_platform_paths), for the
+    # same reason.
+    - '#/paths/~1platform~1idps~1revisions~1{revision_id}'
+    - '#/paths/~1platform~1policies~1revisions~1{revision_id}'
 apps/api/api/openapi/components/flows/flow-definition-step.yaml:
   no-required-schema-properties-undefined:
     # Every name is a step property defined at the schema root; each arm of the

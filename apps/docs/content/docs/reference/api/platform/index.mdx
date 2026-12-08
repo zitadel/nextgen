@@ -1,0 +1,23 @@
+---
+title: Platform
+description: Manage the platform itself, the project behind the console's sign-in, at its own paths.
+---
+
+The platform is what the console, the CLI and the API sign in to manage
+projects. It is not one of your projects, so it has paths of its own under
+`/api/v1/platform`, and its project's id never appears under
+`/api/v1/projects`: a request there is answered with `404 req.not_found`,
+naming the `/platform` path to use.
+
+Each operation here is a project operation for the platform, with the same
+request and the same answer: `GET /platform` is
+[Get a project](/docs/reference/api/projects) for the platform, and
+`/platform/flows`, `/platform/branding`, `/platform/idps`,
+`/platform/policies` and `/platform/schemas` are its sign-in setup, as
+[Flows](/docs/reference/api/flows), [Branding](/docs/reference/api/branding),
+[Identity providers](/docs/reference/api/identity-providers),
+[Policies](/docs/reference/api/policies) and
+[Schemas](/docs/reference/api/schemas) are a project's. Its accounts, the
+people who sign in, are under [Platform accounts](/docs/reference/api/platform-accounts).
+
+<Operations />

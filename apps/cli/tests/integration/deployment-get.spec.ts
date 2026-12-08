@@ -11,7 +11,7 @@ const platform = usePlatformMock();
 const UNKNOWN_DEPLOYMENT = "dep_01KX5N7C9D2E7F0N9WD3P2E4YM6";
 const A_RELEASE = "rel_01M6KPFXAE68N6G2X1HN5XD29R";
 const DEPLOYMENT_URL = new RegExp(
-  `^http://mock\\.zitadel\\.test/api/v1/deployments/${UNKNOWN_DEPLOYMENT}\\?project_id=proj-`,
+  `^http://mock\\.zitadel\\.test/api/v1/projects/proj-[^/?]+/deployments/${UNKNOWN_DEPLOYMENT}`,
 );
 
 describe("deployment get", () => {
@@ -31,7 +31,7 @@ describe("deployment get", () => {
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/deployments\//,
+            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\//,
           ),
           details: {
             status: 404,

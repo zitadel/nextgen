@@ -176,8 +176,7 @@ func mapBuildReleaseRequest(projectID string, req *api.BuildReleaseRequest) (ser
 	}
 
 	for i, definition := range req.Bundle.FlowDefinitions {
-		svcReq, err := mapCreateRequestToService(&api.CreateFlowDefinitionRequest{
-			ProjectID:      api.ProjectID(projectID),
+		svcReq, err := mapCreateRequestToService(projectID, &api.CreateFlowDefinitionRequest{
 			FlowDefinition: definition,
 		})
 		if err != nil {

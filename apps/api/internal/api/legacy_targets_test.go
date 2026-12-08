@@ -45,7 +45,7 @@ func deployThrough(t *testing.T, path, body string) (*deployTargets, *httptest.R
 	mux := http.NewServeMux()
 	identity := func(h http.Handler) http.Handler { return h }
 	MountAPI(mux, identity, identity, servers)
-	req := httptest.NewRequest(http.MethodPost, path+"?project_id=proj_1", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer token")
 	rec := httptest.NewRecorder()
@@ -61,7 +61,7 @@ func TestCreateDeploymentTakesTheLegacyPrimaryTargets(t *testing.T) {
 
 	t.Run("legacy primary list", func(t *testing.T) {
 		t.Parallel()
-		handler, rec := deployThrough(t, "/api/v1/deployments", `{"release_id":"rel_1","targets":["primary"],"message":"ship"}`)
+		handler, rec := deployThrough(t, "/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/deployments", `{"release_id":"rel_1","targets":["primary"],"message":"ship"}`)
 
 		require.NotNil(t, handler.got, rec.Body.String())
 		assert.True(t, handler.got.IsDeploymentPrimaryTarget())
@@ -71,7 +71,7 @@ func TestCreateDeploymentTakesTheLegacyPrimaryTargets(t *testing.T) {
 
 	t.Run("primary", func(t *testing.T) {
 		t.Parallel()
-		handler, rec := deployThrough(t, "/api/v1/deployments", `{"release_id":"rel_1","targets":"primary"}`)
+		handler, rec := deployThrough(t, "/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/deployments", `{"release_id":"rel_1","targets":"primary"}`)
 
 		require.NotNil(t, handler.got, rec.Body.String())
 		assert.True(t, handler.got.IsDeploymentPrimaryTarget())
@@ -80,7 +80,7 @@ func TestCreateDeploymentTakesTheLegacyPrimaryTargets(t *testing.T) {
 
 	t.Run("preview URLs", func(t *testing.T) {
 		t.Parallel()
-		handler, rec := deployThrough(t, "/api/v1/deployments", `{"release_id":"rel_1","targets":["https://pr-7.acme.test"]}`)
+		handler, rec := deployThrough(t, "/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/deployments", `{"release_id":"rel_1","targets":["https://pr-7.acme.test"]}`)
 
 		require.NotNil(t, handler.got, rec.Body.String())
 		urls, ok := handler.got.GetDeploymentPreviewUrls()
@@ -89,15 +89,6 @@ func TestCreateDeploymentTakesTheLegacyPrimaryTargets(t *testing.T) {
 		assert.Empty(t, rec.Header().Get("Deprecation"))
 	})
 
-	t.Run("legacy primary list at the root path keeps the root's earlier date", func(t *testing.T) {
-		t.Parallel()
-		handler, rec := deployThrough(t, "/deployments", `{"release_id":"rel_1","targets":["primary"]}`)
-
-		require.NotNil(t, handler.got, rec.Body.String())
-		assert.True(t, handler.got.IsDeploymentPrimaryTarget())
-		assert.Equal(t, rootPathDeprecation, rec.Header().Get("Deprecation"))
-		assert.Equal(t, []string{rootPathDeprecationLink, legacyPrimaryTargetsLink}, rec.Header().Values("Link"))
-	})
 }
 
 func TestLegacyPrimaryTargetsBody(t *testing.T) {

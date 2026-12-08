@@ -64,7 +64,7 @@ describe("release create at a terminal", () => {
   const created = async (server: SetupServer, dir: string): Promise<string> => {
     const cwd = await makeProject(dir, { linked: true, schemas: { "human-user": SCHEMA } });
     server.use(
-      http.post(`${SERVER}/api/v1/releases/build`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/releases/build`, () =>
         HttpResponse.json({
           id: "rel_1",
           project_id: "proj_01TEST",

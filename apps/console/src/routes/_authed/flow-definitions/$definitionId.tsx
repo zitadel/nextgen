@@ -41,10 +41,10 @@ export const Route = createFileRoute("/_authed/flow-definitions/$definitionId")(
   staticData: { view: "details", scope: "project", resource: "login flow" },
   loaderDeps: projectScopeDeps,
   loader: async ({ params, deps }) => {
-    const entry = await api.getFlowDefinition(params.definitionId);
+    const projectId = requireProjectScope(deps.project);
+    const entry = await api.getFlowDefinition(projectId, params.definitionId);
     // Structurally the list's `flow_definition`; orval renames per operation.
     const definition: FlowDefinition = entry.flow_definition;
-    const projectId = requireProjectScope(deps.project);
     const [schema, branding] = await Promise.all([
       // No `expand` on this endpoint, so the badge costs a second call.
       resolveSchema(definition.user_schema, projectId),
@@ -63,8 +63,7 @@ async function resolveSchema(
 ): Promise<{ schemaName?: string; schemaId?: string }> {
   if (!objectType) return {};
   try {
-    const page = await api.listSchemas({
-      project_id: projectId,
+    const page = await api.listSchemas(projectId, {
       object_type: objectType,
       revisions: "latest",
       limit: 1,

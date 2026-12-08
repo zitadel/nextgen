@@ -5,7 +5,7 @@ get:
   description: |
     Returns a schema by ID. A schema ID identifies one immutable revision, so
     this returns exactly that revision. To find the current revision of an
-    object type, call `listSchemas` (`GET /schemas`) with `revisions=latest`.
+    object type, call `listSchemas` (`GET /projects/{project_id}/schemas`) with `revisions=latest`.
 
     Schema IDs are unique within a project, not across projects (the seeded
     default schema carries the same `$id` in every project). A console
@@ -22,7 +22,7 @@ get:
   parameters:
     - $ref: ../../../components/parameters/schema-id.yaml
     - $ref: ../../../components/parameters/team-id.yaml
-    - $ref: ../../../components/parameters/project-id-query.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The schema.

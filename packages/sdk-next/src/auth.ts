@@ -48,7 +48,7 @@ export type ZitadelAuthOptions = Pick<
 >;
 
 /**
- * Checks an opaque (non-JWT) session token against the backend's `GET /api/v1/sessions/me`, held
+ * Checks an opaque (non-JWT) session token against the backend's `GET /api/v1/projects/{project_id}/sessions/me`, held
  * to `projectId`.
  *
  * It wraps `checkOpaqueSessionToken` from `@zitadel/sdk-core`, which the middleware uses too, in
@@ -71,7 +71,7 @@ const checkOpaqueSession = cache(
  * - A JWT is verified cryptographically: signature through the JWKS, issuer, expiry, and the
  *   algorithm and type allow-lists, by the same rules and defaults as the middleware. The JWKS is
  *   cached in the process, so this adds no backend round trip after the first call.
- * - An opaque encrypted token is checked against the backend's `GET /api/v1/sessions/me`, which
+ * - An opaque encrypted token is checked against the backend's `GET /api/v1/projects/{project_id}/sessions/me`, which
  *   also supplies the identity (`userId`, `identifier`, `identifierProperty`, `display`). The
  *   check is deduplicated per render pass through React `cache()`, so many calls cost one request.
  *

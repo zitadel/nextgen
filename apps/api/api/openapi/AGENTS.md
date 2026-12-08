@@ -166,6 +166,29 @@ no command answers to.
 - `app` is the only value; an operation that says nothing is an operator's.
   The MCP endpoint offers no `app` operation.
 
+## Operations the control plane serves — `x-zitadel-control-plane`
+
+- Everything about projects is under `/projects`: creating and listing them,
+  and under `/projects/{project_id}/...` one project and all it holds.
+  `/platform/...` is what is about no project (the signed-in person's own,
+  residencies, search, accepting an invitation) and the platform's own
+  operations, which the server never answers under `/projects/{its id}`.
+- Those are generated (`api/cmd/gen_platform_paths`): every operation under
+  `/projects/{project_id}/...` gets a `/platform/...` twin in
+  `endpoints/platform/`, marked `x-zitadel-platform-of: <operationId>`, and
+  the spec lists them between the `# BEGIN platform` and `# END platform`
+  markers. Never write one by hand; a project operation the platform must
+  not have goes in the generator's `noTwin`.
+- In the cloud, a project's cell serves its paths, except the project's
+  lifecycle and access, which the control plane keeps: the project itself,
+  its members, its claim, its grants and its invitations. Each of those says
+  so with `x-zitadel-control-plane: true` after its `operationId`.
+- The router's list of them (`internal/cell/control_plane_gen.go`) is
+  generated from the marker (`go generate ./api`), and
+  `TestControlPlaneOperationsMatchTheSpec` fails when the two differ. A
+  project secret still goes to its own cell, which asks the control plane
+  what it needs (the claim).
+
 ## Operations only a project secret calls — `x-zitadel-secret-only`
 
 - An operator's operation that names a scope under `oauth2` and still refuses a

@@ -40,18 +40,17 @@ export async function fetchUsers(
     page_token: pageToken,
     ...(filter.length > 0 ? { filter } : {}),
   };
-  const params = { project_id: projectId };
   if (!expand) {
-    return { ...(await api.queryUsers(body, params)), teamsExpanded: false };
+    return { ...(await api.queryUsers(projectId, body)), teamsExpanded: false };
   }
   try {
     return {
-      ...(await api.queryUsers({ ...body, expand: ["teams"] }, params)),
+      ...(await api.queryUsers(projectId, { ...body, expand: ["teams"] })),
       teamsExpanded: true,
     };
   } catch (cause) {
     if (!(cause instanceof ApiError) || cause.status !== 403) throw cause;
-    return { ...(await api.queryUsers(body, params)), teamsExpanded: false };
+    return { ...(await api.queryUsers(projectId, body)), teamsExpanded: false };
   }
 }
 
@@ -66,14 +65,11 @@ export function fetchTeamMembers(
   teamId: string,
   pageToken?: string,
 ): Promise<UsersPage> {
-  return api.queryUsers(
-    {
-      limit: LIST_PAGE_SIZE,
-      page_token: pageToken,
-      filter: [{ field: "team_id", operation: "equals", value: teamId }],
-    },
-    { project_id: projectId },
-  );
+  return api.queryUsers(projectId, {
+    limit: LIST_PAGE_SIZE,
+    page_token: pageToken,
+    filter: [{ field: "team_id", operation: "equals", value: teamId }],
+  });
 }
 
 /**
@@ -100,7 +96,7 @@ export async function columnsForUsers(
       const held = known.get(id);
       if (held) return held;
       try {
-        return (await api.getSchema(id, { project_id: projectId })).schema as UserSchema;
+        return (await api.getSchema(projectId, id)).schema as UserSchema;
       } catch {
         // One unreadable schema costs its titles and labels, not the screen.
         // Its users still render from the fallback below.
@@ -121,7 +117,7 @@ export async function columnsForUsers(
 
 /** Everything the user detail screen shows, read for its loader. */
 export async function fetchUserDetail(userId: string, projectId: string) {
-  const user = await api.getUser(userId);
+  const user = await api.getUser(projectId, userId);
 
   // All are chrome for the record rather than the record itself, so none is
   // allowed to reject the loader: a failure costs a row, not the screen.
@@ -129,7 +125,7 @@ export async function fetchUserDetail(userId: string, projectId: string) {
   const readingSchema = schemaId
     ? api
         // Schema ids are unique per project only, so name the selected one.
-        .getSchema(schemaId, { project_id: projectId })
+        .getSchema(projectId, schemaId)
         .then((value) => ({ id: value.id, schema: value.schema as UserSchema }))
         .catch(() => undefined)
     : Promise.resolve(undefined);
@@ -153,11 +149,11 @@ export async function fetchUserDetail(userId: string, projectId: string) {
         const objectType = objectTypeOf(value);
         return objectType ? fetchSchemaRevisions(projectId, objectType).catch(() => []) : [];
       }),
-      api.listUserPasskeys.all(userId, { limit: 100 }).catch(() => undefined),
-      fetchUserIdentityLinks(userId).catch(() => undefined),
+      api.listUserPasskeys.all(projectId, userId, { limit: 100 }).catch(() => undefined),
+      fetchUserIdentityLinks(projectId, userId).catch(() => undefined),
       // `null`: the user has no password; `undefined`: it could not be read.
       api
-        .getUserPasswordState(userId)
+        .getUserPasswordState(projectId, userId)
         .then((result) => result.set_at ?? null)
         .catch(() => undefined),
     ]);
@@ -186,15 +182,17 @@ export async function fetchUserDetail(userId: string, projectId: string) {
 
 /**
  * What each user is called now (`display`, else `identifier`), by ID: one
- * `GET /users/{id}` per user, read once for the signed-in person and shared by
- * every screen that names users by ID (Events' rows). The server finds the
- * user's project from the ID. A user who is gone, or one the person may not
+ * `GET /projects/{project_id}/users/{id}` per user, read once for the signed-in
+ * person and shared by every screen that names users by ID (Events' rows). A user who is gone, or one the person may not
  * read, has no name and stays an ID; that answer is not kept, and every name
  * is dropped with the session (`lib/session-cache.ts`).
  */
 const userNames = sessionKept(() => new Map<string, Promise<string | undefined>>());
 
-export async function readUserNames(ids: readonly string[]): Promise<Map<string, string>> {
+export async function readUserNames(
+  projectId: string,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
   const kept = userNames();
   const names = await Promise.all(
@@ -202,7 +200,7 @@ export async function readUserNames(ids: readonly string[]): Promise<Map<string,
       let name = kept.get(id);
       if (!name) {
         const reading = api
-          .getUser(id)
+          .getUser(projectId, id)
           .then((user) => userIdentity(user))
           .catch(() => {
             // Not kept: a later page asks again.

@@ -54,7 +54,8 @@ const EXEMPT = {
   "list-response-shape": MAP_LISTS,
   "list-pagination": MAP_LISTS,
   "collection-plural": {
-    "/branding": "the project's one branding; `{branding_id}` names a revision of it",
+    "/projects/{project_id}/branding":
+      "the project's one branding; `{branding_id}` names a revision of it",
   },
 };
 
@@ -257,14 +258,34 @@ test("compliant lists, singletons, actions and endpoints are left alone", async 
   for (const [rule, check] of Object.entries(checks)) assert.deepEqual(check(spec), [], rule);
 });
 
+/**
+ * What each platform twin is a copy of, by the key the exceptions use: its
+ * operation's operationId, and its path's project path. A twin is its project
+ * operation at the platform's own path (api/cmd/gen_platform_paths), so a
+ * departure named for the operation is named for the twin too.
+ */
+function twinSources(spec) {
+  const sources = new Map();
+  for (const [path, item] of Object.entries(spec.paths)) {
+    for (const op of Object.values(item)) {
+      const of = op?.["x-zitadel-platform-of"];
+      if (typeof of !== "string") continue;
+      sources.set(op.operationId, of);
+      sources.set(path, path.replace(/^\/platform(?=\/|$)/, "/projects/{project_id}"));
+    }
+  }
+  return sources;
+}
+
 for (const [rule, check] of Object.entries(checks)) {
   test(`${rule}: the bundled spec's findings are exactly its named exceptions`, () => {
     const allowed = { ...KNOWN_VIOLATIONS[rule], ...EXEMPT[rule] };
     const findings = check(bundled);
+    const sources = twinSources(bundled);
+    const named = (key) =>
+      Object.hasOwn(allowed, key) || Object.hasOwn(allowed, sources.get(key) ?? "");
     assert.deepEqual(
-      findings
-        .filter(({ key }) => !Object.hasOwn(allowed, key))
-        .map((f) => `${f.key} ${f.message}`),
+      findings.filter(({ key }) => !named(key)).map((f) => `${f.key} ${f.message}`),
       [],
       `${rule}: follow the convention (apps/api/api/openapi/AGENTS.md), or name the departure in KNOWN_VIOLATIONS or EXEMPT with its reason`,
     );

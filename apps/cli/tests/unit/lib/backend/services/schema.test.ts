@@ -21,7 +21,7 @@ describe("SchemaService.list", () => {
       listed.map(({ url }) => {
         return Object.fromEntries(url.searchParams);
       }),
-    ).toEqual([{ project_id: "proj_1", object_type: "human-user" }]);
+    ).toEqual([{ object_type: "human-user" }]);
     expect(schemas).toEqual([{ id: "sch_1" }]);
   });
 
@@ -74,7 +74,7 @@ describe("SchemaService.get", () => {
       fetched.map(({ params, url }) => {
         return [params.schema_id, Object.fromEntries(url.searchParams)];
       }),
-    ).toEqual([["sch_1", { project_id: "proj_1" }]]);
+    ).toEqual([["sch_1", {}]]);
   });
 
   it("resolves an object type to its current revision through the list", async ({
@@ -91,9 +91,7 @@ describe("SchemaService.get", () => {
       listed.map(({ url }) => {
         return Object.fromEntries(url.searchParams);
       }),
-    ).toEqual([
-      { project_id: "proj_1", object_type: "human-user", revisions: "latest", limit: "1" },
-    ]);
+    ).toEqual([{ object_type: "human-user", revisions: "latest", limit: "1" }]);
   });
 
   it("refuses a reference that is neither, saying how to see what the project has", async ({
@@ -160,6 +158,6 @@ describe("SchemaService.create", () => {
       published.map(({ body, url }) => {
         return [body, Object.fromEntries(url.searchParams)];
       }),
-    ).toEqual([[input, { project_id: "proj_1" }]]);
+    ).toEqual([[input, {}]]);
   });
 });

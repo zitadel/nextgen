@@ -9,10 +9,15 @@ import type { ZitadelSession } from "./zitadel-session.js";
 
 /**
  * jsdom-friendly behaviour for `<zitadel-session>`. Identity is fetched from
- * `GET /sessions/me`; the Logout wiring, the revoke call, and emitted events
+ * `GET /projects/{project_id}/sessions/me`; the Logout wiring, the revoke call, and emitted events
  * are covered here.
  */
 const API_BASE = "https://session.test.invalid";
+
+/** The project a request's path names, `/api/v1/projects/{project_id}/...`. */
+function projectOf(url: string): string | null {
+  return /\/projects\/([^/?]+)/.exec(new URL(url).pathname)?.[1] ?? null;
+}
 const deleteLog: { url: string; method: string; credentials: string; csrf: string | null }[] = [];
 const CSRF_TOKEN = "csrf_test";
 
@@ -44,21 +49,24 @@ let revokeStatus = 204;
 let csrfStatus = 200;
 const getLog: string[] = [];
 
-const getHandler = http.get(`${API_BASE}/api/v1/sessions/me`, ({ request }) => {
-  getLog.push(request.url);
-  if (sessionStatus === 403) {
-    return HttpResponse.json(
-      { code: "sess.project_mismatch", message: "The session belongs to a different project." },
-      { status: 403 },
-    );
-  }
-  if (sessionStatus !== 200) {
-    return new HttpResponse(null, { status: sessionStatus });
-  }
-  return HttpResponse.json(sessionBody(currentEmail, currentUserId, currentProjectId));
-});
+const getHandler = http.get(
+  `${API_BASE}/api/v1/projects/:project_id/sessions/me`,
+  ({ request }) => {
+    getLog.push(request.url);
+    if (sessionStatus === 403) {
+      return HttpResponse.json(
+        { code: "sess.project_mismatch", message: "The session belongs to a different project." },
+        { status: 403 },
+      );
+    }
+    if (sessionStatus !== 200) {
+      return new HttpResponse(null, { status: sessionStatus });
+    }
+    return HttpResponse.json(sessionBody(currentEmail, currentUserId, currentProjectId));
+  },
+);
 
-const csrfHandler = http.get(`${API_BASE}/api/v1/sessions/me/csrf`, () => {
+const csrfHandler = http.get(`${API_BASE}/api/v1/projects/:project_id/sessions/me/csrf`, () => {
   if (csrfStatus === 403) {
     return HttpResponse.json(
       { code: "sess.project_mismatch", message: "The session belongs to a different project." },
@@ -68,27 +76,30 @@ const csrfHandler = http.get(`${API_BASE}/api/v1/sessions/me/csrf`, () => {
   return HttpResponse.json({ csrf_token: CSRF_TOKEN });
 });
 
-const deleteHandler = http.delete(`${API_BASE}/api/v1/sessions/me`, ({ request }) => {
-  deleteLog.push({
-    url: request.url,
-    method: request.method,
-    credentials: request.credentials,
-    csrf: request.headers.get("x-zitadel-csrf"),
-  });
-  if (revokeStatus === 401) {
-    return HttpResponse.json(
-      { code: "auth.unauthorized", message: "Missing or invalid session token." },
-      { status: 401 },
-    );
-  }
-  if (revokeStatus === 403) {
-    return HttpResponse.json(
-      { code: "sess.project_mismatch", message: "The session belongs to a different project." },
-      { status: 403 },
-    );
-  }
-  return new HttpResponse(null, { status: 204 });
-});
+const deleteHandler = http.delete(
+  `${API_BASE}/api/v1/projects/:project_id/sessions/me`,
+  ({ request }) => {
+    deleteLog.push({
+      url: request.url,
+      method: request.method,
+      credentials: request.credentials,
+      csrf: request.headers.get("x-zitadel-csrf"),
+    });
+    if (revokeStatus === 401) {
+      return HttpResponse.json(
+        { code: "auth.unauthorized", message: "Missing or invalid session token." },
+        { status: 401 },
+      );
+    }
+    if (revokeStatus === 403) {
+      return HttpResponse.json(
+        { code: "sess.project_mismatch", message: "The session belongs to a different project." },
+        { status: 403 },
+      );
+    }
+    return new HttpResponse(null, { status: 204 });
+  },
+);
 
 const server = setupServer(getHandler, csrfHandler, deleteHandler);
 
@@ -197,7 +208,7 @@ describe("<zitadel-session>", () => {
   it("asks for the session in its own project", async () => {
     const element = mount();
     await flush(element);
-    expect(new URL(getLog[0] ?? "").searchParams.get("project_id")).toBe("test");
+    expect(projectOf(getLog[0] ?? "")).toBe("test");
   });
 
   // One host's cookie reaches every app on it, so the session it holds may be
@@ -265,7 +276,7 @@ describe("<zitadel-session>", () => {
 
     expect(deleteLog).toHaveLength(1);
     expect(deleteLog[0]?.method).toBe("DELETE");
-    expect(deleteLog[0]?.url).toBe(`${API_BASE}/api/v1/sessions/me?project_id=test`);
+    expect(deleteLog[0]?.url).toBe(`${API_BASE}/api/v1/projects/test/sessions/me`);
     expect(deleteLog[0]?.credentials).toBe("include");
     expect(deleteLog[0]?.csrf).toBe(CSRF_TOKEN);
     expect(events).toHaveLength(1);
@@ -341,7 +352,7 @@ describe("<zitadel-session>", () => {
     await element.updateComplete;
 
     expect(deleteLog).toHaveLength(1);
-    expect(new URL(deleteLog[0]?.url ?? "").searchParams.get("project_id")).toBe("test");
+    expect(projectOf(deleteLog[0]?.url ?? "")).toBe("test");
     expect(events).toHaveLength(1);
     expect(element.shadowRoot?.querySelector(".error")).toBeNull();
     expect(loc.current).toBe("https://app.test/login");
@@ -363,7 +374,7 @@ describe("<zitadel-session>", () => {
     await element.updateComplete;
 
     expect(deleteLog).toHaveLength(1);
-    expect(new URL(deleteLog[0]?.url ?? "").searchParams.get("project_id")).toBe("test");
+    expect(projectOf(deleteLog[0]?.url ?? "")).toBe("test");
     expect(events).toHaveLength(1);
   });
 
@@ -438,7 +449,7 @@ describe("<zitadel-session>", () => {
       await new Promise((resolve) => setTimeout(resolve, 32));
 
       expect(deleteLog).toHaveLength(1);
-      expect(deleteLog[0]?.url).toBe(`${API_BASE}/api/v1/sessions/me?project_id=test`);
+      expect(deleteLog[0]?.url).toBe(`${API_BASE}/api/v1/projects/test/sessions/me`);
       expect(deleteLog[0]?.credentials).toBe("include");
     } finally {
       configureZitadel({ proxyPath: API_BASE, projectId: "test" });
@@ -450,7 +461,11 @@ describe("<zitadel-session>", () => {
     const element = mount();
     element.postSignOutUrl = "https://app.test/login";
     await flush(element);
-    server.use(http.delete(`${API_BASE}/api/v1/sessions/me`, () => HttpResponse.error()));
+    server.use(
+      http.delete(`${API_BASE}/api/v1/projects/:project_id/sessions/me`, () =>
+        HttpResponse.error(),
+      ),
+    );
 
     activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
     await new Promise((resolve) => setTimeout(resolve, 32));

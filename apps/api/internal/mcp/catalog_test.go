@@ -500,7 +500,7 @@ func TestToolDescriptionCarriesTheAgentNote(t *testing.T) {
 	require.NotEmpty(t, op.agentNote)
 	assert.NotContains(t, op.agentNote, "\n")
 	description := tool(op, nil).Description
-	assert.True(t, strings.HasPrefix(description, op.does()+" API: POST /search. "+op.agentNote), description)
+	assert.True(t, strings.HasPrefix(description, op.does()+" API: POST /platform/search. "+op.agentNote), description)
 }
 
 // An operation that answers with a credential is a tool like any other, and

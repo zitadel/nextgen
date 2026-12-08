@@ -128,13 +128,14 @@ func NewFlowService(
 	protection SignupProtection,
 	clients RequestClients,
 ) FlowService {
-	return &flowService{
+	s := &flowService{
 		protection:   protection,
 		v2Pool:       v2Pool,
 		stateMachine: stateMachine,
 		builtinBases: builtinBases,
 		clients:      clients,
 	}
+	return s
 }
 
 type flowService struct {

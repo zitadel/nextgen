@@ -117,9 +117,7 @@ export class ReleaseService extends ApiService {
    * @returns The release, with the revisions it points at.
    */
   async get(releaseId: string): Promise<ReleaseRecord> {
-    return this.client.getRelease(releaseId, {
-      project_id: this.projectId,
-    });
+    return this.client.getRelease(this.projectId, releaseId);
   }
 
   /**
@@ -135,9 +133,7 @@ export class ReleaseService extends ApiService {
    * to that release, and a revoked release can never be served.
    */
   async create(input: ReleaseInput): Promise<Release> {
-    const release = await this.client.buildRelease(input, {
-      project_id: this.projectId,
-    });
+    const release = await this.client.buildRelease(this.projectId, input);
     if (release.revoked_at) {
       throw new ConflictError(
         `This content was already released as ${release.id}, which is revoked`,
@@ -165,9 +161,7 @@ export class ReleaseService extends ApiService {
    */
   async revoke(releaseId: string): Promise<RevokeOutcome> {
     try {
-      const release = await this.client.revokeRelease(releaseId, {
-        project_id: this.projectId,
-      });
+      const release = await this.client.revokeRelease(this.projectId, releaseId);
       return { outcome: "revoked", release };
     } catch (error) {
       if (error instanceof ConflictError && error.serverCode === "rel.in_use") {

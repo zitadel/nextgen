@@ -6,9 +6,9 @@ description: |
   after creation. It accepts factor challenges, verifies proofs and completes
   into a handoff token. Clients drive the attempt by:
 
-  1. Issuing challenges: `POST /auth_attempts/{attempt_id}/challenges`
-  2. Verifying proofs: `POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`
-  3. Completing: `POST /auth_attempts/{attempt_id}/handoff`
+  1. Issuing challenges: `POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges`
+  2. Verifying proofs: `POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`
+  3. Completing: `POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff`
 required:
   - attempt_id
   - project_id

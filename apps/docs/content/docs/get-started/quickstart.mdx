@@ -129,7 +129,7 @@ set -a; . ./.env.local; set +a
 Then list the project's users. The request sends the project secret as a Bearer token in the `Authorization` header:
 
 ```sh
-curl -X POST "$ZITADEL_URL/api/v1/users/query" \
+curl -X POST "$ZITADEL_URL/api/v1/projects/$ZITADEL_PROJECT_ID/users/query" \
   -H "Authorization: Bearer $ZITADEL_PROJECT_SECRET" \
   -H "Content-Type: application/json" \
   -d '{}'

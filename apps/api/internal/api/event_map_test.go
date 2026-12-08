@@ -222,7 +222,7 @@ func TestEventToAPI_RequestAPI(t *testing.T) {
 	payload, err := json.Marshal(domain.RequestAPIPayload{
 		OperationID:   "listEvents",
 		Method:        "GET",
-		RouteTemplate: "/events",
+		RouteTemplate: "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/events",
 		Status:        200,
 		DurationMs:    12,
 	})
@@ -252,7 +252,7 @@ func requestAPIEvent(t *testing.T, metadata json.RawMessage) *domain.Event {
 	payload, err := json.Marshal(domain.RequestAPIPayload{
 		OperationID:   "listEvents",
 		Method:        "GET",
-		RouteTemplate: "/events",
+		RouteTemplate: "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/events",
 		Status:        200,
 		DurationMs:    12,
 	})

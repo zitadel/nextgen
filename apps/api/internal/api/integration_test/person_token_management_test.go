@@ -41,20 +41,20 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 		_, token := member(t, project.ID, harness.SeedProjectEditor, "variable.write", "variable.read")
 		name := variable()
 
-		status, answer := bearerCall(t, token, http.MethodPatch, "/variables?project_id="+project.ID, `{"`+name+`":"set by an agent"}`)
+		status, answer := bearerCall(t, token, http.MethodPatch, "/projects/"+project.ID+"/variables", `{"`+name+`":"set by an agent"}`)
 		require.Equal(t, http.StatusOK, status, answer)
-		status, answer = bearerCall(t, token, http.MethodGet, "/variables?project_id="+project.ID, "")
+		status, answer = bearerCall(t, token, http.MethodGet, "/projects/"+project.ID+"/variables", "")
 		require.Equal(t, http.StatusOK, status, answer)
 		assert.Contains(t, answer, "set by an agent")
 
-		status, answer = bearerCall(t, token, http.MethodDelete, "/variables/"+name+"?project_id="+project.ID, "")
+		status, answer = bearerCall(t, token, http.MethodDelete, "/projects/"+project.ID+"/variables/"+name, "")
 		require.Less(t, status, 300, answer)
 	})
 
 	t.Run("a viewer's token is refused a variable write", func(t *testing.T) {
 		t.Parallel()
 		_, token := member(t, project.ID, harness.SeedProjectViewer, "variable.write")
-		status, answer := bearerCall(t, token, http.MethodPatch, "/variables?project_id="+project.ID, `{"`+variable()+`":"no"}`)
+		status, answer := bearerCall(t, token, http.MethodPatch, "/projects/"+project.ID+"/variables", `{"`+variable()+`":"no"}`)
 		require.Equal(t, http.StatusForbidden, status, answer)
 		assert.Equal(t, "var.permission_denied", errorCode([]byte(answer)))
 	})
@@ -62,11 +62,11 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 	t.Run("an admin's token lists the project's sessions and an editor's does not", func(t *testing.T) {
 		t.Parallel()
 		_, admin := member(t, project.ID, harness.SeedProjectAdmin, "session.read")
-		status, answer := bearerCall(t, admin, http.MethodPost, "/sessions/query?project_id="+project.ID, `{}`)
+		status, answer := bearerCall(t, admin, http.MethodPost, "/projects/"+project.ID+"/sessions/query", `{}`)
 		require.Equal(t, http.StatusOK, status, answer)
 
 		_, editor := member(t, project.ID, harness.SeedProjectEditor, "session.read")
-		status, answer = bearerCall(t, editor, http.MethodPost, "/sessions/query?project_id="+project.ID, `{}`)
+		status, answer = bearerCall(t, editor, http.MethodPost, "/projects/"+project.ID+"/sessions/query", `{}`)
 		require.Equal(t, http.StatusForbidden, status, answer)
 	})
 

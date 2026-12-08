@@ -16,7 +16,7 @@ post:
     - oauth2:
         - session.read
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the sessions of a project.
     required: true

@@ -52,6 +52,21 @@ tags:
       A project is the top-level boundary that holds users, sessions and their
       sign-in configuration. These operations create and manage projects, claim
       a project for a team, and manage its origin patterns.
+  - name: Platform accounts
+    description: |
+      The people who sign in to the console and manage projects: the
+      platform's own users, teams and sessions. They are a project's users
+      inside the server (the platform project), but adding one makes a
+      Zitadel account, not an end user of someone's app, so they have their
+      own paths under `/platform`.
+  - name: Platform
+    description: |
+      The platform itself: its record, its sign-in setup (flows, identity
+      providers, branding, policies, user schemas), its releases and
+      deployments, its events, and who administers it. Inside the server it is
+      a project (the platform project), but it is none of the projects, so
+      each of its operations has its own path under `/platform` and no client
+      names its project. The platform is never claimed or deleted.
   - name: Teams
     description: |
       Teams group users inside a project and can own projects. These operations
@@ -153,7 +168,7 @@ tags:
     description: |
       Event webhooks are the requests the server POSTs to a webhook sink as it
       stores events, one event per request and, within a project, in the order they were
-      stored. The body is the event as `GET /events` returns it; `event_type`
+      stored. The body is the event as `GET /projects/{project_id}/events` returns it; `event_type`
       tells the webhooks apart. Delivery is at least once, so drop duplicates
       by `id`. The sink is set in the server's configuration, under
       `events.export`.
@@ -173,68 +188,70 @@ paths:
     $ref: endpoints/livez/methods.yaml
   /readyz:
     $ref: endpoints/readyz/methods.yaml
-  /users:
+  /projects/{project_id}/users:
     $ref: endpoints/users/methods.yaml
-  /users/query:
+  /projects/{project_id}/users/query:
     $ref: endpoints/users/query/methods.yaml
-  /users/{user_id}:
+  /projects/{project_id}/users/{user_id}:
     $ref: endpoints/users/by_id/methods.yaml
-  /users/{user_id}/consents:
+  /projects/{project_id}/users/{user_id}/consents:
     $ref: endpoints/users/by_id/consents/methods.yaml
-  /users/{user_id}/identity_links:
+  /projects/{project_id}/users/{user_id}/identity_links:
     $ref: endpoints/users/by_id/identity_links/methods.yaml
-  /users/{user_id}/passkeys:
+  /projects/{project_id}/users/{user_id}/passkeys:
     $ref: endpoints/users/by_id/passkeys/methods.yaml
-  /users/{user_id}/passkeys/registrations:
+  /projects/{project_id}/users/{user_id}/passkeys/registrations:
     $ref: endpoints/users/by_id/passkeys/registrations/methods.yaml
-  /users/{user_id}/passkeys/registrations/{registration_id}:
+  /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}:
     $ref: endpoints/users/by_id/passkeys/registrations/by_id/methods.yaml
-  /users/{user_id}/password:
+  /projects/{project_id}/users/{user_id}/password:
     $ref: endpoints/users/by_id/password/methods.yaml
-  /users/{user_id}/teams:
+  /projects/{project_id}/users/{user_id}/teams:
     $ref: endpoints/users/by_id/teams/methods.yaml
-  /users/me:
+  /projects/{project_id}/users/me:
     $ref: endpoints/users/me/methods.yaml
-  /users/me/consents:
+  /projects/{project_id}/users/me/consents:
     $ref: endpoints/users/me/consents/methods.yaml
-  /users/me/consents/{consent_id}:
+  /projects/{project_id}/users/me/consents/{consent_id}:
     $ref: endpoints/users/me/consents/by_id/methods.yaml
-  /users/me/identity_links:
+  /projects/{project_id}/users/me/identity_links:
     $ref: endpoints/users/me/identity_links/methods.yaml
-  /users/me/passkeys:
+  /projects/{project_id}/users/me/passkeys:
     $ref: endpoints/users/me/passkeys/methods.yaml
-  /users/me/password:
+  /projects/{project_id}/users/me/password:
     $ref: endpoints/users/me/password/methods.yaml
-  /users/me/personal_access_tokens:
+  /platform/me/personal_access_tokens:
     $ref: endpoints/users/me/personal_access_tokens/methods.yaml
-  /users/me/personal_access_tokens/{personal_access_token_id}:
+  /platform/me/personal_access_tokens/{personal_access_token_id}:
     $ref: endpoints/users/me/personal_access_tokens/by_id/methods.yaml
-  /users/me/projects:
+  /platform/me/projects:
     $ref: endpoints/users/me/projects/methods.yaml
-  /users/me/schema:
+  /projects/{project_id}/users/me/schema:
     $ref: endpoints/users/me/schema/methods.yaml
-  /users/me/sessions:
+  /projects/{project_id}/users/me/sessions:
     $ref: endpoints/users/me/sessions/methods.yaml
-  /users/me/teams:
+  /projects/{project_id}/users/me/teams:
     $ref: endpoints/users/me/teams/methods.yaml
-  /flows:
+  /projects/{project_id}/flows:
     $ref: endpoints/flows/methods.yaml
-  /flows/{flow_id}:
+  /projects/{project_id}/flows/{flow_id}:
     $ref: endpoints/flows/session/methods.yaml
-  /flows/{flow_id}/submit:
+  /projects/{project_id}/flows/{flow_id}/submit:
     $ref: endpoints/flows/submit/methods.yaml
-  /auth_attempts:
+  /projects/{project_id}/auth_attempts:
     $ref: endpoints/auth_attempts/methods.yaml
-  /auth_attempts/{attempt_id}:
+  /projects/{project_id}/auth_attempts/{attempt_id}:
     $ref: endpoints/auth_attempts/by_id/methods.yaml
-  /auth_attempts/{attempt_id}/challenges:
+  /projects/{project_id}/auth_attempts/{attempt_id}/challenges:
     $ref: endpoints/auth_attempts/by_id/challenges/methods.yaml
-  /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify:
+  /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify:
     $ref: endpoints/auth_attempts/by_id/challenges/by_id/methods.yaml
-  /auth_attempts/{attempt_id}/handoff:
+  /projects/{project_id}/auth_attempts/{attempt_id}/handoff:
     $ref: endpoints/auth_attempts/by_id/handoff/methods.yaml
   /projects:
     $ref: endpoints/projects/methods.yaml
+  /platform/residencies:
+    $ref: endpoints/residencies/methods.yaml
   /projects/query:
     $ref: endpoints/projects/query/methods.yaml
   /projects/{project_id}:
@@ -257,114 +274,282 @@ paths:
     $ref: endpoints/projects/by_id/previews/methods.yaml
   /projects/{project_id}/previews/remove:
     $ref: endpoints/projects/by_id/previews/remove/methods.yaml
-  /sessions:
+  /projects/{project_id}/sessions:
     $ref: endpoints/sessions/methods.yaml
-  /sessions/query:
+  /projects/{project_id}/sessions/query:
     $ref: endpoints/sessions/query/methods.yaml
-  /sessions/exchange:
+  /projects/{project_id}/sessions/exchange:
     $ref: endpoints/sessions/exchange/methods.yaml
-  /sessions/{session_id}:
+  /projects/{project_id}/sessions/{session_id}:
     $ref: endpoints/sessions/by_id/methods.yaml
-  /sessions/me:
+  /projects/{project_id}/sessions/me:
     $ref: endpoints/sessions/me/methods.yaml
-  /sessions/me/csrf:
+  /projects/{project_id}/sessions/me/csrf:
     $ref: endpoints/sessions/me/csrf/methods.yaml
-  /schemas:
+  /projects/{project_id}/schemas:
     $ref: endpoints/schemas/methods.yaml
-  /schemas/{schema_id}:
+  /projects/{project_id}/schemas/{schema_id}:
     $ref: endpoints/schemas/by_id/methods.yaml
-  /flow_definitions:
+  /projects/{project_id}/flow_definitions:
     $ref: endpoints/flow_definitions/methods.yaml
-  /flow_definitions/{flow_definition_id}:
+  /projects/{project_id}/flow_definitions/{flow_definition_id}:
     $ref: endpoints/flow_definitions/by_id/methods.yaml
-  /teams:
+  /projects/{project_id}/teams:
     $ref: endpoints/teams/methods.yaml
-  /teams/query:
+  /projects/{project_id}/teams/query:
     $ref: endpoints/teams/query/methods.yaml
-  /teams/{team_id}:
+  /projects/{project_id}/teams/{team_id}:
     $ref: endpoints/teams/by_id/methods.yaml
-  /teams/{team_id}/memberships:
+  /projects/{project_id}/teams/{team_id}/memberships:
     $ref: endpoints/teams/by_id/memberships/methods.yaml
-  /teams/{team_id}/memberships/{user_id}:
+  /projects/{project_id}/teams/{team_id}/memberships/{user_id}:
     $ref: endpoints/teams/by_id/memberships/by_id/methods.yaml
-  /search:
+  /platform/search:
     $ref: endpoints/search/methods.yaml
-  /branding:
+  /projects/{project_id}/branding:
     $ref: endpoints/branding/methods.yaml
-  /branding/{branding_id}:
+  /projects/{project_id}/branding/{branding_id}:
     $ref: endpoints/branding/by_id/methods.yaml
-  /oauth_settings/{oauth_settings_id}:
+  /projects/{project_id}/oauth_settings/{oauth_settings_id}:
     $ref: endpoints/oauth_settings/by_id/methods.yaml
-  /idps:
+  /projects/{project_id}/idps:
     $ref: endpoints/idps/methods.yaml
-  /idps/query:
+  /projects/{project_id}/idps/query:
     $ref: endpoints/idps/query/methods.yaml
-  /idps/{idp_id}:
+  /projects/{project_id}/idps/{idp_id}:
     $ref: endpoints/idps/by_id/methods.yaml
-  /idps/{idp_id}/revisions:
+  /projects/{project_id}/idps/{idp_id}/revisions:
     $ref: endpoints/idps/by_id/revisions/methods.yaml
-  /idps/revisions/{revision_id}:
+  /projects/{project_id}/idps/revisions/{revision_id}:
     $ref: endpoints/idps/revisions/by_id/methods.yaml
-  /applications:
+  /projects/{project_id}/applications:
     $ref: endpoints/applications/methods.yaml
-  /applications/query:
+  /projects/{project_id}/applications/query:
     $ref: endpoints/applications/query/methods.yaml
-  /applications/{application_id}:
+  /projects/{project_id}/applications/{application_id}:
     $ref: endpoints/applications/by_id/methods.yaml
-  /applications/{application_id}/client_secret/rotate:
+  /projects/{project_id}/applications/{application_id}/client_secret/rotate:
     $ref: endpoints/applications/by_id/client_secret/rotate/methods.yaml
-  /applications/revisions/{revision_id}:
+  /projects/{project_id}/applications/revisions/{revision_id}:
     $ref: endpoints/applications/revisions/by_id/methods.yaml
-  /policies:
+  /projects/{project_id}/policies:
     $ref: endpoints/policies/methods.yaml
-  /policies/evaluate:
+  /projects/{project_id}/policies/evaluate:
     $ref: endpoints/policies/evaluate/methods.yaml
-  /policies/{policy_id}:
+  /projects/{project_id}/policies/{policy_id}:
     $ref: endpoints/policies/by_id/methods.yaml
-  /policies/{policy_id}/revisions:
+  /projects/{project_id}/policies/{policy_id}/revisions:
     $ref: endpoints/policies/by_id/revisions/methods.yaml
-  /policies/revisions/{revision_id}:
+  /projects/{project_id}/policies/revisions/{revision_id}:
     $ref: endpoints/policies/revisions/by_id/methods.yaml
-  /releases:
+  /projects/{project_id}/releases:
     $ref: endpoints/releases/methods.yaml
-  /releases/build:
+  /projects/{project_id}/releases/build:
     $ref: endpoints/releases/build/methods.yaml
-  /releases/{release_id}:
+  /projects/{project_id}/releases/{release_id}:
     $ref: endpoints/releases/by_id/methods.yaml
-  /releases/{release_id}/revoke:
+  /projects/{project_id}/releases/{release_id}/revoke:
     $ref: endpoints/releases/by_id/revoke/methods.yaml
-  /grants:
+  /projects/{project_id}/grants:
     $ref: endpoints/grants/methods.yaml
-  /grants/query:
+  /projects/{project_id}/grants/query:
     $ref: endpoints/grants/query/methods.yaml
-  /grants/{grant_id}:
+  /projects/{project_id}/grants/{grant_id}:
     $ref: endpoints/grants/by_id/methods.yaml
-  /invitations:
+  /projects/{project_id}/invitations:
     $ref: endpoints/invitations/methods.yaml
-  /invitations/lookup:
+  /platform/invitations/lookup:
     $ref: endpoints/invitations/lookup/methods.yaml
-  /invitations/accept:
+  /platform/invitations/accept:
     $ref: endpoints/invitations/accept/methods.yaml
-  /invitations/reject:
+  /platform/invitations/reject:
     $ref: endpoints/invitations/reject/methods.yaml
-  /invitations/{invitation_id}:
+  /projects/{project_id}/invitations/{invitation_id}:
     $ref: endpoints/invitations/by_id/methods.yaml
-  /events:
+  /projects/{project_id}/events:
     $ref: endpoints/events/methods.yaml
-  /events/{event_id}:
+  /projects/{project_id}/events/{event_id}:
     $ref: endpoints/events/by_id/methods.yaml
-  /variables:
+  /projects/{project_id}/variables:
     $ref: endpoints/variables/methods.yaml
-  /variables/{variable_name}:
+  /projects/{project_id}/variables/{variable_name}:
     $ref: endpoints/variables/by_name/methods.yaml
-  /deployments:
+  /projects/{project_id}/deployments:
     $ref: endpoints/deployments/methods.yaml
-  /deployments/{deployment_id}:
+  /projects/{project_id}/deployments/{deployment_id}:
     $ref: endpoints/deployments/by_id/methods.yaml
-  /deployments/{deployment_id}/rollback:
+  /projects/{project_id}/deployments/{deployment_id}/rollback:
     $ref: endpoints/deployments/by_id/rollback/methods.yaml
-  /deployments/{deployment_id}/variables:
+  /projects/{project_id}/deployments/{deployment_id}/variables:
     $ref: endpoints/deployments/by_id/variables/methods.yaml
+  # BEGIN platform: generated by api/cmd/gen_platform_paths. DO NOT EDIT.
+  /platform/users:
+    $ref: endpoints/platform/users/methods.yaml
+  /platform/users/query:
+    $ref: endpoints/platform/users/query/methods.yaml
+  /platform/users/{user_id}:
+    $ref: endpoints/platform/users/by_id/methods.yaml
+  /platform/users/{user_id}/consents:
+    $ref: endpoints/platform/users/by_id/consents/methods.yaml
+  /platform/users/{user_id}/identity_links:
+    $ref: endpoints/platform/users/by_id/identity_links/methods.yaml
+  /platform/users/{user_id}/passkeys:
+    $ref: endpoints/platform/users/by_id/passkeys/methods.yaml
+  /platform/users/{user_id}/passkeys/registrations:
+    $ref: endpoints/platform/users/by_id/passkeys/registrations/methods.yaml
+  /platform/users/{user_id}/passkeys/registrations/{registration_id}:
+    $ref: endpoints/platform/users/by_id/passkeys/registrations/by_id/methods.yaml
+  /platform/users/{user_id}/password:
+    $ref: endpoints/platform/users/by_id/password/methods.yaml
+  /platform/users/{user_id}/teams:
+    $ref: endpoints/platform/users/by_id/teams/methods.yaml
+  /platform/me:
+    $ref: endpoints/platform/users/me/methods.yaml
+  /platform/me/consents:
+    $ref: endpoints/platform/users/me/consents/methods.yaml
+  /platform/me/consents/{consent_id}:
+    $ref: endpoints/platform/users/me/consents/by_id/methods.yaml
+  /platform/me/identity_links:
+    $ref: endpoints/platform/users/me/identity_links/methods.yaml
+  /platform/me/passkeys:
+    $ref: endpoints/platform/users/me/passkeys/methods.yaml
+  /platform/me/password:
+    $ref: endpoints/platform/users/me/password/methods.yaml
+  /platform/me/schema:
+    $ref: endpoints/platform/users/me/schema/methods.yaml
+  /platform/me/sessions:
+    $ref: endpoints/platform/users/me/sessions/methods.yaml
+  /platform/me/teams:
+    $ref: endpoints/platform/users/me/teams/methods.yaml
+  /platform/flows:
+    $ref: endpoints/platform/flows/methods.yaml
+  /platform/flows/{flow_id}:
+    $ref: endpoints/platform/flows/session/methods.yaml
+  /platform/flows/{flow_id}/submit:
+    $ref: endpoints/platform/flows/submit/methods.yaml
+  /platform/auth_attempts:
+    $ref: endpoints/platform/auth_attempts/methods.yaml
+  /platform/auth_attempts/{attempt_id}:
+    $ref: endpoints/platform/auth_attempts/by_id/methods.yaml
+  /platform/auth_attempts/{attempt_id}/challenges:
+    $ref: endpoints/platform/auth_attempts/by_id/challenges/methods.yaml
+  /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify:
+    $ref: endpoints/platform/auth_attempts/by_id/challenges/by_id/methods.yaml
+  /platform/auth_attempts/{attempt_id}/handoff:
+    $ref: endpoints/platform/auth_attempts/by_id/handoff/methods.yaml
+  /platform:
+    $ref: endpoints/platform/projects/by_id/methods.yaml
+  /platform/members:
+    $ref: endpoints/platform/projects/by_id/members/methods.yaml
+  /platform/origins:
+    $ref: endpoints/platform/projects/by_id/origins/methods.yaml
+  /platform/origins/remove:
+    $ref: endpoints/platform/projects/by_id/origins/remove/methods.yaml
+  /platform/previews:
+    $ref: endpoints/platform/projects/by_id/previews/methods.yaml
+  /platform/previews/remove:
+    $ref: endpoints/platform/projects/by_id/previews/remove/methods.yaml
+  /platform/sessions:
+    $ref: endpoints/platform/sessions/methods.yaml
+  /platform/sessions/query:
+    $ref: endpoints/platform/sessions/query/methods.yaml
+  /platform/sessions/exchange:
+    $ref: endpoints/platform/sessions/exchange/methods.yaml
+  /platform/sessions/{session_id}:
+    $ref: endpoints/platform/sessions/by_id/methods.yaml
+  /platform/sessions/me:
+    $ref: endpoints/platform/sessions/me/methods.yaml
+  /platform/sessions/me/csrf:
+    $ref: endpoints/platform/sessions/me/csrf/methods.yaml
+  /platform/schemas:
+    $ref: endpoints/platform/schemas/methods.yaml
+  /platform/schemas/{schema_id}:
+    $ref: endpoints/platform/schemas/by_id/methods.yaml
+  /platform/flow_definitions:
+    $ref: endpoints/platform/flow_definitions/methods.yaml
+  /platform/flow_definitions/{flow_definition_id}:
+    $ref: endpoints/platform/flow_definitions/by_id/methods.yaml
+  /platform/teams:
+    $ref: endpoints/platform/teams/methods.yaml
+  /platform/teams/query:
+    $ref: endpoints/platform/teams/query/methods.yaml
+  /platform/teams/{team_id}:
+    $ref: endpoints/platform/teams/by_id/methods.yaml
+  /platform/teams/{team_id}/memberships:
+    $ref: endpoints/platform/teams/by_id/memberships/methods.yaml
+  /platform/teams/{team_id}/memberships/{user_id}:
+    $ref: endpoints/platform/teams/by_id/memberships/by_id/methods.yaml
+  /platform/branding:
+    $ref: endpoints/platform/branding/methods.yaml
+  /platform/branding/{branding_id}:
+    $ref: endpoints/platform/branding/by_id/methods.yaml
+  /platform/oauth_settings/{oauth_settings_id}:
+    $ref: endpoints/platform/oauth_settings/by_id/methods.yaml
+  /platform/idps:
+    $ref: endpoints/platform/idps/methods.yaml
+  /platform/idps/query:
+    $ref: endpoints/platform/idps/query/methods.yaml
+  /platform/idps/{idp_id}:
+    $ref: endpoints/platform/idps/by_id/methods.yaml
+  /platform/idps/{idp_id}/revisions:
+    $ref: endpoints/platform/idps/by_id/revisions/methods.yaml
+  /platform/idps/revisions/{revision_id}:
+    $ref: endpoints/platform/idps/revisions/by_id/methods.yaml
+  /platform/applications:
+    $ref: endpoints/platform/applications/methods.yaml
+  /platform/applications/query:
+    $ref: endpoints/platform/applications/query/methods.yaml
+  /platform/applications/{application_id}:
+    $ref: endpoints/platform/applications/by_id/methods.yaml
+  /platform/applications/{application_id}/client_secret/rotate:
+    $ref: endpoints/platform/applications/by_id/client_secret/rotate/methods.yaml
+  /platform/applications/revisions/{revision_id}:
+    $ref: endpoints/platform/applications/revisions/by_id/methods.yaml
+  /platform/policies:
+    $ref: endpoints/platform/policies/methods.yaml
+  /platform/policies/evaluate:
+    $ref: endpoints/platform/policies/evaluate/methods.yaml
+  /platform/policies/{policy_id}:
+    $ref: endpoints/platform/policies/by_id/methods.yaml
+  /platform/policies/{policy_id}/revisions:
+    $ref: endpoints/platform/policies/by_id/revisions/methods.yaml
+  /platform/policies/revisions/{revision_id}:
+    $ref: endpoints/platform/policies/revisions/by_id/methods.yaml
+  /platform/releases:
+    $ref: endpoints/platform/releases/methods.yaml
+  /platform/releases/build:
+    $ref: endpoints/platform/releases/build/methods.yaml
+  /platform/releases/{release_id}:
+    $ref: endpoints/platform/releases/by_id/methods.yaml
+  /platform/releases/{release_id}/revoke:
+    $ref: endpoints/platform/releases/by_id/revoke/methods.yaml
+  /platform/grants:
+    $ref: endpoints/platform/grants/methods.yaml
+  /platform/grants/query:
+    $ref: endpoints/platform/grants/query/methods.yaml
+  /platform/grants/{grant_id}:
+    $ref: endpoints/platform/grants/by_id/methods.yaml
+  /platform/invitations:
+    $ref: endpoints/platform/invitations/methods.yaml
+  /platform/invitations/{invitation_id}:
+    $ref: endpoints/platform/invitations/by_id/methods.yaml
+  /platform/events:
+    $ref: endpoints/platform/events/methods.yaml
+  /platform/events/{event_id}:
+    $ref: endpoints/platform/events/by_id/methods.yaml
+  /platform/variables:
+    $ref: endpoints/platform/variables/methods.yaml
+  /platform/variables/{variable_name}:
+    $ref: endpoints/platform/variables/by_name/methods.yaml
+  /platform/deployments:
+    $ref: endpoints/platform/deployments/methods.yaml
+  /platform/deployments/{deployment_id}:
+    $ref: endpoints/platform/deployments/by_id/methods.yaml
+  /platform/deployments/{deployment_id}/rollback:
+    $ref: endpoints/platform/deployments/by_id/rollback/methods.yaml
+  /platform/deployments/{deployment_id}/variables:
+    $ref: endpoints/platform/deployments/by_id/variables/methods.yaml
+  # END platform
 
 # One per domain event type, keyed by its event_type. gen_event_schemas writes
 # the files and fails until this list names exactly the domain's event types.

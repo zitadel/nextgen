@@ -10,6 +10,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -51,6 +52,18 @@ type Config struct {
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
 	// Console configures the console the server embeds.
 	Console ConsoleConfig `mapstructure:"console"`
+	// Cell is the server's cell layer (internal/cell). Nil reads it from the
+	// environment at start; a process serving a cell and the control plane
+	// side by side gives each server its own.
+	Cell *cell.Runtime `mapstructure:"-"`
+}
+
+// cellRuntime is cfg.Cell, or the cell layer the environment describes.
+func (cfg Config) cellRuntime() *cell.Runtime {
+	if cfg.Cell != nil {
+		return cfg.Cell
+	}
+	return cell.New(cell.FromEnv())
 }
 
 // ConsoleConfig configures the embedded console.

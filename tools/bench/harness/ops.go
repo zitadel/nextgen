@@ -77,9 +77,8 @@ type LoginResult struct {
 // Every failure is an *OpError naming the operation that failed.
 func Login(ctx context.Context, c *api.Client, t Target) (LoginResult, error) {
 	created, err := c.CreateFlow(WithOp(ctx, OpCreateFlow), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(t.ProjectID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(t.ProjectID)})
 	if err != nil {
 		return LoginResult{}, Classify(OpCreateFlow, err)
 	}
@@ -101,7 +100,7 @@ func Login(ctx context.Context, c *api.Client, t Target) (LoginResult, error) {
 		return LoginResult{}, &OpError{Op: OpCreateFlow, Status: http.StatusCreated, Code: CodeUnexpectedResponse, Err: err}
 	}
 
-	step, err := submit(ctx, c, OpSubmitIdent, flow.Response.ID, cookie, map[string]string{"email": t.Email})
+	step, err := submit(ctx, c, OpSubmitIdent, t.ProjectID, flow.Response.ID, cookie, map[string]string{"email": t.Email})
 	if err != nil {
 		return LoginResult{}, err
 	}
@@ -110,7 +109,7 @@ func Login(ctx context.Context, c *api.Client, t Target) (LoginResult, error) {
 		return LoginResult{}, &OpError{Op: OpSubmitIdent, Status: http.StatusOK, Code: CodeUnexpectedResponse, Err: err}
 	}
 
-	step, err = submit(ctx, c, OpSubmitPassword, step.Response.ID, cookie, map[string]string{"x-auth-methods#password": t.Password})
+	step, err = submit(ctx, c, OpSubmitPassword, t.ProjectID, step.Response.ID, cookie, map[string]string{"x-auth-methods#password": t.Password})
 	if err != nil {
 		return LoginResult{}, err
 	}
@@ -122,7 +121,7 @@ func Login(ctx context.Context, c *api.Client, t Target) (LoginResult, error) {
 	return LoginResult{HandoffToken: handoff, SessionID: step.Response.SessionID}, nil
 }
 
-func submit(ctx context.Context, c *api.Client, op, id string, cookie *http.Cookie, fields map[string]string) (*api.FlowResponseHeaders, error) {
+func submit(ctx context.Context, c *api.Client, op, projectID, id string, cookie *http.Cookie, fields map[string]string) (*api.FlowResponseHeaders, error) {
 	raw := make(api.FlowSubmitRequestFields, len(fields))
 	for k, v := range fields {
 		b, err := json.Marshal(v)
@@ -132,7 +131,7 @@ func submit(ctx context.Context, c *api.Client, op, id string, cookie *http.Cook
 		raw[k] = jx.Raw(b)
 	}
 	req := &api.FlowSubmitRequest{Action: "submit", Fields: api.NewOptFlowSubmitRequestFields(raw)}
-	res, err := c.SubmitFlowStep(WithFlowCookie(WithOp(ctx, op), cookie), req, api.SubmitFlowStepParams{FlowID: id})
+	res, err := c.SubmitFlowStep(WithFlowCookie(WithOp(ctx, op), cookie), req, api.SubmitFlowStepParams{ProjectID: api.ProjectID(projectID), FlowID: id})
 	if err != nil {
 		return nil, Classify(op, err)
 	}
@@ -160,7 +159,7 @@ func submit(ctx context.Context, c *api.Client, op, id string, cookie *http.Cook
 
 // GetUser performs GET /users/{id} with the operator bearer.
 func GetUser(ctx context.Context, c *api.Client, t Target) (*api.User, error) {
-	res, err := c.GetUser(WithOp(ctx, OpGetUser), api.GetUserParams{UserID: api.UserID(t.UserID)})
+	res, err := c.GetUser(WithOp(ctx, OpGetUser), api.GetUserParams{ProjectID: api.ProjectID(t.ProjectID), UserID: api.UserID(t.UserID)})
 	if err != nil {
 		return nil, Classify(OpGetUser, err)
 	}

@@ -60,14 +60,14 @@ test("a platform operator reaches every management screen without an error", asy
 
   // The branding preview starts its flow in the selected customer project,
   // not the platform project the operator signed in to. Only here do the two
-  // differ, so the request body is what says which one it ran in.
+  // differ, so the request path is what says which one it ran in.
   const flowStart = page.waitForRequest(
     (request) => request.method() === "POST" && new URL(request.url()).pathname.endsWith("/flows"),
   );
   await page.goto("/ui/console/branding");
-  expect((await flowStart).postDataJSON()).toMatchObject({
-    project_id: zitadel.handle.projectId,
-  });
+  expect(new URL((await flowStart).url()).pathname).toMatch(
+    new RegExp(`/projects/${zitadel.handle.projectId}/flows$`),
+  );
   await expect(page.locator("zitadel-login").getByRole("textbox", { name: "Email" })).toBeVisible();
 
   // The platform project the console signs in to is the root, not a project
@@ -90,11 +90,11 @@ test("a platform operator reaches every management screen without an error", asy
   // Bootstrap names the platform project "Platform" (internal/bootstrap/platform).
   await expect(page.getByRole("table").getByRole("link", { name: "Platform" })).toHaveCount(0);
   // Its screens are not this operator's: the server answers the platform
-  // project's read with a refusal, so a URL that selects it goes on in their
-  // own project instead, and the root's sidebar lists none of its screens.
-  // The embedded console has no add-on either, so Projects is the root's
-  // only row.
-  await page.goto(`/ui/console/users?project=${runtime.platform_project_id}`);
+  // project's read with a refusal, so the root's URL (`/platform/...`) goes
+  // on in their own project instead, and the root's sidebar lists none of its
+  // screens. The embedded console has no add-on either, so Projects is the
+  // root's only row.
+  await page.goto("/ui/console/platform/users");
   await expect(page).toHaveURL(new RegExp(`/users\\?project=${zitadel.handle.projectId}$`));
   await page.goto("/ui/console/projects");
   await expect(projectLink).toBeVisible();

@@ -240,7 +240,7 @@ func TestToFlowStep_ConsentWithoutResourceOrScopes(t *testing.T) {
 func TestAuthRequestBinding(t *testing.T) {
 	t.Parallel()
 
-	r := httptest.NewRequest(http.MethodPost, "/api/v1/flows", nil)
+	r := httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/flows", nil)
 	r.Host = "app.example.com"
 	r.Header.Set("X-Forwarded-Proto", "https")
 	r.AddCookie(&http.Cookie{Name: "__Host-_zauth_authreq_1", Value: "nonce"})
@@ -328,7 +328,7 @@ func TestMapFlowDefinitionRequest_NullTransitionActionAndPurpose(t *testing.T) {
 		},
 	}
 
-	svcReq, err := mapCreateRequestToService(&apigen.CreateFlowDefinitionRequest{ProjectID: "proj-1", FlowDefinition: definition})
+	svcReq, err := mapCreateRequestToService("proj-1", &apigen.CreateFlowDefinitionRequest{FlowDefinition: definition})
 	require.NoError(t, err)
 	require.Len(t, svcReq.Steps, 1)
 

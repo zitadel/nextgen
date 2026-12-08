@@ -452,19 +452,23 @@ async function aCapturingPlatform(
     }
     if (
       req.method === "POST" &&
-      path === "/api/v1/policies/evaluate" &&
+      /^\/api\/v1\/projects\/[^/]+\/policies\/evaluate$/.test(path) &&
       failing.signupPolicyHangs
     ) {
       signupPolicyAsked.emit("asked");
       return;
     }
-    if (req.method === "POST" && path === "/api/v1/policies/evaluate" && failing.signupPolicy) {
+    if (
+      req.method === "POST" &&
+      /^\/api\/v1\/projects\/[^/]+\/policies\/evaluate$/.test(path) &&
+      failing.signupPolicy
+    ) {
       res
         .writeHead(400, { "content-type": "application/json" })
         .end(JSON.stringify({ code: "req.invalid", message: "the request is invalid" }));
       return;
     }
-    if (req.method === "POST" && path === "/api/v1/releases/build") {
+    if (req.method === "POST" && /^\/api\/v1\/projects\/[^/]+\/releases\/build$/.test(path)) {
       if (failing.releases) {
         res
           .writeHead(500, { "content-type": "application/json" })
@@ -480,7 +484,7 @@ async function aCapturingPlatform(
       );
       return;
     }
-    if (req.method === "POST" && path === "/api/v1/deployments") {
+    if (req.method === "POST" && /^\/api\/v1\/projects\/[^/]+\/deployments$/.test(path)) {
       const body = await bodyOf(req);
       deployments.push({ body, authorization: req.headers.authorization });
       res.writeHead(201, { "content-type": "application/json" }).end(
@@ -729,19 +733,22 @@ function hostingThePlatform(serverUrl: string) {
  */
 function signingInTheAdmin(serverUrl: string) {
   return [
-    http.post(`${serverUrl}/api/v1/auth_attempts`, () => {
+    http.post(`${serverUrl}/api/v1/platform/auth_attempts`, () => {
       return HttpResponse.json({ attempt_id: "att_1" }, { status: 201 });
     }),
-    http.post(`${serverUrl}/api/v1/auth_attempts/:attempt/challenges`, () => {
+    http.post(`${serverUrl}/api/v1/platform/auth_attempts/:attempt/challenges`, () => {
       return HttpResponse.json({ challenge_id: "ch_1" }, { status: 201 });
     }),
-    http.post(`${serverUrl}/api/v1/auth_attempts/:attempt/challenges/:challenge/verify`, () => {
-      return HttpResponse.json({ attempt_id: "att_1" });
-    }),
-    http.post(`${serverUrl}/api/v1/auth_attempts/:attempt/handoff`, () => {
+    http.post(
+      `${serverUrl}/api/v1/platform/auth_attempts/:attempt/challenges/:challenge/verify`,
+      () => {
+        return HttpResponse.json({ attempt_id: "att_1" });
+      },
+    ),
+    http.post(`${serverUrl}/api/v1/platform/auth_attempts/:attempt/handoff`, () => {
       return HttpResponse.json({ handoff_token: "handoff_1" });
     }),
-    http.post(`${serverUrl}/api/v1/sessions/exchange`, () => {
+    http.post(`${serverUrl}/api/v1/platform/sessions/exchange`, () => {
       return new HttpResponse(null, {
         headers: { "set-cookie": "zitadel_session=admin_session; Path=/; HttpOnly" },
       });
@@ -749,7 +756,7 @@ function signingInTheAdmin(serverUrl: string) {
     http.post(`${serverUrl}/api/v1/projects/:projectId/claim/init`, () => {
       return HttpResponse.json({ challenge_id: "claim_ch_1" }, { status: 201 });
     }),
-    http.get(`${serverUrl}/api/v1/sessions/me/csrf`, () => {
+    http.get(`${serverUrl}/api/v1/platform/sessions/me/csrf`, () => {
       return HttpResponse.json({ csrf_token: "csrf_admin" });
     }),
     http.post(`${serverUrl}/api/v1/projects/:projectId/claim/complete`, ({ request }) => {
@@ -793,7 +800,7 @@ function refusingProjects() {
  * @returns The handler.
  */
 function deployingNothing() {
-  return http.get("*/deployments", () => {
+  return http.get("*/projects/:project_id/deployments", () => {
     return HttpResponse.json({ deployments: [] });
   });
 }
@@ -856,7 +863,7 @@ async function projectOrigins(cwd: string) {
  */
 async function liveDeployments(cwd: string) {
   const { client, projectId } = await aClientOf(cwd);
-  return client.listDeployments.all({ project_id: projectId, live: true });
+  return client.listDeployments.all(projectId, { live: true });
 }
 
 /**
@@ -1858,7 +1865,11 @@ describe("setup", () => {
 
       await runCliForTest(scriptedAgainst(dir, platform.url, "--no-git", ...PINNED_DEV_PORT));
 
-      expect(platform.requests).not.toContain("POST /api/v1/branding");
+      expect(
+        platform.requests.filter((request) =>
+          /^POST \/api\/v1\/projects\/[^/]+\/branding$/.test(request),
+        ),
+      ).toEqual([]);
     });
 
     it("reports no design", async ({ dir, serve }) => {
@@ -2127,10 +2138,10 @@ describe("setup", () => {
       await aNextApp(dir);
       const sent: string[] = [];
       server.use(
-        http.post("*/releases/build", async ({ request }) => {
+        http.post("*/projects/:project_id/releases/build", async ({ request }) => {
           sent.push(await request.clone().text());
         }),
-        http.post("*/deployments", async ({ request }) => {
+        http.post("*/projects/:project_id/deployments", async ({ request }) => {
           sent.push(await request.clone().text());
         }),
       );
@@ -2210,7 +2221,7 @@ describe("setup", () => {
       terminal.tty(true);
       await aNextApp(dir);
       server.use(
-        http.post("*/releases/build", () => {
+        http.post("*/projects/:project_id/releases/build", () => {
           return HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 });
         }),
       );

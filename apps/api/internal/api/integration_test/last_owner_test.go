@@ -212,6 +212,7 @@ func operatorSessionClient(t *testing.T) *helpers.ApiClient {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	client.SetSessionToken(platformSessionCookie(t, operatorID).Value)
+	client.SetProject(harness.EnsurePlatformProject(t).ID)
 	return client
 }
 

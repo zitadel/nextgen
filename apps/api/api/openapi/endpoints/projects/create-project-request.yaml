@@ -19,3 +19,10 @@ properties:
       Whether the server creates a default user schema and flow for the project.
       CLI-managed projects set this to `false` and upload their local `.zitadel/`
       files through the schema and flow APIs.
+  residency:
+    $ref: ../../components/schemas/residency-id.yaml
+    description: |
+      The data residency to create the project in, one `getResidencies`
+      lists. Required where `getResidencies` answers `required: true`, as on
+      Zitadel Cloud; refused where it lists none, as on a self-hosted server.
+      A project keeps its residency: it cannot be changed later.

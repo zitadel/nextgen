@@ -52,6 +52,7 @@ export { OriginService, Origins } from "./services/origin";
 export { type PolicyEvaluation, PolicyService } from "./services/policy";
 export { PreviewService } from "./services/preview";
 export { type CreatedProject, ProjectService } from "./services/project";
+export { nearestResidency, ResidencyService } from "./services/residency";
 export {
   type Release,
   type ReleaseInput,

@@ -283,7 +283,7 @@ func TestGetSchema(t *testing.T) {
 			// another project.
 			resp, err := ownerClient.GetSchema(t.Context(), api.GetSchemaParams{
 				SchemaID:  schemaID,
-				ProjectID: api.NewOptProjectID(api.ProjectID(other.ID)),
+				ProjectID: api.ProjectID(other.ID),
 			})
 			assert.NoError(t, err)
 			require.IsType(t, &api.GetSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))

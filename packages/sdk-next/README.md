@@ -184,7 +184,7 @@ a `matcher` that lists routes, a header on a public page would always look
 signed out. For your app's own chrome in client components (header navigation,
 account menus), read the session client-side with `useSession` from
 `@zitadel/sdk-next/components`. It fetches the same-origin
-`{proxyPath}/api/v1/sessions/me?project_id=…` — the same read the `<zitadel-session>`
+`{proxyPath}/api/v1/projects/{project_id}/sessions/me` — the same read the `<zitadel-session>`
 card performs — so it works on every page and the answer is the server's. The
 hook takes no arguments: the project is the one `configureZitadel()` set up; with
 none, the status is `error`, never signed out. The hook shares one read across

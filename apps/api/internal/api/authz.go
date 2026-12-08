@@ -351,6 +351,10 @@ func (h *Handler) requireResourceAccessInProject(ctx context.Context, projectHin
 // own project, or not at all.
 func lookupResourceScope(ctx context.Context, stmts resourceAccessStmts, projectHint, resourceID string, res resourceAccess) (*domain.ResourceScope, error) {
 	cred, _ := GetScopeContext(ctx)
+	// A scoped path names the project a person's lookup by id stays in.
+	if pathProject, ok := PathProject(ctx); ok && projectHint == "" {
+		projectHint = pathProject
+	}
 	if cred.PrincipalType != domain.AuthzPrincipalTypeUser {
 		projectHint = ""
 	}
@@ -955,9 +959,16 @@ func withAuthzListFilter(ctx context.Context, r *resolver.Resolver, stmts servic
 	if err != nil {
 		return ctx, err
 	}
+	// On a cell the person's grants are the control plane's: the filter
+	// narrows by the scopes it names instead of the local grant tables.
+	scopes, err := resolver.ListFilterScopes(ctx, params)
+	if err != nil {
+		return ctx, domain.ErrInternal(err).WithMessage("authz grant scopes lookup failed")
+	}
 	return service.WithAuthzListFilter(ctx, service.AuthzListFilter{
 		AuthzCheckParams: params,
 		ResourceKind:     kind,
+		Scopes:           scopes,
 	}), nil
 }
 
@@ -979,8 +990,8 @@ func authzListFilterParams(ctx context.Context, r *resolver.Resolver, stmts serv
 // gone (204) for operators. Check denials (including foreign foothold misses)
 // stay permission_denied for the historical deactivateTeam contract. Internal
 // errors pass through unwrapped so operators see 500, not a false 403.
-func (h *Handler) requireTeamDelete(ctx context.Context, teamID string) (projectID string, err error) {
-	projectID, err = h.requireResourceAccess(ctx, teamID, teamAccess, opDelete)
+func (h *Handler) requireTeamDelete(ctx context.Context, projectHint, teamID string) (projectID string, err error) {
+	projectID, err = h.requireResourceAccessInProject(ctx, projectHint, teamID, teamAccess, opDelete)
 	if err != nil {
 		if errors.Is(err, errResourceGone) {
 			return "", err
@@ -1001,8 +1012,8 @@ func (h *Handler) requireTeamDelete(ctx context.Context, teamID string) (project
 // membership must not confer more than the caller holds (requireTeamHeld). A
 // caller the admin Check found no foothold for is told the team does not
 // exist, whatever it owns.
-func (h *Handler) requireTeamMembershipChange(ctx context.Context, teamID string, adding bool) (projectID string, err error) {
-	projectID, gateErr := h.requireTeamAdmin(ctx, teamID)
+func (h *Handler) requireTeamMembershipChange(ctx context.Context, projectHint, teamID string, adding bool) (projectID string, err error) {
+	projectID, gateErr := h.requireTeamAdmin(ctx, projectHint, teamID)
 	if gateErr != nil && !errors.Is(gateErr, teamAccess.denied()) {
 		return "", gateErr
 	}
@@ -1041,8 +1052,8 @@ func (h *Handler) requireTeamMembershipChange(ctx context.Context, teamID string
 // team member: a membership in the team that owns the project, or in a team
 // with an admin grant, carries admin, so an editor could raise its own role.
 // An unknown team is a 404 here, not the idempotent 204 of deactivateTeam.
-func (h *Handler) requireTeamAdmin(ctx context.Context, teamID string) (projectID string, err error) {
-	projectID, err = h.requireResourceAccess(ctx, teamID, teamAccess, opDelete)
+func (h *Handler) requireTeamAdmin(ctx context.Context, projectHint, teamID string) (projectID string, err error) {
+	projectID, err = h.requireResourceAccessInProject(ctx, projectHint, teamID, teamAccess, opDelete)
 	if errors.Is(err, errResourceGone) {
 		return "", domain.ErrTeamNotFound()
 	}

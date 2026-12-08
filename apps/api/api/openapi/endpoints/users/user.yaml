@@ -24,7 +24,7 @@ properties:
     type: string
     description: |
       The ID of the schema that defines the content of `attributes`.
-      `getSchema` (`GET /schemas/{schema_id}`) returns it, and `publishSchema` (`POST /schemas`) creates one.
+      `getSchema` (`GET /projects/{project_id}/schemas/{schema_id}`) returns it, and `publishSchema` (`POST /projects/{project_id}/schemas`) creates one.
   attributes:
     $ref: ../../components/schemas/user-attributes.yaml
   metadata:
@@ -81,5 +81,5 @@ properties:
     description: |
       True when the user is on more teams than the embedded list carries. The
       embedded list is capped and cannot be paged; read every team with
-      `listUserTeams` (`GET /users/{user_id}/teams`). Present only alongside
+      `listUserTeams` (`GET /projects/{project_id}/users/{user_id}/teams`). Present only alongside
       `teams`.

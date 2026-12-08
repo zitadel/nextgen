@@ -8,6 +8,7 @@ import { formatClockTime, formatEventDay, formatEventTime } from "@/lib/date";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { scopedParams } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -18,7 +19,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 });
 
 // Absolute base so requests parse under jsdom/undici and MSW can intercept.
-const EVENTS_URL = "http://localhost/api/v1/events";
+const EVENTS_URL = `http://localhost/api/v1/projects/:projectId/events`;
 
 const OCCURRED_AT = "2026-11-10T08:15:43Z";
 const REQUEST_ID = "req_01TESTREQUEST";
@@ -97,7 +98,7 @@ function serveEvents(...pages: { events: unknown[]; next_page_token?: string }[]
   const queries: URLSearchParams[] = [];
   server.use(
     http.get(EVENTS_URL, ({ request: call }) => {
-      const query = new URL(call.url).searchParams;
+      const query = scopedParams(call.url);
       if (isRequestRead(query) || isFlowRead(query)) return HttpResponse.json({ events: [] });
       queries.push(query);
       const page = pages[Math.min(queries.length, pages.length) - 1];
@@ -112,7 +113,7 @@ function serveRequestEvents(events: unknown[], more = false) {
   const queries: URLSearchParams[] = [];
   server.use(
     http.get(EVENTS_URL, ({ request: call }) => {
-      const query = new URL(call.url).searchParams;
+      const query = scopedParams(call.url);
       if (!isRequestRead(query)) return undefined;
       queries.push(query);
       return HttpResponse.json({ events, next_page_token: more ? "more" : undefined });
@@ -126,7 +127,7 @@ function serveFlowEvents(events: unknown[], more = false) {
   const queries: URLSearchParams[] = [];
   server.use(
     http.get(EVENTS_URL, ({ request: call }) => {
-      const query = new URL(call.url).searchParams;
+      const query = scopedParams(call.url);
       if (!isFlowRead(query)) return undefined;
       queries.push(query);
       return HttpResponse.json({ events, next_page_token: more ? "more" : undefined });
@@ -159,7 +160,7 @@ afterEach(() => {
   _resetLiveForTesting();
 });
 
-const USERS_URL = "http://localhost/api/v1/users/:id";
+const USERS_URL = `http://localhost/api/v1/projects/:projectId/users/:id`;
 
 // The rows name users by what they are called, read one by one; a user the
 // test does not name is not found, and its row keeps the ID.
@@ -644,7 +645,7 @@ describe("events", () => {
     const queries: URLSearchParams[] = [];
     server.use(
       http.get(EVENTS_URL, ({ request: call }) => {
-        const query = new URL(call.url).searchParams;
+        const query = scopedParams(call.url);
         queries.push(query);
         if (query.get("order") !== "asc") return HttpResponse.json({ events: [newest] });
         // Oldest first, from the newest event held, which comes back too.
@@ -1533,7 +1534,7 @@ describe("event drawer", () => {
     const queries: URLSearchParams[] = [];
     server.use(
       http.get(`${EVENTS_URL}/evt_1`, ({ request: call }) => {
-        queries.push(new URL(call.url).searchParams);
+        queries.push(scopedParams(call.url));
         return HttpResponse.json(event("evt_1"));
       }),
     );

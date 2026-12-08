@@ -43,7 +43,7 @@ properties:
     description: |
       The authenticated user's resolved reference, derived live from the
       user schema's `x-identifier`/`x-display` designations.
-      Present on identity-hydrating reads (`GET /sessions/me`, session get
+      Present on identity-hydrating reads (`GET /projects/{project_id}/sessions/me`, session get
       and query) whenever the session has an authenticated user; absent
       for anonymous sessions. Clients render `display`, falling back to
       `identifier`, then `user_id`.

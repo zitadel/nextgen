@@ -266,6 +266,14 @@ the sidebar.
 > D36's kept selection, D38's pill on Projects and `/settings` and D42's
 > `All projects` for the root.
 
+> **Amendment (2026-12-08, design decision D93):** no URL names the platform
+> project. The router's `rewrite` (`platformPathRewrite`) writes every
+> location that selects it as `/platform/...` without `?project=`, and reads
+> `/platform/x` back as `/x` with it selected; `/platform` alone is
+> `/projects`. The routes and the guard above are unchanged and still see the
+> selection; only the address bar and the links differ. The rewrite sits
+> inside the base path, which the router composes around it.
+
 > **Amendment (2026-11-10, design decision D35):** `/` is a screen again, the
 > project's Overview, declaring `scope: "project"` and the portal list's first
 > entry. The `_authed` guard sends it to Projects without `?next=` when no

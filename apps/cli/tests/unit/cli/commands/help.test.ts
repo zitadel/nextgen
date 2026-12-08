@@ -47,6 +47,7 @@ Users and access
   grant                  Manage access grants
   session                View and revoke sessions
   invitation             Invite people into the project with a link
+  platform               Manage the people who sign in to Zitadel, their teams and sessions
   login                  Sign in to a Zitadel server as yourself, in the browser
   personal-access-token  Create, list and revoke your personal access tokens
   logout                 Forget your sign-in at a Zitadel server on this machine

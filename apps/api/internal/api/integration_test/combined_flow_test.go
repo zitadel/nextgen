@@ -35,17 +35,13 @@ func TestCombinedFlowLoginFlipToRegister(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
-		FlowDefinition: combinedPasswordFlowDefinition(schemaURL),
-	})
+		FlowDefinition: combinedPasswordFlowDefinition(schemaURL)}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 
 	deployPrimary(t, project.ID)
 	createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 	flowHeaders := createResp.(*api.FlowResponseHeaders)
@@ -206,9 +202,7 @@ func TestPurposeNavRotatesAuthAttempt(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
-		FlowDefinition: purposeNavFlowDefinition(schemaURL),
-	})
+		FlowDefinition: purposeNavFlowDefinition(schemaURL)}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 
@@ -220,9 +214,7 @@ func TestPurposeNavRotatesAuthAttempt(t *testing.T) {
 	// Seed the existing user through a registration flow.
 	deployPrimary(t, project.ID)
 	regResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeRegister,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeRegister}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	regHeaders := regResp.(*api.FlowResponseHeaders)
 	regID := regHeaders.Response.ID
@@ -241,9 +233,7 @@ func TestPurposeNavRotatesAuthAttempt(t *testing.T) {
 
 	// Login flow: resolve the existing user onto the attempt.
 	loginResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	loginHeaders := loginResp.(*api.FlowResponseHeaders)
 	flowID := loginHeaders.Response.ID
@@ -330,9 +320,7 @@ func TestBackToIdentifierRotatesAuthAttempt(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
-		FlowDefinition: purposeNavFlowDefinition(schemaURL),
-	})
+		FlowDefinition: purposeNavFlowDefinition(schemaURL)}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 
@@ -344,9 +332,7 @@ func TestBackToIdentifierRotatesAuthAttempt(t *testing.T) {
 	// Seed the existing user through a registration flow.
 	deployPrimary(t, project.ID)
 	regResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeRegister,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeRegister}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	regHeaders := regResp.(*api.FlowResponseHeaders)
 	regID := regHeaders.Response.ID
@@ -365,9 +351,7 @@ func TestBackToIdentifierRotatesAuthAttempt(t *testing.T) {
 
 	// Login flow: resolve the existing user onto the attempt.
 	loginResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	loginHeaders := loginResp.(*api.FlowResponseHeaders)
 	flowID := loginHeaders.Response.ID

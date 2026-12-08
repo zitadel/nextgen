@@ -1,9 +1,8 @@
 import { api } from "@/api/zitadel";
-import { consoleSessionProject } from "@/auth/session";
 import { useAsync } from "@/hooks/use-async";
 import { TYPING_PAUSE_MS, useDebounced } from "@/hooks/use-debounced";
 import { LIST_PAGE_SIZE } from "@/lib/paging";
-import { sessionCached } from "@/lib/session-cache";
+import { sessionCached, sessionKept } from "@/lib/session-cache";
 
 import { type ProjectRef, toProjectRef } from "./model";
 
@@ -16,15 +15,12 @@ import { type ProjectRef, toProjectRef } from "./model";
 const CUSTOMER_PROJECTS = { exclude_platform: true } as const;
 
 /**
- * `GET /users/me/projects`, shared by the `_authed` guard and the project
+ * `GET /platform/me/projects`, shared by the `_authed` guard and the project
  * switcher: on a landing both need it, and one request answers both. The
- * Projects screen pages the list itself and does not use this. Like that
- * screen's read, it holds the cookie's session to the console's project, so an
- * app's session the cookie holds is refused rather than listed as this
- * person's projects.
+ * Projects screen pages the list itself and does not use this.
  */
 export const listMyProjectsCached = sessionCached(
-  () => api.listMyProjects({ ...CUSTOMER_PROJECTS, ...consoleSessionProject() }),
+  () => api.listMyProjects(CUSTOMER_PROJECTS),
   15_000,
 );
 
@@ -61,7 +57,6 @@ export async function searchMyProjects(nameContains: string, limit: number): Pro
     name_contains: nameContains,
     limit,
     ...CUSTOMER_PROJECTS,
-    ...consoleSessionProject(),
   });
   return page.projects.map(toProjectRef);
 }
@@ -114,7 +109,41 @@ export async function listProjectsPage(q: string | undefined, pageToken?: string
     order: NEWEST_FIRST,
     name_contains: q,
     ...CUSTOMER_PROJECTS,
-    ...consoleSessionProject(),
   });
   return { projects: page.projects, nextPageToken: page.next_page_token ?? undefined, q };
+}
+
+/** How long a first page started ahead of the Projects screen is still its answer. */
+const AHEAD_MS = 10_000;
+
+/** The list's first page, read ahead of the screen and handed over once. */
+const ahead = sessionKept((): { page?: ReturnType<typeof listProjectsPage>; at: number } => ({
+  at: 0,
+}));
+
+/**
+ * Starts the Projects screen's first page before its loader runs: on a landing
+ * the `_authed` guard knows it is going there a round trip before the loader
+ * does (`startLandingReads`).
+ */
+export function startProjectsFirstPage(): void {
+  const state = ahead();
+  state.page = listProjectsPage(undefined);
+  state.at = Date.now();
+  // Whoever takes it meets a failure; one nobody takes is not an error.
+  state.page.catch(() => undefined);
+}
+
+/**
+ * The Projects screen's load: the page {@link startProjectsFirstPage} started,
+ * when there is one and nothing is searched for, and otherwise a read of its
+ * own. A page read ahead answers one load and is then gone, so the list after
+ * a create or a delete is never an earlier one.
+ */
+export function loadProjectsPage(q: string | undefined): ReturnType<typeof listProjectsPage> {
+  const state = ahead();
+  const page = state.page;
+  state.page = undefined;
+  if (page && !q && Date.now() - state.at < AHEAD_MS) return page;
+  return listProjectsPage(q);
 }
