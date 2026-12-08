@@ -161,7 +161,7 @@ func prepareBeside(start []string) (*server.Beside, error) {
 	if i < 0 || i+1 >= len(args) {
 		return nil, fmt.Errorf("no configuration rendered for the control plane: %v", args)
 	}
-	fmt.Fprintf(os.Stderr, "launcher: cell %s leads: the control plane runs beside it in this process\n", cellID())
+	fmt.Fprintf(os.Stderr, "launcher: cell %s leads: the control plane runs beside it in this process\n", platformLead())
 	return &server.Beside{ConfigPath: args[i+1], Env: os.Environ()}, nil
 }
 
