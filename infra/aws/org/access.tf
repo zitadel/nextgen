@@ -1,6 +1,8 @@
 # Team access to the AWS accounts through IAM Identity Center (the
 # organization instance; its home region is us-east-1). People sign in with
-# Google Workspace; Google provisions users only, so the groups live here.
+# Google Workspace; Google provisions users only, not groups.
+# bootstrap.sh makes the three groups and limits the apply role to their
+# memberships; this file looks them up by name.
 #
 #   group               Cloud-Preview       Cloud-Production
 #   nextgen-admins      nextgen-admin       nextgen-admin
@@ -74,11 +76,8 @@ locals {
     }
   }
 
-  groups = {
-    admins    = "Admins of the nextgen AWS accounts."
-    engineers = "Engineers: change Cloud-Preview, read Cloud-Production."
-    readonly  = "Read the nextgen AWS accounts."
-  }
+  # Made by bootstrap.sh (with their descriptions); add a group there first.
+  groups = toset(["admins", "engineers", "readonly"])
 
   assignments = {
     "admins/preview"    = { group = "admins", account = "preview", set = "Admin" }
@@ -133,12 +132,16 @@ resource "aws_ssoadmin_permission_set_inline_policy" "readonly" {
   })
 }
 
-resource "aws_identitystore_group" "this" {
+data "aws_identitystore_group" "this" {
   provider          = aws.sso
   for_each          = local.groups
   identity_store_id = local.identity_store
-  display_name      = "nextgen-${each.key}"
-  description       = each.value
+  alternate_identifier {
+    unique_attribute {
+      attribute_path  = "DisplayName"
+      attribute_value = "nextgen-${each.key}"
+    }
+  }
 }
 
 data "aws_identitystore_user" "member" {
@@ -157,7 +160,7 @@ resource "aws_identitystore_group_membership" "this" {
   provider          = aws.sso
   for_each          = local.memberships
   identity_store_id = local.identity_store
-  group_id          = aws_identitystore_group.this[split("/", each.key)[0]].group_id
+  group_id          = data.aws_identitystore_group.this[split("/", each.key)[0]].group_id
   member_id         = data.aws_identitystore_user.member[split("/", each.key)[1]].user_id
 }
 
@@ -167,7 +170,7 @@ resource "aws_ssoadmin_account_assignment" "this" {
   instance_arn       = local.sso_instance
   permission_set_arn = aws_ssoadmin_permission_set.this[each.value.set].arn
   principal_type     = "GROUP"
-  principal_id       = aws_identitystore_group.this[each.value.group].group_id
+  principal_id       = data.aws_identitystore_group.this[each.value.group].group_id
   target_type        = "AWS_ACCOUNT"
   target_id          = local.accounts[each.value.account]
 

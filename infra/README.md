@@ -102,10 +102,12 @@ Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository;
    `nextgen-org-boundary`. The apply role is not `AdministratorAccess`: it
    can change only the trail, its buckets, log group, Firehose stream and
    secret, and only `nextgen-org-*` roles that carry the boundary. It can
-   never touch the CI roles or the boundary itself. In Identity Center it can
-   change groups, memberships and the permission sets tagged
-   `managed-by=opentofu`, assign them to member accounts only (never the
-   management account), and never touch users or the instance.
+   never touch the CI roles or the boundary itself. It also makes the three
+   Identity Center groups. In Identity Center the apply role can change only
+   the memberships of those groups and the permission sets tagged
+   `managed-by=opentofu` (it cannot tag a hand-made one), assign them to
+   member accounts only (never the management account), and never touch
+   users, other groups or the instance.
 3. Put the values it prints into the secrets above, then rerun `infra` on
    `main` and approve `aws/org`. The apply refuses to run while
    `AWS_ORG_ACCESS_MEMBERS` is unset, because an empty list would empty the
@@ -115,10 +117,10 @@ Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository;
 
 People sign in at the AWS access portal with Google Workspace (the
 organization instance of Identity Center, home region `us-east-1`).
-[`org/access.tf`](aws/org/access.tf) makes the groups `nextgen-admins`,
-`nextgen-engineers` and `nextgen-readonly`, the permission sets and which
-group gets which set in Cloud-Preview and Cloud-Production (table in the
-file's header).
+[`org/bootstrap.sh`](aws/org/bootstrap.sh) makes the groups `nextgen-admins`,
+`nextgen-engineers` and `nextgen-readonly`; [`org/access.tf`](aws/org/access.tf)
+makes the permission sets, fills the groups and decides which group gets which
+set in Cloud-Preview and Cloud-Production (table in the file's header).
 
 Who is in which group is the repository secret `AWS_ORG_ACCESS_MEMBERS`, so
 no names land in this public repository:
@@ -142,7 +144,8 @@ email. Management-account access stays by hand on purpose.
 ## Open follow-ups
 
 - **Team access:** a new member account needs a line in `org/access.tf`
-  (`accounts` and `assignments`); group membership could later come from
+  (`accounts` and `assignments`); a new group needs a line in
+  `org/bootstrap.sh` (rerun it) and in `org/access.tf`; group membership could later come from
   Google groups (ssosync) instead of the secret.
 - **Datadog roots:** `datadog/<env>` needs `DD_API_KEY` and `DD_APP_KEY` in
   each environment before its first apply.

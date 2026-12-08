@@ -165,13 +165,39 @@ aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name org-root --po
   }'
 )"
 
-# --- apply role: team access in IAM Identity Center (access.tf) ---------------------------
-# Groups, their memberships, and permission sets tagged managed-by=opentofu,
-# assigned to member accounts only. Never the management account (its access
-# stays by hand), never users (Google Workspace provisions them), never the
-# Identity Center instance or its applications.
+# --- team access in IAM Identity Center (access.tf) -------------------------------------
+# The groups are made here, not by CI, so the apply role can be limited to
+# exactly these three: it changes their memberships and nothing else in the
+# identity store. A new group needs a line here and in access.tf.
+SSO_R=us-east-1
+ISID=$(aws sso-admin list-instances --region $SSO_R --query 'Instances[0].IdentityStoreId' --output text)
+if [ -z "$ISID" ] || [ "$ISID" = "None" ]; then
+  echo "no IAM Identity Center organization instance in $SSO_R" >&2
+  exit 1
+fi
+GROUP_ARNS=()
+for g in "admins:Admins of the nextgen AWS accounts." \
+         "engineers:Engineers: change Cloud-Preview, read Cloud-Production." \
+         "readonly:Read the nextgen AWS accounts."; do
+  gn=nextgen-${g%%:*}
+  gid=$(aws identitystore get-group-id --region $SSO_R --identity-store-id "$ISID" \
+    --alternate-identifier "{\"UniqueAttribute\":{\"AttributePath\":\"displayName\",\"AttributeValue\":\"$gn\"}}" \
+    --query GroupId --output text 2>/dev/null || true)
+  if [ -z "$gid" ] || [ "$gid" = "None" ]; then
+    gid=$(aws identitystore create-group --region $SSO_R --identity-store-id "$ISID" \
+      --display-name "$gn" --description "${g#*:}" --query GroupId --output text)
+  fi
+  GROUP_ARNS+=("arn:aws:identitystore:::group/$gid")
+done
+echo "groups ok"
+
+# Apply role: memberships of the three groups above, and permission sets tagged
+# managed-by=opentofu, assigned to member accounts only. Never another group,
+# never a hand-made permission set (it cannot tag one to take it over), never
+# the management account (its access stays by hand), never users (Google
+# Workspace provisions them), never the instance or its applications.
 aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name identity-center --policy-document "$(
-  jq -n --arg a "$ACCT" '{
+  jq -n --arg a "$ACCT" --arg isid "$ISID" --args '$ARGS.positional as $groups | {
     Version: "2012-10-17",
     Statement: [
       { Sid: "Instance", Effect: "Allow",
@@ -182,7 +208,7 @@ aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name identity-cent
                  "sso:TagResource", "sso:UntagResource"],
         Resource: "arn:aws:sso:::instance/*" },
       { Sid: "NewPermissionSetsTagged", Effect: "Allow",
-        Action: ["sso:CreatePermissionSet", "sso:TagResource"],
+        Action: "sso:CreatePermissionSet",
         Resource: "arn:aws:sso:::permissionSet/*",
         Condition: { StringEquals: { "aws:RequestTag/managed-by": "opentofu" } } },
       { Sid: "OwnPermissionSets", Effect: "Allow",
@@ -193,18 +219,28 @@ aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name identity-cent
                  "sso:TagResource", "sso:UntagResource"],
         Resource: "arn:aws:sso:::permissionSet/*",
         Condition: { StringEquals: { "aws:ResourceTag/managed-by": "opentofu" } } },
+      { Sid: "NeverHandMadePermissionSets", Effect: "Deny",
+        Action: ["sso:UpdatePermissionSet", "sso:DeletePermissionSet",
+                 "sso:AttachManagedPolicyToPermissionSet", "sso:DetachManagedPolicyFromPermissionSet",
+                 "sso:PutInlinePolicyToPermissionSet", "sso:DeleteInlinePolicyFromPermissionSet",
+                 "sso:ProvisionPermissionSet", "sso:CreateAccountAssignment", "sso:DeleteAccountAssignment",
+                 "sso:TagResource", "sso:UntagResource"],
+        Resource: "arn:aws:sso:::permissionSet/*",
+        Condition: { StringNotEquals: { "aws:ResourceTag/managed-by": "opentofu" } } },
       { Sid: "MemberAccounts", Effect: "Allow",
         Action: ["sso:ProvisionPermissionSet", "sso:CreateAccountAssignment", "sso:DeleteAccountAssignment"],
         Resource: "arn:aws:sso:::account/*" },
       { Sid: "NeverTheManagementAccount", Effect: "Deny",
         Action: ["sso:ProvisionPermissionSet", "sso:CreateAccountAssignment", "sso:DeleteAccountAssignment"],
         Resource: "arn:aws:sso:::account/\($a)" },
-      { Sid: "Groups", Effect: "Allow",
-        Action: ["identitystore:CreateGroup", "identitystore:UpdateGroup", "identitystore:DeleteGroup",
-                 "identitystore:CreateGroupMembership", "identitystore:DeleteGroupMembership"],
-        Resource: "*" },
+      { Sid: "MembershipsOfOurGroups", Effect: "Allow",
+        Action: ["identitystore:CreateGroupMembership", "identitystore:DeleteGroupMembership"],
+        Resource: ([ "arn:aws:identitystore::\($a):identitystore/\($isid)",
+                     "arn:aws:identitystore:::user/*",
+                     "arn:aws:identitystore:::membership/*" ] + $groups) },
       { Sid: "NeverUsersOrTheInstance", Effect: "Deny",
         Action: ["identitystore:CreateUser", "identitystore:UpdateUser", "identitystore:DeleteUser",
+                 "identitystore:CreateGroup", "identitystore:UpdateGroup", "identitystore:DeleteGroup",
                  "sso:CreateInstance", "sso:UpdateInstance", "sso:DeleteInstance",
                  "sso:CreateInstanceAccessControlAttributeConfiguration",
                  "sso:UpdateInstanceAccessControlAttributeConfiguration",
@@ -214,7 +250,7 @@ aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name identity-cent
                  "sso:CreateTrustedTokenIssuer", "sso:UpdateTrustedTokenIssuer", "sso:DeleteTrustedTokenIssuer"],
         Resource: "*" }
     ]
-  }'
+  }' "${GROUP_ARNS[@]}"
 )"
 echo "apply role $NAME-tofu-apply ok"
 
