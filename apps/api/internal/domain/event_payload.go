@@ -440,26 +440,34 @@ type InvitationTeamMemberPayload struct {
 	Role   string `json:"role"`
 }
 
+// InvitationUserActivationPayload is the user_activation object of an
+// invitation event: the user the link activates.
+type InvitationUserActivationPayload struct {
+	UserID string `json:"user_id"`
+}
+
 // InvitationCreatedPayload sets only the object Type names. Invitation
 // payloads never carry the metadata or the token (ADR 086 §5).
 type InvitationCreatedPayload struct {
-	Type                 string                          `json:"type"`
-	ProjectMember        *InvitationProjectMemberPayload `json:"project_member,omitempty"`
-	TeamMember           *InvitationTeamMemberPayload    `json:"team_member,omitempty"`
-	JourneyID            string                          `json:"journey_id"`
-	ReplacesInvitationID string                          `json:"replaces_invitation_id,omitempty"`
-	ExpiresAt            time.Time                       `json:"expires_at"`
+	Type                 string                             `json:"type"`
+	ProjectMember        *InvitationProjectMemberPayload    `json:"project_member,omitempty"`
+	TeamMember           *InvitationTeamMemberPayload       `json:"team_member,omitempty"`
+	UserActivation       *InvitationUserActivationPayload   `json:"user_activation,omitempty"`
+	JourneyID            string                             `json:"journey_id"`
+	ReplacesInvitationID string                             `json:"replaces_invitation_id,omitempty"`
+	ExpiresAt            time.Time                          `json:"expires_at"`
 }
 
 // InvitationAcceptedPayload names the accepting user. Grant events written on
 // accept carry this event's request_id; there are none when the user already
 // holds an identical active grant.
 type InvitationAcceptedPayload struct {
-	Type          string                          `json:"type"`
-	ProjectMember *InvitationProjectMemberPayload `json:"project_member,omitempty"`
-	TeamMember    *InvitationTeamMemberPayload    `json:"team_member,omitempty"`
-	JourneyID     string                          `json:"journey_id"`
-	UserID        string                          `json:"user_id"`
+	Type           string                           `json:"type"`
+	ProjectMember  *InvitationProjectMemberPayload  `json:"project_member,omitempty"`
+	TeamMember     *InvitationTeamMemberPayload     `json:"team_member,omitempty"`
+	UserActivation *InvitationUserActivationPayload `json:"user_activation,omitempty"`
+	JourneyID      string                           `json:"journey_id"`
+	UserID         string                           `json:"user_id"`
 }
 
 type InvitationRejectedPayload struct {

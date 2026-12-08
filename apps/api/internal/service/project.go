@@ -15,6 +15,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -449,6 +450,11 @@ type UpdateProjectRequest struct {
 	// pointer. Wire null is how an admin says "stop choosing", and that is a
 	// different instruction from saying nothing.
 	PasswordHashPolicy **domain.PasswordHashPolicy
+	// InvitationLoginURL sets the app login page for user_activation links.
+	// Absent leaves it; present sets it; present-but-empty clears it. When
+	// set, Validate only checks redirect-target shape; origin admission is
+	// checked against the project's origins inside Update.
+	InvitationLoginURL *string
 }
 
 func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
@@ -456,7 +462,7 @@ func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
 		return domain.ErrProjectMissingID()
 	}
 
-	if req.Name == nil && req.PasswordHashPolicy == nil {
+	if req.Name == nil && req.PasswordHashPolicy == nil && req.InvitationLoginURL == nil {
 		// Unchanged from when the name was the only field there was to patch: a
 		// body that names nothing to write is a bad request rather than a no-op,
 		// and it is the name it is missing.
@@ -480,6 +486,14 @@ func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
 		}
 	}
 
+	if req.InvitationLoginURL != nil && *req.InvitationLoginURL != "" {
+		trimmed := strings.TrimSpace(*req.InvitationLoginURL)
+		if _, err := httputil.ParseRedirectTarget(trimmed); err != nil {
+			return domain.ErrInvitationLoginURLInvalid().WithParent(err)
+		}
+		req.InvitationLoginURL = &trimmed
+	}
+
 	return nil
 }
 
@@ -495,6 +509,21 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		if req.PasswordHashPolicy != nil {
 			if err := tx.Statements().SetProjectPasswordHashPolicy(ctx, req.ID, *req.PasswordHashPolicy); err != nil {
+				return err
+			}
+		}
+		if req.InvitationLoginURL != nil {
+			loginURL := *req.InvitationLoginURL
+			if loginURL != "" {
+				current, err := tx.Statements().GetProjectByID(ctx, req.ID)
+				if err != nil {
+					return err
+				}
+				if _, err := validateInvitationLoginURL(loginURL, current.Origins); err != nil {
+					return err
+				}
+			}
+			if err := tx.Statements().SetProjectInvitationLoginURL(ctx, req.ID, loginURL); err != nil {
 				return err
 			}
 		}

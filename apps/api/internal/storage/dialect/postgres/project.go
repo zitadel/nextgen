@@ -58,7 +58,7 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 
 const (
 	deleteByIDProjectStmt = `DELETE FROM zitadel_nextgen.projects WHERE id = $1`
-	projectQuery          = "SELECT id, name, password_hash_policy, created_at, updated_at FROM zitadel_nextgen.projects"
+	projectQuery          = "SELECT id, name, password_hash_policy, invitation_login_url, created_at, updated_at FROM zitadel_nextgen.projects"
 
 	// FOR NO KEY UPDATE holds the project row until the transaction ends. A
 	// second caller waits here, then reads the first one's result. A plain SELECT
@@ -101,8 +101,9 @@ func (ps projectStatements) GetProjectByID(ctx context.Context, id string) (*dom
 }
 
 const (
-	updateProjectStmt                = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, created_at, updated_at`
-	setProjectPasswordHashPolicyStmt = `UPDATE zitadel_nextgen.projects SET password_hash_policy = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
+	updateProjectStmt                   = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, invitation_login_url, created_at, updated_at`
+	setProjectPasswordHashPolicyStmt    = `UPDATE zitadel_nextgen.projects SET password_hash_policy = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
+	setProjectInvitationLoginURLStmt    = `UPDATE zitadel_nextgen.projects SET invitation_login_url = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
 )
 
 // UpdateProject implements [service.ProjectStatements].
@@ -110,8 +111,9 @@ const (
 // read back onto the project.
 func (ps projectStatements) UpdateProject(ctx context.Context, project *domain.Project) error {
 	var policy []byte
+	var loginURL *string
 	if err := wrapError(ps.client.QueryRow(ctx, updateProjectStmt, project.ID, project.Name).
-		Scan(&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt)); err != nil {
+		Scan(&project.ID, &project.Name, &policy, &loginURL, &project.CreatedAt, &project.UpdatedAt)); err != nil {
 		return err
 	}
 	decoded, err := storageproject.UnmarshalPasswordHashPolicy(policy)
@@ -119,6 +121,7 @@ func (ps projectStatements) UpdateProject(ctx context.Context, project *domain.P
 		return err
 	}
 	project.PasswordHashPolicy = decoded
+	project.InvitationLoginURL = derefString(loginURL)
 	return ps.hydrateOrigins(ctx, project)
 }
 
@@ -132,6 +135,23 @@ func (ps projectStatements) SetProjectPasswordHashPolicy(ctx context.Context, pr
 	}
 	var updatedAt time.Time
 	return wrapError(ps.client.QueryRow(ctx, setProjectPasswordHashPolicyStmt, projectID, encoded).Scan(&updatedAt))
+}
+
+// SetProjectInvitationLoginURL implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectInvitationLoginURL(ctx context.Context, projectID string, loginURL string) error {
+	var value any
+	if loginURL != "" {
+		value = loginURL
+	}
+	var updatedAt time.Time
+	return wrapError(ps.client.QueryRow(ctx, setProjectInvitationLoginURLStmt, projectID, value).Scan(&updatedAt))
+}
+
+func derefString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // ListProjects implements [service.ProjectStatements].
@@ -191,7 +211,8 @@ func (ps projectStatements) scanProject(row pgx.CollectableRow) (*domain.Project
 func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any) (*domain.Project, error) {
 	project := new(domain.Project)
 	var policy []byte
-	if err := row.Scan(append([]any{&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt}, extra...)...); err != nil {
+	var loginURL *string
+	if err := row.Scan(append([]any{&project.ID, &project.Name, &policy, &loginURL, &project.CreatedAt, &project.UpdatedAt}, extra...)...); err != nil {
 		return nil, err
 	}
 	decoded, err := storageproject.UnmarshalPasswordHashPolicy(policy)
@@ -199,6 +220,7 @@ func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any
 		return nil, err
 	}
 	project.PasswordHashPolicy = decoded
+	project.InvitationLoginURL = derefString(loginURL)
 	project.Origins = []domain.Origin{}
 	return project, nil
 }
@@ -207,7 +229,7 @@ func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any
 // column, in one round trip. GetProject runs it only when asked for the owning
 // team: GetProjectByID runs on hot paths and stays a plain read.
 func writeProjectWithOwningTeam(c *statementCompiler, id string) {
-	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, (")
+	c.WriteString("SELECT id, name, password_hash_policy, invitation_login_url, created_at, updated_at, (")
 	authz.WriteActiveOwningTeamID(c, postgresAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
 	c.WriteString(") FROM zitadel_nextgen.projects WHERE id = ")
 	c.WriteArg(id)

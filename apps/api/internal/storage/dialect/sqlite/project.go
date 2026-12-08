@@ -20,12 +20,15 @@ VALUES (?, ?, ?, ?, ?) RETURNING id, created_at, updated_at`
 	deleteByIDProjectStmt = `DELETE FROM projects WHERE id = ?`
 
 	updateProjectStmt = `UPDATE projects SET name = ?, updated_at = ? WHERE id = ?
-RETURNING id, name, password_hash_policy, created_at, updated_at`
+RETURNING id, name, password_hash_policy, invitation_login_url, created_at, updated_at`
 
 	setProjectPasswordHashPolicyStmt = `UPDATE projects SET password_hash_policy = ?, updated_at = ? WHERE id = ?
 RETURNING id`
 
-	projectQuery = `SELECT id, name, password_hash_policy, created_at, updated_at FROM projects`
+	setProjectInvitationLoginURLStmt = `UPDATE projects SET invitation_login_url = ?, updated_at = ? WHERE id = ?
+RETURNING id`
+
+	projectQuery = `SELECT id, name, password_hash_policy, invitation_login_url, created_at, updated_at FROM projects`
 
 	// No FOR UPDATE: the dialect begins every transaction with
 	// _txlock=immediate (BEGIN IMMEDIATE) on a single connection, so the
@@ -131,12 +134,23 @@ func (ps projectStatements) SetProjectPasswordHashPolicy(ctx context.Context, pr
 	return wrapError(ps.client.QueryRow(ctx, setProjectPasswordHashPolicyStmt, nullBytesArg(encoded), nowUnixNano(), projectID).Scan(&id))
 }
 
+// SetProjectInvitationLoginURL implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectInvitationLoginURL(ctx context.Context, projectID string, loginURL string) error {
+	var value any
+	if loginURL != "" {
+		value = loginURL
+	}
+	var id string
+	return wrapError(ps.client.QueryRow(ctx, setProjectInvitationLoginURLStmt, value, nowUnixNano(), projectID).Scan(&id))
+}
+
 func (ps projectStatements) scanProjectRow(row *sql.Row, project *domain.Project) error {
 	var (
 		policyStr            sql.NullString
+		loginURL             sql.NullString
 		createdNano, updNano int64
 	)
-	if err := row.Scan(&project.ID, &project.Name, &policyStr, &createdNano, &updNano); err != nil {
+	if err := row.Scan(&project.ID, &project.Name, &policyStr, &loginURL, &createdNano, &updNano); err != nil {
 		return err
 	}
 	policy, err := storageproject.UnmarshalPasswordHashPolicy([]byte(policyStr.String))
@@ -144,6 +158,7 @@ func (ps projectStatements) scanProjectRow(row *sql.Row, project *domain.Project
 		return err
 	}
 	project.PasswordHashPolicy = policy
+	project.InvitationLoginURL = loginURL.String
 	project.Origins = []domain.Origin{}
 	project.CreatedAt = timeFromUnixNano(createdNano)
 	project.UpdatedAt = timeFromUnixNano(updNano)
@@ -203,9 +218,10 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 	project := new(domain.Project)
 	var (
 		policyStr            sql.NullString
+		loginURL             sql.NullString
 		createdNano, updNano int64
 	)
-	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &createdNano, &updNano}, extra...)...); err != nil {
+	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &loginURL, &createdNano, &updNano}, extra...)...); err != nil {
 		return nil, err
 	}
 	policy, err := storageproject.UnmarshalPasswordHashPolicy([]byte(policyStr.String))
@@ -213,6 +229,7 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 		return nil, fmt.Errorf("decode password_hash_policy: %w", err)
 	}
 	project.PasswordHashPolicy = policy
+	project.InvitationLoginURL = loginURL.String
 	project.Origins = []domain.Origin{}
 	project.CreatedAt = timeFromUnixNano(createdNano)
 	project.UpdatedAt = timeFromUnixNano(updNano)
@@ -223,7 +240,7 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 // column, in one round trip. GetProject runs it only when asked for the owning
 // team: GetProjectByID runs on hot paths and stays a plain read.
 func writeProjectWithOwningTeam(c *statementCompiler, id string) {
-	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, (")
+	c.WriteString("SELECT id, name, password_hash_policy, invitation_login_url, created_at, updated_at, (")
 	authz.WriteActiveOwningTeamID(c, sqliteAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
 	c.WriteString(") FROM projects WHERE id = ")
 	c.WriteArg(id)

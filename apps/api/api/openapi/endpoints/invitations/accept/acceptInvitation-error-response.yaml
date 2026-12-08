@@ -14,6 +14,7 @@ content:
         - $ref: '../../../components/schemas/errors/inv-not_found.yaml'
         - $ref: '../../../components/schemas/errors/inv-platform_required.yaml'
         - $ref: '../../../components/schemas/errors/inv-project_unclaimed.yaml'
+        - $ref: '../../../components/schemas/errors/inv-redeem_via_flow.yaml'
         - $ref: '../../../components/schemas/errors/inv-self_accept.yaml'
         - $ref: '../../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
@@ -31,6 +32,7 @@ content:
           inv.not_found: '../../../components/schemas/errors/inv-not_found.yaml'
           inv.platform_required: '../../../components/schemas/errors/inv-platform_required.yaml'
           inv.project_unclaimed: '../../../components/schemas/errors/inv-project_unclaimed.yaml'
+          inv.redeem_via_flow: '../../../components/schemas/errors/inv-redeem_via_flow.yaml'
           inv.self_accept: '../../../components/schemas/errors/inv-self_accept.yaml'
           not_implemented: '../../../components/schemas/errors/not_implemented.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
@@ -56,6 +58,8 @@ content:
         $ref: '../../../components/examples/errors/inv-platform_required.yaml'
       inv.project_unclaimed:
         $ref: '../../../components/examples/errors/inv-project_unclaimed.yaml'
+      inv.redeem_via_flow:
+        $ref: '../../../components/examples/errors/inv-redeem_via_flow.yaml'
       inv.self_accept:
         $ref: '../../../components/examples/errors/inv-self_accept.yaml'
       not_implemented:

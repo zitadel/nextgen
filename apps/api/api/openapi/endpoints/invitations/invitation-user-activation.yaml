@@ -1,0 +1,18 @@
+title: UserActivationInvitation
+description: |
+  An invitation that lets a pre-created user redeem a link in the project's
+  login flow (`purpose=invite`) and establish a password or passkey. The
+  link does not grant a project role.
+allOf:
+  - $ref: invitation-common.yaml
+  - type: object
+    required:
+      - type
+      - user_activation
+    properties:
+      type:
+        type: string
+        enum:
+          - user_activation
+      user_activation:
+        $ref: invitation-user-activation-payload.yaml

@@ -9106,6 +9106,44 @@ func (c *MockAllStatementsSetPeriodicCall) DoAndReturn(f func(context.Context, s
 	return c
 }
 
+// SetProjectInvitationLoginURL mocks base method.
+func (m *MockAllStatements) SetProjectInvitationLoginURL(ctx context.Context, projectID, loginURL string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetProjectInvitationLoginURL", ctx, projectID, loginURL)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetProjectInvitationLoginURL indicates an expected call of SetProjectInvitationLoginURL.
+func (mr *MockAllStatementsMockRecorder) SetProjectInvitationLoginURL(ctx, projectID, loginURL any) *MockAllStatementsSetProjectInvitationLoginURLCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetProjectInvitationLoginURL", reflect.TypeOf((*MockAllStatements)(nil).SetProjectInvitationLoginURL), ctx, projectID, loginURL)
+	return &MockAllStatementsSetProjectInvitationLoginURLCall{Call: call}
+}
+
+// MockAllStatementsSetProjectInvitationLoginURLCall wrap *gomock.Call
+type MockAllStatementsSetProjectInvitationLoginURLCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsSetProjectInvitationLoginURLCall) Return(arg0 error) *MockAllStatementsSetProjectInvitationLoginURLCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsSetProjectInvitationLoginURLCall) Do(f func(context.Context, string, string) error) *MockAllStatementsSetProjectInvitationLoginURLCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsSetProjectInvitationLoginURLCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsSetProjectInvitationLoginURLCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // SetProjectPasswordHashPolicy mocks base method.
 func (m *MockAllStatements) SetProjectPasswordHashPolicy(ctx context.Context, projectID string, policy *domain.PasswordHashPolicy) error {
 	m.ctrl.T.Helper()
@@ -10134,6 +10172,44 @@ func (c *MockProjectStatementsLockProjectCall) Do(f func(context.Context, string
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockProjectStatementsLockProjectCall) DoAndReturn(f func(context.Context, string) error) *MockProjectStatementsLockProjectCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// SetProjectInvitationLoginURL mocks base method.
+func (m *MockProjectStatements) SetProjectInvitationLoginURL(ctx context.Context, projectID, loginURL string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetProjectInvitationLoginURL", ctx, projectID, loginURL)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetProjectInvitationLoginURL indicates an expected call of SetProjectInvitationLoginURL.
+func (mr *MockProjectStatementsMockRecorder) SetProjectInvitationLoginURL(ctx, projectID, loginURL any) *MockProjectStatementsSetProjectInvitationLoginURLCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetProjectInvitationLoginURL", reflect.TypeOf((*MockProjectStatements)(nil).SetProjectInvitationLoginURL), ctx, projectID, loginURL)
+	return &MockProjectStatementsSetProjectInvitationLoginURLCall{Call: call}
+}
+
+// MockProjectStatementsSetProjectInvitationLoginURLCall wrap *gomock.Call
+type MockProjectStatementsSetProjectInvitationLoginURLCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectStatementsSetProjectInvitationLoginURLCall) Return(arg0 error) *MockProjectStatementsSetProjectInvitationLoginURLCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectStatementsSetProjectInvitationLoginURLCall) Do(f func(context.Context, string, string) error) *MockProjectStatementsSetProjectInvitationLoginURLCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectStatementsSetProjectInvitationLoginURLCall) DoAndReturn(f func(context.Context, string, string) error) *MockProjectStatementsSetProjectInvitationLoginURLCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

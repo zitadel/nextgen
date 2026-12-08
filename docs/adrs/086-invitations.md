@@ -556,3 +556,28 @@ This refines §4's `project_member` adapter for a user who already has access
   `project_member` variant, or null, so the accept page can show it in place
   of Accept and Decline. Each type's variant carries its own, so access to a
   project never blocks a team invitation.
+
+## Amendment (2026-12-08): user_activation invitations
+
+A third invitation type, `user_activation`, binds a link to an **existing**
+user (`user_activation.user_id`) so an administrator can create the user in
+the directory first, then invite them to establish a password or passkey.
+
+- **Binding.** Unlike `project_member`, the link is addressed to one user.
+  Redeem happens in the project's login flow with `purpose=invite`, not on
+  `{console}/invitations/accept`. `acceptInvitation` / `rejectInvitation` /
+  `lookupInvitation` refuse this type with `inv.redeem_via_flow`.
+- **Link.** The project's `invitation_login_url` (absolute app login URL) is
+  required to mint the link. Create returns
+  `{invitation_login_url}?purpose=invite#token=…`. Copy-link only; no email.
+  The URL must pass `ParseRedirectTarget` and its origin must match a project
+  origin pattern (loopback is always admitted).
+- **Eligibility.** Create refuses when the user already has a durable sign-in
+  method (password, passkey, or SSO link): `inv.user_already_active`.
+- **Acceptance.** The flow redeems the token as an auth-attempt challenge
+  (pins the user; not credential-class), then establishes a password or
+  passkey. The invitation stays pending until that credential mutation
+  succeeds, then is marked accepted. Redeeming the link does not mark the
+  identifier verified.
+- **Adapter.** `grantInvited` remains `project_member`-only. Activation does
+  not write a project grant.

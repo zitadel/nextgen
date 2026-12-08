@@ -1,0 +1,16 @@
+title: InvitationAcceptedUserActivationPayload
+description: |
+  An `invitation.accepted` payload for a `user_activation` invitation.
+allOf:
+  - $ref: invitation-accepted-common-payload.yaml
+  - type: object
+    required:
+      - type
+      - user_activation
+    properties:
+      type:
+        type: string
+        enum:
+          - user_activation
+      user_activation:
+        $ref: ../../invitations/invitation-user-activation-payload.yaml

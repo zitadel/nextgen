@@ -9,6 +9,7 @@ content:
         - $ref: '../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../../components/schemas/errors/internal.yaml'
+        - $ref: '../../../components/schemas/errors/inv-login_url_invalid.yaml'
         - $ref: '../../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../../components/schemas/errors/proj-missing_id.yaml'
         - $ref: '../../../components/schemas/errors/proj-name_invalid.yaml'
@@ -25,6 +26,7 @@ content:
           auth.unauthorized: '../../../components/schemas/errors/auth-unauthorized.yaml'
           evt.invalid: '../../../components/schemas/errors/evt-invalid.yaml'
           internal: '../../../components/schemas/errors/internal.yaml'
+          inv.login_url_invalid: '../../../components/schemas/errors/inv-login_url_invalid.yaml'
           not_implemented: '../../../components/schemas/errors/not_implemented.yaml'
           proj.missing_id: '../../../components/schemas/errors/proj-missing_id.yaml'
           proj.name_invalid: '../../../components/schemas/errors/proj-name_invalid.yaml'
@@ -44,6 +46,8 @@ content:
         $ref: '../../../components/examples/errors/evt-invalid.yaml'
       internal:
         $ref: '../../../components/examples/errors/internal.yaml'
+      inv.login_url_invalid:
+        $ref: '../../../components/examples/errors/inv-login_url_invalid.yaml'
       not_implemented:
         $ref: '../../../components/examples/errors/not_implemented.yaml'
       proj.missing_id:

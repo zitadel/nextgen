@@ -5,8 +5,10 @@ description: |
 oneOf:
   - $ref: invitation-lookup-project-member-response.yaml
   - $ref: invitation-lookup-team-member-response.yaml
+  - $ref: invitation-lookup-user-activation-response.yaml
 discriminator:
   propertyName: type
   mapping:
     project_member: invitation-lookup-project-member-response.yaml
     team_member: invitation-lookup-team-member-response.yaml
+    user_activation: invitation-lookup-user-activation-response.yaml

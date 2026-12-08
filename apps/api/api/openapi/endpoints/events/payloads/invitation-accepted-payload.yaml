@@ -9,8 +9,10 @@ description: |
 oneOf:
   - $ref: invitation-accepted-project-member-payload.yaml
   - $ref: invitation-accepted-team-member-payload.yaml
+  - $ref: invitation-accepted-user-activation-payload.yaml
 discriminator:
   propertyName: type
   mapping:
     project_member: invitation-accepted-project-member-payload.yaml
     team_member: invitation-accepted-team-member-payload.yaml
+    user_activation: invitation-accepted-user-activation-payload.yaml

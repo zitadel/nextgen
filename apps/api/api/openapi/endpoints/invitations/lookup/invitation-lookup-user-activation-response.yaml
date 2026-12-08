@@ -1,0 +1,18 @@
+title: LookupUserActivationInvitationResponse
+description: |
+  Lean view of a user-activation invitation. Redeem happens in the login
+  flow, not on the project-member accept page; lookup of this type is for
+  operators who already hold the token.
+allOf:
+  - $ref: invitation-lookup-common.yaml
+  - type: object
+    required:
+      - type
+      - user_activation
+    properties:
+      type:
+        type: string
+        enum:
+          - user_activation
+      user_activation:
+        $ref: ../invitation-user-activation-payload.yaml

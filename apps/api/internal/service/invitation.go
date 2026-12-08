@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/invitation"
 )
@@ -63,10 +65,11 @@ type CreatedInvitation struct {
 }
 
 type CreateInvitationInput struct {
-	ProjectID     string
-	Type          domain.InvitationType
-	ProjectMember *domain.InvitationProjectMember
-	Metadata      *domain.InvitationMetadata
+	ProjectID      string
+	Type           domain.InvitationType
+	ProjectMember  *domain.InvitationProjectMember
+	UserActivation *domain.InvitationUserActivation
+	Metadata       *domain.InvitationMetadata
 	// ReplacesInvitationID makes this create a replace.
 	ReplacesInvitationID string
 }
@@ -93,8 +96,8 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	if err := validateCreateInvitation(&input); err != nil {
 		return nil, err
 	}
-	// Without a platform project nobody can sign in to redeem the link.
-	if s.platformProjectID == "" {
+	// project_member redeem needs a console sign-in on the platform project.
+	if input.Type == domain.InvitationTypeProjectMember && s.platformProjectID == "" {
 		return nil, domain.ErrInvitationPlatformRequired()
 	}
 	claimed, err := projectIsClaimedOrExempt(ctx, s.db.Statements(), s.platformProjectID, input.ProjectID)
@@ -103,6 +106,14 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	}
 	if !claimed {
 		return nil, domain.ErrInvitationProjectUnclaimed()
+	}
+
+	var activationLinkBase string
+	if input.Type == domain.InvitationTypeUserActivation {
+		activationLinkBase, err = s.prepareUserActivation(ctx, input.ProjectID, input.UserActivation.UserID)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Minted before the transaction, so a retried callback reuses them.
@@ -151,15 +162,16 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 			return err
 		}
 		entity := &domain.Invitation{
-			ProjectID:         input.ProjectID,
-			Type:              input.Type,
-			ProjectMember:     input.ProjectMember,
-			EncryptedMetadata: encryptedMetadata,
-			ExpiresAt:         now.Add(domain.InvitationExpiration),
-			JourneyID:         journeyID,
-			TokenHash:         tokenHash,
-			CreatedBy:         actor.ActorID,
-			CreatedByType:     actor.ActorType,
+			ProjectID:          input.ProjectID,
+			Type:               input.Type,
+			ProjectMember:      input.ProjectMember,
+			UserActivation:     input.UserActivation,
+			EncryptedMetadata:  encryptedMetadata,
+			ExpiresAt:          now.Add(domain.InvitationExpiration),
+			JourneyID:          journeyID,
+			TokenHash:          tokenHash,
+			CreatedBy:          actor.ActorID,
+			CreatedByType:      actor.ActorType,
 		}
 		metadata = input.Metadata
 
@@ -202,10 +214,115 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	if err != nil {
 		return nil, mapInvitationError(err, "failed to create invitation")
 	}
+	link, err := invitationLink(s.consoleBaseURL, activationLinkBase, created.Type, token)
+	if err != nil {
+		return nil, err
+	}
 	return &CreatedInvitation{
 		Invitation: Invitation{Invitation: created, Metadata: metadata},
-		Link:       s.consoleBaseURL + "/invitations/accept#token=" + token,
+		Link:       link,
 	}, nil
+}
+
+// prepareUserActivation loads the project and user, refuses when the user
+// already has a durable sign-in method, and returns the validated login URL.
+func (s *InvitationService) prepareUserActivation(ctx context.Context, projectID, userID string) (string, error) {
+	project, err := s.db.Statements().GetProjectByID(ctx, projectID)
+	if err != nil {
+		return "", mapInvitationError(err, "failed to load project for invitation")
+	}
+	if project.InvitationLoginURL == "" {
+		return "", domain.ErrInvitationLoginURLRequired()
+	}
+	loginURL, err := validateInvitationLoginURL(project.InvitationLoginURL, project.Origins)
+	if err != nil {
+		return "", err
+	}
+	if _, err := s.db.Statements().GetUser(ctx, database.And(
+		database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+		database.Equal(database.Col(domain.UserFieldID), userID),
+	), UserQueryOptions{}); err != nil {
+		return "", mapInvitationError(err, "failed to load user for invitation")
+	}
+	active, err := userHasDurableSignInMethod(ctx, s.db.Statements(), projectID, userID)
+	if err != nil {
+		return "", err
+	}
+	if active {
+		return "", domain.ErrInvitationUserAlreadyActive()
+	}
+	return loginURL, nil
+}
+
+func validateInvitationLoginURL(raw string, origins []domain.Origin) (string, error) {
+	parsed, err := httputil.ParseRedirectTarget(raw)
+	if err != nil {
+		return "", domain.ErrInvitationLoginURLInvalid().WithParent(err)
+	}
+	origin := parsed.Scheme + "://" + parsed.Host
+	if domain.IsLoopbackOrigin(origin) {
+		return parsed.String(), nil
+	}
+	if _, ok := domain.MatchOrigin(origins, origin); !ok {
+		return "", domain.ErrInvitationLoginURLInvalid()
+	}
+	return parsed.String(), nil
+}
+
+func invitationLink(consoleBaseURL, activationLoginURL string, typ domain.InvitationType, token string) (string, error) {
+	switch typ {
+	case domain.InvitationTypeProjectMember:
+		return consoleBaseURL + "/invitations/accept#token=" + token, nil
+	case domain.InvitationTypeUserActivation:
+		u, err := url.Parse(activationLoginURL)
+		if err != nil {
+			return "", domain.ErrInvitationLoginURLInvalid().WithParent(err)
+		}
+		q := u.Query()
+		q.Set("purpose", "invite")
+		u.RawQuery = q.Encode()
+		u.Fragment = "token=" + token
+		return u.String(), nil
+	default:
+		return "", domain.ErrNotImplemented()
+	}
+}
+
+func userHasDurableSignInMethod(ctx context.Context, stmts AllStatements, projectID, userID string) (bool, error) {
+	_, err := stmts.GetUserPassword(ctx, database.And(
+		database.Equal(database.Col(domain.UserPasswordFieldProjectID), projectID),
+		database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
+	))
+	if err == nil {
+		return true, nil
+	}
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
+		return false, domain.ErrInternal(err).WithMessage("failed to check user password")
+	}
+	passkeys, err := stmts.ListUserPasskeys(ctx, &database.ListOptions[domain.UserPasskeyField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
+			database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
+		),
+		Pagination: database.Page[domain.UserPasskeyField]{Limit: 1},
+	})
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to check user passkeys")
+	}
+	if len(passkeys.Items) > 0 {
+		return true, nil
+	}
+	links, err := stmts.ListIDPIdentityLinks(ctx, &database.ListOptions[domain.IDPIdentityLinkField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), projectID),
+			database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), userID),
+		),
+		Pagination: database.Page[domain.IDPIdentityLinkField]{Limit: 1},
+	})
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to check identity links")
+	}
+	return len(links.Items) > 0, nil
 }
 
 // releaseReplaced deletes the original a replace names, unless it was accepted.
@@ -378,6 +495,9 @@ func (s *InvitationService) Lookup(ctx context.Context, token, userID string) (_
 	if err != nil {
 		return nil, mapInvitationError(err, "failed to look up invitation")
 	}
+	if entity.Type == domain.InvitationTypeUserActivation {
+		return nil, domain.ErrInvitationRedeemViaFlow()
+	}
 	project, err := stmts.GetProjectByID(ctx, entity.ProjectID)
 	if err != nil {
 		return nil, mapInvitationError(err, "failed to look up invitation")
@@ -414,6 +534,9 @@ func (s *InvitationService) Accept(ctx context.Context, token, userID string) (_
 		entity, err := redeemable(ctx, stmts, token, userID, now)
 		if err != nil {
 			return err
+		}
+		if entity.Type == domain.InvitationTypeUserActivation {
+			return domain.ErrInvitationRedeemViaFlow()
 		}
 		if entity.CreatedBy != nil && *entity.CreatedBy == userID {
 			return domain.ErrInvitationSelfAccept()
@@ -522,6 +645,9 @@ func (s *InvitationService) Reject(ctx context.Context, token, userID string) (_
 		if err != nil {
 			return err
 		}
+		if entity.Type == domain.InvitationTypeUserActivation {
+			return domain.ErrInvitationRedeemViaFlow()
+		}
 		// An administrator cancels their own invitation instead.
 		if entity.CreatedBy != nil && *entity.CreatedBy == userID {
 			return domain.ErrInvitationSelfReject()
@@ -601,14 +727,23 @@ func validateCreateInvitation(input *CreateInvitationInput) error {
 	if input.ProjectID == "" {
 		return domain.ErrInvitationInvalid().WithDetails("project_id is required")
 	}
-	if input.Type != domain.InvitationTypeProjectMember {
+	switch input.Type {
+	case domain.InvitationTypeProjectMember:
+		if input.ProjectMember == nil {
+			return domain.ErrInvitationInvalid().WithDetails("project_member is required")
+		}
+		if _, ok := allowedGrantRelations[input.ProjectMember.Relation]; !ok {
+			return domain.ErrInvitationInvalid().WithDetails("relation must be viewer, editor or admin")
+		}
+		input.UserActivation = nil
+	case domain.InvitationTypeUserActivation:
+		if input.UserActivation == nil || strings.TrimSpace(input.UserActivation.UserID) == "" {
+			return domain.ErrInvitationInvalid().WithDetails("user_activation.user_id is required")
+		}
+		input.UserActivation.UserID = strings.TrimSpace(input.UserActivation.UserID)
+		input.ProjectMember = nil
+	default:
 		return domain.ErrNotImplemented()
-	}
-	if input.ProjectMember == nil {
-		return domain.ErrInvitationInvalid().WithDetails("project_member is required")
-	}
-	if _, ok := allowedGrantRelations[input.ProjectMember.Relation]; !ok {
-		return domain.ErrInvitationInvalid().WithDetails("relation must be viewer, editor or admin")
 	}
 	input.ReplacesInvitationID = strings.TrimSpace(input.ReplacesInvitationID)
 	if input.Metadata != nil {
@@ -680,6 +815,9 @@ func emitInvitationCreated(ctx context.Context, stmts EventStatements, entity *d
 	if entity.ProjectMember != nil {
 		payload.ProjectMember = &domain.InvitationProjectMemberPayload{Relation: entity.ProjectMember.Relation}
 	}
+	if entity.UserActivation != nil {
+		payload.UserActivation = &domain.InvitationUserActivationPayload{UserID: entity.UserActivation.UserID}
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeInvitationCreated,
 		Category:   domain.EventCategoryAdmin,
@@ -695,6 +833,9 @@ func emitInvitationAccepted(ctx context.Context, stmts EventStatements, entity *
 		Type:      string(entity.Type),
 		JourneyID: entity.JourneyID,
 		UserID:    userID,
+	}
+	if entity.UserActivation != nil {
+		payload.UserActivation = &domain.InvitationUserActivationPayload{UserID: entity.UserActivation.UserID}
 	}
 	if entity.ProjectMember != nil {
 		payload.ProjectMember = &domain.InvitationProjectMemberPayload{Relation: entity.ProjectMember.Relation}

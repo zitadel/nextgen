@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"time"
 
@@ -42,18 +43,9 @@ func (h *Handler) CreateInvitation(ctx context.Context, req api.CreateInvitation
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), invitationAccess, opDelete); err != nil {
 		return nil, err
 	}
-	body, ok := req.GetCreateInvitationProjectMemberRequest()
-	if !ok {
-		return nil, domain.ErrNotImplemented()
-	}
-	input := service.CreateInvitationInput{
-		ProjectID:            string(params.ProjectID),
-		Type:                 domain.InvitationTypeProjectMember,
-		ProjectMember:        &domain.InvitationProjectMember{Relation: string(body.ProjectMember.Relation)},
-		ReplacesInvitationID: string(body.ReplacesInvitationID.Or("")),
-	}
-	if metadata, ok := body.Metadata.Get(); ok {
-		input.Metadata = &domain.InvitationMetadata{Name: metadata.Name}
+	input, err := createInvitationInput(string(params.ProjectID), req)
+	if err != nil {
+		return nil, err
 	}
 	if err := requireReplaceScopes(ctx, input); err != nil {
 		return nil, err
@@ -62,28 +54,88 @@ func (h *Handler) CreateInvitation(ctx context.Context, req api.CreateInvitation
 	if err != nil {
 		return nil, err
 	}
-	inv := invitationProjectMemberResponse(&created.Invitation, time.Now())
-	resp := api.NewCreateInvitationProjectMemberResponseCreateInvitationResponse(api.CreateInvitationProjectMemberResponse{
-		ID:            inv.ID,
-		ProjectID:     inv.ProjectID,
-		Metadata:      inv.Metadata,
-		Status:        inv.Status,
-		CreatedBy:     inv.CreatedBy,
-		CreatedAt:     inv.CreatedAt,
-		ExpiresAt:     inv.ExpiresAt,
-		JourneyID:     inv.JourneyID,
-		RespondedBy:   inv.RespondedBy,
-		RespondedAt:   inv.RespondedAt,
-		Type:          api.CreateInvitationProjectMemberResponseTypeProjectMember,
-		ProjectMember: inv.ProjectMember,
-		Link:          created.Link,
-	})
-	if v, ok := inv.CreatedByType.Get(); ok {
-		resp.CreateInvitationProjectMemberResponse.CreatedByType.SetTo(api.CreateInvitationProjectMemberResponseCreatedByType(v))
-	} else {
-		resp.CreateInvitationProjectMemberResponse.CreatedByType.SetToNull()
+	return createInvitationResponse(created, time.Now())
+}
+
+func createInvitationInput(projectID string, req api.CreateInvitationRequest) (service.CreateInvitationInput, error) {
+	if body, ok := req.GetCreateInvitationProjectMemberRequest(); ok {
+		input := service.CreateInvitationInput{
+			ProjectID:            projectID,
+			Type:                 domain.InvitationTypeProjectMember,
+			ProjectMember:        &domain.InvitationProjectMember{Relation: string(body.ProjectMember.Relation)},
+			ReplacesInvitationID: string(body.ReplacesInvitationID.Or("")),
+		}
+		if metadata, ok := body.Metadata.Get(); ok {
+			input.Metadata = &domain.InvitationMetadata{Name: metadata.Name}
+		}
+		return input, nil
 	}
-	return &resp, nil
+	if body, ok := req.GetCreateInvitationUserActivationRequest(); ok {
+		input := service.CreateInvitationInput{
+			ProjectID:            projectID,
+			Type:                 domain.InvitationTypeUserActivation,
+			UserActivation:       &domain.InvitationUserActivation{UserID: string(body.UserActivation.UserID)},
+			ReplacesInvitationID: string(body.ReplacesInvitationID.Or("")),
+		}
+		if metadata, ok := body.Metadata.Get(); ok {
+			input.Metadata = &domain.InvitationMetadata{Name: metadata.Name}
+		}
+		return input, nil
+	}
+	return service.CreateInvitationInput{}, domain.ErrNotImplemented()
+}
+
+func createInvitationResponse(created *service.CreatedInvitation, now time.Time) (api.CreateInvitationRes, error) {
+	switch created.Type {
+	case domain.InvitationTypeProjectMember:
+		inv := invitationProjectMemberResponse(&created.Invitation, now)
+		resp := api.NewCreateInvitationProjectMemberResponseCreateInvitationResponse(api.CreateInvitationProjectMemberResponse{
+			ID:            inv.ID,
+			ProjectID:     inv.ProjectID,
+			Metadata:      inv.Metadata,
+			Status:        inv.Status,
+			CreatedBy:     inv.CreatedBy,
+			CreatedAt:     inv.CreatedAt,
+			ExpiresAt:     inv.ExpiresAt,
+			JourneyID:     inv.JourneyID,
+			RespondedBy:   inv.RespondedBy,
+			RespondedAt:   inv.RespondedAt,
+			Type:          api.CreateInvitationProjectMemberResponseTypeProjectMember,
+			ProjectMember: inv.ProjectMember,
+			Link:          created.Link,
+		})
+		if v, ok := inv.CreatedByType.Get(); ok {
+			resp.CreateInvitationProjectMemberResponse.CreatedByType.SetTo(api.CreateInvitationProjectMemberResponseCreatedByType(v))
+		} else {
+			resp.CreateInvitationProjectMemberResponse.CreatedByType.SetToNull()
+		}
+		return &resp, nil
+	case domain.InvitationTypeUserActivation:
+		inv := invitationUserActivationResponse(&created.Invitation, now)
+		resp := api.NewCreateInvitationUserActivationResponseCreateInvitationResponse(api.CreateInvitationUserActivationResponse{
+			ID:             inv.ID,
+			ProjectID:      inv.ProjectID,
+			Metadata:       inv.Metadata,
+			Status:         inv.Status,
+			CreatedBy:      inv.CreatedBy,
+			CreatedAt:      inv.CreatedAt,
+			ExpiresAt:      inv.ExpiresAt,
+			JourneyID:      inv.JourneyID,
+			RespondedBy:    inv.RespondedBy,
+			RespondedAt:    inv.RespondedAt,
+			Type:           api.CreateInvitationUserActivationResponseTypeUserActivation,
+			UserActivation: inv.UserActivation,
+			Link:           created.Link,
+		})
+		if v, ok := inv.CreatedByType.Get(); ok {
+			resp.CreateInvitationUserActivationResponse.CreatedByType.SetTo(api.CreateInvitationUserActivationResponseCreatedByType(v))
+		} else {
+			resp.CreateInvitationUserActivationResponse.CreatedByType.SetToNull()
+		}
+		return &resp, nil
+	default:
+		return nil, domain.ErrInternal(fmt.Errorf("invitation %q has an unknown type %q", created.ID, created.Type))
+	}
 }
 
 func (h *Handler) ListInvitations(ctx context.Context, params api.ListInvitationsParams) (api.ListInvitationsRes, error) {
@@ -122,12 +174,7 @@ func (h *Handler) ListInvitations(ctx context.Context, params api.ListInvitation
 			return nil, err
 		}
 		if req.ExpandInviter {
-			// Present, and null for a project secret, only when expanded.
-			if inv.Inviter != nil {
-				mapped.InvitationProjectMember.Inviter.SetTo(userRefToAPI(*inv.Inviter))
-			} else {
-				mapped.InvitationProjectMember.Inviter.SetToNull()
-			}
+			setInvitationInviter(mapped, inv.Inviter)
 		}
 		resp.Invitations = append(resp.Invitations, *mapped)
 	}
@@ -135,6 +182,23 @@ func (h *Handler) ListInvitations(ctx context.Context, params api.ListInvitation
 		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(listed.NextPageToken))
 	}
 	return resp, nil
+}
+
+func setInvitationInviter(mapped *api.Invitation, inviter *domain.UserRef) {
+	switch {
+	case mapped.IsInvitationProjectMember():
+		if inviter != nil {
+			mapped.InvitationProjectMember.Inviter.SetTo(userRefToAPI(*inviter))
+		} else {
+			mapped.InvitationProjectMember.Inviter.SetToNull()
+		}
+	case mapped.IsInvitationUserActivation():
+		if inviter != nil {
+			mapped.InvitationUserActivation.Inviter.SetTo(userRefToAPI(*inviter))
+		} else {
+			mapped.InvitationUserActivation.Inviter.SetToNull()
+		}
+	}
 }
 
 func (h *Handler) GetInvitation(ctx context.Context, params api.GetInvitationParams) (api.GetInvitationRes, error) {
@@ -159,50 +223,118 @@ func (h *Handler) CancelInvitation(ctx context.Context, params api.CancelInvitat
 }
 
 func invitationResponse(inv *service.Invitation, now time.Time) (*api.Invitation, error) {
-	if inv.Type != domain.InvitationTypeProjectMember || inv.ProjectMember == nil {
+	switch inv.Type {
+	case domain.InvitationTypeProjectMember:
+		if inv.ProjectMember == nil {
+			return nil, domain.ErrInternal(fmt.Errorf("invitation %q has no project_member payload", inv.ID))
+		}
+		resp := api.NewInvitationProjectMemberInvitation(invitationProjectMemberResponse(inv, now))
+		return &resp, nil
+	case domain.InvitationTypeUserActivation:
+		if inv.UserActivation == nil {
+			return nil, domain.ErrInternal(fmt.Errorf("invitation %q has no user_activation payload", inv.ID))
+		}
+		resp := api.NewInvitationUserActivationInvitation(invitationUserActivationResponse(inv, now))
+		return &resp, nil
+	default:
 		return nil, domain.ErrInternal(fmt.Errorf("invitation %q has an unknown type %q", inv.ID, inv.Type))
 	}
-	resp := api.NewInvitationProjectMemberInvitation(invitationProjectMemberResponse(inv, now))
-	return &resp, nil
+}
+
+func invitationCommonFields(inv *service.Invitation, now time.Time) (
+	id api.InvitationID,
+	projectID api.ProjectID,
+	status api.InvitationStatus,
+	createdAt, expiresAt time.Time,
+	journeyID string,
+	metadata api.OptNilInvitationMetadata,
+	createdBy api.OptNilString,
+	createdByType string,
+	createdByTypeSet bool,
+	respondedBy api.OptNilString,
+	respondedAt api.OptNilDateTime,
+) {
+	id = api.InvitationID(inv.ID)
+	projectID = api.ProjectID(inv.ProjectID)
+	status = api.InvitationStatus(inv.StatusAt(now))
+	createdAt = inv.CreatedAt
+	expiresAt = inv.ExpiresAt
+	journeyID = inv.JourneyID
+	if inv.Metadata != nil {
+		metadata.SetTo(api.InvitationMetadata{Name: inv.Metadata.Name})
+	} else {
+		metadata.SetToNull()
+	}
+	if inv.CreatedBy != nil {
+		createdBy.SetTo(*inv.CreatedBy)
+	} else {
+		createdBy.SetToNull()
+	}
+	if inv.CreatedByType != nil {
+		createdByType = string(*inv.CreatedByType)
+		createdByTypeSet = true
+	}
+	if inv.RespondedBy != nil {
+		respondedBy.SetTo(*inv.RespondedBy)
+	} else {
+		respondedBy.SetToNull()
+	}
+	if inv.RespondedAt != nil {
+		respondedAt.SetTo(*inv.RespondedAt)
+	} else {
+		respondedAt.SetToNull()
+	}
+	return
 }
 
 func invitationProjectMemberResponse(inv *service.Invitation, now time.Time) api.InvitationProjectMember {
+	id, projectID, status, createdAt, expiresAt, journeyID, metadata, createdBy, createdByType, createdByTypeSet, respondedBy, respondedAt := invitationCommonFields(inv, now)
 	resp := api.InvitationProjectMember{
-		ID:        api.InvitationID(inv.ID),
-		ProjectID: api.ProjectID(inv.ProjectID),
-		Status:    api.InvitationStatus(inv.StatusAt(now)),
-		CreatedAt: inv.CreatedAt,
-		ExpiresAt: inv.ExpiresAt,
-		JourneyID: inv.JourneyID,
+		ID:        id,
+		ProjectID: projectID,
+		Status:    status,
+		CreatedAt: createdAt,
+		ExpiresAt: expiresAt,
+		JourneyID: journeyID,
+		Metadata:  metadata,
+		CreatedBy: createdBy,
 		Type:      api.InvitationProjectMemberTypeProjectMember,
 		ProjectMember: api.InvitationProjectMemberPayload{
 			Relation: api.InvitationProjectMemberPayloadRelation(inv.ProjectMember.Relation),
 		},
+		RespondedBy: respondedBy,
+		RespondedAt: respondedAt,
 	}
-	if inv.Metadata != nil {
-		resp.Metadata.SetTo(api.InvitationMetadata{Name: inv.Metadata.Name})
-	} else {
-		resp.Metadata.SetToNull()
-	}
-	if inv.CreatedBy != nil {
-		resp.CreatedBy.SetTo(*inv.CreatedBy)
-	} else {
-		resp.CreatedBy.SetToNull()
-	}
-	if inv.CreatedByType != nil {
-		resp.CreatedByType.SetTo(api.InvitationProjectMemberCreatedByType(*inv.CreatedByType))
+	if createdByTypeSet {
+		resp.CreatedByType.SetTo(api.InvitationProjectMemberCreatedByType(createdByType))
 	} else {
 		resp.CreatedByType.SetToNull()
 	}
-	if inv.RespondedBy != nil {
-		resp.RespondedBy.SetTo(*inv.RespondedBy)
-	} else {
-		resp.RespondedBy.SetToNull()
+	return resp
+}
+
+func invitationUserActivationResponse(inv *service.Invitation, now time.Time) api.InvitationUserActivation {
+	id, projectID, status, createdAt, expiresAt, journeyID, metadata, createdBy, createdByType, createdByTypeSet, respondedBy, respondedAt := invitationCommonFields(inv, now)
+	resp := api.InvitationUserActivation{
+		ID:        id,
+		ProjectID: projectID,
+		Status:    status,
+		CreatedAt: createdAt,
+		ExpiresAt: expiresAt,
+		JourneyID: journeyID,
+		Metadata:  metadata,
+		CreatedBy: createdBy,
+		Type:      api.InvitationUserActivationTypeUserActivation,
+		UserActivation: api.InvitationUserActivationPayload{
+			UserID: api.UserID(inv.UserActivation.UserID),
+		},
+		RespondedBy: respondedBy,
+		RespondedAt: respondedAt,
 	}
-	if inv.RespondedAt != nil {
-		resp.RespondedAt.SetTo(*inv.RespondedAt)
+	if createdByTypeSet {
+		resp.CreatedByType.SetTo(api.InvitationUserActivationCreatedByType(createdByType))
 	} else {
-		resp.RespondedAt.SetToNull()
+		resp.CreatedByType.SetToNull()
 	}
 	return resp
 }
@@ -295,7 +427,9 @@ func (h *Handler) invitationRedeemer(ctx context.Context) (string, error) {
 
 func invitationErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
-	case domain.ErrInvitationInvalid().Code:
+	case domain.ErrInvitationInvalid().Code,
+		domain.ErrInvitationLoginURLInvalid().Code,
+		domain.ErrInvitationRedeemViaFlow().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrInvitationNotPending().Code:
 		// Finished invitations must not leak status on the wire; same public
@@ -311,9 +445,27 @@ func invitationErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrInvitationAlreadyMember("").Code,
 		domain.ErrInvitationProjectUnclaimed().Code,
 		domain.ErrInvitationPendingLimit().Code,
-		domain.ErrInvitationPlatformRequired().Code:
+		domain.ErrInvitationPlatformRequired().Code,
+		domain.ErrInvitationLoginURLRequired().Code,
+		domain.ErrInvitationUserAlreadyActive().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:
 		return internalErrorResponse(err)
 	}
+}
+
+// invitationLoginURLResponse sets OptNilURI from a stored absolute URL string.
+func invitationLoginURLResponse(raw string) api.OptNilURI {
+	if raw == "" {
+		var absent api.OptNilURI
+		absent.SetToNull()
+		return absent
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.String() == "" {
+		var absent api.OptNilURI
+		absent.SetToNull()
+		return absent
+	}
+	return api.NewOptNilURI(*parsed)
 }

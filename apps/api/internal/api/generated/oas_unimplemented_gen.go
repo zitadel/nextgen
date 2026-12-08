@@ -376,14 +376,17 @@ func (UnimplementedHandler) CreateGrant(ctx context.Context, req *CreateGrantReq
 //
 // Send `type` and the object named after it. `project_member` takes `relation` (`viewer`, `editor` or
 // `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
-// invitations ship. Optional `metadata.name` (1–200 characters) labels who the link is for. Optional
-// `replaces_invitation_id` replaces that invitation: the new row keeps the original's `journey_id`,
-// and the original is deleted in the same transaction. An accepted original cannot be replaced: the
-// request answers `404`.
+// invitations ship. `user_activation` takes `user_id` for an existing user with no durable sign-in
+// method yet, and needs the project's `invitation_login_url`. Optional `metadata.name` (1–200
+// characters) labels who the link is for. Optional `replaces_invitation_id` replaces that invitation:
+// the new row keeps the original's `journey_id`, and the original is deleted in the same transaction.
+// An accepted original cannot be replaced: the request answers `404`.
 //
-// The `link` appears only in this response. Send it to the recipient yourself; whoever opens it and is
-// signed in can redeem the role. It expires in 72 hours. Refused for an unclaimed project, on a server
-// without a platform project, and when the project already has 100 pending unexpired invitations.
+// The `link` appears only in this response. Send it to the recipient yourself. A `project_member` link
+// is redeemed by a signed-in user on the console accept page. A `user_activation` link opens the
+// project's invitation login URL with `purpose=invite` so the invited user can set a password or
+// passkey. It expires in 72 hours. Refused for an unclaimed project, on a server without a platform
+// project, and when the project already has 100 pending unexpired invitations.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
 // Creation needs the same project `admin` check as `createGrant` (`POST /grants`), and of a token its
