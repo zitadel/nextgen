@@ -2,12 +2,12 @@ import type { ListPolicies200PoliciesItem } from "@zitadel/api/generated/model";
 
 /**
  * The password policy as the project page reads it (ADR 066): the config of
- * the `auth.factor.password.set` revision the release on the primary origins
+ * the `password` revision the release on the primary origins
  * pins, every setting optional and unenforced when left out.
  */
 export type PasswordPolicyConfig = Extract<
   ListPolicies200PoliciesItem,
-  { operation: "auth.factor.password.set" }
+  { policy: "password" }
 >["config"];
 
 /** What the password policy enforces, as the project page states it. */

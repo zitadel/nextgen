@@ -430,7 +430,7 @@ func TestPrepareServerPinsTheDeploymentShape(t *testing.T) {
 		"the platform issuer fetches no client document from any other host")
 }
 
-// The server starts only with a host list the auth.client.admit policy takes:
+// The server starts only with a host list the client_admission policy takes:
 // a list it refuses would fail the build's seeding.
 func TestClientDocumentHostsAreAListTheServerTakes(t *testing.T) {
 	require.NoError(t, server.OAuthConfig{ClientDocumentHosts: clientDocumentHosts}.Validate())

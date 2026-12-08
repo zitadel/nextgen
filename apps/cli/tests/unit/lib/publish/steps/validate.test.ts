@@ -589,7 +589,7 @@ describe("validateStep", () => {
     });
 
     it("refuses one not named after its operation", async () => {
-      const config = aConfig({ policies: { "password.json": aPasswordPolicy() } });
+      const config = aConfig({ policies: { "passwords.json": aPasswordPolicy() } });
 
       const error = await rejectionOf(() => {
         return validateStep.run(aStepContext({ config }));
@@ -599,7 +599,7 @@ describe("validateStep", () => {
       expect(error).toMatchObject({
         code: "E_VALIDATION",
         message: expect.stringContaining(
-          `.zitadel/policies/password.json: holds the ${PASSWORD_POLICY} policy, so it must be named ${PASSWORD_POLICY}.json`,
+          `.zitadel/policies/passwords.json: holds the ${PASSWORD_POLICY} policy, so it must be named ${PASSWORD_POLICY}.json`,
         ),
       });
     });

@@ -1,5 +1,5 @@
 // Package policy evaluates operation policies (ADR 066). A Zitadel-defined
-// template per operation declares the settings a developer may configure,
+// template per policy declares the settings a developer may configure,
 // the context the rules receive and a list of named CEL rules; a
 // developer-authored instance sets some of those settings for a project.
 //
@@ -26,9 +26,13 @@ import (
 //go:embed templates/*.json
 var templateFS embed.FS
 
-// Template is the Zitadel-defined half of a policy for one operation.
+// Template is the Zitadel-defined half of a policy.
 type Template struct {
-	Operation string `json:"operation"`
+	Name string `json:"policy"`
+	// Operations lists, per operation that evaluates the policy, the rules
+	// the operation evaluates. service.PolicyGates.Gate refuses an operation
+	// that is not listed, so a gate always runs a known list of rules.
+	Operations map[string][]string `json:"operations"`
 	// Config lists the settings an instance may set. A setting the instance
 	// omits switches off the rule that reads it.
 	Config map[string]Setting `json:"config"`
@@ -84,9 +88,9 @@ const (
 
 // Rule is one named boolean CEL expression.
 //
-// A rule in [Template.Rules] reads exactly one setting and carries that
-// setting's name, so the name is at once the rule, the setting, the key of a
-// violation and the key of a constraint. [New] enforces it.
+// A rule in [Template.Rules] reads exactly one setting, whose value a
+// violation and a constraint hold under the rule's name. The rule's name
+// need not be the setting's name (ADR 066). [New] enforces the one setting.
 type Rule struct {
 	Name       string `json:"name"`
 	Expression string `json:"expression"`
@@ -182,14 +186,14 @@ func ParseTemplate(data []byte) (*Template, error) {
 		return nil, fmt.Errorf("policy template: %w", err)
 	}
 	if err := t.validate(); err != nil {
-		return nil, fmt.Errorf("policy template %q: %w", t.Operation, err)
+		return nil, fmt.Errorf("policy template %q: %w", t.Name, err)
 	}
 	return &t, nil
 }
 
 func (t *Template) validate() error {
-	if !operationName.MatchString(t.Operation) {
-		return fmt.Errorf("operation %q: must be dotted snake_case segments, area.resource.verb", t.Operation)
+	if !policyName.MatchString(t.Name) {
+		return fmt.Errorf("policy %q: must be a snake_case name without dots", t.Name)
 	}
 	for name, setting := range t.Config {
 		if !publicName.MatchString(name) {
@@ -262,6 +266,30 @@ func (t *Template) validate() error {
 			}
 		}
 	}
+	// A rule no operation lists would never run, and its setting would be
+	// one an instance sets to no effect.
+	listed := make(map[string]struct{}, len(t.Rules))
+	for operation, names := range t.Operations {
+		if !operationName.MatchString(operation) {
+			return fmt.Errorf("operation %q: must be dot-separated snake_case", operation)
+		}
+		// Once an operation evaluates only its list, an empty one would
+		// allow every request.
+		if len(names) == 0 {
+			return fmt.Errorf("operation %q: must list at least one rule", operation)
+		}
+		for _, name := range names {
+			if !slices.ContainsFunc(t.Rules, func(r Rule) bool { return r.Name == name }) {
+				return fmt.Errorf("operation %q: %q is not a rule", operation, name)
+			}
+			listed[name] = struct{}{}
+		}
+	}
+	for _, rule := range t.Rules {
+		if _, ok := listed[rule.Name]; !ok {
+			return fmt.Errorf("rule %q: no operation lists it", rule.Name)
+		}
+	}
 	leaves, err := t.Context.leaves()
 	if err != nil {
 		return err
@@ -275,10 +303,13 @@ func (t *Template) validate() error {
 }
 
 // operationName is the shape of an operation: dot-separated snake_case
-// segments named after the event it precedes (`auth.check`,
-// `auth.factor.password.set`). It is the instance file name and the wire
-// discriminator.
+// (ADR 066, Naming an operation).
 var operationName = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
+
+// policyName is the shape of a policy name: snake_case without dots, so it
+// cannot be read as an operation name (ADR 066). It is the instance file name
+// and the wire discriminator.
+var policyName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // publicName is the shape of a setting or rule name. Both reach clients as
 // keys of violations and constraints and as the suffix of login text keys,
@@ -307,9 +338,9 @@ func embeddedTemplates() ([]*Template, error) {
 			return nil, fmt.Errorf("%s: %w", entry.Name(), err)
 		}
 		// The catalog index and the instance file name both rely on the
-		// file being named after its operation.
-		if want := t.Operation + ".json"; entry.Name() != want {
-			return nil, fmt.Errorf("%s: declares operation %q, so the file must be named %s", entry.Name(), t.Operation, want)
+		// file being named after its policy.
+		if want := t.Name + ".json"; entry.Name() != want {
+			return nil, fmt.Errorf("%s: declares policy %q, so the file must be named %s", entry.Name(), t.Name, want)
 		}
 		out = append(out, t)
 	}
@@ -337,6 +368,10 @@ func (t *Template) clone() *Template {
 		}
 		out.Config[name] = setting
 	}
+	out.Operations = make(map[string][]string, len(t.Operations))
+	for operation, names := range t.Operations {
+		out.Operations[operation] = slices.Clone(names)
+	}
 	out.ConfigRules = slices.Clone(t.ConfigRules)
 	out.Rules = slices.Clone(t.Rules)
 	out.Context = t.Context.clone()
@@ -355,14 +390,14 @@ func (c ContextSchema) clone() ContextSchema {
 
 // checkTemplateKeys requires the struct-backed keys of a template to be
 // spelled exactly. encoding/json matches field names without case, so
-// DisallowUnknownFields alone accepts "Operation" or "Maximum". The context
+// DisallowUnknownFields alone accepts "Policy" or "Maximum". The context
 // schema is a plain map and needs no check.
 func checkTemplateKeys(data []byte) error {
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return err
 	}
-	if err := exactKeys("template", doc, "operation", "config", "config_rules", "context", "rules"); err != nil {
+	if err := exactKeys("template", doc, "policy", "operations", "config", "config_rules", "context", "rules"); err != nil {
 		return err
 	}
 	if raw, ok := doc["config"]; ok {

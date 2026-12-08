@@ -1,5 +1,5 @@
 /**
- * Operation policies under `.zitadel/policies/`, the password and sign-up
+ * policies under `.zitadel/policies/`, the password and sign-up
  * policies `setup` writes, and their test files.
  */
 export { Policies } from "@/lib/zitadel/resources/policies/collection";
@@ -8,8 +8,8 @@ export { Policy } from "@/lib/zitadel/resources/policies/policy";
 export { SignupPolicy } from "@/lib/zitadel/resources/policies/signup";
 export { PolicyTest } from "@/lib/zitadel/resources/policies/suite";
 export {
-  CLIENT_ADMIT_POLICY_OPERATION,
-  PASSWORD_POLICY_OPERATION,
+  CLIENT_ADMISSION_POLICY_NAME,
+  PASSWORD_POLICY_NAME,
   POLICY_FILE_SUFFIX,
   POLICY_TEST_SUFFIX,
   type PasswordMinLength,
@@ -17,6 +17,6 @@ export {
   type PolicyCaseResult,
   type PolicyConfig,
   type PolicyExpectation,
-  type PolicyOperation,
-  USER_CREATE_POLICY_OPERATION,
+  type PolicyName,
+  SIGN_UP_POLICY_NAME,
 } from "@/lib/zitadel/resources/policies/types";
