@@ -182,10 +182,9 @@ jobs:
 
             Start the lenses below whose paths the diff touches, all in one
             message so they run in parallel. Give each the PR number, the
-            focus, and its brief, plus: "The repository's rules, as they are
-            on main, are under `${{ runner.temp }}/claude-review/rules/`;
-            read the ones your brief names there, plus the `AGENTS.md` files
-            above the changed paths. Return each finding as `path:line`, the
+            focus, the input paths, and its brief, plus: "Read the rule files
+            your brief names, and the `AGENTS.md` files above the changed
+            paths, from the main copy. Return each finding as `path:line`, the
             claim, and the concrete case that triggers it. No case, no
             finding. Post nothing."
 
@@ -208,7 +207,8 @@ jobs:
               `.github/copilot-instructions.md`.
 
             Then do your own pass over the diff. Last, start one verifier
-            subagent with every finding (theirs and yours) and this brief:
+            subagent with the input paths, every finding (theirs and yours)
+            and this brief:
             "For each finding, read the code and decide whether the claimed
             case really happens and is caused by this diff. Return each as
             kept or dropped, with one line of evidence." Post only the kept
