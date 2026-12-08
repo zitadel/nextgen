@@ -14,9 +14,15 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-// Where the server answers the flow operations: beneath a project's path.
-// Every check holds in any project.
-const collections = ["/projects/proj_1/flows", "/projects/proj_platform/flows"];
+// Where the server answers the flow operations: beneath a project's path, or
+// the platform's for the console's sign-in. Every check holds in both.
+const collections = ["/projects/proj_1/flows", "/platform/flows"];
+
+// The collection's scope misspelt: `/project/proj_1`, `/platforms`.
+const misspelt = (collection: string) =>
+  collection.startsWith("/projects/")
+    ? collection.replace("/projects/", "/project/")
+    : collection.replace("/platform/", "/platforms/");
 
 describe("the sign-in widget's calls", () => {
   it("knows the collection the server answers the flow operations at", () => {
@@ -47,10 +53,11 @@ describe("the sign-in widget's calls", () => {
       `/api/v1/api/v1${collection}`,
       `/api/v2${collection}`,
       `/api/v1${collection.slice(1)}`,
-      `/api/v1${collection.replace("/projects/", "/project/")}`,
-      `/api/v1/projects${collection}`,
+      `/api/v1${misspelt(collection)}`,
+      `/api/v1/platform${collection}`,
       `/api/v1/flows`,
       `/api/v1/projects/flows`,
+      `/api/v1/platform/proj_1/flows`,
     ])("does not take %s for a flow write", (path) => {
       expect(isFlowWrite("POST", path)).toBe(false);
     });
@@ -95,7 +102,7 @@ describe("the sign-in widget's calls", () => {
 
     it.each([
       `/cloud/zitadel/api/v1${collection.replace("/flows", "/%66lows")}`,
-      `/cloud/zitadel/api/v1${collection.replace("/projects/", "/%70rojects/")}`,
+      `/cloud/zitadel/api/v1${collection.replace(/^\/p/, "/%70")}`,
       `/cloud/zitadel/api/v1${collection}/flw_1/%73ubmit`,
       `/cloud/zitadel/api/v1${collection}/`,
       `/cloud/zitadel/api/v1/${collection}`,
@@ -140,10 +147,12 @@ describe("the sign-in widget's calls", () => {
     expect(isFlowWrite(method, sent)).toBe(true);
   });
 
-  it("has BotID's client mark both writes in every project", () => {
+  it("has BotID's client mark both writes in every project and the platform's", () => {
     expect(FLOW_WRITES).toEqual([
       { method: "POST", path: "/cloud/zitadel/api/v1/projects/*/flows" },
       { method: "POST", path: "/cloud/zitadel/api/v1/projects/*/flows/*/submit" },
+      { method: "POST", path: "/cloud/zitadel/api/v1/platform/flows" },
+      { method: "POST", path: "/cloud/zitadel/api/v1/platform/flows/*/submit" },
     ]);
   });
 
@@ -161,6 +170,8 @@ describe("the sign-in widget's calls", () => {
   ])("does not take %s for a flow write, with or without the prefix", (path) => {
     expect(isFlowWrite("POST", `/projects/proj_1${path}`)).toBe(false);
     expect(isFlowWrite("POST", `/api/v1/projects/proj_1${path}`)).toBe(false);
+    expect(isFlowWrite("POST", `/platform${path}`)).toBe(false);
+    expect(isFlowWrite("POST", `/api/v1/platform${path}`)).toBe(false);
   });
 
   it.each([

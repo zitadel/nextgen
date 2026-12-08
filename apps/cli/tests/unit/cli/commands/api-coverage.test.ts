@@ -201,7 +201,8 @@ const collectionOf = (path: string): string => {
     return segments[2] ?? "";
   }
   if (segments[0] === "platform") {
-    return segments[1] ?? "";
+    // `/platform` itself is the platform project's record.
+    return segments[1] ?? "projects";
   }
   return segments[0] ?? "";
 };
@@ -477,12 +478,13 @@ const specCommands = async (): Promise<ReadonlyMap<string, string>> => {
 };
 
 /**
- * The platform's own account operations (`createPlatformUser` and the like,
- * api/cmd/gen_platform_paths): the same operations as a project's users,
- * teams and sessions, for the platform. Their `zitadel platform` commands are
- * not built yet.
+ * The platform's own operations (`createPlatformUser`, `getPlatformBranding`,
+ * `getPlatform` and the like, api/cmd/gen_platform_paths): the same operations
+ * as a project's, for the platform. Its account commands act as the person
+ * (`zitadel platform user list`); the rest configure the platform, which has no
+ * folder to deploy from, so the CLI has no command for them.
  */
-const PLATFORM_ACCOUNT_OPERATION = /^[a-z]+(?:My)?Platform[A-Z]/;
+const PLATFORM_OPERATION = /^[a-z]+(?:My)?Platform(?:[A-Z]|$)/;
 
 describe("the CLI covers the API client", () => {
   it("calls, or explains, every operation the client offers", async () => {
@@ -493,7 +495,7 @@ describe("the CLI covers the API client", () => {
         if (called.has(operation) || standalone.has(operation) || operation in NOT_CALLED) {
           return false;
         }
-        if (PLATFORM_ACCOUNT_OPERATION.test(operation)) {
+        if (PLATFORM_OPERATION.test(operation)) {
           return false;
         }
         return !(collection in NOT_RESOURCES);

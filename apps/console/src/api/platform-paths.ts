@@ -1,17 +1,18 @@
 /**
- * The platform's own accounts (its users, teams and sessions) have their own
- * paths under `/api/v1/platform`: adding a person to the platform makes a
- * Zitadel account, which is not adding an end user to a project. The
- * console's screens manage any project's users and teams, the platform's
- * among them, so a call that names the platform project goes to the
- * platform's operation (`createUser` → `createPlatformUser`), which takes no
- * project.
+ * The platform has its own paths under `/api/v1/platform`: it is none of the
+ * projects, so no call names its project. Inside the server it is still a
+ * project (the platform project), and the console's screens are a project's,
+ * drawn for it at the root (D42). So a call that names the platform project
+ * goes to the platform's operation (`createUser` → `createPlatformUser`,
+ * `getProject` → `getPlatform`), which takes no project.
  */
 
 /**
  * The platform's operation for a project operation: the verb stays first and
  * `Platform` follows it, or follows `My` (`getMyUser` → `getMyPlatformUser`),
- * as the server's generator names it (api/cmd/gen_platform_paths).
+ * standing in for `Project` (`getProject` → `getPlatform`,
+ * `addProjectOrigin` → `addPlatformOrigin`), as the server's generator names
+ * it (api/cmd/gen_platform_paths).
  */
 export function platformOperationName(operation: string): string {
   const match = /[A-Z]/.exec(operation);
@@ -22,7 +23,11 @@ export function platformOperationName(operation: string): string {
   if (operation.startsWith("My", at)) {
     at += "My".length;
   }
-  return `${operation.slice(0, at)}Platform${operation.slice(at)}`;
+  let rest = operation.slice(at);
+  if (/^Project(?:[A-Z]|$)/.test(rest)) {
+    rest = rest.slice("Project".length);
+  }
+  return `${operation.slice(0, at)}Platform${rest}`;
 }
 
 /**
@@ -33,7 +38,7 @@ export function platformOperationName(operation: string): string {
  * @param platformProjectId - The platform project's id, read at call time;
  *   `undefined` when the console signs in to an ordinary project.
  */
-export function withPlatformAccounts<T extends object>(
+export function withPlatformPaths<T extends object>(
   api: T,
   platformProjectId: () => string | undefined,
 ): T {

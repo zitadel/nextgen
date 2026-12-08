@@ -31,7 +31,7 @@ func WithSessionStateNoStore(next http.Handler) http.Handler {
 const flowCollection = "/flows"
 
 func isNoStoreOperation(method, path string) bool {
-	// The platform's own account paths are its project's (platformProjectPath);
+	// The platform's paths are its project's (platformProjectPath);
 	// any project id stands in, since what follows it decides.
 	if p, ok := platformProjectPath(path, "proj_platform"); ok {
 		path = p

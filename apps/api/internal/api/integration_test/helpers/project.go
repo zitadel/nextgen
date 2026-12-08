@@ -122,14 +122,14 @@ func (h *Harness) EnsurePlatformProject(t testing.TB) *domain.Project {
 	return h.platformProject.value
 }
 
-// platformProjects are the harnesses' platform projects, whose own accounts
-// a client calls at their /platform paths (browserTransport).
+// platformProjects are the harnesses' platform projects, which a client calls
+// at their /platform paths (browserTransport).
 var platformProjects sync.Map
 
-// PlatformAccountPath is the /platform path of path, an API path that names
-// one of a platform project's own users, teams or sessions by the project's
-// path: the only path the server serves them at.
-func PlatformAccountPath(path string) (string, bool) {
+// PlatformPath is the /platform path of path, an API path that names a
+// platform project by its project path: the only path the server serves the
+// platform at.
+func PlatformPath(path string) (string, bool) {
 	rest, ok := strings.CutPrefix(path, client.PathPrefix+"/projects/")
 	if !ok {
 		return "", false
@@ -138,14 +138,14 @@ func PlatformAccountPath(path string) (string, bool) {
 	if _, ok := platformProjects.Load(id); !ok {
 		return "", false
 	}
-	return internalapi.PlatformAccountPath(path, id)
+	return internalapi.PlatformPath(path, id)
 }
 
 // ProjectPath is the path, under client.PathPrefix, of rest in project: the
-// /platform path when it names one of the platform's own accounts.
+// /platform path when the project is a platform project.
 func ProjectPath(projectID, rest string) string {
 	path := "/projects/" + projectID + rest
-	if use, ok := PlatformAccountPath(client.PathPrefix + path); ok {
+	if use, ok := PlatformPath(client.PathPrefix + path); ok {
 		return strings.TrimPrefix(use, client.PathPrefix)
 	}
 	return path

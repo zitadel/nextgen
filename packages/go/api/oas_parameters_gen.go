@@ -27,6 +27,14 @@ type CancelInvitationParams struct {
 	ProjectID ProjectID
 }
 
+// CancelPlatformInvitationParams is parameters of cancelPlatformInvitation operation.
+type CancelPlatformInvitationParams struct {
+	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation`
+	// (`POST /projects/{project_id}/invitations`) returns or `listInvitations`
+	// (`GET /projects/{project_id}/invitations`) lists.
+	InvitationID InvitationID
+}
+
 // CompletePlatformUserPasskeyRegistrationParams is parameters of completePlatformUserPasskeyRegistration operation.
 type CompletePlatformUserPasskeyRegistrationParams struct {
 	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
@@ -117,6 +125,31 @@ type CreateInvitationParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// CreatePlatformAuthAttemptChallengeParams is parameters of createPlatformAuthAttemptChallenge operation.
+type CreatePlatformAuthAttemptChallengeParams struct {
+	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
+	AttemptID AttemptID
+}
+
+// CreatePlatformAuthAttemptHandoffParams is parameters of createPlatformAuthAttemptHandoff operation.
+type CreatePlatformAuthAttemptHandoffParams struct {
+	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
+	AttemptID AttemptID
+	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
+	// window return the cached payload without creating a new resource. See details in the endpoint
+	// description.
+	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+// CreatePlatformFlowParams is parameters of createPlatformFlow operation.
+type CreatePlatformFlowParams struct {
+	// Standard browser `Origin` header. Selects the deployment that serves this attempt: matched against
+	// the project's origin patterns and live previews, then against the deployment that origin serves.
+	// Browsers send it automatically; no client action is required. Absent when the caller is not a
+	// browser.
+	Origin OptURI `json:",omitempty,omitzero"`
 }
 
 // CreatePlatformTeamMembershipParams is parameters of createPlatformTeamMembership operation.
@@ -243,6 +276,13 @@ type DeleteGrantParams struct {
 	ProjectID ProjectID
 }
 
+// DeletePlatformGrantParams is parameters of deletePlatformGrant operation.
+type DeletePlatformGrantParams struct {
+	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /projects/{project_id}/grants`)
+	// returns or `queryGrants` (`POST /projects/{project_id}/grants/query`) lists.
+	GrantID string
+}
+
 // DeletePlatformTeamMembershipParams is parameters of deletePlatformTeamMembership operation.
 type DeletePlatformTeamMembershipParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
@@ -258,6 +298,14 @@ type DeletePlatformUserParams struct {
 	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
 	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
+}
+
+// DeletePlatformVariableParams is parameters of deletePlatformVariable operation.
+type DeletePlatformVariableParams struct {
+	// The name of the variable.
+	VariableName VariableName
+	// The kind of value to address. Omit it for both kinds.
+	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
 // DeleteTeamMembershipParams is parameters of deleteTeamMembership operation.
@@ -490,6 +538,131 @@ type GetOAuthSettingsParams struct {
 	OAuthSettingsID string
 }
 
+// GetPlatformApplicationParams is parameters of getPlatformApplication operation.
+type GetPlatformApplicationParams struct {
+	// The application ID: the `id` that `publishApplication` (`POST /projects/{project_id}/applications`)
+	// returns.
+	ApplicationID string
+}
+
+// GetPlatformApplicationRevisionParams is parameters of getPlatformApplicationRevision operation.
+type GetPlatformApplicationRevisionParams struct {
+	// The revision ID: the `revision_id` that `publishApplication`
+	// (`POST /projects/{project_id}/applications`) or `getApplication` returns, or that a release pins.
+	RevisionID ApplicationRevisionID
+}
+
+// GetPlatformAuthAttemptParams is parameters of getPlatformAuthAttempt operation.
+type GetPlatformAuthAttemptParams struct {
+	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
+	AttemptID AttemptID
+}
+
+// GetPlatformBrandingParams is parameters of getPlatformBranding operation.
+type GetPlatformBrandingParams struct {
+	// The branding revision ID: the `id` that `publishBranding` (`POST /projects/{project_id}/branding`)
+	// returns or `listBranding` (`GET /projects/{project_id}/branding`) lists.
+	BrandingID string
+}
+
+// GetPlatformDeploymentParams is parameters of getPlatformDeployment operation.
+type GetPlatformDeploymentParams struct {
+	// The deployment ID: the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`)
+	// returns or `listDeployments` (`GET /projects/{project_id}/deployments`) lists.
+	DeploymentID DeploymentID
+}
+
+// GetPlatformEventParams is parameters of getPlatformEvent operation.
+type GetPlatformEventParams struct {
+	// The event ID (`evt_<opaque>`): the `id` that `listEvents` (`GET /projects/{project_id}/events`)
+	// returns.
+	EventID string
+}
+
+// GetPlatformFlowDefinitionParams is parameters of getPlatformFlowDefinition operation.
+type GetPlatformFlowDefinitionParams struct {
+	// The `id` that `publishFlowDefinition` (`POST /projects/{project_id}/flow_definitions`) returns.
+	FlowDefinitionID string
+}
+
+// GetPlatformFlowStepParams is parameters of getPlatformFlowStep operation.
+type GetPlatformFlowStepParams struct {
+	// Flow ID returned by POST /projects/{project_id}/flows or the latest POST
+	// /projects/{project_id}/flows/{flow_id}/submit. Names the flow's encrypted cookie,
+	// `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May change between
+	// responses when a flow pivot or pop occurs — always use the `id` from the latest response.
+	FlowID string
+}
+
+// GetPlatformGrantParams is parameters of getPlatformGrant operation.
+type GetPlatformGrantParams struct {
+	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /projects/{project_id}/grants`)
+	// returns or `queryGrants` (`POST /projects/{project_id}/grants/query`) lists.
+	GrantID string
+	// Extra principal fields to add onto `user` or `team`. It takes the same values and needs the same
+	// `user.read` and `team.read` scopes as `POST /projects/{project_id}/grants/query`.
+	Expand []GrantExpand `json:",omitempty"`
+}
+
+// GetPlatformIdpParams is parameters of getPlatformIdp operation.
+type GetPlatformIdpParams struct {
+	// The connection ID: the `id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns or
+	// `queryIdps` (`POST /projects/{project_id}/idps/query`) lists.
+	IdpID string
+}
+
+// GetPlatformIdpRevisionParams is parameters of getPlatformIdpRevision operation.
+type GetPlatformIdpRevisionParams struct {
+	// The revision ID: the `revision_id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns,
+	// or that `listIdpRevisions` (`GET /projects/{project_id}/idps/{idp_id}/revisions`) lists.
+	RevisionID string
+}
+
+// GetPlatformInvitationParams is parameters of getPlatformInvitation operation.
+type GetPlatformInvitationParams struct {
+	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation`
+	// (`POST /projects/{project_id}/invitations`) returns or `listInvitations`
+	// (`GET /projects/{project_id}/invitations`) lists.
+	InvitationID InvitationID
+}
+
+// GetPlatformOAuthSettingsParams is parameters of getPlatformOAuthSettings operation.
+type GetPlatformOAuthSettingsParams struct {
+	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` pointer on the release that
+	// `buildRelease` (`POST /projects/{project_id}/releases/build`) or `getRelease`
+	// (`GET /projects/{project_id}/releases/{release_id}`) returns.
+	OAuthSettingsID string
+}
+
+// GetPlatformPolicyParams is parameters of getPlatformPolicy operation.
+type GetPlatformPolicyParams struct {
+	// The identifier of the policy, shared by all of its revisions.
+	PolicyID PolicyID
+}
+
+// GetPlatformPolicyRevisionParams is parameters of getPlatformPolicyRevision operation.
+type GetPlatformPolicyRevisionParams struct {
+	// The identifier of the policy revision.
+	RevisionID PolicyRevisionID
+}
+
+// GetPlatformReleaseParams is parameters of getPlatformRelease operation.
+type GetPlatformReleaseParams struct {
+	// The release ID: the `id` that `createRelease` (`POST /projects/{project_id}/releases`) returns or
+	// `listReleases` (`GET /projects/{project_id}/releases`) lists.
+	ReleaseID ReleaseID
+}
+
+// GetPlatformSchemaParams is parameters of getPlatformSchema operation.
+type GetPlatformSchemaParams struct {
+	// The schema ID: the `id` that `publishSchema` (`POST /projects/{project_id}/schemas`) returns or
+	// `listSchemas` (`GET /projects/{project_id}/schemas`) lists.
+	SchemaID string
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID OptTeamID `json:",omitempty,omitzero"`
+}
+
 // GetPlatformSessionParams is parameters of getPlatformSession operation.
 type GetPlatformSessionParams struct {
 	// The `session_id` that `createSession` (`POST /projects/{project_id}/sessions`) or `exchangeHandoff`
@@ -532,6 +705,14 @@ type GetPlatformUserPasswordStateParams struct {
 	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
 	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
+}
+
+// GetPlatformVariableParams is parameters of getPlatformVariable operation.
+type GetPlatformVariableParams struct {
+	// The name of the variable.
+	VariableName VariableName
+	// The kind of value to address. Omit it for both kinds.
+	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
 // GetPolicyParams is parameters of getPolicy operation.
@@ -989,6 +1170,253 @@ type ListMyTeamsParams struct {
 	ProjectID ProjectID
 }
 
+// ListPlatformBrandingParams is parameters of listPlatformBranding operation.
+type ListPlatformBrandingParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformDeploymentVariablesParams is parameters of listPlatformDeploymentVariables operation.
+type ListPlatformDeploymentVariablesParams struct {
+	// The deployment ID: the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`)
+	// returns or `listDeployments` (`GET /projects/{project_id}/deployments`) lists.
+	DeploymentID DeploymentID
+}
+
+// ListPlatformDeploymentsParams is parameters of listPlatformDeployments operation.
+type ListPlatformDeploymentsParams struct {
+	// Narrows the list to the deployments that targeted this origin, given exactly as the deployment
+	// records it. An origin no deployment targeted answers an empty list, not an error.
+	Origin OptOrigin `json:",omitempty,omitzero"`
+	// Narrows the list to the deployments of this release: the `id` that `createRelease`
+	// (`POST /projects/{project_id}/releases`) returns or `listReleases`
+	// (`GET /projects/{project_id}/releases`) lists. A release with nothing to list, one never deployed,
+	// one no longer served with `live=true`, or one of another project, answers an empty list, not an
+	// error.
+	ReleaseID OptReleaseID `json:",omitempty,omitzero"`
+	// Lists what each target serves now instead of the history. Defaults to `false`.
+	Live OptBool `json:",omitempty,omitzero"`
+	// Related objects to embed on each returned deployment.
+	Expand []DeploymentExpand `json:",omitempty"`
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformEventsParams is parameters of listPlatformEvents operation.
+type ListPlatformEventsParams struct {
+	// Only events of this category. Repeat the parameter to match any of several categories.
+	Category []ListPlatformEventsCategoryItem `json:",omitempty"`
+	// Only events with exactly this `event_type`. Repeat the parameter to match any of several types.
+	EventType []string `json:",omitempty"`
+	// Only events triggered by this actor ID.
+	ActorID OptString `json:",omitempty,omitzero"`
+	// Only events that concern this user ID, whoever triggered them: the user's sign-ins, sessions and
+	// credentials, and the changes made to the user. Events recorded by a server version before this
+	// filter existed are not matched; they leave the list as retention removes them.
+	UserID OptString `json:",omitempty,omitzero"`
+	// Only events produced by this application or agent.
+	ClientID OptString `json:",omitempty,omitzero"`
+	// Only events of this session ID.
+	SessionID OptString `json:",omitempty,omitzero"`
+	// Only events of this login flow ID.
+	FlowID OptString `json:",omitempty,omitzero"`
+	// Only events of this chain: the requests that one sign-in, invitation or project claim took, whoever
+	// sent them. Read the ID from the `correlation_id` of an event in the chain. Events recorded by a
+	// server version before this filter existed are not matched; they leave the list as retention removes
+	// them.
+	CorrelationID OptString `json:",omitempty,omitzero"`
+	// Only events of this HTTP request ID.
+	RequestID OptString `json:",omitempty,omitzero"`
+	// Only events with this device fingerprint ID.
+	Fingerprint OptString `json:",omitempty,omitzero"`
+	// Only events that affected this type of resource, such as `user`.
+	EntityType OptString `json:",omitempty,omitzero"`
+	// Only events that affected the resource with this ID.
+	EntityID OptString `json:",omitempty,omitzero"`
+	// Only events emitted under this team, as stored on the event.
+	TeamID OptString `json:",omitempty,omitzero"`
+	// Only `request.api` events of this API operation, the `payload.operation_id` they record, such as
+	// `createUser`. Repeat the parameter to match any of up to 10 operations. Requests recorded by a
+	// server version before this filter existed are not matched; they leave the list as retention removes
+	// them.
+	OperationID []string `json:",omitempty"`
+	// Only `request.api` events whose response status, the `payload.status` they record, is in this class:
+	// `4xx` is 400 to 499. Repeat the parameter to match any of several classes: `4xx` and `5xx` are the
+	// failed requests. Requests recorded by a server version before this filter existed are not matched;
+	// they leave the list as retention removes them.
+	StatusClass []ListPlatformEventsStatusClassItem `json:",omitempty"`
+	// Inclusive lower bound on `created_at` (RFC 3339).
+	CreatedAfter OptDateTime `json:",omitempty,omitzero"`
+	// Exclusive upper bound on `created_at` (RFC 3339).
+	CreatedBefore OptDateTime `json:",omitempty,omitzero"`
+	// The sort direction, by `created_at` and then `id`. The default `desc` lists the newest event first;
+	// `asc` lists the oldest first.
+	Order OptListPlatformEventsOrder `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+}
+
+// ListPlatformFlowDefinitionsParams is parameters of listPlatformFlowDefinitions operation.
+type ListPlatformFlowDefinitionsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Only flow definitions with this purpose, for example `login`.
+	Purpose OptListPlatformFlowDefinitionsPurpose `json:",omitempty,omitzero"`
+	// The flow name to filter by. Every revision of a flow shares its `name`, so the result is that flow's
+	// revisions, newest by creation time first.
+	Name OptString `json:",omitempty,omitzero"`
+	// Which revisions to return. Every revision of a flow shares its `name`, so publishing a definition
+	// under an existing `name` adds a new revision.
+	//
+	// `all` (the default) returns every revision: the full history an export, an audit or a GitOps diff
+	// needs. `latest` returns the newest revision of each `name`, which is one entry per flow.
+	//
+	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
+	Revisions OptListPlatformFlowDefinitionsRevisions `json:",omitempty,omitzero"`
+	// Related entities to embed on each returned flow definition.
+	Expand []FlowDefinitionExpand `json:",omitempty"`
+}
+
+// ListPlatformIdpRevisionsParams is parameters of listPlatformIdpRevisions operation.
+type ListPlatformIdpRevisionsParams struct {
+	// The connection ID: the `id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns or
+	// `queryIdps` (`POST /projects/{project_id}/idps/query`) lists.
+	IdpID string
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformInvitationsParams is parameters of listPlatformInvitations operation.
+type ListPlatformInvitationsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Only invitations with this status. Repeat the parameter to match any of several statuses.
+	Status []InvitationStatus `json:",omitempty"`
+	// Only invitations of this type.
+	Type OptListPlatformInvitationsType `json:",omitempty,omitzero"`
+	// Related objects to embed on each returned invitation.
+	Expand []InvitationExpand `json:",omitempty"`
+}
+
+// ListPlatformMembersParams is parameters of listPlatformMembers operation.
+type ListPlatformMembersParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Only the people whose strongest role is at least this strong. Absent lists everyone with a role.
+	Relation OptListPlatformMembersRelation `json:",omitempty,omitzero"`
+}
+
+// ListPlatformPoliciesParams is parameters of listPlatformPolicies operation.
+type ListPlatformPoliciesParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Only the policy of this name.
+	Policy OptPolicyName `json:",omitempty,omitzero"`
+}
+
+// ListPlatformPolicyRevisionsParams is parameters of listPlatformPolicyRevisions operation.
+type ListPlatformPolicyRevisionsParams struct {
+	// The identifier of the policy, shared by all of its revisions.
+	PolicyID PolicyID
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformPreviewsParams is parameters of listPlatformPreviews operation.
+type ListPlatformPreviewsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformReleasesParams is parameters of listPlatformReleases operation.
+type ListPlatformReleasesParams struct {
+	// Narrows the list to the release with this content digest, given in full with its `sha256:` prefix. A
+	// project holds at most one release per digest, so the result has one entry or none.
+	//
+	// A digest no release of the project carries answers an empty list, not an error: the filter asks
+	// which release has this content, and "none" is a valid answer. Paths never take a digest; read the
+	// matched entry's `id` and use that.
+	ContentHash OptReleaseContentHash `json:",omitempty,omitzero"`
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformSchemasParams is parameters of listPlatformSchemas operation.
+type ListPlatformSchemasParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// The type of object of the schema to filter by.
+	ObjectType OptString `json:",omitempty,omitzero"`
+	// Which revisions to return. Schemas are immutable and versioned by URL, so editing one creates a new
+	// revision that shares its `objectType`.
+	//
+	// `all` (the default) returns every revision: the full history an export, an audit or a GitOps diff
+	// needs. `latest` returns the newest revision of each `objectType`, which is one entry per schema.
+	//
+	// A schema stored without an `objectType` is a revision of nothing, and is returned by both.
+	//
+	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
+	Revisions OptListPlatformSchemasRevisions `json:",omitempty,omitzero"`
+	// The kind of schema to filter by, read from the stored document's `kind` property.
+	//
+	// `schema-url` is not a kind: it discriminates the create request body, not a stored schema. A schema
+	// registered by URL is stored as whatever document the URL served, and declares its own kind.
+	//
+	// A schema stored without its document being parsed has no kind that could be read, and is excluded
+	// from every filtered result.
+	Kind OptListPlatformSchemasKind `json:",omitempty,omitzero"`
+	// Extra fields to add onto each returned schema.
+	Expand []SchemaExpand `json:",omitempty"`
+}
+
 // ListPlatformUserIdentityLinksParams is parameters of listPlatformUserIdentityLinks operation.
 type ListPlatformUserIdentityLinksParams struct {
 	// Maximum number of items to return.
@@ -1026,6 +1454,12 @@ type ListPlatformUserTeamsParams struct {
 	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
 	// (`POST /projects/{project_id}/users/query`) returns.
 	UserID UserID
+}
+
+// ListPlatformVariablesParams is parameters of listPlatformVariables operation.
+type ListPlatformVariablesParams struct {
+	// The kind of value to address. Omit it for both kinds.
+	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
 // ListPoliciesParams is parameters of listPolicies operation.
@@ -1228,6 +1662,21 @@ type PublishIdpParams struct {
 	ProjectID ProjectID
 }
 
+// PublishPlatformApplicationParams is parameters of publishPlatformApplication operation.
+type PublishPlatformApplicationParams struct {
+	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
+	// window return the cached payload without creating a new resource. See details in the endpoint
+	// description.
+	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+// PublishPlatformSchemaParams is parameters of publishPlatformSchema operation.
+type PublishPlatformSchemaParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID OptTeamID `json:",omitempty,omitzero"`
+}
+
 // PublishPolicyParams is parameters of publishPolicy operation.
 type PublishPolicyParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
@@ -1339,6 +1788,13 @@ type RevokeMySessionParams struct {
 	ProjectID ProjectID
 }
 
+// RevokePlatformReleaseParams is parameters of revokePlatformRelease operation.
+type RevokePlatformReleaseParams struct {
+	// The release ID: the `id` that `createRelease` (`POST /projects/{project_id}/releases`) returns or
+	// `listReleases` (`GET /projects/{project_id}/releases`) lists.
+	ReleaseID ReleaseID
+}
+
 // RevokePlatformSessionParams is parameters of revokePlatformSession operation.
 type RevokePlatformSessionParams struct {
 	// The `session_id` that `createSession` (`POST /projects/{project_id}/sessions`) or `exchangeHandoff`
@@ -1395,11 +1851,25 @@ type RollbackDeploymentParams struct {
 	DeploymentID DeploymentID
 }
 
+// RollbackPlatformDeploymentParams is parameters of rollbackPlatformDeployment operation.
+type RollbackPlatformDeploymentParams struct {
+	// The deployment ID: the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`)
+	// returns or `listDeployments` (`GET /projects/{project_id}/deployments`) lists.
+	DeploymentID DeploymentID
+}
+
 // RotateApplicationClientSecretParams is parameters of rotateApplicationClientSecret operation.
 type RotateApplicationClientSecretParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
+	// The application ID: the `id` that `publishApplication` (`POST /projects/{project_id}/applications`)
+	// returns.
+	ApplicationID string
+}
+
+// RotatePlatformApplicationClientSecretParams is parameters of rotatePlatformApplicationClientSecret operation.
+type RotatePlatformApplicationClientSecretParams struct {
 	// The application ID: the `id` that `publishApplication` (`POST /projects/{project_id}/applications`)
 	// returns.
 	ApplicationID string
@@ -1421,6 +1891,12 @@ type SetPlatformUserPasswordParams struct {
 	// Standard browser `Origin` header. Selects the deployment whose password policy applies. Browsers
 	// send it automatically; no client action is required. Absent when the caller is not a browser.
 	Origin OptURI `json:",omitempty,omitzero"`
+}
+
+// SetPlatformVariablesParams is parameters of setPlatformVariables operation.
+type SetPlatformVariablesParams struct {
+	// The kind of value to address. Omit it for both kinds.
+	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
 // SetUserPasswordParams is parameters of setUserPassword operation.
@@ -1450,6 +1926,21 @@ type SubmitFlowStepParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
+	// Flow ID returned by POST /projects/{project_id}/flows or the latest POST
+	// /projects/{project_id}/flows/{flow_id}/submit. Names the flow's encrypted cookie,
+	// `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May change between
+	// responses when a flow pivot or pop occurs — always use the `id` from the latest response.
+	FlowID string
+	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
+	// WebAuthn relying-party ID and the allowed origin from this value. An sso submission is bound to it
+	// as well: `return_target` must be on this origin, and the callback route is built under it (see
+	// External sign-in above). Browsers send it automatically on the fetch POST; no client action is
+	// required.
+	Origin OptURI `json:",omitempty,omitzero"`
+}
+
+// SubmitPlatformFlowStepParams is parameters of submitPlatformFlowStep operation.
+type SubmitPlatformFlowStepParams struct {
 	// Flow ID returned by POST /projects/{project_id}/flows or the latest POST
 	// /projects/{project_id}/flows/{flow_id}/submit. Names the flow's encrypted cookie,
 	// `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May change between
@@ -1516,6 +2007,19 @@ type VerifyAuthAttemptChallengeParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
+	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
+	AttemptID AttemptID
+	// The `challenge_id` that `createAuthAttemptChallenge`
+	// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges`) returns.
+	ChallengeID ChallengeID
+	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
+	// window return the cached payload without creating a new resource. See details in the endpoint
+	// description.
+	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+// VerifyPlatformAuthAttemptChallengeParams is parameters of verifyPlatformAuthAttemptChallenge operation.
+type VerifyPlatformAuthAttemptChallengeParams struct {
 	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
 	AttemptID AttemptID
 	// The `challenge_id` that `createAuthAttemptChallenge`

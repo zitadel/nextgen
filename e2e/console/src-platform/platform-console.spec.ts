@@ -90,11 +90,11 @@ test("a platform operator reaches every management screen without an error", asy
   // Bootstrap names the platform project "Platform" (internal/bootstrap/platform).
   await expect(page.getByRole("table").getByRole("link", { name: "Platform" })).toHaveCount(0);
   // Its screens are not this operator's: the server answers the platform
-  // project's read with a refusal, so a URL that selects it goes on in their
-  // own project instead, and the root's sidebar lists none of its screens.
-  // The embedded console has no add-on either, so Projects is the root's
-  // only row.
-  await page.goto(`/ui/console/users?project=${runtime.platform_project_id}`);
+  // project's read with a refusal, so the root's URL (`/platform/...`) goes
+  // on in their own project instead, and the root's sidebar lists none of its
+  // screens. The embedded console has no add-on either, so Projects is the
+  // root's only row.
+  await page.goto("/ui/console/platform/users");
   await expect(page).toHaveURL(new RegExp(`/users\\?project=${zitadel.handle.projectId}$`));
   await page.goto("/ui/console/projects");
   await expect(projectLink).toBeVisible();

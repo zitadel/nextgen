@@ -126,9 +126,9 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		t.Helper()
 		token := h.AccessToken(t, h.CreateActiveSession(t, platform.ID, userID), helpers.APIAudience, "variable.write")
 		name := "AGENT_" + strings.ToUpper(helpers.RandString(8))
-		status, body := reservedBearerCall(t, h, token, http.MethodPatch, "/projects/"+platform.ID+"/variables", `{"`+name+`":"set"}`)
+		status, body := reservedBearerCall(t, h, token, http.MethodPatch, "/platform/variables", `{"`+name+`":"set"}`)
 		if status == http.StatusOK {
-			removed, answer := reservedBearerCall(t, h, token, http.MethodDelete, "/projects/"+platform.ID+"/variables/"+name, "")
+			removed, answer := reservedBearerCall(t, h, token, http.MethodDelete, "/platform/variables/"+name, "")
 			require.Less(t, removed, 300, answer)
 		}
 		return status, body

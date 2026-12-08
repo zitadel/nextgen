@@ -119,8 +119,8 @@ export interface ZitadelProject {
    */
   readonly publishableKey?: string;
   /**
-   * Whether the project is the platform. Its sessions are at `/platform/sessions`, not under the
-   * project's path. Only Zitadel's own console signs in to it.
+   * Whether the project is the platform. Its flows and sessions are at `/platform/flows` and
+   * `/platform/sessions`, not under a project's path. Only Zitadel's own console signs in to it.
    */
   readonly platform?: boolean;
 }

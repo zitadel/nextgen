@@ -12,12 +12,16 @@ export interface BotVerdict {
 /** What follows the flow collection in a submit: one flow's id, then `submit`. */
 const SUBMIT_OF_ONE_FLOW = /^\/[^/]+\/submit$/;
 
-/** A project's own path, which every flow operation sits beneath. */
-const IN_A_PROJECT = /^\/projects\/[^/]+(?=\/)/;
+/**
+ * A project's own path, or the platform's, which every flow operation sits
+ * beneath: `/projects/{project_id}` or `/platform`.
+ */
+const IN_A_PROJECT = /^\/(?:projects\/[^/]+|platform)(?=\/)/;
 
 /**
  * The widget's two calls that start or advance a sign-in or sign-up: what a
- * bot would script, with or without the API prefix, in any project. Everything
+ * bot would script, with or without the API prefix, in any project or the
+ * platform's own (the console's sign-in). Everything
  * else under the prefix (sessions, CSRF, a flow's state, the flow
  * definitions) passes unchecked.
  */

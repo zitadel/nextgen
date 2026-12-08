@@ -1092,7 +1092,7 @@ export class ZitadelLogin extends ZitadelSurface {
       const resumeId = this.restarting ? "" : this.resumeFlowId || flowIdFromLocation();
       if (resumeId) {
         try {
-          wire = await getCurrentStep(client, cfg.projectId, resumeId);
+          wire = await getCurrentStep(client, cfg, resumeId);
         } catch (error) {
           // A handle can outlive its flow: the cookie window closed during
           // the external sign-in, so the browser no longer sends the flow's
@@ -1113,7 +1113,7 @@ export class ZitadelLogin extends ZitadelSurface {
           ...(this.flowName ? { flow_definition_name: this.flowName } : {}),
           ...(authRequest ? { auth_request_id: authRequest } : {}),
         };
-        wire = await apiStartFlow(client, projectId, request).catch((error: unknown) => {
+        wire = await apiStartFlow(client, cfg, request).catch((error: unknown) => {
           throw describeStartError(error, projectId, request);
         });
       }
@@ -1982,7 +1982,7 @@ export class ZitadelLogin extends ZitadelSurface {
         this.projectAttrs,
         "<zitadel-login>",
       );
-      const fresh = await getCurrentStep(client, cfg.projectId, flowId);
+      const fresh = await getCurrentStep(client, cfg, flowId);
       stopIfAborted(controller.signal);
       // A flow that moved on, or a server that stopped asking, needs no proof.
       const gate = fresh.step.name === step.name ? fresh.step.gates.signup_pow : undefined;
@@ -2079,8 +2079,7 @@ export class ZitadelLogin extends ZitadelSurface {
         // Keep the entered fields; GET only refreshes the server-owned gate.
         // An attestation holding the proof solved during its ceremony needs
         // neither.
-        const fresh =
-          prepared === undefined ? await getCurrentStep(client, cfg.projectId, id) : shown;
+        const fresh = prepared === undefined ? await getCurrentStep(client, cfg, id) : shown;
         stopIfAborted(controller.signal);
         if (prepared !== undefined) {
           body.gate_proofs = { signup_pow: prepared };
@@ -2110,7 +2109,7 @@ export class ZitadelLogin extends ZitadelSurface {
         }
         checking = false;
       }
-      wire ??= await apiSubmitStep(client, cfg.projectId, id, body);
+      wire ??= await apiSubmitStep(client, cfg, id, body);
       void this.applyResponse(wire);
       emit(this, "zitadel-flow-step", { step: wire.step });
     } catch (error) {
@@ -2179,7 +2178,7 @@ export class ZitadelLogin extends ZitadelSurface {
           this.projectAttrs,
           "<zitadel-login>",
         );
-        const fresh = await getCurrentStep(client, cfg.projectId, current.id);
+        const fresh = await getCurrentStep(client, cfg, current.id);
         if (fresh.step.name === current.step.name) base = fresh;
       } catch {
         // The retry refreshes the step again before it solves.
