@@ -49692,6 +49692,8 @@ type GetFlowStepErrorResponse struct {
 	AttInvalidState             AttInvalidState
 	AttNotCompleted             AttNotCompleted
 	AttNotFound                 AttNotFound
+	AttProofRejected            AttProofRejected
+	AttStaleChallenge           AttStaleChallenge
 	AuthreqCodeNotIssued        AuthreqCodeNotIssued
 	ClientdocInvalid            ClientdocInvalid
 	ClientdocNotAdmitted        ClientdocNotAdmitted
@@ -49722,6 +49724,7 @@ type GetFlowStepErrorResponse struct {
 	TknInvalid                  TknInvalid
 	InvInvalid                  InvInvalid
 	InvInviterNotAdmin          InvInviterNotAdmin
+	InvNotFound                 InvNotFound
 	InvProjectUnclaimed         InvProjectUnclaimed
 	NotImplemented              NotImplemented
 	ProjLastOwner               ProjLastOwner
@@ -49752,6 +49755,8 @@ const (
 	AttInvalidStateGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "att.invalid_state"
 	AttNotCompletedGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "att.not_completed"
 	AttNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "att.not_found"
+	AttProofRejectedGetFlowStepErrorResponse            GetFlowStepErrorResponseType = "att.proof_rejected"
+	AttStaleChallengeGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "att.stale_challenge"
 	AuthreqCodeNotIssuedGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "authreq.code_not_issued"
 	ClientdocInvalidGetFlowStepErrorResponse            GetFlowStepErrorResponseType = "clientdoc.invalid"
 	ClientdocNotAdmittedGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "clientdoc.not_admitted"
@@ -49782,6 +49787,7 @@ const (
 	TknInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "tkn.invalid"
 	InvInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "inv.invalid"
 	InvInviterNotAdminGetFlowStepErrorResponse          GetFlowStepErrorResponseType = "inv.inviter_not_admin"
+	InvNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "inv.not_found"
 	InvProjectUnclaimedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "inv.project_unclaimed"
 	NotImplementedGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "not_implemented"
 	ProjLastOwnerGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "proj.last_owner"
@@ -49829,6 +49835,16 @@ func (s GetFlowStepErrorResponse) IsAttNotCompleted() bool {
 // IsAttNotFound reports whether GetFlowStepErrorResponse is AttNotFound.
 func (s GetFlowStepErrorResponse) IsAttNotFound() bool {
 	return s.Type == AttNotFoundGetFlowStepErrorResponse
+}
+
+// IsAttProofRejected reports whether GetFlowStepErrorResponse is AttProofRejected.
+func (s GetFlowStepErrorResponse) IsAttProofRejected() bool {
+	return s.Type == AttProofRejectedGetFlowStepErrorResponse
+}
+
+// IsAttStaleChallenge reports whether GetFlowStepErrorResponse is AttStaleChallenge.
+func (s GetFlowStepErrorResponse) IsAttStaleChallenge() bool {
+	return s.Type == AttStaleChallengeGetFlowStepErrorResponse
 }
 
 // IsAuthreqCodeNotIssued reports whether GetFlowStepErrorResponse is AuthreqCodeNotIssued.
@@ -49979,6 +49995,11 @@ func (s GetFlowStepErrorResponse) IsInvInvalid() bool {
 // IsInvInviterNotAdmin reports whether GetFlowStepErrorResponse is InvInviterNotAdmin.
 func (s GetFlowStepErrorResponse) IsInvInviterNotAdmin() bool {
 	return s.Type == InvInviterNotAdminGetFlowStepErrorResponse
+}
+
+// IsInvNotFound reports whether GetFlowStepErrorResponse is InvNotFound.
+func (s GetFlowStepErrorResponse) IsInvNotFound() bool {
+	return s.Type == InvNotFoundGetFlowStepErrorResponse
 }
 
 // IsInvProjectUnclaimed reports whether GetFlowStepErrorResponse is InvProjectUnclaimed.
@@ -50189,6 +50210,48 @@ func (s GetFlowStepErrorResponse) GetAttNotFound() (v AttNotFound, ok bool) {
 func NewAttNotFoundGetFlowStepErrorResponse(v AttNotFound) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetAttNotFound(v)
+	return s
+}
+
+// SetAttProofRejected sets GetFlowStepErrorResponse to AttProofRejected.
+func (s *GetFlowStepErrorResponse) SetAttProofRejected(v AttProofRejected) {
+	s.Type = AttProofRejectedGetFlowStepErrorResponse
+	s.AttProofRejected = v
+}
+
+// GetAttProofRejected returns AttProofRejected and true boolean if GetFlowStepErrorResponse is AttProofRejected.
+func (s GetFlowStepErrorResponse) GetAttProofRejected() (v AttProofRejected, ok bool) {
+	if !s.IsAttProofRejected() {
+		return v, false
+	}
+	return s.AttProofRejected, true
+}
+
+// NewAttProofRejectedGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from AttProofRejected.
+func NewAttProofRejectedGetFlowStepErrorResponse(v AttProofRejected) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetAttProofRejected(v)
+	return s
+}
+
+// SetAttStaleChallenge sets GetFlowStepErrorResponse to AttStaleChallenge.
+func (s *GetFlowStepErrorResponse) SetAttStaleChallenge(v AttStaleChallenge) {
+	s.Type = AttStaleChallengeGetFlowStepErrorResponse
+	s.AttStaleChallenge = v
+}
+
+// GetAttStaleChallenge returns AttStaleChallenge and true boolean if GetFlowStepErrorResponse is AttStaleChallenge.
+func (s GetFlowStepErrorResponse) GetAttStaleChallenge() (v AttStaleChallenge, ok bool) {
+	if !s.IsAttStaleChallenge() {
+		return v, false
+	}
+	return s.AttStaleChallenge, true
+}
+
+// NewAttStaleChallengeGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from AttStaleChallenge.
+func NewAttStaleChallengeGetFlowStepErrorResponse(v AttStaleChallenge) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetAttStaleChallenge(v)
 	return s
 }
 
@@ -50819,6 +50882,27 @@ func (s GetFlowStepErrorResponse) GetInvInviterNotAdmin() (v InvInviterNotAdmin,
 func NewInvInviterNotAdminGetFlowStepErrorResponse(v InvInviterNotAdmin) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetInvInviterNotAdmin(v)
+	return s
+}
+
+// SetInvNotFound sets GetFlowStepErrorResponse to InvNotFound.
+func (s *GetFlowStepErrorResponse) SetInvNotFound(v InvNotFound) {
+	s.Type = InvNotFoundGetFlowStepErrorResponse
+	s.InvNotFound = v
+}
+
+// GetInvNotFound returns InvNotFound and true boolean if GetFlowStepErrorResponse is InvNotFound.
+func (s GetFlowStepErrorResponse) GetInvNotFound() (v InvNotFound, ok bool) {
+	if !s.IsInvNotFound() {
+		return v, false
+	}
+	return s.InvNotFound, true
+}
+
+// NewInvNotFoundGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from InvNotFound.
+func NewInvNotFoundGetFlowStepErrorResponse(v InvNotFound) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetInvNotFound(v)
 	return s
 }
 

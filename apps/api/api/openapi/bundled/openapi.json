@@ -35697,6 +35697,12 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/att-proof_rejected"
+                },
+                {
+                  "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
                   "$ref": "#/components/schemas/authreq-code_not_issued"
                 },
                 {
@@ -35787,6 +35793,9 @@
                   "$ref": "#/components/schemas/inv-inviter_not_admin"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/inv-project_unclaimed"
                 },
                 {
@@ -35847,6 +35856,8 @@
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.not_completed": "#/components/schemas/att-not_completed",
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "att.proof_rejected": "#/components/schemas/att-proof_rejected",
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge",
                   "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
                   "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
                   "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
@@ -35877,6 +35888,7 @@
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "inv.invalid": "#/components/schemas/inv-invalid",
                   "inv.inviter_not_admin": "#/components/schemas/inv-inviter_not_admin",
+                  "inv.not_found": "#/components/schemas/inv-not_found",
                   "inv.project_unclaimed": "#/components/schemas/inv-project_unclaimed",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.last_owner": "#/components/schemas/proj-last_owner",
@@ -35915,6 +35927,12 @@
               },
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "att.proof_rejected": {
+                "$ref": "#/components/examples/att-proof_rejected"
+              },
+              "att.stale_challenge": {
+                "$ref": "#/components/examples/att-stale_challenge"
               },
               "authreq.code_not_issued": {
                 "$ref": "#/components/examples/authreq-code_not_issued"
@@ -36005,6 +36023,9 @@
               },
               "inv.inviter_not_admin": {
                 "$ref": "#/components/examples/inv-inviter_not_admin"
+              },
+              "inv.not_found": {
+                "$ref": "#/components/examples/inv-not_found"
               },
               "inv.project_unclaimed": {
                 "$ref": "#/components/examples/inv-project_unclaimed"

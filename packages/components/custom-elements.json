@@ -10844,6 +10844,17 @@
             },
             {
               "kind": "method",
+              "name": "maybeAutoStartSso",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "When the server has narrowed the step to a single SSO provider and no\nlocal credential UI (no fields, no passkey action), submit that provider\nimmediately so the visitor is redirected without an extra click.\n\nAn identifier step that also lists providers still has fields, so it is\nnot auto-started — only a post-identifier IdP-only credential step is.\n\nRuns from hydrateStepAfterRender after `loading` has settled:\napplyResponse is entered while `startFlow`/`submit` still hold\n`loading`, and submit refuses work while that flag is set."
+            },
+            {
+              "kind": "method",
               "name": "syncInvitationToken",
               "privacy": "private",
               "return": {

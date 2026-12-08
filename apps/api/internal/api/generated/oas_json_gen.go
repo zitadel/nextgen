@@ -84501,6 +84501,38 @@ func (s GetFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttProofRejectedGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("att.proof_rejected")
+		{
+			s := s.AttProofRejected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AttStaleChallengeGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("att.stale_challenge")
+		{
+			s := s.AttStaleChallenge
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthreqCodeNotIssuedGetFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("authreq.code_not_issued")
@@ -84981,6 +85013,22 @@ func (s GetFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvNotFoundGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.not_found")
+		{
+			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InvProjectUnclaimedGetFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("inv.project_unclaimed")
@@ -85297,6 +85345,12 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundGetFlowStepErrorResponse
 					found = true
+				case "att.proof_rejected":
+					s.Type = AttProofRejectedGetFlowStepErrorResponse
+					found = true
+				case "att.stale_challenge":
+					s.Type = AttStaleChallengeGetFlowStepErrorResponse
+					found = true
 				case "authreq.code_not_issued":
 					s.Type = AuthreqCodeNotIssuedGetFlowStepErrorResponse
 					found = true
@@ -85387,6 +85441,9 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "inv.inviter_not_admin":
 					s.Type = InvInviterNotAdminGetFlowStepErrorResponse
 					found = true
+				case "inv.not_found":
+					s.Type = InvNotFoundGetFlowStepErrorResponse
+					found = true
 				case "inv.project_unclaimed":
 					s.Type = InvProjectUnclaimedGetFlowStepErrorResponse
 					found = true
@@ -85474,6 +85531,14 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AttNotFoundGetFlowStepErrorResponse:
 		if err := s.AttNotFound.Decode(d); err != nil {
+			return err
+		}
+	case AttProofRejectedGetFlowStepErrorResponse:
+		if err := s.AttProofRejected.Decode(d); err != nil {
+			return err
+		}
+	case AttStaleChallengeGetFlowStepErrorResponse:
+		if err := s.AttStaleChallenge.Decode(d); err != nil {
 			return err
 		}
 	case AuthreqCodeNotIssuedGetFlowStepErrorResponse:
@@ -85594,6 +85659,10 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case InvInviterNotAdminGetFlowStepErrorResponse:
 		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
+			return err
+		}
+	case InvNotFoundGetFlowStepErrorResponse:
+		if err := s.InvNotFound.Decode(d); err != nil {
 			return err
 		}
 	case InvProjectUnclaimedGetFlowStepErrorResponse:
