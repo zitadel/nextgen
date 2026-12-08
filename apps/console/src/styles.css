@@ -56,6 +56,13 @@
   --zl-shiki-token-punctuation: var(--zl-syntax-punctuation);
 }
 
+/* The flow diagram's outcome connectors and labels: the design's
+   `flow/outcome`, the brand purple the `syntax/key` colour already carries in
+   both themes. An alias, so the diagram names what it draws. */
+@theme inline {
+  --color-flow-outcome: var(--zl-syntax-key);
+}
+
 /* Global page theming only. Component styles live in Tailwind utilities on the
    components themselves. `data-theme` on <html> selects the token mode (dark
    `:root` vs light override); `color-scheme` keeps native form controls aligned
