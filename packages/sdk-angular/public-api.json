@@ -11,7 +11,19 @@
         "name": "injectUser",
         "why": "Angular reads dependencies with inject* functions in an injection context, and injectUser returns the signed-in user as signals and unsubscribes with DestroyRef."
       },
-      "extras": []
+      "extras": [
+        "injectMyAccessTokens",
+        "injectMyConsents",
+        "injectMyIdentityLinks",
+        "injectMyPasskeys",
+        "injectMyPasswordState",
+        "injectMyProfile",
+        "injectMyProjects",
+        "injectMySessionDetails",
+        "injectMySessions",
+        "injectMyTeams",
+        "injectMyUserSchema"
+      ]
     }
   }
 }
