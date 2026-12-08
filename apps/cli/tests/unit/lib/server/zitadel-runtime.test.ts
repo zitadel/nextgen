@@ -25,7 +25,7 @@ import {
 } from "@/lib/server";
 import type { Daemons } from "@tests/fixtures/daemon";
 import { aDockerEngine, someProcesses } from "@tests/helpers/local-collaborators";
-import { aFakeServerBinary } from "@tests/helpers/local-server";
+import { aFakeServerBinary, aServerOf } from "@tests/helpers/local-server";
 import { aBinaryRecord, aDockerRecord } from "@tests/helpers/runtime-record";
 import { it } from "@tests/unit/lib/server/local/occupied-port";
 import type { Serve } from "@tests/fixtures";
@@ -58,23 +58,6 @@ const at = (
  */
 async function directoryWithAGoneServer(cwd: string): Promise<void> {
   await directoryRecording(cwd, 2_147_483_000, "nextgen --migrate");
-}
-
-/**
- * Starts a process that stands in for a directory's server: Node, so `ps` shows its environment
- * on a Mac too, naming the directory's data directory as the server's.
- *
- * @param daemon - The test's processes.
- * @param cwd - The directory whose server it stands in for.
- * @returns The process.
- */
-async function aServerOf(
-  daemon: Daemons,
-  cwd: string,
-): Promise<{ pid: number; stop(): Promise<void> }> {
-  return daemon.spawn(process.execPath, ["-e", "setTimeout(() => undefined, 60000)"], {
-    env: { ...process.env, NEXTGEN_SERVER_DATA_DIR: localRuntimePaths(cwd).dataDir },
-  });
 }
 
 /**
