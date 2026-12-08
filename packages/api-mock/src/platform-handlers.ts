@@ -2683,43 +2683,6 @@ function leavesNoOwner(userId: string, teamId?: string): boolean {
 const EMBEDDED_TEAMS = 10;
 
 /**
- * The teams a user is a member of, as a query embeds them when asked to:
- * by team name, at most {@link EMBEDDED_TEAMS}, and whether more were cut.
- *
- * @param userId - The user.
- * @returns The embedded teams and whether the list was cut.
- */
-function embeddedTeams(userId: string): {
-  teams: Record<string, unknown>[];
-  teams_truncated: boolean;
-} {
-  const teams = [...store.memberships.values()]
-    .filter((membership) => {
-      return membership.userId === userId && membership.status === "active";
-    })
-    .flatMap((membership) => {
-      const team = store.teams.get(membership.teamId);
-      return team === undefined ? [] : [{ membership, team }];
-    })
-    .sort((a, b) => {
-      return a.team.name.localeCompare(b.team.name) || a.team.id.localeCompare(b.team.id);
-    })
-    .map(({ membership, team }) => {
-      return {
-        id: team.id,
-        name: team.name,
-        membership_status: membership.status,
-        created_at: membership.createdAt,
-        updated_at: membership.updatedAt,
-      };
-    });
-  return {
-    teams: teams.slice(0, EMBEDDED_TEAMS),
-    teams_truncated: teams.length > EMBEDDED_TEAMS,
-  };
-}
-
-/**
  * The key a membership is kept under: its team and its user.
  *
  * @param teamId - The team.
@@ -2728,22 +2691,6 @@ function embeddedTeams(userId: string): {
  */
 function membershipKey(teamId: string, userId: string): string {
   return `${teamId}/${userId}`;
-}
-
-/**
- * A membership as every write answers it.
- *
- * @param membership - The stored membership.
- * @returns The membership's wire shape.
- */
-function membershipResponse(membership: MembershipRecord): Record<string, unknown> {
-  return {
-    team_id: membership.teamId,
-    user_id: membership.userId,
-    status: membership.status,
-    created_at: membership.createdAt,
-    updated_at: membership.updatedAt,
-  };
 }
 
 /**
@@ -3900,9 +3847,34 @@ export function setupPlatformHandlers() {
       const out = parseOut(QueryUsersResponse, {
         users: paged.page.map((user) => {
           const read = userResponse(user);
+          const teams = [...store.memberships.values()]
+            .filter((membership) => {
+              return membership.userId === user.id && membership.status === "active";
+            })
+            .flatMap((membership) => {
+              const team = store.teams.get(membership.teamId);
+              return team === undefined ? [] : [{ membership, team }];
+            })
+            .sort((a, b) => {
+              return a.team.name.localeCompare(b.team.name) || a.team.id.localeCompare(b.team.id);
+            })
+            .map(({ membership, team }) => {
+              return {
+                id: team.id,
+                name: team.name,
+                membership_status: membership.status,
+                created_at: membership.createdAt,
+                updated_at: membership.updatedAt,
+              };
+            });
           return {
             ...read,
-            ...(expand.includes("teams") ? embeddedTeams(user.id) : {}),
+            ...(expand.includes("teams")
+              ? {
+                  teams: teams.slice(0, EMBEDDED_TEAMS),
+                  teams_truncated: teams.length > EMBEDDED_TEAMS,
+                }
+              : {}),
             ...(expand.includes("lifecycle_owner_team")
               ? { metadata: { ...(read.metadata as object), lifecycle_owner_team: null } }
               : {}),
@@ -4996,7 +4968,13 @@ export function setupPlatformHandlers() {
               updatedAt: now,
             };
       store.memberships.set(key, membership);
-      const out = parseOut(CreateTeamMembershipResponse, membershipResponse(membership));
+      const out = parseOut(CreateTeamMembershipResponse, {
+        team_id: membership.teamId,
+        user_id: membership.userId,
+        status: membership.status,
+        created_at: membership.createdAt,
+        updated_at: membership.updatedAt,
+      });
       if (!out.ok) {
         return out.response;
       }
