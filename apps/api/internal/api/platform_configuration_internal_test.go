@@ -82,7 +82,6 @@ var platformAdminOnlyOperations = []string{
 	"CreateRelease", "BuildRelease", "RevokeRelease",
 	"PublishSchema",
 	"SetVariables", "DeleteVariable",
-	"CreateWebhook", "UpdateWebhook", "RotateWebhookSecret",
 }
 
 // declaredResourceAccess reads the package for every resourceAccess it

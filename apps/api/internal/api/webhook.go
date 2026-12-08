@@ -25,7 +25,7 @@ func (h *Handler) ListWebhooks(ctx context.Context, params api.ListWebhooksParam
 
 func (h *Handler) CreateWebhook(ctx context.Context, req *api.CreateWebhookRequest, params api.CreateWebhookParams) (api.CreateWebhookRes, error) {
 	_ = req
-	if err := h.requireProjectAccess(ctx, string(params.ProjectID), webhookAccess, opWrite); err != nil {
+	if err := h.requireProjectAccess(ctx, string(params.ProjectID), webhookAccess, opAdminWrite); err != nil {
 		return nil, err
 	}
 	switch webhookStubPhase {
@@ -52,7 +52,7 @@ func (h *Handler) GetWebhook(ctx context.Context, params api.GetWebhookParams) (
 
 func (h *Handler) UpdateWebhook(ctx context.Context, req *api.UpdateWebhookRequest, params api.UpdateWebhookParams) (api.UpdateWebhookRes, error) {
 	_ = req
-	if err := h.requireProjectAccess(ctx, string(params.ProjectID), webhookAccess, opWrite); err != nil {
+	if err := h.requireProjectAccess(ctx, string(params.ProjectID), webhookAccess, opAdminWrite); err != nil {
 		return nil, err
 	}
 	switch webhookStubPhase {
@@ -78,7 +78,7 @@ func (h *Handler) DeleteWebhook(ctx context.Context, params api.DeleteWebhookPar
 }
 
 func (h *Handler) RotateWebhookSecret(ctx context.Context, params api.RotateWebhookSecretParams) (api.RotateWebhookSecretRes, error) {
-	if err := h.requireProjectAccess(ctx, string(params.ProjectID), webhookAccess, opWrite); err != nil {
+	if err := h.requireProjectAccess(ctx, string(params.ProjectID), webhookAccess, opAdminWrite); err != nil {
 		return nil, err
 	}
 	switch webhookStubPhase {
