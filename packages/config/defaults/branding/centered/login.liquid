@@ -184,6 +184,12 @@
 
     {% for a in actions %}
       {% if a.primary %}
+        {% comment %}
+          Passkey-only steps auto-issue a challenge and mount <zl-passkey>,
+          which starts WebAuthn on connect. A primary passkey button would
+          duplicate that ceremony; keep the action for retry after cancel.
+        {% endcomment %}
+        {% unless a.name == 'passkey' and challenge %}
         <zl-button
           hierarchy="primary"
           size="medium"
@@ -195,6 +201,7 @@
           {% comment %} Only the control that started the submit shows progress. {% endcomment %}
           {% if loading %}{% if pending_action == blank or pending_action == a.name %}loading{% endif %}{% endif %}
         ></zl-button>
+        {% endunless %}
       {% endif %}
     {% endfor %}
 
