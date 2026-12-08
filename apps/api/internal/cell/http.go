@@ -202,7 +202,7 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				// An older secret names its cell (zsk_<cell>_...): this cell
 				// sends no request to a cell a caller names.
 				if route == "relay" || secretProject == "" {
-					writeError(w, http.StatusMisdirectedRequest, "cell.misdirected", "the secret belongs to another cell")
+					writeError(w, http.StatusMisdirectedRequest, "cell.misdirected", "the secret belongs to a project in another region")
 					return
 				}
 				span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
@@ -684,7 +684,7 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 			c.next.ServeHTTP(w, r)
 			return
 		}
-		writeError(w, http.StatusForbidden, "cell.not_forwarded", "only a person's request is forwarded to the project's cell")
+		writeError(w, http.StatusForbidden, "cell.not_forwarded", "only a person's session or token can make this call for a project in another region")
 		return
 	}
 	r, body, ok := bufferBody(w, r)
@@ -1148,10 +1148,73 @@ func updateIn(ctx context.Context, cfg Config, cellID, projectID string, person 
 	return resp.StatusCode, b, err
 }
 
+// writeError answers with the API's error shape. code and message are this
+// package's own, which name cells, hops and the control plane: an error a
+// caller can meet goes out in the words the rest of the API uses
+// (PublicError), with code kept as details.reason for whoever reads the
+// answer with the runbook open. A server that could not answer (502, 503)
+// says when to try again.
 func writeError(w http.ResponseWriter, status int, code, message string) {
+	body := map[string]any{"code": code, "message": message}
+	if pub, ok := PublicError(code); ok {
+		body = map[string]any{"code": pub.Code, "message": pub.Message, "details": map[string]string{"reason": code}}
+	}
+	if (status == http.StatusServiceUnavailable || status == http.StatusBadGateway) && w.Header().Get("Retry-After") == "" {
+		w.Header().Set("Retry-After", "1")
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message})
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+// PublicErrorBody is what a caller reads in place of one of this package's
+// codes.
+type PublicErrorBody struct {
+	Code    string
+	Message string
+}
+
+// The API's own codes for the two things a caller can do something about:
+// wait (domain.ErrUnavailable's) and sign in again (domain's unauthorized).
+const (
+	publicUnavailable  = "unavailable"
+	publicUnauthorized = "auth.unauthorized"
+)
+
+var publicErrors = map[string]PublicErrorBody{
+	// The servers could not reach or believe each other. Nothing in it is
+	// the caller's to fix, and nothing in it names how regions are wired.
+	"cell.hop_unavailable":       {publicUnavailable, "The service could not complete the request right now. Try again shortly."},
+	"cell.directory_unavailable": {publicUnavailable, "The service could not find the project's region right now. Try again shortly."},
+	"cell.session_unavailable":   {publicUnavailable, "The session could not be checked right now. Try again shortly."},
+	"cell.platform_elsewhere":    {publicUnavailable, "The service could not complete the request right now. Try again shortly."},
+	"cell.platform_unavailable":  {publicUnavailable, "The service is starting. Try again shortly."},
+	"cell.platform_loop":         {publicUnavailable, "The service could not complete the request right now. Try again shortly."},
+	"cell.forward_failed":        {publicUnavailable, "The project's region did not answer. Try again shortly."},
+	"cell.not_provisioned":       {publicUnavailable, "This region is not available in this deployment."},
+	// The credential no longer signs anyone in.
+	"cell.session":         {publicUnauthorized, "The session is no longer valid. Sign in again."},
+	"cell.unauthenticated": {publicUnauthorized, "The session or token is no longer valid. Sign in again."},
+}
+
+// PublicError is what a caller reads for one of this package's codes: ok is
+// false for a code that goes out as it is (a refusal between servers, which
+// no caller of the API meets).
+func PublicError(code string) (PublicErrorBody, bool) {
+	pub, ok := publicErrors[code]
+	return pub, ok
+}
+
+// PublicErrorJSON is the error body for one of this package's codes, for a
+// server that answers before this package's handler is built (the launcher,
+// the control plane beside a cell while it starts).
+func PublicErrorJSON(code, message string) []byte {
+	body := map[string]any{"code": code, "message": message}
+	if pub, ok := PublicError(code); ok {
+		body = map[string]any{"code": pub.Code, "message": pub.Message, "details": map[string]string{"reason": code}}
+	}
+	b, _ := json.Marshal(body)
+	return b
 }
 
 // isMCPPath reports whether path is the MCP endpoint or a URL below it that

@@ -267,8 +267,10 @@ names the function that also runs the control plane:
   calls, project creates, `/cp/...`) through the edge to
   `/<lead>/cp/...`, with the caller's host and address signed with the hop
   secret. Redirects go back to the caller. A request that would cross the
-  edge toward the control plane twice gets 508 (`cell.platform_loop`), the
-  sign of a lead whose function runs no control plane.
+  edge toward the control plane twice gets 508, the sign of a lead whose
+  function runs no control plane. The caller reads the API's `unavailable`;
+  `details.reason` names what happened between the servers
+  (`cell.platform_loop` here), as it does on every such error.
 - **A deployment without cells** (no `CLOUD_<LEAD>_DATABASE_URL`, the lead
   not in `NEXTGEN_CELLS`; production today): the lead's function runs the
   control plane alone, as the single server did, and the other functions

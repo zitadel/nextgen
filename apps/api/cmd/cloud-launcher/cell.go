@@ -154,8 +154,8 @@ func serveNotProvisioned(id string) error {
 		fmt.Fprintf(os.Stderr, "launcher: sending everything to the control plane in %s's function\n", platformLead())
 		return http.ListenAndServe(":"+port, cell.New(cell.FromEnv()).ForwardToPlatform())
 	}
-	body := fmt.Sprintf(`{"code":"cell.not_provisioned","message":"cell %s is not set up in this deployment"}`, id)
-	return http.ListenAndServe(":"+port, notProvisionedHandler(body))
+	body := cell.PublicErrorJSON("cell.not_provisioned", fmt.Sprintf("cell %s is not set up in this deployment", id))
+	return http.ListenAndServe(":"+port, notProvisionedHandler(string(body)))
 }
 
 func notProvisionedHandler(body string) http.Handler {
