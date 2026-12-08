@@ -66,6 +66,31 @@ describe("opensRow", () => {
 });
 
 describe("ResourceMenuHead", () => {
+  it("keeps a wide menu column to the button's width on a phone", () => {
+    render(
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <ResourceMenuHead narrow="phone" className="w-62" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <ResourceMenuCell narrow="phone">menu</ResourceMenuCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    // The design's width stays from `sm` up; below it the pinned column would
+    // cover the cells it scrolls over.
+    expect(screen.getByRole("columnheader", { name: "Actions" })).toHaveClass(
+      "w-62",
+      "max-sm:w-[calc(var(--resource-menu,2.25rem)+1rem)]",
+      "max-sm:px-2",
+    );
+    expect(screen.getByRole("cell")).toHaveClass("px-6", "max-sm:px-2");
+  });
+
   it.each([false, true])("names the row-menu column for a screen reader (narrow: %s)", (narrow) => {
     // Blank on screen, but every cell under it has a header, as td-has-header asks.
     render(

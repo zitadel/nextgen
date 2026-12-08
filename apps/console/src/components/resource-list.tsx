@@ -353,7 +353,8 @@ export function ResourceMenuHead({
   narrow = false,
 }: {
   className?: string;
-  narrow?: boolean;
+  /** `"phone"`: narrow below `sm` only, for a column the design gives a width. */
+  narrow?: boolean | "phone";
 }) {
   return (
     <TableHead
@@ -361,8 +362,11 @@ export function ResourceMenuHead({
         "h-[var(--resource-head,2.75rem)]",
         RESOURCE_STICKY_END,
         // Narrow: the menu's button (36px, or the density's) and 8px either side.
-        narrow ? "w-[calc(var(--resource-menu,2.25rem)+1rem)] px-2" : "px-6",
+        narrow === true ? "w-[calc(var(--resource-menu,2.25rem)+1rem)] px-2" : "px-6",
         className,
+        // After `className`, so a phone drops the width the caller gives the column:
+        // pinned, a wide menu column would cover the cells it scrolls over.
+        narrow === "phone" && "max-sm:w-[calc(var(--resource-menu,2.25rem)+1rem)] max-sm:px-2",
       )}
     >
       <span className="sr-only">Actions</span>
@@ -381,12 +385,13 @@ export function ResourceMenuCell({
   fill = RESOURCE_STICKY_BODY,
   className,
   ...props
-}: ComponentProps<typeof TableCell> & { narrow?: boolean; fill?: string }) {
+}: ComponentProps<typeof TableCell> & { narrow?: boolean | "phone"; fill?: string }) {
   return (
     <TableCell
       {...props}
       className={cn(
-        narrow ? RESOURCE_MENU_CELL_NARROW : RESOURCE_CELL,
+        narrow === true ? RESOURCE_MENU_CELL_NARROW : RESOURCE_CELL,
+        narrow === "phone" && "max-sm:px-2",
         "text-right",
         RESOURCE_STICKY_END,
         fill,

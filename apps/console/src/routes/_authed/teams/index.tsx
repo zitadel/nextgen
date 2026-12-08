@@ -154,7 +154,7 @@ function TeamsScreen() {
                     <ResourceHeadCell className={COLUMN}>Name</ResourceHeadCell>
                     <ResourceHeadCell className={COLUMN}>Status</ResourceHeadCell>
                     <ResourceHeadCell className={COLUMN}>Created</ResourceHeadCell>
-                    <ResourceMenuHead className={COLUMN} />
+                    <ResourceMenuHead narrow="phone" className={COLUMN} />
                   </ResourceHeaderRow>
                 </TableHeader>
                 <TableBody>
@@ -189,7 +189,7 @@ function TeamsScreen() {
                         <TableCell className={RESOURCE_CELL_MUTED}>
                           {formatDate(team.created_at)}
                         </TableCell>
-                        <ResourceMenuCell>
+                        <ResourceMenuCell narrow="phone">
                           <RowActions teamId={team.id} name={team.name} />
                         </ResourceMenuCell>
                       </ResourceRow>

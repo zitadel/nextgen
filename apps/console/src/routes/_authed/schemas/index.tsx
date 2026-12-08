@@ -113,7 +113,7 @@ function SchemasScreen() {
               <ResourceHeadCell className={COLUMN}>Name</ResourceHeadCell>
               <ResourceHeadCell className={COLUMN}>Sign-in methods</ResourceHeadCell>
               <ResourceHeadCell className={COLUMN}>Created</ResourceHeadCell>
-              <ResourceMenuHead className={COLUMN} />
+              <ResourceMenuHead narrow="phone" className={COLUMN} />
             </ResourceHeaderRow>
           </TableHeader>
           <TableBody>
@@ -130,7 +130,9 @@ function SchemasScreen() {
   );
 }
 
-const COLUMN = "w-1/4";
+// Quarters from `sm` up. On a phone the pinned menu column is its button's
+// width and the three data columns share the rest.
+const COLUMN = "sm:w-1/4";
 
 /**
  * One row of the schema directory: the name, its enabled sign-in methods, when
@@ -163,7 +165,7 @@ function SchemaRow({
       </TableCell>
       <TableCell className={RESOURCE_CELL_MUTED}>{signIn}</TableCell>
       <TableCell className={RESOURCE_CELL_MUTED}>{formatDate(createdAt)}</TableCell>
-      <ResourceMenuCell>
+      <ResourceMenuCell narrow="phone">
         <RowMenu name={name}>
           <DropdownMenuItem asChild>
             <Link to="/schemas/$schemaId" params={{ schemaId: id }}>
