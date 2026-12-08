@@ -530,6 +530,20 @@ describe("status command", () => {
     );
   });
 
+  it("sends the project's secret to no listener on the local port while no local server runs", async ({
+    server,
+    dir: cwd,
+  }) => {
+    await configuredProject(cwd);
+    server.use(http.post("*/users/query", () => HttpResponse.json({ users: [{ id: "usr_1" }] })));
+
+    const res = await runCliForTest(["status", "--cwd", cwd, "--json", "--server", "local"]);
+
+    expect(
+      (parseJson(res.stdout) as { data: { next_actions: string[] } }).data.next_actions.join("\n"),
+    ).not.toContain("Customize what you ask for and how people sign in");
+  });
+
   describe("with tests add", () => {
     /** Makes the directory a configured project whose zitadel.json records `framework`. */
     async function aProjectOf(cwd: string, framework: string): Promise<void> {

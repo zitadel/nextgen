@@ -25,3 +25,5 @@ The CLI reads a project file only when it is a regular file: a named pipe or a d
 `setup` reuses a saved local admin's password only for the server its folder started while that server is running, and treats only `localhost`, `127.0.0.1` and `[::1]` as the same host, so a listener on another loopback address such as `127.0.0.2`, or one that took a stopped server's port, is never sent the password.
 
 `start` binds a server it runs without Docker to `127.0.0.1` only, as Docker already publishes its port, so another machine on the network can no longer reach the local server and have it fetch addresses on this one.
+
+`status --server local` asks whether the project has users only while the working directory's own local server is running, so the project secret is no longer sent to whatever listens on `localhost:8080`, or on a stopped server's port, when no local server runs.

@@ -1032,7 +1032,9 @@ local server is healthy once its `/readyz` answers, which takes its database
 answering too: `start` waits for that, and the commands that read a server
 treat one whose database does not answer as unhealthy. `stop`,
 `reset` and `status` read only the working directory's
-`.zitadel/local/`, so run them where `start` ran. On a local
+`.zitadel/local/`, so run them where `start` ran. `status --server local` asks
+whether the project has users only while that server is running; otherwise it
+sends nothing and leaves `next_actions` without the user-dependent steps. On a local
 server that hosts the platform project, `setup` attaches the project to the
 local admin's team and puts `console` in `data.next_commands`; when it finds
 no local admin for that server on the way up, it says so in the envelope's

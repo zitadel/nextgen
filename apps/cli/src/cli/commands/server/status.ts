@@ -375,6 +375,9 @@ export default class Status extends Telemetered(ProjectCommand) {
 
   static override examples = ["<%= config.bin %> status", "<%= config.bin %> status --json"];
 
+  /** Whether `--server local` named this directory's server, which gets the secret only while it runs. */
+  private local = false;
+
   /**
    * Settles the run's context, naming the local server when `--server local`
    * is given.
@@ -390,6 +393,7 @@ export default class Status extends Telemetered(ProjectCommand) {
     if (flags.server !== "local") {
       return super.toMeta(flags, options);
     }
+    this.local = true;
     const runtime = await LocalRuntime.read(
       resolveCwd(typeof flags.cwd === "string" ? flags.cwd : undefined),
     );
@@ -425,8 +429,10 @@ export default class Status extends Telemetered(ProjectCommand) {
       project.lifecycle === "configured" ? project.project_id : undefined,
       this.environment.values.ZITADEL_URL?.value ?? this.meta.source,
     );
+    // The probe carries the project's secret, so a local server that is not
+    // running gets none: whatever listens on its port is not that server.
     const users =
-      project.lifecycle === "configured"
+      project.lifecycle === "configured" && (!this.local || serverLifecycle === "running")
         ? await detectUserPresence(() => {
             return this.connect({
               prompt: false,
