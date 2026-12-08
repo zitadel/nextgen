@@ -206,7 +206,11 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 					return
 				}
 				span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
-				relay(w, r, cfg, other, r.Header.Get("Authorization"), false)
+				// As it came: the SDK proxy sends the browser's cookies and
+				// its forwarded origin with the secret (the session
+				// exchange), and the session cookie the home cell sets has to
+				// reach the browser, as it does when the request enters there.
+				relay(w, r, cfg, other, r.Header.Get("Authorization"), true)
 				return
 			}
 			// A request for a project another cell holds (it reached the
