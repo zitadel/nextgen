@@ -309,6 +309,18 @@ export function toZitadelError(error: unknown): ZitadelError {
         details,
       });
     }
+    if (error.code === "ELINK") {
+      return new ZitadelError("E_VALIDATION", error.message, {
+        hint: "Replace the link the message names with a real file or folder inside the project, then run the command again.",
+        details,
+      });
+    }
+    if (error.code === "EOUTSIDE") {
+      return new ZitadelError("E_VALIDATION", error.message, {
+        hint: "Name a path inside the project; the CLI does not read or write outside it.",
+        details,
+      });
+    }
   }
 
   if (isZodLikeError(error)) {

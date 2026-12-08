@@ -23,7 +23,9 @@ import { isErrno } from "@/lib/errno";
 
 /** What {@link Folder.stat} reports about an entry. A link inside the folder is followed. */
 export type FolderEntry = Readonly<{
+  /** Whether the entry is a folder. */
   isDirectory: boolean;
+  /** Whether the entry is a regular file. */
   isFile: boolean;
   /** Whether the entry is a link. Its other fields then describe what the link points to. */
   isLink: boolean;
@@ -37,9 +39,19 @@ export type FolderEntry = Readonly<{
   uid: number;
 }>;
 
-/** Opens a file to write it in place, creating it, without following a final link. */
+/**
+ * Opens a file to write it in place, creating it, without following a final link, and without
+ * waiting: a named pipe opened for writing otherwise blocks until something reads from it.
+ */
 const WRITE_IN_PLACE =
-  constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0);
+  constants.O_WRONLY |
+  constants.O_CREAT |
+  constants.O_TRUNC |
+  (constants.O_NOFOLLOW ?? 0) |
+  (constants.O_NONBLOCK ?? 0);
+
+/** The mode a credential is written with when the caller names none. */
+const CREDENTIAL_MODE = 0o600;
 
 /** Opens a file for reading without following a final link. */
 const READ_NO_FOLLOW = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
@@ -60,12 +72,33 @@ const READ_NOW = READ_NO_FOLLOW | (constants.O_NONBLOCK ?? 0);
  * the folder is followed when it points inside the folder, as `AGENTS.md` linked to
  * `CLAUDE.md` does. A link that points outside the folder is refused, so nothing the
  * CLI reads or writes can be sent elsewhere by a link in the project.
+ *
+ * The file-access policy this class and {@link File} implement (OWASP A01:2021 Broken Access
+ * Control, Path Traversal):
+ *
+ * - P1 (CWE-22): a path built from data goes through a `Folder` and is refused with `EOUTSIDE`
+ *   when it resolves outside the folder.
+ * - P2 (CWE-59): a write never lands outside the project. A link inside it is followed. A link
+ *   out of it is refused with `ELINK`.
+ * - P3 (CWE-59): a read of the user's own file follows every link, also one out of the project.
+ *   {@link Folder.file} gives such a file, and its `stat` and `chmod` both follow links.
+ * - P4 (CWE-59, CWE-377, CWE-732): a credential is never read or written through a link. It is
+ *   written to a temporary file in the same folder, moved into place, then set to mode 0600.
+ * - P5: a reader that tolerated an unreadable file keeps doing so, and a probe answers "absent"
+ *   on `EACCES`, `ELOOP` or `ELINK` instead of throwing.
+ * - P6: no raw errno reaches the user. The command maps `ELINK`, `EOUTSIDE` and `EACCES` to an
+ *   error with a hint that names the path.
+ * - P7 (CWE-276): a private folder, such as `.zitadel`, is created with mode 0700.
+ * - P8 (CWE-22): path handling follows the platform. Only Windows splits on a backslash, and a
+ *   name is compared by looking at the entry, not by comparing strings.
  */
 export class Folder {
   /** The folder every path is relative to. */
   readonly rootDir: string;
 
   /**
+   * Confines every path to a folder.
+   *
    * @param rootDir - The folder to confine every path to. It must already exist.
    */
   constructor(rootDir: string) {
@@ -136,18 +169,10 @@ export class Folder {
    */
   async readBytesIfExists(path: string): Promise<Buffer | undefined> {
     try {
-      const handle = await open(await this.resolved(path, true), READ_NOW);
+      const target = await this.resolved(path, true);
+      const handle = await open(target, READ_NOW);
       try {
-        const opened = await handle.stat();
-        if (opened.isDirectory()) {
-          throw Object.assign(new Error(`${path} is a folder, not a file`), { code: "EISDIR" });
-        }
-        if (!opened.isFile()) {
-          throw Object.assign(
-            new Error(`${path} is not a regular file, and the CLI reads only regular files`),
-            { code: "ENOTFILE" },
-          );
-        }
+        Folder.refuseNonFile(target, await handle.stat(), "reads");
         return await handle.readFile();
       } finally {
         await handle.close();
@@ -184,6 +209,7 @@ export class Folder {
     if (options.credential === true) {
       await this.refuseLinks(path);
     }
+    const atomic = options.atomic === true || options.credential === true;
     if (
       options.exclusive === true &&
       (await Folder.lstatIfExists(await this.resolved(path, false))) !== undefined
@@ -192,8 +218,12 @@ export class Folder {
     }
     const target = await this.resolved(path, true);
     await mkdir(dirname(target), { recursive: true });
-    const mode = options.mode ?? 0o666;
-    if (options.exclusive !== true && options.atomic !== true) {
+    const mode = options.mode ?? (options.credential === true ? CREDENTIAL_MODE : 0o666);
+    if (options.exclusive !== true && !atomic) {
+      const present = await Folder.statIfExists(target);
+      if (present !== undefined) {
+        Folder.refuseNonFile(target, present, "writes");
+      }
       const handle = await open(target, WRITE_IN_PLACE, mode);
       try {
         await handle.writeFile(text, "utf8");
@@ -205,7 +235,11 @@ export class Folder {
     const existing = await Folder.statIfExists(target);
     const temporary = `${target}.tmp-${randomUUID()}`;
     try {
-      const handle = await open(temporary, "wx", options.mode ?? existing?.mode ?? mode);
+      const handle = await open(
+        temporary,
+        "wx",
+        options.mode ?? (options.credential === true ? mode : (existing?.mode ?? mode)),
+      );
       try {
         await handle.writeFile(text, "utf8");
       } finally {
@@ -218,6 +252,9 @@ export class Folder {
       }
     } finally {
       await rm(temporary, { force: true });
+    }
+    if (options.credential === true) {
+      await chmod(target, mode);
     }
   }
 
@@ -317,7 +354,15 @@ export class Folder {
     path: string,
     options: { recursive?: boolean; force?: boolean } = {},
   ): Promise<void> {
-    const target = await this.resolved(path, false);
+    const target = await this.resolved(path, false).catch((error: unknown) => {
+      if (options.force === true && Folder.missing(error)) {
+        return undefined;
+      }
+      throw error;
+    });
+    if (target === undefined) {
+      return;
+    }
     const entry = await Folder.lstatIfExists(target);
     if (entry?.isDirectory() === true && options.recursive !== true) {
       await rmdir(target);
@@ -334,7 +379,9 @@ export class Folder {
    * @param from - The current path, relative to the folder.
    * @param to - The new path, relative to the folder.
    * @param options - Whether to replace something already at `to`.
-   * @throws `EEXIST` when something is at `to` and `overwrite` is not set, and a refusal when either path leaves the folder.
+   * @throws `EEXIST` when something is at `to` and `overwrite` is not set, a refusal when either
+   *   path leaves the folder, and the copy's error across two file systems, after what it copied
+   *   is removed.
    * @remarks Without `overwrite`, the check and the move are two steps: something created at `to`
    *   in between is replaced. Callers move to names only they write, so the race is accepted.
    */
@@ -350,7 +397,12 @@ export class Folder {
       if (!isErrno(error, "EXDEV")) {
         throw error;
       }
-      await cp(source, target, { recursive: true, force: true, verbatimSymlinks: true });
+      await cp(source, target, { recursive: true, force: true, verbatimSymlinks: true }).catch(
+        async (copyError: unknown) => {
+          await rm(target, { recursive: true, force: true });
+          throw copyError;
+        },
+      );
       await rm(source, { recursive: true, force: true });
     }
   }
@@ -476,7 +528,8 @@ export class Folder {
    * @throws `EOUTSIDE` when the path is absolute or climbs out with `..`.
    */
   private static segmentsOf(path: string): string[] {
-    const segments = path.split(/[\\/]+/).filter((segment) => {
+    const separators = process.platform === "win32" ? /[\\/]+/ : /\/+/;
+    const segments = path.split(separators).filter((segment) => {
       return segment !== "" && segment !== ".";
     });
     if (segments.includes("..") || isAbsolute(path)) {
@@ -591,13 +644,46 @@ export class Folder {
       }
     }
     const named = resolve(dirname(link), await readlink(link));
+    return { path: await Folder.realpathOfNearest(named), missing: true };
+  }
+
+  /**
+   * The real path of a path that may not exist: the nearest folder above it that exists is
+   * resolved, and the missing rest is kept as it is.
+   *
+   * @param path - An absolute path.
+   * @returns The same path with every link above its missing part followed.
+   * @throws When a folder on the path cannot be inspected for a reason other than being missing.
+   */
+  private static async realpathOfNearest(path: string): Promise<string> {
     try {
-      return { path: join(await realpath(dirname(named)), basename(named)), missing: true };
+      return await realpath(path);
     } catch (error) {
-      if (!Folder.missing(error)) {
+      if (!Folder.missing(error) || dirname(path) === path) {
         throw error;
       }
-      return { path: named, missing: true };
+    }
+    return join(await Folder.realpathOfNearest(dirname(path)), basename(path));
+  }
+
+  /**
+   * Refuses an entry that is not a regular file, before the CLI reads or writes it.
+   *
+   * @param path - The entry's absolute path, named in the error.
+   * @param stats - The entry's stats.
+   * @param verb - What the CLI does to it, `reads` or `writes`, named in the error.
+   * @throws `EISDIR` when it is a folder, and `ENOTFILE` when it is anything else that is not a
+   *   regular file, such as a named pipe or a device.
+   */
+  private static refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): void {
+    if (stats.isDirectory()) {
+      throw Object.assign(new Error(`${path} is a folder, not a file`), { code: "EISDIR" });
+    }
+    if (!stats.isFile()) {
+      throw Object.assign(
+        new Error(`${path} is not a regular file, and the CLI ${verb} only regular files`),
+        { code: "ENOTFILE" },
+      );
     }
   }
 
@@ -608,7 +694,7 @@ export class Folder {
    * @returns The entry's stats, or `undefined` when nothing is there.
    * @throws When the path cannot be inspected for a reason other than being missing.
    */
-  private static async lstatIfExists(path: string) {
+  private static async lstatIfExists(path: string): Promise<Stats | undefined> {
     try {
       return await lstat(path);
     } catch (error) {
@@ -626,7 +712,7 @@ export class Folder {
    * @returns The entry's stats, or `undefined` when nothing is there.
    * @throws When the path cannot be inspected for a reason other than being missing.
    */
-  private static async statIfExists(path: string) {
+  private static async statIfExists(path: string): Promise<Stats | undefined> {
     try {
       return await stat(path);
     } catch (error) {
@@ -654,6 +740,8 @@ export class File {
   private readonly path: string;
 
   /**
+   * Names one file by its full path.
+   *
    * @param path - The file's full path.
    */
   constructor(path: string) {
@@ -713,13 +801,28 @@ export class File {
   }
 
   /**
-   * Sets the file's permission bits.
+   * Sets the file's permission bits. The path is the caller's own, so every link on it is
+   * followed, wherever it points, as {@link File.stat} follows it. A credential is never set
+   * through a link.
    *
    * @param mode - The permission bits to set.
-   * @throws When the file is missing, or is a link that points outside its directory.
+   * @param options - Whether the file is a credential, which is refused when it is a link.
+   * @throws When the file is missing, and `ELINK` when a credential is a link.
    */
-  async chmod(mode: number): Promise<void> {
-    await this.folder.chmod(this.name, mode);
+  async chmod(mode: number, options: { credential?: boolean } = {}): Promise<void> {
+    if (options.credential === true) {
+      if ((await lstat(this.path)).isSymbolicLink()) {
+        throw Object.assign(
+          new Error(
+            `${this.path} is a link, and the CLI does not set a credential's mode through a link. Replace the link with a real file`,
+          ),
+          { code: "ELINK" },
+        );
+      }
+      await chmod(this.path, mode);
+      return;
+    }
+    await chmod(await realpath(this.path), mode);
   }
 
   /**

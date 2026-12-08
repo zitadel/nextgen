@@ -4,7 +4,6 @@ import {
   link,
   lstat,
   mkdir,
-  mkdtemp,
   readdir,
   readFile,
   realpath,
@@ -13,6 +12,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { randomUUID } from "node:crypto";
 import { join, parse, relative } from "node:path";
 
 import { execa } from "execa";
@@ -20,6 +20,7 @@ import { execa } from "execa";
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
+import { removeTree } from "@tests/fixtures/scratch";
 
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
@@ -31,6 +32,17 @@ const SHARED_MEMORY = "/dev/shm";
 /** Whether {@link SHARED_MEMORY} lies on another filesystem, so a rename to it gives EXDEV. */
 const ACROSS_DEVICES =
   existsSync(SHARED_MEMORY) && statSync(SHARED_MEMORY).dev !== statSync(tmpdir()).dev;
+
+/** The test, with a fresh folder on {@link SHARED_MEMORY} that is removed when the test ends. */
+const acrossDevices = it.extend<{ away: string }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest requires a destructured first argument.
+  async away({}, use) {
+    const away = join(SHARED_MEMORY, `folder-${randomUUID()}`);
+    await mkdir(away);
+    await use(away);
+    await removeTree(away);
+  },
+});
 
 describe("Folder", () => {
   describe("readIfExists", () => {
@@ -447,10 +459,73 @@ describe("Folder", () => {
       await mkdir(join(dir, "folder"));
       await writeFile(join(dir, "folder", "inner.txt"), "x");
 
-      await expect(new Folder(dir).writeText("folder", "new")).rejects.toThrow();
+      await rejectionOf(() => {
+        return new Folder(dir).writeText("folder", "new");
+      });
 
       expect(await readdir(dir)).toEqual(["folder"]);
     });
+
+    it.skipIf(process.platform === "win32")(
+      "refuses a named pipe before it opens it, so the write does not wait for a reader",
+      async ({ dir }) => {
+        await execa("mkfifo", [join(dir, "pipe")]);
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).writeText("pipe", "x");
+        });
+
+        expect(error).toMatchObject({ code: "ENOTFILE" });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "replaces a credential through a new file, so a hard link to the old one keeps it",
+      async ({ dir, other }) => {
+        await writeFile(join(dir, "secret"), "old");
+        await link(join(dir, "secret"), join(other, "secret"));
+
+        await new Folder(dir).writeText("secret", "new", { credential: true });
+
+        expect(await readFile(join(other, "secret"), "utf8")).toBe("old");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "gives a credential mode 0600 even when the file was there with a wider mode",
+      async ({ dir }) => {
+        await writeFile(join(dir, "secret"), "old", { mode: 0o644 });
+
+        await new Folder(dir).writeText("secret", "new", { credential: true });
+
+        expect((await stat(join(dir, "secret"))).mode & 0o777).toBe(0o600);
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "writes a file whose name holds a backslash under that name",
+      async ({ dir }) => {
+        await new Folder(dir).writeText("a\\b.txt", "x");
+
+        expect(await readdir(dir)).toEqual(["a\\b.txt"]);
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "follows a link to a missing folder named through a link above the project",
+      async ({ dir }) => {
+        await mkdir(join(dir, "real", "p"), { recursive: true });
+        await symlink(join(dir, "real"), join(dir, "alias"));
+        await symlink(
+          join(dir, "alias", "p", "cfg", "real.env"),
+          join(dir, "real", "p", "link.env"),
+        );
+
+        await new Folder(join(dir, "real", "p")).writeText("link.env", "A=1");
+
+        expect(await readFile(join(dir, "real", "p", "cfg", "real.env"), "utf8")).toBe("A=1");
+      },
+    );
   });
 
   describe("reads through a file", () => {
@@ -718,6 +793,12 @@ describe("Folder", () => {
       expect((await new Folder(dir).stat("a/b"))?.isDirectory).toBe(true);
     });
 
+    it("creates a private folder that only its owner may enter", async ({ dir }) => {
+      await new Folder(dir).mkdir("private", { private: true });
+
+      expect((await new Folder(dir).stat("private"))?.mode).toBe(0o700);
+    });
+
     it("leaves a folder that already exists alone, with its mode", async ({ dir }) => {
       await mkdir(join(dir, "existing"));
       await chmod(join(dir, "existing"), 0o755);
@@ -779,6 +860,12 @@ describe("Folder", () => {
   });
 
   describe("remove", () => {
+    it("ignores a missing folder when force is set", async ({ dir }) => {
+      await new Folder(join(dir, "missing")).remove("x", { force: true });
+
+      expect(await readdir(dir)).toEqual([]);
+    });
+
     it.skipIf(process.platform === "win32")(
       "removes a link itself and leaves the files behind it in place",
       async ({ dir }) => {
@@ -810,14 +897,29 @@ describe("Folder", () => {
   });
 
   describe("move", () => {
-    it.runIf(ACROSS_DEVICES)("moves a folder to another filesystem", async ({ dir }) => {
-      const away = await mkdtemp(join(SHARED_MEMORY, "folder-"));
-      await writeFile(join(away, "a.txt"), "moved");
+    acrossDevices.runIf(ACROSS_DEVICES)(
+      "removes what it copied when a copy to another filesystem fails",
+      async ({ dir, away }) => {
+        await execa("mkfifo", [join(away, "pipe")]);
 
-      await new Folder("/").move(relative("/", away), relative("/", join(dir, "moved")));
+        await rejectionOf(() => {
+          return new Folder("/").move(relative("/", away), relative("/", join(dir, "moved")));
+        });
 
-      expect(await readFile(join(dir, "moved", "a.txt"), "utf8")).toBe("moved");
-    });
+        expect(existsSync(join(dir, "moved"))).toBe(false);
+      },
+    );
+
+    acrossDevices.runIf(ACROSS_DEVICES)(
+      "moves a folder to another filesystem",
+      async ({ dir, away }) => {
+        await writeFile(join(away, "a.txt"), "moved");
+
+        await new Folder("/").move(relative("/", away), relative("/", join(dir, "moved")));
+
+        expect(await readFile(join(dir, "moved", "a.txt"), "utf8")).toBe("moved");
+      },
+    );
 
     it("moves a file to a new name", async ({ dir }) => {
       await writeFile(join(dir, "a.txt"), "x");
@@ -832,7 +934,9 @@ describe("Folder", () => {
       await writeFile(join(dir, "a.txt"), "new");
       await writeFile(join(dir, "b.txt"), "old");
 
-      await expect(new Folder(dir).move("a.txt", "b.txt")).rejects.toThrow();
+      await rejectionOf(() => {
+        return new Folder(dir).move("a.txt", "b.txt");
+      });
 
       expect(await new Folder(dir).readIfExists("b.txt")).toBe("old");
     });
@@ -993,6 +1097,42 @@ describe("Folder", () => {
         expect(error).toMatchObject({ code: "ELINK" });
       },
     );
+
+    it.skipIf(process.platform === "win32")(
+      "sets the mode through a link out of its own folder, as stat reads through it",
+      async ({ dir }) => {
+        await mkdir(join(dir, "store"));
+        await mkdir(join(dir, ".zitadel"));
+        await writeFile(join(dir, "store", "secret"), "x", { mode: 0o644 });
+        await symlink(join("..", "store", "secret"), join(dir, ".zitadel", "secret"));
+
+        await Folder.file(join(dir, ".zitadel", "secret")).chmod(0o600);
+
+        expect((await stat(join(dir, "store", "secret"))).mode & 0o777).toBe(0o600);
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "refuses to set a credential's mode through a link",
+      async ({ dir }) => {
+        await writeFile(join(dir, "real"), "x");
+        await symlink("real", join(dir, "secret"));
+
+        const error = await rejectionOf(() => {
+          return Folder.file(join(dir, "secret")).chmod(0o600, { credential: true });
+        });
+
+        expect(error).toMatchObject({ code: "ELINK" });
+      },
+    );
+
+    it("names the real path when it reads a folder", async ({ dir }) => {
+      const error = await rejectionOf(() => {
+        return Folder.file(dir).readIfExists();
+      });
+
+      expect(error).toMatchObject({ message: `${await realpath(dir)} is a folder, not a file` });
+    });
   });
 });
 
