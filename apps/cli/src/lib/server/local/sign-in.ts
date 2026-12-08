@@ -70,7 +70,7 @@ export async function adminSessionCookie(
   // backend's own sender honours the signal and raises the same BackendError
   // the client would, so an unreachable server reads the same either way.
   const { res } = await request(
-    `${apiBaseUrl(serverUrl)}/projects/${encodeURIComponent(PLATFORM_PROJECT_ID)}/sessions/exchange`,
+    `${apiBaseUrl(serverUrl)}/platform/sessions/exchange`,
     {
       ...localAdminRequest(serverUrl, {
         "content-type": "application/json",

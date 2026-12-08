@@ -7,7 +7,6 @@ import { it } from "@tests/fixtures";
 import type { LocalAdmin } from "@/lib/server";
 import { EXIT_CODES, toZitadelError, type ZitadelError } from "@/lib/errors";
 import { adminSessionCookie, consoleSignInUrl } from "@/lib/server/local/sign-in";
-import { projectOf } from "@tests/helpers/api-answers";
 
 const signal = new AbortController().signal;
 
@@ -121,9 +120,9 @@ describe("local admin sign-in", () => {
   it("exchanges the handoff token for the session cookie", async ({ server }) => {
     const exchanges: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/projects/:projectId/sessions/exchange`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/platform/sessions/exchange`, async ({ request }) => {
         exchanges.push({
-          project: projectOf(request.url),
+          path: new URL(request.url).pathname,
           body: await request.json(),
         });
         return new HttpResponse(null, {
@@ -136,7 +135,7 @@ describe("local admin sign-in", () => {
 
     expect(cookie).toBe("zitadel_session=sess_cookie_value");
     expect(exchanges[0]).toEqual({
-      project: "proj_platform",
+      path: "/api/v1/platform/sessions/exchange",
       body: { handoff_token: "handoff/one+time" },
     });
   });
@@ -166,7 +165,7 @@ describe("local admin sign-in", () => {
 
   it("reports an exchange it cannot connect to as a network failure", async ({ server }) => {
     server.use(
-      http.post(`${SERVER}/api/v1/projects/:projectId/sessions/exchange`, () => {
+      http.post(`${SERVER}/api/v1/platform/sessions/exchange`, () => {
         return HttpResponse.error();
       }),
     );
@@ -184,7 +183,7 @@ describe("local admin sign-in", () => {
   }) => {
     server.use(
       http.post(
-        `${SERVER}/api/v1/projects/:projectId/sessions/exchange`,
+        `${SERVER}/api/v1/platform/sessions/exchange`,
         () =>
           new HttpResponse(null, {
             headers: {
@@ -207,7 +206,7 @@ describe("local admin sign-in", () => {
     ],
   ])("fails when the exchange %s", async ([_label, headers], { server }) => {
     server.use(
-      http.post(`${SERVER}/api/v1/projects/:projectId/sessions/exchange`, () =>
+      http.post(`${SERVER}/api/v1/platform/sessions/exchange`, () =>
         HttpResponse.json({}, { status: 200, headers }),
       ),
     );

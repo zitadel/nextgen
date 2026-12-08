@@ -46,7 +46,7 @@ const sessionHandlers = [
     HttpResponse.json({ handoff_token: "handoff_1" }),
   ),
   http.post(
-    `${SERVER}/api/v1/projects/:projectId/sessions/exchange`,
+    `${SERVER}/api/v1/platform/sessions/exchange`,
     () =>
       new HttpResponse(null, {
         headers: { "set-cookie": "zitadel_session=admin_session; Path=/; HttpOnly" },

@@ -1,6 +1,8 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
+import { getPlatformProjectId } from "@/runtime/runtime";
+
 import { TEST_PROJECT_ID } from "./project-scope.fixture";
 
 /**
@@ -79,4 +81,29 @@ const shellHandlers = [
   http.get("*/api/v1/projects/:project_id/schemas", () => HttpResponse.json({ schemas: [] })),
 ];
 
-export const server = setupServer(...shellHandlers);
+/**
+ * The platform's own account paths (`/platform/users`, `/platform/me/...`),
+ * which the console calls for the platform project, answered by the platform
+ * project's handlers, as the server answers them: a spec mocks a project's
+ * users once, whichever project it opens under.
+ */
+const platformAccounts = http.all(
+  /\/api\/v1\/platform\/(users|teams|sessions|me)(\/[^?]*)?(\?.*)?$/,
+  async ({ request }) => {
+    const url = new URL(request.url);
+    const platform = getPlatformProjectId();
+    const [, , , , collection = "", ...rest] = url.pathname.split("/");
+    if (
+      !platform ||
+      (collection === "me" && ["projects", "personal_access_tokens"].includes(rest[0] ?? ""))
+    ) {
+      return undefined;
+    }
+    const tail = collection === "me" ? ["users", "me", ...rest] : [collection, ...rest];
+    url.pathname = ["", "api", "v1", "projects", platform, ...tail].join("/");
+    const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
+    return fetch(url, { method: request.method, headers: request.headers, body });
+  },
+);
+
+export const server = setupServer(...shellHandlers, platformAccounts);

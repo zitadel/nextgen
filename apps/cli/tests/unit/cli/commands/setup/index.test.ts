@@ -748,7 +748,7 @@ function signingInTheAdmin(serverUrl: string) {
     http.post(`${serverUrl}/api/v1/projects/:projectId/auth_attempts/:attempt/handoff`, () => {
       return HttpResponse.json({ handoff_token: "handoff_1" });
     }),
-    http.post(`${serverUrl}/api/v1/projects/:projectId/sessions/exchange`, () => {
+    http.post(`${serverUrl}/api/v1/platform/sessions/exchange`, () => {
       return new HttpResponse(null, {
         headers: { "set-cookie": "zitadel_session=admin_session; Path=/; HttpOnly" },
       });
