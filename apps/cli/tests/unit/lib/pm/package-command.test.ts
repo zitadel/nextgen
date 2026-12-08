@@ -41,6 +41,23 @@ describe("PackageCommand.inDirectory", () => {
   });
 });
 
+/** A package name a project's `package.json` can declare that holds shell syntax. */
+const HOSTILE_PACKAGE = "@zitadel/nextgen; touch /tmp/marker #@0.10.0";
+
+describe("PackageCommand.display", () => {
+  it.each([
+    ["npm", "npm install --save-exact '@zitadel/nextgen; touch /tmp/marker #@0.10.0'"],
+    ["pnpm", "pnpm add --save-exact '@zitadel/nextgen; touch /tmp/marker #@0.10.0'"],
+    ["yarn", "yarn add --exact '@zitadel/nextgen; touch /tmp/marker #@0.10.0'"],
+    ["bun", "bun add --exact '@zitadel/nextgen; touch /tmp/marker #@0.10.0'"],
+  ] satisfies Array<[PMName, string]>)(
+    "quotes a %s package name that holds shell syntax",
+    (packageManager, display) => {
+      expect(PM.named(packageManager).addExact([HOSTILE_PACKAGE]).display).toBe(display);
+    },
+  );
+});
+
 describe("PackageCommand.run with its output captured", () => {
   /**
    * A project whose `talk` script prints a line to each stream, then exits
