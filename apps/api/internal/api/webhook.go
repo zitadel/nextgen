@@ -55,7 +55,7 @@ func (h *Handler) ListWebhooks(ctx context.Context, params api.ListWebhooksParam
 }
 
 func (h *Handler) CreateWebhook(ctx context.Context, req *api.CreateWebhookRequest, params api.CreateWebhookParams) (api.CreateWebhookRes, error) {
-	if err := h.requireWebhookAccess(ctx, params.ProjectID, opWrite); err != nil {
+	if err := h.requireWebhookAccess(ctx, params.ProjectID, opAdminWrite); err != nil {
 		return nil, err
 	}
 	entity, secret, err := h.webhookService.Create(ctx, service.CreateWebhookInput{
@@ -82,7 +82,7 @@ func (h *Handler) GetWebhook(ctx context.Context, params api.GetWebhookParams) (
 }
 
 func (h *Handler) UpdateWebhook(ctx context.Context, req *api.UpdateWebhookRequest, params api.UpdateWebhookParams) (api.UpdateWebhookRes, error) {
-	if err := h.requireWebhookAccess(ctx, params.ProjectID, opWrite); err != nil {
+	if err := h.requireWebhookAccess(ctx, params.ProjectID, opAdminWrite); err != nil {
 		return nil, err
 	}
 	update := domain.WebhookUpdate{EventTypes: fromAPIWebhookEventTypes(req.EventTypes)}
@@ -113,7 +113,7 @@ func (h *Handler) DeleteWebhook(ctx context.Context, params api.DeleteWebhookPar
 }
 
 func (h *Handler) RotateWebhookSecret(ctx context.Context, params api.RotateWebhookSecretParams) (api.RotateWebhookSecretRes, error) {
-	if err := h.requireWebhookAccess(ctx, params.ProjectID, opWrite); err != nil {
+	if err := h.requireWebhookAccess(ctx, params.ProjectID, opAdminWrite); err != nil {
 		return nil, err
 	}
 	entity, secret, err := h.webhookService.RotateSecret(ctx, string(params.ProjectID), string(params.WebhookID))
