@@ -70,15 +70,15 @@ post:
     '400':
       $ref: createMyPersonalAccessToken-bad-request.yaml
     '401':
-      $ref: createMyPersonalAccessToken-unauthorized.yaml
+      $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: createMyPersonalAccessToken-forbidden.yaml
     '500':
       $ref: createMyPersonalAccessToken-internal-server-error.yaml
     '501':
-      $ref: createMyPersonalAccessToken-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: createMyPersonalAccessToken-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -120,17 +120,17 @@ get:
           schema:
             $ref: list-personal-access-tokens-response.yaml
     '400':
-      $ref: listMyPersonalAccessTokens-bad-request.yaml
+      $ref: ../../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: listMyPersonalAccessTokens-unauthorized.yaml
+      $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: listMyPersonalAccessTokens-forbidden.yaml
     '500':
-      $ref: listMyPersonalAccessTokens-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: listMyPersonalAccessTokens-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: listMyPersonalAccessTokens-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

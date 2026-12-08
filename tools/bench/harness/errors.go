@@ -170,8 +170,9 @@ func statusOfType(res any) int {
 	if t == nil {
 		return 0
 	}
+	name := strings.TrimSuffix(t.Name(), "Response")
 	for _, candidate := range statusSuffixes {
-		if strings.HasSuffix(t.Name(), candidate.suffix) {
+		if strings.HasSuffix(name, candidate.suffix) {
 			return candidate.status
 		}
 	}

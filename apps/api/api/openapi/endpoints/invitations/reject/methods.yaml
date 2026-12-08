@@ -38,7 +38,7 @@ post:
     '400':
       $ref: rejectInvitation-bad-request.yaml
     '401':
-      $ref: rejectInvitation-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: rejectInvitation-forbidden.yaml
     '404':
@@ -46,11 +46,11 @@ post:
     '409':
       $ref: rejectInvitation-conflict.yaml
     '500':
-      $ref: rejectInvitation-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: rejectInvitation-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: rejectInvitation-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

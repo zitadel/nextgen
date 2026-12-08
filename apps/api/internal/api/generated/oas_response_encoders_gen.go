@@ -49,7 +49,7 @@ func encodeAcceptInvitationResponse(response AcceptInvitationRes, w http.Respons
 
 		return nil
 
-	case *AcceptInvitationUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -97,7 +97,7 @@ func encodeAcceptInvitationResponse(response AcceptInvitationRes, w http.Respons
 
 		return nil
 
-	case *AcceptInvitationInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -110,7 +110,7 @@ func encodeAcceptInvitationResponse(response AcceptInvitationRes, w http.Respons
 
 		return nil
 
-	case *AcceptInvitationNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -123,7 +123,7 @@ func encodeAcceptInvitationResponse(response AcceptInvitationRes, w http.Respons
 
 		return nil
 
-	case *AcceptInvitationServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -198,7 +198,7 @@ func encodeAddProjectOriginResponse(response AddProjectOriginRes, w http.Respons
 
 		return nil
 
-	case *AddProjectOriginUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -246,7 +246,7 @@ func encodeAddProjectOriginResponse(response AddProjectOriginRes, w http.Respons
 
 		return nil
 
-	case *AddProjectOriginInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -259,7 +259,7 @@ func encodeAddProjectOriginResponse(response AddProjectOriginRes, w http.Respons
 
 		return nil
 
-	case *AddProjectOriginNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -272,7 +272,7 @@ func encodeAddProjectOriginResponse(response AddProjectOriginRes, w http.Respons
 
 		return nil
 
-	case *AddProjectOriginServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -375,7 +375,7 @@ func encodeBuildReleaseResponse(response BuildReleaseRes, w http.ResponseWriter,
 
 		return nil
 
-	case *BuildReleaseUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -436,7 +436,7 @@ func encodeBuildReleaseResponse(response BuildReleaseRes, w http.ResponseWriter,
 
 		return nil
 
-	case *BuildReleaseNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -449,7 +449,7 @@ func encodeBuildReleaseResponse(response BuildReleaseRes, w http.ResponseWriter,
 
 		return nil
 
-	case *BuildReleaseServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -509,7 +509,7 @@ func encodeCancelInvitationResponse(response CancelInvitationRes, w http.Respons
 
 		return nil
 
-	case *CancelInvitationUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -545,7 +545,7 @@ func encodeCancelInvitationResponse(response CancelInvitationRes, w http.Respons
 
 		return nil
 
-	case *CancelInvitationInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -558,7 +558,7 @@ func encodeCancelInvitationResponse(response CancelInvitationRes, w http.Respons
 
 		return nil
 
-	case *CancelInvitationNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -571,7 +571,7 @@ func encodeCancelInvitationResponse(response CancelInvitationRes, w http.Respons
 
 		return nil
 
-	case *CancelInvitationServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -726,7 +726,7 @@ func encodeCompleteProjectClaimResponse(response CompleteProjectClaimRes, w http
 
 		return nil
 
-	case *CompleteProjectClaimInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -739,7 +739,7 @@ func encodeCompleteProjectClaimResponse(response CompleteProjectClaimRes, w http
 
 		return nil
 
-	case *CompleteProjectClaimNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -752,7 +752,7 @@ func encodeCompleteProjectClaimResponse(response CompleteProjectClaimRes, w http
 
 		return nil
 
-	case *CompleteProjectClaimServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -819,7 +819,7 @@ func encodeCompleteUserPasskeyRegistrationResponse(response CompleteUserPasskeyR
 
 		return nil
 
-	case *CompleteUserPasskeyRegistrationUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -907,7 +907,7 @@ func encodeCompleteUserPasskeyRegistrationResponse(response CompleteUserPasskeyR
 
 		return nil
 
-	case *CompleteUserPasskeyRegistrationInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -920,7 +920,7 @@ func encodeCompleteUserPasskeyRegistrationResponse(response CompleteUserPasskeyR
 
 		return nil
 
-	case *CompleteUserPasskeyRegistrationNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -933,7 +933,7 @@ func encodeCompleteUserPasskeyRegistrationResponse(response CompleteUserPasskeyR
 
 		return nil
 
-	case *CompleteUserPasskeyRegistrationServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -1008,7 +1008,7 @@ func encodeCreateAuthAttemptResponse(response CreateAuthAttemptRes, w http.Respo
 
 		return nil
 
-	case *CreateAuthAttemptUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -1069,7 +1069,7 @@ func encodeCreateAuthAttemptResponse(response CreateAuthAttemptRes, w http.Respo
 
 		return nil
 
-	case *CreateAuthAttemptNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -1082,7 +1082,7 @@ func encodeCreateAuthAttemptResponse(response CreateAuthAttemptRes, w http.Respo
 
 		return nil
 
-	case *CreateAuthAttemptServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -1157,7 +1157,7 @@ func encodeCreateAuthAttemptChallengeResponse(response CreateAuthAttemptChalleng
 
 		return nil
 
-	case *CreateAuthAttemptChallengeUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -1193,7 +1193,7 @@ func encodeCreateAuthAttemptChallengeResponse(response CreateAuthAttemptChalleng
 
 		return nil
 
-	case *CreateAuthAttemptChallengeInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -1206,7 +1206,7 @@ func encodeCreateAuthAttemptChallengeResponse(response CreateAuthAttemptChalleng
 
 		return nil
 
-	case *CreateAuthAttemptChallengeNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -1219,7 +1219,7 @@ func encodeCreateAuthAttemptChallengeResponse(response CreateAuthAttemptChalleng
 
 		return nil
 
-	case *CreateAuthAttemptChallengeServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -1286,7 +1286,7 @@ func encodeCreateAuthAttemptHandoffResponse(response CreateAuthAttemptHandoffRes
 
 		return nil
 
-	case *CreateAuthAttemptHandoffUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -1322,7 +1322,7 @@ func encodeCreateAuthAttemptHandoffResponse(response CreateAuthAttemptHandoffRes
 
 		return nil
 
-	case *CreateAuthAttemptHandoffInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -1335,7 +1335,7 @@ func encodeCreateAuthAttemptHandoffResponse(response CreateAuthAttemptHandoffRes
 
 		return nil
 
-	case *CreateAuthAttemptHandoffNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -1348,7 +1348,7 @@ func encodeCreateAuthAttemptHandoffResponse(response CreateAuthAttemptHandoffRes
 
 		return nil
 
-	case *CreateAuthAttemptHandoffServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -1451,7 +1451,7 @@ func encodeCreateDeploymentResponse(response CreateDeploymentRes, w http.Respons
 
 		return nil
 
-	case *CreateDeploymentUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -1520,7 +1520,7 @@ func encodeCreateDeploymentResponse(response CreateDeploymentRes, w http.Respons
 
 		return nil
 
-	case *CreateDeploymentNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -1533,7 +1533,7 @@ func encodeCreateDeploymentResponse(response CreateDeploymentRes, w http.Respons
 
 		return nil
 
-	case *CreateDeploymentServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -1701,7 +1701,7 @@ func encodeCreateFlowResponse(response CreateFlowRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *CreateFlowNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -1714,7 +1714,7 @@ func encodeCreateFlowResponse(response CreateFlowRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *CreateFlowServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -1794,7 +1794,7 @@ func encodeCreateGrantResponse(response CreateGrantRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *CreateGrantUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -1854,7 +1854,7 @@ func encodeCreateGrantResponse(response CreateGrantRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *CreateGrantInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -1867,7 +1867,7 @@ func encodeCreateGrantResponse(response CreateGrantRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *CreateGrantNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -1880,7 +1880,7 @@ func encodeCreateGrantResponse(response CreateGrantRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *CreateGrantServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -1955,7 +1955,7 @@ func encodeCreateInvitationResponse(response CreateInvitationRes, w http.Respons
 
 		return nil
 
-	case *CreateInvitationUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -2029,7 +2029,7 @@ func encodeCreateInvitationResponse(response CreateInvitationRes, w http.Respons
 
 		return nil
 
-	case *CreateInvitationServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -2123,7 +2123,7 @@ func encodeCreateMyPersonalAccessTokenResponse(response CreateMyPersonalAccessTo
 
 		return nil
 
-	case *CreateMyPersonalAccessTokenUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -2160,7 +2160,7 @@ func encodeCreateMyPersonalAccessTokenResponse(response CreateMyPersonalAccessTo
 
 		return nil
 
-	case *CreateMyPersonalAccessTokenNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -2173,7 +2173,7 @@ func encodeCreateMyPersonalAccessTokenResponse(response CreateMyPersonalAccessTo
 
 		return nil
 
-	case *CreateMyPersonalAccessTokenServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -2248,7 +2248,7 @@ func encodeCreateProjectResponse(response CreateProjectRes, w http.ResponseWrite
 
 		return nil
 
-	case *CreateProjectUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -2309,7 +2309,7 @@ func encodeCreateProjectResponse(response CreateProjectRes, w http.ResponseWrite
 
 		return nil
 
-	case *CreateProjectNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -2322,7 +2322,7 @@ func encodeCreateProjectResponse(response CreateProjectRes, w http.ResponseWrite
 
 		return nil
 
-	case *CreateProjectServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -2397,7 +2397,7 @@ func encodeCreateProjectClaimResponse(response CreateProjectClaimRes, w http.Res
 
 		return nil
 
-	case *CreateProjectClaimUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -2465,7 +2465,7 @@ func encodeCreateProjectClaimResponse(response CreateProjectClaimRes, w http.Res
 
 		return nil
 
-	case *CreateProjectClaimInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -2478,7 +2478,7 @@ func encodeCreateProjectClaimResponse(response CreateProjectClaimRes, w http.Res
 
 		return nil
 
-	case *CreateProjectClaimNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -2491,7 +2491,7 @@ func encodeCreateProjectClaimResponse(response CreateProjectClaimRes, w http.Res
 
 		return nil
 
-	case *CreateProjectClaimServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -2586,7 +2586,7 @@ func encodeCreateReleaseResponse(response CreateReleaseRes, w http.ResponseWrite
 
 		return nil
 
-	case *CreateReleaseUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -2634,7 +2634,7 @@ func encodeCreateReleaseResponse(response CreateReleaseRes, w http.ResponseWrite
 
 		return nil
 
-	case *CreateReleaseInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -2647,7 +2647,7 @@ func encodeCreateReleaseResponse(response CreateReleaseRes, w http.ResponseWrite
 
 		return nil
 
-	case *CreateReleaseNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -2660,7 +2660,7 @@ func encodeCreateReleaseResponse(response CreateReleaseRes, w http.ResponseWrite
 
 		return nil
 
-	case *CreateReleaseServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -2752,7 +2752,7 @@ func encodeCreateSessionResponse(response CreateSessionRes, w http.ResponseWrite
 
 		return nil
 
-	case *CreateSessionUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -2789,7 +2789,7 @@ func encodeCreateSessionResponse(response CreateSessionRes, w http.ResponseWrite
 
 		return nil
 
-	case *CreateSessionNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -2802,7 +2802,7 @@ func encodeCreateSessionResponse(response CreateSessionRes, w http.ResponseWrite
 
 		return nil
 
-	case *CreateSessionServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -2877,7 +2877,7 @@ func encodeCreateTeamResponse(response CreateTeamRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *CreateTeamUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -2937,7 +2937,7 @@ func encodeCreateTeamResponse(response CreateTeamRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *CreateTeamInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -2950,7 +2950,7 @@ func encodeCreateTeamResponse(response CreateTeamRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *CreateTeamNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -2963,7 +2963,7 @@ func encodeCreateTeamResponse(response CreateTeamRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *CreateTeamServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -3038,7 +3038,7 @@ func encodeCreateTeamMembershipResponse(response CreateTeamMembershipRes, w http
 
 		return nil
 
-	case *CreateTeamMembershipUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -3086,7 +3086,7 @@ func encodeCreateTeamMembershipResponse(response CreateTeamMembershipRes, w http
 
 		return nil
 
-	case *CreateTeamMembershipInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -3099,7 +3099,7 @@ func encodeCreateTeamMembershipResponse(response CreateTeamMembershipRes, w http
 
 		return nil
 
-	case *CreateTeamMembershipNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -3112,7 +3112,7 @@ func encodeCreateTeamMembershipResponse(response CreateTeamMembershipRes, w http
 
 		return nil
 
-	case *CreateTeamMembershipServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -3187,7 +3187,7 @@ func encodeCreateUserResponse(response CreateUserRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *CreateUserUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -3235,7 +3235,7 @@ func encodeCreateUserResponse(response CreateUserRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *CreateUserInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -3248,7 +3248,7 @@ func encodeCreateUserResponse(response CreateUserRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *CreateUserNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -3261,7 +3261,7 @@ func encodeCreateUserResponse(response CreateUserRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *CreateUserServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -3328,7 +3328,7 @@ func encodeCreateUserPasskeyRegistrationResponse(response CreateUserPasskeyRegis
 
 		return nil
 
-	case *CreateUserPasskeyRegistrationUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -3376,7 +3376,7 @@ func encodeCreateUserPasskeyRegistrationResponse(response CreateUserPasskeyRegis
 
 		return nil
 
-	case *CreateUserPasskeyRegistrationInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -3389,7 +3389,7 @@ func encodeCreateUserPasskeyRegistrationResponse(response CreateUserPasskeyRegis
 
 		return nil
 
-	case *CreateUserPasskeyRegistrationNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -3402,7 +3402,7 @@ func encodeCreateUserPasskeyRegistrationResponse(response CreateUserPasskeyRegis
 
 		return nil
 
-	case *CreateUserPasskeyRegistrationServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -3462,7 +3462,7 @@ func encodeDeactivateTeamResponse(response DeactivateTeamRes, w http.ResponseWri
 
 		return nil
 
-	case *DeactivateTeamUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -3510,7 +3510,7 @@ func encodeDeactivateTeamResponse(response DeactivateTeamRes, w http.ResponseWri
 
 		return nil
 
-	case *DeactivateTeamInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -3523,7 +3523,7 @@ func encodeDeactivateTeamResponse(response DeactivateTeamRes, w http.ResponseWri
 
 		return nil
 
-	case *DeactivateTeamNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -3536,7 +3536,7 @@ func encodeDeactivateTeamResponse(response DeactivateTeamRes, w http.ResponseWri
 
 		return nil
 
-	case *DeactivateTeamServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -3596,7 +3596,7 @@ func encodeDeleteGrantResponse(response DeleteGrantRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *DeleteGrantUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -3632,7 +3632,7 @@ func encodeDeleteGrantResponse(response DeleteGrantRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *DeleteGrantInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -3645,7 +3645,7 @@ func encodeDeleteGrantResponse(response DeleteGrantRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *DeleteGrantNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -3658,7 +3658,7 @@ func encodeDeleteGrantResponse(response DeleteGrantRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *DeleteGrantServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -3718,7 +3718,7 @@ func encodeDeleteTeamMembershipResponse(response DeleteTeamMembershipRes, w http
 
 		return nil
 
-	case *DeleteTeamMembershipUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -3766,7 +3766,7 @@ func encodeDeleteTeamMembershipResponse(response DeleteTeamMembershipRes, w http
 
 		return nil
 
-	case *DeleteTeamMembershipInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -3779,7 +3779,7 @@ func encodeDeleteTeamMembershipResponse(response DeleteTeamMembershipRes, w http
 
 		return nil
 
-	case *DeleteTeamMembershipNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -3792,7 +3792,7 @@ func encodeDeleteTeamMembershipResponse(response DeleteTeamMembershipRes, w http
 
 		return nil
 
-	case *DeleteTeamMembershipServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -3852,7 +3852,7 @@ func encodeDeleteUserResponse(response DeleteUserRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *DeleteUserUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -3900,7 +3900,7 @@ func encodeDeleteUserResponse(response DeleteUserRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *DeleteUserInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -3913,7 +3913,7 @@ func encodeDeleteUserResponse(response DeleteUserRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *DeleteUserNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -3926,7 +3926,7 @@ func encodeDeleteUserResponse(response DeleteUserRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *DeleteUserServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -3986,7 +3986,7 @@ func encodeDeleteVariableResponse(response DeleteVariableRes, w http.ResponseWri
 
 		return nil
 
-	case *DeleteVariableUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -4022,7 +4022,7 @@ func encodeDeleteVariableResponse(response DeleteVariableRes, w http.ResponseWri
 
 		return nil
 
-	case *DeleteVariableInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -4035,7 +4035,7 @@ func encodeDeleteVariableResponse(response DeleteVariableRes, w http.ResponseWri
 
 		return nil
 
-	case *DeleteVariableNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -4048,7 +4048,7 @@ func encodeDeleteVariableResponse(response DeleteVariableRes, w http.ResponseWri
 
 		return nil
 
-	case *DeleteVariableServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -4115,7 +4115,7 @@ func encodeEvaluatePolicyResponse(response EvaluatePolicyRes, w http.ResponseWri
 
 		return nil
 
-	case *EvaluatePolicyUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -4151,7 +4151,7 @@ func encodeEvaluatePolicyResponse(response EvaluatePolicyRes, w http.ResponseWri
 
 		return nil
 
-	case *EvaluatePolicyInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -4164,7 +4164,7 @@ func encodeEvaluatePolicyResponse(response EvaluatePolicyRes, w http.ResponseWri
 
 		return nil
 
-	case *EvaluatePolicyNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -4177,7 +4177,7 @@ func encodeEvaluatePolicyResponse(response EvaluatePolicyRes, w http.ResponseWri
 
 		return nil
 
-	case *EvaluatePolicyServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -4269,7 +4269,7 @@ func encodeExchangeHandoffResponse(response ExchangeHandoffRes, w http.ResponseW
 
 		return nil
 
-	case *ExchangeHandoffUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -4330,7 +4330,7 @@ func encodeExchangeHandoffResponse(response ExchangeHandoffRes, w http.ResponseW
 
 		return nil
 
-	case *ExchangeHandoffNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -4343,7 +4343,7 @@ func encodeExchangeHandoffResponse(response ExchangeHandoffRes, w http.ResponseW
 
 		return nil
 
-	case *ExchangeHandoffServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -4406,7 +4406,7 @@ func encodeGetApplicationResponse(response GetApplicationRes, w http.ResponseWri
 
 		return nil
 
-	case *GetApplicationBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -4418,7 +4418,7 @@ func encodeGetApplicationResponse(response GetApplicationRes, w http.ResponseWri
 
 		return nil
 
-	case *GetApplicationUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -4454,7 +4454,7 @@ func encodeGetApplicationResponse(response GetApplicationRes, w http.ResponseWri
 
 		return nil
 
-	case *GetApplicationInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -4467,7 +4467,7 @@ func encodeGetApplicationResponse(response GetApplicationRes, w http.ResponseWri
 
 		return nil
 
-	case *GetApplicationNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -4480,7 +4480,7 @@ func encodeGetApplicationResponse(response GetApplicationRes, w http.ResponseWri
 
 		return nil
 
-	case *GetApplicationServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -4543,7 +4543,7 @@ func encodeGetApplicationRevisionResponse(response GetApplicationRevisionRes, w 
 
 		return nil
 
-	case *GetApplicationRevisionBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -4555,7 +4555,7 @@ func encodeGetApplicationRevisionResponse(response GetApplicationRevisionRes, w 
 
 		return nil
 
-	case *GetApplicationRevisionUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -4591,7 +4591,7 @@ func encodeGetApplicationRevisionResponse(response GetApplicationRevisionRes, w 
 
 		return nil
 
-	case *GetApplicationRevisionInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -4604,7 +4604,7 @@ func encodeGetApplicationRevisionResponse(response GetApplicationRevisionRes, w 
 
 		return nil
 
-	case *GetApplicationRevisionNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -4617,7 +4617,7 @@ func encodeGetApplicationRevisionResponse(response GetApplicationRevisionRes, w 
 
 		return nil
 
-	case *GetApplicationRevisionServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -4680,7 +4680,7 @@ func encodeGetAuthAttemptResponse(response GetAuthAttemptRes, w http.ResponseWri
 
 		return nil
 
-	case *GetAuthAttemptBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -4692,7 +4692,7 @@ func encodeGetAuthAttemptResponse(response GetAuthAttemptRes, w http.ResponseWri
 
 		return nil
 
-	case *GetAuthAttemptUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -4716,7 +4716,7 @@ func encodeGetAuthAttemptResponse(response GetAuthAttemptRes, w http.ResponseWri
 
 		return nil
 
-	case *GetAuthAttemptInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -4729,7 +4729,7 @@ func encodeGetAuthAttemptResponse(response GetAuthAttemptRes, w http.ResponseWri
 
 		return nil
 
-	case *GetAuthAttemptNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -4742,7 +4742,7 @@ func encodeGetAuthAttemptResponse(response GetAuthAttemptRes, w http.ResponseWri
 
 		return nil
 
-	case *GetAuthAttemptServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -4805,7 +4805,7 @@ func encodeGetBrandingResponse(response GetBrandingRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetBrandingBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -4817,7 +4817,7 @@ func encodeGetBrandingResponse(response GetBrandingRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetBrandingUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -4853,7 +4853,7 @@ func encodeGetBrandingResponse(response GetBrandingRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetBrandingInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -4866,7 +4866,7 @@ func encodeGetBrandingResponse(response GetBrandingRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetBrandingNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -4879,7 +4879,7 @@ func encodeGetBrandingResponse(response GetBrandingRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetBrandingServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -4942,7 +4942,7 @@ func encodeGetDeploymentResponse(response GetDeploymentRes, w http.ResponseWrite
 
 		return nil
 
-	case *GetDeploymentBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -4954,7 +4954,7 @@ func encodeGetDeploymentResponse(response GetDeploymentRes, w http.ResponseWrite
 
 		return nil
 
-	case *GetDeploymentUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -4990,7 +4990,7 @@ func encodeGetDeploymentResponse(response GetDeploymentRes, w http.ResponseWrite
 
 		return nil
 
-	case *GetDeploymentInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -5003,7 +5003,7 @@ func encodeGetDeploymentResponse(response GetDeploymentRes, w http.ResponseWrite
 
 		return nil
 
-	case *GetDeploymentNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -5016,7 +5016,7 @@ func encodeGetDeploymentResponse(response GetDeploymentRes, w http.ResponseWrite
 
 		return nil
 
-	case *GetDeploymentServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -5091,7 +5091,7 @@ func encodeGetEventResponse(response GetEventRes, w http.ResponseWriter, span tr
 
 		return nil
 
-	case *GetEventUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -5127,7 +5127,7 @@ func encodeGetEventResponse(response GetEventRes, w http.ResponseWriter, span tr
 
 		return nil
 
-	case *GetEventInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -5140,7 +5140,7 @@ func encodeGetEventResponse(response GetEventRes, w http.ResponseWriter, span tr
 
 		return nil
 
-	case *GetEventNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -5153,7 +5153,7 @@ func encodeGetEventResponse(response GetEventRes, w http.ResponseWriter, span tr
 
 		return nil
 
-	case *GetEventServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -5228,7 +5228,7 @@ func encodeGetFlowDefinitionResponse(response GetFlowDefinitionRes, w http.Respo
 
 		return nil
 
-	case *GetFlowDefinitionUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -5264,7 +5264,7 @@ func encodeGetFlowDefinitionResponse(response GetFlowDefinitionRes, w http.Respo
 
 		return nil
 
-	case *GetFlowDefinitionInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -5277,7 +5277,7 @@ func encodeGetFlowDefinitionResponse(response GetFlowDefinitionRes, w http.Respo
 
 		return nil
 
-	case *GetFlowDefinitionNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -5290,7 +5290,7 @@ func encodeGetFlowDefinitionResponse(response GetFlowDefinitionRes, w http.Respo
 
 		return nil
 
-	case *GetFlowDefinitionServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -5510,7 +5510,7 @@ func encodeGetFlowStepResponse(response GetFlowStepRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetFlowStepNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -5523,7 +5523,7 @@ func encodeGetFlowStepResponse(response GetFlowStepRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetFlowStepServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -5586,7 +5586,7 @@ func encodeGetGrantResponse(response GetGrantRes, w http.ResponseWriter, span tr
 
 		return nil
 
-	case *GetGrantBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -5598,7 +5598,7 @@ func encodeGetGrantResponse(response GetGrantRes, w http.ResponseWriter, span tr
 
 		return nil
 
-	case *GetGrantUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -5634,7 +5634,7 @@ func encodeGetGrantResponse(response GetGrantRes, w http.ResponseWriter, span tr
 
 		return nil
 
-	case *GetGrantInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -5647,7 +5647,7 @@ func encodeGetGrantResponse(response GetGrantRes, w http.ResponseWriter, span tr
 
 		return nil
 
-	case *GetGrantNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -5660,7 +5660,7 @@ func encodeGetGrantResponse(response GetGrantRes, w http.ResponseWriter, span tr
 
 		return nil
 
-	case *GetGrantServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -5723,7 +5723,7 @@ func encodeGetIdpResponse(response GetIdpRes, w http.ResponseWriter, span trace.
 
 		return nil
 
-	case *GetIdpBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -5735,7 +5735,7 @@ func encodeGetIdpResponse(response GetIdpRes, w http.ResponseWriter, span trace.
 
 		return nil
 
-	case *GetIdpUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -5771,7 +5771,7 @@ func encodeGetIdpResponse(response GetIdpRes, w http.ResponseWriter, span trace.
 
 		return nil
 
-	case *GetIdpInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -5784,7 +5784,7 @@ func encodeGetIdpResponse(response GetIdpRes, w http.ResponseWriter, span trace.
 
 		return nil
 
-	case *GetIdpNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -5797,7 +5797,7 @@ func encodeGetIdpResponse(response GetIdpRes, w http.ResponseWriter, span trace.
 
 		return nil
 
-	case *GetIdpServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -5860,7 +5860,7 @@ func encodeGetIdpRevisionResponse(response GetIdpRevisionRes, w http.ResponseWri
 
 		return nil
 
-	case *GetIdpRevisionBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -5872,7 +5872,7 @@ func encodeGetIdpRevisionResponse(response GetIdpRevisionRes, w http.ResponseWri
 
 		return nil
 
-	case *GetIdpRevisionUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -5908,7 +5908,7 @@ func encodeGetIdpRevisionResponse(response GetIdpRevisionRes, w http.ResponseWri
 
 		return nil
 
-	case *GetIdpRevisionInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -5921,7 +5921,7 @@ func encodeGetIdpRevisionResponse(response GetIdpRevisionRes, w http.ResponseWri
 
 		return nil
 
-	case *GetIdpRevisionNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -5934,7 +5934,7 @@ func encodeGetIdpRevisionResponse(response GetIdpRevisionRes, w http.ResponseWri
 
 		return nil
 
-	case *GetIdpRevisionServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -5997,7 +5997,7 @@ func encodeGetInvitationResponse(response GetInvitationRes, w http.ResponseWrite
 
 		return nil
 
-	case *GetInvitationBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -6009,7 +6009,7 @@ func encodeGetInvitationResponse(response GetInvitationRes, w http.ResponseWrite
 
 		return nil
 
-	case *GetInvitationUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -6045,7 +6045,7 @@ func encodeGetInvitationResponse(response GetInvitationRes, w http.ResponseWrite
 
 		return nil
 
-	case *GetInvitationInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -6058,7 +6058,7 @@ func encodeGetInvitationResponse(response GetInvitationRes, w http.ResponseWrite
 
 		return nil
 
-	case *GetInvitationNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -6071,7 +6071,7 @@ func encodeGetInvitationResponse(response GetInvitationRes, w http.ResponseWrite
 
 		return nil
 
-	case *GetInvitationServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -6128,7 +6128,7 @@ func encodeGetLiveResponse(response GetLiveRes, w http.ResponseWriter, span trac
 
 		return nil
 
-	case *GetLiveBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -6140,7 +6140,7 @@ func encodeGetLiveResponse(response GetLiveRes, w http.ResponseWriter, span trac
 
 		return nil
 
-	case *GetLiveInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -6214,7 +6214,7 @@ func encodeGetMyPasswordStateResponse(response GetMyPasswordStateRes, w http.Res
 
 		return nil
 
-	case *GetMyPasswordStateBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -6262,7 +6262,7 @@ func encodeGetMyPasswordStateResponse(response GetMyPasswordStateRes, w http.Res
 
 		return nil
 
-	case *GetMyPasswordStateInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -6275,7 +6275,7 @@ func encodeGetMyPasswordStateResponse(response GetMyPasswordStateRes, w http.Res
 
 		return nil
 
-	case *GetMyPasswordStateNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -6288,7 +6288,7 @@ func encodeGetMyPasswordStateResponse(response GetMyPasswordStateRes, w http.Res
 
 		return nil
 
-	case *GetMyPasswordStateServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -6370,7 +6370,7 @@ func encodeGetMySessionResponse(response GetMySessionRes, w http.ResponseWriter,
 
 		return nil
 
-	case *GetMySessionBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -6475,7 +6475,7 @@ func encodeGetMySessionResponse(response GetMySessionRes, w http.ResponseWriter,
 
 		return nil
 
-	case *GetMySessionInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -6488,7 +6488,7 @@ func encodeGetMySessionResponse(response GetMySessionRes, w http.ResponseWriter,
 
 		return nil
 
-	case *GetMySessionNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -6501,7 +6501,7 @@ func encodeGetMySessionResponse(response GetMySessionRes, w http.ResponseWriter,
 
 		return nil
 
-	case *GetMySessionServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -6575,7 +6575,7 @@ func encodeGetMySessionCsrfTokenResponse(response GetMySessionCsrfTokenRes, w ht
 
 		return nil
 
-	case *GetMySessionCsrfTokenBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -6661,7 +6661,7 @@ func encodeGetMySessionCsrfTokenResponse(response GetMySessionCsrfTokenRes, w ht
 
 		return nil
 
-	case *GetMySessionCsrfTokenInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -6674,7 +6674,7 @@ func encodeGetMySessionCsrfTokenResponse(response GetMySessionCsrfTokenRes, w ht
 
 		return nil
 
-	case *GetMySessionCsrfTokenNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -6687,7 +6687,7 @@ func encodeGetMySessionCsrfTokenResponse(response GetMySessionCsrfTokenRes, w ht
 
 		return nil
 
-	case *GetMySessionCsrfTokenServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -6750,7 +6750,7 @@ func encodeGetMyUserResponse(response GetMyUserRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetMyUserBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -6762,7 +6762,7 @@ func encodeGetMyUserResponse(response GetMyUserRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetMyUserUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -6798,7 +6798,7 @@ func encodeGetMyUserResponse(response GetMyUserRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetMyUserInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -6811,7 +6811,7 @@ func encodeGetMyUserResponse(response GetMyUserRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetMyUserNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -6824,7 +6824,7 @@ func encodeGetMyUserResponse(response GetMyUserRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetMyUserServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -6906,7 +6906,7 @@ func encodeGetMyUserSchemaResponse(response GetMyUserSchemaRes, w http.ResponseW
 
 		return nil
 
-	case *GetMyUserSchemaBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -6954,7 +6954,7 @@ func encodeGetMyUserSchemaResponse(response GetMyUserSchemaRes, w http.ResponseW
 
 		return nil
 
-	case *GetMyUserSchemaInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -6967,7 +6967,7 @@ func encodeGetMyUserSchemaResponse(response GetMyUserSchemaRes, w http.ResponseW
 
 		return nil
 
-	case *GetMyUserSchemaNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -6980,7 +6980,7 @@ func encodeGetMyUserSchemaResponse(response GetMyUserSchemaRes, w http.ResponseW
 
 		return nil
 
-	case *GetMyUserSchemaServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -7035,7 +7035,7 @@ func encodeGetOAuthSettingsResponse(response GetOAuthSettingsRes, w http.Respons
 
 		return nil
 
-	case *GetOAuthSettingsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -7047,7 +7047,7 @@ func encodeGetOAuthSettingsResponse(response GetOAuthSettingsRes, w http.Respons
 
 		return nil
 
-	case *GetOAuthSettingsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -7083,7 +7083,7 @@ func encodeGetOAuthSettingsResponse(response GetOAuthSettingsRes, w http.Respons
 
 		return nil
 
-	case *GetOAuthSettingsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -7096,7 +7096,7 @@ func encodeGetOAuthSettingsResponse(response GetOAuthSettingsRes, w http.Respons
 
 		return nil
 
-	case *GetOAuthSettingsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -7109,7 +7109,7 @@ func encodeGetOAuthSettingsResponse(response GetOAuthSettingsRes, w http.Respons
 
 		return nil
 
-	case *GetOAuthSettingsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -7172,7 +7172,7 @@ func encodeGetPolicyResponse(response GetPolicyRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetPolicyBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -7184,7 +7184,7 @@ func encodeGetPolicyResponse(response GetPolicyRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetPolicyUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -7220,7 +7220,7 @@ func encodeGetPolicyResponse(response GetPolicyRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetPolicyInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -7233,7 +7233,7 @@ func encodeGetPolicyResponse(response GetPolicyRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetPolicyNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -7246,7 +7246,7 @@ func encodeGetPolicyResponse(response GetPolicyRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetPolicyServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -7309,7 +7309,7 @@ func encodeGetPolicyRevisionResponse(response GetPolicyRevisionRes, w http.Respo
 
 		return nil
 
-	case *GetPolicyRevisionBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -7321,7 +7321,7 @@ func encodeGetPolicyRevisionResponse(response GetPolicyRevisionRes, w http.Respo
 
 		return nil
 
-	case *GetPolicyRevisionUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -7357,7 +7357,7 @@ func encodeGetPolicyRevisionResponse(response GetPolicyRevisionRes, w http.Respo
 
 		return nil
 
-	case *GetPolicyRevisionInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -7370,7 +7370,7 @@ func encodeGetPolicyRevisionResponse(response GetPolicyRevisionRes, w http.Respo
 
 		return nil
 
-	case *GetPolicyRevisionNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -7383,7 +7383,7 @@ func encodeGetPolicyRevisionResponse(response GetPolicyRevisionRes, w http.Respo
 
 		return nil
 
-	case *GetPolicyRevisionServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -7446,7 +7446,7 @@ func encodeGetProjectResponse(response GetProjectRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetProjectBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -7458,7 +7458,7 @@ func encodeGetProjectResponse(response GetProjectRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetProjectUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -7494,7 +7494,7 @@ func encodeGetProjectResponse(response GetProjectRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetProjectInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -7507,7 +7507,7 @@ func encodeGetProjectResponse(response GetProjectRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetProjectNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -7520,7 +7520,7 @@ func encodeGetProjectResponse(response GetProjectRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetProjectServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -7583,7 +7583,7 @@ func encodeGetProjectClaimStatusResponse(response GetProjectClaimStatusRes, w ht
 
 		return nil
 
-	case *GetProjectClaimStatusBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -7595,7 +7595,7 @@ func encodeGetProjectClaimStatusResponse(response GetProjectClaimStatusRes, w ht
 
 		return nil
 
-	case *GetProjectClaimStatusUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -7655,7 +7655,7 @@ func encodeGetProjectClaimStatusResponse(response GetProjectClaimStatusRes, w ht
 
 		return nil
 
-	case *GetProjectClaimStatusInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -7668,7 +7668,7 @@ func encodeGetProjectClaimStatusResponse(response GetProjectClaimStatusRes, w ht
 
 		return nil
 
-	case *GetProjectClaimStatusNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -7681,7 +7681,7 @@ func encodeGetProjectClaimStatusResponse(response GetProjectClaimStatusRes, w ht
 
 		return nil
 
-	case *GetProjectClaimStatusServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -7736,7 +7736,7 @@ func encodeGetProjectClaimWindowResponse(response GetProjectClaimWindowRes, w ht
 
 		return nil
 
-	case *GetProjectClaimWindowBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -7772,7 +7772,7 @@ func encodeGetProjectClaimWindowResponse(response GetProjectClaimWindowRes, w ht
 
 		return nil
 
-	case *GetProjectClaimWindowInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -7829,7 +7829,7 @@ func encodeGetReadyResponse(response GetReadyRes, w http.ResponseWriter, span tr
 
 		return nil
 
-	case *GetReadyBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -7841,7 +7841,7 @@ func encodeGetReadyResponse(response GetReadyRes, w http.ResponseWriter, span tr
 
 		return nil
 
-	case *GetReadyInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -7919,7 +7919,7 @@ func encodeGetReleaseResponse(response GetReleaseRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetReleaseBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -7931,7 +7931,7 @@ func encodeGetReleaseResponse(response GetReleaseRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetReleaseUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -7967,7 +7967,7 @@ func encodeGetReleaseResponse(response GetReleaseRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetReleaseInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -7980,7 +7980,7 @@ func encodeGetReleaseResponse(response GetReleaseRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetReleaseNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -7993,7 +7993,7 @@ func encodeGetReleaseResponse(response GetReleaseRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetReleaseServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -8056,7 +8056,7 @@ func encodeGetSchemaResponse(response GetSchemaRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetSchemaBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -8068,7 +8068,7 @@ func encodeGetSchemaResponse(response GetSchemaRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetSchemaUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -8104,7 +8104,7 @@ func encodeGetSchemaResponse(response GetSchemaRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetSchemaInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -8117,7 +8117,7 @@ func encodeGetSchemaResponse(response GetSchemaRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetSchemaNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -8130,7 +8130,7 @@ func encodeGetSchemaResponse(response GetSchemaRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *GetSchemaServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -8193,7 +8193,7 @@ func encodeGetSessionResponse(response GetSessionRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetSessionBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -8205,7 +8205,7 @@ func encodeGetSessionResponse(response GetSessionRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetSessionUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -8241,7 +8241,7 @@ func encodeGetSessionResponse(response GetSessionRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetSessionInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -8254,7 +8254,7 @@ func encodeGetSessionResponse(response GetSessionRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetSessionNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -8267,7 +8267,7 @@ func encodeGetSessionResponse(response GetSessionRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetSessionServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -8330,7 +8330,7 @@ func encodeGetTeamResponse(response GetTeamRes, w http.ResponseWriter, span trac
 
 		return nil
 
-	case *GetTeamBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -8342,7 +8342,7 @@ func encodeGetTeamResponse(response GetTeamRes, w http.ResponseWriter, span trac
 
 		return nil
 
-	case *GetTeamUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -8378,7 +8378,7 @@ func encodeGetTeamResponse(response GetTeamRes, w http.ResponseWriter, span trac
 
 		return nil
 
-	case *GetTeamInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -8391,7 +8391,7 @@ func encodeGetTeamResponse(response GetTeamRes, w http.ResponseWriter, span trac
 
 		return nil
 
-	case *GetTeamNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -8404,7 +8404,7 @@ func encodeGetTeamResponse(response GetTeamRes, w http.ResponseWriter, span trac
 
 		return nil
 
-	case *GetTeamServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -8467,7 +8467,7 @@ func encodeGetUserResponse(response GetUserRes, w http.ResponseWriter, span trac
 
 		return nil
 
-	case *GetUserBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -8479,7 +8479,7 @@ func encodeGetUserResponse(response GetUserRes, w http.ResponseWriter, span trac
 
 		return nil
 
-	case *GetUserUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -8515,7 +8515,7 @@ func encodeGetUserResponse(response GetUserRes, w http.ResponseWriter, span trac
 
 		return nil
 
-	case *GetUserInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -8528,7 +8528,7 @@ func encodeGetUserResponse(response GetUserRes, w http.ResponseWriter, span trac
 
 		return nil
 
-	case *GetUserNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -8541,7 +8541,7 @@ func encodeGetUserResponse(response GetUserRes, w http.ResponseWriter, span trac
 
 		return nil
 
-	case *GetUserServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -8596,7 +8596,7 @@ func encodeGetUserPasswordStateResponse(response GetUserPasswordStateRes, w http
 
 		return nil
 
-	case *GetUserPasswordStateBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -8608,7 +8608,7 @@ func encodeGetUserPasswordStateResponse(response GetUserPasswordStateRes, w http
 
 		return nil
 
-	case *GetUserPasswordStateUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -8644,7 +8644,7 @@ func encodeGetUserPasswordStateResponse(response GetUserPasswordStateRes, w http
 
 		return nil
 
-	case *GetUserPasswordStateInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -8657,7 +8657,7 @@ func encodeGetUserPasswordStateResponse(response GetUserPasswordStateRes, w http
 
 		return nil
 
-	case *GetUserPasswordStateNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -8670,7 +8670,7 @@ func encodeGetUserPasswordStateResponse(response GetUserPasswordStateRes, w http
 
 		return nil
 
-	case *GetUserPasswordStateServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -8733,7 +8733,7 @@ func encodeGetVariableResponse(response GetVariableRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetVariableBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -8745,7 +8745,7 @@ func encodeGetVariableResponse(response GetVariableRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetVariableUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -8781,7 +8781,7 @@ func encodeGetVariableResponse(response GetVariableRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetVariableInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -8794,7 +8794,7 @@ func encodeGetVariableResponse(response GetVariableRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetVariableNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -8807,7 +8807,7 @@ func encodeGetVariableResponse(response GetVariableRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetVariableServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -8870,7 +8870,7 @@ func encodeListBrandingResponse(response ListBrandingRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListBrandingBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -8882,7 +8882,7 @@ func encodeListBrandingResponse(response ListBrandingRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListBrandingUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -8918,7 +8918,7 @@ func encodeListBrandingResponse(response ListBrandingRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListBrandingInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -8931,7 +8931,7 @@ func encodeListBrandingResponse(response ListBrandingRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListBrandingNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -8944,7 +8944,7 @@ func encodeListBrandingResponse(response ListBrandingRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListBrandingServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -9007,7 +9007,7 @@ func encodeListDeploymentVariablesResponse(response ListDeploymentVariablesRes, 
 
 		return nil
 
-	case *ListDeploymentVariablesBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -9019,7 +9019,7 @@ func encodeListDeploymentVariablesResponse(response ListDeploymentVariablesRes, 
 
 		return nil
 
-	case *ListDeploymentVariablesUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -9055,7 +9055,7 @@ func encodeListDeploymentVariablesResponse(response ListDeploymentVariablesRes, 
 
 		return nil
 
-	case *ListDeploymentVariablesInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -9068,7 +9068,7 @@ func encodeListDeploymentVariablesResponse(response ListDeploymentVariablesRes, 
 
 		return nil
 
-	case *ListDeploymentVariablesNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -9081,7 +9081,7 @@ func encodeListDeploymentVariablesResponse(response ListDeploymentVariablesRes, 
 
 		return nil
 
-	case *ListDeploymentVariablesServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -9144,7 +9144,7 @@ func encodeListDeploymentsResponse(response ListDeploymentsRes, w http.ResponseW
 
 		return nil
 
-	case *ListDeploymentsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -9156,7 +9156,7 @@ func encodeListDeploymentsResponse(response ListDeploymentsRes, w http.ResponseW
 
 		return nil
 
-	case *ListDeploymentsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -9192,7 +9192,7 @@ func encodeListDeploymentsResponse(response ListDeploymentsRes, w http.ResponseW
 
 		return nil
 
-	case *ListDeploymentsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -9205,7 +9205,7 @@ func encodeListDeploymentsResponse(response ListDeploymentsRes, w http.ResponseW
 
 		return nil
 
-	case *ListDeploymentsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -9218,7 +9218,7 @@ func encodeListDeploymentsResponse(response ListDeploymentsRes, w http.ResponseW
 
 		return nil
 
-	case *ListDeploymentsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -9293,7 +9293,7 @@ func encodeListEventsResponse(response ListEventsRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *ListEventsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -9329,7 +9329,7 @@ func encodeListEventsResponse(response ListEventsRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *ListEventsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -9342,7 +9342,7 @@ func encodeListEventsResponse(response ListEventsRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *ListEventsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -9355,7 +9355,7 @@ func encodeListEventsResponse(response ListEventsRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *ListEventsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -9430,7 +9430,7 @@ func encodeListFlowDefinitionsResponse(response ListFlowDefinitionsRes, w http.R
 
 		return nil
 
-	case *ListFlowDefinitionsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -9466,7 +9466,7 @@ func encodeListFlowDefinitionsResponse(response ListFlowDefinitionsRes, w http.R
 
 		return nil
 
-	case *ListFlowDefinitionsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -9479,7 +9479,7 @@ func encodeListFlowDefinitionsResponse(response ListFlowDefinitionsRes, w http.R
 
 		return nil
 
-	case *ListFlowDefinitionsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -9492,7 +9492,7 @@ func encodeListFlowDefinitionsResponse(response ListFlowDefinitionsRes, w http.R
 
 		return nil
 
-	case *ListFlowDefinitionsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -9555,7 +9555,7 @@ func encodeListIdpRevisionsResponse(response ListIdpRevisionsRes, w http.Respons
 
 		return nil
 
-	case *ListIdpRevisionsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -9567,7 +9567,7 @@ func encodeListIdpRevisionsResponse(response ListIdpRevisionsRes, w http.Respons
 
 		return nil
 
-	case *ListIdpRevisionsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -9603,7 +9603,7 @@ func encodeListIdpRevisionsResponse(response ListIdpRevisionsRes, w http.Respons
 
 		return nil
 
-	case *ListIdpRevisionsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -9616,7 +9616,7 @@ func encodeListIdpRevisionsResponse(response ListIdpRevisionsRes, w http.Respons
 
 		return nil
 
-	case *ListIdpRevisionsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -9629,7 +9629,7 @@ func encodeListIdpRevisionsResponse(response ListIdpRevisionsRes, w http.Respons
 
 		return nil
 
-	case *ListIdpRevisionsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -9692,7 +9692,7 @@ func encodeListInvitationsResponse(response ListInvitationsRes, w http.ResponseW
 
 		return nil
 
-	case *ListInvitationsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -9704,7 +9704,7 @@ func encodeListInvitationsResponse(response ListInvitationsRes, w http.ResponseW
 
 		return nil
 
-	case *ListInvitationsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -9740,7 +9740,7 @@ func encodeListInvitationsResponse(response ListInvitationsRes, w http.ResponseW
 
 		return nil
 
-	case *ListInvitationsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -9753,7 +9753,7 @@ func encodeListInvitationsResponse(response ListInvitationsRes, w http.ResponseW
 
 		return nil
 
-	case *ListInvitationsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -9766,7 +9766,7 @@ func encodeListInvitationsResponse(response ListInvitationsRes, w http.ResponseW
 
 		return nil
 
-	case *ListInvitationsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -9848,7 +9848,7 @@ func encodeListMyConsentsResponse(response ListMyConsentsRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMyConsentsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -9884,7 +9884,7 @@ func encodeListMyConsentsResponse(response ListMyConsentsRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMyConsentsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -9897,7 +9897,7 @@ func encodeListMyConsentsResponse(response ListMyConsentsRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMyConsentsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -9910,7 +9910,7 @@ func encodeListMyConsentsResponse(response ListMyConsentsRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMyConsentsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -9992,7 +9992,7 @@ func encodeListMyIdentityLinksResponse(response ListMyIdentityLinksRes, w http.R
 
 		return nil
 
-	case *ListMyIdentityLinksBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -10040,7 +10040,7 @@ func encodeListMyIdentityLinksResponse(response ListMyIdentityLinksRes, w http.R
 
 		return nil
 
-	case *ListMyIdentityLinksInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -10053,7 +10053,7 @@ func encodeListMyIdentityLinksResponse(response ListMyIdentityLinksRes, w http.R
 
 		return nil
 
-	case *ListMyIdentityLinksNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -10066,7 +10066,7 @@ func encodeListMyIdentityLinksResponse(response ListMyIdentityLinksRes, w http.R
 
 		return nil
 
-	case *ListMyIdentityLinksServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -10148,7 +10148,7 @@ func encodeListMyPasskeysResponse(response ListMyPasskeysRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMyPasskeysBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -10196,7 +10196,7 @@ func encodeListMyPasskeysResponse(response ListMyPasskeysRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMyPasskeysInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -10209,7 +10209,7 @@ func encodeListMyPasskeysResponse(response ListMyPasskeysRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMyPasskeysNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -10222,7 +10222,7 @@ func encodeListMyPasskeysResponse(response ListMyPasskeysRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMyPasskeysServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -10304,7 +10304,7 @@ func encodeListMyPersonalAccessTokensResponse(response ListMyPersonalAccessToken
 
 		return nil
 
-	case *ListMyPersonalAccessTokensBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -10316,7 +10316,7 @@ func encodeListMyPersonalAccessTokensResponse(response ListMyPersonalAccessToken
 
 		return nil
 
-	case *ListMyPersonalAccessTokensUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -10340,7 +10340,7 @@ func encodeListMyPersonalAccessTokensResponse(response ListMyPersonalAccessToken
 
 		return nil
 
-	case *ListMyPersonalAccessTokensInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -10353,7 +10353,7 @@ func encodeListMyPersonalAccessTokensResponse(response ListMyPersonalAccessToken
 
 		return nil
 
-	case *ListMyPersonalAccessTokensNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -10366,7 +10366,7 @@ func encodeListMyPersonalAccessTokensResponse(response ListMyPersonalAccessToken
 
 		return nil
 
-	case *ListMyPersonalAccessTokensServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -10448,7 +10448,7 @@ func encodeListMyProjectsResponse(response ListMyProjectsRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMyProjectsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -10484,7 +10484,7 @@ func encodeListMyProjectsResponse(response ListMyProjectsRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMyProjectsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -10497,7 +10497,7 @@ func encodeListMyProjectsResponse(response ListMyProjectsRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMyProjectsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -10510,7 +10510,7 @@ func encodeListMyProjectsResponse(response ListMyProjectsRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMyProjectsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -10628,7 +10628,7 @@ func encodeListMySessionsResponse(response ListMySessionsRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMySessionsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -10641,7 +10641,7 @@ func encodeListMySessionsResponse(response ListMySessionsRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMySessionsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -10654,7 +10654,7 @@ func encodeListMySessionsResponse(response ListMySessionsRes, w http.ResponseWri
 
 		return nil
 
-	case *ListMySessionsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -10736,7 +10736,7 @@ func encodeListMyTeamsResponse(response ListMyTeamsRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *ListMyTeamsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -10784,7 +10784,7 @@ func encodeListMyTeamsResponse(response ListMyTeamsRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *ListMyTeamsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -10797,7 +10797,7 @@ func encodeListMyTeamsResponse(response ListMyTeamsRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *ListMyTeamsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -10810,7 +10810,7 @@ func encodeListMyTeamsResponse(response ListMyTeamsRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *ListMyTeamsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -10873,7 +10873,7 @@ func encodeListPoliciesResponse(response ListPoliciesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListPoliciesBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -10885,7 +10885,7 @@ func encodeListPoliciesResponse(response ListPoliciesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListPoliciesUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -10921,7 +10921,7 @@ func encodeListPoliciesResponse(response ListPoliciesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListPoliciesInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -10934,7 +10934,7 @@ func encodeListPoliciesResponse(response ListPoliciesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListPoliciesNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -10947,7 +10947,7 @@ func encodeListPoliciesResponse(response ListPoliciesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListPoliciesServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -11010,7 +11010,7 @@ func encodeListPolicyRevisionsResponse(response ListPolicyRevisionsRes, w http.R
 
 		return nil
 
-	case *ListPolicyRevisionsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -11022,7 +11022,7 @@ func encodeListPolicyRevisionsResponse(response ListPolicyRevisionsRes, w http.R
 
 		return nil
 
-	case *ListPolicyRevisionsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -11058,7 +11058,7 @@ func encodeListPolicyRevisionsResponse(response ListPolicyRevisionsRes, w http.R
 
 		return nil
 
-	case *ListPolicyRevisionsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -11071,7 +11071,7 @@ func encodeListPolicyRevisionsResponse(response ListPolicyRevisionsRes, w http.R
 
 		return nil
 
-	case *ListPolicyRevisionsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -11084,7 +11084,7 @@ func encodeListPolicyRevisionsResponse(response ListPolicyRevisionsRes, w http.R
 
 		return nil
 
-	case *ListPolicyRevisionsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -11159,7 +11159,7 @@ func encodeListProjectMembersResponse(response ListProjectMembersRes, w http.Res
 
 		return nil
 
-	case *ListProjectMembersUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -11195,7 +11195,7 @@ func encodeListProjectMembersResponse(response ListProjectMembersRes, w http.Res
 
 		return nil
 
-	case *ListProjectMembersInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -11208,7 +11208,7 @@ func encodeListProjectMembersResponse(response ListProjectMembersRes, w http.Res
 
 		return nil
 
-	case *ListProjectMembersNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -11221,7 +11221,7 @@ func encodeListProjectMembersResponse(response ListProjectMembersRes, w http.Res
 
 		return nil
 
-	case *ListProjectMembersServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -11284,7 +11284,7 @@ func encodeListProjectPreviewsResponse(response ListProjectPreviewsRes, w http.R
 
 		return nil
 
-	case *ListProjectPreviewsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -11296,7 +11296,7 @@ func encodeListProjectPreviewsResponse(response ListProjectPreviewsRes, w http.R
 
 		return nil
 
-	case *ListProjectPreviewsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -11332,7 +11332,7 @@ func encodeListProjectPreviewsResponse(response ListProjectPreviewsRes, w http.R
 
 		return nil
 
-	case *ListProjectPreviewsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -11345,7 +11345,7 @@ func encodeListProjectPreviewsResponse(response ListProjectPreviewsRes, w http.R
 
 		return nil
 
-	case *ListProjectPreviewsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -11358,7 +11358,7 @@ func encodeListProjectPreviewsResponse(response ListProjectPreviewsRes, w http.R
 
 		return nil
 
-	case *ListProjectPreviewsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -11421,7 +11421,7 @@ func encodeListReleasesResponse(response ListReleasesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListReleasesBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -11433,7 +11433,7 @@ func encodeListReleasesResponse(response ListReleasesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListReleasesUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -11469,7 +11469,7 @@ func encodeListReleasesResponse(response ListReleasesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListReleasesInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -11482,7 +11482,7 @@ func encodeListReleasesResponse(response ListReleasesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListReleasesNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -11495,7 +11495,7 @@ func encodeListReleasesResponse(response ListReleasesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *ListReleasesServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -11558,7 +11558,7 @@ func encodeListSchemasResponse(response ListSchemasRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *ListSchemasBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -11570,7 +11570,7 @@ func encodeListSchemasResponse(response ListSchemasRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *ListSchemasUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -11606,7 +11606,7 @@ func encodeListSchemasResponse(response ListSchemasRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *ListSchemasInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -11619,7 +11619,7 @@ func encodeListSchemasResponse(response ListSchemasRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *ListSchemasNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -11632,7 +11632,7 @@ func encodeListSchemasResponse(response ListSchemasRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *ListSchemasServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -11695,7 +11695,7 @@ func encodeListUserIdentityLinksResponse(response ListUserIdentityLinksRes, w ht
 
 		return nil
 
-	case *ListUserIdentityLinksBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -11707,7 +11707,7 @@ func encodeListUserIdentityLinksResponse(response ListUserIdentityLinksRes, w ht
 
 		return nil
 
-	case *ListUserIdentityLinksUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -11743,7 +11743,7 @@ func encodeListUserIdentityLinksResponse(response ListUserIdentityLinksRes, w ht
 
 		return nil
 
-	case *ListUserIdentityLinksInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -11756,7 +11756,7 @@ func encodeListUserIdentityLinksResponse(response ListUserIdentityLinksRes, w ht
 
 		return nil
 
-	case *ListUserIdentityLinksNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -11769,7 +11769,7 @@ func encodeListUserIdentityLinksResponse(response ListUserIdentityLinksRes, w ht
 
 		return nil
 
-	case *ListUserIdentityLinksServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -11832,7 +11832,7 @@ func encodeListUserPasskeysResponse(response ListUserPasskeysRes, w http.Respons
 
 		return nil
 
-	case *ListUserPasskeysBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -11844,7 +11844,7 @@ func encodeListUserPasskeysResponse(response ListUserPasskeysRes, w http.Respons
 
 		return nil
 
-	case *ListUserPasskeysUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -11880,7 +11880,7 @@ func encodeListUserPasskeysResponse(response ListUserPasskeysRes, w http.Respons
 
 		return nil
 
-	case *ListUserPasskeysInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -11893,7 +11893,7 @@ func encodeListUserPasskeysResponse(response ListUserPasskeysRes, w http.Respons
 
 		return nil
 
-	case *ListUserPasskeysNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -11906,7 +11906,7 @@ func encodeListUserPasskeysResponse(response ListUserPasskeysRes, w http.Respons
 
 		return nil
 
-	case *ListUserPasskeysServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -11969,7 +11969,7 @@ func encodeListUserTeamsResponse(response ListUserTeamsRes, w http.ResponseWrite
 
 		return nil
 
-	case *ListUserTeamsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -11981,7 +11981,7 @@ func encodeListUserTeamsResponse(response ListUserTeamsRes, w http.ResponseWrite
 
 		return nil
 
-	case *ListUserTeamsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -12017,7 +12017,7 @@ func encodeListUserTeamsResponse(response ListUserTeamsRes, w http.ResponseWrite
 
 		return nil
 
-	case *ListUserTeamsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -12030,7 +12030,7 @@ func encodeListUserTeamsResponse(response ListUserTeamsRes, w http.ResponseWrite
 
 		return nil
 
-	case *ListUserTeamsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -12043,7 +12043,7 @@ func encodeListUserTeamsResponse(response ListUserTeamsRes, w http.ResponseWrite
 
 		return nil
 
-	case *ListUserTeamsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -12106,7 +12106,7 @@ func encodeListVariablesResponse(response ListVariablesRes, w http.ResponseWrite
 
 		return nil
 
-	case *ListVariablesBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -12118,7 +12118,7 @@ func encodeListVariablesResponse(response ListVariablesRes, w http.ResponseWrite
 
 		return nil
 
-	case *ListVariablesUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -12154,7 +12154,7 @@ func encodeListVariablesResponse(response ListVariablesRes, w http.ResponseWrite
 
 		return nil
 
-	case *ListVariablesInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -12167,7 +12167,7 @@ func encodeListVariablesResponse(response ListVariablesRes, w http.ResponseWrite
 
 		return nil
 
-	case *ListVariablesNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -12180,7 +12180,7 @@ func encodeListVariablesResponse(response ListVariablesRes, w http.ResponseWrite
 
 		return nil
 
-	case *ListVariablesServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -12243,7 +12243,7 @@ func encodeLookupInvitationResponse(response LookupInvitationRes, w http.Respons
 
 		return nil
 
-	case *LookupInvitationBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -12255,7 +12255,7 @@ func encodeLookupInvitationResponse(response LookupInvitationRes, w http.Respons
 
 		return nil
 
-	case *LookupInvitationUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -12291,7 +12291,7 @@ func encodeLookupInvitationResponse(response LookupInvitationRes, w http.Respons
 
 		return nil
 
-	case *LookupInvitationInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -12304,7 +12304,7 @@ func encodeLookupInvitationResponse(response LookupInvitationRes, w http.Respons
 
 		return nil
 
-	case *LookupInvitationNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -12317,7 +12317,7 @@ func encodeLookupInvitationResponse(response LookupInvitationRes, w http.Respons
 
 		return nil
 
-	case *LookupInvitationServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -12412,7 +12412,7 @@ func encodePublishApplicationResponse(response PublishApplicationRes, w http.Res
 
 		return nil
 
-	case *PublishApplicationUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -12472,7 +12472,7 @@ func encodePublishApplicationResponse(response PublishApplicationRes, w http.Res
 
 		return nil
 
-	case *PublishApplicationInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -12485,7 +12485,7 @@ func encodePublishApplicationResponse(response PublishApplicationRes, w http.Res
 
 		return nil
 
-	case *PublishApplicationNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -12498,7 +12498,7 @@ func encodePublishApplicationResponse(response PublishApplicationRes, w http.Res
 
 		return nil
 
-	case *PublishApplicationServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -12573,7 +12573,7 @@ func encodePublishBrandingResponse(response PublishBrandingRes, w http.ResponseW
 
 		return nil
 
-	case *PublishBrandingUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -12609,7 +12609,7 @@ func encodePublishBrandingResponse(response PublishBrandingRes, w http.ResponseW
 
 		return nil
 
-	case *PublishBrandingInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -12622,7 +12622,7 @@ func encodePublishBrandingResponse(response PublishBrandingRes, w http.ResponseW
 
 		return nil
 
-	case *PublishBrandingNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -12635,7 +12635,7 @@ func encodePublishBrandingResponse(response PublishBrandingRes, w http.ResponseW
 
 		return nil
 
-	case *PublishBrandingServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -12710,7 +12710,7 @@ func encodePublishFlowDefinitionResponse(response PublishFlowDefinitionRes, w ht
 
 		return nil
 
-	case *PublishFlowDefinitionUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -12771,7 +12771,7 @@ func encodePublishFlowDefinitionResponse(response PublishFlowDefinitionRes, w ht
 
 		return nil
 
-	case *PublishFlowDefinitionNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -12784,7 +12784,7 @@ func encodePublishFlowDefinitionResponse(response PublishFlowDefinitionRes, w ht
 
 		return nil
 
-	case *PublishFlowDefinitionServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -12879,7 +12879,7 @@ func encodePublishIdpResponse(response PublishIdpRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *PublishIdpUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -12940,7 +12940,7 @@ func encodePublishIdpResponse(response PublishIdpRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *PublishIdpNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -12953,7 +12953,7 @@ func encodePublishIdpResponse(response PublishIdpRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *PublishIdpServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -13028,7 +13028,7 @@ func encodePublishPolicyResponse(response PublishPolicyRes, w http.ResponseWrite
 
 		return nil
 
-	case *PublishPolicyUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -13076,7 +13076,7 @@ func encodePublishPolicyResponse(response PublishPolicyRes, w http.ResponseWrite
 
 		return nil
 
-	case *PublishPolicyInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -13089,7 +13089,7 @@ func encodePublishPolicyResponse(response PublishPolicyRes, w http.ResponseWrite
 
 		return nil
 
-	case *PublishPolicyNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -13102,7 +13102,7 @@ func encodePublishPolicyResponse(response PublishPolicyRes, w http.ResponseWrite
 
 		return nil
 
-	case *PublishPolicyServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -13177,7 +13177,7 @@ func encodePublishSchemaResponse(response PublishSchemaRes, w http.ResponseWrite
 
 		return nil
 
-	case *PublishSchemaUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -13225,7 +13225,7 @@ func encodePublishSchemaResponse(response PublishSchemaRes, w http.ResponseWrite
 
 		return nil
 
-	case *PublishSchemaInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -13238,7 +13238,7 @@ func encodePublishSchemaResponse(response PublishSchemaRes, w http.ResponseWrite
 
 		return nil
 
-	case *PublishSchemaNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -13251,7 +13251,7 @@ func encodePublishSchemaResponse(response PublishSchemaRes, w http.ResponseWrite
 
 		return nil
 
-	case *PublishSchemaServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -13314,7 +13314,7 @@ func encodeQueryApplicationsResponse(response QueryApplicationsRes, w http.Respo
 
 		return nil
 
-	case *QueryApplicationsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -13326,7 +13326,7 @@ func encodeQueryApplicationsResponse(response QueryApplicationsRes, w http.Respo
 
 		return nil
 
-	case *QueryApplicationsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -13362,7 +13362,7 @@ func encodeQueryApplicationsResponse(response QueryApplicationsRes, w http.Respo
 
 		return nil
 
-	case *QueryApplicationsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -13375,7 +13375,7 @@ func encodeQueryApplicationsResponse(response QueryApplicationsRes, w http.Respo
 
 		return nil
 
-	case *QueryApplicationsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -13388,7 +13388,7 @@ func encodeQueryApplicationsResponse(response QueryApplicationsRes, w http.Respo
 
 		return nil
 
-	case *QueryApplicationsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -13463,7 +13463,7 @@ func encodeQueryGrantsResponse(response QueryGrantsRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *QueryGrantsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -13499,7 +13499,7 @@ func encodeQueryGrantsResponse(response QueryGrantsRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *QueryGrantsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -13512,7 +13512,7 @@ func encodeQueryGrantsResponse(response QueryGrantsRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *QueryGrantsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -13525,7 +13525,7 @@ func encodeQueryGrantsResponse(response QueryGrantsRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *QueryGrantsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -13588,7 +13588,7 @@ func encodeQueryIdpsResponse(response QueryIdpsRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *QueryIdpsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -13600,7 +13600,7 @@ func encodeQueryIdpsResponse(response QueryIdpsRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *QueryIdpsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -13636,7 +13636,7 @@ func encodeQueryIdpsResponse(response QueryIdpsRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *QueryIdpsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -13649,7 +13649,7 @@ func encodeQueryIdpsResponse(response QueryIdpsRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *QueryIdpsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -13662,7 +13662,7 @@ func encodeQueryIdpsResponse(response QueryIdpsRes, w http.ResponseWriter, span 
 
 		return nil
 
-	case *QueryIdpsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -13737,7 +13737,7 @@ func encodeQueryProjectsResponse(response QueryProjectsRes, w http.ResponseWrite
 
 		return nil
 
-	case *QueryProjectsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -13785,7 +13785,7 @@ func encodeQueryProjectsResponse(response QueryProjectsRes, w http.ResponseWrite
 
 		return nil
 
-	case *QueryProjectsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -13798,7 +13798,7 @@ func encodeQueryProjectsResponse(response QueryProjectsRes, w http.ResponseWrite
 
 		return nil
 
-	case *QueryProjectsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -13811,7 +13811,7 @@ func encodeQueryProjectsResponse(response QueryProjectsRes, w http.ResponseWrite
 
 		return nil
 
-	case *QueryProjectsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -13886,7 +13886,7 @@ func encodeQuerySessionsResponse(response QuerySessionsRes, w http.ResponseWrite
 
 		return nil
 
-	case *QuerySessionsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -13922,7 +13922,7 @@ func encodeQuerySessionsResponse(response QuerySessionsRes, w http.ResponseWrite
 
 		return nil
 
-	case *QuerySessionsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -13935,7 +13935,7 @@ func encodeQuerySessionsResponse(response QuerySessionsRes, w http.ResponseWrite
 
 		return nil
 
-	case *QuerySessionsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -13948,7 +13948,7 @@ func encodeQuerySessionsResponse(response QuerySessionsRes, w http.ResponseWrite
 
 		return nil
 
-	case *QuerySessionsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -14011,7 +14011,7 @@ func encodeQueryTeamsResponse(response QueryTeamsRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *QueryTeamsBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -14023,7 +14023,7 @@ func encodeQueryTeamsResponse(response QueryTeamsRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *QueryTeamsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -14071,7 +14071,7 @@ func encodeQueryTeamsResponse(response QueryTeamsRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *QueryTeamsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -14084,7 +14084,7 @@ func encodeQueryTeamsResponse(response QueryTeamsRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *QueryTeamsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -14097,7 +14097,7 @@ func encodeQueryTeamsResponse(response QueryTeamsRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *QueryTeamsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -14160,7 +14160,7 @@ func encodeQueryUsersResponse(response QueryUsersRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *QueryUsersBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -14172,7 +14172,7 @@ func encodeQueryUsersResponse(response QueryUsersRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *QueryUsersUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -14208,7 +14208,7 @@ func encodeQueryUsersResponse(response QueryUsersRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *QueryUsersInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -14221,7 +14221,7 @@ func encodeQueryUsersResponse(response QueryUsersRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *QueryUsersNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -14234,7 +14234,7 @@ func encodeQueryUsersResponse(response QueryUsersRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *QueryUsersServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -14309,7 +14309,7 @@ func encodeRejectInvitationResponse(response RejectInvitationRes, w http.Respons
 
 		return nil
 
-	case *RejectInvitationUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -14357,7 +14357,7 @@ func encodeRejectInvitationResponse(response RejectInvitationRes, w http.Respons
 
 		return nil
 
-	case *RejectInvitationInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -14370,7 +14370,7 @@ func encodeRejectInvitationResponse(response RejectInvitationRes, w http.Respons
 
 		return nil
 
-	case *RejectInvitationNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -14383,7 +14383,7 @@ func encodeRejectInvitationResponse(response RejectInvitationRes, w http.Respons
 
 		return nil
 
-	case *RejectInvitationServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -14443,7 +14443,7 @@ func encodeRemoveProjectOriginResponse(response RemoveProjectOriginRes, w http.R
 
 		return nil
 
-	case *RemoveProjectOriginUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -14479,7 +14479,7 @@ func encodeRemoveProjectOriginResponse(response RemoveProjectOriginRes, w http.R
 
 		return nil
 
-	case *RemoveProjectOriginInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -14492,7 +14492,7 @@ func encodeRemoveProjectOriginResponse(response RemoveProjectOriginRes, w http.R
 
 		return nil
 
-	case *RemoveProjectOriginNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -14505,7 +14505,7 @@ func encodeRemoveProjectOriginResponse(response RemoveProjectOriginRes, w http.R
 
 		return nil
 
-	case *RemoveProjectOriginServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -14565,7 +14565,7 @@ func encodeRemoveProjectPreviewResponse(response RemoveProjectPreviewRes, w http
 
 		return nil
 
-	case *RemoveProjectPreviewUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -14601,7 +14601,7 @@ func encodeRemoveProjectPreviewResponse(response RemoveProjectPreviewRes, w http
 
 		return nil
 
-	case *RemoveProjectPreviewInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -14614,7 +14614,7 @@ func encodeRemoveProjectPreviewResponse(response RemoveProjectPreviewRes, w http
 
 		return nil
 
-	case *RemoveProjectPreviewNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -14627,7 +14627,7 @@ func encodeRemoveProjectPreviewResponse(response RemoveProjectPreviewRes, w http
 
 		return nil
 
-	case *RemoveProjectPreviewServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -14675,7 +14675,7 @@ func encodeRevokeMyConsentResponse(response RevokeMyConsentRes, w http.ResponseW
 
 		return nil
 
-	case *RevokeMyConsentBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -14723,7 +14723,7 @@ func encodeRevokeMyConsentResponse(response RevokeMyConsentRes, w http.ResponseW
 
 		return nil
 
-	case *RevokeMyConsentInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -14736,7 +14736,7 @@ func encodeRevokeMyConsentResponse(response RevokeMyConsentRes, w http.ResponseW
 
 		return nil
 
-	case *RevokeMyConsentNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -14749,7 +14749,7 @@ func encodeRevokeMyConsentResponse(response RevokeMyConsentRes, w http.ResponseW
 
 		return nil
 
-	case *RevokeMyConsentServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -14833,7 +14833,7 @@ func encodeRevokeMyConsentsResponse(response RevokeMyConsentsRes, w http.Respons
 
 		return nil
 
-	case *RevokeMyConsentsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -14846,7 +14846,7 @@ func encodeRevokeMyConsentsResponse(response RevokeMyConsentsRes, w http.Respons
 
 		return nil
 
-	case *RevokeMyConsentsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -14859,7 +14859,7 @@ func encodeRevokeMyConsentsResponse(response RevokeMyConsentsRes, w http.Respons
 
 		return nil
 
-	case *RevokeMyConsentsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -14919,7 +14919,7 @@ func encodeRevokeMyPersonalAccessTokenResponse(response RevokeMyPersonalAccessTo
 
 		return nil
 
-	case *RevokeMyPersonalAccessTokenUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -14955,7 +14955,7 @@ func encodeRevokeMyPersonalAccessTokenResponse(response RevokeMyPersonalAccessTo
 
 		return nil
 
-	case *RevokeMyPersonalAccessTokenInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -14968,7 +14968,7 @@ func encodeRevokeMyPersonalAccessTokenResponse(response RevokeMyPersonalAccessTo
 
 		return nil
 
-	case *RevokeMyPersonalAccessTokenNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -14981,7 +14981,7 @@ func encodeRevokeMyPersonalAccessTokenResponse(response RevokeMyPersonalAccessTo
 
 		return nil
 
-	case *RevokeMyPersonalAccessTokenServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -15094,7 +15094,7 @@ func encodeRevokeMySessionResponse(response RevokeMySessionRes, w http.ResponseW
 
 		return nil
 
-	case *RevokeMySessionInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -15107,7 +15107,7 @@ func encodeRevokeMySessionResponse(response RevokeMySessionRes, w http.ResponseW
 
 		return nil
 
-	case *RevokeMySessionNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -15120,7 +15120,7 @@ func encodeRevokeMySessionResponse(response RevokeMySessionRes, w http.ResponseW
 
 		return nil
 
-	case *RevokeMySessionServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -15195,7 +15195,7 @@ func encodeRevokeReleaseResponse(response RevokeReleaseRes, w http.ResponseWrite
 
 		return nil
 
-	case *RevokeReleaseUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -15251,7 +15251,7 @@ func encodeRevokeReleaseResponse(response RevokeReleaseRes, w http.ResponseWrite
 
 		return nil
 
-	case *RevokeReleaseInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -15264,7 +15264,7 @@ func encodeRevokeReleaseResponse(response RevokeReleaseRes, w http.ResponseWrite
 
 		return nil
 
-	case *RevokeReleaseNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -15277,7 +15277,7 @@ func encodeRevokeReleaseResponse(response RevokeReleaseRes, w http.ResponseWrite
 
 		return nil
 
-	case *RevokeReleaseServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -15337,7 +15337,7 @@ func encodeRevokeSessionResponse(response RevokeSessionRes, w http.ResponseWrite
 
 		return nil
 
-	case *RevokeSessionUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -15373,7 +15373,7 @@ func encodeRevokeSessionResponse(response RevokeSessionRes, w http.ResponseWrite
 
 		return nil
 
-	case *RevokeSessionInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -15386,7 +15386,7 @@ func encodeRevokeSessionResponse(response RevokeSessionRes, w http.ResponseWrite
 
 		return nil
 
-	case *RevokeSessionNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -15399,7 +15399,7 @@ func encodeRevokeSessionResponse(response RevokeSessionRes, w http.ResponseWrite
 
 		return nil
 
-	case *RevokeSessionServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -15459,7 +15459,7 @@ func encodeRevokeUserConsentsResponse(response RevokeUserConsentsRes, w http.Res
 
 		return nil
 
-	case *RevokeUserConsentsUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -15495,7 +15495,7 @@ func encodeRevokeUserConsentsResponse(response RevokeUserConsentsRes, w http.Res
 
 		return nil
 
-	case *RevokeUserConsentsInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -15508,7 +15508,7 @@ func encodeRevokeUserConsentsResponse(response RevokeUserConsentsRes, w http.Res
 
 		return nil
 
-	case *RevokeUserConsentsNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -15521,7 +15521,7 @@ func encodeRevokeUserConsentsResponse(response RevokeUserConsentsRes, w http.Res
 
 		return nil
 
-	case *RevokeUserConsentsServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -15616,7 +15616,7 @@ func encodeRollbackDeploymentResponse(response RollbackDeploymentRes, w http.Res
 
 		return nil
 
-	case *RollbackDeploymentUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -15685,7 +15685,7 @@ func encodeRollbackDeploymentResponse(response RollbackDeploymentRes, w http.Res
 
 		return nil
 
-	case *RollbackDeploymentNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -15698,7 +15698,7 @@ func encodeRollbackDeploymentResponse(response RollbackDeploymentRes, w http.Res
 
 		return nil
 
-	case *RollbackDeploymentServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -15765,7 +15765,7 @@ func encodeRotateApplicationClientSecretResponse(response RotateApplicationClien
 
 		return nil
 
-	case *RotateApplicationClientSecretUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -15813,7 +15813,7 @@ func encodeRotateApplicationClientSecretResponse(response RotateApplicationClien
 
 		return nil
 
-	case *RotateApplicationClientSecretInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -15826,7 +15826,7 @@ func encodeRotateApplicationClientSecretResponse(response RotateApplicationClien
 
 		return nil
 
-	case *RotateApplicationClientSecretNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -15839,7 +15839,7 @@ func encodeRotateApplicationClientSecretResponse(response RotateApplicationClien
 
 		return nil
 
-	case *RotateApplicationClientSecretServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -15950,7 +15950,7 @@ func encodeSearchResponse(response SearchRes, w http.ResponseWriter, span trace.
 
 		return nil
 
-	case *SearchInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -15963,7 +15963,7 @@ func encodeSearchResponse(response SearchRes, w http.ResponseWriter, span trace.
 
 		return nil
 
-	case *SearchNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -15976,7 +15976,7 @@ func encodeSearchResponse(response SearchRes, w http.ResponseWriter, span trace.
 
 		return nil
 
-	case *SearchServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -16036,7 +16036,7 @@ func encodeSetUserPasswordResponse(response SetUserPasswordRes, w http.ResponseW
 
 		return nil
 
-	case *SetUserPasswordUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -16124,7 +16124,7 @@ func encodeSetUserPasswordResponse(response SetUserPasswordRes, w http.ResponseW
 
 		return nil
 
-	case *SetUserPasswordInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -16137,7 +16137,7 @@ func encodeSetUserPasswordResponse(response SetUserPasswordRes, w http.ResponseW
 
 		return nil
 
-	case *SetUserPasswordNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -16150,7 +16150,7 @@ func encodeSetUserPasswordResponse(response SetUserPasswordRes, w http.ResponseW
 
 		return nil
 
-	case *SetUserPasswordServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -16225,7 +16225,7 @@ func encodeSetVariablesResponse(response SetVariablesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *SetVariablesUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -16274,7 +16274,7 @@ func encodeSetVariablesResponse(response SetVariablesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *SetVariablesNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -16287,7 +16287,7 @@ func encodeSetVariablesResponse(response SetVariablesRes, w http.ResponseWriter,
 
 		return nil
 
-	case *SetVariablesServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -16559,7 +16559,7 @@ func encodeSubmitFlowStepResponse(response SubmitFlowStepRes, w http.ResponseWri
 
 		return nil
 
-	case *SubmitFlowStepNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -16572,7 +16572,7 @@ func encodeSubmitFlowStepResponse(response SubmitFlowStepRes, w http.ResponseWri
 
 		return nil
 
-	case *SubmitFlowStepServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -16647,7 +16647,7 @@ func encodeUpdateMyUserResponse(response UpdateMyUserRes, w http.ResponseWriter,
 
 		return nil
 
-	case *UpdateMyUserUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -16695,7 +16695,7 @@ func encodeUpdateMyUserResponse(response UpdateMyUserRes, w http.ResponseWriter,
 
 		return nil
 
-	case *UpdateMyUserInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -16708,7 +16708,7 @@ func encodeUpdateMyUserResponse(response UpdateMyUserRes, w http.ResponseWriter,
 
 		return nil
 
-	case *UpdateMyUserNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -16721,7 +16721,7 @@ func encodeUpdateMyUserResponse(response UpdateMyUserRes, w http.ResponseWriter,
 
 		return nil
 
-	case *UpdateMyUserServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -16796,7 +16796,7 @@ func encodeUpdateProjectResponse(response UpdateProjectRes, w http.ResponseWrite
 
 		return nil
 
-	case *UpdateProjectUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -16832,7 +16832,7 @@ func encodeUpdateProjectResponse(response UpdateProjectRes, w http.ResponseWrite
 
 		return nil
 
-	case *UpdateProjectInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -16845,7 +16845,7 @@ func encodeUpdateProjectResponse(response UpdateProjectRes, w http.ResponseWrite
 
 		return nil
 
-	case *UpdateProjectNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -16858,7 +16858,7 @@ func encodeUpdateProjectResponse(response UpdateProjectRes, w http.ResponseWrite
 
 		return nil
 
-	case *UpdateProjectServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -16933,7 +16933,7 @@ func encodeUpdateTeamResponse(response UpdateTeamRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *UpdateTeamUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -16981,7 +16981,7 @@ func encodeUpdateTeamResponse(response UpdateTeamRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *UpdateTeamInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -16994,7 +16994,7 @@ func encodeUpdateTeamResponse(response UpdateTeamRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *UpdateTeamNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -17007,7 +17007,7 @@ func encodeUpdateTeamResponse(response UpdateTeamRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *UpdateTeamServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -17082,7 +17082,7 @@ func encodeUpdateUserResponse(response UpdateUserRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *UpdateUserUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -17130,7 +17130,7 @@ func encodeUpdateUserResponse(response UpdateUserRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *UpdateUserInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -17143,7 +17143,7 @@ func encodeUpdateUserResponse(response UpdateUserRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *UpdateUserNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -17156,7 +17156,7 @@ func encodeUpdateUserResponse(response UpdateUserRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *UpdateUserServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))
@@ -17231,7 +17231,7 @@ func encodeVerifyAuthAttemptChallengeResponse(response VerifyAuthAttemptChalleng
 
 		return nil
 
-	case *VerifyAuthAttemptChallengeUnauthorized:
+	case *UnauthorizedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(401)
 
@@ -17307,7 +17307,7 @@ func encodeVerifyAuthAttemptChallengeResponse(response VerifyAuthAttemptChalleng
 
 		return nil
 
-	case *VerifyAuthAttemptChallengeInternalServerError:
+	case *InternalServerErrorResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(500)
 		span.SetStatus(codes.Error, http.StatusText(500))
@@ -17320,7 +17320,7 @@ func encodeVerifyAuthAttemptChallengeResponse(response VerifyAuthAttemptChalleng
 
 		return nil
 
-	case *VerifyAuthAttemptChallengeNotImplemented:
+	case *NotImplementedResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(501)
 		span.SetStatus(codes.Error, http.StatusText(501))
@@ -17333,7 +17333,7 @@ func encodeVerifyAuthAttemptChallengeResponse(response VerifyAuthAttemptChalleng
 
 		return nil
 
-	case *VerifyAuthAttemptChallengeServiceUnavailable:
+	case *ServiceUnavailableResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(503)
 		span.SetStatus(codes.Error, http.StatusText(503))

@@ -44,17 +44,17 @@ post:
     '400':
       $ref: createAuthAttemptHandoff-bad-request.yaml
     '401':
-      $ref: createAuthAttemptHandoff-unauthorized.yaml
+      $ref: ../../../../components/responses/unauthorized-response.yaml
     '404':
       $ref: createAuthAttemptHandoff-not-found.yaml
     '409':
       $ref: createAuthAttemptHandoff-conflict.yaml
     '500':
-      $ref: createAuthAttemptHandoff-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: createAuthAttemptHandoff-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: createAuthAttemptHandoff-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

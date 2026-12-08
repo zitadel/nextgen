@@ -45,17 +45,17 @@ post:
     '400':
       $ref: queryProjects-bad-request.yaml
     '401':
-      $ref: queryProjects-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: queryProjects-forbidden.yaml
     '404':
       $ref: queryProjects-not-found.yaml
     '500':
-      $ref: queryProjects-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: queryProjects-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: queryProjects-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

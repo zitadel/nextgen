@@ -26,19 +26,19 @@ get:
           schema:
             $ref: ../../policy.yaml
     '400':
-      $ref: getPolicyRevision-bad-request.yaml
+      $ref: ../../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getPolicyRevision-unauthorized.yaml
+      $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getPolicyRevision-forbidden.yaml
     '404':
       $ref: getPolicyRevision-not-found.yaml
     '500':
-      $ref: getPolicyRevision-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getPolicyRevision-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getPolicyRevision-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

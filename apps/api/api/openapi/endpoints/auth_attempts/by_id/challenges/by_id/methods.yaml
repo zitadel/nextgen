@@ -62,17 +62,17 @@ post:
     '400':
       $ref: verifyAuthAttemptChallenge-bad-request.yaml
     '401':
-      $ref: verifyAuthAttemptChallenge-unauthorized.yaml
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
     '404':
       $ref: verifyAuthAttemptChallenge-not-found.yaml
     '409':
       $ref: verifyAuthAttemptChallenge-conflict.yaml
     '500':
-      $ref: verifyAuthAttemptChallenge-internal-server-error.yaml
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: verifyAuthAttemptChallenge-not-implemented.yaml
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: verifyAuthAttemptChallenge-service-unavailable.yaml
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

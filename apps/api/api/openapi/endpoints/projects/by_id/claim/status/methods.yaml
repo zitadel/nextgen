@@ -73,17 +73,17 @@ get:
           schema:
             $ref: ../../../../../components/error-details.yaml
     '400':
-      $ref: getProjectClaimStatus-bad-request.yaml
+      $ref: ../../../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getProjectClaimStatus-unauthorized.yaml
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
     '404':
       $ref: getProjectClaimStatus-not-found.yaml
     '500':
-      $ref: getProjectClaimStatus-internal-server-error.yaml
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getProjectClaimStatus-not-implemented.yaml
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getProjectClaimStatus-service-unavailable.yaml
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

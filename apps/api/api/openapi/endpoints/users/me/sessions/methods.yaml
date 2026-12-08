@@ -50,11 +50,11 @@ get:
     '403':
       $ref: listMySessions-forbidden.yaml
     '500':
-      $ref: listMySessions-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: listMySessions-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: listMySessions-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

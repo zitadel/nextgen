@@ -167,7 +167,7 @@ func GetUser(ctx context.Context, c *api.Client, t Target) (*api.User, error) {
 	switch r := res.(type) {
 	case *api.User:
 		return r, nil
-	case *api.GetUserUnauthorized:
+	case *api.UnauthorizedResponse:
 		return nil, classifyResponse(OpGetUser, http.StatusUnauthorized, r)
 	case *api.GetUserNotFound:
 		return nil, classifyResponse(OpGetUser, http.StatusNotFound, r)

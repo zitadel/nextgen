@@ -61,19 +61,19 @@ get:
                     static_authorize_parameters:
                       prompt: select_account
     '400':
-      $ref: getIdp-bad-request.yaml
+      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getIdp-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getIdp-forbidden.yaml
     '404':
       $ref: getIdp-not-found.yaml
     '500':
-      $ref: getIdp-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getIdp-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getIdp-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

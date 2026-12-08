@@ -163,9 +163,9 @@ post:
     '500':
       $ref: submitFlowStep-internal-server-error.yaml
     '501':
-      $ref: submitFlowStep-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: submitFlowStep-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

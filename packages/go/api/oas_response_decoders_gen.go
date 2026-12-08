@@ -111,7 +111,7 @@ func decodeAcceptInvitationResponse(resp *http.Response) (res AcceptInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response AcceptInvitationUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -251,7 +251,7 @@ func decodeAcceptInvitationResponse(resp *http.Response) (res AcceptInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response AcceptInvitationInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -286,7 +286,7 @@ func decodeAcceptInvitationResponse(resp *http.Response) (res AcceptInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response AcceptInvitationNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -321,7 +321,7 @@ func decodeAcceptInvitationResponse(resp *http.Response) (res AcceptInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response AcceptInvitationServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -483,7 +483,7 @@ func decodeAddProjectOriginResponse(resp *http.Response) (res AddProjectOriginRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response AddProjectOriginUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -623,7 +623,7 @@ func decodeAddProjectOriginResponse(resp *http.Response) (res AddProjectOriginRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response AddProjectOriginInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -658,7 +658,7 @@ func decodeAddProjectOriginResponse(resp *http.Response) (res AddProjectOriginRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response AddProjectOriginNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -693,7 +693,7 @@ func decodeAddProjectOriginResponse(resp *http.Response) (res AddProjectOriginRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response AddProjectOriginServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -908,7 +908,7 @@ func decodeBuildReleaseResponse(resp *http.Response) (res BuildReleaseRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response BuildReleaseUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -1083,7 +1083,7 @@ func decodeBuildReleaseResponse(resp *http.Response) (res BuildReleaseRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response BuildReleaseNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -1118,7 +1118,7 @@ func decodeBuildReleaseResponse(resp *http.Response) (res BuildReleaseRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response BuildReleaseServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -1239,7 +1239,7 @@ func decodeCancelInvitationResponse(resp *http.Response) (res CancelInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CancelInvitationUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -1344,7 +1344,7 @@ func decodeCancelInvitationResponse(resp *http.Response) (res CancelInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CancelInvitationInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -1379,7 +1379,7 @@ func decodeCancelInvitationResponse(resp *http.Response) (res CancelInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CancelInvitationNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -1414,7 +1414,7 @@ func decodeCancelInvitationResponse(resp *http.Response) (res CancelInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CancelInvitationServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -1795,7 +1795,7 @@ func decodeCompleteProjectClaimResponse(resp *http.Response) (res CompleteProjec
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CompleteProjectClaimInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -1830,7 +1830,7 @@ func decodeCompleteProjectClaimResponse(resp *http.Response) (res CompleteProjec
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CompleteProjectClaimNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -1865,7 +1865,7 @@ func decodeCompleteProjectClaimResponse(resp *http.Response) (res CompleteProjec
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CompleteProjectClaimServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -2018,7 +2018,7 @@ func decodeCompleteUserPasskeyRegistrationResponse(resp *http.Response) (res Com
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CompleteUserPasskeyRegistrationUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -2258,7 +2258,7 @@ func decodeCompleteUserPasskeyRegistrationResponse(resp *http.Response) (res Com
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CompleteUserPasskeyRegistrationInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -2293,7 +2293,7 @@ func decodeCompleteUserPasskeyRegistrationResponse(resp *http.Response) (res Com
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CompleteUserPasskeyRegistrationNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -2328,7 +2328,7 @@ func decodeCompleteUserPasskeyRegistrationResponse(resp *http.Response) (res Com
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CompleteUserPasskeyRegistrationServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -2490,7 +2490,7 @@ func decodeCreateAuthAttemptResponse(resp *http.Response) (res CreateAuthAttempt
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateAuthAttemptUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -2665,7 +2665,7 @@ func decodeCreateAuthAttemptResponse(resp *http.Response) (res CreateAuthAttempt
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateAuthAttemptNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -2700,7 +2700,7 @@ func decodeCreateAuthAttemptResponse(resp *http.Response) (res CreateAuthAttempt
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateAuthAttemptServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -2862,7 +2862,7 @@ func decodeCreateAuthAttemptChallengeResponse(resp *http.Response) (res CreateAu
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateAuthAttemptChallengeUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -2967,7 +2967,7 @@ func decodeCreateAuthAttemptChallengeResponse(resp *http.Response) (res CreateAu
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateAuthAttemptChallengeInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -3002,7 +3002,7 @@ func decodeCreateAuthAttemptChallengeResponse(resp *http.Response) (res CreateAu
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateAuthAttemptChallengeNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -3037,7 +3037,7 @@ func decodeCreateAuthAttemptChallengeResponse(resp *http.Response) (res CreateAu
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateAuthAttemptChallengeServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -3190,7 +3190,7 @@ func decodeCreateAuthAttemptHandoffResponse(resp *http.Response) (res CreateAuth
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateAuthAttemptHandoffUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -3295,7 +3295,7 @@ func decodeCreateAuthAttemptHandoffResponse(resp *http.Response) (res CreateAuth
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateAuthAttemptHandoffInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -3330,7 +3330,7 @@ func decodeCreateAuthAttemptHandoffResponse(resp *http.Response) (res CreateAuth
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateAuthAttemptHandoffNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -3365,7 +3365,7 @@ func decodeCreateAuthAttemptHandoffResponse(resp *http.Response) (res CreateAuth
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateAuthAttemptHandoffServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -3580,7 +3580,7 @@ func decodeCreateDeploymentResponse(resp *http.Response) (res CreateDeploymentRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateDeploymentUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -3764,7 +3764,7 @@ func decodeCreateDeploymentResponse(resp *http.Response) (res CreateDeploymentRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateDeploymentNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -3799,7 +3799,7 @@ func decodeCreateDeploymentResponse(resp *http.Response) (res CreateDeploymentRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateDeploymentServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -4181,7 +4181,7 @@ func decodeCreateFlowResponse(resp *http.Response) (res CreateFlowRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateFlowNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -4216,7 +4216,7 @@ func decodeCreateFlowResponse(resp *http.Response) (res CreateFlowRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateFlowServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -4381,7 +4381,7 @@ func decodeCreateGrantResponse(resp *http.Response) (res CreateGrantRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateGrantUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -4556,7 +4556,7 @@ func decodeCreateGrantResponse(resp *http.Response) (res CreateGrantRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateGrantInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -4591,7 +4591,7 @@ func decodeCreateGrantResponse(resp *http.Response) (res CreateGrantRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateGrantNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -4626,7 +4626,7 @@ func decodeCreateGrantResponse(resp *http.Response) (res CreateGrantRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateGrantServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -4788,7 +4788,7 @@ func decodeCreateInvitationResponse(resp *http.Response) (res CreateInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateInvitationUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -4998,7 +4998,7 @@ func decodeCreateInvitationResponse(resp *http.Response) (res CreateInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateInvitationServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -5200,7 +5200,7 @@ func decodeCreateMyPersonalAccessTokenResponse(resp *http.Response) (res CreateM
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateMyPersonalAccessTokenUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -5305,7 +5305,7 @@ func decodeCreateMyPersonalAccessTokenResponse(resp *http.Response) (res CreateM
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateMyPersonalAccessTokenNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -5340,7 +5340,7 @@ func decodeCreateMyPersonalAccessTokenResponse(resp *http.Response) (res CreateM
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateMyPersonalAccessTokenServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -5502,7 +5502,7 @@ func decodeCreateProjectResponse(resp *http.Response) (res CreateProjectRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateProjectUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -5677,7 +5677,7 @@ func decodeCreateProjectResponse(resp *http.Response) (res CreateProjectRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateProjectNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -5712,7 +5712,7 @@ func decodeCreateProjectResponse(resp *http.Response) (res CreateProjectRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateProjectServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -5874,7 +5874,7 @@ func decodeCreateProjectClaimResponse(resp *http.Response) (res CreateProjectCla
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateProjectClaimUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -6058,7 +6058,7 @@ func decodeCreateProjectClaimResponse(resp *http.Response) (res CreateProjectCla
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateProjectClaimInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -6093,7 +6093,7 @@ func decodeCreateProjectClaimResponse(resp *http.Response) (res CreateProjectCla
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateProjectClaimNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -6128,7 +6128,7 @@ func decodeCreateProjectClaimResponse(resp *http.Response) (res CreateProjectCla
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateProjectClaimServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -6334,7 +6334,7 @@ func decodeCreateReleaseResponse(resp *http.Response) (res CreateReleaseRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateReleaseUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -6474,7 +6474,7 @@ func decodeCreateReleaseResponse(resp *http.Response) (res CreateReleaseRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateReleaseInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -6509,7 +6509,7 @@ func decodeCreateReleaseResponse(resp *http.Response) (res CreateReleaseRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateReleaseNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -6544,7 +6544,7 @@ func decodeCreateReleaseResponse(resp *http.Response) (res CreateReleaseRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateReleaseServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -6741,7 +6741,7 @@ func decodeCreateSessionResponse(resp *http.Response) (res CreateSessionRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateSessionUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -6846,7 +6846,7 @@ func decodeCreateSessionResponse(resp *http.Response) (res CreateSessionRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateSessionNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -6881,7 +6881,7 @@ func decodeCreateSessionResponse(resp *http.Response) (res CreateSessionRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateSessionServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -7043,7 +7043,7 @@ func decodeCreateTeamResponse(resp *http.Response) (res CreateTeamRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateTeamUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -7218,7 +7218,7 @@ func decodeCreateTeamResponse(resp *http.Response) (res CreateTeamRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateTeamInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -7253,7 +7253,7 @@ func decodeCreateTeamResponse(resp *http.Response) (res CreateTeamRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateTeamNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -7288,7 +7288,7 @@ func decodeCreateTeamResponse(resp *http.Response) (res CreateTeamRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateTeamServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -7450,7 +7450,7 @@ func decodeCreateTeamMembershipResponse(resp *http.Response) (res CreateTeamMemb
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateTeamMembershipUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -7590,7 +7590,7 @@ func decodeCreateTeamMembershipResponse(resp *http.Response) (res CreateTeamMemb
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateTeamMembershipInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -7625,7 +7625,7 @@ func decodeCreateTeamMembershipResponse(resp *http.Response) (res CreateTeamMemb
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateTeamMembershipNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -7660,7 +7660,7 @@ func decodeCreateTeamMembershipResponse(resp *http.Response) (res CreateTeamMemb
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateTeamMembershipServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -7822,7 +7822,7 @@ func decodeCreateUserResponse(resp *http.Response) (res CreateUserRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateUserUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -7962,7 +7962,7 @@ func decodeCreateUserResponse(resp *http.Response) (res CreateUserRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateUserInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -7997,7 +7997,7 @@ func decodeCreateUserResponse(resp *http.Response) (res CreateUserRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateUserNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8032,7 +8032,7 @@ func decodeCreateUserResponse(resp *http.Response) (res CreateUserRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateUserServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8185,7 +8185,7 @@ func decodeCreateUserPasskeyRegistrationResponse(resp *http.Response) (res Creat
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateUserPasskeyRegistrationUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8325,7 +8325,7 @@ func decodeCreateUserPasskeyRegistrationResponse(resp *http.Response) (res Creat
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateUserPasskeyRegistrationInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8360,7 +8360,7 @@ func decodeCreateUserPasskeyRegistrationResponse(resp *http.Response) (res Creat
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateUserPasskeyRegistrationNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8395,7 +8395,7 @@ func decodeCreateUserPasskeyRegistrationResponse(resp *http.Response) (res Creat
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response CreateUserPasskeyRegistrationServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8516,7 +8516,7 @@ func decodeDeactivateTeamResponse(resp *http.Response) (res DeactivateTeamRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeactivateTeamUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8656,7 +8656,7 @@ func decodeDeactivateTeamResponse(resp *http.Response) (res DeactivateTeamRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeactivateTeamInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8691,7 +8691,7 @@ func decodeDeactivateTeamResponse(resp *http.Response) (res DeactivateTeamRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeactivateTeamNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8726,7 +8726,7 @@ func decodeDeactivateTeamResponse(resp *http.Response) (res DeactivateTeamRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeactivateTeamServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8847,7 +8847,7 @@ func decodeDeleteGrantResponse(resp *http.Response) (res DeleteGrantRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteGrantUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8952,7 +8952,7 @@ func decodeDeleteGrantResponse(resp *http.Response) (res DeleteGrantRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteGrantInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -8987,7 +8987,7 @@ func decodeDeleteGrantResponse(resp *http.Response) (res DeleteGrantRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteGrantNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9022,7 +9022,7 @@ func decodeDeleteGrantResponse(resp *http.Response) (res DeleteGrantRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteGrantServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9143,7 +9143,7 @@ func decodeDeleteTeamMembershipResponse(resp *http.Response) (res DeleteTeamMemb
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteTeamMembershipUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9283,7 +9283,7 @@ func decodeDeleteTeamMembershipResponse(resp *http.Response) (res DeleteTeamMemb
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteTeamMembershipInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9318,7 +9318,7 @@ func decodeDeleteTeamMembershipResponse(resp *http.Response) (res DeleteTeamMemb
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteTeamMembershipNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9353,7 +9353,7 @@ func decodeDeleteTeamMembershipResponse(resp *http.Response) (res DeleteTeamMemb
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteTeamMembershipServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9474,7 +9474,7 @@ func decodeDeleteUserResponse(resp *http.Response) (res DeleteUserRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteUserUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9614,7 +9614,7 @@ func decodeDeleteUserResponse(resp *http.Response) (res DeleteUserRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteUserInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9649,7 +9649,7 @@ func decodeDeleteUserResponse(resp *http.Response) (res DeleteUserRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteUserNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9684,7 +9684,7 @@ func decodeDeleteUserResponse(resp *http.Response) (res DeleteUserRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteUserServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9805,7 +9805,7 @@ func decodeDeleteVariableResponse(resp *http.Response) (res DeleteVariableRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteVariableUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9910,7 +9910,7 @@ func decodeDeleteVariableResponse(resp *http.Response) (res DeleteVariableRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteVariableInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9945,7 +9945,7 @@ func decodeDeleteVariableResponse(resp *http.Response) (res DeleteVariableRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteVariableNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -9980,7 +9980,7 @@ func decodeDeleteVariableResponse(resp *http.Response) (res DeleteVariableRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response DeleteVariableServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -10133,7 +10133,7 @@ func decodeEvaluatePolicyResponse(resp *http.Response) (res EvaluatePolicyRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response EvaluatePolicyUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -10238,7 +10238,7 @@ func decodeEvaluatePolicyResponse(resp *http.Response) (res EvaluatePolicyRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response EvaluatePolicyInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -10273,7 +10273,7 @@ func decodeEvaluatePolicyResponse(resp *http.Response) (res EvaluatePolicyRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response EvaluatePolicyNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -10308,7 +10308,7 @@ func decodeEvaluatePolicyResponse(resp *http.Response) (res EvaluatePolicyRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response EvaluatePolicyServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -10505,7 +10505,7 @@ func decodeExchangeHandoffResponse(resp *http.Response) (res ExchangeHandoffRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ExchangeHandoffUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -10680,7 +10680,7 @@ func decodeExchangeHandoffResponse(resp *http.Response) (res ExchangeHandoffRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ExchangeHandoffNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -10715,7 +10715,7 @@ func decodeExchangeHandoffResponse(resp *http.Response) (res ExchangeHandoffRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ExchangeHandoffServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -10842,7 +10842,7 @@ func decodeGetApplicationResponse(resp *http.Response) (res GetApplicationRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetApplicationBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -10877,7 +10877,7 @@ func decodeGetApplicationResponse(resp *http.Response) (res GetApplicationRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetApplicationUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -10982,7 +10982,7 @@ func decodeGetApplicationResponse(resp *http.Response) (res GetApplicationRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetApplicationInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11017,7 +11017,7 @@ func decodeGetApplicationResponse(resp *http.Response) (res GetApplicationRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetApplicationNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11052,7 +11052,7 @@ func decodeGetApplicationResponse(resp *http.Response) (res GetApplicationRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetApplicationServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11179,7 +11179,7 @@ func decodeGetApplicationRevisionResponse(resp *http.Response) (res GetApplicati
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetApplicationRevisionBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11214,7 +11214,7 @@ func decodeGetApplicationRevisionResponse(resp *http.Response) (res GetApplicati
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetApplicationRevisionUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11319,7 +11319,7 @@ func decodeGetApplicationRevisionResponse(resp *http.Response) (res GetApplicati
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetApplicationRevisionInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11354,7 +11354,7 @@ func decodeGetApplicationRevisionResponse(resp *http.Response) (res GetApplicati
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetApplicationRevisionNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11389,7 +11389,7 @@ func decodeGetApplicationRevisionResponse(resp *http.Response) (res GetApplicati
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetApplicationRevisionServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11516,7 +11516,7 @@ func decodeGetAuthAttemptResponse(resp *http.Response) (res GetAuthAttemptRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetAuthAttemptBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11551,7 +11551,7 @@ func decodeGetAuthAttemptResponse(resp *http.Response) (res GetAuthAttemptRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetAuthAttemptUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11621,7 +11621,7 @@ func decodeGetAuthAttemptResponse(resp *http.Response) (res GetAuthAttemptRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetAuthAttemptInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11656,7 +11656,7 @@ func decodeGetAuthAttemptResponse(resp *http.Response) (res GetAuthAttemptRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetAuthAttemptNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11691,7 +11691,7 @@ func decodeGetAuthAttemptResponse(resp *http.Response) (res GetAuthAttemptRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetAuthAttemptServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11818,7 +11818,7 @@ func decodeGetBrandingResponse(resp *http.Response) (res GetBrandingRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetBrandingBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11853,7 +11853,7 @@ func decodeGetBrandingResponse(resp *http.Response) (res GetBrandingRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetBrandingUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11958,7 +11958,7 @@ func decodeGetBrandingResponse(resp *http.Response) (res GetBrandingRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetBrandingInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -11993,7 +11993,7 @@ func decodeGetBrandingResponse(resp *http.Response) (res GetBrandingRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetBrandingNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12028,7 +12028,7 @@ func decodeGetBrandingResponse(resp *http.Response) (res GetBrandingRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetBrandingServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12155,7 +12155,7 @@ func decodeGetDeploymentResponse(resp *http.Response) (res GetDeploymentRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetDeploymentBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12190,7 +12190,7 @@ func decodeGetDeploymentResponse(resp *http.Response) (res GetDeploymentRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetDeploymentUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12295,7 +12295,7 @@ func decodeGetDeploymentResponse(resp *http.Response) (res GetDeploymentRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetDeploymentInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12330,7 +12330,7 @@ func decodeGetDeploymentResponse(resp *http.Response) (res GetDeploymentRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetDeploymentNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12365,7 +12365,7 @@ func decodeGetDeploymentResponse(resp *http.Response) (res GetDeploymentRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetDeploymentServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12527,7 +12527,7 @@ func decodeGetEventResponse(resp *http.Response) (res GetEventRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetEventUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12632,7 +12632,7 @@ func decodeGetEventResponse(resp *http.Response) (res GetEventRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetEventInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12667,7 +12667,7 @@ func decodeGetEventResponse(resp *http.Response) (res GetEventRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetEventNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12702,7 +12702,7 @@ func decodeGetEventResponse(resp *http.Response) (res GetEventRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetEventServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12864,7 +12864,7 @@ func decodeGetFlowDefinitionResponse(resp *http.Response) (res GetFlowDefinition
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetFlowDefinitionUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -12969,7 +12969,7 @@ func decodeGetFlowDefinitionResponse(resp *http.Response) (res GetFlowDefinition
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetFlowDefinitionInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -13004,7 +13004,7 @@ func decodeGetFlowDefinitionResponse(resp *http.Response) (res GetFlowDefinition
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetFlowDefinitionNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -13039,7 +13039,7 @@ func decodeGetFlowDefinitionResponse(resp *http.Response) (res GetFlowDefinition
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetFlowDefinitionServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -13556,7 +13556,7 @@ func decodeGetFlowStepResponse(resp *http.Response) (res GetFlowStepRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetFlowStepNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -13591,7 +13591,7 @@ func decodeGetFlowStepResponse(resp *http.Response) (res GetFlowStepRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetFlowStepServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -13718,7 +13718,7 @@ func decodeGetGrantResponse(resp *http.Response) (res GetGrantRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetGrantBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -13753,7 +13753,7 @@ func decodeGetGrantResponse(resp *http.Response) (res GetGrantRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetGrantUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -13858,7 +13858,7 @@ func decodeGetGrantResponse(resp *http.Response) (res GetGrantRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetGrantInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -13893,7 +13893,7 @@ func decodeGetGrantResponse(resp *http.Response) (res GetGrantRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetGrantNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -13928,7 +13928,7 @@ func decodeGetGrantResponse(resp *http.Response) (res GetGrantRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetGrantServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14055,7 +14055,7 @@ func decodeGetIdpResponse(resp *http.Response) (res GetIdpRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetIdpBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14090,7 +14090,7 @@ func decodeGetIdpResponse(resp *http.Response) (res GetIdpRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetIdpUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14195,7 +14195,7 @@ func decodeGetIdpResponse(resp *http.Response) (res GetIdpRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetIdpInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14230,7 +14230,7 @@ func decodeGetIdpResponse(resp *http.Response) (res GetIdpRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetIdpNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14265,7 +14265,7 @@ func decodeGetIdpResponse(resp *http.Response) (res GetIdpRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetIdpServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14392,7 +14392,7 @@ func decodeGetIdpRevisionResponse(resp *http.Response) (res GetIdpRevisionRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetIdpRevisionBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14427,7 +14427,7 @@ func decodeGetIdpRevisionResponse(resp *http.Response) (res GetIdpRevisionRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetIdpRevisionUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14532,7 +14532,7 @@ func decodeGetIdpRevisionResponse(resp *http.Response) (res GetIdpRevisionRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetIdpRevisionInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14567,7 +14567,7 @@ func decodeGetIdpRevisionResponse(resp *http.Response) (res GetIdpRevisionRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetIdpRevisionNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14602,7 +14602,7 @@ func decodeGetIdpRevisionResponse(resp *http.Response) (res GetIdpRevisionRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetIdpRevisionServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14729,7 +14729,7 @@ func decodeGetInvitationResponse(resp *http.Response) (res GetInvitationRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetInvitationBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14764,7 +14764,7 @@ func decodeGetInvitationResponse(resp *http.Response) (res GetInvitationRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetInvitationUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14869,7 +14869,7 @@ func decodeGetInvitationResponse(resp *http.Response) (res GetInvitationRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetInvitationInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14904,7 +14904,7 @@ func decodeGetInvitationResponse(resp *http.Response) (res GetInvitationRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetInvitationNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -14939,7 +14939,7 @@ func decodeGetInvitationResponse(resp *http.Response) (res GetInvitationRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetInvitationServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -15041,7 +15041,7 @@ func decodeGetLiveResponse(resp *http.Response) (res GetLiveRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetLiveBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -15076,7 +15076,7 @@ func decodeGetLiveResponse(resp *http.Response) (res GetLiveRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetLiveInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -15234,7 +15234,7 @@ func decodeGetMyPasswordStateResponse(resp *http.Response) (res GetMyPasswordSta
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyPasswordStateBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -15374,7 +15374,7 @@ func decodeGetMyPasswordStateResponse(resp *http.Response) (res GetMyPasswordSta
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyPasswordStateInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -15409,7 +15409,7 @@ func decodeGetMyPasswordStateResponse(resp *http.Response) (res GetMyPasswordSta
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyPasswordStateNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -15444,7 +15444,7 @@ func decodeGetMyPasswordStateResponse(resp *http.Response) (res GetMyPasswordSta
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyPasswordStateServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -15611,7 +15611,7 @@ func decodeGetMySessionResponse(resp *http.Response) (res GetMySessionRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMySessionBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -15871,7 +15871,7 @@ func decodeGetMySessionResponse(resp *http.Response) (res GetMySessionRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMySessionInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -15906,7 +15906,7 @@ func decodeGetMySessionResponse(resp *http.Response) (res GetMySessionRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMySessionNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -15941,7 +15941,7 @@ func decodeGetMySessionResponse(resp *http.Response) (res GetMySessionRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMySessionServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -16099,7 +16099,7 @@ func decodeGetMySessionCsrfTokenResponse(resp *http.Response) (res GetMySessionC
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMySessionCsrfTokenBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -16319,7 +16319,7 @@ func decodeGetMySessionCsrfTokenResponse(resp *http.Response) (res GetMySessionC
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMySessionCsrfTokenInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -16354,7 +16354,7 @@ func decodeGetMySessionCsrfTokenResponse(resp *http.Response) (res GetMySessionC
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMySessionCsrfTokenNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -16389,7 +16389,7 @@ func decodeGetMySessionCsrfTokenResponse(resp *http.Response) (res GetMySessionC
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMySessionCsrfTokenServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -16516,7 +16516,7 @@ func decodeGetMyUserResponse(resp *http.Response) (res GetMyUserRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyUserBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -16551,7 +16551,7 @@ func decodeGetMyUserResponse(resp *http.Response) (res GetMyUserRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyUserUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -16656,7 +16656,7 @@ func decodeGetMyUserResponse(resp *http.Response) (res GetMyUserRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyUserInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -16691,7 +16691,7 @@ func decodeGetMyUserResponse(resp *http.Response) (res GetMyUserRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyUserNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -16726,7 +16726,7 @@ func decodeGetMyUserResponse(resp *http.Response) (res GetMyUserRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyUserServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -16893,7 +16893,7 @@ func decodeGetMyUserSchemaResponse(resp *http.Response) (res GetMyUserSchemaRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyUserSchemaBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17033,7 +17033,7 @@ func decodeGetMyUserSchemaResponse(resp *http.Response) (res GetMyUserSchemaRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyUserSchemaInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17068,7 +17068,7 @@ func decodeGetMyUserSchemaResponse(resp *http.Response) (res GetMyUserSchemaRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyUserSchemaNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17103,7 +17103,7 @@ func decodeGetMyUserSchemaResponse(resp *http.Response) (res GetMyUserSchemaRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetMyUserSchemaServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17221,7 +17221,7 @@ func decodeGetOAuthSettingsResponse(resp *http.Response) (res GetOAuthSettingsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetOAuthSettingsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17256,7 +17256,7 @@ func decodeGetOAuthSettingsResponse(resp *http.Response) (res GetOAuthSettingsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetOAuthSettingsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17361,7 +17361,7 @@ func decodeGetOAuthSettingsResponse(resp *http.Response) (res GetOAuthSettingsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetOAuthSettingsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17396,7 +17396,7 @@ func decodeGetOAuthSettingsResponse(resp *http.Response) (res GetOAuthSettingsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetOAuthSettingsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17431,7 +17431,7 @@ func decodeGetOAuthSettingsResponse(resp *http.Response) (res GetOAuthSettingsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetOAuthSettingsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17558,7 +17558,7 @@ func decodeGetPolicyResponse(resp *http.Response) (res GetPolicyRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetPolicyBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17593,7 +17593,7 @@ func decodeGetPolicyResponse(resp *http.Response) (res GetPolicyRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetPolicyUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17698,7 +17698,7 @@ func decodeGetPolicyResponse(resp *http.Response) (res GetPolicyRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetPolicyInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17733,7 +17733,7 @@ func decodeGetPolicyResponse(resp *http.Response) (res GetPolicyRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetPolicyNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17768,7 +17768,7 @@ func decodeGetPolicyResponse(resp *http.Response) (res GetPolicyRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetPolicyServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17895,7 +17895,7 @@ func decodeGetPolicyRevisionResponse(resp *http.Response) (res GetPolicyRevision
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetPolicyRevisionBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -17930,7 +17930,7 @@ func decodeGetPolicyRevisionResponse(resp *http.Response) (res GetPolicyRevision
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetPolicyRevisionUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18035,7 +18035,7 @@ func decodeGetPolicyRevisionResponse(resp *http.Response) (res GetPolicyRevision
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetPolicyRevisionInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18070,7 +18070,7 @@ func decodeGetPolicyRevisionResponse(resp *http.Response) (res GetPolicyRevision
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetPolicyRevisionNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18105,7 +18105,7 @@ func decodeGetPolicyRevisionResponse(resp *http.Response) (res GetPolicyRevision
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetPolicyRevisionServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18232,7 +18232,7 @@ func decodeGetProjectResponse(resp *http.Response) (res GetProjectRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetProjectBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18267,7 +18267,7 @@ func decodeGetProjectResponse(resp *http.Response) (res GetProjectRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetProjectUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18372,7 +18372,7 @@ func decodeGetProjectResponse(resp *http.Response) (res GetProjectRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetProjectInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18407,7 +18407,7 @@ func decodeGetProjectResponse(resp *http.Response) (res GetProjectRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetProjectNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18442,7 +18442,7 @@ func decodeGetProjectResponse(resp *http.Response) (res GetProjectRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetProjectServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18569,7 +18569,7 @@ func decodeGetProjectClaimStatusResponse(resp *http.Response) (res GetProjectCla
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetProjectClaimStatusBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18604,7 +18604,7 @@ func decodeGetProjectClaimStatusResponse(resp *http.Response) (res GetProjectCla
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetProjectClaimStatusUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18779,7 +18779,7 @@ func decodeGetProjectClaimStatusResponse(resp *http.Response) (res GetProjectCla
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetProjectClaimStatusInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18814,7 +18814,7 @@ func decodeGetProjectClaimStatusResponse(resp *http.Response) (res GetProjectCla
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetProjectClaimStatusNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18849,7 +18849,7 @@ func decodeGetProjectClaimStatusResponse(resp *http.Response) (res GetProjectCla
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetProjectClaimStatusServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -18967,7 +18967,7 @@ func decodeGetProjectClaimWindowResponse(resp *http.Response) (res GetProjectCla
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetProjectClaimWindowBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19072,7 +19072,7 @@ func decodeGetProjectClaimWindowResponse(resp *http.Response) (res GetProjectCla
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetProjectClaimWindowInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19174,7 +19174,7 @@ func decodeGetReadyResponse(resp *http.Response) (res GetReadyRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetReadyBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19209,7 +19209,7 @@ func decodeGetReadyResponse(resp *http.Response) (res GetReadyRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetReadyInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19355,7 +19355,7 @@ func decodeGetReleaseResponse(resp *http.Response) (res GetReleaseRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetReleaseBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19390,7 +19390,7 @@ func decodeGetReleaseResponse(resp *http.Response) (res GetReleaseRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetReleaseUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19495,7 +19495,7 @@ func decodeGetReleaseResponse(resp *http.Response) (res GetReleaseRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetReleaseInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19530,7 +19530,7 @@ func decodeGetReleaseResponse(resp *http.Response) (res GetReleaseRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetReleaseNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19565,7 +19565,7 @@ func decodeGetReleaseResponse(resp *http.Response) (res GetReleaseRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetReleaseServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19692,7 +19692,7 @@ func decodeGetSchemaResponse(resp *http.Response) (res GetSchemaRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetSchemaBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19727,7 +19727,7 @@ func decodeGetSchemaResponse(resp *http.Response) (res GetSchemaRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetSchemaUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19832,7 +19832,7 @@ func decodeGetSchemaResponse(resp *http.Response) (res GetSchemaRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetSchemaInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19867,7 +19867,7 @@ func decodeGetSchemaResponse(resp *http.Response) (res GetSchemaRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetSchemaNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -19902,7 +19902,7 @@ func decodeGetSchemaResponse(resp *http.Response) (res GetSchemaRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetSchemaServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20029,7 +20029,7 @@ func decodeGetSessionResponse(resp *http.Response) (res GetSessionRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetSessionBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20064,7 +20064,7 @@ func decodeGetSessionResponse(resp *http.Response) (res GetSessionRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetSessionUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20169,7 +20169,7 @@ func decodeGetSessionResponse(resp *http.Response) (res GetSessionRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetSessionInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20204,7 +20204,7 @@ func decodeGetSessionResponse(resp *http.Response) (res GetSessionRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetSessionNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20239,7 +20239,7 @@ func decodeGetSessionResponse(resp *http.Response) (res GetSessionRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetSessionServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20366,7 +20366,7 @@ func decodeGetTeamResponse(resp *http.Response) (res GetTeamRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetTeamBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20401,7 +20401,7 @@ func decodeGetTeamResponse(resp *http.Response) (res GetTeamRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetTeamUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20506,7 +20506,7 @@ func decodeGetTeamResponse(resp *http.Response) (res GetTeamRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetTeamInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20541,7 +20541,7 @@ func decodeGetTeamResponse(resp *http.Response) (res GetTeamRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetTeamNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20576,7 +20576,7 @@ func decodeGetTeamResponse(resp *http.Response) (res GetTeamRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetTeamServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20703,7 +20703,7 @@ func decodeGetUserResponse(resp *http.Response) (res GetUserRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetUserBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20738,7 +20738,7 @@ func decodeGetUserResponse(resp *http.Response) (res GetUserRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetUserUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20843,7 +20843,7 @@ func decodeGetUserResponse(resp *http.Response) (res GetUserRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetUserInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20878,7 +20878,7 @@ func decodeGetUserResponse(resp *http.Response) (res GetUserRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetUserNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20913,7 +20913,7 @@ func decodeGetUserResponse(resp *http.Response) (res GetUserRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetUserServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21031,7 +21031,7 @@ func decodeGetUserPasswordStateResponse(resp *http.Response) (res GetUserPasswor
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetUserPasswordStateBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21066,7 +21066,7 @@ func decodeGetUserPasswordStateResponse(resp *http.Response) (res GetUserPasswor
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetUserPasswordStateUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21171,7 +21171,7 @@ func decodeGetUserPasswordStateResponse(resp *http.Response) (res GetUserPasswor
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetUserPasswordStateInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21206,7 +21206,7 @@ func decodeGetUserPasswordStateResponse(resp *http.Response) (res GetUserPasswor
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetUserPasswordStateNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21241,7 +21241,7 @@ func decodeGetUserPasswordStateResponse(resp *http.Response) (res GetUserPasswor
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetUserPasswordStateServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21368,7 +21368,7 @@ func decodeGetVariableResponse(resp *http.Response) (res GetVariableRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetVariableBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21403,7 +21403,7 @@ func decodeGetVariableResponse(resp *http.Response) (res GetVariableRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetVariableUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21508,7 +21508,7 @@ func decodeGetVariableResponse(resp *http.Response) (res GetVariableRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetVariableInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21543,7 +21543,7 @@ func decodeGetVariableResponse(resp *http.Response) (res GetVariableRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetVariableNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21578,7 +21578,7 @@ func decodeGetVariableResponse(resp *http.Response) (res GetVariableRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GetVariableServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21705,7 +21705,7 @@ func decodeListBrandingResponse(resp *http.Response) (res ListBrandingRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListBrandingBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21740,7 +21740,7 @@ func decodeListBrandingResponse(resp *http.Response) (res ListBrandingRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListBrandingUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21845,7 +21845,7 @@ func decodeListBrandingResponse(resp *http.Response) (res ListBrandingRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListBrandingInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21880,7 +21880,7 @@ func decodeListBrandingResponse(resp *http.Response) (res ListBrandingRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListBrandingNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -21915,7 +21915,7 @@ func decodeListBrandingResponse(resp *http.Response) (res ListBrandingRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListBrandingServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22042,7 +22042,7 @@ func decodeListDeploymentVariablesResponse(resp *http.Response) (res ListDeploym
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListDeploymentVariablesBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22077,7 +22077,7 @@ func decodeListDeploymentVariablesResponse(resp *http.Response) (res ListDeploym
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListDeploymentVariablesUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22182,7 +22182,7 @@ func decodeListDeploymentVariablesResponse(resp *http.Response) (res ListDeploym
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListDeploymentVariablesInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22217,7 +22217,7 @@ func decodeListDeploymentVariablesResponse(resp *http.Response) (res ListDeploym
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListDeploymentVariablesNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22252,7 +22252,7 @@ func decodeListDeploymentVariablesResponse(resp *http.Response) (res ListDeploym
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListDeploymentVariablesServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22379,7 +22379,7 @@ func decodeListDeploymentsResponse(resp *http.Response) (res ListDeploymentsRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListDeploymentsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22414,7 +22414,7 @@ func decodeListDeploymentsResponse(resp *http.Response) (res ListDeploymentsRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListDeploymentsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22519,7 +22519,7 @@ func decodeListDeploymentsResponse(resp *http.Response) (res ListDeploymentsRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListDeploymentsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22554,7 +22554,7 @@ func decodeListDeploymentsResponse(resp *http.Response) (res ListDeploymentsRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListDeploymentsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22589,7 +22589,7 @@ func decodeListDeploymentsResponse(resp *http.Response) (res ListDeploymentsRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListDeploymentsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22751,7 +22751,7 @@ func decodeListEventsResponse(resp *http.Response) (res ListEventsRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListEventsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22856,7 +22856,7 @@ func decodeListEventsResponse(resp *http.Response) (res ListEventsRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListEventsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22891,7 +22891,7 @@ func decodeListEventsResponse(resp *http.Response) (res ListEventsRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListEventsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22926,7 +22926,7 @@ func decodeListEventsResponse(resp *http.Response) (res ListEventsRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListEventsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23088,7 +23088,7 @@ func decodeListFlowDefinitionsResponse(resp *http.Response) (res ListFlowDefinit
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListFlowDefinitionsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23193,7 +23193,7 @@ func decodeListFlowDefinitionsResponse(resp *http.Response) (res ListFlowDefinit
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListFlowDefinitionsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23228,7 +23228,7 @@ func decodeListFlowDefinitionsResponse(resp *http.Response) (res ListFlowDefinit
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListFlowDefinitionsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23263,7 +23263,7 @@ func decodeListFlowDefinitionsResponse(resp *http.Response) (res ListFlowDefinit
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListFlowDefinitionsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23390,7 +23390,7 @@ func decodeListIdpRevisionsResponse(resp *http.Response) (res ListIdpRevisionsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListIdpRevisionsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23425,7 +23425,7 @@ func decodeListIdpRevisionsResponse(resp *http.Response) (res ListIdpRevisionsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListIdpRevisionsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23530,7 +23530,7 @@ func decodeListIdpRevisionsResponse(resp *http.Response) (res ListIdpRevisionsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListIdpRevisionsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23565,7 +23565,7 @@ func decodeListIdpRevisionsResponse(resp *http.Response) (res ListIdpRevisionsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListIdpRevisionsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23600,7 +23600,7 @@ func decodeListIdpRevisionsResponse(resp *http.Response) (res ListIdpRevisionsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListIdpRevisionsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23727,7 +23727,7 @@ func decodeListInvitationsResponse(resp *http.Response) (res ListInvitationsRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListInvitationsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23762,7 +23762,7 @@ func decodeListInvitationsResponse(resp *http.Response) (res ListInvitationsRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListInvitationsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23867,7 +23867,7 @@ func decodeListInvitationsResponse(resp *http.Response) (res ListInvitationsRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListInvitationsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23902,7 +23902,7 @@ func decodeListInvitationsResponse(resp *http.Response) (res ListInvitationsRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListInvitationsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -23937,7 +23937,7 @@ func decodeListInvitationsResponse(resp *http.Response) (res ListInvitationsRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListInvitationsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -24104,7 +24104,7 @@ func decodeListMyConsentsResponse(resp *http.Response) (res ListMyConsentsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyConsentsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -24209,7 +24209,7 @@ func decodeListMyConsentsResponse(resp *http.Response) (res ListMyConsentsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyConsentsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -24244,7 +24244,7 @@ func decodeListMyConsentsResponse(resp *http.Response) (res ListMyConsentsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyConsentsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -24279,7 +24279,7 @@ func decodeListMyConsentsResponse(resp *http.Response) (res ListMyConsentsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyConsentsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -24446,7 +24446,7 @@ func decodeListMyIdentityLinksResponse(resp *http.Response) (res ListMyIdentityL
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyIdentityLinksBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -24586,7 +24586,7 @@ func decodeListMyIdentityLinksResponse(resp *http.Response) (res ListMyIdentityL
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyIdentityLinksInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -24621,7 +24621,7 @@ func decodeListMyIdentityLinksResponse(resp *http.Response) (res ListMyIdentityL
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyIdentityLinksNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -24656,7 +24656,7 @@ func decodeListMyIdentityLinksResponse(resp *http.Response) (res ListMyIdentityL
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyIdentityLinksServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -24823,7 +24823,7 @@ func decodeListMyPasskeysResponse(resp *http.Response) (res ListMyPasskeysRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyPasskeysBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -24963,7 +24963,7 @@ func decodeListMyPasskeysResponse(resp *http.Response) (res ListMyPasskeysRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyPasskeysInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -24998,7 +24998,7 @@ func decodeListMyPasskeysResponse(resp *http.Response) (res ListMyPasskeysRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyPasskeysNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -25033,7 +25033,7 @@ func decodeListMyPasskeysResponse(resp *http.Response) (res ListMyPasskeysRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyPasskeysServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -25200,7 +25200,7 @@ func decodeListMyPersonalAccessTokensResponse(resp *http.Response) (res ListMyPe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyPersonalAccessTokensBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -25235,7 +25235,7 @@ func decodeListMyPersonalAccessTokensResponse(resp *http.Response) (res ListMyPe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyPersonalAccessTokensUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -25305,7 +25305,7 @@ func decodeListMyPersonalAccessTokensResponse(resp *http.Response) (res ListMyPe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyPersonalAccessTokensInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -25340,7 +25340,7 @@ func decodeListMyPersonalAccessTokensResponse(resp *http.Response) (res ListMyPe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyPersonalAccessTokensNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -25375,7 +25375,7 @@ func decodeListMyPersonalAccessTokensResponse(resp *http.Response) (res ListMyPe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyPersonalAccessTokensServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -25542,7 +25542,7 @@ func decodeListMyProjectsResponse(resp *http.Response) (res ListMyProjectsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyProjectsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -25647,7 +25647,7 @@ func decodeListMyProjectsResponse(resp *http.Response) (res ListMyProjectsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyProjectsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -25682,7 +25682,7 @@ func decodeListMyProjectsResponse(resp *http.Response) (res ListMyProjectsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyProjectsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -25717,7 +25717,7 @@ func decodeListMyProjectsResponse(resp *http.Response) (res ListMyProjectsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyProjectsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -25989,7 +25989,7 @@ func decodeListMySessionsResponse(resp *http.Response) (res ListMySessionsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMySessionsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26024,7 +26024,7 @@ func decodeListMySessionsResponse(resp *http.Response) (res ListMySessionsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMySessionsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26059,7 +26059,7 @@ func decodeListMySessionsResponse(resp *http.Response) (res ListMySessionsRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMySessionsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26226,7 +26226,7 @@ func decodeListMyTeamsResponse(resp *http.Response) (res ListMyTeamsRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyTeamsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26366,7 +26366,7 @@ func decodeListMyTeamsResponse(resp *http.Response) (res ListMyTeamsRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyTeamsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26401,7 +26401,7 @@ func decodeListMyTeamsResponse(resp *http.Response) (res ListMyTeamsRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyTeamsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26436,7 +26436,7 @@ func decodeListMyTeamsResponse(resp *http.Response) (res ListMyTeamsRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListMyTeamsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26563,7 +26563,7 @@ func decodeListPoliciesResponse(resp *http.Response) (res ListPoliciesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListPoliciesBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26598,7 +26598,7 @@ func decodeListPoliciesResponse(resp *http.Response) (res ListPoliciesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListPoliciesUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26703,7 +26703,7 @@ func decodeListPoliciesResponse(resp *http.Response) (res ListPoliciesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListPoliciesInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26738,7 +26738,7 @@ func decodeListPoliciesResponse(resp *http.Response) (res ListPoliciesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListPoliciesNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26773,7 +26773,7 @@ func decodeListPoliciesResponse(resp *http.Response) (res ListPoliciesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListPoliciesServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26900,7 +26900,7 @@ func decodeListPolicyRevisionsResponse(resp *http.Response) (res ListPolicyRevis
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListPolicyRevisionsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -26935,7 +26935,7 @@ func decodeListPolicyRevisionsResponse(resp *http.Response) (res ListPolicyRevis
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListPolicyRevisionsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27040,7 +27040,7 @@ func decodeListPolicyRevisionsResponse(resp *http.Response) (res ListPolicyRevis
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListPolicyRevisionsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27075,7 +27075,7 @@ func decodeListPolicyRevisionsResponse(resp *http.Response) (res ListPolicyRevis
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListPolicyRevisionsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27110,7 +27110,7 @@ func decodeListPolicyRevisionsResponse(resp *http.Response) (res ListPolicyRevis
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListPolicyRevisionsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27272,7 +27272,7 @@ func decodeListProjectMembersResponse(resp *http.Response) (res ListProjectMembe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListProjectMembersUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27377,7 +27377,7 @@ func decodeListProjectMembersResponse(resp *http.Response) (res ListProjectMembe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListProjectMembersInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27412,7 +27412,7 @@ func decodeListProjectMembersResponse(resp *http.Response) (res ListProjectMembe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListProjectMembersNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27447,7 +27447,7 @@ func decodeListProjectMembersResponse(resp *http.Response) (res ListProjectMembe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListProjectMembersServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27574,7 +27574,7 @@ func decodeListProjectPreviewsResponse(resp *http.Response) (res ListProjectPrev
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListProjectPreviewsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27609,7 +27609,7 @@ func decodeListProjectPreviewsResponse(resp *http.Response) (res ListProjectPrev
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListProjectPreviewsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27714,7 +27714,7 @@ func decodeListProjectPreviewsResponse(resp *http.Response) (res ListProjectPrev
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListProjectPreviewsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27749,7 +27749,7 @@ func decodeListProjectPreviewsResponse(resp *http.Response) (res ListProjectPrev
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListProjectPreviewsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27784,7 +27784,7 @@ func decodeListProjectPreviewsResponse(resp *http.Response) (res ListProjectPrev
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListProjectPreviewsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27911,7 +27911,7 @@ func decodeListReleasesResponse(resp *http.Response) (res ListReleasesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListReleasesBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -27946,7 +27946,7 @@ func decodeListReleasesResponse(resp *http.Response) (res ListReleasesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListReleasesUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28051,7 +28051,7 @@ func decodeListReleasesResponse(resp *http.Response) (res ListReleasesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListReleasesInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28086,7 +28086,7 @@ func decodeListReleasesResponse(resp *http.Response) (res ListReleasesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListReleasesNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28121,7 +28121,7 @@ func decodeListReleasesResponse(resp *http.Response) (res ListReleasesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListReleasesServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28248,7 +28248,7 @@ func decodeListSchemasResponse(resp *http.Response) (res ListSchemasRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListSchemasBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28283,7 +28283,7 @@ func decodeListSchemasResponse(resp *http.Response) (res ListSchemasRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListSchemasUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28388,7 +28388,7 @@ func decodeListSchemasResponse(resp *http.Response) (res ListSchemasRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListSchemasInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28423,7 +28423,7 @@ func decodeListSchemasResponse(resp *http.Response) (res ListSchemasRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListSchemasNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28458,7 +28458,7 @@ func decodeListSchemasResponse(resp *http.Response) (res ListSchemasRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListSchemasServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28585,7 +28585,7 @@ func decodeListUserIdentityLinksResponse(resp *http.Response) (res ListUserIdent
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserIdentityLinksBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28620,7 +28620,7 @@ func decodeListUserIdentityLinksResponse(resp *http.Response) (res ListUserIdent
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserIdentityLinksUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28725,7 +28725,7 @@ func decodeListUserIdentityLinksResponse(resp *http.Response) (res ListUserIdent
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserIdentityLinksInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28760,7 +28760,7 @@ func decodeListUserIdentityLinksResponse(resp *http.Response) (res ListUserIdent
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserIdentityLinksNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28795,7 +28795,7 @@ func decodeListUserIdentityLinksResponse(resp *http.Response) (res ListUserIdent
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserIdentityLinksServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28922,7 +28922,7 @@ func decodeListUserPasskeysResponse(resp *http.Response) (res ListUserPasskeysRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserPasskeysBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -28957,7 +28957,7 @@ func decodeListUserPasskeysResponse(resp *http.Response) (res ListUserPasskeysRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserPasskeysUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29062,7 +29062,7 @@ func decodeListUserPasskeysResponse(resp *http.Response) (res ListUserPasskeysRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserPasskeysInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29097,7 +29097,7 @@ func decodeListUserPasskeysResponse(resp *http.Response) (res ListUserPasskeysRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserPasskeysNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29132,7 +29132,7 @@ func decodeListUserPasskeysResponse(resp *http.Response) (res ListUserPasskeysRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserPasskeysServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29259,7 +29259,7 @@ func decodeListUserTeamsResponse(resp *http.Response) (res ListUserTeamsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserTeamsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29294,7 +29294,7 @@ func decodeListUserTeamsResponse(resp *http.Response) (res ListUserTeamsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserTeamsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29399,7 +29399,7 @@ func decodeListUserTeamsResponse(resp *http.Response) (res ListUserTeamsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserTeamsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29434,7 +29434,7 @@ func decodeListUserTeamsResponse(resp *http.Response) (res ListUserTeamsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserTeamsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29469,7 +29469,7 @@ func decodeListUserTeamsResponse(resp *http.Response) (res ListUserTeamsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListUserTeamsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29596,7 +29596,7 @@ func decodeListVariablesResponse(resp *http.Response) (res ListVariablesRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListVariablesBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29631,7 +29631,7 @@ func decodeListVariablesResponse(resp *http.Response) (res ListVariablesRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListVariablesUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29736,7 +29736,7 @@ func decodeListVariablesResponse(resp *http.Response) (res ListVariablesRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListVariablesInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29771,7 +29771,7 @@ func decodeListVariablesResponse(resp *http.Response) (res ListVariablesRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListVariablesNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29806,7 +29806,7 @@ func decodeListVariablesResponse(resp *http.Response) (res ListVariablesRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ListVariablesServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29933,7 +29933,7 @@ func decodeLookupInvitationResponse(resp *http.Response) (res LookupInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response LookupInvitationBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -29968,7 +29968,7 @@ func decodeLookupInvitationResponse(resp *http.Response) (res LookupInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response LookupInvitationUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -30073,7 +30073,7 @@ func decodeLookupInvitationResponse(resp *http.Response) (res LookupInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response LookupInvitationInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -30108,7 +30108,7 @@ func decodeLookupInvitationResponse(resp *http.Response) (res LookupInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response LookupInvitationNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -30143,7 +30143,7 @@ func decodeLookupInvitationResponse(resp *http.Response) (res LookupInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response LookupInvitationServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -30349,7 +30349,7 @@ func decodePublishApplicationResponse(resp *http.Response) (res PublishApplicati
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishApplicationUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -30524,7 +30524,7 @@ func decodePublishApplicationResponse(resp *http.Response) (res PublishApplicati
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishApplicationInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -30559,7 +30559,7 @@ func decodePublishApplicationResponse(resp *http.Response) (res PublishApplicati
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishApplicationNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -30594,7 +30594,7 @@ func decodePublishApplicationResponse(resp *http.Response) (res PublishApplicati
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishApplicationServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -30756,7 +30756,7 @@ func decodePublishBrandingResponse(resp *http.Response) (res PublishBrandingRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishBrandingUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -30861,7 +30861,7 @@ func decodePublishBrandingResponse(resp *http.Response) (res PublishBrandingRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishBrandingInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -30896,7 +30896,7 @@ func decodePublishBrandingResponse(resp *http.Response) (res PublishBrandingRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishBrandingNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -30931,7 +30931,7 @@ func decodePublishBrandingResponse(resp *http.Response) (res PublishBrandingRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishBrandingServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -31093,7 +31093,7 @@ func decodePublishFlowDefinitionResponse(resp *http.Response) (res PublishFlowDe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishFlowDefinitionUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -31268,7 +31268,7 @@ func decodePublishFlowDefinitionResponse(resp *http.Response) (res PublishFlowDe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishFlowDefinitionNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -31303,7 +31303,7 @@ func decodePublishFlowDefinitionResponse(resp *http.Response) (res PublishFlowDe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishFlowDefinitionServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -31509,7 +31509,7 @@ func decodePublishIdpResponse(resp *http.Response) (res PublishIdpRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishIdpUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -31684,7 +31684,7 @@ func decodePublishIdpResponse(resp *http.Response) (res PublishIdpRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishIdpNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -31719,7 +31719,7 @@ func decodePublishIdpResponse(resp *http.Response) (res PublishIdpRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishIdpServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -31881,7 +31881,7 @@ func decodePublishPolicyResponse(resp *http.Response) (res PublishPolicyRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishPolicyUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32021,7 +32021,7 @@ func decodePublishPolicyResponse(resp *http.Response) (res PublishPolicyRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishPolicyInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32056,7 +32056,7 @@ func decodePublishPolicyResponse(resp *http.Response) (res PublishPolicyRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishPolicyNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32091,7 +32091,7 @@ func decodePublishPolicyResponse(resp *http.Response) (res PublishPolicyRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishPolicyServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32253,7 +32253,7 @@ func decodePublishSchemaResponse(resp *http.Response) (res PublishSchemaRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishSchemaUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32393,7 +32393,7 @@ func decodePublishSchemaResponse(resp *http.Response) (res PublishSchemaRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishSchemaInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32428,7 +32428,7 @@ func decodePublishSchemaResponse(resp *http.Response) (res PublishSchemaRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishSchemaNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32463,7 +32463,7 @@ func decodePublishSchemaResponse(resp *http.Response) (res PublishSchemaRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response PublishSchemaServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32590,7 +32590,7 @@ func decodeQueryApplicationsResponse(resp *http.Response) (res QueryApplications
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryApplicationsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32625,7 +32625,7 @@ func decodeQueryApplicationsResponse(resp *http.Response) (res QueryApplications
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryApplicationsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32730,7 +32730,7 @@ func decodeQueryApplicationsResponse(resp *http.Response) (res QueryApplications
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryApplicationsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32765,7 +32765,7 @@ func decodeQueryApplicationsResponse(resp *http.Response) (res QueryApplications
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryApplicationsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32800,7 +32800,7 @@ func decodeQueryApplicationsResponse(resp *http.Response) (res QueryApplications
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryApplicationsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -32962,7 +32962,7 @@ func decodeQueryGrantsResponse(resp *http.Response) (res QueryGrantsRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryGrantsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -33067,7 +33067,7 @@ func decodeQueryGrantsResponse(resp *http.Response) (res QueryGrantsRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryGrantsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -33102,7 +33102,7 @@ func decodeQueryGrantsResponse(resp *http.Response) (res QueryGrantsRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryGrantsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -33137,7 +33137,7 @@ func decodeQueryGrantsResponse(resp *http.Response) (res QueryGrantsRes, _ error
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryGrantsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -33264,7 +33264,7 @@ func decodeQueryIdpsResponse(resp *http.Response) (res QueryIdpsRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryIdpsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -33299,7 +33299,7 @@ func decodeQueryIdpsResponse(resp *http.Response) (res QueryIdpsRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryIdpsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -33404,7 +33404,7 @@ func decodeQueryIdpsResponse(resp *http.Response) (res QueryIdpsRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryIdpsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -33439,7 +33439,7 @@ func decodeQueryIdpsResponse(resp *http.Response) (res QueryIdpsRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryIdpsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -33474,7 +33474,7 @@ func decodeQueryIdpsResponse(resp *http.Response) (res QueryIdpsRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryIdpsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -33636,7 +33636,7 @@ func decodeQueryProjectsResponse(resp *http.Response) (res QueryProjectsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryProjectsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -33776,7 +33776,7 @@ func decodeQueryProjectsResponse(resp *http.Response) (res QueryProjectsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryProjectsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -33811,7 +33811,7 @@ func decodeQueryProjectsResponse(resp *http.Response) (res QueryProjectsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryProjectsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -33846,7 +33846,7 @@ func decodeQueryProjectsResponse(resp *http.Response) (res QueryProjectsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryProjectsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34008,7 +34008,7 @@ func decodeQuerySessionsResponse(resp *http.Response) (res QuerySessionsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QuerySessionsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34113,7 +34113,7 @@ func decodeQuerySessionsResponse(resp *http.Response) (res QuerySessionsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QuerySessionsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34148,7 +34148,7 @@ func decodeQuerySessionsResponse(resp *http.Response) (res QuerySessionsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QuerySessionsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34183,7 +34183,7 @@ func decodeQuerySessionsResponse(resp *http.Response) (res QuerySessionsRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QuerySessionsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34310,7 +34310,7 @@ func decodeQueryTeamsResponse(resp *http.Response) (res QueryTeamsRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryTeamsBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34345,7 +34345,7 @@ func decodeQueryTeamsResponse(resp *http.Response) (res QueryTeamsRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryTeamsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34485,7 +34485,7 @@ func decodeQueryTeamsResponse(resp *http.Response) (res QueryTeamsRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryTeamsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34520,7 +34520,7 @@ func decodeQueryTeamsResponse(resp *http.Response) (res QueryTeamsRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryTeamsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34555,7 +34555,7 @@ func decodeQueryTeamsResponse(resp *http.Response) (res QueryTeamsRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryTeamsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34682,7 +34682,7 @@ func decodeQueryUsersResponse(resp *http.Response) (res QueryUsersRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryUsersBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34717,7 +34717,7 @@ func decodeQueryUsersResponse(resp *http.Response) (res QueryUsersRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryUsersUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34822,7 +34822,7 @@ func decodeQueryUsersResponse(resp *http.Response) (res QueryUsersRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryUsersInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34857,7 +34857,7 @@ func decodeQueryUsersResponse(resp *http.Response) (res QueryUsersRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryUsersNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -34892,7 +34892,7 @@ func decodeQueryUsersResponse(resp *http.Response) (res QueryUsersRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response QueryUsersServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35054,7 +35054,7 @@ func decodeRejectInvitationResponse(resp *http.Response) (res RejectInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RejectInvitationUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35194,7 +35194,7 @@ func decodeRejectInvitationResponse(resp *http.Response) (res RejectInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RejectInvitationInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35229,7 +35229,7 @@ func decodeRejectInvitationResponse(resp *http.Response) (res RejectInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RejectInvitationNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35264,7 +35264,7 @@ func decodeRejectInvitationResponse(resp *http.Response) (res RejectInvitationRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RejectInvitationServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35385,7 +35385,7 @@ func decodeRemoveProjectOriginResponse(resp *http.Response) (res RemoveProjectOr
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RemoveProjectOriginUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35490,7 +35490,7 @@ func decodeRemoveProjectOriginResponse(resp *http.Response) (res RemoveProjectOr
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RemoveProjectOriginInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35525,7 +35525,7 @@ func decodeRemoveProjectOriginResponse(resp *http.Response) (res RemoveProjectOr
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RemoveProjectOriginNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35560,7 +35560,7 @@ func decodeRemoveProjectOriginResponse(resp *http.Response) (res RemoveProjectOr
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RemoveProjectOriginServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35681,7 +35681,7 @@ func decodeRemoveProjectPreviewResponse(resp *http.Response) (res RemoveProjectP
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RemoveProjectPreviewUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35786,7 +35786,7 @@ func decodeRemoveProjectPreviewResponse(resp *http.Response) (res RemoveProjectP
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RemoveProjectPreviewInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35821,7 +35821,7 @@ func decodeRemoveProjectPreviewResponse(resp *http.Response) (res RemoveProjectP
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RemoveProjectPreviewNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35856,7 +35856,7 @@ func decodeRemoveProjectPreviewResponse(resp *http.Response) (res RemoveProjectP
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RemoveProjectPreviewServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -35942,7 +35942,7 @@ func decodeRevokeMyConsentResponse(resp *http.Response) (res RevokeMyConsentRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMyConsentBadRequest
+			var response BadRequestResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -36082,7 +36082,7 @@ func decodeRevokeMyConsentResponse(resp *http.Response) (res RevokeMyConsentRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMyConsentInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -36117,7 +36117,7 @@ func decodeRevokeMyConsentResponse(resp *http.Response) (res RevokeMyConsentRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMyConsentNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -36152,7 +36152,7 @@ func decodeRevokeMyConsentResponse(resp *http.Response) (res RevokeMyConsentRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMyConsentServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -36343,7 +36343,7 @@ func decodeRevokeMyConsentsResponse(resp *http.Response) (res RevokeMyConsentsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMyConsentsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -36378,7 +36378,7 @@ func decodeRevokeMyConsentsResponse(resp *http.Response) (res RevokeMyConsentsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMyConsentsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -36413,7 +36413,7 @@ func decodeRevokeMyConsentsResponse(resp *http.Response) (res RevokeMyConsentsRe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMyConsentsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -36534,7 +36534,7 @@ func decodeRevokeMyPersonalAccessTokenResponse(resp *http.Response) (res RevokeM
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMyPersonalAccessTokenUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -36639,7 +36639,7 @@ func decodeRevokeMyPersonalAccessTokenResponse(resp *http.Response) (res RevokeM
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMyPersonalAccessTokenInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -36674,7 +36674,7 @@ func decodeRevokeMyPersonalAccessTokenResponse(resp *http.Response) (res RevokeM
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMyPersonalAccessTokenNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -36709,7 +36709,7 @@ func decodeRevokeMyPersonalAccessTokenResponse(resp *http.Response) (res RevokeM
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMyPersonalAccessTokenServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -36969,7 +36969,7 @@ func decodeRevokeMySessionResponse(resp *http.Response) (res RevokeMySessionRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMySessionInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37004,7 +37004,7 @@ func decodeRevokeMySessionResponse(resp *http.Response) (res RevokeMySessionRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMySessionNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37039,7 +37039,7 @@ func decodeRevokeMySessionResponse(resp *http.Response) (res RevokeMySessionRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeMySessionServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37201,7 +37201,7 @@ func decodeRevokeReleaseResponse(resp *http.Response) (res RevokeReleaseRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeReleaseUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37350,7 +37350,7 @@ func decodeRevokeReleaseResponse(resp *http.Response) (res RevokeReleaseRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeReleaseInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37385,7 +37385,7 @@ func decodeRevokeReleaseResponse(resp *http.Response) (res RevokeReleaseRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeReleaseNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37420,7 +37420,7 @@ func decodeRevokeReleaseResponse(resp *http.Response) (res RevokeReleaseRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeReleaseServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37541,7 +37541,7 @@ func decodeRevokeSessionResponse(resp *http.Response) (res RevokeSessionRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeSessionUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37646,7 +37646,7 @@ func decodeRevokeSessionResponse(resp *http.Response) (res RevokeSessionRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeSessionInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37681,7 +37681,7 @@ func decodeRevokeSessionResponse(resp *http.Response) (res RevokeSessionRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeSessionNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37716,7 +37716,7 @@ func decodeRevokeSessionResponse(resp *http.Response) (res RevokeSessionRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeSessionServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37837,7 +37837,7 @@ func decodeRevokeUserConsentsResponse(resp *http.Response) (res RevokeUserConsen
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeUserConsentsUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37942,7 +37942,7 @@ func decodeRevokeUserConsentsResponse(resp *http.Response) (res RevokeUserConsen
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeUserConsentsInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -37977,7 +37977,7 @@ func decodeRevokeUserConsentsResponse(resp *http.Response) (res RevokeUserConsen
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeUserConsentsNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -38012,7 +38012,7 @@ func decodeRevokeUserConsentsResponse(resp *http.Response) (res RevokeUserConsen
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RevokeUserConsentsServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -38218,7 +38218,7 @@ func decodeRollbackDeploymentResponse(resp *http.Response) (res RollbackDeployme
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RollbackDeploymentUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -38402,7 +38402,7 @@ func decodeRollbackDeploymentResponse(resp *http.Response) (res RollbackDeployme
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RollbackDeploymentNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -38437,7 +38437,7 @@ func decodeRollbackDeploymentResponse(resp *http.Response) (res RollbackDeployme
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RollbackDeploymentServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -38590,7 +38590,7 @@ func decodeRotateApplicationClientSecretResponse(resp *http.Response) (res Rotat
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RotateApplicationClientSecretUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -38730,7 +38730,7 @@ func decodeRotateApplicationClientSecretResponse(resp *http.Response) (res Rotat
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RotateApplicationClientSecretInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -38765,7 +38765,7 @@ func decodeRotateApplicationClientSecretResponse(resp *http.Response) (res Rotat
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RotateApplicationClientSecretNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -38800,7 +38800,7 @@ func decodeRotateApplicationClientSecretResponse(resp *http.Response) (res Rotat
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response RotateApplicationClientSecretServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -39067,7 +39067,7 @@ func decodeSearchResponse(resp *http.Response) (res SearchRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SearchInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -39102,7 +39102,7 @@ func decodeSearchResponse(resp *http.Response) (res SearchRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SearchNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -39137,7 +39137,7 @@ func decodeSearchResponse(resp *http.Response) (res SearchRes, _ error) {
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SearchServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -39258,7 +39258,7 @@ func decodeSetUserPasswordResponse(resp *http.Response) (res SetUserPasswordRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SetUserPasswordUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -39498,7 +39498,7 @@ func decodeSetUserPasswordResponse(resp *http.Response) (res SetUserPasswordRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SetUserPasswordInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -39533,7 +39533,7 @@ func decodeSetUserPasswordResponse(resp *http.Response) (res SetUserPasswordRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SetUserPasswordNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -39568,7 +39568,7 @@ func decodeSetUserPasswordResponse(resp *http.Response) (res SetUserPasswordRes,
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SetUserPasswordServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -39730,7 +39730,7 @@ func decodeSetVariablesResponse(resp *http.Response) (res SetVariablesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SetVariablesUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -39870,7 +39870,7 @@ func decodeSetVariablesResponse(resp *http.Response) (res SetVariablesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SetVariablesNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -39905,7 +39905,7 @@ func decodeSetVariablesResponse(resp *http.Response) (res SetVariablesRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SetVariablesServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -40511,7 +40511,7 @@ func decodeSubmitFlowStepResponse(resp *http.Response) (res SubmitFlowStepRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SubmitFlowStepNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -40546,7 +40546,7 @@ func decodeSubmitFlowStepResponse(resp *http.Response) (res SubmitFlowStepRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response SubmitFlowStepServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -40708,7 +40708,7 @@ func decodeUpdateMyUserResponse(resp *http.Response) (res UpdateMyUserRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateMyUserUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -40848,7 +40848,7 @@ func decodeUpdateMyUserResponse(resp *http.Response) (res UpdateMyUserRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateMyUserInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -40883,7 +40883,7 @@ func decodeUpdateMyUserResponse(resp *http.Response) (res UpdateMyUserRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateMyUserNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -40918,7 +40918,7 @@ func decodeUpdateMyUserResponse(resp *http.Response) (res UpdateMyUserRes, _ err
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateMyUserServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -41080,7 +41080,7 @@ func decodeUpdateProjectResponse(resp *http.Response) (res UpdateProjectRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateProjectUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -41185,7 +41185,7 @@ func decodeUpdateProjectResponse(resp *http.Response) (res UpdateProjectRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateProjectInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -41220,7 +41220,7 @@ func decodeUpdateProjectResponse(resp *http.Response) (res UpdateProjectRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateProjectNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -41255,7 +41255,7 @@ func decodeUpdateProjectResponse(resp *http.Response) (res UpdateProjectRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateProjectServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -41417,7 +41417,7 @@ func decodeUpdateTeamResponse(resp *http.Response) (res UpdateTeamRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateTeamUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -41557,7 +41557,7 @@ func decodeUpdateTeamResponse(resp *http.Response) (res UpdateTeamRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateTeamInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -41592,7 +41592,7 @@ func decodeUpdateTeamResponse(resp *http.Response) (res UpdateTeamRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateTeamNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -41627,7 +41627,7 @@ func decodeUpdateTeamResponse(resp *http.Response) (res UpdateTeamRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateTeamServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -41789,7 +41789,7 @@ func decodeUpdateUserResponse(resp *http.Response) (res UpdateUserRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateUserUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -41929,7 +41929,7 @@ func decodeUpdateUserResponse(resp *http.Response) (res UpdateUserRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateUserInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -41964,7 +41964,7 @@ func decodeUpdateUserResponse(resp *http.Response) (res UpdateUserRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateUserNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -41999,7 +41999,7 @@ func decodeUpdateUserResponse(resp *http.Response) (res UpdateUserRes, _ error) 
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response UpdateUserServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -42161,7 +42161,7 @@ func decodeVerifyAuthAttemptChallengeResponse(resp *http.Response) (res VerifyAu
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response VerifyAuthAttemptChallengeUnauthorized
+			var response UnauthorizedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -42366,7 +42366,7 @@ func decodeVerifyAuthAttemptChallengeResponse(resp *http.Response) (res VerifyAu
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response VerifyAuthAttemptChallengeInternalServerError
+			var response InternalServerErrorResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -42401,7 +42401,7 @@ func decodeVerifyAuthAttemptChallengeResponse(resp *http.Response) (res VerifyAu
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response VerifyAuthAttemptChallengeNotImplemented
+			var response NotImplementedResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -42436,7 +42436,7 @@ func decodeVerifyAuthAttemptChallengeResponse(resp *http.Response) (res VerifyAu
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response VerifyAuthAttemptChallengeServiceUnavailable
+			var response ServiceUnavailableResponse
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err

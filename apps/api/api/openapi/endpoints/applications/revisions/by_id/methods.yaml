@@ -49,19 +49,19 @@ get:
                       redirect_uris:
                         - https://shop.example.com/callback
     '400':
-      $ref: getApplicationRevision-bad-request.yaml
+      $ref: ../../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getApplicationRevision-unauthorized.yaml
+      $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getApplicationRevision-forbidden.yaml
     '404':
       $ref: getApplicationRevision-not-found.yaml
     '500':
-      $ref: getApplicationRevision-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getApplicationRevision-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getApplicationRevision-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

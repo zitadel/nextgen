@@ -49,19 +49,19 @@ get:
                         - https://shop.example.com/callback
                         - http://localhost:3000/callback
     '400':
-      $ref: getApplication-bad-request.yaml
+      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getApplication-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getApplication-forbidden.yaml
     '404':
       $ref: getApplication-not-found.yaml
     '500':
-      $ref: getApplication-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getApplication-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getApplication-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

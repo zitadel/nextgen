@@ -32,17 +32,17 @@ post:
     '400':
       $ref: createAuthAttemptChallenge-bad-request.yaml
     '401':
-      $ref: createAuthAttemptChallenge-unauthorized.yaml
+      $ref: ../../../../components/responses/unauthorized-response.yaml
     '404':
       $ref: createAuthAttemptChallenge-not-found.yaml
     '409':
       $ref: createAuthAttemptChallenge-conflict.yaml
     '500':
-      $ref: createAuthAttemptChallenge-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: createAuthAttemptChallenge-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: createAuthAttemptChallenge-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

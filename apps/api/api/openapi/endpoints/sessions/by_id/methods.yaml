@@ -28,19 +28,19 @@ get:
           schema:
             $ref: ../session-response.yaml
     '400':
-      $ref: getSession-bad-request.yaml
+      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getSession-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getSession-forbidden.yaml
     '404':
       $ref: getSession-not-found.yaml
     '500':
-      $ref: getSession-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getSession-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getSession-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -77,17 +77,17 @@ delete:
     '400':
       $ref: revokeSession-bad-request.yaml
     '401':
-      $ref: revokeSession-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: revokeSession-forbidden.yaml
     '404':
       $ref: revokeSession-not-found.yaml
     '500':
-      $ref: revokeSession-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: revokeSession-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: revokeSession-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

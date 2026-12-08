@@ -238,7 +238,7 @@ post:
                 code: rel.revoked
                 message: 'release: revoked'
     '401':
-      $ref: createDeployment-unauthorized.yaml
+      $ref: ../../components/responses/unauthorized-response.yaml
     '403':
       $ref: createDeployment-forbidden.yaml
     '404':
@@ -246,9 +246,9 @@ post:
     '500':
       $ref: createDeployment-internal-server-error.yaml
     '501':
-      $ref: createDeployment-not-implemented.yaml
+      $ref: ../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: createDeployment-service-unavailable.yaml
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -468,19 +468,19 @@ get:
                           revision_id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
                 next_page_token: null
     '400':
-      $ref: listDeployments-bad-request.yaml
+      $ref: ../../components/responses/bad-request-response.yaml
     '401':
-      $ref: listDeployments-unauthorized.yaml
+      $ref: ../../components/responses/unauthorized-response.yaml
     '403':
       $ref: listDeployments-forbidden.yaml
     '404':
       $ref: listDeployments-not-found.yaml
     '500':
-      $ref: listDeployments-internal-server-error.yaml
+      $ref: ../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: listDeployments-not-implemented.yaml
+      $ref: ../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: listDeployments-service-unavailable.yaml
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

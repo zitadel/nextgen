@@ -152,7 +152,7 @@ post:
     '400':
       $ref: createRelease-bad-request.yaml
     '401':
-      $ref: createRelease-unauthorized.yaml
+      $ref: ../../components/responses/unauthorized-response.yaml
     '403':
       $ref: createRelease-forbidden.yaml
     '404':
@@ -160,11 +160,11 @@ post:
     '409':
       $ref: createRelease-conflict.yaml
     '500':
-      $ref: createRelease-internal-server-error.yaml
+      $ref: ../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: createRelease-not-implemented.yaml
+      $ref: ../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: createRelease-service-unavailable.yaml
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -279,19 +279,19 @@ get:
               value:
                 releases: []
     '400':
-      $ref: listReleases-bad-request.yaml
+      $ref: ../../components/responses/bad-request-response.yaml
     '401':
-      $ref: listReleases-unauthorized.yaml
+      $ref: ../../components/responses/unauthorized-response.yaml
     '403':
       $ref: listReleases-forbidden.yaml
     '404':
       $ref: listReleases-not-found.yaml
     '500':
-      $ref: listReleases-internal-server-error.yaml
+      $ref: ../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: listReleases-not-implemented.yaml
+      $ref: ../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: listReleases-service-unavailable.yaml
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

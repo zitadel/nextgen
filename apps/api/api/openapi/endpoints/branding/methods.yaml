@@ -37,17 +37,17 @@ post:
     '400':
       $ref: publishBranding-bad-request.yaml
     '401':
-      $ref: publishBranding-unauthorized.yaml
+      $ref: ../../components/responses/unauthorized-response.yaml
     '403':
       $ref: publishBranding-forbidden.yaml
     '404':
       $ref: publishBranding-not-found.yaml
     '500':
-      $ref: publishBranding-internal-server-error.yaml
+      $ref: ../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: publishBranding-not-implemented.yaml
+      $ref: ../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: publishBranding-service-unavailable.yaml
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -102,19 +102,19 @@ get:
                   - id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
                     created_at: '2026-06-20T08:00:00Z'
     '400':
-      $ref: listBranding-bad-request.yaml
+      $ref: ../../components/responses/bad-request-response.yaml
     '401':
-      $ref: listBranding-unauthorized.yaml
+      $ref: ../../components/responses/unauthorized-response.yaml
     '403':
       $ref: listBranding-forbidden.yaml
     '404':
       $ref: listBranding-not-found.yaml
     '500':
-      $ref: listBranding-internal-server-error.yaml
+      $ref: ../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: listBranding-not-implemented.yaml
+      $ref: ../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: listBranding-service-unavailable.yaml
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

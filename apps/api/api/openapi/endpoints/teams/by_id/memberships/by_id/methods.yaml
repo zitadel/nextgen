@@ -41,7 +41,7 @@ delete:
     '400':
       $ref: deleteTeamMembership-bad-request.yaml
     '401':
-      $ref: deleteTeamMembership-unauthorized.yaml
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: deleteTeamMembership-forbidden.yaml
     '404':
@@ -49,11 +49,11 @@ delete:
     '409':
       $ref: deleteTeamMembership-conflict.yaml
     '500':
-      $ref: deleteTeamMembership-internal-server-error.yaml
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: deleteTeamMembership-not-implemented.yaml
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: deleteTeamMembership-service-unavailable.yaml
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

@@ -56,13 +56,13 @@ get:
           schema:
             $ref: ../../../components/schemas/errors/sess-not_found.yaml
     '400':
-      $ref: getMySession-bad-request.yaml
+      $ref: ../../../components/responses/bad-request-response.yaml
     '500':
-      $ref: getMySession-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getMySession-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getMySession-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -110,11 +110,11 @@ delete:
     '404':
       $ref: revokeMySession-not-found.yaml
     '500':
-      $ref: revokeMySession-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: revokeMySession-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: revokeMySession-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

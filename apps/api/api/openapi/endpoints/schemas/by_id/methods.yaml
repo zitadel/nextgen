@@ -31,19 +31,19 @@ get:
           schema:
             $ref: ../schema.yaml
     '400':
-      $ref: getSchema-bad-request.yaml
+      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getSchema-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getSchema-forbidden.yaml
     '404':
       $ref: getSchema-not-found.yaml
     '500':
-      $ref: getSchema-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getSchema-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getSchema-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

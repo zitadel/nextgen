@@ -23,9 +23,9 @@ get:
               summary: Server is live
               value: ok
     '400':
-      $ref: getLive-bad-request.yaml
+      $ref: ../../components/responses/bad-request-response.yaml
     '500':
-      $ref: getLive-internal-server-error.yaml
+      $ref: ../../components/responses/internal-server-error-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

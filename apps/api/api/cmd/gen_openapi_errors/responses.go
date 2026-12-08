@@ -45,6 +45,12 @@ func removeStaleErrorResponses(dir, operationID string, written map[int]string) 
 	}
 }
 
+// isSharedResponse reports whether ref names one of the shared error responses
+// this generator writes under components/responses.
+func isSharedResponse(ref string) bool {
+	return strings.Contains(ref, sharedResponsesDir+"/")
+}
+
 type responseEntry struct {
 	key   string
 	lines []string
@@ -59,6 +65,9 @@ func (e responseEntry) generatedRef(dir, operationID string) bool {
 			continue
 		}
 		ref = strings.TrimSpace(ref)
+		if isSharedResponse(ref) {
+			return true
+		}
 		if strings.Contains(ref, "/") || !strings.HasPrefix(ref, operationID+"-") {
 			return false
 		}
@@ -97,6 +106,9 @@ func (e responseEntry) customized(dir, operationID string) bool {
 			return true
 		}
 		if response.Ref != "" {
+			if isSharedResponse(response.Ref) {
+				continue
+			}
 			if !strings.Contains(response.Ref, "/") && strings.HasPrefix(response.Ref, operationID+"-") {
 				head, err := os.ReadFile(filepath.Join(dir, response.Ref))
 				return err == nil && !strings.HasPrefix(string(head), generatedHeader)

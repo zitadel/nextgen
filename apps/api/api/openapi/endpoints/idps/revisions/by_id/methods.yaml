@@ -60,19 +60,19 @@ get:
                     static_authorize_parameters:
                       prompt: select_account
     '400':
-      $ref: getIdpRevision-bad-request.yaml
+      $ref: ../../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getIdpRevision-unauthorized.yaml
+      $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getIdpRevision-forbidden.yaml
     '404':
       $ref: getIdpRevision-not-found.yaml
     '500':
-      $ref: getIdpRevision-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getIdpRevision-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getIdpRevision-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

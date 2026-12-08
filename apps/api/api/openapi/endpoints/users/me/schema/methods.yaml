@@ -42,15 +42,15 @@ get:
           schema:
             $ref: ../../../../components/schemas/errors/user-not_found.yaml
     '400':
-      $ref: getMyUserSchema-bad-request.yaml
+      $ref: ../../../../components/responses/bad-request-response.yaml
     '403':
       $ref: getMyUserSchema-forbidden.yaml
     '500':
-      $ref: getMyUserSchema-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getMyUserSchema-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getMyUserSchema-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

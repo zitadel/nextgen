@@ -576,9 +576,9 @@ func TestInvitationRedeem(t *testing.T) {
 		// Deactivation leaves the session usable; the redeem calls refuse it.
 		require.NoError(t, stmts.DeactivateUser(t.Context(), platform.ID, colleagueID))
 
-		require.IsType(t, &api.LookupInvitationUnauthorized{}, lookup(t, colleague, token))
-		require.IsType(t, &api.RejectInvitationUnauthorized{}, reject(t, colleague, token))
-		require.IsType(t, &api.AcceptInvitationUnauthorized{}, accept(t, colleague, token))
+		require.IsType(t, &api.UnauthorizedResponse{}, lookup(t, colleague, token))
+		require.IsType(t, &api.UnauthorizedResponse{}, reject(t, colleague, token))
+		require.IsType(t, &api.UnauthorizedResponse{}, accept(t, colleague, token))
 
 		got, err := owner.GetInvitation(t.Context(), api.GetInvitationParams{InvitationID: created.ID, ProjectID: projectID})
 		require.NoError(t, err)
@@ -617,7 +617,7 @@ func TestInvitationRedeem(t *testing.T) {
 		outsider, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		outsider.SetSessionToken(cookie.Value)
-		require.IsType(t, &api.AcceptInvitationUnauthorized{}, accept(t, outsider, token))
+		require.IsType(t, &api.UnauthorizedResponse{}, accept(t, outsider, token))
 	})
 
 	t.Run("an inviter who lost admin", func(t *testing.T) {

@@ -45,15 +45,15 @@ get:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
     '400':
-      $ref: listMyConsents-bad-request.yaml
+      $ref: ../../../../components/responses/bad-request-response.yaml
     '403':
       $ref: listMyConsents-forbidden.yaml
     '500':
-      $ref: listMyConsents-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: listMyConsents-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: listMyConsents-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -101,11 +101,11 @@ delete:
     '403':
       $ref: revokeMyConsents-forbidden.yaml
     '500':
-      $ref: revokeMyConsents-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: revokeMyConsents-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: revokeMyConsents-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

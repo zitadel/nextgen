@@ -49,15 +49,15 @@ get:
           schema:
             $ref: ../../../../components/schemas/errors/sess-project_mismatch.yaml
     '400':
-      $ref: getMySessionCsrfToken-bad-request.yaml
+      $ref: ../../../../components/responses/bad-request-response.yaml
     '404':
       $ref: getMySessionCsrfToken-not-found.yaml
     '500':
-      $ref: getMySessionCsrfToken-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getMySessionCsrfToken-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getMySessionCsrfToken-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

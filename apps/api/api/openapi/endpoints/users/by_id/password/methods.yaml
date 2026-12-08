@@ -21,19 +21,19 @@ get:
           schema:
             $ref: user-password-state.yaml
     '400':
-      $ref: getUserPasswordState-bad-request.yaml
+      $ref: ../../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getUserPasswordState-unauthorized.yaml
+      $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getUserPasswordState-forbidden.yaml
     '404':
       $ref: getUserPasswordState-not-found.yaml
     '500':
-      $ref: getUserPasswordState-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getUserPasswordState-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getUserPasswordState-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -135,7 +135,7 @@ put:
     '400':
       $ref: setUserPassword-bad-request.yaml
     '401':
-      $ref: setUserPassword-unauthorized.yaml
+      $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: setUserPassword-forbidden.yaml
     '404':
@@ -143,11 +143,11 @@ put:
     '409':
       $ref: setUserPassword-conflict.yaml
     '500':
-      $ref: setUserPassword-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: setUserPassword-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: setUserPassword-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

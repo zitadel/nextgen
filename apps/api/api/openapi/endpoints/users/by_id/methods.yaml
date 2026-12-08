@@ -49,19 +49,19 @@ get:
           schema:
             $ref: ../user.yaml
     '400':
-      $ref: getUser-bad-request.yaml
+      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getUser-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getUser-forbidden.yaml
     '404':
       $ref: getUser-not-found.yaml
     '500':
-      $ref: getUser-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getUser-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getUser-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -129,7 +129,7 @@ patch:
     '400':
       $ref: updateUser-bad-request.yaml
     '401':
-      $ref: updateUser-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: updateUser-forbidden.yaml
     '404':
@@ -137,11 +137,11 @@ patch:
     '409':
       $ref: updateUser-conflict.yaml
     '500':
-      $ref: updateUser-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: updateUser-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: updateUser-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -189,7 +189,7 @@ delete:
       '400':
         $ref: deleteUser-bad-request.yaml
       '401':
-        $ref: deleteUser-unauthorized.yaml
+        $ref: ../../../components/responses/unauthorized-response.yaml
       '403':
         $ref: deleteUser-forbidden.yaml
       '404':
@@ -197,11 +197,11 @@ delete:
       '409':
         $ref: deleteUser-conflict.yaml
       '500':
-        $ref: deleteUser-internal-server-error.yaml
+        $ref: ../../../components/responses/internal-server-error-response.yaml
       '501':
-        $ref: deleteUser-not-implemented.yaml
+        $ref: ../../../components/responses/not-implemented-response.yaml
       '503':
-        $ref: deleteUser-service-unavailable.yaml
+        $ref: ../../../components/responses/service-unavailable-response.yaml
       default:
         description: Any other error, with the shared error body.
         content:

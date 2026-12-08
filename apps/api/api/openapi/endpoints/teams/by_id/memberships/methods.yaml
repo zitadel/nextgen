@@ -55,7 +55,7 @@ post:
     '400':
       $ref: createTeamMembership-bad-request.yaml
     '401':
-      $ref: createTeamMembership-unauthorized.yaml
+      $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: createTeamMembership-forbidden.yaml
     '404':
@@ -63,11 +63,11 @@ post:
     '409':
       $ref: createTeamMembership-conflict.yaml
     '500':
-      $ref: createTeamMembership-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: createTeamMembership-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: createTeamMembership-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

@@ -105,11 +105,11 @@ post:
     '404':
       $ref: search-not-found.yaml
     '500':
-      $ref: search-internal-server-error.yaml
+      $ref: ../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: search-not-implemented.yaml
+      $ref: ../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: search-service-unavailable.yaml
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

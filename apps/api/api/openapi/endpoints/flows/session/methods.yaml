@@ -100,9 +100,9 @@ get:
     '500':
       $ref: getFlowStep-internal-server-error.yaml
     '501':
-      $ref: getFlowStep-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getFlowStep-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

@@ -57,7 +57,7 @@ post:
     '400':
       $ref: createProject-bad-request.yaml
     '401':
-      $ref: createProject-unauthorized.yaml
+      $ref: ../../components/responses/unauthorized-response.yaml
     '403':
       $ref: createProject-forbidden.yaml
     '409':
@@ -65,9 +65,9 @@ post:
     '500':
       $ref: createProject-internal-server-error.yaml
     '501':
-      $ref: createProject-not-implemented.yaml
+      $ref: ../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: createProject-service-unavailable.yaml
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

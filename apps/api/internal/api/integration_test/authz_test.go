@@ -306,7 +306,7 @@ func TestManagementAuthz(t *testing.T) {
 			// typed unauthorized decode pins that a bearer is now mandatory.
 			resp, err := anon.CreateTeam(t.Context(), &api.CreateTeamRequest{Name: helpers.TeamName()}, api.CreateTeamParams{ProjectID: victimID})
 			require.NoError(t, err)
-			require.IsType(t, &api.CreateTeamUnauthorized{}, resp, helpers.MustMarshal(t, resp))
+			require.IsType(t, &api.UnauthorizedResponse{}, resp, helpers.MustMarshal(t, resp))
 			assertAuthzError(t, resp, "auth.unauthorized")
 		})
 	})
@@ -698,7 +698,10 @@ func errorOf(t *testing.T, resp any) apiError {
 	require.NotEmpty(t, parsed.Code, "response is not error-shaped: %T: %s", resp, helpers.MustMarshal(t, resp))
 
 	if status == 0 {
-		name := reflect.TypeOf(resp).Elem().Name()
+		// A shared response is named for its status with a suffix
+		// (UnauthorizedResponse), an operation's own after the operation
+		// (GetProjectNotFound).
+		name := strings.TrimSuffix(reflect.TypeOf(resp).Elem().Name(), "Response")
 		for _, candidate := range statusByTypeSuffix {
 			if strings.HasSuffix(name, candidate.suffix) {
 				status = candidate.status

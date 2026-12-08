@@ -28,19 +28,19 @@ get:
           schema:
             $ref: ../variable-by-kind.yaml
     '400':
-      $ref: getVariable-bad-request.yaml
+      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getVariable-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getVariable-forbidden.yaml
     '404':
       $ref: getVariable-not-found.yaml
     '500':
-      $ref: getVariable-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getVariable-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getVariable-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -76,17 +76,17 @@ delete:
     '400':
       $ref: deleteVariable-bad-request.yaml
     '401':
-      $ref: deleteVariable-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: deleteVariable-forbidden.yaml
     '404':
       $ref: deleteVariable-not-found.yaml
     '500':
-      $ref: deleteVariable-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: deleteVariable-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: deleteVariable-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

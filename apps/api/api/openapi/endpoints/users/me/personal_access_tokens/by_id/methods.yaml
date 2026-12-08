@@ -29,17 +29,17 @@ delete:
     '400':
       $ref: revokeMyPersonalAccessToken-bad-request.yaml
     '401':
-      $ref: revokeMyPersonalAccessToken-unauthorized.yaml
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: revokeMyPersonalAccessToken-forbidden.yaml
     '404':
       $ref: revokeMyPersonalAccessToken-not-found.yaml
     '500':
-      $ref: revokeMyPersonalAccessToken-internal-server-error.yaml
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: revokeMyPersonalAccessToken-not-implemented.yaml
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: revokeMyPersonalAccessToken-service-unavailable.yaml
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

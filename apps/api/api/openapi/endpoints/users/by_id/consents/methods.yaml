@@ -44,17 +44,17 @@ delete:
     '400':
       $ref: revokeUserConsents-bad-request.yaml
     '401':
-      $ref: revokeUserConsents-unauthorized.yaml
+      $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: revokeUserConsents-forbidden.yaml
     '404':
       $ref: revokeUserConsents-not-found.yaml
     '500':
-      $ref: revokeUserConsents-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: revokeUserConsents-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: revokeUserConsents-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

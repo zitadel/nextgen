@@ -689,7 +689,7 @@ func TestGrantQuery(t *testing.T) {
 		require.NoError(t, err)
 		resp, err := anon.QueryGrants(t.Context(), &api.QueryGrantsRequest{}, params)
 		require.NoError(t, err)
-		require.IsType(t, &api.QueryGrantsUnauthorized{}, resp, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.UnauthorizedResponse{}, resp, helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("403 without operator project.write", func(t *testing.T) {

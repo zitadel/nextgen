@@ -47,7 +47,7 @@ post:
     '400':
       $ref: createUserPasskeyRegistration-bad-request.yaml
     '401':
-      $ref: createUserPasskeyRegistration-unauthorized.yaml
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: createUserPasskeyRegistration-forbidden.yaml
     '404':
@@ -55,11 +55,11 @@ post:
     '409':
       $ref: createUserPasskeyRegistration-conflict.yaml
     '500':
-      $ref: createUserPasskeyRegistration-internal-server-error.yaml
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: createUserPasskeyRegistration-not-implemented.yaml
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: createUserPasskeyRegistration-service-unavailable.yaml
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

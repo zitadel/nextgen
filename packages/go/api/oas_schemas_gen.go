@@ -314,49 +314,6 @@ func NewInvSelfAcceptAcceptInvitationForbidden(v InvSelfAccept) AcceptInvitation
 
 func (*AcceptInvitationForbidden) acceptInvitationRes() {}
 
-// AcceptInvitationInternalServerError represents sum type.
-type AcceptInvitationInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     AcceptInvitationInternalServerErrorType
-	Internal Internal
-}
-
-// AcceptInvitationInternalServerErrorType is oneOf type of AcceptInvitationInternalServerError.
-type AcceptInvitationInternalServerErrorType string
-
-// Possible values for AcceptInvitationInternalServerErrorType.
-const (
-	InternalAcceptInvitationInternalServerError AcceptInvitationInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether AcceptInvitationInternalServerError is Internal.
-func (s AcceptInvitationInternalServerError) IsInternal() bool {
-	return s.Type == InternalAcceptInvitationInternalServerError
-}
-
-// SetInternal sets AcceptInvitationInternalServerError to Internal.
-func (s *AcceptInvitationInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalAcceptInvitationInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if AcceptInvitationInternalServerError is Internal.
-func (s AcceptInvitationInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalAcceptInvitationInternalServerError returns new AcceptInvitationInternalServerError from Internal.
-func NewInternalAcceptInvitationInternalServerError(v Internal) AcceptInvitationInternalServerError {
-	var s AcceptInvitationInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*AcceptInvitationInternalServerError) acceptInvitationRes() {}
-
 // AcceptInvitationNotFound represents sum type.
 type AcceptInvitationNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -399,135 +356,6 @@ func NewInvNotFoundAcceptInvitationNotFound(v InvNotFound) AcceptInvitationNotFo
 }
 
 func (*AcceptInvitationNotFound) acceptInvitationRes() {}
-
-// AcceptInvitationNotImplemented represents sum type.
-type AcceptInvitationNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           AcceptInvitationNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// AcceptInvitationNotImplementedType is oneOf type of AcceptInvitationNotImplemented.
-type AcceptInvitationNotImplementedType string
-
-// Possible values for AcceptInvitationNotImplementedType.
-const (
-	NotImplementedAcceptInvitationNotImplemented AcceptInvitationNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether AcceptInvitationNotImplemented is NotImplemented.
-func (s AcceptInvitationNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedAcceptInvitationNotImplemented
-}
-
-// SetNotImplemented sets AcceptInvitationNotImplemented to NotImplemented.
-func (s *AcceptInvitationNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedAcceptInvitationNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if AcceptInvitationNotImplemented is NotImplemented.
-func (s AcceptInvitationNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedAcceptInvitationNotImplemented returns new AcceptInvitationNotImplemented from NotImplemented.
-func NewNotImplementedAcceptInvitationNotImplemented(v NotImplemented) AcceptInvitationNotImplemented {
-	var s AcceptInvitationNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*AcceptInvitationNotImplemented) acceptInvitationRes() {}
-
-// AcceptInvitationServiceUnavailable represents sum type.
-type AcceptInvitationServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        AcceptInvitationServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// AcceptInvitationServiceUnavailableType is oneOf type of AcceptInvitationServiceUnavailable.
-type AcceptInvitationServiceUnavailableType string
-
-// Possible values for AcceptInvitationServiceUnavailableType.
-const (
-	UnavailableAcceptInvitationServiceUnavailable AcceptInvitationServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether AcceptInvitationServiceUnavailable is Unavailable.
-func (s AcceptInvitationServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableAcceptInvitationServiceUnavailable
-}
-
-// SetUnavailable sets AcceptInvitationServiceUnavailable to Unavailable.
-func (s *AcceptInvitationServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableAcceptInvitationServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if AcceptInvitationServiceUnavailable is Unavailable.
-func (s AcceptInvitationServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableAcceptInvitationServiceUnavailable returns new AcceptInvitationServiceUnavailable from Unavailable.
-func NewUnavailableAcceptInvitationServiceUnavailable(v Unavailable) AcceptInvitationServiceUnavailable {
-	var s AcceptInvitationServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*AcceptInvitationServiceUnavailable) acceptInvitationRes() {}
-
-// AcceptInvitationUnauthorized represents sum type.
-type AcceptInvitationUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             AcceptInvitationUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// AcceptInvitationUnauthorizedType is oneOf type of AcceptInvitationUnauthorized.
-type AcceptInvitationUnauthorizedType string
-
-// Possible values for AcceptInvitationUnauthorizedType.
-const (
-	AuthUnauthorizedAcceptInvitationUnauthorized AcceptInvitationUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether AcceptInvitationUnauthorized is AuthUnauthorized.
-func (s AcceptInvitationUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedAcceptInvitationUnauthorized
-}
-
-// SetAuthUnauthorized sets AcceptInvitationUnauthorized to AuthUnauthorized.
-func (s *AcceptInvitationUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedAcceptInvitationUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if AcceptInvitationUnauthorized is AuthUnauthorized.
-func (s AcceptInvitationUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedAcceptInvitationUnauthorized returns new AcceptInvitationUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedAcceptInvitationUnauthorized(v AuthUnauthorized) AcceptInvitationUnauthorized {
-	var s AcceptInvitationUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*AcceptInvitationUnauthorized) acceptInvitationRes() {}
 
 // The origin pattern as the project stores it.
 // Ref: #
@@ -899,49 +727,6 @@ func NewOriginPermissionDeniedAddProjectOriginForbidden(v OriginPermissionDenied
 
 func (*AddProjectOriginForbidden) addProjectOriginRes() {}
 
-// AddProjectOriginInternalServerError represents sum type.
-type AddProjectOriginInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     AddProjectOriginInternalServerErrorType
-	Internal Internal
-}
-
-// AddProjectOriginInternalServerErrorType is oneOf type of AddProjectOriginInternalServerError.
-type AddProjectOriginInternalServerErrorType string
-
-// Possible values for AddProjectOriginInternalServerErrorType.
-const (
-	InternalAddProjectOriginInternalServerError AddProjectOriginInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether AddProjectOriginInternalServerError is Internal.
-func (s AddProjectOriginInternalServerError) IsInternal() bool {
-	return s.Type == InternalAddProjectOriginInternalServerError
-}
-
-// SetInternal sets AddProjectOriginInternalServerError to Internal.
-func (s *AddProjectOriginInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalAddProjectOriginInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if AddProjectOriginInternalServerError is Internal.
-func (s AddProjectOriginInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalAddProjectOriginInternalServerError returns new AddProjectOriginInternalServerError from Internal.
-func NewInternalAddProjectOriginInternalServerError(v Internal) AddProjectOriginInternalServerError {
-	var s AddProjectOriginInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*AddProjectOriginInternalServerError) addProjectOriginRes() {}
-
 // AddProjectOriginNotFound represents sum type.
 type AddProjectOriginNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -1012,135 +797,6 @@ func NewProjNotFoundAddProjectOriginNotFound(v ProjNotFound) AddProjectOriginNot
 }
 
 func (*AddProjectOriginNotFound) addProjectOriginRes() {}
-
-// AddProjectOriginNotImplemented represents sum type.
-type AddProjectOriginNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           AddProjectOriginNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// AddProjectOriginNotImplementedType is oneOf type of AddProjectOriginNotImplemented.
-type AddProjectOriginNotImplementedType string
-
-// Possible values for AddProjectOriginNotImplementedType.
-const (
-	NotImplementedAddProjectOriginNotImplemented AddProjectOriginNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether AddProjectOriginNotImplemented is NotImplemented.
-func (s AddProjectOriginNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedAddProjectOriginNotImplemented
-}
-
-// SetNotImplemented sets AddProjectOriginNotImplemented to NotImplemented.
-func (s *AddProjectOriginNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedAddProjectOriginNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if AddProjectOriginNotImplemented is NotImplemented.
-func (s AddProjectOriginNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedAddProjectOriginNotImplemented returns new AddProjectOriginNotImplemented from NotImplemented.
-func NewNotImplementedAddProjectOriginNotImplemented(v NotImplemented) AddProjectOriginNotImplemented {
-	var s AddProjectOriginNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*AddProjectOriginNotImplemented) addProjectOriginRes() {}
-
-// AddProjectOriginServiceUnavailable represents sum type.
-type AddProjectOriginServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        AddProjectOriginServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// AddProjectOriginServiceUnavailableType is oneOf type of AddProjectOriginServiceUnavailable.
-type AddProjectOriginServiceUnavailableType string
-
-// Possible values for AddProjectOriginServiceUnavailableType.
-const (
-	UnavailableAddProjectOriginServiceUnavailable AddProjectOriginServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether AddProjectOriginServiceUnavailable is Unavailable.
-func (s AddProjectOriginServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableAddProjectOriginServiceUnavailable
-}
-
-// SetUnavailable sets AddProjectOriginServiceUnavailable to Unavailable.
-func (s *AddProjectOriginServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableAddProjectOriginServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if AddProjectOriginServiceUnavailable is Unavailable.
-func (s AddProjectOriginServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableAddProjectOriginServiceUnavailable returns new AddProjectOriginServiceUnavailable from Unavailable.
-func NewUnavailableAddProjectOriginServiceUnavailable(v Unavailable) AddProjectOriginServiceUnavailable {
-	var s AddProjectOriginServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*AddProjectOriginServiceUnavailable) addProjectOriginRes() {}
-
-// AddProjectOriginUnauthorized represents sum type.
-type AddProjectOriginUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             AddProjectOriginUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// AddProjectOriginUnauthorizedType is oneOf type of AddProjectOriginUnauthorized.
-type AddProjectOriginUnauthorizedType string
-
-// Possible values for AddProjectOriginUnauthorizedType.
-const (
-	AuthUnauthorizedAddProjectOriginUnauthorized AddProjectOriginUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether AddProjectOriginUnauthorized is AuthUnauthorized.
-func (s AddProjectOriginUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedAddProjectOriginUnauthorized
-}
-
-// SetAuthUnauthorized sets AddProjectOriginUnauthorized to AuthUnauthorized.
-func (s *AddProjectOriginUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedAddProjectOriginUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if AddProjectOriginUnauthorized is AuthUnauthorized.
-func (s AddProjectOriginUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedAddProjectOriginUnauthorized returns new AddProjectOriginUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedAddProjectOriginUnauthorized(v AuthUnauthorized) AddProjectOriginUnauthorized {
-	var s AddProjectOriginUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*AddProjectOriginUnauthorized) addProjectOriginRes() {}
 
 // Merged schema.
 // Ref: #
@@ -12496,6 +12152,101 @@ func (s *AuthzRevokedEventDelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
+// BadRequestResponse represents sum type.
+type BadRequestResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       BadRequestResponseType
+	ReqInvalid ReqInvalid
+}
+
+// BadRequestResponseType is oneOf type of BadRequestResponse.
+type BadRequestResponseType string
+
+// Possible values for BadRequestResponseType.
+const (
+	ReqInvalidBadRequestResponse BadRequestResponseType = "req.invalid"
+)
+
+// IsReqInvalid reports whether BadRequestResponse is ReqInvalid.
+func (s BadRequestResponse) IsReqInvalid() bool { return s.Type == ReqInvalidBadRequestResponse }
+
+// SetReqInvalid sets BadRequestResponse to ReqInvalid.
+func (s *BadRequestResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidBadRequestResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if BadRequestResponse is ReqInvalid.
+func (s BadRequestResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidBadRequestResponse returns new BadRequestResponse from ReqInvalid.
+func NewReqInvalidBadRequestResponse(v ReqInvalid) BadRequestResponse {
+	var s BadRequestResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*BadRequestResponse) getApplicationRes()             {}
+func (*BadRequestResponse) getApplicationRevisionRes()     {}
+func (*BadRequestResponse) getAuthAttemptRes()             {}
+func (*BadRequestResponse) getBrandingRes()                {}
+func (*BadRequestResponse) getDeploymentRes()              {}
+func (*BadRequestResponse) getGrantRes()                   {}
+func (*BadRequestResponse) getIdpRes()                     {}
+func (*BadRequestResponse) getIdpRevisionRes()             {}
+func (*BadRequestResponse) getInvitationRes()              {}
+func (*BadRequestResponse) getLiveRes()                    {}
+func (*BadRequestResponse) getMyPasswordStateRes()         {}
+func (*BadRequestResponse) getMySessionCsrfTokenRes()      {}
+func (*BadRequestResponse) getMySessionRes()               {}
+func (*BadRequestResponse) getMyUserRes()                  {}
+func (*BadRequestResponse) getMyUserSchemaRes()            {}
+func (*BadRequestResponse) getOAuthSettingsRes()           {}
+func (*BadRequestResponse) getPolicyRes()                  {}
+func (*BadRequestResponse) getPolicyRevisionRes()          {}
+func (*BadRequestResponse) getProjectClaimStatusRes()      {}
+func (*BadRequestResponse) getProjectClaimWindowRes()      {}
+func (*BadRequestResponse) getProjectRes()                 {}
+func (*BadRequestResponse) getReadyRes()                   {}
+func (*BadRequestResponse) getReleaseRes()                 {}
+func (*BadRequestResponse) getSchemaRes()                  {}
+func (*BadRequestResponse) getSessionRes()                 {}
+func (*BadRequestResponse) getTeamRes()                    {}
+func (*BadRequestResponse) getUserPasswordStateRes()       {}
+func (*BadRequestResponse) getUserRes()                    {}
+func (*BadRequestResponse) getVariableRes()                {}
+func (*BadRequestResponse) listBrandingRes()               {}
+func (*BadRequestResponse) listDeploymentVariablesRes()    {}
+func (*BadRequestResponse) listDeploymentsRes()            {}
+func (*BadRequestResponse) listIdpRevisionsRes()           {}
+func (*BadRequestResponse) listInvitationsRes()            {}
+func (*BadRequestResponse) listMyConsentsRes()             {}
+func (*BadRequestResponse) listMyIdentityLinksRes()        {}
+func (*BadRequestResponse) listMyPasskeysRes()             {}
+func (*BadRequestResponse) listMyPersonalAccessTokensRes() {}
+func (*BadRequestResponse) listMyProjectsRes()             {}
+func (*BadRequestResponse) listMyTeamsRes()                {}
+func (*BadRequestResponse) listPoliciesRes()               {}
+func (*BadRequestResponse) listPolicyRevisionsRes()        {}
+func (*BadRequestResponse) listProjectPreviewsRes()        {}
+func (*BadRequestResponse) listReleasesRes()               {}
+func (*BadRequestResponse) listSchemasRes()                {}
+func (*BadRequestResponse) listUserIdentityLinksRes()      {}
+func (*BadRequestResponse) listUserPasskeysRes()           {}
+func (*BadRequestResponse) listUserTeamsRes()              {}
+func (*BadRequestResponse) listVariablesRes()              {}
+func (*BadRequestResponse) lookupInvitationRes()           {}
+func (*BadRequestResponse) queryApplicationsRes()          {}
+func (*BadRequestResponse) queryIdpsRes()                  {}
+func (*BadRequestResponse) queryTeamsRes()                 {}
+func (*BadRequestResponse) queryUsersRes()                 {}
+func (*BadRequestResponse) revokeMyConsentRes()            {}
+
 // The request body for beginning a WebAuthn registration ceremony for the user.
 //
 // Management callers are not browsers, so the relying-party parameters cannot be derived from an
@@ -14594,49 +14345,6 @@ func NewRelProjectNotFoundBuildReleaseNotFound(v RelProjectNotFound) BuildReleas
 
 func (*BuildReleaseNotFound) buildReleaseRes() {}
 
-// BuildReleaseNotImplemented represents sum type.
-type BuildReleaseNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           BuildReleaseNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// BuildReleaseNotImplementedType is oneOf type of BuildReleaseNotImplemented.
-type BuildReleaseNotImplementedType string
-
-// Possible values for BuildReleaseNotImplementedType.
-const (
-	NotImplementedBuildReleaseNotImplemented BuildReleaseNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether BuildReleaseNotImplemented is NotImplemented.
-func (s BuildReleaseNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedBuildReleaseNotImplemented
-}
-
-// SetNotImplemented sets BuildReleaseNotImplemented to NotImplemented.
-func (s *BuildReleaseNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedBuildReleaseNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if BuildReleaseNotImplemented is NotImplemented.
-func (s BuildReleaseNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedBuildReleaseNotImplemented returns new BuildReleaseNotImplemented from NotImplemented.
-func NewNotImplementedBuildReleaseNotImplemented(v NotImplemented) BuildReleaseNotImplemented {
-	var s BuildReleaseNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*BuildReleaseNotImplemented) buildReleaseRes() {}
-
 type BuildReleaseOK Release
 
 func (*BuildReleaseOK) buildReleaseRes() {}
@@ -14697,92 +14405,6 @@ func (s *BuildReleaseRequest) SetGitSha(val OptString) {
 func (s *BuildReleaseRequest) SetGitDirty(val OptBool) {
 	s.GitDirty = val
 }
-
-// BuildReleaseServiceUnavailable represents sum type.
-type BuildReleaseServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        BuildReleaseServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// BuildReleaseServiceUnavailableType is oneOf type of BuildReleaseServiceUnavailable.
-type BuildReleaseServiceUnavailableType string
-
-// Possible values for BuildReleaseServiceUnavailableType.
-const (
-	UnavailableBuildReleaseServiceUnavailable BuildReleaseServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether BuildReleaseServiceUnavailable is Unavailable.
-func (s BuildReleaseServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableBuildReleaseServiceUnavailable
-}
-
-// SetUnavailable sets BuildReleaseServiceUnavailable to Unavailable.
-func (s *BuildReleaseServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableBuildReleaseServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if BuildReleaseServiceUnavailable is Unavailable.
-func (s BuildReleaseServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableBuildReleaseServiceUnavailable returns new BuildReleaseServiceUnavailable from Unavailable.
-func NewUnavailableBuildReleaseServiceUnavailable(v Unavailable) BuildReleaseServiceUnavailable {
-	var s BuildReleaseServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*BuildReleaseServiceUnavailable) buildReleaseRes() {}
-
-// BuildReleaseUnauthorized represents sum type.
-type BuildReleaseUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             BuildReleaseUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// BuildReleaseUnauthorizedType is oneOf type of BuildReleaseUnauthorized.
-type BuildReleaseUnauthorizedType string
-
-// Possible values for BuildReleaseUnauthorizedType.
-const (
-	AuthUnauthorizedBuildReleaseUnauthorized BuildReleaseUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether BuildReleaseUnauthorized is AuthUnauthorized.
-func (s BuildReleaseUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedBuildReleaseUnauthorized
-}
-
-// SetAuthUnauthorized sets BuildReleaseUnauthorized to AuthUnauthorized.
-func (s *BuildReleaseUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedBuildReleaseUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if BuildReleaseUnauthorized is AuthUnauthorized.
-func (s BuildReleaseUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedBuildReleaseUnauthorized returns new BuildReleaseUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedBuildReleaseUnauthorized(v AuthUnauthorized) BuildReleaseUnauthorized {
-	var s BuildReleaseUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*BuildReleaseUnauthorized) buildReleaseRes() {}
 
 // Merged schema.
 // Ref: #
@@ -15042,49 +14664,6 @@ func NewInvPermissionDeniedCancelInvitationForbidden(v InvPermissionDenied) Canc
 
 func (*CancelInvitationForbidden) cancelInvitationRes() {}
 
-// CancelInvitationInternalServerError represents sum type.
-type CancelInvitationInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     CancelInvitationInternalServerErrorType
-	Internal Internal
-}
-
-// CancelInvitationInternalServerErrorType is oneOf type of CancelInvitationInternalServerError.
-type CancelInvitationInternalServerErrorType string
-
-// Possible values for CancelInvitationInternalServerErrorType.
-const (
-	InternalCancelInvitationInternalServerError CancelInvitationInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether CancelInvitationInternalServerError is Internal.
-func (s CancelInvitationInternalServerError) IsInternal() bool {
-	return s.Type == InternalCancelInvitationInternalServerError
-}
-
-// SetInternal sets CancelInvitationInternalServerError to Internal.
-func (s *CancelInvitationInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCancelInvitationInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CancelInvitationInternalServerError is Internal.
-func (s CancelInvitationInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCancelInvitationInternalServerError returns new CancelInvitationInternalServerError from Internal.
-func NewInternalCancelInvitationInternalServerError(v Internal) CancelInvitationInternalServerError {
-	var s CancelInvitationInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CancelInvitationInternalServerError) cancelInvitationRes() {}
-
 // CancelInvitationNoContent is response for CancelInvitation operation.
 type CancelInvitationNoContent struct{}
 
@@ -15132,135 +14711,6 @@ func NewInvNotFoundCancelInvitationNotFound(v InvNotFound) CancelInvitationNotFo
 }
 
 func (*CancelInvitationNotFound) cancelInvitationRes() {}
-
-// CancelInvitationNotImplemented represents sum type.
-type CancelInvitationNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CancelInvitationNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CancelInvitationNotImplementedType is oneOf type of CancelInvitationNotImplemented.
-type CancelInvitationNotImplementedType string
-
-// Possible values for CancelInvitationNotImplementedType.
-const (
-	NotImplementedCancelInvitationNotImplemented CancelInvitationNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CancelInvitationNotImplemented is NotImplemented.
-func (s CancelInvitationNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCancelInvitationNotImplemented
-}
-
-// SetNotImplemented sets CancelInvitationNotImplemented to NotImplemented.
-func (s *CancelInvitationNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCancelInvitationNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CancelInvitationNotImplemented is NotImplemented.
-func (s CancelInvitationNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCancelInvitationNotImplemented returns new CancelInvitationNotImplemented from NotImplemented.
-func NewNotImplementedCancelInvitationNotImplemented(v NotImplemented) CancelInvitationNotImplemented {
-	var s CancelInvitationNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CancelInvitationNotImplemented) cancelInvitationRes() {}
-
-// CancelInvitationServiceUnavailable represents sum type.
-type CancelInvitationServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CancelInvitationServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CancelInvitationServiceUnavailableType is oneOf type of CancelInvitationServiceUnavailable.
-type CancelInvitationServiceUnavailableType string
-
-// Possible values for CancelInvitationServiceUnavailableType.
-const (
-	UnavailableCancelInvitationServiceUnavailable CancelInvitationServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CancelInvitationServiceUnavailable is Unavailable.
-func (s CancelInvitationServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCancelInvitationServiceUnavailable
-}
-
-// SetUnavailable sets CancelInvitationServiceUnavailable to Unavailable.
-func (s *CancelInvitationServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCancelInvitationServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CancelInvitationServiceUnavailable is Unavailable.
-func (s CancelInvitationServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCancelInvitationServiceUnavailable returns new CancelInvitationServiceUnavailable from Unavailable.
-func NewUnavailableCancelInvitationServiceUnavailable(v Unavailable) CancelInvitationServiceUnavailable {
-	var s CancelInvitationServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CancelInvitationServiceUnavailable) cancelInvitationRes() {}
-
-// CancelInvitationUnauthorized represents sum type.
-type CancelInvitationUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CancelInvitationUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CancelInvitationUnauthorizedType is oneOf type of CancelInvitationUnauthorized.
-type CancelInvitationUnauthorizedType string
-
-// Possible values for CancelInvitationUnauthorizedType.
-const (
-	AuthUnauthorizedCancelInvitationUnauthorized CancelInvitationUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CancelInvitationUnauthorized is AuthUnauthorized.
-func (s CancelInvitationUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCancelInvitationUnauthorized
-}
-
-// SetAuthUnauthorized sets CancelInvitationUnauthorized to AuthUnauthorized.
-func (s *CancelInvitationUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCancelInvitationUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CancelInvitationUnauthorized is AuthUnauthorized.
-func (s CancelInvitationUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCancelInvitationUnauthorized returns new CancelInvitationUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCancelInvitationUnauthorized(v AuthUnauthorized) CancelInvitationUnauthorized {
-	var s CancelInvitationUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CancelInvitationUnauthorized) cancelInvitationRes() {}
 
 type ChallengeID string
 
@@ -16719,49 +16169,6 @@ func NewProjClaimWindowExpiredCompleteProjectClaimGone(v ProjClaimWindowExpired)
 
 func (*CompleteProjectClaimGone) completeProjectClaimRes() {}
 
-// CompleteProjectClaimInternalServerError represents sum type.
-type CompleteProjectClaimInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     CompleteProjectClaimInternalServerErrorType
-	Internal Internal
-}
-
-// CompleteProjectClaimInternalServerErrorType is oneOf type of CompleteProjectClaimInternalServerError.
-type CompleteProjectClaimInternalServerErrorType string
-
-// Possible values for CompleteProjectClaimInternalServerErrorType.
-const (
-	InternalCompleteProjectClaimInternalServerError CompleteProjectClaimInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether CompleteProjectClaimInternalServerError is Internal.
-func (s CompleteProjectClaimInternalServerError) IsInternal() bool {
-	return s.Type == InternalCompleteProjectClaimInternalServerError
-}
-
-// SetInternal sets CompleteProjectClaimInternalServerError to Internal.
-func (s *CompleteProjectClaimInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCompleteProjectClaimInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CompleteProjectClaimInternalServerError is Internal.
-func (s CompleteProjectClaimInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCompleteProjectClaimInternalServerError returns new CompleteProjectClaimInternalServerError from Internal.
-func NewInternalCompleteProjectClaimInternalServerError(v Internal) CompleteProjectClaimInternalServerError {
-	var s CompleteProjectClaimInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CompleteProjectClaimInternalServerError) completeProjectClaimRes() {}
-
 // CompleteProjectClaimNotFound represents sum type.
 type CompleteProjectClaimNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -16860,92 +16267,6 @@ func NewSessNotFoundCompleteProjectClaimNotFound(v SessNotFound) CompleteProject
 }
 
 func (*CompleteProjectClaimNotFound) completeProjectClaimRes() {}
-
-// CompleteProjectClaimNotImplemented represents sum type.
-type CompleteProjectClaimNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CompleteProjectClaimNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CompleteProjectClaimNotImplementedType is oneOf type of CompleteProjectClaimNotImplemented.
-type CompleteProjectClaimNotImplementedType string
-
-// Possible values for CompleteProjectClaimNotImplementedType.
-const (
-	NotImplementedCompleteProjectClaimNotImplemented CompleteProjectClaimNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CompleteProjectClaimNotImplemented is NotImplemented.
-func (s CompleteProjectClaimNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCompleteProjectClaimNotImplemented
-}
-
-// SetNotImplemented sets CompleteProjectClaimNotImplemented to NotImplemented.
-func (s *CompleteProjectClaimNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCompleteProjectClaimNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CompleteProjectClaimNotImplemented is NotImplemented.
-func (s CompleteProjectClaimNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCompleteProjectClaimNotImplemented returns new CompleteProjectClaimNotImplemented from NotImplemented.
-func NewNotImplementedCompleteProjectClaimNotImplemented(v NotImplemented) CompleteProjectClaimNotImplemented {
-	var s CompleteProjectClaimNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CompleteProjectClaimNotImplemented) completeProjectClaimRes() {}
-
-// CompleteProjectClaimServiceUnavailable represents sum type.
-type CompleteProjectClaimServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CompleteProjectClaimServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CompleteProjectClaimServiceUnavailableType is oneOf type of CompleteProjectClaimServiceUnavailable.
-type CompleteProjectClaimServiceUnavailableType string
-
-// Possible values for CompleteProjectClaimServiceUnavailableType.
-const (
-	UnavailableCompleteProjectClaimServiceUnavailable CompleteProjectClaimServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CompleteProjectClaimServiceUnavailable is Unavailable.
-func (s CompleteProjectClaimServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCompleteProjectClaimServiceUnavailable
-}
-
-// SetUnavailable sets CompleteProjectClaimServiceUnavailable to Unavailable.
-func (s *CompleteProjectClaimServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCompleteProjectClaimServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CompleteProjectClaimServiceUnavailable is Unavailable.
-func (s CompleteProjectClaimServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCompleteProjectClaimServiceUnavailable returns new CompleteProjectClaimServiceUnavailable from Unavailable.
-func NewUnavailableCompleteProjectClaimServiceUnavailable(v Unavailable) CompleteProjectClaimServiceUnavailable {
-	var s CompleteProjectClaimServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CompleteProjectClaimServiceUnavailable) completeProjectClaimRes() {}
 
 // CompleteUserPasskeyRegistrationBadRequest represents sum type.
 type CompleteUserPasskeyRegistrationBadRequest struct {
@@ -17356,49 +16677,6 @@ func NewUserPermissionDeniedCompleteUserPasskeyRegistrationForbidden(v UserPermi
 
 func (*CompleteUserPasskeyRegistrationForbidden) completeUserPasskeyRegistrationRes() {}
 
-// CompleteUserPasskeyRegistrationInternalServerError represents sum type.
-type CompleteUserPasskeyRegistrationInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     CompleteUserPasskeyRegistrationInternalServerErrorType
-	Internal Internal
-}
-
-// CompleteUserPasskeyRegistrationInternalServerErrorType is oneOf type of CompleteUserPasskeyRegistrationInternalServerError.
-type CompleteUserPasskeyRegistrationInternalServerErrorType string
-
-// Possible values for CompleteUserPasskeyRegistrationInternalServerErrorType.
-const (
-	InternalCompleteUserPasskeyRegistrationInternalServerError CompleteUserPasskeyRegistrationInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether CompleteUserPasskeyRegistrationInternalServerError is Internal.
-func (s CompleteUserPasskeyRegistrationInternalServerError) IsInternal() bool {
-	return s.Type == InternalCompleteUserPasskeyRegistrationInternalServerError
-}
-
-// SetInternal sets CompleteUserPasskeyRegistrationInternalServerError to Internal.
-func (s *CompleteUserPasskeyRegistrationInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCompleteUserPasskeyRegistrationInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CompleteUserPasskeyRegistrationInternalServerError is Internal.
-func (s CompleteUserPasskeyRegistrationInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCompleteUserPasskeyRegistrationInternalServerError returns new CompleteUserPasskeyRegistrationInternalServerError from Internal.
-func NewInternalCompleteUserPasskeyRegistrationInternalServerError(v Internal) CompleteUserPasskeyRegistrationInternalServerError {
-	var s CompleteUserPasskeyRegistrationInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CompleteUserPasskeyRegistrationInternalServerError) completeUserPasskeyRegistrationRes() {}
-
 // CompleteUserPasskeyRegistrationNotFound represents sum type.
 type CompleteUserPasskeyRegistrationNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -17469,135 +16747,6 @@ func NewUserNotFoundCompleteUserPasskeyRegistrationNotFound(v UserNotFound) Comp
 }
 
 func (*CompleteUserPasskeyRegistrationNotFound) completeUserPasskeyRegistrationRes() {}
-
-// CompleteUserPasskeyRegistrationNotImplemented represents sum type.
-type CompleteUserPasskeyRegistrationNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CompleteUserPasskeyRegistrationNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CompleteUserPasskeyRegistrationNotImplementedType is oneOf type of CompleteUserPasskeyRegistrationNotImplemented.
-type CompleteUserPasskeyRegistrationNotImplementedType string
-
-// Possible values for CompleteUserPasskeyRegistrationNotImplementedType.
-const (
-	NotImplementedCompleteUserPasskeyRegistrationNotImplemented CompleteUserPasskeyRegistrationNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CompleteUserPasskeyRegistrationNotImplemented is NotImplemented.
-func (s CompleteUserPasskeyRegistrationNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCompleteUserPasskeyRegistrationNotImplemented
-}
-
-// SetNotImplemented sets CompleteUserPasskeyRegistrationNotImplemented to NotImplemented.
-func (s *CompleteUserPasskeyRegistrationNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCompleteUserPasskeyRegistrationNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CompleteUserPasskeyRegistrationNotImplemented is NotImplemented.
-func (s CompleteUserPasskeyRegistrationNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCompleteUserPasskeyRegistrationNotImplemented returns new CompleteUserPasskeyRegistrationNotImplemented from NotImplemented.
-func NewNotImplementedCompleteUserPasskeyRegistrationNotImplemented(v NotImplemented) CompleteUserPasskeyRegistrationNotImplemented {
-	var s CompleteUserPasskeyRegistrationNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CompleteUserPasskeyRegistrationNotImplemented) completeUserPasskeyRegistrationRes() {}
-
-// CompleteUserPasskeyRegistrationServiceUnavailable represents sum type.
-type CompleteUserPasskeyRegistrationServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CompleteUserPasskeyRegistrationServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CompleteUserPasskeyRegistrationServiceUnavailableType is oneOf type of CompleteUserPasskeyRegistrationServiceUnavailable.
-type CompleteUserPasskeyRegistrationServiceUnavailableType string
-
-// Possible values for CompleteUserPasskeyRegistrationServiceUnavailableType.
-const (
-	UnavailableCompleteUserPasskeyRegistrationServiceUnavailable CompleteUserPasskeyRegistrationServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CompleteUserPasskeyRegistrationServiceUnavailable is Unavailable.
-func (s CompleteUserPasskeyRegistrationServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCompleteUserPasskeyRegistrationServiceUnavailable
-}
-
-// SetUnavailable sets CompleteUserPasskeyRegistrationServiceUnavailable to Unavailable.
-func (s *CompleteUserPasskeyRegistrationServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCompleteUserPasskeyRegistrationServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CompleteUserPasskeyRegistrationServiceUnavailable is Unavailable.
-func (s CompleteUserPasskeyRegistrationServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCompleteUserPasskeyRegistrationServiceUnavailable returns new CompleteUserPasskeyRegistrationServiceUnavailable from Unavailable.
-func NewUnavailableCompleteUserPasskeyRegistrationServiceUnavailable(v Unavailable) CompleteUserPasskeyRegistrationServiceUnavailable {
-	var s CompleteUserPasskeyRegistrationServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CompleteUserPasskeyRegistrationServiceUnavailable) completeUserPasskeyRegistrationRes() {}
-
-// CompleteUserPasskeyRegistrationUnauthorized represents sum type.
-type CompleteUserPasskeyRegistrationUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CompleteUserPasskeyRegistrationUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CompleteUserPasskeyRegistrationUnauthorizedType is oneOf type of CompleteUserPasskeyRegistrationUnauthorized.
-type CompleteUserPasskeyRegistrationUnauthorizedType string
-
-// Possible values for CompleteUserPasskeyRegistrationUnauthorizedType.
-const (
-	AuthUnauthorizedCompleteUserPasskeyRegistrationUnauthorized CompleteUserPasskeyRegistrationUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CompleteUserPasskeyRegistrationUnauthorized is AuthUnauthorized.
-func (s CompleteUserPasskeyRegistrationUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCompleteUserPasskeyRegistrationUnauthorized
-}
-
-// SetAuthUnauthorized sets CompleteUserPasskeyRegistrationUnauthorized to AuthUnauthorized.
-func (s *CompleteUserPasskeyRegistrationUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCompleteUserPasskeyRegistrationUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CompleteUserPasskeyRegistrationUnauthorized is AuthUnauthorized.
-func (s CompleteUserPasskeyRegistrationUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCompleteUserPasskeyRegistrationUnauthorized returns new CompleteUserPasskeyRegistrationUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCompleteUserPasskeyRegistrationUnauthorized(v AuthUnauthorized) CompleteUserPasskeyRegistrationUnauthorized {
-	var s CompleteUserPasskeyRegistrationUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CompleteUserPasskeyRegistrationUnauthorized) completeUserPasskeyRegistrationRes() {}
 
 // An authentication factor that was verified, with its verification metadata. Method-specific details
 // are included in the `payload` field.
@@ -18505,49 +17654,6 @@ func NewAttInvalidStateCreateAuthAttemptChallengeConflict(v AttInvalidState) Cre
 
 func (*CreateAuthAttemptChallengeConflict) createAuthAttemptChallengeRes() {}
 
-// CreateAuthAttemptChallengeInternalServerError represents sum type.
-type CreateAuthAttemptChallengeInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     CreateAuthAttemptChallengeInternalServerErrorType
-	Internal Internal
-}
-
-// CreateAuthAttemptChallengeInternalServerErrorType is oneOf type of CreateAuthAttemptChallengeInternalServerError.
-type CreateAuthAttemptChallengeInternalServerErrorType string
-
-// Possible values for CreateAuthAttemptChallengeInternalServerErrorType.
-const (
-	InternalCreateAuthAttemptChallengeInternalServerError CreateAuthAttemptChallengeInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether CreateAuthAttemptChallengeInternalServerError is Internal.
-func (s CreateAuthAttemptChallengeInternalServerError) IsInternal() bool {
-	return s.Type == InternalCreateAuthAttemptChallengeInternalServerError
-}
-
-// SetInternal sets CreateAuthAttemptChallengeInternalServerError to Internal.
-func (s *CreateAuthAttemptChallengeInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCreateAuthAttemptChallengeInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CreateAuthAttemptChallengeInternalServerError is Internal.
-func (s CreateAuthAttemptChallengeInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCreateAuthAttemptChallengeInternalServerError returns new CreateAuthAttemptChallengeInternalServerError from Internal.
-func NewInternalCreateAuthAttemptChallengeInternalServerError(v Internal) CreateAuthAttemptChallengeInternalServerError {
-	var s CreateAuthAttemptChallengeInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CreateAuthAttemptChallengeInternalServerError) createAuthAttemptChallengeRes() {}
-
 // CreateAuthAttemptChallengeNotFound represents sum type.
 type CreateAuthAttemptChallengeNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -18590,135 +17696,6 @@ func NewAttNotFoundCreateAuthAttemptChallengeNotFound(v AttNotFound) CreateAuthA
 }
 
 func (*CreateAuthAttemptChallengeNotFound) createAuthAttemptChallengeRes() {}
-
-// CreateAuthAttemptChallengeNotImplemented represents sum type.
-type CreateAuthAttemptChallengeNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateAuthAttemptChallengeNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateAuthAttemptChallengeNotImplementedType is oneOf type of CreateAuthAttemptChallengeNotImplemented.
-type CreateAuthAttemptChallengeNotImplementedType string
-
-// Possible values for CreateAuthAttemptChallengeNotImplementedType.
-const (
-	NotImplementedCreateAuthAttemptChallengeNotImplemented CreateAuthAttemptChallengeNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateAuthAttemptChallengeNotImplemented is NotImplemented.
-func (s CreateAuthAttemptChallengeNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateAuthAttemptChallengeNotImplemented
-}
-
-// SetNotImplemented sets CreateAuthAttemptChallengeNotImplemented to NotImplemented.
-func (s *CreateAuthAttemptChallengeNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateAuthAttemptChallengeNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateAuthAttemptChallengeNotImplemented is NotImplemented.
-func (s CreateAuthAttemptChallengeNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateAuthAttemptChallengeNotImplemented returns new CreateAuthAttemptChallengeNotImplemented from NotImplemented.
-func NewNotImplementedCreateAuthAttemptChallengeNotImplemented(v NotImplemented) CreateAuthAttemptChallengeNotImplemented {
-	var s CreateAuthAttemptChallengeNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateAuthAttemptChallengeNotImplemented) createAuthAttemptChallengeRes() {}
-
-// CreateAuthAttemptChallengeServiceUnavailable represents sum type.
-type CreateAuthAttemptChallengeServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateAuthAttemptChallengeServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateAuthAttemptChallengeServiceUnavailableType is oneOf type of CreateAuthAttemptChallengeServiceUnavailable.
-type CreateAuthAttemptChallengeServiceUnavailableType string
-
-// Possible values for CreateAuthAttemptChallengeServiceUnavailableType.
-const (
-	UnavailableCreateAuthAttemptChallengeServiceUnavailable CreateAuthAttemptChallengeServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateAuthAttemptChallengeServiceUnavailable is Unavailable.
-func (s CreateAuthAttemptChallengeServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateAuthAttemptChallengeServiceUnavailable
-}
-
-// SetUnavailable sets CreateAuthAttemptChallengeServiceUnavailable to Unavailable.
-func (s *CreateAuthAttemptChallengeServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateAuthAttemptChallengeServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateAuthAttemptChallengeServiceUnavailable is Unavailable.
-func (s CreateAuthAttemptChallengeServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateAuthAttemptChallengeServiceUnavailable returns new CreateAuthAttemptChallengeServiceUnavailable from Unavailable.
-func NewUnavailableCreateAuthAttemptChallengeServiceUnavailable(v Unavailable) CreateAuthAttemptChallengeServiceUnavailable {
-	var s CreateAuthAttemptChallengeServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateAuthAttemptChallengeServiceUnavailable) createAuthAttemptChallengeRes() {}
-
-// CreateAuthAttemptChallengeUnauthorized represents sum type.
-type CreateAuthAttemptChallengeUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateAuthAttemptChallengeUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateAuthAttemptChallengeUnauthorizedType is oneOf type of CreateAuthAttemptChallengeUnauthorized.
-type CreateAuthAttemptChallengeUnauthorizedType string
-
-// Possible values for CreateAuthAttemptChallengeUnauthorizedType.
-const (
-	AuthUnauthorizedCreateAuthAttemptChallengeUnauthorized CreateAuthAttemptChallengeUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateAuthAttemptChallengeUnauthorized is AuthUnauthorized.
-func (s CreateAuthAttemptChallengeUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateAuthAttemptChallengeUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateAuthAttemptChallengeUnauthorized to AuthUnauthorized.
-func (s *CreateAuthAttemptChallengeUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateAuthAttemptChallengeUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateAuthAttemptChallengeUnauthorized is AuthUnauthorized.
-func (s CreateAuthAttemptChallengeUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateAuthAttemptChallengeUnauthorized returns new CreateAuthAttemptChallengeUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateAuthAttemptChallengeUnauthorized(v AuthUnauthorized) CreateAuthAttemptChallengeUnauthorized {
-	var s CreateAuthAttemptChallengeUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateAuthAttemptChallengeUnauthorized) createAuthAttemptChallengeRes() {}
 
 // CreateAuthAttemptConflict represents sum type.
 type CreateAuthAttemptConflict struct {
@@ -19088,49 +18065,6 @@ func NewAttNotCompletedCreateAuthAttemptHandoffConflict(v AttNotCompleted) Creat
 
 func (*CreateAuthAttemptHandoffConflict) createAuthAttemptHandoffRes() {}
 
-// CreateAuthAttemptHandoffInternalServerError represents sum type.
-type CreateAuthAttemptHandoffInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     CreateAuthAttemptHandoffInternalServerErrorType
-	Internal Internal
-}
-
-// CreateAuthAttemptHandoffInternalServerErrorType is oneOf type of CreateAuthAttemptHandoffInternalServerError.
-type CreateAuthAttemptHandoffInternalServerErrorType string
-
-// Possible values for CreateAuthAttemptHandoffInternalServerErrorType.
-const (
-	InternalCreateAuthAttemptHandoffInternalServerError CreateAuthAttemptHandoffInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether CreateAuthAttemptHandoffInternalServerError is Internal.
-func (s CreateAuthAttemptHandoffInternalServerError) IsInternal() bool {
-	return s.Type == InternalCreateAuthAttemptHandoffInternalServerError
-}
-
-// SetInternal sets CreateAuthAttemptHandoffInternalServerError to Internal.
-func (s *CreateAuthAttemptHandoffInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCreateAuthAttemptHandoffInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CreateAuthAttemptHandoffInternalServerError is Internal.
-func (s CreateAuthAttemptHandoffInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCreateAuthAttemptHandoffInternalServerError returns new CreateAuthAttemptHandoffInternalServerError from Internal.
-func NewInternalCreateAuthAttemptHandoffInternalServerError(v Internal) CreateAuthAttemptHandoffInternalServerError {
-	var s CreateAuthAttemptHandoffInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CreateAuthAttemptHandoffInternalServerError) createAuthAttemptHandoffRes() {}
-
 // CreateAuthAttemptHandoffNotFound represents sum type.
 type CreateAuthAttemptHandoffNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -19173,135 +18107,6 @@ func NewAttNotFoundCreateAuthAttemptHandoffNotFound(v AttNotFound) CreateAuthAtt
 }
 
 func (*CreateAuthAttemptHandoffNotFound) createAuthAttemptHandoffRes() {}
-
-// CreateAuthAttemptHandoffNotImplemented represents sum type.
-type CreateAuthAttemptHandoffNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateAuthAttemptHandoffNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateAuthAttemptHandoffNotImplementedType is oneOf type of CreateAuthAttemptHandoffNotImplemented.
-type CreateAuthAttemptHandoffNotImplementedType string
-
-// Possible values for CreateAuthAttemptHandoffNotImplementedType.
-const (
-	NotImplementedCreateAuthAttemptHandoffNotImplemented CreateAuthAttemptHandoffNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateAuthAttemptHandoffNotImplemented is NotImplemented.
-func (s CreateAuthAttemptHandoffNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateAuthAttemptHandoffNotImplemented
-}
-
-// SetNotImplemented sets CreateAuthAttemptHandoffNotImplemented to NotImplemented.
-func (s *CreateAuthAttemptHandoffNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateAuthAttemptHandoffNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateAuthAttemptHandoffNotImplemented is NotImplemented.
-func (s CreateAuthAttemptHandoffNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateAuthAttemptHandoffNotImplemented returns new CreateAuthAttemptHandoffNotImplemented from NotImplemented.
-func NewNotImplementedCreateAuthAttemptHandoffNotImplemented(v NotImplemented) CreateAuthAttemptHandoffNotImplemented {
-	var s CreateAuthAttemptHandoffNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateAuthAttemptHandoffNotImplemented) createAuthAttemptHandoffRes() {}
-
-// CreateAuthAttemptHandoffServiceUnavailable represents sum type.
-type CreateAuthAttemptHandoffServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateAuthAttemptHandoffServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateAuthAttemptHandoffServiceUnavailableType is oneOf type of CreateAuthAttemptHandoffServiceUnavailable.
-type CreateAuthAttemptHandoffServiceUnavailableType string
-
-// Possible values for CreateAuthAttemptHandoffServiceUnavailableType.
-const (
-	UnavailableCreateAuthAttemptHandoffServiceUnavailable CreateAuthAttemptHandoffServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateAuthAttemptHandoffServiceUnavailable is Unavailable.
-func (s CreateAuthAttemptHandoffServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateAuthAttemptHandoffServiceUnavailable
-}
-
-// SetUnavailable sets CreateAuthAttemptHandoffServiceUnavailable to Unavailable.
-func (s *CreateAuthAttemptHandoffServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateAuthAttemptHandoffServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateAuthAttemptHandoffServiceUnavailable is Unavailable.
-func (s CreateAuthAttemptHandoffServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateAuthAttemptHandoffServiceUnavailable returns new CreateAuthAttemptHandoffServiceUnavailable from Unavailable.
-func NewUnavailableCreateAuthAttemptHandoffServiceUnavailable(v Unavailable) CreateAuthAttemptHandoffServiceUnavailable {
-	var s CreateAuthAttemptHandoffServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateAuthAttemptHandoffServiceUnavailable) createAuthAttemptHandoffRes() {}
-
-// CreateAuthAttemptHandoffUnauthorized represents sum type.
-type CreateAuthAttemptHandoffUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateAuthAttemptHandoffUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateAuthAttemptHandoffUnauthorizedType is oneOf type of CreateAuthAttemptHandoffUnauthorized.
-type CreateAuthAttemptHandoffUnauthorizedType string
-
-// Possible values for CreateAuthAttemptHandoffUnauthorizedType.
-const (
-	AuthUnauthorizedCreateAuthAttemptHandoffUnauthorized CreateAuthAttemptHandoffUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateAuthAttemptHandoffUnauthorized is AuthUnauthorized.
-func (s CreateAuthAttemptHandoffUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateAuthAttemptHandoffUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateAuthAttemptHandoffUnauthorized to AuthUnauthorized.
-func (s *CreateAuthAttemptHandoffUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateAuthAttemptHandoffUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateAuthAttemptHandoffUnauthorized is AuthUnauthorized.
-func (s CreateAuthAttemptHandoffUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateAuthAttemptHandoffUnauthorized returns new CreateAuthAttemptHandoffUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateAuthAttemptHandoffUnauthorized(v AuthUnauthorized) CreateAuthAttemptHandoffUnauthorized {
-	var s CreateAuthAttemptHandoffUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateAuthAttemptHandoffUnauthorized) createAuthAttemptHandoffRes() {}
 
 // CreateAuthAttemptInternalServerError represents sum type.
 type CreateAuthAttemptInternalServerError struct {
@@ -19473,49 +18278,6 @@ func NewRelNotFoundCreateAuthAttemptNotFound(v RelNotFound) CreateAuthAttemptNot
 
 func (*CreateAuthAttemptNotFound) createAuthAttemptRes() {}
 
-// CreateAuthAttemptNotImplemented represents sum type.
-type CreateAuthAttemptNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateAuthAttemptNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateAuthAttemptNotImplementedType is oneOf type of CreateAuthAttemptNotImplemented.
-type CreateAuthAttemptNotImplementedType string
-
-// Possible values for CreateAuthAttemptNotImplementedType.
-const (
-	NotImplementedCreateAuthAttemptNotImplemented CreateAuthAttemptNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateAuthAttemptNotImplemented is NotImplemented.
-func (s CreateAuthAttemptNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateAuthAttemptNotImplemented
-}
-
-// SetNotImplemented sets CreateAuthAttemptNotImplemented to NotImplemented.
-func (s *CreateAuthAttemptNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateAuthAttemptNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateAuthAttemptNotImplemented is NotImplemented.
-func (s CreateAuthAttemptNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateAuthAttemptNotImplemented returns new CreateAuthAttemptNotImplemented from NotImplemented.
-func NewNotImplementedCreateAuthAttemptNotImplemented(v NotImplemented) CreateAuthAttemptNotImplemented {
-	var s CreateAuthAttemptNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateAuthAttemptNotImplemented) createAuthAttemptRes() {}
-
 // Request to create an authentication attempt.
 // Ref: #
 type CreateAuthAttemptRequest struct {
@@ -19567,92 +18329,6 @@ func (s *CreateAuthAttemptRequest) SetSessionID(val OptNilSessionID) {
 func (s *CreateAuthAttemptRequest) SetSessionToken(val OptSessionProofToken) {
 	s.SessionToken = val
 }
-
-// CreateAuthAttemptServiceUnavailable represents sum type.
-type CreateAuthAttemptServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateAuthAttemptServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateAuthAttemptServiceUnavailableType is oneOf type of CreateAuthAttemptServiceUnavailable.
-type CreateAuthAttemptServiceUnavailableType string
-
-// Possible values for CreateAuthAttemptServiceUnavailableType.
-const (
-	UnavailableCreateAuthAttemptServiceUnavailable CreateAuthAttemptServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateAuthAttemptServiceUnavailable is Unavailable.
-func (s CreateAuthAttemptServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateAuthAttemptServiceUnavailable
-}
-
-// SetUnavailable sets CreateAuthAttemptServiceUnavailable to Unavailable.
-func (s *CreateAuthAttemptServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateAuthAttemptServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateAuthAttemptServiceUnavailable is Unavailable.
-func (s CreateAuthAttemptServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateAuthAttemptServiceUnavailable returns new CreateAuthAttemptServiceUnavailable from Unavailable.
-func NewUnavailableCreateAuthAttemptServiceUnavailable(v Unavailable) CreateAuthAttemptServiceUnavailable {
-	var s CreateAuthAttemptServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateAuthAttemptServiceUnavailable) createAuthAttemptRes() {}
-
-// CreateAuthAttemptUnauthorized represents sum type.
-type CreateAuthAttemptUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateAuthAttemptUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateAuthAttemptUnauthorizedType is oneOf type of CreateAuthAttemptUnauthorized.
-type CreateAuthAttemptUnauthorizedType string
-
-// Possible values for CreateAuthAttemptUnauthorizedType.
-const (
-	AuthUnauthorizedCreateAuthAttemptUnauthorized CreateAuthAttemptUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateAuthAttemptUnauthorized is AuthUnauthorized.
-func (s CreateAuthAttemptUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateAuthAttemptUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateAuthAttemptUnauthorized to AuthUnauthorized.
-func (s *CreateAuthAttemptUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateAuthAttemptUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateAuthAttemptUnauthorized is AuthUnauthorized.
-func (s CreateAuthAttemptUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateAuthAttemptUnauthorized returns new CreateAuthAttemptUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateAuthAttemptUnauthorized(v AuthUnauthorized) CreateAuthAttemptUnauthorized {
-	var s CreateAuthAttemptUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateAuthAttemptUnauthorized) createAuthAttemptRes() {}
 
 // The deployment cannot be made, told apart by `code`; `req.invalid` is a request the schema rejects.
 // Ref: #
@@ -20112,49 +18788,6 @@ func NewRelNotFoundCreateDeploymentNotFound(v RelNotFound) CreateDeploymentNotFo
 
 func (*CreateDeploymentNotFound) createDeploymentRes() {}
 
-// CreateDeploymentNotImplemented represents sum type.
-type CreateDeploymentNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateDeploymentNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateDeploymentNotImplementedType is oneOf type of CreateDeploymentNotImplemented.
-type CreateDeploymentNotImplementedType string
-
-// Possible values for CreateDeploymentNotImplementedType.
-const (
-	NotImplementedCreateDeploymentNotImplemented CreateDeploymentNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateDeploymentNotImplemented is NotImplemented.
-func (s CreateDeploymentNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateDeploymentNotImplemented
-}
-
-// SetNotImplemented sets CreateDeploymentNotImplemented to NotImplemented.
-func (s *CreateDeploymentNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateDeploymentNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateDeploymentNotImplemented is NotImplemented.
-func (s CreateDeploymentNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateDeploymentNotImplemented returns new CreateDeploymentNotImplemented from NotImplemented.
-func NewNotImplementedCreateDeploymentNotImplemented(v NotImplemented) CreateDeploymentNotImplemented {
-	var s CreateDeploymentNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateDeploymentNotImplemented) createDeploymentRes() {}
-
 type CreateDeploymentOK Deployment
 
 func (*CreateDeploymentOK) createDeploymentRes() {}
@@ -20249,92 +18882,6 @@ func (s *CreateDeploymentRequest) SetMessage(val OptString) {
 func (s *CreateDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID) {
 	s.ExpectedDeploymentID = val
 }
-
-// CreateDeploymentServiceUnavailable represents sum type.
-type CreateDeploymentServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateDeploymentServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateDeploymentServiceUnavailableType is oneOf type of CreateDeploymentServiceUnavailable.
-type CreateDeploymentServiceUnavailableType string
-
-// Possible values for CreateDeploymentServiceUnavailableType.
-const (
-	UnavailableCreateDeploymentServiceUnavailable CreateDeploymentServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateDeploymentServiceUnavailable is Unavailable.
-func (s CreateDeploymentServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateDeploymentServiceUnavailable
-}
-
-// SetUnavailable sets CreateDeploymentServiceUnavailable to Unavailable.
-func (s *CreateDeploymentServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateDeploymentServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateDeploymentServiceUnavailable is Unavailable.
-func (s CreateDeploymentServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateDeploymentServiceUnavailable returns new CreateDeploymentServiceUnavailable from Unavailable.
-func NewUnavailableCreateDeploymentServiceUnavailable(v Unavailable) CreateDeploymentServiceUnavailable {
-	var s CreateDeploymentServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateDeploymentServiceUnavailable) createDeploymentRes() {}
-
-// CreateDeploymentUnauthorized represents sum type.
-type CreateDeploymentUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateDeploymentUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateDeploymentUnauthorizedType is oneOf type of CreateDeploymentUnauthorized.
-type CreateDeploymentUnauthorizedType string
-
-// Possible values for CreateDeploymentUnauthorizedType.
-const (
-	AuthUnauthorizedCreateDeploymentUnauthorized CreateDeploymentUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateDeploymentUnauthorized is AuthUnauthorized.
-func (s CreateDeploymentUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateDeploymentUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateDeploymentUnauthorized to AuthUnauthorized.
-func (s *CreateDeploymentUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateDeploymentUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateDeploymentUnauthorized is AuthUnauthorized.
-func (s CreateDeploymentUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateDeploymentUnauthorized returns new CreateDeploymentUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateDeploymentUnauthorized(v AuthUnauthorized) CreateDeploymentUnauthorized {
-	var s CreateDeploymentUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateDeploymentUnauthorized) createDeploymentRes() {}
 
 // CreateFlowBadRequest represents sum type.
 type CreateFlowBadRequest struct {
@@ -21273,49 +19820,6 @@ func NewSessNotFoundCreateFlowNotFound(v SessNotFound) CreateFlowNotFound {
 
 func (*CreateFlowNotFound) createFlowRes() {}
 
-// CreateFlowNotImplemented represents sum type.
-type CreateFlowNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateFlowNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateFlowNotImplementedType is oneOf type of CreateFlowNotImplemented.
-type CreateFlowNotImplementedType string
-
-// Possible values for CreateFlowNotImplementedType.
-const (
-	NotImplementedCreateFlowNotImplemented CreateFlowNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateFlowNotImplemented is NotImplemented.
-func (s CreateFlowNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateFlowNotImplemented
-}
-
-// SetNotImplemented sets CreateFlowNotImplemented to NotImplemented.
-func (s *CreateFlowNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateFlowNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateFlowNotImplemented is NotImplemented.
-func (s CreateFlowNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateFlowNotImplemented returns new CreateFlowNotImplemented from NotImplemented.
-func NewNotImplementedCreateFlowNotImplemented(v NotImplemented) CreateFlowNotImplemented {
-	var s CreateFlowNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateFlowNotImplemented) createFlowRes() {}
-
 // The request body for starting a flow.
 // Ref: #
 type CreateFlowRequest struct {
@@ -21568,49 +20072,6 @@ func (s *CreateFlowRequestPurpose) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
-
-// CreateFlowServiceUnavailable represents sum type.
-type CreateFlowServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateFlowServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateFlowServiceUnavailableType is oneOf type of CreateFlowServiceUnavailable.
-type CreateFlowServiceUnavailableType string
-
-// Possible values for CreateFlowServiceUnavailableType.
-const (
-	UnavailableCreateFlowServiceUnavailable CreateFlowServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateFlowServiceUnavailable is Unavailable.
-func (s CreateFlowServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateFlowServiceUnavailable
-}
-
-// SetUnavailable sets CreateFlowServiceUnavailable to Unavailable.
-func (s *CreateFlowServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateFlowServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateFlowServiceUnavailable is Unavailable.
-func (s CreateFlowServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateFlowServiceUnavailable returns new CreateFlowServiceUnavailable from Unavailable.
-func NewUnavailableCreateFlowServiceUnavailable(v Unavailable) CreateFlowServiceUnavailable {
-	var s CreateFlowServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateFlowServiceUnavailable) createFlowRes() {}
 
 // CreateGrantAccepted is response for CreateGrant operation.
 type CreateGrantAccepted struct{}
@@ -21882,49 +20343,6 @@ func NewGrantProjectUnclaimedCreateGrantForbidden(v GrantProjectUnclaimed) Creat
 
 func (*CreateGrantForbidden) createGrantRes() {}
 
-// CreateGrantInternalServerError represents sum type.
-type CreateGrantInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     CreateGrantInternalServerErrorType
-	Internal Internal
-}
-
-// CreateGrantInternalServerErrorType is oneOf type of CreateGrantInternalServerError.
-type CreateGrantInternalServerErrorType string
-
-// Possible values for CreateGrantInternalServerErrorType.
-const (
-	InternalCreateGrantInternalServerError CreateGrantInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether CreateGrantInternalServerError is Internal.
-func (s CreateGrantInternalServerError) IsInternal() bool {
-	return s.Type == InternalCreateGrantInternalServerError
-}
-
-// SetInternal sets CreateGrantInternalServerError to Internal.
-func (s *CreateGrantInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCreateGrantInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CreateGrantInternalServerError is Internal.
-func (s CreateGrantInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCreateGrantInternalServerError returns new CreateGrantInternalServerError from Internal.
-func NewInternalCreateGrantInternalServerError(v Internal) CreateGrantInternalServerError {
-	var s CreateGrantInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CreateGrantInternalServerError) createGrantRes() {}
-
 // CreateGrantNotFound represents sum type.
 type CreateGrantNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -21995,49 +20413,6 @@ func NewGrantPrincipalNotFoundCreateGrantNotFound(v GrantPrincipalNotFound) Crea
 }
 
 func (*CreateGrantNotFound) createGrantRes() {}
-
-// CreateGrantNotImplemented represents sum type.
-type CreateGrantNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateGrantNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateGrantNotImplementedType is oneOf type of CreateGrantNotImplemented.
-type CreateGrantNotImplementedType string
-
-// Possible values for CreateGrantNotImplementedType.
-const (
-	NotImplementedCreateGrantNotImplemented CreateGrantNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateGrantNotImplemented is NotImplemented.
-func (s CreateGrantNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateGrantNotImplemented
-}
-
-// SetNotImplemented sets CreateGrantNotImplemented to NotImplemented.
-func (s *CreateGrantNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateGrantNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateGrantNotImplemented is NotImplemented.
-func (s CreateGrantNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateGrantNotImplemented returns new CreateGrantNotImplemented from NotImplemented.
-func NewNotImplementedCreateGrantNotImplemented(v NotImplemented) CreateGrantNotImplemented {
-	var s CreateGrantNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateGrantNotImplemented) createGrantRes() {}
 
 // Gives a user or a team a role on the project. Send exactly one of `user` or `team`. Shared fields
 // are `relation` and optional `expires_at`. Sending both locators or neither is `grant.invalid`.
@@ -22144,92 +20519,6 @@ func (s *CreateGrantRequestRelation) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
-
-// CreateGrantServiceUnavailable represents sum type.
-type CreateGrantServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateGrantServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateGrantServiceUnavailableType is oneOf type of CreateGrantServiceUnavailable.
-type CreateGrantServiceUnavailableType string
-
-// Possible values for CreateGrantServiceUnavailableType.
-const (
-	UnavailableCreateGrantServiceUnavailable CreateGrantServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateGrantServiceUnavailable is Unavailable.
-func (s CreateGrantServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateGrantServiceUnavailable
-}
-
-// SetUnavailable sets CreateGrantServiceUnavailable to Unavailable.
-func (s *CreateGrantServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateGrantServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateGrantServiceUnavailable is Unavailable.
-func (s CreateGrantServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateGrantServiceUnavailable returns new CreateGrantServiceUnavailable from Unavailable.
-func NewUnavailableCreateGrantServiceUnavailable(v Unavailable) CreateGrantServiceUnavailable {
-	var s CreateGrantServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateGrantServiceUnavailable) createGrantRes() {}
-
-// CreateGrantUnauthorized represents sum type.
-type CreateGrantUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateGrantUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateGrantUnauthorizedType is oneOf type of CreateGrantUnauthorized.
-type CreateGrantUnauthorizedType string
-
-// Possible values for CreateGrantUnauthorizedType.
-const (
-	AuthUnauthorizedCreateGrantUnauthorized CreateGrantUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateGrantUnauthorized is AuthUnauthorized.
-func (s CreateGrantUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateGrantUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateGrantUnauthorized to AuthUnauthorized.
-func (s *CreateGrantUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateGrantUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateGrantUnauthorized is AuthUnauthorized.
-func (s CreateGrantUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateGrantUnauthorized returns new CreateGrantUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateGrantUnauthorized(v AuthUnauthorized) CreateGrantUnauthorized {
-	var s CreateGrantUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateGrantUnauthorized) createGrantRes() {}
 
 // The request body for creating or revising an identity provider.
 // Ref: #
@@ -23282,49 +21571,6 @@ func NewCreateInvitationTeamMemberResponseCreateInvitationResponse(v CreateInvit
 
 func (*CreateInvitationResponse) createInvitationRes() {}
 
-// CreateInvitationServiceUnavailable represents sum type.
-type CreateInvitationServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateInvitationServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateInvitationServiceUnavailableType is oneOf type of CreateInvitationServiceUnavailable.
-type CreateInvitationServiceUnavailableType string
-
-// Possible values for CreateInvitationServiceUnavailableType.
-const (
-	UnavailableCreateInvitationServiceUnavailable CreateInvitationServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateInvitationServiceUnavailable is Unavailable.
-func (s CreateInvitationServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateInvitationServiceUnavailable
-}
-
-// SetUnavailable sets CreateInvitationServiceUnavailable to Unavailable.
-func (s *CreateInvitationServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateInvitationServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateInvitationServiceUnavailable is Unavailable.
-func (s CreateInvitationServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateInvitationServiceUnavailable returns new CreateInvitationServiceUnavailable from Unavailable.
-func NewUnavailableCreateInvitationServiceUnavailable(v Unavailable) CreateInvitationServiceUnavailable {
-	var s CreateInvitationServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateInvitationServiceUnavailable) createInvitationRes() {}
-
 // Merged schema.
 // Ref: #
 type CreateInvitationTeamMemberRequest struct {
@@ -23688,49 +21934,6 @@ func (s *CreateInvitationTeamMemberResponseType) UnmarshalText(data []byte) erro
 	}
 }
 
-// CreateInvitationUnauthorized represents sum type.
-type CreateInvitationUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateInvitationUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateInvitationUnauthorizedType is oneOf type of CreateInvitationUnauthorized.
-type CreateInvitationUnauthorizedType string
-
-// Possible values for CreateInvitationUnauthorizedType.
-const (
-	AuthUnauthorizedCreateInvitationUnauthorized CreateInvitationUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateInvitationUnauthorized is AuthUnauthorized.
-func (s CreateInvitationUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateInvitationUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateInvitationUnauthorized to AuthUnauthorized.
-func (s *CreateInvitationUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateInvitationUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateInvitationUnauthorized is AuthUnauthorized.
-func (s CreateInvitationUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateInvitationUnauthorized returns new CreateInvitationUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateInvitationUnauthorized(v AuthUnauthorized) CreateInvitationUnauthorized {
-	var s CreateInvitationUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateInvitationUnauthorized) createInvitationRes() {}
-
 // CreateMyPersonalAccessTokenBadRequest represents sum type.
 type CreateMyPersonalAccessTokenBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -24055,135 +22258,6 @@ func NewTknInvalidTknidCreateMyPersonalAccessTokenInternalServerError(v TknInval
 }
 
 func (*CreateMyPersonalAccessTokenInternalServerError) createMyPersonalAccessTokenRes() {}
-
-// CreateMyPersonalAccessTokenNotImplemented represents sum type.
-type CreateMyPersonalAccessTokenNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateMyPersonalAccessTokenNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateMyPersonalAccessTokenNotImplementedType is oneOf type of CreateMyPersonalAccessTokenNotImplemented.
-type CreateMyPersonalAccessTokenNotImplementedType string
-
-// Possible values for CreateMyPersonalAccessTokenNotImplementedType.
-const (
-	NotImplementedCreateMyPersonalAccessTokenNotImplemented CreateMyPersonalAccessTokenNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateMyPersonalAccessTokenNotImplemented is NotImplemented.
-func (s CreateMyPersonalAccessTokenNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateMyPersonalAccessTokenNotImplemented
-}
-
-// SetNotImplemented sets CreateMyPersonalAccessTokenNotImplemented to NotImplemented.
-func (s *CreateMyPersonalAccessTokenNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateMyPersonalAccessTokenNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateMyPersonalAccessTokenNotImplemented is NotImplemented.
-func (s CreateMyPersonalAccessTokenNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateMyPersonalAccessTokenNotImplemented returns new CreateMyPersonalAccessTokenNotImplemented from NotImplemented.
-func NewNotImplementedCreateMyPersonalAccessTokenNotImplemented(v NotImplemented) CreateMyPersonalAccessTokenNotImplemented {
-	var s CreateMyPersonalAccessTokenNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateMyPersonalAccessTokenNotImplemented) createMyPersonalAccessTokenRes() {}
-
-// CreateMyPersonalAccessTokenServiceUnavailable represents sum type.
-type CreateMyPersonalAccessTokenServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateMyPersonalAccessTokenServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateMyPersonalAccessTokenServiceUnavailableType is oneOf type of CreateMyPersonalAccessTokenServiceUnavailable.
-type CreateMyPersonalAccessTokenServiceUnavailableType string
-
-// Possible values for CreateMyPersonalAccessTokenServiceUnavailableType.
-const (
-	UnavailableCreateMyPersonalAccessTokenServiceUnavailable CreateMyPersonalAccessTokenServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateMyPersonalAccessTokenServiceUnavailable is Unavailable.
-func (s CreateMyPersonalAccessTokenServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateMyPersonalAccessTokenServiceUnavailable
-}
-
-// SetUnavailable sets CreateMyPersonalAccessTokenServiceUnavailable to Unavailable.
-func (s *CreateMyPersonalAccessTokenServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateMyPersonalAccessTokenServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateMyPersonalAccessTokenServiceUnavailable is Unavailable.
-func (s CreateMyPersonalAccessTokenServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateMyPersonalAccessTokenServiceUnavailable returns new CreateMyPersonalAccessTokenServiceUnavailable from Unavailable.
-func NewUnavailableCreateMyPersonalAccessTokenServiceUnavailable(v Unavailable) CreateMyPersonalAccessTokenServiceUnavailable {
-	var s CreateMyPersonalAccessTokenServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateMyPersonalAccessTokenServiceUnavailable) createMyPersonalAccessTokenRes() {}
-
-// CreateMyPersonalAccessTokenUnauthorized represents sum type.
-type CreateMyPersonalAccessTokenUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateMyPersonalAccessTokenUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateMyPersonalAccessTokenUnauthorizedType is oneOf type of CreateMyPersonalAccessTokenUnauthorized.
-type CreateMyPersonalAccessTokenUnauthorizedType string
-
-// Possible values for CreateMyPersonalAccessTokenUnauthorizedType.
-const (
-	AuthUnauthorizedCreateMyPersonalAccessTokenUnauthorized CreateMyPersonalAccessTokenUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateMyPersonalAccessTokenUnauthorized is AuthUnauthorized.
-func (s CreateMyPersonalAccessTokenUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateMyPersonalAccessTokenUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateMyPersonalAccessTokenUnauthorized to AuthUnauthorized.
-func (s *CreateMyPersonalAccessTokenUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateMyPersonalAccessTokenUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateMyPersonalAccessTokenUnauthorized is AuthUnauthorized.
-func (s CreateMyPersonalAccessTokenUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateMyPersonalAccessTokenUnauthorized returns new CreateMyPersonalAccessTokenUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateMyPersonalAccessTokenUnauthorized(v AuthUnauthorized) CreateMyPersonalAccessTokenUnauthorized {
-	var s CreateMyPersonalAccessTokenUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateMyPersonalAccessTokenUnauthorized) createMyPersonalAccessTokenRes() {}
 
 // Ref: #
 type CreatePersonalAccessTokenRequest struct {
@@ -24646,178 +22720,6 @@ func NewProjPermissionDeniedCreateProjectClaimForbidden(v ProjPermissionDenied) 
 
 func (*CreateProjectClaimForbidden) createProjectClaimRes() {}
 
-// CreateProjectClaimInternalServerError represents sum type.
-type CreateProjectClaimInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     CreateProjectClaimInternalServerErrorType
-	Internal Internal
-}
-
-// CreateProjectClaimInternalServerErrorType is oneOf type of CreateProjectClaimInternalServerError.
-type CreateProjectClaimInternalServerErrorType string
-
-// Possible values for CreateProjectClaimInternalServerErrorType.
-const (
-	InternalCreateProjectClaimInternalServerError CreateProjectClaimInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether CreateProjectClaimInternalServerError is Internal.
-func (s CreateProjectClaimInternalServerError) IsInternal() bool {
-	return s.Type == InternalCreateProjectClaimInternalServerError
-}
-
-// SetInternal sets CreateProjectClaimInternalServerError to Internal.
-func (s *CreateProjectClaimInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCreateProjectClaimInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CreateProjectClaimInternalServerError is Internal.
-func (s CreateProjectClaimInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCreateProjectClaimInternalServerError returns new CreateProjectClaimInternalServerError from Internal.
-func NewInternalCreateProjectClaimInternalServerError(v Internal) CreateProjectClaimInternalServerError {
-	var s CreateProjectClaimInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CreateProjectClaimInternalServerError) createProjectClaimRes() {}
-
-// CreateProjectClaimNotImplemented represents sum type.
-type CreateProjectClaimNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateProjectClaimNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateProjectClaimNotImplementedType is oneOf type of CreateProjectClaimNotImplemented.
-type CreateProjectClaimNotImplementedType string
-
-// Possible values for CreateProjectClaimNotImplementedType.
-const (
-	NotImplementedCreateProjectClaimNotImplemented CreateProjectClaimNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateProjectClaimNotImplemented is NotImplemented.
-func (s CreateProjectClaimNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateProjectClaimNotImplemented
-}
-
-// SetNotImplemented sets CreateProjectClaimNotImplemented to NotImplemented.
-func (s *CreateProjectClaimNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateProjectClaimNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateProjectClaimNotImplemented is NotImplemented.
-func (s CreateProjectClaimNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateProjectClaimNotImplemented returns new CreateProjectClaimNotImplemented from NotImplemented.
-func NewNotImplementedCreateProjectClaimNotImplemented(v NotImplemented) CreateProjectClaimNotImplemented {
-	var s CreateProjectClaimNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateProjectClaimNotImplemented) createProjectClaimRes() {}
-
-// CreateProjectClaimServiceUnavailable represents sum type.
-type CreateProjectClaimServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateProjectClaimServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateProjectClaimServiceUnavailableType is oneOf type of CreateProjectClaimServiceUnavailable.
-type CreateProjectClaimServiceUnavailableType string
-
-// Possible values for CreateProjectClaimServiceUnavailableType.
-const (
-	UnavailableCreateProjectClaimServiceUnavailable CreateProjectClaimServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateProjectClaimServiceUnavailable is Unavailable.
-func (s CreateProjectClaimServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateProjectClaimServiceUnavailable
-}
-
-// SetUnavailable sets CreateProjectClaimServiceUnavailable to Unavailable.
-func (s *CreateProjectClaimServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateProjectClaimServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateProjectClaimServiceUnavailable is Unavailable.
-func (s CreateProjectClaimServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateProjectClaimServiceUnavailable returns new CreateProjectClaimServiceUnavailable from Unavailable.
-func NewUnavailableCreateProjectClaimServiceUnavailable(v Unavailable) CreateProjectClaimServiceUnavailable {
-	var s CreateProjectClaimServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateProjectClaimServiceUnavailable) createProjectClaimRes() {}
-
-// CreateProjectClaimUnauthorized represents sum type.
-type CreateProjectClaimUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateProjectClaimUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateProjectClaimUnauthorizedType is oneOf type of CreateProjectClaimUnauthorized.
-type CreateProjectClaimUnauthorizedType string
-
-// Possible values for CreateProjectClaimUnauthorizedType.
-const (
-	AuthUnauthorizedCreateProjectClaimUnauthorized CreateProjectClaimUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateProjectClaimUnauthorized is AuthUnauthorized.
-func (s CreateProjectClaimUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateProjectClaimUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateProjectClaimUnauthorized to AuthUnauthorized.
-func (s *CreateProjectClaimUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateProjectClaimUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateProjectClaimUnauthorized is AuthUnauthorized.
-func (s CreateProjectClaimUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateProjectClaimUnauthorized returns new CreateProjectClaimUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateProjectClaimUnauthorized(v AuthUnauthorized) CreateProjectClaimUnauthorized {
-	var s CreateProjectClaimUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateProjectClaimUnauthorized) createProjectClaimRes() {}
-
 // CreateProjectConflict represents sum type.
 type CreateProjectConflict struct {
 	// Type selects the active sum variant, switch on this field.
@@ -25143,49 +23045,6 @@ func NewEncKeyUnknownAlgCreateProjectInternalServerError(v EncKeyUnknownAlg) Cre
 
 func (*CreateProjectInternalServerError) createProjectRes() {}
 
-// CreateProjectNotImplemented represents sum type.
-type CreateProjectNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateProjectNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateProjectNotImplementedType is oneOf type of CreateProjectNotImplemented.
-type CreateProjectNotImplementedType string
-
-// Possible values for CreateProjectNotImplementedType.
-const (
-	NotImplementedCreateProjectNotImplemented CreateProjectNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateProjectNotImplemented is NotImplemented.
-func (s CreateProjectNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateProjectNotImplemented
-}
-
-// SetNotImplemented sets CreateProjectNotImplemented to NotImplemented.
-func (s *CreateProjectNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateProjectNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateProjectNotImplemented is NotImplemented.
-func (s CreateProjectNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateProjectNotImplemented returns new CreateProjectNotImplemented from NotImplemented.
-func NewNotImplementedCreateProjectNotImplemented(v NotImplemented) CreateProjectNotImplemented {
-	var s CreateProjectNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateProjectNotImplemented) createProjectRes() {}
-
 // Ref: #
 type CreateProjectRequest struct {
 	// The name of the project.
@@ -25319,92 +23178,6 @@ func (s *CreateProjectResponse) SetTeamID(val OptTeamID) {
 }
 
 func (*CreateProjectResponse) createProjectRes() {}
-
-// CreateProjectServiceUnavailable represents sum type.
-type CreateProjectServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateProjectServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateProjectServiceUnavailableType is oneOf type of CreateProjectServiceUnavailable.
-type CreateProjectServiceUnavailableType string
-
-// Possible values for CreateProjectServiceUnavailableType.
-const (
-	UnavailableCreateProjectServiceUnavailable CreateProjectServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateProjectServiceUnavailable is Unavailable.
-func (s CreateProjectServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateProjectServiceUnavailable
-}
-
-// SetUnavailable sets CreateProjectServiceUnavailable to Unavailable.
-func (s *CreateProjectServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateProjectServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateProjectServiceUnavailable is Unavailable.
-func (s CreateProjectServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateProjectServiceUnavailable returns new CreateProjectServiceUnavailable from Unavailable.
-func NewUnavailableCreateProjectServiceUnavailable(v Unavailable) CreateProjectServiceUnavailable {
-	var s CreateProjectServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateProjectServiceUnavailable) createProjectRes() {}
-
-// CreateProjectUnauthorized represents sum type.
-type CreateProjectUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateProjectUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateProjectUnauthorizedType is oneOf type of CreateProjectUnauthorized.
-type CreateProjectUnauthorizedType string
-
-// Possible values for CreateProjectUnauthorizedType.
-const (
-	AuthUnauthorizedCreateProjectUnauthorized CreateProjectUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateProjectUnauthorized is AuthUnauthorized.
-func (s CreateProjectUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateProjectUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateProjectUnauthorized to AuthUnauthorized.
-func (s *CreateProjectUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateProjectUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateProjectUnauthorized is AuthUnauthorized.
-func (s CreateProjectUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateProjectUnauthorized returns new CreateProjectUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateProjectUnauthorized(v AuthUnauthorized) CreateProjectUnauthorized {
-	var s CreateProjectUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateProjectUnauthorized) createProjectRes() {}
 
 // CreateReleaseBadRequest represents sum type.
 type CreateReleaseBadRequest struct {
@@ -25707,49 +23480,6 @@ func NewRelPermissionDeniedCreateReleaseForbidden(v RelPermissionDenied) CreateR
 
 func (*CreateReleaseForbidden) createReleaseRes() {}
 
-// CreateReleaseInternalServerError represents sum type.
-type CreateReleaseInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     CreateReleaseInternalServerErrorType
-	Internal Internal
-}
-
-// CreateReleaseInternalServerErrorType is oneOf type of CreateReleaseInternalServerError.
-type CreateReleaseInternalServerErrorType string
-
-// Possible values for CreateReleaseInternalServerErrorType.
-const (
-	InternalCreateReleaseInternalServerError CreateReleaseInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether CreateReleaseInternalServerError is Internal.
-func (s CreateReleaseInternalServerError) IsInternal() bool {
-	return s.Type == InternalCreateReleaseInternalServerError
-}
-
-// SetInternal sets CreateReleaseInternalServerError to Internal.
-func (s *CreateReleaseInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCreateReleaseInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CreateReleaseInternalServerError is Internal.
-func (s CreateReleaseInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCreateReleaseInternalServerError returns new CreateReleaseInternalServerError from Internal.
-func NewInternalCreateReleaseInternalServerError(v Internal) CreateReleaseInternalServerError {
-	var s CreateReleaseInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CreateReleaseInternalServerError) createReleaseRes() {}
-
 // CreateReleaseNotFound represents sum type.
 type CreateReleaseNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -25820,49 +23550,6 @@ func NewRelProjectNotFoundCreateReleaseNotFound(v RelProjectNotFound) CreateRele
 }
 
 func (*CreateReleaseNotFound) createReleaseRes() {}
-
-// CreateReleaseNotImplemented represents sum type.
-type CreateReleaseNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateReleaseNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateReleaseNotImplementedType is oneOf type of CreateReleaseNotImplemented.
-type CreateReleaseNotImplementedType string
-
-// Possible values for CreateReleaseNotImplementedType.
-const (
-	NotImplementedCreateReleaseNotImplemented CreateReleaseNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateReleaseNotImplemented is NotImplemented.
-func (s CreateReleaseNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateReleaseNotImplemented
-}
-
-// SetNotImplemented sets CreateReleaseNotImplemented to NotImplemented.
-func (s *CreateReleaseNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateReleaseNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateReleaseNotImplemented is NotImplemented.
-func (s CreateReleaseNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateReleaseNotImplemented returns new CreateReleaseNotImplemented from NotImplemented.
-func NewNotImplementedCreateReleaseNotImplemented(v NotImplemented) CreateReleaseNotImplemented {
-	var s CreateReleaseNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateReleaseNotImplemented) createReleaseRes() {}
 
 type CreateReleaseOK Release
 
@@ -25966,92 +23653,6 @@ func (s *CreateReleaseRequest) SetGitSha(val OptString) {
 func (s *CreateReleaseRequest) SetGitDirty(val OptBool) {
 	s.GitDirty = val
 }
-
-// CreateReleaseServiceUnavailable represents sum type.
-type CreateReleaseServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateReleaseServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateReleaseServiceUnavailableType is oneOf type of CreateReleaseServiceUnavailable.
-type CreateReleaseServiceUnavailableType string
-
-// Possible values for CreateReleaseServiceUnavailableType.
-const (
-	UnavailableCreateReleaseServiceUnavailable CreateReleaseServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateReleaseServiceUnavailable is Unavailable.
-func (s CreateReleaseServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateReleaseServiceUnavailable
-}
-
-// SetUnavailable sets CreateReleaseServiceUnavailable to Unavailable.
-func (s *CreateReleaseServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateReleaseServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateReleaseServiceUnavailable is Unavailable.
-func (s CreateReleaseServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateReleaseServiceUnavailable returns new CreateReleaseServiceUnavailable from Unavailable.
-func NewUnavailableCreateReleaseServiceUnavailable(v Unavailable) CreateReleaseServiceUnavailable {
-	var s CreateReleaseServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateReleaseServiceUnavailable) createReleaseRes() {}
-
-// CreateReleaseUnauthorized represents sum type.
-type CreateReleaseUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateReleaseUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateReleaseUnauthorizedType is oneOf type of CreateReleaseUnauthorized.
-type CreateReleaseUnauthorizedType string
-
-// Possible values for CreateReleaseUnauthorizedType.
-const (
-	AuthUnauthorizedCreateReleaseUnauthorized CreateReleaseUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateReleaseUnauthorized is AuthUnauthorized.
-func (s CreateReleaseUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateReleaseUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateReleaseUnauthorized to AuthUnauthorized.
-func (s *CreateReleaseUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateReleaseUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateReleaseUnauthorized is AuthUnauthorized.
-func (s CreateReleaseUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateReleaseUnauthorized returns new CreateReleaseUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateReleaseUnauthorized(v AuthUnauthorized) CreateReleaseUnauthorized {
-	var s CreateReleaseUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateReleaseUnauthorized) createReleaseRes() {}
 
 // CreateSessionBadRequest represents sum type.
 type CreateSessionBadRequest struct {
@@ -26378,49 +23979,6 @@ func NewEncKeyUnknownAlgCreateSessionInternalServerError(v EncKeyUnknownAlg) Cre
 
 func (*CreateSessionInternalServerError) createSessionRes() {}
 
-// CreateSessionNotImplemented represents sum type.
-type CreateSessionNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateSessionNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateSessionNotImplementedType is oneOf type of CreateSessionNotImplemented.
-type CreateSessionNotImplementedType string
-
-// Possible values for CreateSessionNotImplementedType.
-const (
-	NotImplementedCreateSessionNotImplemented CreateSessionNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateSessionNotImplemented is NotImplemented.
-func (s CreateSessionNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateSessionNotImplemented
-}
-
-// SetNotImplemented sets CreateSessionNotImplemented to NotImplemented.
-func (s *CreateSessionNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateSessionNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateSessionNotImplemented is NotImplemented.
-func (s CreateSessionNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateSessionNotImplemented returns new CreateSessionNotImplemented from NotImplemented.
-func NewNotImplementedCreateSessionNotImplemented(v NotImplemented) CreateSessionNotImplemented {
-	var s CreateSessionNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateSessionNotImplemented) createSessionRes() {}
-
 // Request to create an anonymous session.
 // Ref: #
 type CreateSessionRequest struct {
@@ -26500,92 +24058,6 @@ func (s *CreateSessionRequestUserAgentAdditional) init() CreateSessionRequestUse
 	}
 	return m
 }
-
-// CreateSessionServiceUnavailable represents sum type.
-type CreateSessionServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateSessionServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateSessionServiceUnavailableType is oneOf type of CreateSessionServiceUnavailable.
-type CreateSessionServiceUnavailableType string
-
-// Possible values for CreateSessionServiceUnavailableType.
-const (
-	UnavailableCreateSessionServiceUnavailable CreateSessionServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateSessionServiceUnavailable is Unavailable.
-func (s CreateSessionServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateSessionServiceUnavailable
-}
-
-// SetUnavailable sets CreateSessionServiceUnavailable to Unavailable.
-func (s *CreateSessionServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateSessionServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateSessionServiceUnavailable is Unavailable.
-func (s CreateSessionServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateSessionServiceUnavailable returns new CreateSessionServiceUnavailable from Unavailable.
-func NewUnavailableCreateSessionServiceUnavailable(v Unavailable) CreateSessionServiceUnavailable {
-	var s CreateSessionServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateSessionServiceUnavailable) createSessionRes() {}
-
-// CreateSessionUnauthorized represents sum type.
-type CreateSessionUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateSessionUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateSessionUnauthorizedType is oneOf type of CreateSessionUnauthorized.
-type CreateSessionUnauthorizedType string
-
-// Possible values for CreateSessionUnauthorizedType.
-const (
-	AuthUnauthorizedCreateSessionUnauthorized CreateSessionUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateSessionUnauthorized is AuthUnauthorized.
-func (s CreateSessionUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateSessionUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateSessionUnauthorized to AuthUnauthorized.
-func (s *CreateSessionUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateSessionUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateSessionUnauthorized is AuthUnauthorized.
-func (s CreateSessionUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateSessionUnauthorized returns new CreateSessionUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateSessionUnauthorized(v AuthUnauthorized) CreateSessionUnauthorized {
-	var s CreateSessionUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateSessionUnauthorized) createSessionRes() {}
 
 // CreateTeamBadRequest represents sum type.
 type CreateTeamBadRequest struct {
@@ -26824,49 +24296,6 @@ func NewTeamPermissionDeniedCreateTeamForbidden(v TeamPermissionDenied) CreateTe
 
 func (*CreateTeamForbidden) createTeamRes() {}
 
-// CreateTeamInternalServerError represents sum type.
-type CreateTeamInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     CreateTeamInternalServerErrorType
-	Internal Internal
-}
-
-// CreateTeamInternalServerErrorType is oneOf type of CreateTeamInternalServerError.
-type CreateTeamInternalServerErrorType string
-
-// Possible values for CreateTeamInternalServerErrorType.
-const (
-	InternalCreateTeamInternalServerError CreateTeamInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether CreateTeamInternalServerError is Internal.
-func (s CreateTeamInternalServerError) IsInternal() bool {
-	return s.Type == InternalCreateTeamInternalServerError
-}
-
-// SetInternal sets CreateTeamInternalServerError to Internal.
-func (s *CreateTeamInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCreateTeamInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CreateTeamInternalServerError is Internal.
-func (s CreateTeamInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCreateTeamInternalServerError returns new CreateTeamInternalServerError from Internal.
-func NewInternalCreateTeamInternalServerError(v Internal) CreateTeamInternalServerError {
-	var s CreateTeamInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CreateTeamInternalServerError) createTeamRes() {}
-
 // CreateTeamMembershipBadRequest represents sum type.
 type CreateTeamMembershipBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -27080,49 +24509,6 @@ func NewTeamPermissionDeniedCreateTeamMembershipForbidden(v TeamPermissionDenied
 
 func (*CreateTeamMembershipForbidden) createTeamMembershipRes() {}
 
-// CreateTeamMembershipInternalServerError represents sum type.
-type CreateTeamMembershipInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     CreateTeamMembershipInternalServerErrorType
-	Internal Internal
-}
-
-// CreateTeamMembershipInternalServerErrorType is oneOf type of CreateTeamMembershipInternalServerError.
-type CreateTeamMembershipInternalServerErrorType string
-
-// Possible values for CreateTeamMembershipInternalServerErrorType.
-const (
-	InternalCreateTeamMembershipInternalServerError CreateTeamMembershipInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether CreateTeamMembershipInternalServerError is Internal.
-func (s CreateTeamMembershipInternalServerError) IsInternal() bool {
-	return s.Type == InternalCreateTeamMembershipInternalServerError
-}
-
-// SetInternal sets CreateTeamMembershipInternalServerError to Internal.
-func (s *CreateTeamMembershipInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCreateTeamMembershipInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CreateTeamMembershipInternalServerError is Internal.
-func (s CreateTeamMembershipInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCreateTeamMembershipInternalServerError returns new CreateTeamMembershipInternalServerError from Internal.
-func NewInternalCreateTeamMembershipInternalServerError(v Internal) CreateTeamMembershipInternalServerError {
-	var s CreateTeamMembershipInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CreateTeamMembershipInternalServerError) createTeamMembershipRes() {}
-
 // CreateTeamMembershipNotFound represents sum type.
 type CreateTeamMembershipNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -27194,49 +24580,6 @@ func NewUserNotFoundCreateTeamMembershipNotFound(v UserNotFound) CreateTeamMembe
 
 func (*CreateTeamMembershipNotFound) createTeamMembershipRes() {}
 
-// CreateTeamMembershipNotImplemented represents sum type.
-type CreateTeamMembershipNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateTeamMembershipNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateTeamMembershipNotImplementedType is oneOf type of CreateTeamMembershipNotImplemented.
-type CreateTeamMembershipNotImplementedType string
-
-// Possible values for CreateTeamMembershipNotImplementedType.
-const (
-	NotImplementedCreateTeamMembershipNotImplemented CreateTeamMembershipNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateTeamMembershipNotImplemented is NotImplemented.
-func (s CreateTeamMembershipNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateTeamMembershipNotImplemented
-}
-
-// SetNotImplemented sets CreateTeamMembershipNotImplemented to NotImplemented.
-func (s *CreateTeamMembershipNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateTeamMembershipNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateTeamMembershipNotImplemented is NotImplemented.
-func (s CreateTeamMembershipNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateTeamMembershipNotImplemented returns new CreateTeamMembershipNotImplemented from NotImplemented.
-func NewNotImplementedCreateTeamMembershipNotImplemented(v NotImplemented) CreateTeamMembershipNotImplemented {
-	var s CreateTeamMembershipNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateTeamMembershipNotImplemented) createTeamMembershipRes() {}
-
 // Ref: #
 type CreateTeamMembershipRequest struct {
 	// The user to add: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
@@ -27253,92 +24596,6 @@ func (s *CreateTeamMembershipRequest) GetUserID() UserID {
 func (s *CreateTeamMembershipRequest) SetUserID(val UserID) {
 	s.UserID = val
 }
-
-// CreateTeamMembershipServiceUnavailable represents sum type.
-type CreateTeamMembershipServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateTeamMembershipServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateTeamMembershipServiceUnavailableType is oneOf type of CreateTeamMembershipServiceUnavailable.
-type CreateTeamMembershipServiceUnavailableType string
-
-// Possible values for CreateTeamMembershipServiceUnavailableType.
-const (
-	UnavailableCreateTeamMembershipServiceUnavailable CreateTeamMembershipServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateTeamMembershipServiceUnavailable is Unavailable.
-func (s CreateTeamMembershipServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateTeamMembershipServiceUnavailable
-}
-
-// SetUnavailable sets CreateTeamMembershipServiceUnavailable to Unavailable.
-func (s *CreateTeamMembershipServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateTeamMembershipServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateTeamMembershipServiceUnavailable is Unavailable.
-func (s CreateTeamMembershipServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateTeamMembershipServiceUnavailable returns new CreateTeamMembershipServiceUnavailable from Unavailable.
-func NewUnavailableCreateTeamMembershipServiceUnavailable(v Unavailable) CreateTeamMembershipServiceUnavailable {
-	var s CreateTeamMembershipServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateTeamMembershipServiceUnavailable) createTeamMembershipRes() {}
-
-// CreateTeamMembershipUnauthorized represents sum type.
-type CreateTeamMembershipUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateTeamMembershipUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateTeamMembershipUnauthorizedType is oneOf type of CreateTeamMembershipUnauthorized.
-type CreateTeamMembershipUnauthorizedType string
-
-// Possible values for CreateTeamMembershipUnauthorizedType.
-const (
-	AuthUnauthorizedCreateTeamMembershipUnauthorized CreateTeamMembershipUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateTeamMembershipUnauthorized is AuthUnauthorized.
-func (s CreateTeamMembershipUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateTeamMembershipUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateTeamMembershipUnauthorized to AuthUnauthorized.
-func (s *CreateTeamMembershipUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateTeamMembershipUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateTeamMembershipUnauthorized is AuthUnauthorized.
-func (s CreateTeamMembershipUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateTeamMembershipUnauthorized returns new CreateTeamMembershipUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateTeamMembershipUnauthorized(v AuthUnauthorized) CreateTeamMembershipUnauthorized {
-	var s CreateTeamMembershipUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateTeamMembershipUnauthorized) createTeamMembershipRes() {}
 
 // CreateTeamNotFound represents sum type.
 type CreateTeamNotFound struct {
@@ -27411,49 +24668,6 @@ func NewTeamProjectNotFoundCreateTeamNotFound(v TeamProjectNotFound) CreateTeamN
 
 func (*CreateTeamNotFound) createTeamRes() {}
 
-// CreateTeamNotImplemented represents sum type.
-type CreateTeamNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateTeamNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateTeamNotImplementedType is oneOf type of CreateTeamNotImplemented.
-type CreateTeamNotImplementedType string
-
-// Possible values for CreateTeamNotImplementedType.
-const (
-	NotImplementedCreateTeamNotImplemented CreateTeamNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateTeamNotImplemented is NotImplemented.
-func (s CreateTeamNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateTeamNotImplemented
-}
-
-// SetNotImplemented sets CreateTeamNotImplemented to NotImplemented.
-func (s *CreateTeamNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateTeamNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateTeamNotImplemented is NotImplemented.
-func (s CreateTeamNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateTeamNotImplemented returns new CreateTeamNotImplemented from NotImplemented.
-func NewNotImplementedCreateTeamNotImplemented(v NotImplemented) CreateTeamNotImplemented {
-	var s CreateTeamNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateTeamNotImplemented) createTeamRes() {}
-
 // Ref: #
 type CreateTeamRequest struct {
 	// The name of the team. Must be unique within the project, ignoring case.
@@ -27469,92 +24683,6 @@ func (s *CreateTeamRequest) GetName() string {
 func (s *CreateTeamRequest) SetName(val string) {
 	s.Name = val
 }
-
-// CreateTeamServiceUnavailable represents sum type.
-type CreateTeamServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateTeamServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateTeamServiceUnavailableType is oneOf type of CreateTeamServiceUnavailable.
-type CreateTeamServiceUnavailableType string
-
-// Possible values for CreateTeamServiceUnavailableType.
-const (
-	UnavailableCreateTeamServiceUnavailable CreateTeamServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateTeamServiceUnavailable is Unavailable.
-func (s CreateTeamServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateTeamServiceUnavailable
-}
-
-// SetUnavailable sets CreateTeamServiceUnavailable to Unavailable.
-func (s *CreateTeamServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateTeamServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateTeamServiceUnavailable is Unavailable.
-func (s CreateTeamServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateTeamServiceUnavailable returns new CreateTeamServiceUnavailable from Unavailable.
-func NewUnavailableCreateTeamServiceUnavailable(v Unavailable) CreateTeamServiceUnavailable {
-	var s CreateTeamServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateTeamServiceUnavailable) createTeamRes() {}
-
-// CreateTeamUnauthorized represents sum type.
-type CreateTeamUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateTeamUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateTeamUnauthorizedType is oneOf type of CreateTeamUnauthorized.
-type CreateTeamUnauthorizedType string
-
-// Possible values for CreateTeamUnauthorizedType.
-const (
-	AuthUnauthorizedCreateTeamUnauthorized CreateTeamUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateTeamUnauthorized is AuthUnauthorized.
-func (s CreateTeamUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateTeamUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateTeamUnauthorized to AuthUnauthorized.
-func (s *CreateTeamUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateTeamUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateTeamUnauthorized is AuthUnauthorized.
-func (s CreateTeamUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateTeamUnauthorized returns new CreateTeamUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateTeamUnauthorized(v AuthUnauthorized) CreateTeamUnauthorized {
-	var s CreateTeamUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateTeamUnauthorized) createTeamRes() {}
 
 // CreateUserBadRequest represents sum type.
 type CreateUserBadRequest struct {
@@ -27791,49 +24919,6 @@ func NewUserPermissionDeniedCreateUserForbidden(v UserPermissionDenied) CreateUs
 
 func (*CreateUserForbidden) createUserRes() {}
 
-// CreateUserInternalServerError represents sum type.
-type CreateUserInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     CreateUserInternalServerErrorType
-	Internal Internal
-}
-
-// CreateUserInternalServerErrorType is oneOf type of CreateUserInternalServerError.
-type CreateUserInternalServerErrorType string
-
-// Possible values for CreateUserInternalServerErrorType.
-const (
-	InternalCreateUserInternalServerError CreateUserInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether CreateUserInternalServerError is Internal.
-func (s CreateUserInternalServerError) IsInternal() bool {
-	return s.Type == InternalCreateUserInternalServerError
-}
-
-// SetInternal sets CreateUserInternalServerError to Internal.
-func (s *CreateUserInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCreateUserInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CreateUserInternalServerError is Internal.
-func (s CreateUserInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCreateUserInternalServerError returns new CreateUserInternalServerError from Internal.
-func NewInternalCreateUserInternalServerError(v Internal) CreateUserInternalServerError {
-	var s CreateUserInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CreateUserInternalServerError) createUserRes() {}
-
 // CreateUserNotFound represents sum type.
 type CreateUserNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -27874,49 +24959,6 @@ func NewUserNotFoundCreateUserNotFound(v UserNotFound) CreateUserNotFound {
 }
 
 func (*CreateUserNotFound) createUserRes() {}
-
-// CreateUserNotImplemented represents sum type.
-type CreateUserNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateUserNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateUserNotImplementedType is oneOf type of CreateUserNotImplemented.
-type CreateUserNotImplementedType string
-
-// Possible values for CreateUserNotImplementedType.
-const (
-	NotImplementedCreateUserNotImplemented CreateUserNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateUserNotImplemented is NotImplemented.
-func (s CreateUserNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateUserNotImplemented
-}
-
-// SetNotImplemented sets CreateUserNotImplemented to NotImplemented.
-func (s *CreateUserNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateUserNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateUserNotImplemented is NotImplemented.
-func (s CreateUserNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateUserNotImplemented returns new CreateUserNotImplemented from NotImplemented.
-func NewNotImplementedCreateUserNotImplemented(v NotImplemented) CreateUserNotImplemented {
-	var s CreateUserNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateUserNotImplemented) createUserRes() {}
 
 // CreateUserPasskeyRegistrationBadRequest represents sum type.
 type CreateUserPasskeyRegistrationBadRequest struct {
@@ -28159,49 +25201,6 @@ func NewUserPermissionDeniedCreateUserPasskeyRegistrationForbidden(v UserPermiss
 
 func (*CreateUserPasskeyRegistrationForbidden) createUserPasskeyRegistrationRes() {}
 
-// CreateUserPasskeyRegistrationInternalServerError represents sum type.
-type CreateUserPasskeyRegistrationInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     CreateUserPasskeyRegistrationInternalServerErrorType
-	Internal Internal
-}
-
-// CreateUserPasskeyRegistrationInternalServerErrorType is oneOf type of CreateUserPasskeyRegistrationInternalServerError.
-type CreateUserPasskeyRegistrationInternalServerErrorType string
-
-// Possible values for CreateUserPasskeyRegistrationInternalServerErrorType.
-const (
-	InternalCreateUserPasskeyRegistrationInternalServerError CreateUserPasskeyRegistrationInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether CreateUserPasskeyRegistrationInternalServerError is Internal.
-func (s CreateUserPasskeyRegistrationInternalServerError) IsInternal() bool {
-	return s.Type == InternalCreateUserPasskeyRegistrationInternalServerError
-}
-
-// SetInternal sets CreateUserPasskeyRegistrationInternalServerError to Internal.
-func (s *CreateUserPasskeyRegistrationInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCreateUserPasskeyRegistrationInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CreateUserPasskeyRegistrationInternalServerError is Internal.
-func (s CreateUserPasskeyRegistrationInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCreateUserPasskeyRegistrationInternalServerError returns new CreateUserPasskeyRegistrationInternalServerError from Internal.
-func NewInternalCreateUserPasskeyRegistrationInternalServerError(v Internal) CreateUserPasskeyRegistrationInternalServerError {
-	var s CreateUserPasskeyRegistrationInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CreateUserPasskeyRegistrationInternalServerError) createUserPasskeyRegistrationRes() {}
-
 // CreateUserPasskeyRegistrationNotFound represents sum type.
 type CreateUserPasskeyRegistrationNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -28273,135 +25272,6 @@ func NewUserNotFoundCreateUserPasskeyRegistrationNotFound(v UserNotFound) Create
 
 func (*CreateUserPasskeyRegistrationNotFound) createUserPasskeyRegistrationRes() {}
 
-// CreateUserPasskeyRegistrationNotImplemented represents sum type.
-type CreateUserPasskeyRegistrationNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateUserPasskeyRegistrationNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// CreateUserPasskeyRegistrationNotImplementedType is oneOf type of CreateUserPasskeyRegistrationNotImplemented.
-type CreateUserPasskeyRegistrationNotImplementedType string
-
-// Possible values for CreateUserPasskeyRegistrationNotImplementedType.
-const (
-	NotImplementedCreateUserPasskeyRegistrationNotImplemented CreateUserPasskeyRegistrationNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether CreateUserPasskeyRegistrationNotImplemented is NotImplemented.
-func (s CreateUserPasskeyRegistrationNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedCreateUserPasskeyRegistrationNotImplemented
-}
-
-// SetNotImplemented sets CreateUserPasskeyRegistrationNotImplemented to NotImplemented.
-func (s *CreateUserPasskeyRegistrationNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedCreateUserPasskeyRegistrationNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if CreateUserPasskeyRegistrationNotImplemented is NotImplemented.
-func (s CreateUserPasskeyRegistrationNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedCreateUserPasskeyRegistrationNotImplemented returns new CreateUserPasskeyRegistrationNotImplemented from NotImplemented.
-func NewNotImplementedCreateUserPasskeyRegistrationNotImplemented(v NotImplemented) CreateUserPasskeyRegistrationNotImplemented {
-	var s CreateUserPasskeyRegistrationNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*CreateUserPasskeyRegistrationNotImplemented) createUserPasskeyRegistrationRes() {}
-
-// CreateUserPasskeyRegistrationServiceUnavailable represents sum type.
-type CreateUserPasskeyRegistrationServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateUserPasskeyRegistrationServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateUserPasskeyRegistrationServiceUnavailableType is oneOf type of CreateUserPasskeyRegistrationServiceUnavailable.
-type CreateUserPasskeyRegistrationServiceUnavailableType string
-
-// Possible values for CreateUserPasskeyRegistrationServiceUnavailableType.
-const (
-	UnavailableCreateUserPasskeyRegistrationServiceUnavailable CreateUserPasskeyRegistrationServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateUserPasskeyRegistrationServiceUnavailable is Unavailable.
-func (s CreateUserPasskeyRegistrationServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateUserPasskeyRegistrationServiceUnavailable
-}
-
-// SetUnavailable sets CreateUserPasskeyRegistrationServiceUnavailable to Unavailable.
-func (s *CreateUserPasskeyRegistrationServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateUserPasskeyRegistrationServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateUserPasskeyRegistrationServiceUnavailable is Unavailable.
-func (s CreateUserPasskeyRegistrationServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateUserPasskeyRegistrationServiceUnavailable returns new CreateUserPasskeyRegistrationServiceUnavailable from Unavailable.
-func NewUnavailableCreateUserPasskeyRegistrationServiceUnavailable(v Unavailable) CreateUserPasskeyRegistrationServiceUnavailable {
-	var s CreateUserPasskeyRegistrationServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateUserPasskeyRegistrationServiceUnavailable) createUserPasskeyRegistrationRes() {}
-
-// CreateUserPasskeyRegistrationUnauthorized represents sum type.
-type CreateUserPasskeyRegistrationUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateUserPasskeyRegistrationUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateUserPasskeyRegistrationUnauthorizedType is oneOf type of CreateUserPasskeyRegistrationUnauthorized.
-type CreateUserPasskeyRegistrationUnauthorizedType string
-
-// Possible values for CreateUserPasskeyRegistrationUnauthorizedType.
-const (
-	AuthUnauthorizedCreateUserPasskeyRegistrationUnauthorized CreateUserPasskeyRegistrationUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateUserPasskeyRegistrationUnauthorized is AuthUnauthorized.
-func (s CreateUserPasskeyRegistrationUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateUserPasskeyRegistrationUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateUserPasskeyRegistrationUnauthorized to AuthUnauthorized.
-func (s *CreateUserPasskeyRegistrationUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateUserPasskeyRegistrationUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateUserPasskeyRegistrationUnauthorized is AuthUnauthorized.
-func (s CreateUserPasskeyRegistrationUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateUserPasskeyRegistrationUnauthorized returns new CreateUserPasskeyRegistrationUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateUserPasskeyRegistrationUnauthorized(v AuthUnauthorized) CreateUserPasskeyRegistrationUnauthorized {
-	var s CreateUserPasskeyRegistrationUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateUserPasskeyRegistrationUnauthorized) createUserPasskeyRegistrationRes() {}
-
 // The request body for creating a user: the `schema` it follows and the `attributes` that must satisfy
 // that schema.
 //
@@ -28453,92 +25323,6 @@ func (s *CreateUserRequestAttributes) init() CreateUserRequestAttributes {
 	}
 	return m
 }
-
-// CreateUserServiceUnavailable represents sum type.
-type CreateUserServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        CreateUserServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// CreateUserServiceUnavailableType is oneOf type of CreateUserServiceUnavailable.
-type CreateUserServiceUnavailableType string
-
-// Possible values for CreateUserServiceUnavailableType.
-const (
-	UnavailableCreateUserServiceUnavailable CreateUserServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether CreateUserServiceUnavailable is Unavailable.
-func (s CreateUserServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableCreateUserServiceUnavailable
-}
-
-// SetUnavailable sets CreateUserServiceUnavailable to Unavailable.
-func (s *CreateUserServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableCreateUserServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if CreateUserServiceUnavailable is Unavailable.
-func (s CreateUserServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableCreateUserServiceUnavailable returns new CreateUserServiceUnavailable from Unavailable.
-func NewUnavailableCreateUserServiceUnavailable(v Unavailable) CreateUserServiceUnavailable {
-	var s CreateUserServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*CreateUserServiceUnavailable) createUserRes() {}
-
-// CreateUserUnauthorized represents sum type.
-type CreateUserUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             CreateUserUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// CreateUserUnauthorizedType is oneOf type of CreateUserUnauthorized.
-type CreateUserUnauthorizedType string
-
-// Possible values for CreateUserUnauthorizedType.
-const (
-	AuthUnauthorizedCreateUserUnauthorized CreateUserUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether CreateUserUnauthorized is AuthUnauthorized.
-func (s CreateUserUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedCreateUserUnauthorized
-}
-
-// SetAuthUnauthorized sets CreateUserUnauthorized to AuthUnauthorized.
-func (s *CreateUserUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedCreateUserUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateUserUnauthorized is AuthUnauthorized.
-func (s CreateUserUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedCreateUserUnauthorized returns new CreateUserUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedCreateUserUnauthorized(v AuthUnauthorized) CreateUserUnauthorized {
-	var s CreateUserUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*CreateUserUnauthorized) createUserRes() {}
 
 // The session-bound CSRF token.
 // Ref: #
@@ -28798,49 +25582,6 @@ func NewTeamPermissionDeniedDeactivateTeamForbidden(v TeamPermissionDenied) Deac
 
 func (*DeactivateTeamForbidden) deactivateTeamRes() {}
 
-// DeactivateTeamInternalServerError represents sum type.
-type DeactivateTeamInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     DeactivateTeamInternalServerErrorType
-	Internal Internal
-}
-
-// DeactivateTeamInternalServerErrorType is oneOf type of DeactivateTeamInternalServerError.
-type DeactivateTeamInternalServerErrorType string
-
-// Possible values for DeactivateTeamInternalServerErrorType.
-const (
-	InternalDeactivateTeamInternalServerError DeactivateTeamInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether DeactivateTeamInternalServerError is Internal.
-func (s DeactivateTeamInternalServerError) IsInternal() bool {
-	return s.Type == InternalDeactivateTeamInternalServerError
-}
-
-// SetInternal sets DeactivateTeamInternalServerError to Internal.
-func (s *DeactivateTeamInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalDeactivateTeamInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if DeactivateTeamInternalServerError is Internal.
-func (s DeactivateTeamInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalDeactivateTeamInternalServerError returns new DeactivateTeamInternalServerError from Internal.
-func NewInternalDeactivateTeamInternalServerError(v Internal) DeactivateTeamInternalServerError {
-	var s DeactivateTeamInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*DeactivateTeamInternalServerError) deactivateTeamRes() {}
-
 // DeactivateTeamNoContent is response for DeactivateTeam operation.
 type DeactivateTeamNoContent struct{}
 
@@ -28888,135 +25629,6 @@ func NewTeamTeamNotFoundDeactivateTeamNotFound(v TeamTeamNotFound) DeactivateTea
 }
 
 func (*DeactivateTeamNotFound) deactivateTeamRes() {}
-
-// DeactivateTeamNotImplemented represents sum type.
-type DeactivateTeamNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           DeactivateTeamNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// DeactivateTeamNotImplementedType is oneOf type of DeactivateTeamNotImplemented.
-type DeactivateTeamNotImplementedType string
-
-// Possible values for DeactivateTeamNotImplementedType.
-const (
-	NotImplementedDeactivateTeamNotImplemented DeactivateTeamNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether DeactivateTeamNotImplemented is NotImplemented.
-func (s DeactivateTeamNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedDeactivateTeamNotImplemented
-}
-
-// SetNotImplemented sets DeactivateTeamNotImplemented to NotImplemented.
-func (s *DeactivateTeamNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedDeactivateTeamNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if DeactivateTeamNotImplemented is NotImplemented.
-func (s DeactivateTeamNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedDeactivateTeamNotImplemented returns new DeactivateTeamNotImplemented from NotImplemented.
-func NewNotImplementedDeactivateTeamNotImplemented(v NotImplemented) DeactivateTeamNotImplemented {
-	var s DeactivateTeamNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*DeactivateTeamNotImplemented) deactivateTeamRes() {}
-
-// DeactivateTeamServiceUnavailable represents sum type.
-type DeactivateTeamServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        DeactivateTeamServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// DeactivateTeamServiceUnavailableType is oneOf type of DeactivateTeamServiceUnavailable.
-type DeactivateTeamServiceUnavailableType string
-
-// Possible values for DeactivateTeamServiceUnavailableType.
-const (
-	UnavailableDeactivateTeamServiceUnavailable DeactivateTeamServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether DeactivateTeamServiceUnavailable is Unavailable.
-func (s DeactivateTeamServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableDeactivateTeamServiceUnavailable
-}
-
-// SetUnavailable sets DeactivateTeamServiceUnavailable to Unavailable.
-func (s *DeactivateTeamServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableDeactivateTeamServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if DeactivateTeamServiceUnavailable is Unavailable.
-func (s DeactivateTeamServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableDeactivateTeamServiceUnavailable returns new DeactivateTeamServiceUnavailable from Unavailable.
-func NewUnavailableDeactivateTeamServiceUnavailable(v Unavailable) DeactivateTeamServiceUnavailable {
-	var s DeactivateTeamServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*DeactivateTeamServiceUnavailable) deactivateTeamRes() {}
-
-// DeactivateTeamUnauthorized represents sum type.
-type DeactivateTeamUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             DeactivateTeamUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// DeactivateTeamUnauthorizedType is oneOf type of DeactivateTeamUnauthorized.
-type DeactivateTeamUnauthorizedType string
-
-// Possible values for DeactivateTeamUnauthorizedType.
-const (
-	AuthUnauthorizedDeactivateTeamUnauthorized DeactivateTeamUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether DeactivateTeamUnauthorized is AuthUnauthorized.
-func (s DeactivateTeamUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedDeactivateTeamUnauthorized
-}
-
-// SetAuthUnauthorized sets DeactivateTeamUnauthorized to AuthUnauthorized.
-func (s *DeactivateTeamUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedDeactivateTeamUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if DeactivateTeamUnauthorized is AuthUnauthorized.
-func (s DeactivateTeamUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedDeactivateTeamUnauthorized returns new DeactivateTeamUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedDeactivateTeamUnauthorized(v AuthUnauthorized) DeactivateTeamUnauthorized {
-	var s DeactivateTeamUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*DeactivateTeamUnauthorized) deactivateTeamRes() {}
 
 // DeleteGrantBadRequest represents sum type.
 type DeleteGrantBadRequest struct {
@@ -29184,49 +25796,6 @@ func NewGrantPermissionDeniedDeleteGrantForbidden(v GrantPermissionDenied) Delet
 
 func (*DeleteGrantForbidden) deleteGrantRes() {}
 
-// DeleteGrantInternalServerError represents sum type.
-type DeleteGrantInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     DeleteGrantInternalServerErrorType
-	Internal Internal
-}
-
-// DeleteGrantInternalServerErrorType is oneOf type of DeleteGrantInternalServerError.
-type DeleteGrantInternalServerErrorType string
-
-// Possible values for DeleteGrantInternalServerErrorType.
-const (
-	InternalDeleteGrantInternalServerError DeleteGrantInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether DeleteGrantInternalServerError is Internal.
-func (s DeleteGrantInternalServerError) IsInternal() bool {
-	return s.Type == InternalDeleteGrantInternalServerError
-}
-
-// SetInternal sets DeleteGrantInternalServerError to Internal.
-func (s *DeleteGrantInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalDeleteGrantInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if DeleteGrantInternalServerError is Internal.
-func (s DeleteGrantInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalDeleteGrantInternalServerError returns new DeleteGrantInternalServerError from Internal.
-func NewInternalDeleteGrantInternalServerError(v Internal) DeleteGrantInternalServerError {
-	var s DeleteGrantInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*DeleteGrantInternalServerError) deleteGrantRes() {}
-
 // DeleteGrantNoContent is response for DeleteGrant operation.
 type DeleteGrantNoContent struct{}
 
@@ -29274,135 +25843,6 @@ func NewGrantNotFoundDeleteGrantNotFound(v GrantNotFound) DeleteGrantNotFound {
 }
 
 func (*DeleteGrantNotFound) deleteGrantRes() {}
-
-// DeleteGrantNotImplemented represents sum type.
-type DeleteGrantNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           DeleteGrantNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// DeleteGrantNotImplementedType is oneOf type of DeleteGrantNotImplemented.
-type DeleteGrantNotImplementedType string
-
-// Possible values for DeleteGrantNotImplementedType.
-const (
-	NotImplementedDeleteGrantNotImplemented DeleteGrantNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether DeleteGrantNotImplemented is NotImplemented.
-func (s DeleteGrantNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedDeleteGrantNotImplemented
-}
-
-// SetNotImplemented sets DeleteGrantNotImplemented to NotImplemented.
-func (s *DeleteGrantNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedDeleteGrantNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if DeleteGrantNotImplemented is NotImplemented.
-func (s DeleteGrantNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedDeleteGrantNotImplemented returns new DeleteGrantNotImplemented from NotImplemented.
-func NewNotImplementedDeleteGrantNotImplemented(v NotImplemented) DeleteGrantNotImplemented {
-	var s DeleteGrantNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*DeleteGrantNotImplemented) deleteGrantRes() {}
-
-// DeleteGrantServiceUnavailable represents sum type.
-type DeleteGrantServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        DeleteGrantServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// DeleteGrantServiceUnavailableType is oneOf type of DeleteGrantServiceUnavailable.
-type DeleteGrantServiceUnavailableType string
-
-// Possible values for DeleteGrantServiceUnavailableType.
-const (
-	UnavailableDeleteGrantServiceUnavailable DeleteGrantServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether DeleteGrantServiceUnavailable is Unavailable.
-func (s DeleteGrantServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableDeleteGrantServiceUnavailable
-}
-
-// SetUnavailable sets DeleteGrantServiceUnavailable to Unavailable.
-func (s *DeleteGrantServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableDeleteGrantServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if DeleteGrantServiceUnavailable is Unavailable.
-func (s DeleteGrantServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableDeleteGrantServiceUnavailable returns new DeleteGrantServiceUnavailable from Unavailable.
-func NewUnavailableDeleteGrantServiceUnavailable(v Unavailable) DeleteGrantServiceUnavailable {
-	var s DeleteGrantServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*DeleteGrantServiceUnavailable) deleteGrantRes() {}
-
-// DeleteGrantUnauthorized represents sum type.
-type DeleteGrantUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             DeleteGrantUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// DeleteGrantUnauthorizedType is oneOf type of DeleteGrantUnauthorized.
-type DeleteGrantUnauthorizedType string
-
-// Possible values for DeleteGrantUnauthorizedType.
-const (
-	AuthUnauthorizedDeleteGrantUnauthorized DeleteGrantUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether DeleteGrantUnauthorized is AuthUnauthorized.
-func (s DeleteGrantUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedDeleteGrantUnauthorized
-}
-
-// SetAuthUnauthorized sets DeleteGrantUnauthorized to AuthUnauthorized.
-func (s *DeleteGrantUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedDeleteGrantUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if DeleteGrantUnauthorized is AuthUnauthorized.
-func (s DeleteGrantUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedDeleteGrantUnauthorized returns new DeleteGrantUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedDeleteGrantUnauthorized(v AuthUnauthorized) DeleteGrantUnauthorized {
-	var s DeleteGrantUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*DeleteGrantUnauthorized) deleteGrantRes() {}
 
 // DeleteTeamMembershipBadRequest represents sum type.
 type DeleteTeamMembershipBadRequest struct {
@@ -29617,49 +26057,6 @@ func NewTeamPermissionDeniedDeleteTeamMembershipForbidden(v TeamPermissionDenied
 
 func (*DeleteTeamMembershipForbidden) deleteTeamMembershipRes() {}
 
-// DeleteTeamMembershipInternalServerError represents sum type.
-type DeleteTeamMembershipInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     DeleteTeamMembershipInternalServerErrorType
-	Internal Internal
-}
-
-// DeleteTeamMembershipInternalServerErrorType is oneOf type of DeleteTeamMembershipInternalServerError.
-type DeleteTeamMembershipInternalServerErrorType string
-
-// Possible values for DeleteTeamMembershipInternalServerErrorType.
-const (
-	InternalDeleteTeamMembershipInternalServerError DeleteTeamMembershipInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether DeleteTeamMembershipInternalServerError is Internal.
-func (s DeleteTeamMembershipInternalServerError) IsInternal() bool {
-	return s.Type == InternalDeleteTeamMembershipInternalServerError
-}
-
-// SetInternal sets DeleteTeamMembershipInternalServerError to Internal.
-func (s *DeleteTeamMembershipInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalDeleteTeamMembershipInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if DeleteTeamMembershipInternalServerError is Internal.
-func (s DeleteTeamMembershipInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalDeleteTeamMembershipInternalServerError returns new DeleteTeamMembershipInternalServerError from Internal.
-func NewInternalDeleteTeamMembershipInternalServerError(v Internal) DeleteTeamMembershipInternalServerError {
-	var s DeleteTeamMembershipInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*DeleteTeamMembershipInternalServerError) deleteTeamMembershipRes() {}
-
 // DeleteTeamMembershipNoContent is response for DeleteTeamMembership operation.
 type DeleteTeamMembershipNoContent struct{}
 
@@ -29735,135 +26132,6 @@ func NewUserNotFoundDeleteTeamMembershipNotFound(v UserNotFound) DeleteTeamMembe
 }
 
 func (*DeleteTeamMembershipNotFound) deleteTeamMembershipRes() {}
-
-// DeleteTeamMembershipNotImplemented represents sum type.
-type DeleteTeamMembershipNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           DeleteTeamMembershipNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// DeleteTeamMembershipNotImplementedType is oneOf type of DeleteTeamMembershipNotImplemented.
-type DeleteTeamMembershipNotImplementedType string
-
-// Possible values for DeleteTeamMembershipNotImplementedType.
-const (
-	NotImplementedDeleteTeamMembershipNotImplemented DeleteTeamMembershipNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether DeleteTeamMembershipNotImplemented is NotImplemented.
-func (s DeleteTeamMembershipNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedDeleteTeamMembershipNotImplemented
-}
-
-// SetNotImplemented sets DeleteTeamMembershipNotImplemented to NotImplemented.
-func (s *DeleteTeamMembershipNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedDeleteTeamMembershipNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if DeleteTeamMembershipNotImplemented is NotImplemented.
-func (s DeleteTeamMembershipNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedDeleteTeamMembershipNotImplemented returns new DeleteTeamMembershipNotImplemented from NotImplemented.
-func NewNotImplementedDeleteTeamMembershipNotImplemented(v NotImplemented) DeleteTeamMembershipNotImplemented {
-	var s DeleteTeamMembershipNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*DeleteTeamMembershipNotImplemented) deleteTeamMembershipRes() {}
-
-// DeleteTeamMembershipServiceUnavailable represents sum type.
-type DeleteTeamMembershipServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        DeleteTeamMembershipServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// DeleteTeamMembershipServiceUnavailableType is oneOf type of DeleteTeamMembershipServiceUnavailable.
-type DeleteTeamMembershipServiceUnavailableType string
-
-// Possible values for DeleteTeamMembershipServiceUnavailableType.
-const (
-	UnavailableDeleteTeamMembershipServiceUnavailable DeleteTeamMembershipServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether DeleteTeamMembershipServiceUnavailable is Unavailable.
-func (s DeleteTeamMembershipServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableDeleteTeamMembershipServiceUnavailable
-}
-
-// SetUnavailable sets DeleteTeamMembershipServiceUnavailable to Unavailable.
-func (s *DeleteTeamMembershipServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableDeleteTeamMembershipServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if DeleteTeamMembershipServiceUnavailable is Unavailable.
-func (s DeleteTeamMembershipServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableDeleteTeamMembershipServiceUnavailable returns new DeleteTeamMembershipServiceUnavailable from Unavailable.
-func NewUnavailableDeleteTeamMembershipServiceUnavailable(v Unavailable) DeleteTeamMembershipServiceUnavailable {
-	var s DeleteTeamMembershipServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*DeleteTeamMembershipServiceUnavailable) deleteTeamMembershipRes() {}
-
-// DeleteTeamMembershipUnauthorized represents sum type.
-type DeleteTeamMembershipUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             DeleteTeamMembershipUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// DeleteTeamMembershipUnauthorizedType is oneOf type of DeleteTeamMembershipUnauthorized.
-type DeleteTeamMembershipUnauthorizedType string
-
-// Possible values for DeleteTeamMembershipUnauthorizedType.
-const (
-	AuthUnauthorizedDeleteTeamMembershipUnauthorized DeleteTeamMembershipUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether DeleteTeamMembershipUnauthorized is AuthUnauthorized.
-func (s DeleteTeamMembershipUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedDeleteTeamMembershipUnauthorized
-}
-
-// SetAuthUnauthorized sets DeleteTeamMembershipUnauthorized to AuthUnauthorized.
-func (s *DeleteTeamMembershipUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedDeleteTeamMembershipUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if DeleteTeamMembershipUnauthorized is AuthUnauthorized.
-func (s DeleteTeamMembershipUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedDeleteTeamMembershipUnauthorized returns new DeleteTeamMembershipUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedDeleteTeamMembershipUnauthorized(v AuthUnauthorized) DeleteTeamMembershipUnauthorized {
-	var s DeleteTeamMembershipUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*DeleteTeamMembershipUnauthorized) deleteTeamMembershipRes() {}
 
 // DeleteUserBadRequest represents sum type.
 type DeleteUserBadRequest struct {
@@ -30072,49 +26340,6 @@ func NewUserPermissionDeniedDeleteUserForbidden(v UserPermissionDenied) DeleteUs
 
 func (*DeleteUserForbidden) deleteUserRes() {}
 
-// DeleteUserInternalServerError represents sum type.
-type DeleteUserInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     DeleteUserInternalServerErrorType
-	Internal Internal
-}
-
-// DeleteUserInternalServerErrorType is oneOf type of DeleteUserInternalServerError.
-type DeleteUserInternalServerErrorType string
-
-// Possible values for DeleteUserInternalServerErrorType.
-const (
-	InternalDeleteUserInternalServerError DeleteUserInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether DeleteUserInternalServerError is Internal.
-func (s DeleteUserInternalServerError) IsInternal() bool {
-	return s.Type == InternalDeleteUserInternalServerError
-}
-
-// SetInternal sets DeleteUserInternalServerError to Internal.
-func (s *DeleteUserInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalDeleteUserInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if DeleteUserInternalServerError is Internal.
-func (s DeleteUserInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalDeleteUserInternalServerError returns new DeleteUserInternalServerError from Internal.
-func NewInternalDeleteUserInternalServerError(v Internal) DeleteUserInternalServerError {
-	var s DeleteUserInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*DeleteUserInternalServerError) deleteUserRes() {}
-
 // DeleteUserNoContent is response for DeleteUser operation.
 type DeleteUserNoContent struct{}
 
@@ -30160,135 +26385,6 @@ func NewUserNotFoundDeleteUserNotFound(v UserNotFound) DeleteUserNotFound {
 }
 
 func (*DeleteUserNotFound) deleteUserRes() {}
-
-// DeleteUserNotImplemented represents sum type.
-type DeleteUserNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           DeleteUserNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// DeleteUserNotImplementedType is oneOf type of DeleteUserNotImplemented.
-type DeleteUserNotImplementedType string
-
-// Possible values for DeleteUserNotImplementedType.
-const (
-	NotImplementedDeleteUserNotImplemented DeleteUserNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether DeleteUserNotImplemented is NotImplemented.
-func (s DeleteUserNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedDeleteUserNotImplemented
-}
-
-// SetNotImplemented sets DeleteUserNotImplemented to NotImplemented.
-func (s *DeleteUserNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedDeleteUserNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if DeleteUserNotImplemented is NotImplemented.
-func (s DeleteUserNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedDeleteUserNotImplemented returns new DeleteUserNotImplemented from NotImplemented.
-func NewNotImplementedDeleteUserNotImplemented(v NotImplemented) DeleteUserNotImplemented {
-	var s DeleteUserNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*DeleteUserNotImplemented) deleteUserRes() {}
-
-// DeleteUserServiceUnavailable represents sum type.
-type DeleteUserServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        DeleteUserServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// DeleteUserServiceUnavailableType is oneOf type of DeleteUserServiceUnavailable.
-type DeleteUserServiceUnavailableType string
-
-// Possible values for DeleteUserServiceUnavailableType.
-const (
-	UnavailableDeleteUserServiceUnavailable DeleteUserServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether DeleteUserServiceUnavailable is Unavailable.
-func (s DeleteUserServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableDeleteUserServiceUnavailable
-}
-
-// SetUnavailable sets DeleteUserServiceUnavailable to Unavailable.
-func (s *DeleteUserServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableDeleteUserServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if DeleteUserServiceUnavailable is Unavailable.
-func (s DeleteUserServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableDeleteUserServiceUnavailable returns new DeleteUserServiceUnavailable from Unavailable.
-func NewUnavailableDeleteUserServiceUnavailable(v Unavailable) DeleteUserServiceUnavailable {
-	var s DeleteUserServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*DeleteUserServiceUnavailable) deleteUserRes() {}
-
-// DeleteUserUnauthorized represents sum type.
-type DeleteUserUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             DeleteUserUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// DeleteUserUnauthorizedType is oneOf type of DeleteUserUnauthorized.
-type DeleteUserUnauthorizedType string
-
-// Possible values for DeleteUserUnauthorizedType.
-const (
-	AuthUnauthorizedDeleteUserUnauthorized DeleteUserUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether DeleteUserUnauthorized is AuthUnauthorized.
-func (s DeleteUserUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedDeleteUserUnauthorized
-}
-
-// SetAuthUnauthorized sets DeleteUserUnauthorized to AuthUnauthorized.
-func (s *DeleteUserUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedDeleteUserUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if DeleteUserUnauthorized is AuthUnauthorized.
-func (s DeleteUserUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedDeleteUserUnauthorized returns new DeleteUserUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedDeleteUserUnauthorized(v AuthUnauthorized) DeleteUserUnauthorized {
-	var s DeleteUserUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*DeleteUserUnauthorized) deleteUserRes() {}
 
 // DeleteVariableBadRequest represents sum type.
 type DeleteVariableBadRequest struct {
@@ -30432,49 +26528,6 @@ func NewVarPermissionDeniedDeleteVariableForbidden(v VarPermissionDenied) Delete
 
 func (*DeleteVariableForbidden) deleteVariableRes() {}
 
-// DeleteVariableInternalServerError represents sum type.
-type DeleteVariableInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     DeleteVariableInternalServerErrorType
-	Internal Internal
-}
-
-// DeleteVariableInternalServerErrorType is oneOf type of DeleteVariableInternalServerError.
-type DeleteVariableInternalServerErrorType string
-
-// Possible values for DeleteVariableInternalServerErrorType.
-const (
-	InternalDeleteVariableInternalServerError DeleteVariableInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether DeleteVariableInternalServerError is Internal.
-func (s DeleteVariableInternalServerError) IsInternal() bool {
-	return s.Type == InternalDeleteVariableInternalServerError
-}
-
-// SetInternal sets DeleteVariableInternalServerError to Internal.
-func (s *DeleteVariableInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalDeleteVariableInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if DeleteVariableInternalServerError is Internal.
-func (s DeleteVariableInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalDeleteVariableInternalServerError returns new DeleteVariableInternalServerError from Internal.
-func NewInternalDeleteVariableInternalServerError(v Internal) DeleteVariableInternalServerError {
-	var s DeleteVariableInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*DeleteVariableInternalServerError) deleteVariableRes() {}
-
 // DeleteVariableNoContent is response for DeleteVariable operation.
 type DeleteVariableNoContent struct{}
 
@@ -30522,135 +26575,6 @@ func NewVarNotFoundDeleteVariableNotFound(v VarNotFound) DeleteVariableNotFound 
 }
 
 func (*DeleteVariableNotFound) deleteVariableRes() {}
-
-// DeleteVariableNotImplemented represents sum type.
-type DeleteVariableNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           DeleteVariableNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// DeleteVariableNotImplementedType is oneOf type of DeleteVariableNotImplemented.
-type DeleteVariableNotImplementedType string
-
-// Possible values for DeleteVariableNotImplementedType.
-const (
-	NotImplementedDeleteVariableNotImplemented DeleteVariableNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether DeleteVariableNotImplemented is NotImplemented.
-func (s DeleteVariableNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedDeleteVariableNotImplemented
-}
-
-// SetNotImplemented sets DeleteVariableNotImplemented to NotImplemented.
-func (s *DeleteVariableNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedDeleteVariableNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if DeleteVariableNotImplemented is NotImplemented.
-func (s DeleteVariableNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedDeleteVariableNotImplemented returns new DeleteVariableNotImplemented from NotImplemented.
-func NewNotImplementedDeleteVariableNotImplemented(v NotImplemented) DeleteVariableNotImplemented {
-	var s DeleteVariableNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*DeleteVariableNotImplemented) deleteVariableRes() {}
-
-// DeleteVariableServiceUnavailable represents sum type.
-type DeleteVariableServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        DeleteVariableServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// DeleteVariableServiceUnavailableType is oneOf type of DeleteVariableServiceUnavailable.
-type DeleteVariableServiceUnavailableType string
-
-// Possible values for DeleteVariableServiceUnavailableType.
-const (
-	UnavailableDeleteVariableServiceUnavailable DeleteVariableServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether DeleteVariableServiceUnavailable is Unavailable.
-func (s DeleteVariableServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableDeleteVariableServiceUnavailable
-}
-
-// SetUnavailable sets DeleteVariableServiceUnavailable to Unavailable.
-func (s *DeleteVariableServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableDeleteVariableServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if DeleteVariableServiceUnavailable is Unavailable.
-func (s DeleteVariableServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableDeleteVariableServiceUnavailable returns new DeleteVariableServiceUnavailable from Unavailable.
-func NewUnavailableDeleteVariableServiceUnavailable(v Unavailable) DeleteVariableServiceUnavailable {
-	var s DeleteVariableServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*DeleteVariableServiceUnavailable) deleteVariableRes() {}
-
-// DeleteVariableUnauthorized represents sum type.
-type DeleteVariableUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             DeleteVariableUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// DeleteVariableUnauthorizedType is oneOf type of DeleteVariableUnauthorized.
-type DeleteVariableUnauthorizedType string
-
-// Possible values for DeleteVariableUnauthorizedType.
-const (
-	AuthUnauthorizedDeleteVariableUnauthorized DeleteVariableUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether DeleteVariableUnauthorized is AuthUnauthorized.
-func (s DeleteVariableUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedDeleteVariableUnauthorized
-}
-
-// SetAuthUnauthorized sets DeleteVariableUnauthorized to AuthUnauthorized.
-func (s *DeleteVariableUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedDeleteVariableUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if DeleteVariableUnauthorized is AuthUnauthorized.
-func (s DeleteVariableUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedDeleteVariableUnauthorized returns new DeleteVariableUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedDeleteVariableUnauthorized(v AuthUnauthorized) DeleteVariableUnauthorized {
-	var s DeleteVariableUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*DeleteVariableUnauthorized) deleteVariableRes() {}
 
 // Merged schema.
 // Ref: #
@@ -32808,49 +28732,6 @@ func NewPolPermissionDeniedEvaluatePolicyForbidden(v PolPermissionDenied) Evalua
 
 func (*EvaluatePolicyForbidden) evaluatePolicyRes() {}
 
-// EvaluatePolicyInternalServerError represents sum type.
-type EvaluatePolicyInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     EvaluatePolicyInternalServerErrorType
-	Internal Internal
-}
-
-// EvaluatePolicyInternalServerErrorType is oneOf type of EvaluatePolicyInternalServerError.
-type EvaluatePolicyInternalServerErrorType string
-
-// Possible values for EvaluatePolicyInternalServerErrorType.
-const (
-	InternalEvaluatePolicyInternalServerError EvaluatePolicyInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether EvaluatePolicyInternalServerError is Internal.
-func (s EvaluatePolicyInternalServerError) IsInternal() bool {
-	return s.Type == InternalEvaluatePolicyInternalServerError
-}
-
-// SetInternal sets EvaluatePolicyInternalServerError to Internal.
-func (s *EvaluatePolicyInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalEvaluatePolicyInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if EvaluatePolicyInternalServerError is Internal.
-func (s EvaluatePolicyInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalEvaluatePolicyInternalServerError returns new EvaluatePolicyInternalServerError from Internal.
-func NewInternalEvaluatePolicyInternalServerError(v Internal) EvaluatePolicyInternalServerError {
-	var s EvaluatePolicyInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*EvaluatePolicyInternalServerError) evaluatePolicyRes() {}
-
 // EvaluatePolicyNotFound represents sum type.
 type EvaluatePolicyNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -32893,49 +28774,6 @@ func NewPolNotFoundEvaluatePolicyNotFound(v PolNotFound) EvaluatePolicyNotFound 
 }
 
 func (*EvaluatePolicyNotFound) evaluatePolicyRes() {}
-
-// EvaluatePolicyNotImplemented represents sum type.
-type EvaluatePolicyNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           EvaluatePolicyNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// EvaluatePolicyNotImplementedType is oneOf type of EvaluatePolicyNotImplemented.
-type EvaluatePolicyNotImplementedType string
-
-// Possible values for EvaluatePolicyNotImplementedType.
-const (
-	NotImplementedEvaluatePolicyNotImplemented EvaluatePolicyNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether EvaluatePolicyNotImplemented is NotImplemented.
-func (s EvaluatePolicyNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedEvaluatePolicyNotImplemented
-}
-
-// SetNotImplemented sets EvaluatePolicyNotImplemented to NotImplemented.
-func (s *EvaluatePolicyNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedEvaluatePolicyNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if EvaluatePolicyNotImplemented is NotImplemented.
-func (s EvaluatePolicyNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedEvaluatePolicyNotImplemented returns new EvaluatePolicyNotImplemented from NotImplemented.
-func NewNotImplementedEvaluatePolicyNotImplemented(v NotImplemented) EvaluatePolicyNotImplemented {
-	var s EvaluatePolicyNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*EvaluatePolicyNotImplemented) evaluatePolicyRes() {}
 
 // One dry run of a policy. `policy` selects the policy's template. `config` is the policy to evaluate,
 // checked exactly as a publish checks it. `input` is what the operation's request carries, in the
@@ -33101,92 +28939,6 @@ func (s *EvaluatePolicyResponseViolations) init() EvaluatePolicyResponseViolatio
 	}
 	return m
 }
-
-// EvaluatePolicyServiceUnavailable represents sum type.
-type EvaluatePolicyServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        EvaluatePolicyServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// EvaluatePolicyServiceUnavailableType is oneOf type of EvaluatePolicyServiceUnavailable.
-type EvaluatePolicyServiceUnavailableType string
-
-// Possible values for EvaluatePolicyServiceUnavailableType.
-const (
-	UnavailableEvaluatePolicyServiceUnavailable EvaluatePolicyServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether EvaluatePolicyServiceUnavailable is Unavailable.
-func (s EvaluatePolicyServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableEvaluatePolicyServiceUnavailable
-}
-
-// SetUnavailable sets EvaluatePolicyServiceUnavailable to Unavailable.
-func (s *EvaluatePolicyServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableEvaluatePolicyServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if EvaluatePolicyServiceUnavailable is Unavailable.
-func (s EvaluatePolicyServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableEvaluatePolicyServiceUnavailable returns new EvaluatePolicyServiceUnavailable from Unavailable.
-func NewUnavailableEvaluatePolicyServiceUnavailable(v Unavailable) EvaluatePolicyServiceUnavailable {
-	var s EvaluatePolicyServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*EvaluatePolicyServiceUnavailable) evaluatePolicyRes() {}
-
-// EvaluatePolicyUnauthorized represents sum type.
-type EvaluatePolicyUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             EvaluatePolicyUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// EvaluatePolicyUnauthorizedType is oneOf type of EvaluatePolicyUnauthorized.
-type EvaluatePolicyUnauthorizedType string
-
-// Possible values for EvaluatePolicyUnauthorizedType.
-const (
-	AuthUnauthorizedEvaluatePolicyUnauthorized EvaluatePolicyUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether EvaluatePolicyUnauthorized is AuthUnauthorized.
-func (s EvaluatePolicyUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedEvaluatePolicyUnauthorized
-}
-
-// SetAuthUnauthorized sets EvaluatePolicyUnauthorized to AuthUnauthorized.
-func (s *EvaluatePolicyUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedEvaluatePolicyUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if EvaluatePolicyUnauthorized is AuthUnauthorized.
-func (s EvaluatePolicyUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedEvaluatePolicyUnauthorized returns new EvaluatePolicyUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedEvaluatePolicyUnauthorized(v AuthUnauthorized) EvaluatePolicyUnauthorized {
-	var s EvaluatePolicyUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*EvaluatePolicyUnauthorized) evaluatePolicyRes() {}
 
 // An event of any type. Read event_type to tell which type it is; each type carries its own typed
 // payload.
@@ -35745,135 +31497,6 @@ func NewSessNotFoundExchangeHandoffNotFound(v SessNotFound) ExchangeHandoffNotFo
 }
 
 func (*ExchangeHandoffNotFound) exchangeHandoffRes() {}
-
-// ExchangeHandoffNotImplemented represents sum type.
-type ExchangeHandoffNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ExchangeHandoffNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ExchangeHandoffNotImplementedType is oneOf type of ExchangeHandoffNotImplemented.
-type ExchangeHandoffNotImplementedType string
-
-// Possible values for ExchangeHandoffNotImplementedType.
-const (
-	NotImplementedExchangeHandoffNotImplemented ExchangeHandoffNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ExchangeHandoffNotImplemented is NotImplemented.
-func (s ExchangeHandoffNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedExchangeHandoffNotImplemented
-}
-
-// SetNotImplemented sets ExchangeHandoffNotImplemented to NotImplemented.
-func (s *ExchangeHandoffNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedExchangeHandoffNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ExchangeHandoffNotImplemented is NotImplemented.
-func (s ExchangeHandoffNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedExchangeHandoffNotImplemented returns new ExchangeHandoffNotImplemented from NotImplemented.
-func NewNotImplementedExchangeHandoffNotImplemented(v NotImplemented) ExchangeHandoffNotImplemented {
-	var s ExchangeHandoffNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ExchangeHandoffNotImplemented) exchangeHandoffRes() {}
-
-// ExchangeHandoffServiceUnavailable represents sum type.
-type ExchangeHandoffServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ExchangeHandoffServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ExchangeHandoffServiceUnavailableType is oneOf type of ExchangeHandoffServiceUnavailable.
-type ExchangeHandoffServiceUnavailableType string
-
-// Possible values for ExchangeHandoffServiceUnavailableType.
-const (
-	UnavailableExchangeHandoffServiceUnavailable ExchangeHandoffServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ExchangeHandoffServiceUnavailable is Unavailable.
-func (s ExchangeHandoffServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableExchangeHandoffServiceUnavailable
-}
-
-// SetUnavailable sets ExchangeHandoffServiceUnavailable to Unavailable.
-func (s *ExchangeHandoffServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableExchangeHandoffServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ExchangeHandoffServiceUnavailable is Unavailable.
-func (s ExchangeHandoffServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableExchangeHandoffServiceUnavailable returns new ExchangeHandoffServiceUnavailable from Unavailable.
-func NewUnavailableExchangeHandoffServiceUnavailable(v Unavailable) ExchangeHandoffServiceUnavailable {
-	var s ExchangeHandoffServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ExchangeHandoffServiceUnavailable) exchangeHandoffRes() {}
-
-// ExchangeHandoffUnauthorized represents sum type.
-type ExchangeHandoffUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ExchangeHandoffUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ExchangeHandoffUnauthorizedType is oneOf type of ExchangeHandoffUnauthorized.
-type ExchangeHandoffUnauthorizedType string
-
-// Possible values for ExchangeHandoffUnauthorizedType.
-const (
-	AuthUnauthorizedExchangeHandoffUnauthorized ExchangeHandoffUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ExchangeHandoffUnauthorized is AuthUnauthorized.
-func (s ExchangeHandoffUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedExchangeHandoffUnauthorized
-}
-
-// SetAuthUnauthorized sets ExchangeHandoffUnauthorized to AuthUnauthorized.
-func (s *ExchangeHandoffUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedExchangeHandoffUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ExchangeHandoffUnauthorized is AuthUnauthorized.
-func (s ExchangeHandoffUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedExchangeHandoffUnauthorized returns new ExchangeHandoffUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedExchangeHandoffUnauthorized(v AuthUnauthorized) ExchangeHandoffUnauthorized {
-	var s ExchangeHandoffUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ExchangeHandoffUnauthorized) exchangeHandoffRes() {}
 
 // Request to exchange a handoff token for a session and session_token.
 // Ref: #
@@ -42531,49 +38154,6 @@ func (s *GateKind) UnmarshalText(data []byte) error {
 	}
 }
 
-// GetApplicationBadRequest represents sum type.
-type GetApplicationBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetApplicationBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetApplicationBadRequestType is oneOf type of GetApplicationBadRequest.
-type GetApplicationBadRequestType string
-
-// Possible values for GetApplicationBadRequestType.
-const (
-	ReqInvalidGetApplicationBadRequest GetApplicationBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetApplicationBadRequest is ReqInvalid.
-func (s GetApplicationBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetApplicationBadRequest
-}
-
-// SetReqInvalid sets GetApplicationBadRequest to ReqInvalid.
-func (s *GetApplicationBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetApplicationBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetApplicationBadRequest is ReqInvalid.
-func (s GetApplicationBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetApplicationBadRequest returns new GetApplicationBadRequest from ReqInvalid.
-func NewReqInvalidGetApplicationBadRequest(v ReqInvalid) GetApplicationBadRequest {
-	var s GetApplicationBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetApplicationBadRequest) getApplicationRes() {}
-
 // GetApplicationForbidden represents sum type.
 type GetApplicationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -42645,49 +38225,6 @@ func NewAuthScopeInsufficientGetApplicationForbidden(v AuthScopeInsufficient) Ge
 
 func (*GetApplicationForbidden) getApplicationRes() {}
 
-// GetApplicationInternalServerError represents sum type.
-type GetApplicationInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetApplicationInternalServerErrorType
-	Internal Internal
-}
-
-// GetApplicationInternalServerErrorType is oneOf type of GetApplicationInternalServerError.
-type GetApplicationInternalServerErrorType string
-
-// Possible values for GetApplicationInternalServerErrorType.
-const (
-	InternalGetApplicationInternalServerError GetApplicationInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetApplicationInternalServerError is Internal.
-func (s GetApplicationInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetApplicationInternalServerError
-}
-
-// SetInternal sets GetApplicationInternalServerError to Internal.
-func (s *GetApplicationInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetApplicationInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetApplicationInternalServerError is Internal.
-func (s GetApplicationInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetApplicationInternalServerError returns new GetApplicationInternalServerError from Internal.
-func NewInternalGetApplicationInternalServerError(v Internal) GetApplicationInternalServerError {
-	var s GetApplicationInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetApplicationInternalServerError) getApplicationRes() {}
-
 // GetApplicationNotFound represents sum type.
 type GetApplicationNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -42730,92 +38267,6 @@ func NewAppNotFoundGetApplicationNotFound(v AppNotFound) GetApplicationNotFound 
 }
 
 func (*GetApplicationNotFound) getApplicationRes() {}
-
-// GetApplicationNotImplemented represents sum type.
-type GetApplicationNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetApplicationNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetApplicationNotImplementedType is oneOf type of GetApplicationNotImplemented.
-type GetApplicationNotImplementedType string
-
-// Possible values for GetApplicationNotImplementedType.
-const (
-	NotImplementedGetApplicationNotImplemented GetApplicationNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetApplicationNotImplemented is NotImplemented.
-func (s GetApplicationNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetApplicationNotImplemented
-}
-
-// SetNotImplemented sets GetApplicationNotImplemented to NotImplemented.
-func (s *GetApplicationNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetApplicationNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetApplicationNotImplemented is NotImplemented.
-func (s GetApplicationNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetApplicationNotImplemented returns new GetApplicationNotImplemented from NotImplemented.
-func NewNotImplementedGetApplicationNotImplemented(v NotImplemented) GetApplicationNotImplemented {
-	var s GetApplicationNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetApplicationNotImplemented) getApplicationRes() {}
-
-// GetApplicationRevisionBadRequest represents sum type.
-type GetApplicationRevisionBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetApplicationRevisionBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetApplicationRevisionBadRequestType is oneOf type of GetApplicationRevisionBadRequest.
-type GetApplicationRevisionBadRequestType string
-
-// Possible values for GetApplicationRevisionBadRequestType.
-const (
-	ReqInvalidGetApplicationRevisionBadRequest GetApplicationRevisionBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetApplicationRevisionBadRequest is ReqInvalid.
-func (s GetApplicationRevisionBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetApplicationRevisionBadRequest
-}
-
-// SetReqInvalid sets GetApplicationRevisionBadRequest to ReqInvalid.
-func (s *GetApplicationRevisionBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetApplicationRevisionBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetApplicationRevisionBadRequest is ReqInvalid.
-func (s GetApplicationRevisionBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetApplicationRevisionBadRequest returns new GetApplicationRevisionBadRequest from ReqInvalid.
-func NewReqInvalidGetApplicationRevisionBadRequest(v ReqInvalid) GetApplicationRevisionBadRequest {
-	var s GetApplicationRevisionBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetApplicationRevisionBadRequest) getApplicationRevisionRes() {}
 
 // GetApplicationRevisionForbidden represents sum type.
 type GetApplicationRevisionForbidden struct {
@@ -42888,49 +38339,6 @@ func NewAuthScopeInsufficientGetApplicationRevisionForbidden(v AuthScopeInsuffic
 
 func (*GetApplicationRevisionForbidden) getApplicationRevisionRes() {}
 
-// GetApplicationRevisionInternalServerError represents sum type.
-type GetApplicationRevisionInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetApplicationRevisionInternalServerErrorType
-	Internal Internal
-}
-
-// GetApplicationRevisionInternalServerErrorType is oneOf type of GetApplicationRevisionInternalServerError.
-type GetApplicationRevisionInternalServerErrorType string
-
-// Possible values for GetApplicationRevisionInternalServerErrorType.
-const (
-	InternalGetApplicationRevisionInternalServerError GetApplicationRevisionInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetApplicationRevisionInternalServerError is Internal.
-func (s GetApplicationRevisionInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetApplicationRevisionInternalServerError
-}
-
-// SetInternal sets GetApplicationRevisionInternalServerError to Internal.
-func (s *GetApplicationRevisionInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetApplicationRevisionInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetApplicationRevisionInternalServerError is Internal.
-func (s GetApplicationRevisionInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetApplicationRevisionInternalServerError returns new GetApplicationRevisionInternalServerError from Internal.
-func NewInternalGetApplicationRevisionInternalServerError(v Internal) GetApplicationRevisionInternalServerError {
-	var s GetApplicationRevisionInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetApplicationRevisionInternalServerError) getApplicationRevisionRes() {}
-
 // GetApplicationRevisionNotFound represents sum type.
 type GetApplicationRevisionNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -42974,307 +38382,6 @@ func NewAppNotFoundGetApplicationRevisionNotFound(v AppNotFound) GetApplicationR
 
 func (*GetApplicationRevisionNotFound) getApplicationRevisionRes() {}
 
-// GetApplicationRevisionNotImplemented represents sum type.
-type GetApplicationRevisionNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetApplicationRevisionNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetApplicationRevisionNotImplementedType is oneOf type of GetApplicationRevisionNotImplemented.
-type GetApplicationRevisionNotImplementedType string
-
-// Possible values for GetApplicationRevisionNotImplementedType.
-const (
-	NotImplementedGetApplicationRevisionNotImplemented GetApplicationRevisionNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetApplicationRevisionNotImplemented is NotImplemented.
-func (s GetApplicationRevisionNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetApplicationRevisionNotImplemented
-}
-
-// SetNotImplemented sets GetApplicationRevisionNotImplemented to NotImplemented.
-func (s *GetApplicationRevisionNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetApplicationRevisionNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetApplicationRevisionNotImplemented is NotImplemented.
-func (s GetApplicationRevisionNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetApplicationRevisionNotImplemented returns new GetApplicationRevisionNotImplemented from NotImplemented.
-func NewNotImplementedGetApplicationRevisionNotImplemented(v NotImplemented) GetApplicationRevisionNotImplemented {
-	var s GetApplicationRevisionNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetApplicationRevisionNotImplemented) getApplicationRevisionRes() {}
-
-// GetApplicationRevisionServiceUnavailable represents sum type.
-type GetApplicationRevisionServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetApplicationRevisionServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetApplicationRevisionServiceUnavailableType is oneOf type of GetApplicationRevisionServiceUnavailable.
-type GetApplicationRevisionServiceUnavailableType string
-
-// Possible values for GetApplicationRevisionServiceUnavailableType.
-const (
-	UnavailableGetApplicationRevisionServiceUnavailable GetApplicationRevisionServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetApplicationRevisionServiceUnavailable is Unavailable.
-func (s GetApplicationRevisionServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetApplicationRevisionServiceUnavailable
-}
-
-// SetUnavailable sets GetApplicationRevisionServiceUnavailable to Unavailable.
-func (s *GetApplicationRevisionServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetApplicationRevisionServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetApplicationRevisionServiceUnavailable is Unavailable.
-func (s GetApplicationRevisionServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetApplicationRevisionServiceUnavailable returns new GetApplicationRevisionServiceUnavailable from Unavailable.
-func NewUnavailableGetApplicationRevisionServiceUnavailable(v Unavailable) GetApplicationRevisionServiceUnavailable {
-	var s GetApplicationRevisionServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetApplicationRevisionServiceUnavailable) getApplicationRevisionRes() {}
-
-// GetApplicationRevisionUnauthorized represents sum type.
-type GetApplicationRevisionUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetApplicationRevisionUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetApplicationRevisionUnauthorizedType is oneOf type of GetApplicationRevisionUnauthorized.
-type GetApplicationRevisionUnauthorizedType string
-
-// Possible values for GetApplicationRevisionUnauthorizedType.
-const (
-	AuthUnauthorizedGetApplicationRevisionUnauthorized GetApplicationRevisionUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetApplicationRevisionUnauthorized is AuthUnauthorized.
-func (s GetApplicationRevisionUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetApplicationRevisionUnauthorized
-}
-
-// SetAuthUnauthorized sets GetApplicationRevisionUnauthorized to AuthUnauthorized.
-func (s *GetApplicationRevisionUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetApplicationRevisionUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetApplicationRevisionUnauthorized is AuthUnauthorized.
-func (s GetApplicationRevisionUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetApplicationRevisionUnauthorized returns new GetApplicationRevisionUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetApplicationRevisionUnauthorized(v AuthUnauthorized) GetApplicationRevisionUnauthorized {
-	var s GetApplicationRevisionUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetApplicationRevisionUnauthorized) getApplicationRevisionRes() {}
-
-// GetApplicationServiceUnavailable represents sum type.
-type GetApplicationServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetApplicationServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetApplicationServiceUnavailableType is oneOf type of GetApplicationServiceUnavailable.
-type GetApplicationServiceUnavailableType string
-
-// Possible values for GetApplicationServiceUnavailableType.
-const (
-	UnavailableGetApplicationServiceUnavailable GetApplicationServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetApplicationServiceUnavailable is Unavailable.
-func (s GetApplicationServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetApplicationServiceUnavailable
-}
-
-// SetUnavailable sets GetApplicationServiceUnavailable to Unavailable.
-func (s *GetApplicationServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetApplicationServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetApplicationServiceUnavailable is Unavailable.
-func (s GetApplicationServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetApplicationServiceUnavailable returns new GetApplicationServiceUnavailable from Unavailable.
-func NewUnavailableGetApplicationServiceUnavailable(v Unavailable) GetApplicationServiceUnavailable {
-	var s GetApplicationServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetApplicationServiceUnavailable) getApplicationRes() {}
-
-// GetApplicationUnauthorized represents sum type.
-type GetApplicationUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetApplicationUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetApplicationUnauthorizedType is oneOf type of GetApplicationUnauthorized.
-type GetApplicationUnauthorizedType string
-
-// Possible values for GetApplicationUnauthorizedType.
-const (
-	AuthUnauthorizedGetApplicationUnauthorized GetApplicationUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetApplicationUnauthorized is AuthUnauthorized.
-func (s GetApplicationUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetApplicationUnauthorized
-}
-
-// SetAuthUnauthorized sets GetApplicationUnauthorized to AuthUnauthorized.
-func (s *GetApplicationUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetApplicationUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetApplicationUnauthorized is AuthUnauthorized.
-func (s GetApplicationUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetApplicationUnauthorized returns new GetApplicationUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetApplicationUnauthorized(v AuthUnauthorized) GetApplicationUnauthorized {
-	var s GetApplicationUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetApplicationUnauthorized) getApplicationRes() {}
-
-// GetAuthAttemptBadRequest represents sum type.
-type GetAuthAttemptBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetAuthAttemptBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetAuthAttemptBadRequestType is oneOf type of GetAuthAttemptBadRequest.
-type GetAuthAttemptBadRequestType string
-
-// Possible values for GetAuthAttemptBadRequestType.
-const (
-	ReqInvalidGetAuthAttemptBadRequest GetAuthAttemptBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetAuthAttemptBadRequest is ReqInvalid.
-func (s GetAuthAttemptBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetAuthAttemptBadRequest
-}
-
-// SetReqInvalid sets GetAuthAttemptBadRequest to ReqInvalid.
-func (s *GetAuthAttemptBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetAuthAttemptBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetAuthAttemptBadRequest is ReqInvalid.
-func (s GetAuthAttemptBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetAuthAttemptBadRequest returns new GetAuthAttemptBadRequest from ReqInvalid.
-func NewReqInvalidGetAuthAttemptBadRequest(v ReqInvalid) GetAuthAttemptBadRequest {
-	var s GetAuthAttemptBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetAuthAttemptBadRequest) getAuthAttemptRes() {}
-
-// GetAuthAttemptInternalServerError represents sum type.
-type GetAuthAttemptInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetAuthAttemptInternalServerErrorType
-	Internal Internal
-}
-
-// GetAuthAttemptInternalServerErrorType is oneOf type of GetAuthAttemptInternalServerError.
-type GetAuthAttemptInternalServerErrorType string
-
-// Possible values for GetAuthAttemptInternalServerErrorType.
-const (
-	InternalGetAuthAttemptInternalServerError GetAuthAttemptInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetAuthAttemptInternalServerError is Internal.
-func (s GetAuthAttemptInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetAuthAttemptInternalServerError
-}
-
-// SetInternal sets GetAuthAttemptInternalServerError to Internal.
-func (s *GetAuthAttemptInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetAuthAttemptInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetAuthAttemptInternalServerError is Internal.
-func (s GetAuthAttemptInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetAuthAttemptInternalServerError returns new GetAuthAttemptInternalServerError from Internal.
-func NewInternalGetAuthAttemptInternalServerError(v Internal) GetAuthAttemptInternalServerError {
-	var s GetAuthAttemptInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetAuthAttemptInternalServerError) getAuthAttemptRes() {}
-
 // GetAuthAttemptNotFound represents sum type.
 type GetAuthAttemptNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -43317,176 +38424,6 @@ func NewAttNotFoundGetAuthAttemptNotFound(v AttNotFound) GetAuthAttemptNotFound 
 }
 
 func (*GetAuthAttemptNotFound) getAuthAttemptRes() {}
-
-// GetAuthAttemptNotImplemented represents sum type.
-type GetAuthAttemptNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetAuthAttemptNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetAuthAttemptNotImplementedType is oneOf type of GetAuthAttemptNotImplemented.
-type GetAuthAttemptNotImplementedType string
-
-// Possible values for GetAuthAttemptNotImplementedType.
-const (
-	NotImplementedGetAuthAttemptNotImplemented GetAuthAttemptNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetAuthAttemptNotImplemented is NotImplemented.
-func (s GetAuthAttemptNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetAuthAttemptNotImplemented
-}
-
-// SetNotImplemented sets GetAuthAttemptNotImplemented to NotImplemented.
-func (s *GetAuthAttemptNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetAuthAttemptNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetAuthAttemptNotImplemented is NotImplemented.
-func (s GetAuthAttemptNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetAuthAttemptNotImplemented returns new GetAuthAttemptNotImplemented from NotImplemented.
-func NewNotImplementedGetAuthAttemptNotImplemented(v NotImplemented) GetAuthAttemptNotImplemented {
-	var s GetAuthAttemptNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetAuthAttemptNotImplemented) getAuthAttemptRes() {}
-
-// GetAuthAttemptServiceUnavailable represents sum type.
-type GetAuthAttemptServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetAuthAttemptServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetAuthAttemptServiceUnavailableType is oneOf type of GetAuthAttemptServiceUnavailable.
-type GetAuthAttemptServiceUnavailableType string
-
-// Possible values for GetAuthAttemptServiceUnavailableType.
-const (
-	UnavailableGetAuthAttemptServiceUnavailable GetAuthAttemptServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetAuthAttemptServiceUnavailable is Unavailable.
-func (s GetAuthAttemptServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetAuthAttemptServiceUnavailable
-}
-
-// SetUnavailable sets GetAuthAttemptServiceUnavailable to Unavailable.
-func (s *GetAuthAttemptServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetAuthAttemptServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetAuthAttemptServiceUnavailable is Unavailable.
-func (s GetAuthAttemptServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetAuthAttemptServiceUnavailable returns new GetAuthAttemptServiceUnavailable from Unavailable.
-func NewUnavailableGetAuthAttemptServiceUnavailable(v Unavailable) GetAuthAttemptServiceUnavailable {
-	var s GetAuthAttemptServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetAuthAttemptServiceUnavailable) getAuthAttemptRes() {}
-
-// GetAuthAttemptUnauthorized represents sum type.
-type GetAuthAttemptUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetAuthAttemptUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetAuthAttemptUnauthorizedType is oneOf type of GetAuthAttemptUnauthorized.
-type GetAuthAttemptUnauthorizedType string
-
-// Possible values for GetAuthAttemptUnauthorizedType.
-const (
-	AuthUnauthorizedGetAuthAttemptUnauthorized GetAuthAttemptUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetAuthAttemptUnauthorized is AuthUnauthorized.
-func (s GetAuthAttemptUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetAuthAttemptUnauthorized
-}
-
-// SetAuthUnauthorized sets GetAuthAttemptUnauthorized to AuthUnauthorized.
-func (s *GetAuthAttemptUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetAuthAttemptUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetAuthAttemptUnauthorized is AuthUnauthorized.
-func (s GetAuthAttemptUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetAuthAttemptUnauthorized returns new GetAuthAttemptUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetAuthAttemptUnauthorized(v AuthUnauthorized) GetAuthAttemptUnauthorized {
-	var s GetAuthAttemptUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetAuthAttemptUnauthorized) getAuthAttemptRes() {}
-
-// GetBrandingBadRequest represents sum type.
-type GetBrandingBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetBrandingBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetBrandingBadRequestType is oneOf type of GetBrandingBadRequest.
-type GetBrandingBadRequestType string
-
-// Possible values for GetBrandingBadRequestType.
-const (
-	ReqInvalidGetBrandingBadRequest GetBrandingBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetBrandingBadRequest is ReqInvalid.
-func (s GetBrandingBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetBrandingBadRequest }
-
-// SetReqInvalid sets GetBrandingBadRequest to ReqInvalid.
-func (s *GetBrandingBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetBrandingBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetBrandingBadRequest is ReqInvalid.
-func (s GetBrandingBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetBrandingBadRequest returns new GetBrandingBadRequest from ReqInvalid.
-func NewReqInvalidGetBrandingBadRequest(v ReqInvalid) GetBrandingBadRequest {
-	var s GetBrandingBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetBrandingBadRequest) getBrandingRes() {}
 
 // GetBrandingForbidden represents sum type.
 type GetBrandingForbidden struct {
@@ -43559,49 +38496,6 @@ func NewBrndPermissionDeniedGetBrandingForbidden(v BrndPermissionDenied) GetBran
 
 func (*GetBrandingForbidden) getBrandingRes() {}
 
-// GetBrandingInternalServerError represents sum type.
-type GetBrandingInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetBrandingInternalServerErrorType
-	Internal Internal
-}
-
-// GetBrandingInternalServerErrorType is oneOf type of GetBrandingInternalServerError.
-type GetBrandingInternalServerErrorType string
-
-// Possible values for GetBrandingInternalServerErrorType.
-const (
-	InternalGetBrandingInternalServerError GetBrandingInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetBrandingInternalServerError is Internal.
-func (s GetBrandingInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetBrandingInternalServerError
-}
-
-// SetInternal sets GetBrandingInternalServerError to Internal.
-func (s *GetBrandingInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetBrandingInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetBrandingInternalServerError is Internal.
-func (s GetBrandingInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetBrandingInternalServerError returns new GetBrandingInternalServerError from Internal.
-func NewInternalGetBrandingInternalServerError(v Internal) GetBrandingInternalServerError {
-	var s GetBrandingInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetBrandingInternalServerError) getBrandingRes() {}
-
 // GetBrandingNotFound represents sum type.
 type GetBrandingNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -43642,178 +38536,6 @@ func NewBrndNotFoundGetBrandingNotFound(v BrndNotFound) GetBrandingNotFound {
 }
 
 func (*GetBrandingNotFound) getBrandingRes() {}
-
-// GetBrandingNotImplemented represents sum type.
-type GetBrandingNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetBrandingNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetBrandingNotImplementedType is oneOf type of GetBrandingNotImplemented.
-type GetBrandingNotImplementedType string
-
-// Possible values for GetBrandingNotImplementedType.
-const (
-	NotImplementedGetBrandingNotImplemented GetBrandingNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetBrandingNotImplemented is NotImplemented.
-func (s GetBrandingNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetBrandingNotImplemented
-}
-
-// SetNotImplemented sets GetBrandingNotImplemented to NotImplemented.
-func (s *GetBrandingNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetBrandingNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetBrandingNotImplemented is NotImplemented.
-func (s GetBrandingNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetBrandingNotImplemented returns new GetBrandingNotImplemented from NotImplemented.
-func NewNotImplementedGetBrandingNotImplemented(v NotImplemented) GetBrandingNotImplemented {
-	var s GetBrandingNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetBrandingNotImplemented) getBrandingRes() {}
-
-// GetBrandingServiceUnavailable represents sum type.
-type GetBrandingServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetBrandingServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetBrandingServiceUnavailableType is oneOf type of GetBrandingServiceUnavailable.
-type GetBrandingServiceUnavailableType string
-
-// Possible values for GetBrandingServiceUnavailableType.
-const (
-	UnavailableGetBrandingServiceUnavailable GetBrandingServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetBrandingServiceUnavailable is Unavailable.
-func (s GetBrandingServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetBrandingServiceUnavailable
-}
-
-// SetUnavailable sets GetBrandingServiceUnavailable to Unavailable.
-func (s *GetBrandingServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetBrandingServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetBrandingServiceUnavailable is Unavailable.
-func (s GetBrandingServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetBrandingServiceUnavailable returns new GetBrandingServiceUnavailable from Unavailable.
-func NewUnavailableGetBrandingServiceUnavailable(v Unavailable) GetBrandingServiceUnavailable {
-	var s GetBrandingServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetBrandingServiceUnavailable) getBrandingRes() {}
-
-// GetBrandingUnauthorized represents sum type.
-type GetBrandingUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetBrandingUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetBrandingUnauthorizedType is oneOf type of GetBrandingUnauthorized.
-type GetBrandingUnauthorizedType string
-
-// Possible values for GetBrandingUnauthorizedType.
-const (
-	AuthUnauthorizedGetBrandingUnauthorized GetBrandingUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetBrandingUnauthorized is AuthUnauthorized.
-func (s GetBrandingUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetBrandingUnauthorized
-}
-
-// SetAuthUnauthorized sets GetBrandingUnauthorized to AuthUnauthorized.
-func (s *GetBrandingUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetBrandingUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetBrandingUnauthorized is AuthUnauthorized.
-func (s GetBrandingUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetBrandingUnauthorized returns new GetBrandingUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetBrandingUnauthorized(v AuthUnauthorized) GetBrandingUnauthorized {
-	var s GetBrandingUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetBrandingUnauthorized) getBrandingRes() {}
-
-// GetDeploymentBadRequest represents sum type.
-type GetDeploymentBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetDeploymentBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetDeploymentBadRequestType is oneOf type of GetDeploymentBadRequest.
-type GetDeploymentBadRequestType string
-
-// Possible values for GetDeploymentBadRequestType.
-const (
-	ReqInvalidGetDeploymentBadRequest GetDeploymentBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetDeploymentBadRequest is ReqInvalid.
-func (s GetDeploymentBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetDeploymentBadRequest
-}
-
-// SetReqInvalid sets GetDeploymentBadRequest to ReqInvalid.
-func (s *GetDeploymentBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetDeploymentBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetDeploymentBadRequest is ReqInvalid.
-func (s GetDeploymentBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetDeploymentBadRequest returns new GetDeploymentBadRequest from ReqInvalid.
-func NewReqInvalidGetDeploymentBadRequest(v ReqInvalid) GetDeploymentBadRequest {
-	var s GetDeploymentBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetDeploymentBadRequest) getDeploymentRes() {}
 
 // GetDeploymentForbidden represents sum type.
 type GetDeploymentForbidden struct {
@@ -43886,49 +38608,6 @@ func NewDepPermissionDeniedGetDeploymentForbidden(v DepPermissionDenied) GetDepl
 
 func (*GetDeploymentForbidden) getDeploymentRes() {}
 
-// GetDeploymentInternalServerError represents sum type.
-type GetDeploymentInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetDeploymentInternalServerErrorType
-	Internal Internal
-}
-
-// GetDeploymentInternalServerErrorType is oneOf type of GetDeploymentInternalServerError.
-type GetDeploymentInternalServerErrorType string
-
-// Possible values for GetDeploymentInternalServerErrorType.
-const (
-	InternalGetDeploymentInternalServerError GetDeploymentInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetDeploymentInternalServerError is Internal.
-func (s GetDeploymentInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetDeploymentInternalServerError
-}
-
-// SetInternal sets GetDeploymentInternalServerError to Internal.
-func (s *GetDeploymentInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetDeploymentInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetDeploymentInternalServerError is Internal.
-func (s GetDeploymentInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetDeploymentInternalServerError returns new GetDeploymentInternalServerError from Internal.
-func NewInternalGetDeploymentInternalServerError(v Internal) GetDeploymentInternalServerError {
-	var s GetDeploymentInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetDeploymentInternalServerError) getDeploymentRes() {}
-
 // GetDeploymentNotFound represents sum type.
 type GetDeploymentNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -43971,135 +38650,6 @@ func NewDepNotFoundGetDeploymentNotFound(v DepNotFound) GetDeploymentNotFound {
 }
 
 func (*GetDeploymentNotFound) getDeploymentRes() {}
-
-// GetDeploymentNotImplemented represents sum type.
-type GetDeploymentNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetDeploymentNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetDeploymentNotImplementedType is oneOf type of GetDeploymentNotImplemented.
-type GetDeploymentNotImplementedType string
-
-// Possible values for GetDeploymentNotImplementedType.
-const (
-	NotImplementedGetDeploymentNotImplemented GetDeploymentNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetDeploymentNotImplemented is NotImplemented.
-func (s GetDeploymentNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetDeploymentNotImplemented
-}
-
-// SetNotImplemented sets GetDeploymentNotImplemented to NotImplemented.
-func (s *GetDeploymentNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetDeploymentNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetDeploymentNotImplemented is NotImplemented.
-func (s GetDeploymentNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetDeploymentNotImplemented returns new GetDeploymentNotImplemented from NotImplemented.
-func NewNotImplementedGetDeploymentNotImplemented(v NotImplemented) GetDeploymentNotImplemented {
-	var s GetDeploymentNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetDeploymentNotImplemented) getDeploymentRes() {}
-
-// GetDeploymentServiceUnavailable represents sum type.
-type GetDeploymentServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetDeploymentServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetDeploymentServiceUnavailableType is oneOf type of GetDeploymentServiceUnavailable.
-type GetDeploymentServiceUnavailableType string
-
-// Possible values for GetDeploymentServiceUnavailableType.
-const (
-	UnavailableGetDeploymentServiceUnavailable GetDeploymentServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetDeploymentServiceUnavailable is Unavailable.
-func (s GetDeploymentServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetDeploymentServiceUnavailable
-}
-
-// SetUnavailable sets GetDeploymentServiceUnavailable to Unavailable.
-func (s *GetDeploymentServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetDeploymentServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetDeploymentServiceUnavailable is Unavailable.
-func (s GetDeploymentServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetDeploymentServiceUnavailable returns new GetDeploymentServiceUnavailable from Unavailable.
-func NewUnavailableGetDeploymentServiceUnavailable(v Unavailable) GetDeploymentServiceUnavailable {
-	var s GetDeploymentServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetDeploymentServiceUnavailable) getDeploymentRes() {}
-
-// GetDeploymentUnauthorized represents sum type.
-type GetDeploymentUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetDeploymentUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetDeploymentUnauthorizedType is oneOf type of GetDeploymentUnauthorized.
-type GetDeploymentUnauthorizedType string
-
-// Possible values for GetDeploymentUnauthorizedType.
-const (
-	AuthUnauthorizedGetDeploymentUnauthorized GetDeploymentUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetDeploymentUnauthorized is AuthUnauthorized.
-func (s GetDeploymentUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetDeploymentUnauthorized
-}
-
-// SetAuthUnauthorized sets GetDeploymentUnauthorized to AuthUnauthorized.
-func (s *GetDeploymentUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetDeploymentUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetDeploymentUnauthorized is AuthUnauthorized.
-func (s GetDeploymentUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetDeploymentUnauthorized returns new GetDeploymentUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetDeploymentUnauthorized(v AuthUnauthorized) GetDeploymentUnauthorized {
-	var s GetDeploymentUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetDeploymentUnauthorized) getDeploymentRes() {}
 
 // GetEventBadRequest represents sum type.
 type GetEventBadRequest struct {
@@ -44239,49 +38789,6 @@ func NewEvtPermissionDeniedGetEventForbidden(v EvtPermissionDenied) GetEventForb
 
 func (*GetEventForbidden) getEventRes() {}
 
-// GetEventInternalServerError represents sum type.
-type GetEventInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetEventInternalServerErrorType
-	Internal Internal
-}
-
-// GetEventInternalServerErrorType is oneOf type of GetEventInternalServerError.
-type GetEventInternalServerErrorType string
-
-// Possible values for GetEventInternalServerErrorType.
-const (
-	InternalGetEventInternalServerError GetEventInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetEventInternalServerError is Internal.
-func (s GetEventInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetEventInternalServerError
-}
-
-// SetInternal sets GetEventInternalServerError to Internal.
-func (s *GetEventInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetEventInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetEventInternalServerError is Internal.
-func (s GetEventInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetEventInternalServerError returns new GetEventInternalServerError from Internal.
-func NewInternalGetEventInternalServerError(v Internal) GetEventInternalServerError {
-	var s GetEventInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetEventInternalServerError) getEventRes() {}
-
 // GetEventNotFound represents sum type.
 type GetEventNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -44322,135 +38829,6 @@ func NewEvtNotFoundGetEventNotFound(v EvtNotFound) GetEventNotFound {
 }
 
 func (*GetEventNotFound) getEventRes() {}
-
-// GetEventNotImplemented represents sum type.
-type GetEventNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetEventNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetEventNotImplementedType is oneOf type of GetEventNotImplemented.
-type GetEventNotImplementedType string
-
-// Possible values for GetEventNotImplementedType.
-const (
-	NotImplementedGetEventNotImplemented GetEventNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetEventNotImplemented is NotImplemented.
-func (s GetEventNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetEventNotImplemented
-}
-
-// SetNotImplemented sets GetEventNotImplemented to NotImplemented.
-func (s *GetEventNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetEventNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetEventNotImplemented is NotImplemented.
-func (s GetEventNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetEventNotImplemented returns new GetEventNotImplemented from NotImplemented.
-func NewNotImplementedGetEventNotImplemented(v NotImplemented) GetEventNotImplemented {
-	var s GetEventNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetEventNotImplemented) getEventRes() {}
-
-// GetEventServiceUnavailable represents sum type.
-type GetEventServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetEventServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetEventServiceUnavailableType is oneOf type of GetEventServiceUnavailable.
-type GetEventServiceUnavailableType string
-
-// Possible values for GetEventServiceUnavailableType.
-const (
-	UnavailableGetEventServiceUnavailable GetEventServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetEventServiceUnavailable is Unavailable.
-func (s GetEventServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetEventServiceUnavailable
-}
-
-// SetUnavailable sets GetEventServiceUnavailable to Unavailable.
-func (s *GetEventServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetEventServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetEventServiceUnavailable is Unavailable.
-func (s GetEventServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetEventServiceUnavailable returns new GetEventServiceUnavailable from Unavailable.
-func NewUnavailableGetEventServiceUnavailable(v Unavailable) GetEventServiceUnavailable {
-	var s GetEventServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetEventServiceUnavailable) getEventRes() {}
-
-// GetEventUnauthorized represents sum type.
-type GetEventUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetEventUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetEventUnauthorizedType is oneOf type of GetEventUnauthorized.
-type GetEventUnauthorizedType string
-
-// Possible values for GetEventUnauthorizedType.
-const (
-	AuthUnauthorizedGetEventUnauthorized GetEventUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetEventUnauthorized is AuthUnauthorized.
-func (s GetEventUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetEventUnauthorized
-}
-
-// SetAuthUnauthorized sets GetEventUnauthorized to AuthUnauthorized.
-func (s *GetEventUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetEventUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetEventUnauthorized is AuthUnauthorized.
-func (s GetEventUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetEventUnauthorized returns new GetEventUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetEventUnauthorized(v AuthUnauthorized) GetEventUnauthorized {
-	var s GetEventUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetEventUnauthorized) getEventRes() {}
 
 // GetFlowDefinitionBadRequest represents sum type.
 type GetFlowDefinitionBadRequest struct {
@@ -44622,49 +39000,6 @@ func NewFlowdefPermissionDeniedGetFlowDefinitionForbidden(v FlowdefPermissionDen
 
 func (*GetFlowDefinitionForbidden) getFlowDefinitionRes() {}
 
-// GetFlowDefinitionInternalServerError represents sum type.
-type GetFlowDefinitionInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetFlowDefinitionInternalServerErrorType
-	Internal Internal
-}
-
-// GetFlowDefinitionInternalServerErrorType is oneOf type of GetFlowDefinitionInternalServerError.
-type GetFlowDefinitionInternalServerErrorType string
-
-// Possible values for GetFlowDefinitionInternalServerErrorType.
-const (
-	InternalGetFlowDefinitionInternalServerError GetFlowDefinitionInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetFlowDefinitionInternalServerError is Internal.
-func (s GetFlowDefinitionInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetFlowDefinitionInternalServerError
-}
-
-// SetInternal sets GetFlowDefinitionInternalServerError to Internal.
-func (s *GetFlowDefinitionInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetFlowDefinitionInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetFlowDefinitionInternalServerError is Internal.
-func (s GetFlowDefinitionInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetFlowDefinitionInternalServerError returns new GetFlowDefinitionInternalServerError from Internal.
-func NewInternalGetFlowDefinitionInternalServerError(v Internal) GetFlowDefinitionInternalServerError {
-	var s GetFlowDefinitionInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetFlowDefinitionInternalServerError) getFlowDefinitionRes() {}
-
 // GetFlowDefinitionNotFound represents sum type.
 type GetFlowDefinitionNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -44707,135 +39042,6 @@ func NewFlowdefNotFoundGetFlowDefinitionNotFound(v FlowdefNotFound) GetFlowDefin
 }
 
 func (*GetFlowDefinitionNotFound) getFlowDefinitionRes() {}
-
-// GetFlowDefinitionNotImplemented represents sum type.
-type GetFlowDefinitionNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetFlowDefinitionNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetFlowDefinitionNotImplementedType is oneOf type of GetFlowDefinitionNotImplemented.
-type GetFlowDefinitionNotImplementedType string
-
-// Possible values for GetFlowDefinitionNotImplementedType.
-const (
-	NotImplementedGetFlowDefinitionNotImplemented GetFlowDefinitionNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetFlowDefinitionNotImplemented is NotImplemented.
-func (s GetFlowDefinitionNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetFlowDefinitionNotImplemented
-}
-
-// SetNotImplemented sets GetFlowDefinitionNotImplemented to NotImplemented.
-func (s *GetFlowDefinitionNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetFlowDefinitionNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetFlowDefinitionNotImplemented is NotImplemented.
-func (s GetFlowDefinitionNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetFlowDefinitionNotImplemented returns new GetFlowDefinitionNotImplemented from NotImplemented.
-func NewNotImplementedGetFlowDefinitionNotImplemented(v NotImplemented) GetFlowDefinitionNotImplemented {
-	var s GetFlowDefinitionNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetFlowDefinitionNotImplemented) getFlowDefinitionRes() {}
-
-// GetFlowDefinitionServiceUnavailable represents sum type.
-type GetFlowDefinitionServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetFlowDefinitionServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetFlowDefinitionServiceUnavailableType is oneOf type of GetFlowDefinitionServiceUnavailable.
-type GetFlowDefinitionServiceUnavailableType string
-
-// Possible values for GetFlowDefinitionServiceUnavailableType.
-const (
-	UnavailableGetFlowDefinitionServiceUnavailable GetFlowDefinitionServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetFlowDefinitionServiceUnavailable is Unavailable.
-func (s GetFlowDefinitionServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetFlowDefinitionServiceUnavailable
-}
-
-// SetUnavailable sets GetFlowDefinitionServiceUnavailable to Unavailable.
-func (s *GetFlowDefinitionServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetFlowDefinitionServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetFlowDefinitionServiceUnavailable is Unavailable.
-func (s GetFlowDefinitionServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetFlowDefinitionServiceUnavailable returns new GetFlowDefinitionServiceUnavailable from Unavailable.
-func NewUnavailableGetFlowDefinitionServiceUnavailable(v Unavailable) GetFlowDefinitionServiceUnavailable {
-	var s GetFlowDefinitionServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetFlowDefinitionServiceUnavailable) getFlowDefinitionRes() {}
-
-// GetFlowDefinitionUnauthorized represents sum type.
-type GetFlowDefinitionUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetFlowDefinitionUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetFlowDefinitionUnauthorizedType is oneOf type of GetFlowDefinitionUnauthorized.
-type GetFlowDefinitionUnauthorizedType string
-
-// Possible values for GetFlowDefinitionUnauthorizedType.
-const (
-	AuthUnauthorizedGetFlowDefinitionUnauthorized GetFlowDefinitionUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetFlowDefinitionUnauthorized is AuthUnauthorized.
-func (s GetFlowDefinitionUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetFlowDefinitionUnauthorized
-}
-
-// SetAuthUnauthorized sets GetFlowDefinitionUnauthorized to AuthUnauthorized.
-func (s *GetFlowDefinitionUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetFlowDefinitionUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetFlowDefinitionUnauthorized is AuthUnauthorized.
-func (s GetFlowDefinitionUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetFlowDefinitionUnauthorized returns new GetFlowDefinitionUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetFlowDefinitionUnauthorized(v AuthUnauthorized) GetFlowDefinitionUnauthorized {
-	var s GetFlowDefinitionUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetFlowDefinitionUnauthorized) getFlowDefinitionRes() {}
 
 // GetFlowStepBadRequest represents sum type.
 type GetFlowStepBadRequest struct {
@@ -45603,92 +39809,6 @@ type GetFlowStepNotFound ErrorDetails
 
 func (*GetFlowStepNotFound) getFlowStepRes() {}
 
-// GetFlowStepNotImplemented represents sum type.
-type GetFlowStepNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetFlowStepNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetFlowStepNotImplementedType is oneOf type of GetFlowStepNotImplemented.
-type GetFlowStepNotImplementedType string
-
-// Possible values for GetFlowStepNotImplementedType.
-const (
-	NotImplementedGetFlowStepNotImplemented GetFlowStepNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetFlowStepNotImplemented is NotImplemented.
-func (s GetFlowStepNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetFlowStepNotImplemented
-}
-
-// SetNotImplemented sets GetFlowStepNotImplemented to NotImplemented.
-func (s *GetFlowStepNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetFlowStepNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetFlowStepNotImplemented is NotImplemented.
-func (s GetFlowStepNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetFlowStepNotImplemented returns new GetFlowStepNotImplemented from NotImplemented.
-func NewNotImplementedGetFlowStepNotImplemented(v NotImplemented) GetFlowStepNotImplemented {
-	var s GetFlowStepNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetFlowStepNotImplemented) getFlowStepRes() {}
-
-// GetFlowStepServiceUnavailable represents sum type.
-type GetFlowStepServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetFlowStepServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetFlowStepServiceUnavailableType is oneOf type of GetFlowStepServiceUnavailable.
-type GetFlowStepServiceUnavailableType string
-
-// Possible values for GetFlowStepServiceUnavailableType.
-const (
-	UnavailableGetFlowStepServiceUnavailable GetFlowStepServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetFlowStepServiceUnavailable is Unavailable.
-func (s GetFlowStepServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetFlowStepServiceUnavailable
-}
-
-// SetUnavailable sets GetFlowStepServiceUnavailable to Unavailable.
-func (s *GetFlowStepServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetFlowStepServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetFlowStepServiceUnavailable is Unavailable.
-func (s GetFlowStepServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetFlowStepServiceUnavailable returns new GetFlowStepServiceUnavailable from Unavailable.
-func NewUnavailableGetFlowStepServiceUnavailable(v Unavailable) GetFlowStepServiceUnavailable {
-	var s GetFlowStepServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetFlowStepServiceUnavailable) getFlowStepRes() {}
-
 // GetFlowStepUnauthorized represents sum type.
 type GetFlowStepUnauthorized struct {
 	// Type selects the active sum variant, switch on this field.
@@ -45759,47 +39879,6 @@ func NewFlowCookieInvalidGetFlowStepUnauthorized(v FlowCookieInvalid) GetFlowSte
 }
 
 func (*GetFlowStepUnauthorized) getFlowStepRes() {}
-
-// GetGrantBadRequest represents sum type.
-type GetGrantBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetGrantBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetGrantBadRequestType is oneOf type of GetGrantBadRequest.
-type GetGrantBadRequestType string
-
-// Possible values for GetGrantBadRequestType.
-const (
-	ReqInvalidGetGrantBadRequest GetGrantBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetGrantBadRequest is ReqInvalid.
-func (s GetGrantBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetGrantBadRequest }
-
-// SetReqInvalid sets GetGrantBadRequest to ReqInvalid.
-func (s *GetGrantBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetGrantBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetGrantBadRequest is ReqInvalid.
-func (s GetGrantBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetGrantBadRequest returns new GetGrantBadRequest from ReqInvalid.
-func NewReqInvalidGetGrantBadRequest(v ReqInvalid) GetGrantBadRequest {
-	var s GetGrantBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetGrantBadRequest) getGrantRes() {}
 
 // GetGrantForbidden represents sum type.
 type GetGrantForbidden struct {
@@ -45900,49 +39979,6 @@ func NewUserPermissionDeniedGetGrantForbidden(v UserPermissionDenied) GetGrantFo
 
 func (*GetGrantForbidden) getGrantRes() {}
 
-// GetGrantInternalServerError represents sum type.
-type GetGrantInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetGrantInternalServerErrorType
-	Internal Internal
-}
-
-// GetGrantInternalServerErrorType is oneOf type of GetGrantInternalServerError.
-type GetGrantInternalServerErrorType string
-
-// Possible values for GetGrantInternalServerErrorType.
-const (
-	InternalGetGrantInternalServerError GetGrantInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetGrantInternalServerError is Internal.
-func (s GetGrantInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetGrantInternalServerError
-}
-
-// SetInternal sets GetGrantInternalServerError to Internal.
-func (s *GetGrantInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetGrantInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetGrantInternalServerError is Internal.
-func (s GetGrantInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetGrantInternalServerError returns new GetGrantInternalServerError from Internal.
-func NewInternalGetGrantInternalServerError(v Internal) GetGrantInternalServerError {
-	var s GetGrantInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetGrantInternalServerError) getGrantRes() {}
-
 // GetGrantNotFound represents sum type.
 type GetGrantNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -45983,176 +40019,6 @@ func NewGrantNotFoundGetGrantNotFound(v GrantNotFound) GetGrantNotFound {
 }
 
 func (*GetGrantNotFound) getGrantRes() {}
-
-// GetGrantNotImplemented represents sum type.
-type GetGrantNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetGrantNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetGrantNotImplementedType is oneOf type of GetGrantNotImplemented.
-type GetGrantNotImplementedType string
-
-// Possible values for GetGrantNotImplementedType.
-const (
-	NotImplementedGetGrantNotImplemented GetGrantNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetGrantNotImplemented is NotImplemented.
-func (s GetGrantNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetGrantNotImplemented
-}
-
-// SetNotImplemented sets GetGrantNotImplemented to NotImplemented.
-func (s *GetGrantNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetGrantNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetGrantNotImplemented is NotImplemented.
-func (s GetGrantNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetGrantNotImplemented returns new GetGrantNotImplemented from NotImplemented.
-func NewNotImplementedGetGrantNotImplemented(v NotImplemented) GetGrantNotImplemented {
-	var s GetGrantNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetGrantNotImplemented) getGrantRes() {}
-
-// GetGrantServiceUnavailable represents sum type.
-type GetGrantServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetGrantServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetGrantServiceUnavailableType is oneOf type of GetGrantServiceUnavailable.
-type GetGrantServiceUnavailableType string
-
-// Possible values for GetGrantServiceUnavailableType.
-const (
-	UnavailableGetGrantServiceUnavailable GetGrantServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetGrantServiceUnavailable is Unavailable.
-func (s GetGrantServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetGrantServiceUnavailable
-}
-
-// SetUnavailable sets GetGrantServiceUnavailable to Unavailable.
-func (s *GetGrantServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetGrantServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetGrantServiceUnavailable is Unavailable.
-func (s GetGrantServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetGrantServiceUnavailable returns new GetGrantServiceUnavailable from Unavailable.
-func NewUnavailableGetGrantServiceUnavailable(v Unavailable) GetGrantServiceUnavailable {
-	var s GetGrantServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetGrantServiceUnavailable) getGrantRes() {}
-
-// GetGrantUnauthorized represents sum type.
-type GetGrantUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetGrantUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetGrantUnauthorizedType is oneOf type of GetGrantUnauthorized.
-type GetGrantUnauthorizedType string
-
-// Possible values for GetGrantUnauthorizedType.
-const (
-	AuthUnauthorizedGetGrantUnauthorized GetGrantUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetGrantUnauthorized is AuthUnauthorized.
-func (s GetGrantUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetGrantUnauthorized
-}
-
-// SetAuthUnauthorized sets GetGrantUnauthorized to AuthUnauthorized.
-func (s *GetGrantUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetGrantUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetGrantUnauthorized is AuthUnauthorized.
-func (s GetGrantUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetGrantUnauthorized returns new GetGrantUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetGrantUnauthorized(v AuthUnauthorized) GetGrantUnauthorized {
-	var s GetGrantUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetGrantUnauthorized) getGrantRes() {}
-
-// GetIdpBadRequest represents sum type.
-type GetIdpBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetIdpBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetIdpBadRequestType is oneOf type of GetIdpBadRequest.
-type GetIdpBadRequestType string
-
-// Possible values for GetIdpBadRequestType.
-const (
-	ReqInvalidGetIdpBadRequest GetIdpBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetIdpBadRequest is ReqInvalid.
-func (s GetIdpBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetIdpBadRequest }
-
-// SetReqInvalid sets GetIdpBadRequest to ReqInvalid.
-func (s *GetIdpBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetIdpBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetIdpBadRequest is ReqInvalid.
-func (s GetIdpBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetIdpBadRequest returns new GetIdpBadRequest from ReqInvalid.
-func NewReqInvalidGetIdpBadRequest(v ReqInvalid) GetIdpBadRequest {
-	var s GetIdpBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetIdpBadRequest) getIdpRes() {}
 
 // GetIdpForbidden represents sum type.
 type GetIdpForbidden struct {
@@ -46225,49 +40091,6 @@ func NewIdpPermissionDeniedGetIdpForbidden(v IdpPermissionDenied) GetIdpForbidde
 
 func (*GetIdpForbidden) getIdpRes() {}
 
-// GetIdpInternalServerError represents sum type.
-type GetIdpInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetIdpInternalServerErrorType
-	Internal Internal
-}
-
-// GetIdpInternalServerErrorType is oneOf type of GetIdpInternalServerError.
-type GetIdpInternalServerErrorType string
-
-// Possible values for GetIdpInternalServerErrorType.
-const (
-	InternalGetIdpInternalServerError GetIdpInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetIdpInternalServerError is Internal.
-func (s GetIdpInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetIdpInternalServerError
-}
-
-// SetInternal sets GetIdpInternalServerError to Internal.
-func (s *GetIdpInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetIdpInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetIdpInternalServerError is Internal.
-func (s GetIdpInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetIdpInternalServerError returns new GetIdpInternalServerError from Internal.
-func NewInternalGetIdpInternalServerError(v Internal) GetIdpInternalServerError {
-	var s GetIdpInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetIdpInternalServerError) getIdpRes() {}
-
 // GetIdpNotFound represents sum type.
 type GetIdpNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -46308,92 +40131,6 @@ func NewIdpNotFoundGetIdpNotFound(v IdpNotFound) GetIdpNotFound {
 }
 
 func (*GetIdpNotFound) getIdpRes() {}
-
-// GetIdpNotImplemented represents sum type.
-type GetIdpNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetIdpNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetIdpNotImplementedType is oneOf type of GetIdpNotImplemented.
-type GetIdpNotImplementedType string
-
-// Possible values for GetIdpNotImplementedType.
-const (
-	NotImplementedGetIdpNotImplemented GetIdpNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetIdpNotImplemented is NotImplemented.
-func (s GetIdpNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetIdpNotImplemented
-}
-
-// SetNotImplemented sets GetIdpNotImplemented to NotImplemented.
-func (s *GetIdpNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetIdpNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetIdpNotImplemented is NotImplemented.
-func (s GetIdpNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetIdpNotImplemented returns new GetIdpNotImplemented from NotImplemented.
-func NewNotImplementedGetIdpNotImplemented(v NotImplemented) GetIdpNotImplemented {
-	var s GetIdpNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetIdpNotImplemented) getIdpRes() {}
-
-// GetIdpRevisionBadRequest represents sum type.
-type GetIdpRevisionBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetIdpRevisionBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetIdpRevisionBadRequestType is oneOf type of GetIdpRevisionBadRequest.
-type GetIdpRevisionBadRequestType string
-
-// Possible values for GetIdpRevisionBadRequestType.
-const (
-	ReqInvalidGetIdpRevisionBadRequest GetIdpRevisionBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetIdpRevisionBadRequest is ReqInvalid.
-func (s GetIdpRevisionBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetIdpRevisionBadRequest
-}
-
-// SetReqInvalid sets GetIdpRevisionBadRequest to ReqInvalid.
-func (s *GetIdpRevisionBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetIdpRevisionBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetIdpRevisionBadRequest is ReqInvalid.
-func (s GetIdpRevisionBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetIdpRevisionBadRequest returns new GetIdpRevisionBadRequest from ReqInvalid.
-func NewReqInvalidGetIdpRevisionBadRequest(v ReqInvalid) GetIdpRevisionBadRequest {
-	var s GetIdpRevisionBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetIdpRevisionBadRequest) getIdpRevisionRes() {}
 
 // GetIdpRevisionForbidden represents sum type.
 type GetIdpRevisionForbidden struct {
@@ -46466,49 +40203,6 @@ func NewIdpPermissionDeniedGetIdpRevisionForbidden(v IdpPermissionDenied) GetIdp
 
 func (*GetIdpRevisionForbidden) getIdpRevisionRes() {}
 
-// GetIdpRevisionInternalServerError represents sum type.
-type GetIdpRevisionInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetIdpRevisionInternalServerErrorType
-	Internal Internal
-}
-
-// GetIdpRevisionInternalServerErrorType is oneOf type of GetIdpRevisionInternalServerError.
-type GetIdpRevisionInternalServerErrorType string
-
-// Possible values for GetIdpRevisionInternalServerErrorType.
-const (
-	InternalGetIdpRevisionInternalServerError GetIdpRevisionInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetIdpRevisionInternalServerError is Internal.
-func (s GetIdpRevisionInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetIdpRevisionInternalServerError
-}
-
-// SetInternal sets GetIdpRevisionInternalServerError to Internal.
-func (s *GetIdpRevisionInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetIdpRevisionInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetIdpRevisionInternalServerError is Internal.
-func (s GetIdpRevisionInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetIdpRevisionInternalServerError returns new GetIdpRevisionInternalServerError from Internal.
-func NewInternalGetIdpRevisionInternalServerError(v Internal) GetIdpRevisionInternalServerError {
-	var s GetIdpRevisionInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetIdpRevisionInternalServerError) getIdpRevisionRes() {}
-
 // GetIdpRevisionNotFound represents sum type.
 type GetIdpRevisionNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -46551,264 +40245,6 @@ func NewIdpNotFoundGetIdpRevisionNotFound(v IdpNotFound) GetIdpRevisionNotFound 
 }
 
 func (*GetIdpRevisionNotFound) getIdpRevisionRes() {}
-
-// GetIdpRevisionNotImplemented represents sum type.
-type GetIdpRevisionNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetIdpRevisionNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetIdpRevisionNotImplementedType is oneOf type of GetIdpRevisionNotImplemented.
-type GetIdpRevisionNotImplementedType string
-
-// Possible values for GetIdpRevisionNotImplementedType.
-const (
-	NotImplementedGetIdpRevisionNotImplemented GetIdpRevisionNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetIdpRevisionNotImplemented is NotImplemented.
-func (s GetIdpRevisionNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetIdpRevisionNotImplemented
-}
-
-// SetNotImplemented sets GetIdpRevisionNotImplemented to NotImplemented.
-func (s *GetIdpRevisionNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetIdpRevisionNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetIdpRevisionNotImplemented is NotImplemented.
-func (s GetIdpRevisionNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetIdpRevisionNotImplemented returns new GetIdpRevisionNotImplemented from NotImplemented.
-func NewNotImplementedGetIdpRevisionNotImplemented(v NotImplemented) GetIdpRevisionNotImplemented {
-	var s GetIdpRevisionNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetIdpRevisionNotImplemented) getIdpRevisionRes() {}
-
-// GetIdpRevisionServiceUnavailable represents sum type.
-type GetIdpRevisionServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetIdpRevisionServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetIdpRevisionServiceUnavailableType is oneOf type of GetIdpRevisionServiceUnavailable.
-type GetIdpRevisionServiceUnavailableType string
-
-// Possible values for GetIdpRevisionServiceUnavailableType.
-const (
-	UnavailableGetIdpRevisionServiceUnavailable GetIdpRevisionServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetIdpRevisionServiceUnavailable is Unavailable.
-func (s GetIdpRevisionServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetIdpRevisionServiceUnavailable
-}
-
-// SetUnavailable sets GetIdpRevisionServiceUnavailable to Unavailable.
-func (s *GetIdpRevisionServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetIdpRevisionServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetIdpRevisionServiceUnavailable is Unavailable.
-func (s GetIdpRevisionServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetIdpRevisionServiceUnavailable returns new GetIdpRevisionServiceUnavailable from Unavailable.
-func NewUnavailableGetIdpRevisionServiceUnavailable(v Unavailable) GetIdpRevisionServiceUnavailable {
-	var s GetIdpRevisionServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetIdpRevisionServiceUnavailable) getIdpRevisionRes() {}
-
-// GetIdpRevisionUnauthorized represents sum type.
-type GetIdpRevisionUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetIdpRevisionUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetIdpRevisionUnauthorizedType is oneOf type of GetIdpRevisionUnauthorized.
-type GetIdpRevisionUnauthorizedType string
-
-// Possible values for GetIdpRevisionUnauthorizedType.
-const (
-	AuthUnauthorizedGetIdpRevisionUnauthorized GetIdpRevisionUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetIdpRevisionUnauthorized is AuthUnauthorized.
-func (s GetIdpRevisionUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetIdpRevisionUnauthorized
-}
-
-// SetAuthUnauthorized sets GetIdpRevisionUnauthorized to AuthUnauthorized.
-func (s *GetIdpRevisionUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetIdpRevisionUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetIdpRevisionUnauthorized is AuthUnauthorized.
-func (s GetIdpRevisionUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetIdpRevisionUnauthorized returns new GetIdpRevisionUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetIdpRevisionUnauthorized(v AuthUnauthorized) GetIdpRevisionUnauthorized {
-	var s GetIdpRevisionUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetIdpRevisionUnauthorized) getIdpRevisionRes() {}
-
-// GetIdpServiceUnavailable represents sum type.
-type GetIdpServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetIdpServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetIdpServiceUnavailableType is oneOf type of GetIdpServiceUnavailable.
-type GetIdpServiceUnavailableType string
-
-// Possible values for GetIdpServiceUnavailableType.
-const (
-	UnavailableGetIdpServiceUnavailable GetIdpServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetIdpServiceUnavailable is Unavailable.
-func (s GetIdpServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetIdpServiceUnavailable
-}
-
-// SetUnavailable sets GetIdpServiceUnavailable to Unavailable.
-func (s *GetIdpServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetIdpServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetIdpServiceUnavailable is Unavailable.
-func (s GetIdpServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetIdpServiceUnavailable returns new GetIdpServiceUnavailable from Unavailable.
-func NewUnavailableGetIdpServiceUnavailable(v Unavailable) GetIdpServiceUnavailable {
-	var s GetIdpServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetIdpServiceUnavailable) getIdpRes() {}
-
-// GetIdpUnauthorized represents sum type.
-type GetIdpUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetIdpUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetIdpUnauthorizedType is oneOf type of GetIdpUnauthorized.
-type GetIdpUnauthorizedType string
-
-// Possible values for GetIdpUnauthorizedType.
-const (
-	AuthUnauthorizedGetIdpUnauthorized GetIdpUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetIdpUnauthorized is AuthUnauthorized.
-func (s GetIdpUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetIdpUnauthorized
-}
-
-// SetAuthUnauthorized sets GetIdpUnauthorized to AuthUnauthorized.
-func (s *GetIdpUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetIdpUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetIdpUnauthorized is AuthUnauthorized.
-func (s GetIdpUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetIdpUnauthorized returns new GetIdpUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetIdpUnauthorized(v AuthUnauthorized) GetIdpUnauthorized {
-	var s GetIdpUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetIdpUnauthorized) getIdpRes() {}
-
-// GetInvitationBadRequest represents sum type.
-type GetInvitationBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetInvitationBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetInvitationBadRequestType is oneOf type of GetInvitationBadRequest.
-type GetInvitationBadRequestType string
-
-// Possible values for GetInvitationBadRequestType.
-const (
-	ReqInvalidGetInvitationBadRequest GetInvitationBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetInvitationBadRequest is ReqInvalid.
-func (s GetInvitationBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetInvitationBadRequest
-}
-
-// SetReqInvalid sets GetInvitationBadRequest to ReqInvalid.
-func (s *GetInvitationBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetInvitationBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetInvitationBadRequest is ReqInvalid.
-func (s GetInvitationBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetInvitationBadRequest returns new GetInvitationBadRequest from ReqInvalid.
-func NewReqInvalidGetInvitationBadRequest(v ReqInvalid) GetInvitationBadRequest {
-	var s GetInvitationBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetInvitationBadRequest) getInvitationRes() {}
 
 // GetInvitationForbidden represents sum type.
 type GetInvitationForbidden struct {
@@ -46881,49 +40317,6 @@ func NewInvPermissionDeniedGetInvitationForbidden(v InvPermissionDenied) GetInvi
 
 func (*GetInvitationForbidden) getInvitationRes() {}
 
-// GetInvitationInternalServerError represents sum type.
-type GetInvitationInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetInvitationInternalServerErrorType
-	Internal Internal
-}
-
-// GetInvitationInternalServerErrorType is oneOf type of GetInvitationInternalServerError.
-type GetInvitationInternalServerErrorType string
-
-// Possible values for GetInvitationInternalServerErrorType.
-const (
-	InternalGetInvitationInternalServerError GetInvitationInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetInvitationInternalServerError is Internal.
-func (s GetInvitationInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetInvitationInternalServerError
-}
-
-// SetInternal sets GetInvitationInternalServerError to Internal.
-func (s *GetInvitationInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetInvitationInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetInvitationInternalServerError is Internal.
-func (s GetInvitationInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetInvitationInternalServerError returns new GetInvitationInternalServerError from Internal.
-func NewInternalGetInvitationInternalServerError(v Internal) GetInvitationInternalServerError {
-	var s GetInvitationInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetInvitationInternalServerError) getInvitationRes() {}
-
 // GetInvitationNotFound represents sum type.
 type GetInvitationNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -46967,219 +40360,6 @@ func NewInvNotFoundGetInvitationNotFound(v InvNotFound) GetInvitationNotFound {
 
 func (*GetInvitationNotFound) getInvitationRes() {}
 
-// GetInvitationNotImplemented represents sum type.
-type GetInvitationNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetInvitationNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetInvitationNotImplementedType is oneOf type of GetInvitationNotImplemented.
-type GetInvitationNotImplementedType string
-
-// Possible values for GetInvitationNotImplementedType.
-const (
-	NotImplementedGetInvitationNotImplemented GetInvitationNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetInvitationNotImplemented is NotImplemented.
-func (s GetInvitationNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetInvitationNotImplemented
-}
-
-// SetNotImplemented sets GetInvitationNotImplemented to NotImplemented.
-func (s *GetInvitationNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetInvitationNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetInvitationNotImplemented is NotImplemented.
-func (s GetInvitationNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetInvitationNotImplemented returns new GetInvitationNotImplemented from NotImplemented.
-func NewNotImplementedGetInvitationNotImplemented(v NotImplemented) GetInvitationNotImplemented {
-	var s GetInvitationNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetInvitationNotImplemented) getInvitationRes() {}
-
-// GetInvitationServiceUnavailable represents sum type.
-type GetInvitationServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetInvitationServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetInvitationServiceUnavailableType is oneOf type of GetInvitationServiceUnavailable.
-type GetInvitationServiceUnavailableType string
-
-// Possible values for GetInvitationServiceUnavailableType.
-const (
-	UnavailableGetInvitationServiceUnavailable GetInvitationServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetInvitationServiceUnavailable is Unavailable.
-func (s GetInvitationServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetInvitationServiceUnavailable
-}
-
-// SetUnavailable sets GetInvitationServiceUnavailable to Unavailable.
-func (s *GetInvitationServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetInvitationServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetInvitationServiceUnavailable is Unavailable.
-func (s GetInvitationServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetInvitationServiceUnavailable returns new GetInvitationServiceUnavailable from Unavailable.
-func NewUnavailableGetInvitationServiceUnavailable(v Unavailable) GetInvitationServiceUnavailable {
-	var s GetInvitationServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetInvitationServiceUnavailable) getInvitationRes() {}
-
-// GetInvitationUnauthorized represents sum type.
-type GetInvitationUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetInvitationUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetInvitationUnauthorizedType is oneOf type of GetInvitationUnauthorized.
-type GetInvitationUnauthorizedType string
-
-// Possible values for GetInvitationUnauthorizedType.
-const (
-	AuthUnauthorizedGetInvitationUnauthorized GetInvitationUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetInvitationUnauthorized is AuthUnauthorized.
-func (s GetInvitationUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetInvitationUnauthorized
-}
-
-// SetAuthUnauthorized sets GetInvitationUnauthorized to AuthUnauthorized.
-func (s *GetInvitationUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetInvitationUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetInvitationUnauthorized is AuthUnauthorized.
-func (s GetInvitationUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetInvitationUnauthorized returns new GetInvitationUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetInvitationUnauthorized(v AuthUnauthorized) GetInvitationUnauthorized {
-	var s GetInvitationUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetInvitationUnauthorized) getInvitationRes() {}
-
-// GetLiveBadRequest represents sum type.
-type GetLiveBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetLiveBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetLiveBadRequestType is oneOf type of GetLiveBadRequest.
-type GetLiveBadRequestType string
-
-// Possible values for GetLiveBadRequestType.
-const (
-	ReqInvalidGetLiveBadRequest GetLiveBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetLiveBadRequest is ReqInvalid.
-func (s GetLiveBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetLiveBadRequest }
-
-// SetReqInvalid sets GetLiveBadRequest to ReqInvalid.
-func (s *GetLiveBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetLiveBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetLiveBadRequest is ReqInvalid.
-func (s GetLiveBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetLiveBadRequest returns new GetLiveBadRequest from ReqInvalid.
-func NewReqInvalidGetLiveBadRequest(v ReqInvalid) GetLiveBadRequest {
-	var s GetLiveBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetLiveBadRequest) getLiveRes() {}
-
-// GetLiveInternalServerError represents sum type.
-type GetLiveInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetLiveInternalServerErrorType
-	Internal Internal
-}
-
-// GetLiveInternalServerErrorType is oneOf type of GetLiveInternalServerError.
-type GetLiveInternalServerErrorType string
-
-// Possible values for GetLiveInternalServerErrorType.
-const (
-	InternalGetLiveInternalServerError GetLiveInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetLiveInternalServerError is Internal.
-func (s GetLiveInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetLiveInternalServerError
-}
-
-// SetInternal sets GetLiveInternalServerError to Internal.
-func (s *GetLiveInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetLiveInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetLiveInternalServerError is Internal.
-func (s GetLiveInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetLiveInternalServerError returns new GetLiveInternalServerError from Internal.
-func NewInternalGetLiveInternalServerError(v Internal) GetLiveInternalServerError {
-	var s GetLiveInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetLiveInternalServerError) getLiveRes() {}
-
 type GetLiveOK struct {
 	Data io.Reader
 }
@@ -47195,49 +40375,6 @@ func (s GetLiveOK) Read(p []byte) (n int, err error) {
 }
 
 func (*GetLiveOK) getLiveRes() {}
-
-// GetMyPasswordStateBadRequest represents sum type.
-type GetMyPasswordStateBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetMyPasswordStateBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetMyPasswordStateBadRequestType is oneOf type of GetMyPasswordStateBadRequest.
-type GetMyPasswordStateBadRequestType string
-
-// Possible values for GetMyPasswordStateBadRequestType.
-const (
-	ReqInvalidGetMyPasswordStateBadRequest GetMyPasswordStateBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetMyPasswordStateBadRequest is ReqInvalid.
-func (s GetMyPasswordStateBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetMyPasswordStateBadRequest
-}
-
-// SetReqInvalid sets GetMyPasswordStateBadRequest to ReqInvalid.
-func (s *GetMyPasswordStateBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetMyPasswordStateBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetMyPasswordStateBadRequest is ReqInvalid.
-func (s GetMyPasswordStateBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetMyPasswordStateBadRequest returns new GetMyPasswordStateBadRequest from ReqInvalid.
-func NewReqInvalidGetMyPasswordStateBadRequest(v ReqInvalid) GetMyPasswordStateBadRequest {
-	var s GetMyPasswordStateBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetMyPasswordStateBadRequest) getMyPasswordStateRes() {}
 
 // GetMyPasswordStateForbidden represents sum type.
 type GetMyPasswordStateForbidden struct {
@@ -47310,49 +40447,6 @@ func NewSessProjectMismatchGetMyPasswordStateForbidden(v SessProjectMismatch) Ge
 
 func (*GetMyPasswordStateForbidden) getMyPasswordStateRes() {}
 
-// GetMyPasswordStateInternalServerError represents sum type.
-type GetMyPasswordStateInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetMyPasswordStateInternalServerErrorType
-	Internal Internal
-}
-
-// GetMyPasswordStateInternalServerErrorType is oneOf type of GetMyPasswordStateInternalServerError.
-type GetMyPasswordStateInternalServerErrorType string
-
-// Possible values for GetMyPasswordStateInternalServerErrorType.
-const (
-	InternalGetMyPasswordStateInternalServerError GetMyPasswordStateInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetMyPasswordStateInternalServerError is Internal.
-func (s GetMyPasswordStateInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetMyPasswordStateInternalServerError
-}
-
-// SetInternal sets GetMyPasswordStateInternalServerError to Internal.
-func (s *GetMyPasswordStateInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetMyPasswordStateInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetMyPasswordStateInternalServerError is Internal.
-func (s GetMyPasswordStateInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetMyPasswordStateInternalServerError returns new GetMyPasswordStateInternalServerError from Internal.
-func NewInternalGetMyPasswordStateInternalServerError(v Internal) GetMyPasswordStateInternalServerError {
-	var s GetMyPasswordStateInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetMyPasswordStateInternalServerError) getMyPasswordStateRes() {}
-
 // GetMyPasswordStateNotFound represents sum type.
 type GetMyPasswordStateNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -47396,221 +40490,6 @@ func NewUserNotFoundGetMyPasswordStateNotFound(v UserNotFound) GetMyPasswordStat
 
 func (*GetMyPasswordStateNotFound) getMyPasswordStateRes() {}
 
-// GetMyPasswordStateNotImplemented represents sum type.
-type GetMyPasswordStateNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetMyPasswordStateNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetMyPasswordStateNotImplementedType is oneOf type of GetMyPasswordStateNotImplemented.
-type GetMyPasswordStateNotImplementedType string
-
-// Possible values for GetMyPasswordStateNotImplementedType.
-const (
-	NotImplementedGetMyPasswordStateNotImplemented GetMyPasswordStateNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetMyPasswordStateNotImplemented is NotImplemented.
-func (s GetMyPasswordStateNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetMyPasswordStateNotImplemented
-}
-
-// SetNotImplemented sets GetMyPasswordStateNotImplemented to NotImplemented.
-func (s *GetMyPasswordStateNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetMyPasswordStateNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetMyPasswordStateNotImplemented is NotImplemented.
-func (s GetMyPasswordStateNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetMyPasswordStateNotImplemented returns new GetMyPasswordStateNotImplemented from NotImplemented.
-func NewNotImplementedGetMyPasswordStateNotImplemented(v NotImplemented) GetMyPasswordStateNotImplemented {
-	var s GetMyPasswordStateNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetMyPasswordStateNotImplemented) getMyPasswordStateRes() {}
-
-// GetMyPasswordStateServiceUnavailable represents sum type.
-type GetMyPasswordStateServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetMyPasswordStateServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetMyPasswordStateServiceUnavailableType is oneOf type of GetMyPasswordStateServiceUnavailable.
-type GetMyPasswordStateServiceUnavailableType string
-
-// Possible values for GetMyPasswordStateServiceUnavailableType.
-const (
-	UnavailableGetMyPasswordStateServiceUnavailable GetMyPasswordStateServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetMyPasswordStateServiceUnavailable is Unavailable.
-func (s GetMyPasswordStateServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetMyPasswordStateServiceUnavailable
-}
-
-// SetUnavailable sets GetMyPasswordStateServiceUnavailable to Unavailable.
-func (s *GetMyPasswordStateServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetMyPasswordStateServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetMyPasswordStateServiceUnavailable is Unavailable.
-func (s GetMyPasswordStateServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetMyPasswordStateServiceUnavailable returns new GetMyPasswordStateServiceUnavailable from Unavailable.
-func NewUnavailableGetMyPasswordStateServiceUnavailable(v Unavailable) GetMyPasswordStateServiceUnavailable {
-	var s GetMyPasswordStateServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetMyPasswordStateServiceUnavailable) getMyPasswordStateRes() {}
-
-// GetMySessionBadRequest represents sum type.
-type GetMySessionBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetMySessionBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetMySessionBadRequestType is oneOf type of GetMySessionBadRequest.
-type GetMySessionBadRequestType string
-
-// Possible values for GetMySessionBadRequestType.
-const (
-	ReqInvalidGetMySessionBadRequest GetMySessionBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetMySessionBadRequest is ReqInvalid.
-func (s GetMySessionBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetMySessionBadRequest
-}
-
-// SetReqInvalid sets GetMySessionBadRequest to ReqInvalid.
-func (s *GetMySessionBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetMySessionBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetMySessionBadRequest is ReqInvalid.
-func (s GetMySessionBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetMySessionBadRequest returns new GetMySessionBadRequest from ReqInvalid.
-func NewReqInvalidGetMySessionBadRequest(v ReqInvalid) GetMySessionBadRequest {
-	var s GetMySessionBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetMySessionBadRequest) getMySessionRes() {}
-
-// GetMySessionCsrfTokenBadRequest represents sum type.
-type GetMySessionCsrfTokenBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetMySessionCsrfTokenBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetMySessionCsrfTokenBadRequestType is oneOf type of GetMySessionCsrfTokenBadRequest.
-type GetMySessionCsrfTokenBadRequestType string
-
-// Possible values for GetMySessionCsrfTokenBadRequestType.
-const (
-	ReqInvalidGetMySessionCsrfTokenBadRequest GetMySessionCsrfTokenBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetMySessionCsrfTokenBadRequest is ReqInvalid.
-func (s GetMySessionCsrfTokenBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetMySessionCsrfTokenBadRequest
-}
-
-// SetReqInvalid sets GetMySessionCsrfTokenBadRequest to ReqInvalid.
-func (s *GetMySessionCsrfTokenBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetMySessionCsrfTokenBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetMySessionCsrfTokenBadRequest is ReqInvalid.
-func (s GetMySessionCsrfTokenBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetMySessionCsrfTokenBadRequest returns new GetMySessionCsrfTokenBadRequest from ReqInvalid.
-func NewReqInvalidGetMySessionCsrfTokenBadRequest(v ReqInvalid) GetMySessionCsrfTokenBadRequest {
-	var s GetMySessionCsrfTokenBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetMySessionCsrfTokenBadRequest) getMySessionCsrfTokenRes() {}
-
-// GetMySessionCsrfTokenInternalServerError represents sum type.
-type GetMySessionCsrfTokenInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetMySessionCsrfTokenInternalServerErrorType
-	Internal Internal
-}
-
-// GetMySessionCsrfTokenInternalServerErrorType is oneOf type of GetMySessionCsrfTokenInternalServerError.
-type GetMySessionCsrfTokenInternalServerErrorType string
-
-// Possible values for GetMySessionCsrfTokenInternalServerErrorType.
-const (
-	InternalGetMySessionCsrfTokenInternalServerError GetMySessionCsrfTokenInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetMySessionCsrfTokenInternalServerError is Internal.
-func (s GetMySessionCsrfTokenInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetMySessionCsrfTokenInternalServerError
-}
-
-// SetInternal sets GetMySessionCsrfTokenInternalServerError to Internal.
-func (s *GetMySessionCsrfTokenInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetMySessionCsrfTokenInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetMySessionCsrfTokenInternalServerError is Internal.
-func (s GetMySessionCsrfTokenInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetMySessionCsrfTokenInternalServerError returns new GetMySessionCsrfTokenInternalServerError from Internal.
-func NewInternalGetMySessionCsrfTokenInternalServerError(v Internal) GetMySessionCsrfTokenInternalServerError {
-	var s GetMySessionCsrfTokenInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetMySessionCsrfTokenInternalServerError) getMySessionCsrfTokenRes() {}
-
 // GetMySessionCsrfTokenNotFound represents sum type.
 type GetMySessionCsrfTokenNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -47653,262 +40532,6 @@ func NewSessNotFoundGetMySessionCsrfTokenNotFound(v SessNotFound) GetMySessionCs
 }
 
 func (*GetMySessionCsrfTokenNotFound) getMySessionCsrfTokenRes() {}
-
-// GetMySessionCsrfTokenNotImplemented represents sum type.
-type GetMySessionCsrfTokenNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetMySessionCsrfTokenNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetMySessionCsrfTokenNotImplementedType is oneOf type of GetMySessionCsrfTokenNotImplemented.
-type GetMySessionCsrfTokenNotImplementedType string
-
-// Possible values for GetMySessionCsrfTokenNotImplementedType.
-const (
-	NotImplementedGetMySessionCsrfTokenNotImplemented GetMySessionCsrfTokenNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetMySessionCsrfTokenNotImplemented is NotImplemented.
-func (s GetMySessionCsrfTokenNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetMySessionCsrfTokenNotImplemented
-}
-
-// SetNotImplemented sets GetMySessionCsrfTokenNotImplemented to NotImplemented.
-func (s *GetMySessionCsrfTokenNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetMySessionCsrfTokenNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetMySessionCsrfTokenNotImplemented is NotImplemented.
-func (s GetMySessionCsrfTokenNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetMySessionCsrfTokenNotImplemented returns new GetMySessionCsrfTokenNotImplemented from NotImplemented.
-func NewNotImplementedGetMySessionCsrfTokenNotImplemented(v NotImplemented) GetMySessionCsrfTokenNotImplemented {
-	var s GetMySessionCsrfTokenNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetMySessionCsrfTokenNotImplemented) getMySessionCsrfTokenRes() {}
-
-// GetMySessionCsrfTokenServiceUnavailable represents sum type.
-type GetMySessionCsrfTokenServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetMySessionCsrfTokenServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetMySessionCsrfTokenServiceUnavailableType is oneOf type of GetMySessionCsrfTokenServiceUnavailable.
-type GetMySessionCsrfTokenServiceUnavailableType string
-
-// Possible values for GetMySessionCsrfTokenServiceUnavailableType.
-const (
-	UnavailableGetMySessionCsrfTokenServiceUnavailable GetMySessionCsrfTokenServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetMySessionCsrfTokenServiceUnavailable is Unavailable.
-func (s GetMySessionCsrfTokenServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetMySessionCsrfTokenServiceUnavailable
-}
-
-// SetUnavailable sets GetMySessionCsrfTokenServiceUnavailable to Unavailable.
-func (s *GetMySessionCsrfTokenServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetMySessionCsrfTokenServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetMySessionCsrfTokenServiceUnavailable is Unavailable.
-func (s GetMySessionCsrfTokenServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetMySessionCsrfTokenServiceUnavailable returns new GetMySessionCsrfTokenServiceUnavailable from Unavailable.
-func NewUnavailableGetMySessionCsrfTokenServiceUnavailable(v Unavailable) GetMySessionCsrfTokenServiceUnavailable {
-	var s GetMySessionCsrfTokenServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetMySessionCsrfTokenServiceUnavailable) getMySessionCsrfTokenRes() {}
-
-// GetMySessionInternalServerError represents sum type.
-type GetMySessionInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetMySessionInternalServerErrorType
-	Internal Internal
-}
-
-// GetMySessionInternalServerErrorType is oneOf type of GetMySessionInternalServerError.
-type GetMySessionInternalServerErrorType string
-
-// Possible values for GetMySessionInternalServerErrorType.
-const (
-	InternalGetMySessionInternalServerError GetMySessionInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetMySessionInternalServerError is Internal.
-func (s GetMySessionInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetMySessionInternalServerError
-}
-
-// SetInternal sets GetMySessionInternalServerError to Internal.
-func (s *GetMySessionInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetMySessionInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetMySessionInternalServerError is Internal.
-func (s GetMySessionInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetMySessionInternalServerError returns new GetMySessionInternalServerError from Internal.
-func NewInternalGetMySessionInternalServerError(v Internal) GetMySessionInternalServerError {
-	var s GetMySessionInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetMySessionInternalServerError) getMySessionRes() {}
-
-// GetMySessionNotImplemented represents sum type.
-type GetMySessionNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetMySessionNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetMySessionNotImplementedType is oneOf type of GetMySessionNotImplemented.
-type GetMySessionNotImplementedType string
-
-// Possible values for GetMySessionNotImplementedType.
-const (
-	NotImplementedGetMySessionNotImplemented GetMySessionNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetMySessionNotImplemented is NotImplemented.
-func (s GetMySessionNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetMySessionNotImplemented
-}
-
-// SetNotImplemented sets GetMySessionNotImplemented to NotImplemented.
-func (s *GetMySessionNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetMySessionNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetMySessionNotImplemented is NotImplemented.
-func (s GetMySessionNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetMySessionNotImplemented returns new GetMySessionNotImplemented from NotImplemented.
-func NewNotImplementedGetMySessionNotImplemented(v NotImplemented) GetMySessionNotImplemented {
-	var s GetMySessionNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetMySessionNotImplemented) getMySessionRes() {}
-
-// GetMySessionServiceUnavailable represents sum type.
-type GetMySessionServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetMySessionServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetMySessionServiceUnavailableType is oneOf type of GetMySessionServiceUnavailable.
-type GetMySessionServiceUnavailableType string
-
-// Possible values for GetMySessionServiceUnavailableType.
-const (
-	UnavailableGetMySessionServiceUnavailable GetMySessionServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetMySessionServiceUnavailable is Unavailable.
-func (s GetMySessionServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetMySessionServiceUnavailable
-}
-
-// SetUnavailable sets GetMySessionServiceUnavailable to Unavailable.
-func (s *GetMySessionServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetMySessionServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetMySessionServiceUnavailable is Unavailable.
-func (s GetMySessionServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetMySessionServiceUnavailable returns new GetMySessionServiceUnavailable from Unavailable.
-func NewUnavailableGetMySessionServiceUnavailable(v Unavailable) GetMySessionServiceUnavailable {
-	var s GetMySessionServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetMySessionServiceUnavailable) getMySessionRes() {}
-
-// GetMyUserBadRequest represents sum type.
-type GetMyUserBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetMyUserBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetMyUserBadRequestType is oneOf type of GetMyUserBadRequest.
-type GetMyUserBadRequestType string
-
-// Possible values for GetMyUserBadRequestType.
-const (
-	ReqInvalidGetMyUserBadRequest GetMyUserBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetMyUserBadRequest is ReqInvalid.
-func (s GetMyUserBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetMyUserBadRequest }
-
-// SetReqInvalid sets GetMyUserBadRequest to ReqInvalid.
-func (s *GetMyUserBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetMyUserBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetMyUserBadRequest is ReqInvalid.
-func (s GetMyUserBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetMyUserBadRequest returns new GetMyUserBadRequest from ReqInvalid.
-func NewReqInvalidGetMyUserBadRequest(v ReqInvalid) GetMyUserBadRequest {
-	var s GetMyUserBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetMyUserBadRequest) getMyUserRes() {}
 
 // GetMyUserForbidden represents sum type.
 type GetMyUserForbidden struct {
@@ -47981,135 +40604,6 @@ func NewSessProjectMismatchGetMyUserForbidden(v SessProjectMismatch) GetMyUserFo
 
 func (*GetMyUserForbidden) getMyUserRes() {}
 
-// GetMyUserInternalServerError represents sum type.
-type GetMyUserInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetMyUserInternalServerErrorType
-	Internal Internal
-}
-
-// GetMyUserInternalServerErrorType is oneOf type of GetMyUserInternalServerError.
-type GetMyUserInternalServerErrorType string
-
-// Possible values for GetMyUserInternalServerErrorType.
-const (
-	InternalGetMyUserInternalServerError GetMyUserInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetMyUserInternalServerError is Internal.
-func (s GetMyUserInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetMyUserInternalServerError
-}
-
-// SetInternal sets GetMyUserInternalServerError to Internal.
-func (s *GetMyUserInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetMyUserInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetMyUserInternalServerError is Internal.
-func (s GetMyUserInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetMyUserInternalServerError returns new GetMyUserInternalServerError from Internal.
-func NewInternalGetMyUserInternalServerError(v Internal) GetMyUserInternalServerError {
-	var s GetMyUserInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetMyUserInternalServerError) getMyUserRes() {}
-
-// GetMyUserNotImplemented represents sum type.
-type GetMyUserNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetMyUserNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetMyUserNotImplementedType is oneOf type of GetMyUserNotImplemented.
-type GetMyUserNotImplementedType string
-
-// Possible values for GetMyUserNotImplementedType.
-const (
-	NotImplementedGetMyUserNotImplemented GetMyUserNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetMyUserNotImplemented is NotImplemented.
-func (s GetMyUserNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetMyUserNotImplemented
-}
-
-// SetNotImplemented sets GetMyUserNotImplemented to NotImplemented.
-func (s *GetMyUserNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetMyUserNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetMyUserNotImplemented is NotImplemented.
-func (s GetMyUserNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetMyUserNotImplemented returns new GetMyUserNotImplemented from NotImplemented.
-func NewNotImplementedGetMyUserNotImplemented(v NotImplemented) GetMyUserNotImplemented {
-	var s GetMyUserNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetMyUserNotImplemented) getMyUserRes() {}
-
-// GetMyUserSchemaBadRequest represents sum type.
-type GetMyUserSchemaBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetMyUserSchemaBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetMyUserSchemaBadRequestType is oneOf type of GetMyUserSchemaBadRequest.
-type GetMyUserSchemaBadRequestType string
-
-// Possible values for GetMyUserSchemaBadRequestType.
-const (
-	ReqInvalidGetMyUserSchemaBadRequest GetMyUserSchemaBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetMyUserSchemaBadRequest is ReqInvalid.
-func (s GetMyUserSchemaBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetMyUserSchemaBadRequest
-}
-
-// SetReqInvalid sets GetMyUserSchemaBadRequest to ReqInvalid.
-func (s *GetMyUserSchemaBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetMyUserSchemaBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetMyUserSchemaBadRequest is ReqInvalid.
-func (s GetMyUserSchemaBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetMyUserSchemaBadRequest returns new GetMyUserSchemaBadRequest from ReqInvalid.
-func NewReqInvalidGetMyUserSchemaBadRequest(v ReqInvalid) GetMyUserSchemaBadRequest {
-	var s GetMyUserSchemaBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetMyUserSchemaBadRequest) getMyUserSchemaRes() {}
-
 // GetMyUserSchemaForbidden represents sum type.
 type GetMyUserSchemaForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -48180,264 +40674,6 @@ func NewSessProjectMismatchGetMyUserSchemaForbidden(v SessProjectMismatch) GetMy
 }
 
 func (*GetMyUserSchemaForbidden) getMyUserSchemaRes() {}
-
-// GetMyUserSchemaInternalServerError represents sum type.
-type GetMyUserSchemaInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetMyUserSchemaInternalServerErrorType
-	Internal Internal
-}
-
-// GetMyUserSchemaInternalServerErrorType is oneOf type of GetMyUserSchemaInternalServerError.
-type GetMyUserSchemaInternalServerErrorType string
-
-// Possible values for GetMyUserSchemaInternalServerErrorType.
-const (
-	InternalGetMyUserSchemaInternalServerError GetMyUserSchemaInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetMyUserSchemaInternalServerError is Internal.
-func (s GetMyUserSchemaInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetMyUserSchemaInternalServerError
-}
-
-// SetInternal sets GetMyUserSchemaInternalServerError to Internal.
-func (s *GetMyUserSchemaInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetMyUserSchemaInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetMyUserSchemaInternalServerError is Internal.
-func (s GetMyUserSchemaInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetMyUserSchemaInternalServerError returns new GetMyUserSchemaInternalServerError from Internal.
-func NewInternalGetMyUserSchemaInternalServerError(v Internal) GetMyUserSchemaInternalServerError {
-	var s GetMyUserSchemaInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetMyUserSchemaInternalServerError) getMyUserSchemaRes() {}
-
-// GetMyUserSchemaNotImplemented represents sum type.
-type GetMyUserSchemaNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetMyUserSchemaNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetMyUserSchemaNotImplementedType is oneOf type of GetMyUserSchemaNotImplemented.
-type GetMyUserSchemaNotImplementedType string
-
-// Possible values for GetMyUserSchemaNotImplementedType.
-const (
-	NotImplementedGetMyUserSchemaNotImplemented GetMyUserSchemaNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetMyUserSchemaNotImplemented is NotImplemented.
-func (s GetMyUserSchemaNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetMyUserSchemaNotImplemented
-}
-
-// SetNotImplemented sets GetMyUserSchemaNotImplemented to NotImplemented.
-func (s *GetMyUserSchemaNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetMyUserSchemaNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetMyUserSchemaNotImplemented is NotImplemented.
-func (s GetMyUserSchemaNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetMyUserSchemaNotImplemented returns new GetMyUserSchemaNotImplemented from NotImplemented.
-func NewNotImplementedGetMyUserSchemaNotImplemented(v NotImplemented) GetMyUserSchemaNotImplemented {
-	var s GetMyUserSchemaNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetMyUserSchemaNotImplemented) getMyUserSchemaRes() {}
-
-// GetMyUserSchemaServiceUnavailable represents sum type.
-type GetMyUserSchemaServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetMyUserSchemaServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetMyUserSchemaServiceUnavailableType is oneOf type of GetMyUserSchemaServiceUnavailable.
-type GetMyUserSchemaServiceUnavailableType string
-
-// Possible values for GetMyUserSchemaServiceUnavailableType.
-const (
-	UnavailableGetMyUserSchemaServiceUnavailable GetMyUserSchemaServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetMyUserSchemaServiceUnavailable is Unavailable.
-func (s GetMyUserSchemaServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetMyUserSchemaServiceUnavailable
-}
-
-// SetUnavailable sets GetMyUserSchemaServiceUnavailable to Unavailable.
-func (s *GetMyUserSchemaServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetMyUserSchemaServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetMyUserSchemaServiceUnavailable is Unavailable.
-func (s GetMyUserSchemaServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetMyUserSchemaServiceUnavailable returns new GetMyUserSchemaServiceUnavailable from Unavailable.
-func NewUnavailableGetMyUserSchemaServiceUnavailable(v Unavailable) GetMyUserSchemaServiceUnavailable {
-	var s GetMyUserSchemaServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetMyUserSchemaServiceUnavailable) getMyUserSchemaRes() {}
-
-// GetMyUserServiceUnavailable represents sum type.
-type GetMyUserServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetMyUserServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetMyUserServiceUnavailableType is oneOf type of GetMyUserServiceUnavailable.
-type GetMyUserServiceUnavailableType string
-
-// Possible values for GetMyUserServiceUnavailableType.
-const (
-	UnavailableGetMyUserServiceUnavailable GetMyUserServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetMyUserServiceUnavailable is Unavailable.
-func (s GetMyUserServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetMyUserServiceUnavailable
-}
-
-// SetUnavailable sets GetMyUserServiceUnavailable to Unavailable.
-func (s *GetMyUserServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetMyUserServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetMyUserServiceUnavailable is Unavailable.
-func (s GetMyUserServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetMyUserServiceUnavailable returns new GetMyUserServiceUnavailable from Unavailable.
-func NewUnavailableGetMyUserServiceUnavailable(v Unavailable) GetMyUserServiceUnavailable {
-	var s GetMyUserServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetMyUserServiceUnavailable) getMyUserRes() {}
-
-// GetMyUserUnauthorized represents sum type.
-type GetMyUserUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetMyUserUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetMyUserUnauthorizedType is oneOf type of GetMyUserUnauthorized.
-type GetMyUserUnauthorizedType string
-
-// Possible values for GetMyUserUnauthorizedType.
-const (
-	AuthUnauthorizedGetMyUserUnauthorized GetMyUserUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetMyUserUnauthorized is AuthUnauthorized.
-func (s GetMyUserUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetMyUserUnauthorized
-}
-
-// SetAuthUnauthorized sets GetMyUserUnauthorized to AuthUnauthorized.
-func (s *GetMyUserUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetMyUserUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetMyUserUnauthorized is AuthUnauthorized.
-func (s GetMyUserUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetMyUserUnauthorized returns new GetMyUserUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetMyUserUnauthorized(v AuthUnauthorized) GetMyUserUnauthorized {
-	var s GetMyUserUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetMyUserUnauthorized) getMyUserRes() {}
-
-// GetOAuthSettingsBadRequest represents sum type.
-type GetOAuthSettingsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetOAuthSettingsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetOAuthSettingsBadRequestType is oneOf type of GetOAuthSettingsBadRequest.
-type GetOAuthSettingsBadRequestType string
-
-// Possible values for GetOAuthSettingsBadRequestType.
-const (
-	ReqInvalidGetOAuthSettingsBadRequest GetOAuthSettingsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetOAuthSettingsBadRequest is ReqInvalid.
-func (s GetOAuthSettingsBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetOAuthSettingsBadRequest
-}
-
-// SetReqInvalid sets GetOAuthSettingsBadRequest to ReqInvalid.
-func (s *GetOAuthSettingsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetOAuthSettingsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetOAuthSettingsBadRequest is ReqInvalid.
-func (s GetOAuthSettingsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetOAuthSettingsBadRequest returns new GetOAuthSettingsBadRequest from ReqInvalid.
-func NewReqInvalidGetOAuthSettingsBadRequest(v ReqInvalid) GetOAuthSettingsBadRequest {
-	var s GetOAuthSettingsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetOAuthSettingsBadRequest) getOAuthSettingsRes() {}
 
 // GetOAuthSettingsForbidden represents sum type.
 type GetOAuthSettingsForbidden struct {
@@ -48510,49 +40746,6 @@ func NewOauthsetPermissionDeniedGetOAuthSettingsForbidden(v OauthsetPermissionDe
 
 func (*GetOAuthSettingsForbidden) getOAuthSettingsRes() {}
 
-// GetOAuthSettingsInternalServerError represents sum type.
-type GetOAuthSettingsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetOAuthSettingsInternalServerErrorType
-	Internal Internal
-}
-
-// GetOAuthSettingsInternalServerErrorType is oneOf type of GetOAuthSettingsInternalServerError.
-type GetOAuthSettingsInternalServerErrorType string
-
-// Possible values for GetOAuthSettingsInternalServerErrorType.
-const (
-	InternalGetOAuthSettingsInternalServerError GetOAuthSettingsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetOAuthSettingsInternalServerError is Internal.
-func (s GetOAuthSettingsInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetOAuthSettingsInternalServerError
-}
-
-// SetInternal sets GetOAuthSettingsInternalServerError to Internal.
-func (s *GetOAuthSettingsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetOAuthSettingsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetOAuthSettingsInternalServerError is Internal.
-func (s GetOAuthSettingsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetOAuthSettingsInternalServerError returns new GetOAuthSettingsInternalServerError from Internal.
-func NewInternalGetOAuthSettingsInternalServerError(v Internal) GetOAuthSettingsInternalServerError {
-	var s GetOAuthSettingsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetOAuthSettingsInternalServerError) getOAuthSettingsRes() {}
-
 // GetOAuthSettingsNotFound represents sum type.
 type GetOAuthSettingsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -48595,176 +40788,6 @@ func NewOauthsetNotFoundGetOAuthSettingsNotFound(v OauthsetNotFound) GetOAuthSet
 }
 
 func (*GetOAuthSettingsNotFound) getOAuthSettingsRes() {}
-
-// GetOAuthSettingsNotImplemented represents sum type.
-type GetOAuthSettingsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetOAuthSettingsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetOAuthSettingsNotImplementedType is oneOf type of GetOAuthSettingsNotImplemented.
-type GetOAuthSettingsNotImplementedType string
-
-// Possible values for GetOAuthSettingsNotImplementedType.
-const (
-	NotImplementedGetOAuthSettingsNotImplemented GetOAuthSettingsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetOAuthSettingsNotImplemented is NotImplemented.
-func (s GetOAuthSettingsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetOAuthSettingsNotImplemented
-}
-
-// SetNotImplemented sets GetOAuthSettingsNotImplemented to NotImplemented.
-func (s *GetOAuthSettingsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetOAuthSettingsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetOAuthSettingsNotImplemented is NotImplemented.
-func (s GetOAuthSettingsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetOAuthSettingsNotImplemented returns new GetOAuthSettingsNotImplemented from NotImplemented.
-func NewNotImplementedGetOAuthSettingsNotImplemented(v NotImplemented) GetOAuthSettingsNotImplemented {
-	var s GetOAuthSettingsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetOAuthSettingsNotImplemented) getOAuthSettingsRes() {}
-
-// GetOAuthSettingsServiceUnavailable represents sum type.
-type GetOAuthSettingsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetOAuthSettingsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetOAuthSettingsServiceUnavailableType is oneOf type of GetOAuthSettingsServiceUnavailable.
-type GetOAuthSettingsServiceUnavailableType string
-
-// Possible values for GetOAuthSettingsServiceUnavailableType.
-const (
-	UnavailableGetOAuthSettingsServiceUnavailable GetOAuthSettingsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetOAuthSettingsServiceUnavailable is Unavailable.
-func (s GetOAuthSettingsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetOAuthSettingsServiceUnavailable
-}
-
-// SetUnavailable sets GetOAuthSettingsServiceUnavailable to Unavailable.
-func (s *GetOAuthSettingsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetOAuthSettingsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetOAuthSettingsServiceUnavailable is Unavailable.
-func (s GetOAuthSettingsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetOAuthSettingsServiceUnavailable returns new GetOAuthSettingsServiceUnavailable from Unavailable.
-func NewUnavailableGetOAuthSettingsServiceUnavailable(v Unavailable) GetOAuthSettingsServiceUnavailable {
-	var s GetOAuthSettingsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetOAuthSettingsServiceUnavailable) getOAuthSettingsRes() {}
-
-// GetOAuthSettingsUnauthorized represents sum type.
-type GetOAuthSettingsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetOAuthSettingsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetOAuthSettingsUnauthorizedType is oneOf type of GetOAuthSettingsUnauthorized.
-type GetOAuthSettingsUnauthorizedType string
-
-// Possible values for GetOAuthSettingsUnauthorizedType.
-const (
-	AuthUnauthorizedGetOAuthSettingsUnauthorized GetOAuthSettingsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetOAuthSettingsUnauthorized is AuthUnauthorized.
-func (s GetOAuthSettingsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetOAuthSettingsUnauthorized
-}
-
-// SetAuthUnauthorized sets GetOAuthSettingsUnauthorized to AuthUnauthorized.
-func (s *GetOAuthSettingsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetOAuthSettingsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetOAuthSettingsUnauthorized is AuthUnauthorized.
-func (s GetOAuthSettingsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetOAuthSettingsUnauthorized returns new GetOAuthSettingsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetOAuthSettingsUnauthorized(v AuthUnauthorized) GetOAuthSettingsUnauthorized {
-	var s GetOAuthSettingsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetOAuthSettingsUnauthorized) getOAuthSettingsRes() {}
-
-// GetPolicyBadRequest represents sum type.
-type GetPolicyBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetPolicyBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetPolicyBadRequestType is oneOf type of GetPolicyBadRequest.
-type GetPolicyBadRequestType string
-
-// Possible values for GetPolicyBadRequestType.
-const (
-	ReqInvalidGetPolicyBadRequest GetPolicyBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetPolicyBadRequest is ReqInvalid.
-func (s GetPolicyBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetPolicyBadRequest }
-
-// SetReqInvalid sets GetPolicyBadRequest to ReqInvalid.
-func (s *GetPolicyBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetPolicyBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetPolicyBadRequest is ReqInvalid.
-func (s GetPolicyBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetPolicyBadRequest returns new GetPolicyBadRequest from ReqInvalid.
-func NewReqInvalidGetPolicyBadRequest(v ReqInvalid) GetPolicyBadRequest {
-	var s GetPolicyBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetPolicyBadRequest) getPolicyRes() {}
 
 // GetPolicyForbidden represents sum type.
 type GetPolicyForbidden struct {
@@ -48837,49 +40860,6 @@ func NewPolPermissionDeniedGetPolicyForbidden(v PolPermissionDenied) GetPolicyFo
 
 func (*GetPolicyForbidden) getPolicyRes() {}
 
-// GetPolicyInternalServerError represents sum type.
-type GetPolicyInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetPolicyInternalServerErrorType
-	Internal Internal
-}
-
-// GetPolicyInternalServerErrorType is oneOf type of GetPolicyInternalServerError.
-type GetPolicyInternalServerErrorType string
-
-// Possible values for GetPolicyInternalServerErrorType.
-const (
-	InternalGetPolicyInternalServerError GetPolicyInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetPolicyInternalServerError is Internal.
-func (s GetPolicyInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetPolicyInternalServerError
-}
-
-// SetInternal sets GetPolicyInternalServerError to Internal.
-func (s *GetPolicyInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetPolicyInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetPolicyInternalServerError is Internal.
-func (s GetPolicyInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetPolicyInternalServerError returns new GetPolicyInternalServerError from Internal.
-func NewInternalGetPolicyInternalServerError(v Internal) GetPolicyInternalServerError {
-	var s GetPolicyInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetPolicyInternalServerError) getPolicyRes() {}
-
 // GetPolicyNotFound represents sum type.
 type GetPolicyNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -48920,92 +40900,6 @@ func NewPolNotFoundGetPolicyNotFound(v PolNotFound) GetPolicyNotFound {
 }
 
 func (*GetPolicyNotFound) getPolicyRes() {}
-
-// GetPolicyNotImplemented represents sum type.
-type GetPolicyNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetPolicyNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetPolicyNotImplementedType is oneOf type of GetPolicyNotImplemented.
-type GetPolicyNotImplementedType string
-
-// Possible values for GetPolicyNotImplementedType.
-const (
-	NotImplementedGetPolicyNotImplemented GetPolicyNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetPolicyNotImplemented is NotImplemented.
-func (s GetPolicyNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetPolicyNotImplemented
-}
-
-// SetNotImplemented sets GetPolicyNotImplemented to NotImplemented.
-func (s *GetPolicyNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetPolicyNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetPolicyNotImplemented is NotImplemented.
-func (s GetPolicyNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetPolicyNotImplemented returns new GetPolicyNotImplemented from NotImplemented.
-func NewNotImplementedGetPolicyNotImplemented(v NotImplemented) GetPolicyNotImplemented {
-	var s GetPolicyNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetPolicyNotImplemented) getPolicyRes() {}
-
-// GetPolicyRevisionBadRequest represents sum type.
-type GetPolicyRevisionBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetPolicyRevisionBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetPolicyRevisionBadRequestType is oneOf type of GetPolicyRevisionBadRequest.
-type GetPolicyRevisionBadRequestType string
-
-// Possible values for GetPolicyRevisionBadRequestType.
-const (
-	ReqInvalidGetPolicyRevisionBadRequest GetPolicyRevisionBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetPolicyRevisionBadRequest is ReqInvalid.
-func (s GetPolicyRevisionBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetPolicyRevisionBadRequest
-}
-
-// SetReqInvalid sets GetPolicyRevisionBadRequest to ReqInvalid.
-func (s *GetPolicyRevisionBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetPolicyRevisionBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetPolicyRevisionBadRequest is ReqInvalid.
-func (s GetPolicyRevisionBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetPolicyRevisionBadRequest returns new GetPolicyRevisionBadRequest from ReqInvalid.
-func NewReqInvalidGetPolicyRevisionBadRequest(v ReqInvalid) GetPolicyRevisionBadRequest {
-	var s GetPolicyRevisionBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetPolicyRevisionBadRequest) getPolicyRevisionRes() {}
 
 // GetPolicyRevisionForbidden represents sum type.
 type GetPolicyRevisionForbidden struct {
@@ -49078,49 +40972,6 @@ func NewPolPermissionDeniedGetPolicyRevisionForbidden(v PolPermissionDenied) Get
 
 func (*GetPolicyRevisionForbidden) getPolicyRevisionRes() {}
 
-// GetPolicyRevisionInternalServerError represents sum type.
-type GetPolicyRevisionInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetPolicyRevisionInternalServerErrorType
-	Internal Internal
-}
-
-// GetPolicyRevisionInternalServerErrorType is oneOf type of GetPolicyRevisionInternalServerError.
-type GetPolicyRevisionInternalServerErrorType string
-
-// Possible values for GetPolicyRevisionInternalServerErrorType.
-const (
-	InternalGetPolicyRevisionInternalServerError GetPolicyRevisionInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetPolicyRevisionInternalServerError is Internal.
-func (s GetPolicyRevisionInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetPolicyRevisionInternalServerError
-}
-
-// SetInternal sets GetPolicyRevisionInternalServerError to Internal.
-func (s *GetPolicyRevisionInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetPolicyRevisionInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetPolicyRevisionInternalServerError is Internal.
-func (s GetPolicyRevisionInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetPolicyRevisionInternalServerError returns new GetPolicyRevisionInternalServerError from Internal.
-func NewInternalGetPolicyRevisionInternalServerError(v Internal) GetPolicyRevisionInternalServerError {
-	var s GetPolicyRevisionInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetPolicyRevisionInternalServerError) getPolicyRevisionRes() {}
-
 // GetPolicyRevisionNotFound represents sum type.
 type GetPolicyRevisionNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -49163,305 +41014,6 @@ func NewPolNotFoundGetPolicyRevisionNotFound(v PolNotFound) GetPolicyRevisionNot
 }
 
 func (*GetPolicyRevisionNotFound) getPolicyRevisionRes() {}
-
-// GetPolicyRevisionNotImplemented represents sum type.
-type GetPolicyRevisionNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetPolicyRevisionNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetPolicyRevisionNotImplementedType is oneOf type of GetPolicyRevisionNotImplemented.
-type GetPolicyRevisionNotImplementedType string
-
-// Possible values for GetPolicyRevisionNotImplementedType.
-const (
-	NotImplementedGetPolicyRevisionNotImplemented GetPolicyRevisionNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetPolicyRevisionNotImplemented is NotImplemented.
-func (s GetPolicyRevisionNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetPolicyRevisionNotImplemented
-}
-
-// SetNotImplemented sets GetPolicyRevisionNotImplemented to NotImplemented.
-func (s *GetPolicyRevisionNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetPolicyRevisionNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetPolicyRevisionNotImplemented is NotImplemented.
-func (s GetPolicyRevisionNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetPolicyRevisionNotImplemented returns new GetPolicyRevisionNotImplemented from NotImplemented.
-func NewNotImplementedGetPolicyRevisionNotImplemented(v NotImplemented) GetPolicyRevisionNotImplemented {
-	var s GetPolicyRevisionNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetPolicyRevisionNotImplemented) getPolicyRevisionRes() {}
-
-// GetPolicyRevisionServiceUnavailable represents sum type.
-type GetPolicyRevisionServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetPolicyRevisionServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetPolicyRevisionServiceUnavailableType is oneOf type of GetPolicyRevisionServiceUnavailable.
-type GetPolicyRevisionServiceUnavailableType string
-
-// Possible values for GetPolicyRevisionServiceUnavailableType.
-const (
-	UnavailableGetPolicyRevisionServiceUnavailable GetPolicyRevisionServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetPolicyRevisionServiceUnavailable is Unavailable.
-func (s GetPolicyRevisionServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetPolicyRevisionServiceUnavailable
-}
-
-// SetUnavailable sets GetPolicyRevisionServiceUnavailable to Unavailable.
-func (s *GetPolicyRevisionServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetPolicyRevisionServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetPolicyRevisionServiceUnavailable is Unavailable.
-func (s GetPolicyRevisionServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetPolicyRevisionServiceUnavailable returns new GetPolicyRevisionServiceUnavailable from Unavailable.
-func NewUnavailableGetPolicyRevisionServiceUnavailable(v Unavailable) GetPolicyRevisionServiceUnavailable {
-	var s GetPolicyRevisionServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetPolicyRevisionServiceUnavailable) getPolicyRevisionRes() {}
-
-// GetPolicyRevisionUnauthorized represents sum type.
-type GetPolicyRevisionUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetPolicyRevisionUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetPolicyRevisionUnauthorizedType is oneOf type of GetPolicyRevisionUnauthorized.
-type GetPolicyRevisionUnauthorizedType string
-
-// Possible values for GetPolicyRevisionUnauthorizedType.
-const (
-	AuthUnauthorizedGetPolicyRevisionUnauthorized GetPolicyRevisionUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetPolicyRevisionUnauthorized is AuthUnauthorized.
-func (s GetPolicyRevisionUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetPolicyRevisionUnauthorized
-}
-
-// SetAuthUnauthorized sets GetPolicyRevisionUnauthorized to AuthUnauthorized.
-func (s *GetPolicyRevisionUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetPolicyRevisionUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetPolicyRevisionUnauthorized is AuthUnauthorized.
-func (s GetPolicyRevisionUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetPolicyRevisionUnauthorized returns new GetPolicyRevisionUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetPolicyRevisionUnauthorized(v AuthUnauthorized) GetPolicyRevisionUnauthorized {
-	var s GetPolicyRevisionUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetPolicyRevisionUnauthorized) getPolicyRevisionRes() {}
-
-// GetPolicyServiceUnavailable represents sum type.
-type GetPolicyServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetPolicyServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetPolicyServiceUnavailableType is oneOf type of GetPolicyServiceUnavailable.
-type GetPolicyServiceUnavailableType string
-
-// Possible values for GetPolicyServiceUnavailableType.
-const (
-	UnavailableGetPolicyServiceUnavailable GetPolicyServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetPolicyServiceUnavailable is Unavailable.
-func (s GetPolicyServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetPolicyServiceUnavailable
-}
-
-// SetUnavailable sets GetPolicyServiceUnavailable to Unavailable.
-func (s *GetPolicyServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetPolicyServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetPolicyServiceUnavailable is Unavailable.
-func (s GetPolicyServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetPolicyServiceUnavailable returns new GetPolicyServiceUnavailable from Unavailable.
-func NewUnavailableGetPolicyServiceUnavailable(v Unavailable) GetPolicyServiceUnavailable {
-	var s GetPolicyServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetPolicyServiceUnavailable) getPolicyRes() {}
-
-// GetPolicyUnauthorized represents sum type.
-type GetPolicyUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetPolicyUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetPolicyUnauthorizedType is oneOf type of GetPolicyUnauthorized.
-type GetPolicyUnauthorizedType string
-
-// Possible values for GetPolicyUnauthorizedType.
-const (
-	AuthUnauthorizedGetPolicyUnauthorized GetPolicyUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetPolicyUnauthorized is AuthUnauthorized.
-func (s GetPolicyUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetPolicyUnauthorized
-}
-
-// SetAuthUnauthorized sets GetPolicyUnauthorized to AuthUnauthorized.
-func (s *GetPolicyUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetPolicyUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetPolicyUnauthorized is AuthUnauthorized.
-func (s GetPolicyUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetPolicyUnauthorized returns new GetPolicyUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetPolicyUnauthorized(v AuthUnauthorized) GetPolicyUnauthorized {
-	var s GetPolicyUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetPolicyUnauthorized) getPolicyRes() {}
-
-// GetProjectBadRequest represents sum type.
-type GetProjectBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetProjectBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetProjectBadRequestType is oneOf type of GetProjectBadRequest.
-type GetProjectBadRequestType string
-
-// Possible values for GetProjectBadRequestType.
-const (
-	ReqInvalidGetProjectBadRequest GetProjectBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetProjectBadRequest is ReqInvalid.
-func (s GetProjectBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetProjectBadRequest }
-
-// SetReqInvalid sets GetProjectBadRequest to ReqInvalid.
-func (s *GetProjectBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetProjectBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetProjectBadRequest is ReqInvalid.
-func (s GetProjectBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetProjectBadRequest returns new GetProjectBadRequest from ReqInvalid.
-func NewReqInvalidGetProjectBadRequest(v ReqInvalid) GetProjectBadRequest {
-	var s GetProjectBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetProjectBadRequest) getProjectRes() {}
-
-// GetProjectClaimStatusBadRequest represents sum type.
-type GetProjectClaimStatusBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetProjectClaimStatusBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetProjectClaimStatusBadRequestType is oneOf type of GetProjectClaimStatusBadRequest.
-type GetProjectClaimStatusBadRequestType string
-
-// Possible values for GetProjectClaimStatusBadRequestType.
-const (
-	ReqInvalidGetProjectClaimStatusBadRequest GetProjectClaimStatusBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetProjectClaimStatusBadRequest is ReqInvalid.
-func (s GetProjectClaimStatusBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetProjectClaimStatusBadRequest
-}
-
-// SetReqInvalid sets GetProjectClaimStatusBadRequest to ReqInvalid.
-func (s *GetProjectClaimStatusBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetProjectClaimStatusBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetProjectClaimStatusBadRequest is ReqInvalid.
-func (s GetProjectClaimStatusBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetProjectClaimStatusBadRequest returns new GetProjectClaimStatusBadRequest from ReqInvalid.
-func NewReqInvalidGetProjectClaimStatusBadRequest(v ReqInvalid) GetProjectClaimStatusBadRequest {
-	var s GetProjectClaimStatusBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetProjectClaimStatusBadRequest) getProjectClaimStatusRes() {}
 
 // GetProjectClaimStatusGone represents sum type.
 type GetProjectClaimStatusGone struct {
@@ -49534,49 +41086,6 @@ func NewProjClaimWindowExpiredGetProjectClaimStatusGone(v ProjClaimWindowExpired
 
 func (*GetProjectClaimStatusGone) getProjectClaimStatusRes() {}
 
-// GetProjectClaimStatusInternalServerError represents sum type.
-type GetProjectClaimStatusInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetProjectClaimStatusInternalServerErrorType
-	Internal Internal
-}
-
-// GetProjectClaimStatusInternalServerErrorType is oneOf type of GetProjectClaimStatusInternalServerError.
-type GetProjectClaimStatusInternalServerErrorType string
-
-// Possible values for GetProjectClaimStatusInternalServerErrorType.
-const (
-	InternalGetProjectClaimStatusInternalServerError GetProjectClaimStatusInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetProjectClaimStatusInternalServerError is Internal.
-func (s GetProjectClaimStatusInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetProjectClaimStatusInternalServerError
-}
-
-// SetInternal sets GetProjectClaimStatusInternalServerError to Internal.
-func (s *GetProjectClaimStatusInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetProjectClaimStatusInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetProjectClaimStatusInternalServerError is Internal.
-func (s GetProjectClaimStatusInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetProjectClaimStatusInternalServerError returns new GetProjectClaimStatusInternalServerError from Internal.
-func NewInternalGetProjectClaimStatusInternalServerError(v Internal) GetProjectClaimStatusInternalServerError {
-	var s GetProjectClaimStatusInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetProjectClaimStatusInternalServerError) getProjectClaimStatusRes() {}
-
 // GetProjectClaimStatusNotFound represents sum type.
 type GetProjectClaimStatusNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -49647,221 +41156,6 @@ func NewProjNotFoundGetProjectClaimStatusNotFound(v ProjNotFound) GetProjectClai
 }
 
 func (*GetProjectClaimStatusNotFound) getProjectClaimStatusRes() {}
-
-// GetProjectClaimStatusNotImplemented represents sum type.
-type GetProjectClaimStatusNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetProjectClaimStatusNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetProjectClaimStatusNotImplementedType is oneOf type of GetProjectClaimStatusNotImplemented.
-type GetProjectClaimStatusNotImplementedType string
-
-// Possible values for GetProjectClaimStatusNotImplementedType.
-const (
-	NotImplementedGetProjectClaimStatusNotImplemented GetProjectClaimStatusNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetProjectClaimStatusNotImplemented is NotImplemented.
-func (s GetProjectClaimStatusNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetProjectClaimStatusNotImplemented
-}
-
-// SetNotImplemented sets GetProjectClaimStatusNotImplemented to NotImplemented.
-func (s *GetProjectClaimStatusNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetProjectClaimStatusNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetProjectClaimStatusNotImplemented is NotImplemented.
-func (s GetProjectClaimStatusNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetProjectClaimStatusNotImplemented returns new GetProjectClaimStatusNotImplemented from NotImplemented.
-func NewNotImplementedGetProjectClaimStatusNotImplemented(v NotImplemented) GetProjectClaimStatusNotImplemented {
-	var s GetProjectClaimStatusNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetProjectClaimStatusNotImplemented) getProjectClaimStatusRes() {}
-
-// GetProjectClaimStatusServiceUnavailable represents sum type.
-type GetProjectClaimStatusServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetProjectClaimStatusServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetProjectClaimStatusServiceUnavailableType is oneOf type of GetProjectClaimStatusServiceUnavailable.
-type GetProjectClaimStatusServiceUnavailableType string
-
-// Possible values for GetProjectClaimStatusServiceUnavailableType.
-const (
-	UnavailableGetProjectClaimStatusServiceUnavailable GetProjectClaimStatusServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetProjectClaimStatusServiceUnavailable is Unavailable.
-func (s GetProjectClaimStatusServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetProjectClaimStatusServiceUnavailable
-}
-
-// SetUnavailable sets GetProjectClaimStatusServiceUnavailable to Unavailable.
-func (s *GetProjectClaimStatusServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetProjectClaimStatusServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetProjectClaimStatusServiceUnavailable is Unavailable.
-func (s GetProjectClaimStatusServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetProjectClaimStatusServiceUnavailable returns new GetProjectClaimStatusServiceUnavailable from Unavailable.
-func NewUnavailableGetProjectClaimStatusServiceUnavailable(v Unavailable) GetProjectClaimStatusServiceUnavailable {
-	var s GetProjectClaimStatusServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetProjectClaimStatusServiceUnavailable) getProjectClaimStatusRes() {}
-
-// GetProjectClaimStatusUnauthorized represents sum type.
-type GetProjectClaimStatusUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetProjectClaimStatusUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetProjectClaimStatusUnauthorizedType is oneOf type of GetProjectClaimStatusUnauthorized.
-type GetProjectClaimStatusUnauthorizedType string
-
-// Possible values for GetProjectClaimStatusUnauthorizedType.
-const (
-	AuthUnauthorizedGetProjectClaimStatusUnauthorized GetProjectClaimStatusUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetProjectClaimStatusUnauthorized is AuthUnauthorized.
-func (s GetProjectClaimStatusUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetProjectClaimStatusUnauthorized
-}
-
-// SetAuthUnauthorized sets GetProjectClaimStatusUnauthorized to AuthUnauthorized.
-func (s *GetProjectClaimStatusUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetProjectClaimStatusUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetProjectClaimStatusUnauthorized is AuthUnauthorized.
-func (s GetProjectClaimStatusUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetProjectClaimStatusUnauthorized returns new GetProjectClaimStatusUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetProjectClaimStatusUnauthorized(v AuthUnauthorized) GetProjectClaimStatusUnauthorized {
-	var s GetProjectClaimStatusUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetProjectClaimStatusUnauthorized) getProjectClaimStatusRes() {}
-
-// GetProjectClaimWindowBadRequest represents sum type.
-type GetProjectClaimWindowBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetProjectClaimWindowBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetProjectClaimWindowBadRequestType is oneOf type of GetProjectClaimWindowBadRequest.
-type GetProjectClaimWindowBadRequestType string
-
-// Possible values for GetProjectClaimWindowBadRequestType.
-const (
-	ReqInvalidGetProjectClaimWindowBadRequest GetProjectClaimWindowBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetProjectClaimWindowBadRequest is ReqInvalid.
-func (s GetProjectClaimWindowBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetProjectClaimWindowBadRequest
-}
-
-// SetReqInvalid sets GetProjectClaimWindowBadRequest to ReqInvalid.
-func (s *GetProjectClaimWindowBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetProjectClaimWindowBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetProjectClaimWindowBadRequest is ReqInvalid.
-func (s GetProjectClaimWindowBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetProjectClaimWindowBadRequest returns new GetProjectClaimWindowBadRequest from ReqInvalid.
-func NewReqInvalidGetProjectClaimWindowBadRequest(v ReqInvalid) GetProjectClaimWindowBadRequest {
-	var s GetProjectClaimWindowBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetProjectClaimWindowBadRequest) getProjectClaimWindowRes() {}
-
-// GetProjectClaimWindowInternalServerError represents sum type.
-type GetProjectClaimWindowInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetProjectClaimWindowInternalServerErrorType
-	Internal Internal
-}
-
-// GetProjectClaimWindowInternalServerErrorType is oneOf type of GetProjectClaimWindowInternalServerError.
-type GetProjectClaimWindowInternalServerErrorType string
-
-// Possible values for GetProjectClaimWindowInternalServerErrorType.
-const (
-	InternalGetProjectClaimWindowInternalServerError GetProjectClaimWindowInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetProjectClaimWindowInternalServerError is Internal.
-func (s GetProjectClaimWindowInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetProjectClaimWindowInternalServerError
-}
-
-// SetInternal sets GetProjectClaimWindowInternalServerError to Internal.
-func (s *GetProjectClaimWindowInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetProjectClaimWindowInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetProjectClaimWindowInternalServerError is Internal.
-func (s GetProjectClaimWindowInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetProjectClaimWindowInternalServerError returns new GetProjectClaimWindowInternalServerError from Internal.
-func NewInternalGetProjectClaimWindowInternalServerError(v Internal) GetProjectClaimWindowInternalServerError {
-	var s GetProjectClaimWindowInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetProjectClaimWindowInternalServerError) getProjectClaimWindowRes() {}
 
 // GetProjectClaimWindowNotFound represents sum type.
 type GetProjectClaimWindowNotFound struct {
@@ -49977,49 +41271,6 @@ func NewProjPermissionDeniedGetProjectForbidden(v ProjPermissionDenied) GetProje
 
 func (*GetProjectForbidden) getProjectRes() {}
 
-// GetProjectInternalServerError represents sum type.
-type GetProjectInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetProjectInternalServerErrorType
-	Internal Internal
-}
-
-// GetProjectInternalServerErrorType is oneOf type of GetProjectInternalServerError.
-type GetProjectInternalServerErrorType string
-
-// Possible values for GetProjectInternalServerErrorType.
-const (
-	InternalGetProjectInternalServerError GetProjectInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetProjectInternalServerError is Internal.
-func (s GetProjectInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetProjectInternalServerError
-}
-
-// SetInternal sets GetProjectInternalServerError to Internal.
-func (s *GetProjectInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetProjectInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetProjectInternalServerError is Internal.
-func (s GetProjectInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetProjectInternalServerError returns new GetProjectInternalServerError from Internal.
-func NewInternalGetProjectInternalServerError(v Internal) GetProjectInternalServerError {
-	var s GetProjectInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetProjectInternalServerError) getProjectRes() {}
-
 // GetProjectNotFound represents sum type.
 type GetProjectNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -50061,219 +41312,6 @@ func NewProjNotFoundGetProjectNotFound(v ProjNotFound) GetProjectNotFound {
 
 func (*GetProjectNotFound) getProjectRes() {}
 
-// GetProjectNotImplemented represents sum type.
-type GetProjectNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetProjectNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetProjectNotImplementedType is oneOf type of GetProjectNotImplemented.
-type GetProjectNotImplementedType string
-
-// Possible values for GetProjectNotImplementedType.
-const (
-	NotImplementedGetProjectNotImplemented GetProjectNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetProjectNotImplemented is NotImplemented.
-func (s GetProjectNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetProjectNotImplemented
-}
-
-// SetNotImplemented sets GetProjectNotImplemented to NotImplemented.
-func (s *GetProjectNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetProjectNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetProjectNotImplemented is NotImplemented.
-func (s GetProjectNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetProjectNotImplemented returns new GetProjectNotImplemented from NotImplemented.
-func NewNotImplementedGetProjectNotImplemented(v NotImplemented) GetProjectNotImplemented {
-	var s GetProjectNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetProjectNotImplemented) getProjectRes() {}
-
-// GetProjectServiceUnavailable represents sum type.
-type GetProjectServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetProjectServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetProjectServiceUnavailableType is oneOf type of GetProjectServiceUnavailable.
-type GetProjectServiceUnavailableType string
-
-// Possible values for GetProjectServiceUnavailableType.
-const (
-	UnavailableGetProjectServiceUnavailable GetProjectServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetProjectServiceUnavailable is Unavailable.
-func (s GetProjectServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetProjectServiceUnavailable
-}
-
-// SetUnavailable sets GetProjectServiceUnavailable to Unavailable.
-func (s *GetProjectServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetProjectServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetProjectServiceUnavailable is Unavailable.
-func (s GetProjectServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetProjectServiceUnavailable returns new GetProjectServiceUnavailable from Unavailable.
-func NewUnavailableGetProjectServiceUnavailable(v Unavailable) GetProjectServiceUnavailable {
-	var s GetProjectServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetProjectServiceUnavailable) getProjectRes() {}
-
-// GetProjectUnauthorized represents sum type.
-type GetProjectUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetProjectUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetProjectUnauthorizedType is oneOf type of GetProjectUnauthorized.
-type GetProjectUnauthorizedType string
-
-// Possible values for GetProjectUnauthorizedType.
-const (
-	AuthUnauthorizedGetProjectUnauthorized GetProjectUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetProjectUnauthorized is AuthUnauthorized.
-func (s GetProjectUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetProjectUnauthorized
-}
-
-// SetAuthUnauthorized sets GetProjectUnauthorized to AuthUnauthorized.
-func (s *GetProjectUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetProjectUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetProjectUnauthorized is AuthUnauthorized.
-func (s GetProjectUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetProjectUnauthorized returns new GetProjectUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetProjectUnauthorized(v AuthUnauthorized) GetProjectUnauthorized {
-	var s GetProjectUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetProjectUnauthorized) getProjectRes() {}
-
-// GetReadyBadRequest represents sum type.
-type GetReadyBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetReadyBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetReadyBadRequestType is oneOf type of GetReadyBadRequest.
-type GetReadyBadRequestType string
-
-// Possible values for GetReadyBadRequestType.
-const (
-	ReqInvalidGetReadyBadRequest GetReadyBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetReadyBadRequest is ReqInvalid.
-func (s GetReadyBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetReadyBadRequest }
-
-// SetReqInvalid sets GetReadyBadRequest to ReqInvalid.
-func (s *GetReadyBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetReadyBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetReadyBadRequest is ReqInvalid.
-func (s GetReadyBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetReadyBadRequest returns new GetReadyBadRequest from ReqInvalid.
-func NewReqInvalidGetReadyBadRequest(v ReqInvalid) GetReadyBadRequest {
-	var s GetReadyBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetReadyBadRequest) getReadyRes() {}
-
-// GetReadyInternalServerError represents sum type.
-type GetReadyInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetReadyInternalServerErrorType
-	Internal Internal
-}
-
-// GetReadyInternalServerErrorType is oneOf type of GetReadyInternalServerError.
-type GetReadyInternalServerErrorType string
-
-// Possible values for GetReadyInternalServerErrorType.
-const (
-	InternalGetReadyInternalServerError GetReadyInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetReadyInternalServerError is Internal.
-func (s GetReadyInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetReadyInternalServerError
-}
-
-// SetInternal sets GetReadyInternalServerError to Internal.
-func (s *GetReadyInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetReadyInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetReadyInternalServerError is Internal.
-func (s GetReadyInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetReadyInternalServerError returns new GetReadyInternalServerError from Internal.
-func NewInternalGetReadyInternalServerError(v Internal) GetReadyInternalServerError {
-	var s GetReadyInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetReadyInternalServerError) getReadyRes() {}
-
 type GetReadyOK struct {
 	Data io.Reader
 }
@@ -50305,47 +41343,6 @@ func (s GetReadyServiceUnavailable) Read(p []byte) (n int, err error) {
 }
 
 func (*GetReadyServiceUnavailable) getReadyRes() {}
-
-// GetReleaseBadRequest represents sum type.
-type GetReleaseBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetReleaseBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetReleaseBadRequestType is oneOf type of GetReleaseBadRequest.
-type GetReleaseBadRequestType string
-
-// Possible values for GetReleaseBadRequestType.
-const (
-	ReqInvalidGetReleaseBadRequest GetReleaseBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetReleaseBadRequest is ReqInvalid.
-func (s GetReleaseBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetReleaseBadRequest }
-
-// SetReqInvalid sets GetReleaseBadRequest to ReqInvalid.
-func (s *GetReleaseBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetReleaseBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetReleaseBadRequest is ReqInvalid.
-func (s GetReleaseBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetReleaseBadRequest returns new GetReleaseBadRequest from ReqInvalid.
-func NewReqInvalidGetReleaseBadRequest(v ReqInvalid) GetReleaseBadRequest {
-	var s GetReleaseBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetReleaseBadRequest) getReleaseRes() {}
 
 // GetReleaseForbidden represents sum type.
 type GetReleaseForbidden struct {
@@ -50418,49 +41415,6 @@ func NewRelPermissionDeniedGetReleaseForbidden(v RelPermissionDenied) GetRelease
 
 func (*GetReleaseForbidden) getReleaseRes() {}
 
-// GetReleaseInternalServerError represents sum type.
-type GetReleaseInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetReleaseInternalServerErrorType
-	Internal Internal
-}
-
-// GetReleaseInternalServerErrorType is oneOf type of GetReleaseInternalServerError.
-type GetReleaseInternalServerErrorType string
-
-// Possible values for GetReleaseInternalServerErrorType.
-const (
-	InternalGetReleaseInternalServerError GetReleaseInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetReleaseInternalServerError is Internal.
-func (s GetReleaseInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetReleaseInternalServerError
-}
-
-// SetInternal sets GetReleaseInternalServerError to Internal.
-func (s *GetReleaseInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetReleaseInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetReleaseInternalServerError is Internal.
-func (s GetReleaseInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetReleaseInternalServerError returns new GetReleaseInternalServerError from Internal.
-func NewInternalGetReleaseInternalServerError(v Internal) GetReleaseInternalServerError {
-	var s GetReleaseInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetReleaseInternalServerError) getReleaseRes() {}
-
 // GetReleaseNotFound represents sum type.
 type GetReleaseNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -50501,176 +41455,6 @@ func NewRelNotFoundGetReleaseNotFound(v RelNotFound) GetReleaseNotFound {
 }
 
 func (*GetReleaseNotFound) getReleaseRes() {}
-
-// GetReleaseNotImplemented represents sum type.
-type GetReleaseNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetReleaseNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetReleaseNotImplementedType is oneOf type of GetReleaseNotImplemented.
-type GetReleaseNotImplementedType string
-
-// Possible values for GetReleaseNotImplementedType.
-const (
-	NotImplementedGetReleaseNotImplemented GetReleaseNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetReleaseNotImplemented is NotImplemented.
-func (s GetReleaseNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetReleaseNotImplemented
-}
-
-// SetNotImplemented sets GetReleaseNotImplemented to NotImplemented.
-func (s *GetReleaseNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetReleaseNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetReleaseNotImplemented is NotImplemented.
-func (s GetReleaseNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetReleaseNotImplemented returns new GetReleaseNotImplemented from NotImplemented.
-func NewNotImplementedGetReleaseNotImplemented(v NotImplemented) GetReleaseNotImplemented {
-	var s GetReleaseNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetReleaseNotImplemented) getReleaseRes() {}
-
-// GetReleaseServiceUnavailable represents sum type.
-type GetReleaseServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetReleaseServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetReleaseServiceUnavailableType is oneOf type of GetReleaseServiceUnavailable.
-type GetReleaseServiceUnavailableType string
-
-// Possible values for GetReleaseServiceUnavailableType.
-const (
-	UnavailableGetReleaseServiceUnavailable GetReleaseServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetReleaseServiceUnavailable is Unavailable.
-func (s GetReleaseServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetReleaseServiceUnavailable
-}
-
-// SetUnavailable sets GetReleaseServiceUnavailable to Unavailable.
-func (s *GetReleaseServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetReleaseServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetReleaseServiceUnavailable is Unavailable.
-func (s GetReleaseServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetReleaseServiceUnavailable returns new GetReleaseServiceUnavailable from Unavailable.
-func NewUnavailableGetReleaseServiceUnavailable(v Unavailable) GetReleaseServiceUnavailable {
-	var s GetReleaseServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetReleaseServiceUnavailable) getReleaseRes() {}
-
-// GetReleaseUnauthorized represents sum type.
-type GetReleaseUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetReleaseUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetReleaseUnauthorizedType is oneOf type of GetReleaseUnauthorized.
-type GetReleaseUnauthorizedType string
-
-// Possible values for GetReleaseUnauthorizedType.
-const (
-	AuthUnauthorizedGetReleaseUnauthorized GetReleaseUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetReleaseUnauthorized is AuthUnauthorized.
-func (s GetReleaseUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetReleaseUnauthorized
-}
-
-// SetAuthUnauthorized sets GetReleaseUnauthorized to AuthUnauthorized.
-func (s *GetReleaseUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetReleaseUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetReleaseUnauthorized is AuthUnauthorized.
-func (s GetReleaseUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetReleaseUnauthorized returns new GetReleaseUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetReleaseUnauthorized(v AuthUnauthorized) GetReleaseUnauthorized {
-	var s GetReleaseUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetReleaseUnauthorized) getReleaseRes() {}
-
-// GetSchemaBadRequest represents sum type.
-type GetSchemaBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetSchemaBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetSchemaBadRequestType is oneOf type of GetSchemaBadRequest.
-type GetSchemaBadRequestType string
-
-// Possible values for GetSchemaBadRequestType.
-const (
-	ReqInvalidGetSchemaBadRequest GetSchemaBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetSchemaBadRequest is ReqInvalid.
-func (s GetSchemaBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetSchemaBadRequest }
-
-// SetReqInvalid sets GetSchemaBadRequest to ReqInvalid.
-func (s *GetSchemaBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetSchemaBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetSchemaBadRequest is ReqInvalid.
-func (s GetSchemaBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetSchemaBadRequest returns new GetSchemaBadRequest from ReqInvalid.
-func NewReqInvalidGetSchemaBadRequest(v ReqInvalid) GetSchemaBadRequest {
-	var s GetSchemaBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetSchemaBadRequest) getSchemaRes() {}
 
 // GetSchemaForbidden represents sum type.
 type GetSchemaForbidden struct {
@@ -50743,49 +41527,6 @@ func NewSchPermissionDeniedGetSchemaForbidden(v SchPermissionDenied) GetSchemaFo
 
 func (*GetSchemaForbidden) getSchemaRes() {}
 
-// GetSchemaInternalServerError represents sum type.
-type GetSchemaInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetSchemaInternalServerErrorType
-	Internal Internal
-}
-
-// GetSchemaInternalServerErrorType is oneOf type of GetSchemaInternalServerError.
-type GetSchemaInternalServerErrorType string
-
-// Possible values for GetSchemaInternalServerErrorType.
-const (
-	InternalGetSchemaInternalServerError GetSchemaInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetSchemaInternalServerError is Internal.
-func (s GetSchemaInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetSchemaInternalServerError
-}
-
-// SetInternal sets GetSchemaInternalServerError to Internal.
-func (s *GetSchemaInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetSchemaInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetSchemaInternalServerError is Internal.
-func (s GetSchemaInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetSchemaInternalServerError returns new GetSchemaInternalServerError from Internal.
-func NewInternalGetSchemaInternalServerError(v Internal) GetSchemaInternalServerError {
-	var s GetSchemaInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetSchemaInternalServerError) getSchemaRes() {}
-
 // GetSchemaNotFound represents sum type.
 type GetSchemaNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -50826,176 +41567,6 @@ func NewSchNotFoundGetSchemaNotFound(v SchNotFound) GetSchemaNotFound {
 }
 
 func (*GetSchemaNotFound) getSchemaRes() {}
-
-// GetSchemaNotImplemented represents sum type.
-type GetSchemaNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetSchemaNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetSchemaNotImplementedType is oneOf type of GetSchemaNotImplemented.
-type GetSchemaNotImplementedType string
-
-// Possible values for GetSchemaNotImplementedType.
-const (
-	NotImplementedGetSchemaNotImplemented GetSchemaNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetSchemaNotImplemented is NotImplemented.
-func (s GetSchemaNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetSchemaNotImplemented
-}
-
-// SetNotImplemented sets GetSchemaNotImplemented to NotImplemented.
-func (s *GetSchemaNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetSchemaNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetSchemaNotImplemented is NotImplemented.
-func (s GetSchemaNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetSchemaNotImplemented returns new GetSchemaNotImplemented from NotImplemented.
-func NewNotImplementedGetSchemaNotImplemented(v NotImplemented) GetSchemaNotImplemented {
-	var s GetSchemaNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetSchemaNotImplemented) getSchemaRes() {}
-
-// GetSchemaServiceUnavailable represents sum type.
-type GetSchemaServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetSchemaServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetSchemaServiceUnavailableType is oneOf type of GetSchemaServiceUnavailable.
-type GetSchemaServiceUnavailableType string
-
-// Possible values for GetSchemaServiceUnavailableType.
-const (
-	UnavailableGetSchemaServiceUnavailable GetSchemaServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetSchemaServiceUnavailable is Unavailable.
-func (s GetSchemaServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetSchemaServiceUnavailable
-}
-
-// SetUnavailable sets GetSchemaServiceUnavailable to Unavailable.
-func (s *GetSchemaServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetSchemaServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetSchemaServiceUnavailable is Unavailable.
-func (s GetSchemaServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetSchemaServiceUnavailable returns new GetSchemaServiceUnavailable from Unavailable.
-func NewUnavailableGetSchemaServiceUnavailable(v Unavailable) GetSchemaServiceUnavailable {
-	var s GetSchemaServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetSchemaServiceUnavailable) getSchemaRes() {}
-
-// GetSchemaUnauthorized represents sum type.
-type GetSchemaUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetSchemaUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetSchemaUnauthorizedType is oneOf type of GetSchemaUnauthorized.
-type GetSchemaUnauthorizedType string
-
-// Possible values for GetSchemaUnauthorizedType.
-const (
-	AuthUnauthorizedGetSchemaUnauthorized GetSchemaUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetSchemaUnauthorized is AuthUnauthorized.
-func (s GetSchemaUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetSchemaUnauthorized
-}
-
-// SetAuthUnauthorized sets GetSchemaUnauthorized to AuthUnauthorized.
-func (s *GetSchemaUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetSchemaUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetSchemaUnauthorized is AuthUnauthorized.
-func (s GetSchemaUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetSchemaUnauthorized returns new GetSchemaUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetSchemaUnauthorized(v AuthUnauthorized) GetSchemaUnauthorized {
-	var s GetSchemaUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetSchemaUnauthorized) getSchemaRes() {}
-
-// GetSessionBadRequest represents sum type.
-type GetSessionBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetSessionBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetSessionBadRequestType is oneOf type of GetSessionBadRequest.
-type GetSessionBadRequestType string
-
-// Possible values for GetSessionBadRequestType.
-const (
-	ReqInvalidGetSessionBadRequest GetSessionBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetSessionBadRequest is ReqInvalid.
-func (s GetSessionBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetSessionBadRequest }
-
-// SetReqInvalid sets GetSessionBadRequest to ReqInvalid.
-func (s *GetSessionBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetSessionBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetSessionBadRequest is ReqInvalid.
-func (s GetSessionBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetSessionBadRequest returns new GetSessionBadRequest from ReqInvalid.
-func NewReqInvalidGetSessionBadRequest(v ReqInvalid) GetSessionBadRequest {
-	var s GetSessionBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetSessionBadRequest) getSessionRes() {}
 
 // GetSessionForbidden represents sum type.
 type GetSessionForbidden struct {
@@ -51068,49 +41639,6 @@ func NewSessPermissionDeniedGetSessionForbidden(v SessPermissionDenied) GetSessi
 
 func (*GetSessionForbidden) getSessionRes() {}
 
-// GetSessionInternalServerError represents sum type.
-type GetSessionInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetSessionInternalServerErrorType
-	Internal Internal
-}
-
-// GetSessionInternalServerErrorType is oneOf type of GetSessionInternalServerError.
-type GetSessionInternalServerErrorType string
-
-// Possible values for GetSessionInternalServerErrorType.
-const (
-	InternalGetSessionInternalServerError GetSessionInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetSessionInternalServerError is Internal.
-func (s GetSessionInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetSessionInternalServerError
-}
-
-// SetInternal sets GetSessionInternalServerError to Internal.
-func (s *GetSessionInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetSessionInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetSessionInternalServerError is Internal.
-func (s GetSessionInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetSessionInternalServerError returns new GetSessionInternalServerError from Internal.
-func NewInternalGetSessionInternalServerError(v Internal) GetSessionInternalServerError {
-	var s GetSessionInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetSessionInternalServerError) getSessionRes() {}
-
 // GetSessionNotFound represents sum type.
 type GetSessionNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -51151,176 +41679,6 @@ func NewSessNotFoundGetSessionNotFound(v SessNotFound) GetSessionNotFound {
 }
 
 func (*GetSessionNotFound) getSessionRes() {}
-
-// GetSessionNotImplemented represents sum type.
-type GetSessionNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetSessionNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetSessionNotImplementedType is oneOf type of GetSessionNotImplemented.
-type GetSessionNotImplementedType string
-
-// Possible values for GetSessionNotImplementedType.
-const (
-	NotImplementedGetSessionNotImplemented GetSessionNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetSessionNotImplemented is NotImplemented.
-func (s GetSessionNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetSessionNotImplemented
-}
-
-// SetNotImplemented sets GetSessionNotImplemented to NotImplemented.
-func (s *GetSessionNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetSessionNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetSessionNotImplemented is NotImplemented.
-func (s GetSessionNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetSessionNotImplemented returns new GetSessionNotImplemented from NotImplemented.
-func NewNotImplementedGetSessionNotImplemented(v NotImplemented) GetSessionNotImplemented {
-	var s GetSessionNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetSessionNotImplemented) getSessionRes() {}
-
-// GetSessionServiceUnavailable represents sum type.
-type GetSessionServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetSessionServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetSessionServiceUnavailableType is oneOf type of GetSessionServiceUnavailable.
-type GetSessionServiceUnavailableType string
-
-// Possible values for GetSessionServiceUnavailableType.
-const (
-	UnavailableGetSessionServiceUnavailable GetSessionServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetSessionServiceUnavailable is Unavailable.
-func (s GetSessionServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetSessionServiceUnavailable
-}
-
-// SetUnavailable sets GetSessionServiceUnavailable to Unavailable.
-func (s *GetSessionServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetSessionServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetSessionServiceUnavailable is Unavailable.
-func (s GetSessionServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetSessionServiceUnavailable returns new GetSessionServiceUnavailable from Unavailable.
-func NewUnavailableGetSessionServiceUnavailable(v Unavailable) GetSessionServiceUnavailable {
-	var s GetSessionServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetSessionServiceUnavailable) getSessionRes() {}
-
-// GetSessionUnauthorized represents sum type.
-type GetSessionUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetSessionUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetSessionUnauthorizedType is oneOf type of GetSessionUnauthorized.
-type GetSessionUnauthorizedType string
-
-// Possible values for GetSessionUnauthorizedType.
-const (
-	AuthUnauthorizedGetSessionUnauthorized GetSessionUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetSessionUnauthorized is AuthUnauthorized.
-func (s GetSessionUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetSessionUnauthorized
-}
-
-// SetAuthUnauthorized sets GetSessionUnauthorized to AuthUnauthorized.
-func (s *GetSessionUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetSessionUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetSessionUnauthorized is AuthUnauthorized.
-func (s GetSessionUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetSessionUnauthorized returns new GetSessionUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetSessionUnauthorized(v AuthUnauthorized) GetSessionUnauthorized {
-	var s GetSessionUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetSessionUnauthorized) getSessionRes() {}
-
-// GetTeamBadRequest represents sum type.
-type GetTeamBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetTeamBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetTeamBadRequestType is oneOf type of GetTeamBadRequest.
-type GetTeamBadRequestType string
-
-// Possible values for GetTeamBadRequestType.
-const (
-	ReqInvalidGetTeamBadRequest GetTeamBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetTeamBadRequest is ReqInvalid.
-func (s GetTeamBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetTeamBadRequest }
-
-// SetReqInvalid sets GetTeamBadRequest to ReqInvalid.
-func (s *GetTeamBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetTeamBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetTeamBadRequest is ReqInvalid.
-func (s GetTeamBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetTeamBadRequest returns new GetTeamBadRequest from ReqInvalid.
-func NewReqInvalidGetTeamBadRequest(v ReqInvalid) GetTeamBadRequest {
-	var s GetTeamBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetTeamBadRequest) getTeamRes() {}
 
 // GetTeamForbidden represents sum type.
 type GetTeamForbidden struct {
@@ -51393,49 +41751,6 @@ func NewTeamPermissionDeniedGetTeamForbidden(v TeamPermissionDenied) GetTeamForb
 
 func (*GetTeamForbidden) getTeamRes() {}
 
-// GetTeamInternalServerError represents sum type.
-type GetTeamInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetTeamInternalServerErrorType
-	Internal Internal
-}
-
-// GetTeamInternalServerErrorType is oneOf type of GetTeamInternalServerError.
-type GetTeamInternalServerErrorType string
-
-// Possible values for GetTeamInternalServerErrorType.
-const (
-	InternalGetTeamInternalServerError GetTeamInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetTeamInternalServerError is Internal.
-func (s GetTeamInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetTeamInternalServerError
-}
-
-// SetInternal sets GetTeamInternalServerError to Internal.
-func (s *GetTeamInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetTeamInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetTeamInternalServerError is Internal.
-func (s GetTeamInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetTeamInternalServerError returns new GetTeamInternalServerError from Internal.
-func NewInternalGetTeamInternalServerError(v Internal) GetTeamInternalServerError {
-	var s GetTeamInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetTeamInternalServerError) getTeamRes() {}
-
 // GetTeamNotFound represents sum type.
 type GetTeamNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -51476,176 +41791,6 @@ func NewTeamTeamNotFoundGetTeamNotFound(v TeamTeamNotFound) GetTeamNotFound {
 }
 
 func (*GetTeamNotFound) getTeamRes() {}
-
-// GetTeamNotImplemented represents sum type.
-type GetTeamNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetTeamNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetTeamNotImplementedType is oneOf type of GetTeamNotImplemented.
-type GetTeamNotImplementedType string
-
-// Possible values for GetTeamNotImplementedType.
-const (
-	NotImplementedGetTeamNotImplemented GetTeamNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetTeamNotImplemented is NotImplemented.
-func (s GetTeamNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetTeamNotImplemented
-}
-
-// SetNotImplemented sets GetTeamNotImplemented to NotImplemented.
-func (s *GetTeamNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetTeamNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetTeamNotImplemented is NotImplemented.
-func (s GetTeamNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetTeamNotImplemented returns new GetTeamNotImplemented from NotImplemented.
-func NewNotImplementedGetTeamNotImplemented(v NotImplemented) GetTeamNotImplemented {
-	var s GetTeamNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetTeamNotImplemented) getTeamRes() {}
-
-// GetTeamServiceUnavailable represents sum type.
-type GetTeamServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetTeamServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetTeamServiceUnavailableType is oneOf type of GetTeamServiceUnavailable.
-type GetTeamServiceUnavailableType string
-
-// Possible values for GetTeamServiceUnavailableType.
-const (
-	UnavailableGetTeamServiceUnavailable GetTeamServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetTeamServiceUnavailable is Unavailable.
-func (s GetTeamServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetTeamServiceUnavailable
-}
-
-// SetUnavailable sets GetTeamServiceUnavailable to Unavailable.
-func (s *GetTeamServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetTeamServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetTeamServiceUnavailable is Unavailable.
-func (s GetTeamServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetTeamServiceUnavailable returns new GetTeamServiceUnavailable from Unavailable.
-func NewUnavailableGetTeamServiceUnavailable(v Unavailable) GetTeamServiceUnavailable {
-	var s GetTeamServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetTeamServiceUnavailable) getTeamRes() {}
-
-// GetTeamUnauthorized represents sum type.
-type GetTeamUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetTeamUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetTeamUnauthorizedType is oneOf type of GetTeamUnauthorized.
-type GetTeamUnauthorizedType string
-
-// Possible values for GetTeamUnauthorizedType.
-const (
-	AuthUnauthorizedGetTeamUnauthorized GetTeamUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetTeamUnauthorized is AuthUnauthorized.
-func (s GetTeamUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetTeamUnauthorized
-}
-
-// SetAuthUnauthorized sets GetTeamUnauthorized to AuthUnauthorized.
-func (s *GetTeamUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetTeamUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetTeamUnauthorized is AuthUnauthorized.
-func (s GetTeamUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetTeamUnauthorized returns new GetTeamUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetTeamUnauthorized(v AuthUnauthorized) GetTeamUnauthorized {
-	var s GetTeamUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetTeamUnauthorized) getTeamRes() {}
-
-// GetUserBadRequest represents sum type.
-type GetUserBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetUserBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetUserBadRequestType is oneOf type of GetUserBadRequest.
-type GetUserBadRequestType string
-
-// Possible values for GetUserBadRequestType.
-const (
-	ReqInvalidGetUserBadRequest GetUserBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetUserBadRequest is ReqInvalid.
-func (s GetUserBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetUserBadRequest }
-
-// SetReqInvalid sets GetUserBadRequest to ReqInvalid.
-func (s *GetUserBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetUserBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetUserBadRequest is ReqInvalid.
-func (s GetUserBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetUserBadRequest returns new GetUserBadRequest from ReqInvalid.
-func NewReqInvalidGetUserBadRequest(v ReqInvalid) GetUserBadRequest {
-	var s GetUserBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetUserBadRequest) getUserRes() {}
 
 // GetUserForbidden represents sum type.
 type GetUserForbidden struct {
@@ -51718,49 +41863,6 @@ func NewUserPermissionDeniedGetUserForbidden(v UserPermissionDenied) GetUserForb
 
 func (*GetUserForbidden) getUserRes() {}
 
-// GetUserInternalServerError represents sum type.
-type GetUserInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetUserInternalServerErrorType
-	Internal Internal
-}
-
-// GetUserInternalServerErrorType is oneOf type of GetUserInternalServerError.
-type GetUserInternalServerErrorType string
-
-// Possible values for GetUserInternalServerErrorType.
-const (
-	InternalGetUserInternalServerError GetUserInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetUserInternalServerError is Internal.
-func (s GetUserInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetUserInternalServerError
-}
-
-// SetInternal sets GetUserInternalServerError to Internal.
-func (s *GetUserInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetUserInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetUserInternalServerError is Internal.
-func (s GetUserInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetUserInternalServerError returns new GetUserInternalServerError from Internal.
-func NewInternalGetUserInternalServerError(v Internal) GetUserInternalServerError {
-	var s GetUserInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetUserInternalServerError) getUserRes() {}
-
 // GetUserNotFound represents sum type.
 type GetUserNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -51801,92 +41903,6 @@ func NewUserNotFoundGetUserNotFound(v UserNotFound) GetUserNotFound {
 }
 
 func (*GetUserNotFound) getUserRes() {}
-
-// GetUserNotImplemented represents sum type.
-type GetUserNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetUserNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetUserNotImplementedType is oneOf type of GetUserNotImplemented.
-type GetUserNotImplementedType string
-
-// Possible values for GetUserNotImplementedType.
-const (
-	NotImplementedGetUserNotImplemented GetUserNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetUserNotImplemented is NotImplemented.
-func (s GetUserNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetUserNotImplemented
-}
-
-// SetNotImplemented sets GetUserNotImplemented to NotImplemented.
-func (s *GetUserNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetUserNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetUserNotImplemented is NotImplemented.
-func (s GetUserNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetUserNotImplemented returns new GetUserNotImplemented from NotImplemented.
-func NewNotImplementedGetUserNotImplemented(v NotImplemented) GetUserNotImplemented {
-	var s GetUserNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetUserNotImplemented) getUserRes() {}
-
-// GetUserPasswordStateBadRequest represents sum type.
-type GetUserPasswordStateBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetUserPasswordStateBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetUserPasswordStateBadRequestType is oneOf type of GetUserPasswordStateBadRequest.
-type GetUserPasswordStateBadRequestType string
-
-// Possible values for GetUserPasswordStateBadRequestType.
-const (
-	ReqInvalidGetUserPasswordStateBadRequest GetUserPasswordStateBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetUserPasswordStateBadRequest is ReqInvalid.
-func (s GetUserPasswordStateBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetUserPasswordStateBadRequest
-}
-
-// SetReqInvalid sets GetUserPasswordStateBadRequest to ReqInvalid.
-func (s *GetUserPasswordStateBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetUserPasswordStateBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetUserPasswordStateBadRequest is ReqInvalid.
-func (s GetUserPasswordStateBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetUserPasswordStateBadRequest returns new GetUserPasswordStateBadRequest from ReqInvalid.
-func NewReqInvalidGetUserPasswordStateBadRequest(v ReqInvalid) GetUserPasswordStateBadRequest {
-	var s GetUserPasswordStateBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetUserPasswordStateBadRequest) getUserPasswordStateRes() {}
 
 // GetUserPasswordStateForbidden represents sum type.
 type GetUserPasswordStateForbidden struct {
@@ -51959,49 +41975,6 @@ func NewUserPermissionDeniedGetUserPasswordStateForbidden(v UserPermissionDenied
 
 func (*GetUserPasswordStateForbidden) getUserPasswordStateRes() {}
 
-// GetUserPasswordStateInternalServerError represents sum type.
-type GetUserPasswordStateInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetUserPasswordStateInternalServerErrorType
-	Internal Internal
-}
-
-// GetUserPasswordStateInternalServerErrorType is oneOf type of GetUserPasswordStateInternalServerError.
-type GetUserPasswordStateInternalServerErrorType string
-
-// Possible values for GetUserPasswordStateInternalServerErrorType.
-const (
-	InternalGetUserPasswordStateInternalServerError GetUserPasswordStateInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetUserPasswordStateInternalServerError is Internal.
-func (s GetUserPasswordStateInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetUserPasswordStateInternalServerError
-}
-
-// SetInternal sets GetUserPasswordStateInternalServerError to Internal.
-func (s *GetUserPasswordStateInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetUserPasswordStateInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetUserPasswordStateInternalServerError is Internal.
-func (s GetUserPasswordStateInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetUserPasswordStateInternalServerError returns new GetUserPasswordStateInternalServerError from Internal.
-func NewInternalGetUserPasswordStateInternalServerError(v Internal) GetUserPasswordStateInternalServerError {
-	var s GetUserPasswordStateInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetUserPasswordStateInternalServerError) getUserPasswordStateRes() {}
-
 // GetUserPasswordStateNotFound represents sum type.
 type GetUserPasswordStateNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -52044,262 +42017,6 @@ func NewUserNotFoundGetUserPasswordStateNotFound(v UserNotFound) GetUserPassword
 }
 
 func (*GetUserPasswordStateNotFound) getUserPasswordStateRes() {}
-
-// GetUserPasswordStateNotImplemented represents sum type.
-type GetUserPasswordStateNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetUserPasswordStateNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetUserPasswordStateNotImplementedType is oneOf type of GetUserPasswordStateNotImplemented.
-type GetUserPasswordStateNotImplementedType string
-
-// Possible values for GetUserPasswordStateNotImplementedType.
-const (
-	NotImplementedGetUserPasswordStateNotImplemented GetUserPasswordStateNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetUserPasswordStateNotImplemented is NotImplemented.
-func (s GetUserPasswordStateNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetUserPasswordStateNotImplemented
-}
-
-// SetNotImplemented sets GetUserPasswordStateNotImplemented to NotImplemented.
-func (s *GetUserPasswordStateNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetUserPasswordStateNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetUserPasswordStateNotImplemented is NotImplemented.
-func (s GetUserPasswordStateNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetUserPasswordStateNotImplemented returns new GetUserPasswordStateNotImplemented from NotImplemented.
-func NewNotImplementedGetUserPasswordStateNotImplemented(v NotImplemented) GetUserPasswordStateNotImplemented {
-	var s GetUserPasswordStateNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetUserPasswordStateNotImplemented) getUserPasswordStateRes() {}
-
-// GetUserPasswordStateServiceUnavailable represents sum type.
-type GetUserPasswordStateServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetUserPasswordStateServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetUserPasswordStateServiceUnavailableType is oneOf type of GetUserPasswordStateServiceUnavailable.
-type GetUserPasswordStateServiceUnavailableType string
-
-// Possible values for GetUserPasswordStateServiceUnavailableType.
-const (
-	UnavailableGetUserPasswordStateServiceUnavailable GetUserPasswordStateServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetUserPasswordStateServiceUnavailable is Unavailable.
-func (s GetUserPasswordStateServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetUserPasswordStateServiceUnavailable
-}
-
-// SetUnavailable sets GetUserPasswordStateServiceUnavailable to Unavailable.
-func (s *GetUserPasswordStateServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetUserPasswordStateServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetUserPasswordStateServiceUnavailable is Unavailable.
-func (s GetUserPasswordStateServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetUserPasswordStateServiceUnavailable returns new GetUserPasswordStateServiceUnavailable from Unavailable.
-func NewUnavailableGetUserPasswordStateServiceUnavailable(v Unavailable) GetUserPasswordStateServiceUnavailable {
-	var s GetUserPasswordStateServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetUserPasswordStateServiceUnavailable) getUserPasswordStateRes() {}
-
-// GetUserPasswordStateUnauthorized represents sum type.
-type GetUserPasswordStateUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetUserPasswordStateUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetUserPasswordStateUnauthorizedType is oneOf type of GetUserPasswordStateUnauthorized.
-type GetUserPasswordStateUnauthorizedType string
-
-// Possible values for GetUserPasswordStateUnauthorizedType.
-const (
-	AuthUnauthorizedGetUserPasswordStateUnauthorized GetUserPasswordStateUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetUserPasswordStateUnauthorized is AuthUnauthorized.
-func (s GetUserPasswordStateUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetUserPasswordStateUnauthorized
-}
-
-// SetAuthUnauthorized sets GetUserPasswordStateUnauthorized to AuthUnauthorized.
-func (s *GetUserPasswordStateUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetUserPasswordStateUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetUserPasswordStateUnauthorized is AuthUnauthorized.
-func (s GetUserPasswordStateUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetUserPasswordStateUnauthorized returns new GetUserPasswordStateUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetUserPasswordStateUnauthorized(v AuthUnauthorized) GetUserPasswordStateUnauthorized {
-	var s GetUserPasswordStateUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetUserPasswordStateUnauthorized) getUserPasswordStateRes() {}
-
-// GetUserServiceUnavailable represents sum type.
-type GetUserServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetUserServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetUserServiceUnavailableType is oneOf type of GetUserServiceUnavailable.
-type GetUserServiceUnavailableType string
-
-// Possible values for GetUserServiceUnavailableType.
-const (
-	UnavailableGetUserServiceUnavailable GetUserServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetUserServiceUnavailable is Unavailable.
-func (s GetUserServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetUserServiceUnavailable
-}
-
-// SetUnavailable sets GetUserServiceUnavailable to Unavailable.
-func (s *GetUserServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetUserServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetUserServiceUnavailable is Unavailable.
-func (s GetUserServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetUserServiceUnavailable returns new GetUserServiceUnavailable from Unavailable.
-func NewUnavailableGetUserServiceUnavailable(v Unavailable) GetUserServiceUnavailable {
-	var s GetUserServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetUserServiceUnavailable) getUserRes() {}
-
-// GetUserUnauthorized represents sum type.
-type GetUserUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetUserUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetUserUnauthorizedType is oneOf type of GetUserUnauthorized.
-type GetUserUnauthorizedType string
-
-// Possible values for GetUserUnauthorizedType.
-const (
-	AuthUnauthorizedGetUserUnauthorized GetUserUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetUserUnauthorized is AuthUnauthorized.
-func (s GetUserUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetUserUnauthorized
-}
-
-// SetAuthUnauthorized sets GetUserUnauthorized to AuthUnauthorized.
-func (s *GetUserUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetUserUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetUserUnauthorized is AuthUnauthorized.
-func (s GetUserUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetUserUnauthorized returns new GetUserUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetUserUnauthorized(v AuthUnauthorized) GetUserUnauthorized {
-	var s GetUserUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetUserUnauthorized) getUserRes() {}
-
-// GetVariableBadRequest represents sum type.
-type GetVariableBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetVariableBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// GetVariableBadRequestType is oneOf type of GetVariableBadRequest.
-type GetVariableBadRequestType string
-
-// Possible values for GetVariableBadRequestType.
-const (
-	ReqInvalidGetVariableBadRequest GetVariableBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether GetVariableBadRequest is ReqInvalid.
-func (s GetVariableBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetVariableBadRequest }
-
-// SetReqInvalid sets GetVariableBadRequest to ReqInvalid.
-func (s *GetVariableBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetVariableBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetVariableBadRequest is ReqInvalid.
-func (s GetVariableBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetVariableBadRequest returns new GetVariableBadRequest from ReqInvalid.
-func NewReqInvalidGetVariableBadRequest(v ReqInvalid) GetVariableBadRequest {
-	var s GetVariableBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetVariableBadRequest) getVariableRes() {}
 
 // GetVariableForbidden represents sum type.
 type GetVariableForbidden struct {
@@ -52372,49 +42089,6 @@ func NewVarPermissionDeniedGetVariableForbidden(v VarPermissionDenied) GetVariab
 
 func (*GetVariableForbidden) getVariableRes() {}
 
-// GetVariableInternalServerError represents sum type.
-type GetVariableInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     GetVariableInternalServerErrorType
-	Internal Internal
-}
-
-// GetVariableInternalServerErrorType is oneOf type of GetVariableInternalServerError.
-type GetVariableInternalServerErrorType string
-
-// Possible values for GetVariableInternalServerErrorType.
-const (
-	InternalGetVariableInternalServerError GetVariableInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether GetVariableInternalServerError is Internal.
-func (s GetVariableInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetVariableInternalServerError
-}
-
-// SetInternal sets GetVariableInternalServerError to Internal.
-func (s *GetVariableInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetVariableInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetVariableInternalServerError is Internal.
-func (s GetVariableInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetVariableInternalServerError returns new GetVariableInternalServerError from Internal.
-func NewInternalGetVariableInternalServerError(v Internal) GetVariableInternalServerError {
-	var s GetVariableInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*GetVariableInternalServerError) getVariableRes() {}
-
 // GetVariableNotFound represents sum type.
 type GetVariableNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -52455,135 +42129,6 @@ func NewVarNotFoundGetVariableNotFound(v VarNotFound) GetVariableNotFound {
 }
 
 func (*GetVariableNotFound) getVariableRes() {}
-
-// GetVariableNotImplemented represents sum type.
-type GetVariableNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           GetVariableNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// GetVariableNotImplementedType is oneOf type of GetVariableNotImplemented.
-type GetVariableNotImplementedType string
-
-// Possible values for GetVariableNotImplementedType.
-const (
-	NotImplementedGetVariableNotImplemented GetVariableNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether GetVariableNotImplemented is NotImplemented.
-func (s GetVariableNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedGetVariableNotImplemented
-}
-
-// SetNotImplemented sets GetVariableNotImplemented to NotImplemented.
-func (s *GetVariableNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedGetVariableNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if GetVariableNotImplemented is NotImplemented.
-func (s GetVariableNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedGetVariableNotImplemented returns new GetVariableNotImplemented from NotImplemented.
-func NewNotImplementedGetVariableNotImplemented(v NotImplemented) GetVariableNotImplemented {
-	var s GetVariableNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*GetVariableNotImplemented) getVariableRes() {}
-
-// GetVariableServiceUnavailable represents sum type.
-type GetVariableServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetVariableServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// GetVariableServiceUnavailableType is oneOf type of GetVariableServiceUnavailable.
-type GetVariableServiceUnavailableType string
-
-// Possible values for GetVariableServiceUnavailableType.
-const (
-	UnavailableGetVariableServiceUnavailable GetVariableServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether GetVariableServiceUnavailable is Unavailable.
-func (s GetVariableServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableGetVariableServiceUnavailable
-}
-
-// SetUnavailable sets GetVariableServiceUnavailable to Unavailable.
-func (s *GetVariableServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableGetVariableServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if GetVariableServiceUnavailable is Unavailable.
-func (s GetVariableServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableGetVariableServiceUnavailable returns new GetVariableServiceUnavailable from Unavailable.
-func NewUnavailableGetVariableServiceUnavailable(v Unavailable) GetVariableServiceUnavailable {
-	var s GetVariableServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*GetVariableServiceUnavailable) getVariableRes() {}
-
-// GetVariableUnauthorized represents sum type.
-type GetVariableUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             GetVariableUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// GetVariableUnauthorizedType is oneOf type of GetVariableUnauthorized.
-type GetVariableUnauthorizedType string
-
-// Possible values for GetVariableUnauthorizedType.
-const (
-	AuthUnauthorizedGetVariableUnauthorized GetVariableUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether GetVariableUnauthorized is AuthUnauthorized.
-func (s GetVariableUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedGetVariableUnauthorized
-}
-
-// SetAuthUnauthorized sets GetVariableUnauthorized to AuthUnauthorized.
-func (s *GetVariableUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedGetVariableUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetVariableUnauthorized is AuthUnauthorized.
-func (s GetVariableUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedGetVariableUnauthorized returns new GetVariableUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedGetVariableUnauthorized(v AuthUnauthorized) GetVariableUnauthorized {
-	var s GetVariableUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*GetVariableUnauthorized) getVariableRes() {}
 
 // A collaboration grant: it gives a user or a team a role on a project. Check which of `user` or
 // `team` is present. Those objects are always refs (`user_id` / `team_id`); expand adds extra fields
@@ -56278,6 +45823,153 @@ func (s *InternalDetails) init() InternalDetails {
 	}
 	return m
 }
+
+// InternalServerErrorResponse represents sum type.
+type InternalServerErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type     InternalServerErrorResponseType
+	Internal Internal
+}
+
+// InternalServerErrorResponseType is oneOf type of InternalServerErrorResponse.
+type InternalServerErrorResponseType string
+
+// Possible values for InternalServerErrorResponseType.
+const (
+	InternalInternalServerErrorResponse InternalServerErrorResponseType = "internal"
+)
+
+// IsInternal reports whether InternalServerErrorResponse is Internal.
+func (s InternalServerErrorResponse) IsInternal() bool {
+	return s.Type == InternalInternalServerErrorResponse
+}
+
+// SetInternal sets InternalServerErrorResponse to Internal.
+func (s *InternalServerErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalInternalServerErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if InternalServerErrorResponse is Internal.
+func (s InternalServerErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalInternalServerErrorResponse returns new InternalServerErrorResponse from Internal.
+func NewInternalInternalServerErrorResponse(v Internal) InternalServerErrorResponse {
+	var s InternalServerErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+func (*InternalServerErrorResponse) acceptInvitationRes()                {}
+func (*InternalServerErrorResponse) addProjectOriginRes()                {}
+func (*InternalServerErrorResponse) cancelInvitationRes()                {}
+func (*InternalServerErrorResponse) completeProjectClaimRes()            {}
+func (*InternalServerErrorResponse) completeUserPasskeyRegistrationRes() {}
+func (*InternalServerErrorResponse) createAuthAttemptChallengeRes()      {}
+func (*InternalServerErrorResponse) createAuthAttemptHandoffRes()        {}
+func (*InternalServerErrorResponse) createGrantRes()                     {}
+func (*InternalServerErrorResponse) createProjectClaimRes()              {}
+func (*InternalServerErrorResponse) createReleaseRes()                   {}
+func (*InternalServerErrorResponse) createTeamMembershipRes()            {}
+func (*InternalServerErrorResponse) createTeamRes()                      {}
+func (*InternalServerErrorResponse) createUserPasskeyRegistrationRes()   {}
+func (*InternalServerErrorResponse) createUserRes()                      {}
+func (*InternalServerErrorResponse) deactivateTeamRes()                  {}
+func (*InternalServerErrorResponse) deleteGrantRes()                     {}
+func (*InternalServerErrorResponse) deleteTeamMembershipRes()            {}
+func (*InternalServerErrorResponse) deleteUserRes()                      {}
+func (*InternalServerErrorResponse) deleteVariableRes()                  {}
+func (*InternalServerErrorResponse) evaluatePolicyRes()                  {}
+func (*InternalServerErrorResponse) getApplicationRes()                  {}
+func (*InternalServerErrorResponse) getApplicationRevisionRes()          {}
+func (*InternalServerErrorResponse) getAuthAttemptRes()                  {}
+func (*InternalServerErrorResponse) getBrandingRes()                     {}
+func (*InternalServerErrorResponse) getDeploymentRes()                   {}
+func (*InternalServerErrorResponse) getEventRes()                        {}
+func (*InternalServerErrorResponse) getFlowDefinitionRes()               {}
+func (*InternalServerErrorResponse) getGrantRes()                        {}
+func (*InternalServerErrorResponse) getIdpRes()                          {}
+func (*InternalServerErrorResponse) getIdpRevisionRes()                  {}
+func (*InternalServerErrorResponse) getInvitationRes()                   {}
+func (*InternalServerErrorResponse) getLiveRes()                         {}
+func (*InternalServerErrorResponse) getMyPasswordStateRes()              {}
+func (*InternalServerErrorResponse) getMySessionCsrfTokenRes()           {}
+func (*InternalServerErrorResponse) getMySessionRes()                    {}
+func (*InternalServerErrorResponse) getMyUserRes()                       {}
+func (*InternalServerErrorResponse) getMyUserSchemaRes()                 {}
+func (*InternalServerErrorResponse) getOAuthSettingsRes()                {}
+func (*InternalServerErrorResponse) getPolicyRes()                       {}
+func (*InternalServerErrorResponse) getPolicyRevisionRes()               {}
+func (*InternalServerErrorResponse) getProjectClaimStatusRes()           {}
+func (*InternalServerErrorResponse) getProjectClaimWindowRes()           {}
+func (*InternalServerErrorResponse) getProjectRes()                      {}
+func (*InternalServerErrorResponse) getReadyRes()                        {}
+func (*InternalServerErrorResponse) getReleaseRes()                      {}
+func (*InternalServerErrorResponse) getSchemaRes()                       {}
+func (*InternalServerErrorResponse) getSessionRes()                      {}
+func (*InternalServerErrorResponse) getTeamRes()                         {}
+func (*InternalServerErrorResponse) getUserPasswordStateRes()            {}
+func (*InternalServerErrorResponse) getUserRes()                         {}
+func (*InternalServerErrorResponse) getVariableRes()                     {}
+func (*InternalServerErrorResponse) listBrandingRes()                    {}
+func (*InternalServerErrorResponse) listDeploymentVariablesRes()         {}
+func (*InternalServerErrorResponse) listDeploymentsRes()                 {}
+func (*InternalServerErrorResponse) listEventsRes()                      {}
+func (*InternalServerErrorResponse) listFlowDefinitionsRes()             {}
+func (*InternalServerErrorResponse) listIdpRevisionsRes()                {}
+func (*InternalServerErrorResponse) listInvitationsRes()                 {}
+func (*InternalServerErrorResponse) listMyConsentsRes()                  {}
+func (*InternalServerErrorResponse) listMyIdentityLinksRes()             {}
+func (*InternalServerErrorResponse) listMyPasskeysRes()                  {}
+func (*InternalServerErrorResponse) listMyPersonalAccessTokensRes()      {}
+func (*InternalServerErrorResponse) listMyProjectsRes()                  {}
+func (*InternalServerErrorResponse) listMySessionsRes()                  {}
+func (*InternalServerErrorResponse) listMyTeamsRes()                     {}
+func (*InternalServerErrorResponse) listPoliciesRes()                    {}
+func (*InternalServerErrorResponse) listPolicyRevisionsRes()             {}
+func (*InternalServerErrorResponse) listProjectMembersRes()              {}
+func (*InternalServerErrorResponse) listProjectPreviewsRes()             {}
+func (*InternalServerErrorResponse) listReleasesRes()                    {}
+func (*InternalServerErrorResponse) listSchemasRes()                     {}
+func (*InternalServerErrorResponse) listUserIdentityLinksRes()           {}
+func (*InternalServerErrorResponse) listUserPasskeysRes()                {}
+func (*InternalServerErrorResponse) listUserTeamsRes()                   {}
+func (*InternalServerErrorResponse) listVariablesRes()                   {}
+func (*InternalServerErrorResponse) lookupInvitationRes()                {}
+func (*InternalServerErrorResponse) publishApplicationRes()              {}
+func (*InternalServerErrorResponse) publishBrandingRes()                 {}
+func (*InternalServerErrorResponse) publishPolicyRes()                   {}
+func (*InternalServerErrorResponse) publishSchemaRes()                   {}
+func (*InternalServerErrorResponse) queryApplicationsRes()               {}
+func (*InternalServerErrorResponse) queryGrantsRes()                     {}
+func (*InternalServerErrorResponse) queryIdpsRes()                       {}
+func (*InternalServerErrorResponse) queryProjectsRes()                   {}
+func (*InternalServerErrorResponse) querySessionsRes()                   {}
+func (*InternalServerErrorResponse) queryTeamsRes()                      {}
+func (*InternalServerErrorResponse) queryUsersRes()                      {}
+func (*InternalServerErrorResponse) rejectInvitationRes()                {}
+func (*InternalServerErrorResponse) removeProjectOriginRes()             {}
+func (*InternalServerErrorResponse) removeProjectPreviewRes()            {}
+func (*InternalServerErrorResponse) revokeMyConsentRes()                 {}
+func (*InternalServerErrorResponse) revokeMyConsentsRes()                {}
+func (*InternalServerErrorResponse) revokeMyPersonalAccessTokenRes()     {}
+func (*InternalServerErrorResponse) revokeMySessionRes()                 {}
+func (*InternalServerErrorResponse) revokeReleaseRes()                   {}
+func (*InternalServerErrorResponse) revokeSessionRes()                   {}
+func (*InternalServerErrorResponse) revokeUserConsentsRes()              {}
+func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()   {}
+func (*InternalServerErrorResponse) searchRes()                          {}
+func (*InternalServerErrorResponse) setUserPasswordRes()                 {}
+func (*InternalServerErrorResponse) updateMyUserRes()                    {}
+func (*InternalServerErrorResponse) updateProjectRes()                   {}
+func (*InternalServerErrorResponse) updateTeamRes()                      {}
+func (*InternalServerErrorResponse) updateUserRes()                      {}
+func (*InternalServerErrorResponse) verifyAuthAttemptChallengeRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -61036,49 +50728,6 @@ func (s *IssueChallengeRequestPasskeyOptionsUserVerification) UnmarshalText(data
 
 type Limit int
 
-// ListBrandingBadRequest represents sum type.
-type ListBrandingBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListBrandingBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListBrandingBadRequestType is oneOf type of ListBrandingBadRequest.
-type ListBrandingBadRequestType string
-
-// Possible values for ListBrandingBadRequestType.
-const (
-	ReqInvalidListBrandingBadRequest ListBrandingBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListBrandingBadRequest is ReqInvalid.
-func (s ListBrandingBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListBrandingBadRequest
-}
-
-// SetReqInvalid sets ListBrandingBadRequest to ReqInvalid.
-func (s *ListBrandingBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListBrandingBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListBrandingBadRequest is ReqInvalid.
-func (s ListBrandingBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListBrandingBadRequest returns new ListBrandingBadRequest from ReqInvalid.
-func NewReqInvalidListBrandingBadRequest(v ReqInvalid) ListBrandingBadRequest {
-	var s ListBrandingBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListBrandingBadRequest) listBrandingRes() {}
-
 // ListBrandingForbidden represents sum type.
 type ListBrandingForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -61150,49 +50799,6 @@ func NewBrndPermissionDeniedListBrandingForbidden(v BrndPermissionDenied) ListBr
 
 func (*ListBrandingForbidden) listBrandingRes() {}
 
-// ListBrandingInternalServerError represents sum type.
-type ListBrandingInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListBrandingInternalServerErrorType
-	Internal Internal
-}
-
-// ListBrandingInternalServerErrorType is oneOf type of ListBrandingInternalServerError.
-type ListBrandingInternalServerErrorType string
-
-// Possible values for ListBrandingInternalServerErrorType.
-const (
-	InternalListBrandingInternalServerError ListBrandingInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListBrandingInternalServerError is Internal.
-func (s ListBrandingInternalServerError) IsInternal() bool {
-	return s.Type == InternalListBrandingInternalServerError
-}
-
-// SetInternal sets ListBrandingInternalServerError to Internal.
-func (s *ListBrandingInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListBrandingInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListBrandingInternalServerError is Internal.
-func (s ListBrandingInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListBrandingInternalServerError returns new ListBrandingInternalServerError from Internal.
-func NewInternalListBrandingInternalServerError(v Internal) ListBrandingInternalServerError {
-	var s ListBrandingInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListBrandingInternalServerError) listBrandingRes() {}
-
 // ListBrandingNotFound represents sum type.
 type ListBrandingNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -61236,49 +50842,6 @@ func NewBrndNotFoundListBrandingNotFound(v BrndNotFound) ListBrandingNotFound {
 
 func (*ListBrandingNotFound) listBrandingRes() {}
 
-// ListBrandingNotImplemented represents sum type.
-type ListBrandingNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListBrandingNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListBrandingNotImplementedType is oneOf type of ListBrandingNotImplemented.
-type ListBrandingNotImplementedType string
-
-// Possible values for ListBrandingNotImplementedType.
-const (
-	NotImplementedListBrandingNotImplemented ListBrandingNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListBrandingNotImplemented is NotImplemented.
-func (s ListBrandingNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListBrandingNotImplemented
-}
-
-// SetNotImplemented sets ListBrandingNotImplemented to NotImplemented.
-func (s *ListBrandingNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListBrandingNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListBrandingNotImplemented is NotImplemented.
-func (s ListBrandingNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListBrandingNotImplemented returns new ListBrandingNotImplemented from NotImplemented.
-func NewNotImplementedListBrandingNotImplemented(v NotImplemented) ListBrandingNotImplemented {
-	var s ListBrandingNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListBrandingNotImplemented) listBrandingRes() {}
-
 // A page of the project's branding revisions, newest first.
 // Ref: #
 type ListBrandingResponse struct {
@@ -61309,135 +50872,6 @@ func (s *ListBrandingResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*ListBrandingResponse) listBrandingRes() {}
-
-// ListBrandingServiceUnavailable represents sum type.
-type ListBrandingServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListBrandingServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListBrandingServiceUnavailableType is oneOf type of ListBrandingServiceUnavailable.
-type ListBrandingServiceUnavailableType string
-
-// Possible values for ListBrandingServiceUnavailableType.
-const (
-	UnavailableListBrandingServiceUnavailable ListBrandingServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListBrandingServiceUnavailable is Unavailable.
-func (s ListBrandingServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListBrandingServiceUnavailable
-}
-
-// SetUnavailable sets ListBrandingServiceUnavailable to Unavailable.
-func (s *ListBrandingServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListBrandingServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListBrandingServiceUnavailable is Unavailable.
-func (s ListBrandingServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListBrandingServiceUnavailable returns new ListBrandingServiceUnavailable from Unavailable.
-func NewUnavailableListBrandingServiceUnavailable(v Unavailable) ListBrandingServiceUnavailable {
-	var s ListBrandingServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListBrandingServiceUnavailable) listBrandingRes() {}
-
-// ListBrandingUnauthorized represents sum type.
-type ListBrandingUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListBrandingUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListBrandingUnauthorizedType is oneOf type of ListBrandingUnauthorized.
-type ListBrandingUnauthorizedType string
-
-// Possible values for ListBrandingUnauthorizedType.
-const (
-	AuthUnauthorizedListBrandingUnauthorized ListBrandingUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListBrandingUnauthorized is AuthUnauthorized.
-func (s ListBrandingUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListBrandingUnauthorized
-}
-
-// SetAuthUnauthorized sets ListBrandingUnauthorized to AuthUnauthorized.
-func (s *ListBrandingUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListBrandingUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListBrandingUnauthorized is AuthUnauthorized.
-func (s ListBrandingUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListBrandingUnauthorized returns new ListBrandingUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListBrandingUnauthorized(v AuthUnauthorized) ListBrandingUnauthorized {
-	var s ListBrandingUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListBrandingUnauthorized) listBrandingRes() {}
-
-// ListDeploymentVariablesBadRequest represents sum type.
-type ListDeploymentVariablesBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListDeploymentVariablesBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListDeploymentVariablesBadRequestType is oneOf type of ListDeploymentVariablesBadRequest.
-type ListDeploymentVariablesBadRequestType string
-
-// Possible values for ListDeploymentVariablesBadRequestType.
-const (
-	ReqInvalidListDeploymentVariablesBadRequest ListDeploymentVariablesBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListDeploymentVariablesBadRequest is ReqInvalid.
-func (s ListDeploymentVariablesBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListDeploymentVariablesBadRequest
-}
-
-// SetReqInvalid sets ListDeploymentVariablesBadRequest to ReqInvalid.
-func (s *ListDeploymentVariablesBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListDeploymentVariablesBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListDeploymentVariablesBadRequest is ReqInvalid.
-func (s ListDeploymentVariablesBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListDeploymentVariablesBadRequest returns new ListDeploymentVariablesBadRequest from ReqInvalid.
-func NewReqInvalidListDeploymentVariablesBadRequest(v ReqInvalid) ListDeploymentVariablesBadRequest {
-	var s ListDeploymentVariablesBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListDeploymentVariablesBadRequest) listDeploymentVariablesRes() {}
 
 // ListDeploymentVariablesForbidden represents sum type.
 type ListDeploymentVariablesForbidden struct {
@@ -61538,49 +50972,6 @@ func NewVarPermissionDeniedListDeploymentVariablesForbidden(v VarPermissionDenie
 
 func (*ListDeploymentVariablesForbidden) listDeploymentVariablesRes() {}
 
-// ListDeploymentVariablesInternalServerError represents sum type.
-type ListDeploymentVariablesInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListDeploymentVariablesInternalServerErrorType
-	Internal Internal
-}
-
-// ListDeploymentVariablesInternalServerErrorType is oneOf type of ListDeploymentVariablesInternalServerError.
-type ListDeploymentVariablesInternalServerErrorType string
-
-// Possible values for ListDeploymentVariablesInternalServerErrorType.
-const (
-	InternalListDeploymentVariablesInternalServerError ListDeploymentVariablesInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListDeploymentVariablesInternalServerError is Internal.
-func (s ListDeploymentVariablesInternalServerError) IsInternal() bool {
-	return s.Type == InternalListDeploymentVariablesInternalServerError
-}
-
-// SetInternal sets ListDeploymentVariablesInternalServerError to Internal.
-func (s *ListDeploymentVariablesInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListDeploymentVariablesInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListDeploymentVariablesInternalServerError is Internal.
-func (s ListDeploymentVariablesInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListDeploymentVariablesInternalServerError returns new ListDeploymentVariablesInternalServerError from Internal.
-func NewInternalListDeploymentVariablesInternalServerError(v Internal) ListDeploymentVariablesInternalServerError {
-	var s ListDeploymentVariablesInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListDeploymentVariablesInternalServerError) listDeploymentVariablesRes() {}
-
 // ListDeploymentVariablesNotFound represents sum type.
 type ListDeploymentVariablesNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -61651,178 +51042,6 @@ func NewVarNotFoundListDeploymentVariablesNotFound(v VarNotFound) ListDeployment
 }
 
 func (*ListDeploymentVariablesNotFound) listDeploymentVariablesRes() {}
-
-// ListDeploymentVariablesNotImplemented represents sum type.
-type ListDeploymentVariablesNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListDeploymentVariablesNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListDeploymentVariablesNotImplementedType is oneOf type of ListDeploymentVariablesNotImplemented.
-type ListDeploymentVariablesNotImplementedType string
-
-// Possible values for ListDeploymentVariablesNotImplementedType.
-const (
-	NotImplementedListDeploymentVariablesNotImplemented ListDeploymentVariablesNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListDeploymentVariablesNotImplemented is NotImplemented.
-func (s ListDeploymentVariablesNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListDeploymentVariablesNotImplemented
-}
-
-// SetNotImplemented sets ListDeploymentVariablesNotImplemented to NotImplemented.
-func (s *ListDeploymentVariablesNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListDeploymentVariablesNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListDeploymentVariablesNotImplemented is NotImplemented.
-func (s ListDeploymentVariablesNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListDeploymentVariablesNotImplemented returns new ListDeploymentVariablesNotImplemented from NotImplemented.
-func NewNotImplementedListDeploymentVariablesNotImplemented(v NotImplemented) ListDeploymentVariablesNotImplemented {
-	var s ListDeploymentVariablesNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListDeploymentVariablesNotImplemented) listDeploymentVariablesRes() {}
-
-// ListDeploymentVariablesServiceUnavailable represents sum type.
-type ListDeploymentVariablesServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListDeploymentVariablesServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListDeploymentVariablesServiceUnavailableType is oneOf type of ListDeploymentVariablesServiceUnavailable.
-type ListDeploymentVariablesServiceUnavailableType string
-
-// Possible values for ListDeploymentVariablesServiceUnavailableType.
-const (
-	UnavailableListDeploymentVariablesServiceUnavailable ListDeploymentVariablesServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListDeploymentVariablesServiceUnavailable is Unavailable.
-func (s ListDeploymentVariablesServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListDeploymentVariablesServiceUnavailable
-}
-
-// SetUnavailable sets ListDeploymentVariablesServiceUnavailable to Unavailable.
-func (s *ListDeploymentVariablesServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListDeploymentVariablesServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListDeploymentVariablesServiceUnavailable is Unavailable.
-func (s ListDeploymentVariablesServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListDeploymentVariablesServiceUnavailable returns new ListDeploymentVariablesServiceUnavailable from Unavailable.
-func NewUnavailableListDeploymentVariablesServiceUnavailable(v Unavailable) ListDeploymentVariablesServiceUnavailable {
-	var s ListDeploymentVariablesServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListDeploymentVariablesServiceUnavailable) listDeploymentVariablesRes() {}
-
-// ListDeploymentVariablesUnauthorized represents sum type.
-type ListDeploymentVariablesUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListDeploymentVariablesUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListDeploymentVariablesUnauthorizedType is oneOf type of ListDeploymentVariablesUnauthorized.
-type ListDeploymentVariablesUnauthorizedType string
-
-// Possible values for ListDeploymentVariablesUnauthorizedType.
-const (
-	AuthUnauthorizedListDeploymentVariablesUnauthorized ListDeploymentVariablesUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListDeploymentVariablesUnauthorized is AuthUnauthorized.
-func (s ListDeploymentVariablesUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListDeploymentVariablesUnauthorized
-}
-
-// SetAuthUnauthorized sets ListDeploymentVariablesUnauthorized to AuthUnauthorized.
-func (s *ListDeploymentVariablesUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListDeploymentVariablesUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListDeploymentVariablesUnauthorized is AuthUnauthorized.
-func (s ListDeploymentVariablesUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListDeploymentVariablesUnauthorized returns new ListDeploymentVariablesUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListDeploymentVariablesUnauthorized(v AuthUnauthorized) ListDeploymentVariablesUnauthorized {
-	var s ListDeploymentVariablesUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListDeploymentVariablesUnauthorized) listDeploymentVariablesRes() {}
-
-// ListDeploymentsBadRequest represents sum type.
-type ListDeploymentsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListDeploymentsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListDeploymentsBadRequestType is oneOf type of ListDeploymentsBadRequest.
-type ListDeploymentsBadRequestType string
-
-// Possible values for ListDeploymentsBadRequestType.
-const (
-	ReqInvalidListDeploymentsBadRequest ListDeploymentsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListDeploymentsBadRequest is ReqInvalid.
-func (s ListDeploymentsBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListDeploymentsBadRequest
-}
-
-// SetReqInvalid sets ListDeploymentsBadRequest to ReqInvalid.
-func (s *ListDeploymentsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListDeploymentsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListDeploymentsBadRequest is ReqInvalid.
-func (s ListDeploymentsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListDeploymentsBadRequest returns new ListDeploymentsBadRequest from ReqInvalid.
-func NewReqInvalidListDeploymentsBadRequest(v ReqInvalid) ListDeploymentsBadRequest {
-	var s ListDeploymentsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListDeploymentsBadRequest) listDeploymentsRes() {}
 
 // ListDeploymentsForbidden represents sum type.
 type ListDeploymentsForbidden struct {
@@ -61895,49 +51114,6 @@ func NewDepPermissionDeniedListDeploymentsForbidden(v DepPermissionDenied) ListD
 
 func (*ListDeploymentsForbidden) listDeploymentsRes() {}
 
-// ListDeploymentsInternalServerError represents sum type.
-type ListDeploymentsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListDeploymentsInternalServerErrorType
-	Internal Internal
-}
-
-// ListDeploymentsInternalServerErrorType is oneOf type of ListDeploymentsInternalServerError.
-type ListDeploymentsInternalServerErrorType string
-
-// Possible values for ListDeploymentsInternalServerErrorType.
-const (
-	InternalListDeploymentsInternalServerError ListDeploymentsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListDeploymentsInternalServerError is Internal.
-func (s ListDeploymentsInternalServerError) IsInternal() bool {
-	return s.Type == InternalListDeploymentsInternalServerError
-}
-
-// SetInternal sets ListDeploymentsInternalServerError to Internal.
-func (s *ListDeploymentsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListDeploymentsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListDeploymentsInternalServerError is Internal.
-func (s ListDeploymentsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListDeploymentsInternalServerError returns new ListDeploymentsInternalServerError from Internal.
-func NewInternalListDeploymentsInternalServerError(v Internal) ListDeploymentsInternalServerError {
-	var s ListDeploymentsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListDeploymentsInternalServerError) listDeploymentsRes() {}
-
 // ListDeploymentsNotFound represents sum type.
 type ListDeploymentsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -61981,49 +51157,6 @@ func NewDepNotFoundListDeploymentsNotFound(v DepNotFound) ListDeploymentsNotFoun
 
 func (*ListDeploymentsNotFound) listDeploymentsRes() {}
 
-// ListDeploymentsNotImplemented represents sum type.
-type ListDeploymentsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListDeploymentsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListDeploymentsNotImplementedType is oneOf type of ListDeploymentsNotImplemented.
-type ListDeploymentsNotImplementedType string
-
-// Possible values for ListDeploymentsNotImplementedType.
-const (
-	NotImplementedListDeploymentsNotImplemented ListDeploymentsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListDeploymentsNotImplemented is NotImplemented.
-func (s ListDeploymentsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListDeploymentsNotImplemented
-}
-
-// SetNotImplemented sets ListDeploymentsNotImplemented to NotImplemented.
-func (s *ListDeploymentsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListDeploymentsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListDeploymentsNotImplemented is NotImplemented.
-func (s ListDeploymentsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListDeploymentsNotImplemented returns new ListDeploymentsNotImplemented from NotImplemented.
-func NewNotImplementedListDeploymentsNotImplemented(v NotImplemented) ListDeploymentsNotImplemented {
-	var s ListDeploymentsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListDeploymentsNotImplemented) listDeploymentsRes() {}
-
 // One page of deployments, ordered as the operation describes.
 // Ref: #
 type ListDeploymentsResponse struct {
@@ -62054,92 +51187,6 @@ func (s *ListDeploymentsResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*ListDeploymentsResponse) listDeploymentsRes() {}
-
-// ListDeploymentsServiceUnavailable represents sum type.
-type ListDeploymentsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListDeploymentsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListDeploymentsServiceUnavailableType is oneOf type of ListDeploymentsServiceUnavailable.
-type ListDeploymentsServiceUnavailableType string
-
-// Possible values for ListDeploymentsServiceUnavailableType.
-const (
-	UnavailableListDeploymentsServiceUnavailable ListDeploymentsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListDeploymentsServiceUnavailable is Unavailable.
-func (s ListDeploymentsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListDeploymentsServiceUnavailable
-}
-
-// SetUnavailable sets ListDeploymentsServiceUnavailable to Unavailable.
-func (s *ListDeploymentsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListDeploymentsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListDeploymentsServiceUnavailable is Unavailable.
-func (s ListDeploymentsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListDeploymentsServiceUnavailable returns new ListDeploymentsServiceUnavailable from Unavailable.
-func NewUnavailableListDeploymentsServiceUnavailable(v Unavailable) ListDeploymentsServiceUnavailable {
-	var s ListDeploymentsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListDeploymentsServiceUnavailable) listDeploymentsRes() {}
-
-// ListDeploymentsUnauthorized represents sum type.
-type ListDeploymentsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListDeploymentsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListDeploymentsUnauthorizedType is oneOf type of ListDeploymentsUnauthorized.
-type ListDeploymentsUnauthorizedType string
-
-// Possible values for ListDeploymentsUnauthorizedType.
-const (
-	AuthUnauthorizedListDeploymentsUnauthorized ListDeploymentsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListDeploymentsUnauthorized is AuthUnauthorized.
-func (s ListDeploymentsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListDeploymentsUnauthorized
-}
-
-// SetAuthUnauthorized sets ListDeploymentsUnauthorized to AuthUnauthorized.
-func (s *ListDeploymentsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListDeploymentsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListDeploymentsUnauthorized is AuthUnauthorized.
-func (s ListDeploymentsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListDeploymentsUnauthorized returns new ListDeploymentsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListDeploymentsUnauthorized(v AuthUnauthorized) ListDeploymentsUnauthorized {
-	var s ListDeploymentsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListDeploymentsUnauthorized) listDeploymentsRes() {}
 
 // ListEventsBadRequest represents sum type.
 type ListEventsBadRequest struct {
@@ -62355,49 +51402,6 @@ func NewEvtPermissionDeniedListEventsForbidden(v EvtPermissionDenied) ListEvents
 
 func (*ListEventsForbidden) listEventsRes() {}
 
-// ListEventsInternalServerError represents sum type.
-type ListEventsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListEventsInternalServerErrorType
-	Internal Internal
-}
-
-// ListEventsInternalServerErrorType is oneOf type of ListEventsInternalServerError.
-type ListEventsInternalServerErrorType string
-
-// Possible values for ListEventsInternalServerErrorType.
-const (
-	InternalListEventsInternalServerError ListEventsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListEventsInternalServerError is Internal.
-func (s ListEventsInternalServerError) IsInternal() bool {
-	return s.Type == InternalListEventsInternalServerError
-}
-
-// SetInternal sets ListEventsInternalServerError to Internal.
-func (s *ListEventsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListEventsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListEventsInternalServerError is Internal.
-func (s ListEventsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListEventsInternalServerError returns new ListEventsInternalServerError from Internal.
-func NewInternalListEventsInternalServerError(v Internal) ListEventsInternalServerError {
-	var s ListEventsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListEventsInternalServerError) listEventsRes() {}
-
 // ListEventsNotFound represents sum type.
 type ListEventsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -62438,49 +51442,6 @@ func NewEvtNotFoundListEventsNotFound(v EvtNotFound) ListEventsNotFound {
 }
 
 func (*ListEventsNotFound) listEventsRes() {}
-
-// ListEventsNotImplemented represents sum type.
-type ListEventsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListEventsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListEventsNotImplementedType is oneOf type of ListEventsNotImplemented.
-type ListEventsNotImplementedType string
-
-// Possible values for ListEventsNotImplementedType.
-const (
-	NotImplementedListEventsNotImplemented ListEventsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListEventsNotImplemented is NotImplemented.
-func (s ListEventsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListEventsNotImplemented
-}
-
-// SetNotImplemented sets ListEventsNotImplemented to NotImplemented.
-func (s *ListEventsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListEventsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListEventsNotImplemented is NotImplemented.
-func (s ListEventsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListEventsNotImplemented returns new ListEventsNotImplemented from NotImplemented.
-func NewNotImplementedListEventsNotImplemented(v NotImplemented) ListEventsNotImplemented {
-	var s ListEventsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListEventsNotImplemented) listEventsRes() {}
 
 type ListEventsOrder string
 
@@ -62557,49 +51518,6 @@ func (s *ListEventsResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*ListEventsResponse) listEventsRes() {}
 
-// ListEventsServiceUnavailable represents sum type.
-type ListEventsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListEventsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListEventsServiceUnavailableType is oneOf type of ListEventsServiceUnavailable.
-type ListEventsServiceUnavailableType string
-
-// Possible values for ListEventsServiceUnavailableType.
-const (
-	UnavailableListEventsServiceUnavailable ListEventsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListEventsServiceUnavailable is Unavailable.
-func (s ListEventsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListEventsServiceUnavailable
-}
-
-// SetUnavailable sets ListEventsServiceUnavailable to Unavailable.
-func (s *ListEventsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListEventsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListEventsServiceUnavailable is Unavailable.
-func (s ListEventsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListEventsServiceUnavailable returns new ListEventsServiceUnavailable from Unavailable.
-func NewUnavailableListEventsServiceUnavailable(v Unavailable) ListEventsServiceUnavailable {
-	var s ListEventsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListEventsServiceUnavailable) listEventsRes() {}
-
 type ListEventsStatusClassItem string
 
 const (
@@ -62661,49 +51579,6 @@ func (s *ListEventsStatusClassItem) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
-
-// ListEventsUnauthorized represents sum type.
-type ListEventsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListEventsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListEventsUnauthorizedType is oneOf type of ListEventsUnauthorized.
-type ListEventsUnauthorizedType string
-
-// Possible values for ListEventsUnauthorizedType.
-const (
-	AuthUnauthorizedListEventsUnauthorized ListEventsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListEventsUnauthorized is AuthUnauthorized.
-func (s ListEventsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListEventsUnauthorized
-}
-
-// SetAuthUnauthorized sets ListEventsUnauthorized to AuthUnauthorized.
-func (s *ListEventsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListEventsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListEventsUnauthorized is AuthUnauthorized.
-func (s ListEventsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListEventsUnauthorized returns new ListEventsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListEventsUnauthorized(v AuthUnauthorized) ListEventsUnauthorized {
-	var s ListEventsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListEventsUnauthorized) listEventsRes() {}
 
 // ListFlowDefinitionsBadRequest represents sum type.
 type ListFlowDefinitionsBadRequest struct {
@@ -62903,49 +51778,6 @@ func NewSchPermissionDeniedListFlowDefinitionsForbidden(v SchPermissionDenied) L
 
 func (*ListFlowDefinitionsForbidden) listFlowDefinitionsRes() {}
 
-// ListFlowDefinitionsInternalServerError represents sum type.
-type ListFlowDefinitionsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListFlowDefinitionsInternalServerErrorType
-	Internal Internal
-}
-
-// ListFlowDefinitionsInternalServerErrorType is oneOf type of ListFlowDefinitionsInternalServerError.
-type ListFlowDefinitionsInternalServerErrorType string
-
-// Possible values for ListFlowDefinitionsInternalServerErrorType.
-const (
-	InternalListFlowDefinitionsInternalServerError ListFlowDefinitionsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListFlowDefinitionsInternalServerError is Internal.
-func (s ListFlowDefinitionsInternalServerError) IsInternal() bool {
-	return s.Type == InternalListFlowDefinitionsInternalServerError
-}
-
-// SetInternal sets ListFlowDefinitionsInternalServerError to Internal.
-func (s *ListFlowDefinitionsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListFlowDefinitionsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListFlowDefinitionsInternalServerError is Internal.
-func (s ListFlowDefinitionsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListFlowDefinitionsInternalServerError returns new ListFlowDefinitionsInternalServerError from Internal.
-func NewInternalListFlowDefinitionsInternalServerError(v Internal) ListFlowDefinitionsInternalServerError {
-	var s ListFlowDefinitionsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListFlowDefinitionsInternalServerError) listFlowDefinitionsRes() {}
-
 // ListFlowDefinitionsNotFound represents sum type.
 type ListFlowDefinitionsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -63016,49 +51848,6 @@ func NewSchNotFoundListFlowDefinitionsNotFound(v SchNotFound) ListFlowDefinition
 }
 
 func (*ListFlowDefinitionsNotFound) listFlowDefinitionsRes() {}
-
-// ListFlowDefinitionsNotImplemented represents sum type.
-type ListFlowDefinitionsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListFlowDefinitionsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListFlowDefinitionsNotImplementedType is oneOf type of ListFlowDefinitionsNotImplemented.
-type ListFlowDefinitionsNotImplementedType string
-
-// Possible values for ListFlowDefinitionsNotImplementedType.
-const (
-	NotImplementedListFlowDefinitionsNotImplemented ListFlowDefinitionsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListFlowDefinitionsNotImplemented is NotImplemented.
-func (s ListFlowDefinitionsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListFlowDefinitionsNotImplemented
-}
-
-// SetNotImplemented sets ListFlowDefinitionsNotImplemented to NotImplemented.
-func (s *ListFlowDefinitionsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListFlowDefinitionsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListFlowDefinitionsNotImplemented is NotImplemented.
-func (s ListFlowDefinitionsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListFlowDefinitionsNotImplemented returns new ListFlowDefinitionsNotImplemented from NotImplemented.
-func NewNotImplementedListFlowDefinitionsNotImplemented(v NotImplemented) ListFlowDefinitionsNotImplemented {
-	var s ListFlowDefinitionsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListFlowDefinitionsNotImplemented) listFlowDefinitionsRes() {}
 
 type ListFlowDefinitionsPurpose string
 
@@ -63170,135 +51959,6 @@ func (s *ListFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
 	}
 }
 
-// ListFlowDefinitionsServiceUnavailable represents sum type.
-type ListFlowDefinitionsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListFlowDefinitionsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListFlowDefinitionsServiceUnavailableType is oneOf type of ListFlowDefinitionsServiceUnavailable.
-type ListFlowDefinitionsServiceUnavailableType string
-
-// Possible values for ListFlowDefinitionsServiceUnavailableType.
-const (
-	UnavailableListFlowDefinitionsServiceUnavailable ListFlowDefinitionsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListFlowDefinitionsServiceUnavailable is Unavailable.
-func (s ListFlowDefinitionsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListFlowDefinitionsServiceUnavailable
-}
-
-// SetUnavailable sets ListFlowDefinitionsServiceUnavailable to Unavailable.
-func (s *ListFlowDefinitionsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListFlowDefinitionsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListFlowDefinitionsServiceUnavailable is Unavailable.
-func (s ListFlowDefinitionsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListFlowDefinitionsServiceUnavailable returns new ListFlowDefinitionsServiceUnavailable from Unavailable.
-func NewUnavailableListFlowDefinitionsServiceUnavailable(v Unavailable) ListFlowDefinitionsServiceUnavailable {
-	var s ListFlowDefinitionsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListFlowDefinitionsServiceUnavailable) listFlowDefinitionsRes() {}
-
-// ListFlowDefinitionsUnauthorized represents sum type.
-type ListFlowDefinitionsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListFlowDefinitionsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListFlowDefinitionsUnauthorizedType is oneOf type of ListFlowDefinitionsUnauthorized.
-type ListFlowDefinitionsUnauthorizedType string
-
-// Possible values for ListFlowDefinitionsUnauthorizedType.
-const (
-	AuthUnauthorizedListFlowDefinitionsUnauthorized ListFlowDefinitionsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListFlowDefinitionsUnauthorized is AuthUnauthorized.
-func (s ListFlowDefinitionsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListFlowDefinitionsUnauthorized
-}
-
-// SetAuthUnauthorized sets ListFlowDefinitionsUnauthorized to AuthUnauthorized.
-func (s *ListFlowDefinitionsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListFlowDefinitionsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListFlowDefinitionsUnauthorized is AuthUnauthorized.
-func (s ListFlowDefinitionsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListFlowDefinitionsUnauthorized returns new ListFlowDefinitionsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListFlowDefinitionsUnauthorized(v AuthUnauthorized) ListFlowDefinitionsUnauthorized {
-	var s ListFlowDefinitionsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListFlowDefinitionsUnauthorized) listFlowDefinitionsRes() {}
-
-// ListIdpRevisionsBadRequest represents sum type.
-type ListIdpRevisionsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListIdpRevisionsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListIdpRevisionsBadRequestType is oneOf type of ListIdpRevisionsBadRequest.
-type ListIdpRevisionsBadRequestType string
-
-// Possible values for ListIdpRevisionsBadRequestType.
-const (
-	ReqInvalidListIdpRevisionsBadRequest ListIdpRevisionsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListIdpRevisionsBadRequest is ReqInvalid.
-func (s ListIdpRevisionsBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListIdpRevisionsBadRequest
-}
-
-// SetReqInvalid sets ListIdpRevisionsBadRequest to ReqInvalid.
-func (s *ListIdpRevisionsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListIdpRevisionsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListIdpRevisionsBadRequest is ReqInvalid.
-func (s ListIdpRevisionsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListIdpRevisionsBadRequest returns new ListIdpRevisionsBadRequest from ReqInvalid.
-func NewReqInvalidListIdpRevisionsBadRequest(v ReqInvalid) ListIdpRevisionsBadRequest {
-	var s ListIdpRevisionsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListIdpRevisionsBadRequest) listIdpRevisionsRes() {}
-
 // ListIdpRevisionsForbidden represents sum type.
 type ListIdpRevisionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -63370,49 +52030,6 @@ func NewIdpPermissionDeniedListIdpRevisionsForbidden(v IdpPermissionDenied) List
 
 func (*ListIdpRevisionsForbidden) listIdpRevisionsRes() {}
 
-// ListIdpRevisionsInternalServerError represents sum type.
-type ListIdpRevisionsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListIdpRevisionsInternalServerErrorType
-	Internal Internal
-}
-
-// ListIdpRevisionsInternalServerErrorType is oneOf type of ListIdpRevisionsInternalServerError.
-type ListIdpRevisionsInternalServerErrorType string
-
-// Possible values for ListIdpRevisionsInternalServerErrorType.
-const (
-	InternalListIdpRevisionsInternalServerError ListIdpRevisionsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListIdpRevisionsInternalServerError is Internal.
-func (s ListIdpRevisionsInternalServerError) IsInternal() bool {
-	return s.Type == InternalListIdpRevisionsInternalServerError
-}
-
-// SetInternal sets ListIdpRevisionsInternalServerError to Internal.
-func (s *ListIdpRevisionsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListIdpRevisionsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListIdpRevisionsInternalServerError is Internal.
-func (s ListIdpRevisionsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListIdpRevisionsInternalServerError returns new ListIdpRevisionsInternalServerError from Internal.
-func NewInternalListIdpRevisionsInternalServerError(v Internal) ListIdpRevisionsInternalServerError {
-	var s ListIdpRevisionsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListIdpRevisionsInternalServerError) listIdpRevisionsRes() {}
-
 // ListIdpRevisionsNotFound represents sum type.
 type ListIdpRevisionsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -63456,49 +52073,6 @@ func NewIdpNotFoundListIdpRevisionsNotFound(v IdpNotFound) ListIdpRevisionsNotFo
 
 func (*ListIdpRevisionsNotFound) listIdpRevisionsRes() {}
 
-// ListIdpRevisionsNotImplemented represents sum type.
-type ListIdpRevisionsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListIdpRevisionsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListIdpRevisionsNotImplementedType is oneOf type of ListIdpRevisionsNotImplemented.
-type ListIdpRevisionsNotImplementedType string
-
-// Possible values for ListIdpRevisionsNotImplementedType.
-const (
-	NotImplementedListIdpRevisionsNotImplemented ListIdpRevisionsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListIdpRevisionsNotImplemented is NotImplemented.
-func (s ListIdpRevisionsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListIdpRevisionsNotImplemented
-}
-
-// SetNotImplemented sets ListIdpRevisionsNotImplemented to NotImplemented.
-func (s *ListIdpRevisionsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListIdpRevisionsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListIdpRevisionsNotImplemented is NotImplemented.
-func (s ListIdpRevisionsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListIdpRevisionsNotImplemented returns new ListIdpRevisionsNotImplemented from NotImplemented.
-func NewNotImplementedListIdpRevisionsNotImplemented(v NotImplemented) ListIdpRevisionsNotImplemented {
-	var s ListIdpRevisionsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListIdpRevisionsNotImplemented) listIdpRevisionsRes() {}
-
 // Paginated list of the revisions of one identity provider, newest first.
 // Ref: #
 type ListIdpRevisionsResponse struct {
@@ -63529,135 +52103,6 @@ func (s *ListIdpRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*ListIdpRevisionsResponse) listIdpRevisionsRes() {}
-
-// ListIdpRevisionsServiceUnavailable represents sum type.
-type ListIdpRevisionsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListIdpRevisionsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListIdpRevisionsServiceUnavailableType is oneOf type of ListIdpRevisionsServiceUnavailable.
-type ListIdpRevisionsServiceUnavailableType string
-
-// Possible values for ListIdpRevisionsServiceUnavailableType.
-const (
-	UnavailableListIdpRevisionsServiceUnavailable ListIdpRevisionsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListIdpRevisionsServiceUnavailable is Unavailable.
-func (s ListIdpRevisionsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListIdpRevisionsServiceUnavailable
-}
-
-// SetUnavailable sets ListIdpRevisionsServiceUnavailable to Unavailable.
-func (s *ListIdpRevisionsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListIdpRevisionsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListIdpRevisionsServiceUnavailable is Unavailable.
-func (s ListIdpRevisionsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListIdpRevisionsServiceUnavailable returns new ListIdpRevisionsServiceUnavailable from Unavailable.
-func NewUnavailableListIdpRevisionsServiceUnavailable(v Unavailable) ListIdpRevisionsServiceUnavailable {
-	var s ListIdpRevisionsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListIdpRevisionsServiceUnavailable) listIdpRevisionsRes() {}
-
-// ListIdpRevisionsUnauthorized represents sum type.
-type ListIdpRevisionsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListIdpRevisionsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListIdpRevisionsUnauthorizedType is oneOf type of ListIdpRevisionsUnauthorized.
-type ListIdpRevisionsUnauthorizedType string
-
-// Possible values for ListIdpRevisionsUnauthorizedType.
-const (
-	AuthUnauthorizedListIdpRevisionsUnauthorized ListIdpRevisionsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListIdpRevisionsUnauthorized is AuthUnauthorized.
-func (s ListIdpRevisionsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListIdpRevisionsUnauthorized
-}
-
-// SetAuthUnauthorized sets ListIdpRevisionsUnauthorized to AuthUnauthorized.
-func (s *ListIdpRevisionsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListIdpRevisionsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListIdpRevisionsUnauthorized is AuthUnauthorized.
-func (s ListIdpRevisionsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListIdpRevisionsUnauthorized returns new ListIdpRevisionsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListIdpRevisionsUnauthorized(v AuthUnauthorized) ListIdpRevisionsUnauthorized {
-	var s ListIdpRevisionsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListIdpRevisionsUnauthorized) listIdpRevisionsRes() {}
-
-// ListInvitationsBadRequest represents sum type.
-type ListInvitationsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListInvitationsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListInvitationsBadRequestType is oneOf type of ListInvitationsBadRequest.
-type ListInvitationsBadRequestType string
-
-// Possible values for ListInvitationsBadRequestType.
-const (
-	ReqInvalidListInvitationsBadRequest ListInvitationsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListInvitationsBadRequest is ReqInvalid.
-func (s ListInvitationsBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListInvitationsBadRequest
-}
-
-// SetReqInvalid sets ListInvitationsBadRequest to ReqInvalid.
-func (s *ListInvitationsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListInvitationsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListInvitationsBadRequest is ReqInvalid.
-func (s ListInvitationsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListInvitationsBadRequest returns new ListInvitationsBadRequest from ReqInvalid.
-func NewReqInvalidListInvitationsBadRequest(v ReqInvalid) ListInvitationsBadRequest {
-	var s ListInvitationsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListInvitationsBadRequest) listInvitationsRes() {}
 
 // ListInvitationsForbidden represents sum type.
 type ListInvitationsForbidden struct {
@@ -63730,49 +52175,6 @@ func NewInvPermissionDeniedListInvitationsForbidden(v InvPermissionDenied) ListI
 
 func (*ListInvitationsForbidden) listInvitationsRes() {}
 
-// ListInvitationsInternalServerError represents sum type.
-type ListInvitationsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListInvitationsInternalServerErrorType
-	Internal Internal
-}
-
-// ListInvitationsInternalServerErrorType is oneOf type of ListInvitationsInternalServerError.
-type ListInvitationsInternalServerErrorType string
-
-// Possible values for ListInvitationsInternalServerErrorType.
-const (
-	InternalListInvitationsInternalServerError ListInvitationsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListInvitationsInternalServerError is Internal.
-func (s ListInvitationsInternalServerError) IsInternal() bool {
-	return s.Type == InternalListInvitationsInternalServerError
-}
-
-// SetInternal sets ListInvitationsInternalServerError to Internal.
-func (s *ListInvitationsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListInvitationsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListInvitationsInternalServerError is Internal.
-func (s ListInvitationsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListInvitationsInternalServerError returns new ListInvitationsInternalServerError from Internal.
-func NewInternalListInvitationsInternalServerError(v Internal) ListInvitationsInternalServerError {
-	var s ListInvitationsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListInvitationsInternalServerError) listInvitationsRes() {}
-
 // ListInvitationsNotFound represents sum type.
 type ListInvitationsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -63816,49 +52218,6 @@ func NewInvNotFoundListInvitationsNotFound(v InvNotFound) ListInvitationsNotFoun
 
 func (*ListInvitationsNotFound) listInvitationsRes() {}
 
-// ListInvitationsNotImplemented represents sum type.
-type ListInvitationsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListInvitationsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListInvitationsNotImplementedType is oneOf type of ListInvitationsNotImplemented.
-type ListInvitationsNotImplementedType string
-
-// Possible values for ListInvitationsNotImplementedType.
-const (
-	NotImplementedListInvitationsNotImplemented ListInvitationsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListInvitationsNotImplemented is NotImplemented.
-func (s ListInvitationsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListInvitationsNotImplemented
-}
-
-// SetNotImplemented sets ListInvitationsNotImplemented to NotImplemented.
-func (s *ListInvitationsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListInvitationsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListInvitationsNotImplemented is NotImplemented.
-func (s ListInvitationsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListInvitationsNotImplemented returns new ListInvitationsNotImplemented from NotImplemented.
-func NewNotImplementedListInvitationsNotImplemented(v NotImplemented) ListInvitationsNotImplemented {
-	var s ListInvitationsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListInvitationsNotImplemented) listInvitationsRes() {}
-
 // A page of a project's invitations, newest first.
 // Ref: #
 type ListInvitationsResponse struct {
@@ -63889,49 +52248,6 @@ func (s *ListInvitationsResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*ListInvitationsResponse) listInvitationsRes() {}
-
-// ListInvitationsServiceUnavailable represents sum type.
-type ListInvitationsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListInvitationsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListInvitationsServiceUnavailableType is oneOf type of ListInvitationsServiceUnavailable.
-type ListInvitationsServiceUnavailableType string
-
-// Possible values for ListInvitationsServiceUnavailableType.
-const (
-	UnavailableListInvitationsServiceUnavailable ListInvitationsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListInvitationsServiceUnavailable is Unavailable.
-func (s ListInvitationsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListInvitationsServiceUnavailable
-}
-
-// SetUnavailable sets ListInvitationsServiceUnavailable to Unavailable.
-func (s *ListInvitationsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListInvitationsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListInvitationsServiceUnavailable is Unavailable.
-func (s ListInvitationsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListInvitationsServiceUnavailable returns new ListInvitationsServiceUnavailable from Unavailable.
-func NewUnavailableListInvitationsServiceUnavailable(v Unavailable) ListInvitationsServiceUnavailable {
-	var s ListInvitationsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListInvitationsServiceUnavailable) listInvitationsRes() {}
 
 type ListInvitationsType string
 
@@ -63973,92 +52289,6 @@ func (s *ListInvitationsType) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
-
-// ListInvitationsUnauthorized represents sum type.
-type ListInvitationsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListInvitationsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListInvitationsUnauthorizedType is oneOf type of ListInvitationsUnauthorized.
-type ListInvitationsUnauthorizedType string
-
-// Possible values for ListInvitationsUnauthorizedType.
-const (
-	AuthUnauthorizedListInvitationsUnauthorized ListInvitationsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListInvitationsUnauthorized is AuthUnauthorized.
-func (s ListInvitationsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListInvitationsUnauthorized
-}
-
-// SetAuthUnauthorized sets ListInvitationsUnauthorized to AuthUnauthorized.
-func (s *ListInvitationsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListInvitationsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListInvitationsUnauthorized is AuthUnauthorized.
-func (s ListInvitationsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListInvitationsUnauthorized returns new ListInvitationsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListInvitationsUnauthorized(v AuthUnauthorized) ListInvitationsUnauthorized {
-	var s ListInvitationsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListInvitationsUnauthorized) listInvitationsRes() {}
-
-// ListMyConsentsBadRequest represents sum type.
-type ListMyConsentsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListMyConsentsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListMyConsentsBadRequestType is oneOf type of ListMyConsentsBadRequest.
-type ListMyConsentsBadRequestType string
-
-// Possible values for ListMyConsentsBadRequestType.
-const (
-	ReqInvalidListMyConsentsBadRequest ListMyConsentsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListMyConsentsBadRequest is ReqInvalid.
-func (s ListMyConsentsBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListMyConsentsBadRequest
-}
-
-// SetReqInvalid sets ListMyConsentsBadRequest to ReqInvalid.
-func (s *ListMyConsentsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListMyConsentsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListMyConsentsBadRequest is ReqInvalid.
-func (s ListMyConsentsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListMyConsentsBadRequest returns new ListMyConsentsBadRequest from ReqInvalid.
-func NewReqInvalidListMyConsentsBadRequest(v ReqInvalid) ListMyConsentsBadRequest {
-	var s ListMyConsentsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListMyConsentsBadRequest) listMyConsentsRes() {}
 
 // ListMyConsentsForbidden represents sum type.
 type ListMyConsentsForbidden struct {
@@ -64131,92 +52361,6 @@ func NewSessProjectMismatchListMyConsentsForbidden(v SessProjectMismatch) ListMy
 
 func (*ListMyConsentsForbidden) listMyConsentsRes() {}
 
-// ListMyConsentsInternalServerError represents sum type.
-type ListMyConsentsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListMyConsentsInternalServerErrorType
-	Internal Internal
-}
-
-// ListMyConsentsInternalServerErrorType is oneOf type of ListMyConsentsInternalServerError.
-type ListMyConsentsInternalServerErrorType string
-
-// Possible values for ListMyConsentsInternalServerErrorType.
-const (
-	InternalListMyConsentsInternalServerError ListMyConsentsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListMyConsentsInternalServerError is Internal.
-func (s ListMyConsentsInternalServerError) IsInternal() bool {
-	return s.Type == InternalListMyConsentsInternalServerError
-}
-
-// SetInternal sets ListMyConsentsInternalServerError to Internal.
-func (s *ListMyConsentsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListMyConsentsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListMyConsentsInternalServerError is Internal.
-func (s ListMyConsentsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListMyConsentsInternalServerError returns new ListMyConsentsInternalServerError from Internal.
-func NewInternalListMyConsentsInternalServerError(v Internal) ListMyConsentsInternalServerError {
-	var s ListMyConsentsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListMyConsentsInternalServerError) listMyConsentsRes() {}
-
-// ListMyConsentsNotImplemented represents sum type.
-type ListMyConsentsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListMyConsentsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListMyConsentsNotImplementedType is oneOf type of ListMyConsentsNotImplemented.
-type ListMyConsentsNotImplementedType string
-
-// Possible values for ListMyConsentsNotImplementedType.
-const (
-	NotImplementedListMyConsentsNotImplemented ListMyConsentsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListMyConsentsNotImplemented is NotImplemented.
-func (s ListMyConsentsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListMyConsentsNotImplemented
-}
-
-// SetNotImplemented sets ListMyConsentsNotImplemented to NotImplemented.
-func (s *ListMyConsentsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListMyConsentsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListMyConsentsNotImplemented is NotImplemented.
-func (s ListMyConsentsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListMyConsentsNotImplemented returns new ListMyConsentsNotImplemented from NotImplemented.
-func NewNotImplementedListMyConsentsNotImplemented(v NotImplemented) ListMyConsentsNotImplemented {
-	var s ListMyConsentsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListMyConsentsNotImplemented) listMyConsentsRes() {}
-
 // The signed-in user's consents.
 // Ref: #
 type ListMyConsentsResponse struct {
@@ -64273,92 +52417,6 @@ func (s *ListMyConsentsResponseHeaders) SetResponse(val ListMyConsentsResponse) 
 }
 
 func (*ListMyConsentsResponseHeaders) listMyConsentsRes() {}
-
-// ListMyConsentsServiceUnavailable represents sum type.
-type ListMyConsentsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListMyConsentsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListMyConsentsServiceUnavailableType is oneOf type of ListMyConsentsServiceUnavailable.
-type ListMyConsentsServiceUnavailableType string
-
-// Possible values for ListMyConsentsServiceUnavailableType.
-const (
-	UnavailableListMyConsentsServiceUnavailable ListMyConsentsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListMyConsentsServiceUnavailable is Unavailable.
-func (s ListMyConsentsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListMyConsentsServiceUnavailable
-}
-
-// SetUnavailable sets ListMyConsentsServiceUnavailable to Unavailable.
-func (s *ListMyConsentsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListMyConsentsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListMyConsentsServiceUnavailable is Unavailable.
-func (s ListMyConsentsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListMyConsentsServiceUnavailable returns new ListMyConsentsServiceUnavailable from Unavailable.
-func NewUnavailableListMyConsentsServiceUnavailable(v Unavailable) ListMyConsentsServiceUnavailable {
-	var s ListMyConsentsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListMyConsentsServiceUnavailable) listMyConsentsRes() {}
-
-// ListMyIdentityLinksBadRequest represents sum type.
-type ListMyIdentityLinksBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListMyIdentityLinksBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListMyIdentityLinksBadRequestType is oneOf type of ListMyIdentityLinksBadRequest.
-type ListMyIdentityLinksBadRequestType string
-
-// Possible values for ListMyIdentityLinksBadRequestType.
-const (
-	ReqInvalidListMyIdentityLinksBadRequest ListMyIdentityLinksBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListMyIdentityLinksBadRequest is ReqInvalid.
-func (s ListMyIdentityLinksBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListMyIdentityLinksBadRequest
-}
-
-// SetReqInvalid sets ListMyIdentityLinksBadRequest to ReqInvalid.
-func (s *ListMyIdentityLinksBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListMyIdentityLinksBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListMyIdentityLinksBadRequest is ReqInvalid.
-func (s ListMyIdentityLinksBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListMyIdentityLinksBadRequest returns new ListMyIdentityLinksBadRequest from ReqInvalid.
-func NewReqInvalidListMyIdentityLinksBadRequest(v ReqInvalid) ListMyIdentityLinksBadRequest {
-	var s ListMyIdentityLinksBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListMyIdentityLinksBadRequest) listMyIdentityLinksRes() {}
 
 // ListMyIdentityLinksForbidden represents sum type.
 type ListMyIdentityLinksForbidden struct {
@@ -64431,49 +52489,6 @@ func NewSessProjectMismatchListMyIdentityLinksForbidden(v SessProjectMismatch) L
 
 func (*ListMyIdentityLinksForbidden) listMyIdentityLinksRes() {}
 
-// ListMyIdentityLinksInternalServerError represents sum type.
-type ListMyIdentityLinksInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListMyIdentityLinksInternalServerErrorType
-	Internal Internal
-}
-
-// ListMyIdentityLinksInternalServerErrorType is oneOf type of ListMyIdentityLinksInternalServerError.
-type ListMyIdentityLinksInternalServerErrorType string
-
-// Possible values for ListMyIdentityLinksInternalServerErrorType.
-const (
-	InternalListMyIdentityLinksInternalServerError ListMyIdentityLinksInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListMyIdentityLinksInternalServerError is Internal.
-func (s ListMyIdentityLinksInternalServerError) IsInternal() bool {
-	return s.Type == InternalListMyIdentityLinksInternalServerError
-}
-
-// SetInternal sets ListMyIdentityLinksInternalServerError to Internal.
-func (s *ListMyIdentityLinksInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListMyIdentityLinksInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListMyIdentityLinksInternalServerError is Internal.
-func (s ListMyIdentityLinksInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListMyIdentityLinksInternalServerError returns new ListMyIdentityLinksInternalServerError from Internal.
-func NewInternalListMyIdentityLinksInternalServerError(v Internal) ListMyIdentityLinksInternalServerError {
-	var s ListMyIdentityLinksInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListMyIdentityLinksInternalServerError) listMyIdentityLinksRes() {}
-
 // ListMyIdentityLinksNotFound represents sum type.
 type ListMyIdentityLinksNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -64516,135 +52531,6 @@ func NewUserNotFoundListMyIdentityLinksNotFound(v UserNotFound) ListMyIdentityLi
 }
 
 func (*ListMyIdentityLinksNotFound) listMyIdentityLinksRes() {}
-
-// ListMyIdentityLinksNotImplemented represents sum type.
-type ListMyIdentityLinksNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListMyIdentityLinksNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListMyIdentityLinksNotImplementedType is oneOf type of ListMyIdentityLinksNotImplemented.
-type ListMyIdentityLinksNotImplementedType string
-
-// Possible values for ListMyIdentityLinksNotImplementedType.
-const (
-	NotImplementedListMyIdentityLinksNotImplemented ListMyIdentityLinksNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListMyIdentityLinksNotImplemented is NotImplemented.
-func (s ListMyIdentityLinksNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListMyIdentityLinksNotImplemented
-}
-
-// SetNotImplemented sets ListMyIdentityLinksNotImplemented to NotImplemented.
-func (s *ListMyIdentityLinksNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListMyIdentityLinksNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListMyIdentityLinksNotImplemented is NotImplemented.
-func (s ListMyIdentityLinksNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListMyIdentityLinksNotImplemented returns new ListMyIdentityLinksNotImplemented from NotImplemented.
-func NewNotImplementedListMyIdentityLinksNotImplemented(v NotImplemented) ListMyIdentityLinksNotImplemented {
-	var s ListMyIdentityLinksNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListMyIdentityLinksNotImplemented) listMyIdentityLinksRes() {}
-
-// ListMyIdentityLinksServiceUnavailable represents sum type.
-type ListMyIdentityLinksServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListMyIdentityLinksServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListMyIdentityLinksServiceUnavailableType is oneOf type of ListMyIdentityLinksServiceUnavailable.
-type ListMyIdentityLinksServiceUnavailableType string
-
-// Possible values for ListMyIdentityLinksServiceUnavailableType.
-const (
-	UnavailableListMyIdentityLinksServiceUnavailable ListMyIdentityLinksServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListMyIdentityLinksServiceUnavailable is Unavailable.
-func (s ListMyIdentityLinksServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListMyIdentityLinksServiceUnavailable
-}
-
-// SetUnavailable sets ListMyIdentityLinksServiceUnavailable to Unavailable.
-func (s *ListMyIdentityLinksServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListMyIdentityLinksServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListMyIdentityLinksServiceUnavailable is Unavailable.
-func (s ListMyIdentityLinksServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListMyIdentityLinksServiceUnavailable returns new ListMyIdentityLinksServiceUnavailable from Unavailable.
-func NewUnavailableListMyIdentityLinksServiceUnavailable(v Unavailable) ListMyIdentityLinksServiceUnavailable {
-	var s ListMyIdentityLinksServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListMyIdentityLinksServiceUnavailable) listMyIdentityLinksRes() {}
-
-// ListMyPasskeysBadRequest represents sum type.
-type ListMyPasskeysBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListMyPasskeysBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListMyPasskeysBadRequestType is oneOf type of ListMyPasskeysBadRequest.
-type ListMyPasskeysBadRequestType string
-
-// Possible values for ListMyPasskeysBadRequestType.
-const (
-	ReqInvalidListMyPasskeysBadRequest ListMyPasskeysBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListMyPasskeysBadRequest is ReqInvalid.
-func (s ListMyPasskeysBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListMyPasskeysBadRequest
-}
-
-// SetReqInvalid sets ListMyPasskeysBadRequest to ReqInvalid.
-func (s *ListMyPasskeysBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListMyPasskeysBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListMyPasskeysBadRequest is ReqInvalid.
-func (s ListMyPasskeysBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListMyPasskeysBadRequest returns new ListMyPasskeysBadRequest from ReqInvalid.
-func NewReqInvalidListMyPasskeysBadRequest(v ReqInvalid) ListMyPasskeysBadRequest {
-	var s ListMyPasskeysBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListMyPasskeysBadRequest) listMyPasskeysRes() {}
 
 // ListMyPasskeysForbidden represents sum type.
 type ListMyPasskeysForbidden struct {
@@ -64717,49 +52603,6 @@ func NewSessProjectMismatchListMyPasskeysForbidden(v SessProjectMismatch) ListMy
 
 func (*ListMyPasskeysForbidden) listMyPasskeysRes() {}
 
-// ListMyPasskeysInternalServerError represents sum type.
-type ListMyPasskeysInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListMyPasskeysInternalServerErrorType
-	Internal Internal
-}
-
-// ListMyPasskeysInternalServerErrorType is oneOf type of ListMyPasskeysInternalServerError.
-type ListMyPasskeysInternalServerErrorType string
-
-// Possible values for ListMyPasskeysInternalServerErrorType.
-const (
-	InternalListMyPasskeysInternalServerError ListMyPasskeysInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListMyPasskeysInternalServerError is Internal.
-func (s ListMyPasskeysInternalServerError) IsInternal() bool {
-	return s.Type == InternalListMyPasskeysInternalServerError
-}
-
-// SetInternal sets ListMyPasskeysInternalServerError to Internal.
-func (s *ListMyPasskeysInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListMyPasskeysInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListMyPasskeysInternalServerError is Internal.
-func (s ListMyPasskeysInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListMyPasskeysInternalServerError returns new ListMyPasskeysInternalServerError from Internal.
-func NewInternalListMyPasskeysInternalServerError(v Internal) ListMyPasskeysInternalServerError {
-	var s ListMyPasskeysInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListMyPasskeysInternalServerError) listMyPasskeysRes() {}
-
 // ListMyPasskeysNotFound represents sum type.
 type ListMyPasskeysNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -64802,135 +52645,6 @@ func NewUserNotFoundListMyPasskeysNotFound(v UserNotFound) ListMyPasskeysNotFoun
 }
 
 func (*ListMyPasskeysNotFound) listMyPasskeysRes() {}
-
-// ListMyPasskeysNotImplemented represents sum type.
-type ListMyPasskeysNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListMyPasskeysNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListMyPasskeysNotImplementedType is oneOf type of ListMyPasskeysNotImplemented.
-type ListMyPasskeysNotImplementedType string
-
-// Possible values for ListMyPasskeysNotImplementedType.
-const (
-	NotImplementedListMyPasskeysNotImplemented ListMyPasskeysNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListMyPasskeysNotImplemented is NotImplemented.
-func (s ListMyPasskeysNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListMyPasskeysNotImplemented
-}
-
-// SetNotImplemented sets ListMyPasskeysNotImplemented to NotImplemented.
-func (s *ListMyPasskeysNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListMyPasskeysNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListMyPasskeysNotImplemented is NotImplemented.
-func (s ListMyPasskeysNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListMyPasskeysNotImplemented returns new ListMyPasskeysNotImplemented from NotImplemented.
-func NewNotImplementedListMyPasskeysNotImplemented(v NotImplemented) ListMyPasskeysNotImplemented {
-	var s ListMyPasskeysNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListMyPasskeysNotImplemented) listMyPasskeysRes() {}
-
-// ListMyPasskeysServiceUnavailable represents sum type.
-type ListMyPasskeysServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListMyPasskeysServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListMyPasskeysServiceUnavailableType is oneOf type of ListMyPasskeysServiceUnavailable.
-type ListMyPasskeysServiceUnavailableType string
-
-// Possible values for ListMyPasskeysServiceUnavailableType.
-const (
-	UnavailableListMyPasskeysServiceUnavailable ListMyPasskeysServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListMyPasskeysServiceUnavailable is Unavailable.
-func (s ListMyPasskeysServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListMyPasskeysServiceUnavailable
-}
-
-// SetUnavailable sets ListMyPasskeysServiceUnavailable to Unavailable.
-func (s *ListMyPasskeysServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListMyPasskeysServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListMyPasskeysServiceUnavailable is Unavailable.
-func (s ListMyPasskeysServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListMyPasskeysServiceUnavailable returns new ListMyPasskeysServiceUnavailable from Unavailable.
-func NewUnavailableListMyPasskeysServiceUnavailable(v Unavailable) ListMyPasskeysServiceUnavailable {
-	var s ListMyPasskeysServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListMyPasskeysServiceUnavailable) listMyPasskeysRes() {}
-
-// ListMyPersonalAccessTokensBadRequest represents sum type.
-type ListMyPersonalAccessTokensBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListMyPersonalAccessTokensBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListMyPersonalAccessTokensBadRequestType is oneOf type of ListMyPersonalAccessTokensBadRequest.
-type ListMyPersonalAccessTokensBadRequestType string
-
-// Possible values for ListMyPersonalAccessTokensBadRequestType.
-const (
-	ReqInvalidListMyPersonalAccessTokensBadRequest ListMyPersonalAccessTokensBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListMyPersonalAccessTokensBadRequest is ReqInvalid.
-func (s ListMyPersonalAccessTokensBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListMyPersonalAccessTokensBadRequest
-}
-
-// SetReqInvalid sets ListMyPersonalAccessTokensBadRequest to ReqInvalid.
-func (s *ListMyPersonalAccessTokensBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListMyPersonalAccessTokensBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListMyPersonalAccessTokensBadRequest is ReqInvalid.
-func (s ListMyPersonalAccessTokensBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListMyPersonalAccessTokensBadRequest returns new ListMyPersonalAccessTokensBadRequest from ReqInvalid.
-func NewReqInvalidListMyPersonalAccessTokensBadRequest(v ReqInvalid) ListMyPersonalAccessTokensBadRequest {
-	var s ListMyPersonalAccessTokensBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListMyPersonalAccessTokensBadRequest) listMyPersonalAccessTokensRes() {}
 
 // ListMyPersonalAccessTokensForbidden represents sum type.
 type ListMyPersonalAccessTokensForbidden struct {
@@ -65031,221 +52745,6 @@ func NewSessProjectMismatchListMyPersonalAccessTokensForbidden(v SessProjectMism
 
 func (*ListMyPersonalAccessTokensForbidden) listMyPersonalAccessTokensRes() {}
 
-// ListMyPersonalAccessTokensInternalServerError represents sum type.
-type ListMyPersonalAccessTokensInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListMyPersonalAccessTokensInternalServerErrorType
-	Internal Internal
-}
-
-// ListMyPersonalAccessTokensInternalServerErrorType is oneOf type of ListMyPersonalAccessTokensInternalServerError.
-type ListMyPersonalAccessTokensInternalServerErrorType string
-
-// Possible values for ListMyPersonalAccessTokensInternalServerErrorType.
-const (
-	InternalListMyPersonalAccessTokensInternalServerError ListMyPersonalAccessTokensInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListMyPersonalAccessTokensInternalServerError is Internal.
-func (s ListMyPersonalAccessTokensInternalServerError) IsInternal() bool {
-	return s.Type == InternalListMyPersonalAccessTokensInternalServerError
-}
-
-// SetInternal sets ListMyPersonalAccessTokensInternalServerError to Internal.
-func (s *ListMyPersonalAccessTokensInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListMyPersonalAccessTokensInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListMyPersonalAccessTokensInternalServerError is Internal.
-func (s ListMyPersonalAccessTokensInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListMyPersonalAccessTokensInternalServerError returns new ListMyPersonalAccessTokensInternalServerError from Internal.
-func NewInternalListMyPersonalAccessTokensInternalServerError(v Internal) ListMyPersonalAccessTokensInternalServerError {
-	var s ListMyPersonalAccessTokensInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListMyPersonalAccessTokensInternalServerError) listMyPersonalAccessTokensRes() {}
-
-// ListMyPersonalAccessTokensNotImplemented represents sum type.
-type ListMyPersonalAccessTokensNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListMyPersonalAccessTokensNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListMyPersonalAccessTokensNotImplementedType is oneOf type of ListMyPersonalAccessTokensNotImplemented.
-type ListMyPersonalAccessTokensNotImplementedType string
-
-// Possible values for ListMyPersonalAccessTokensNotImplementedType.
-const (
-	NotImplementedListMyPersonalAccessTokensNotImplemented ListMyPersonalAccessTokensNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListMyPersonalAccessTokensNotImplemented is NotImplemented.
-func (s ListMyPersonalAccessTokensNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListMyPersonalAccessTokensNotImplemented
-}
-
-// SetNotImplemented sets ListMyPersonalAccessTokensNotImplemented to NotImplemented.
-func (s *ListMyPersonalAccessTokensNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListMyPersonalAccessTokensNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListMyPersonalAccessTokensNotImplemented is NotImplemented.
-func (s ListMyPersonalAccessTokensNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListMyPersonalAccessTokensNotImplemented returns new ListMyPersonalAccessTokensNotImplemented from NotImplemented.
-func NewNotImplementedListMyPersonalAccessTokensNotImplemented(v NotImplemented) ListMyPersonalAccessTokensNotImplemented {
-	var s ListMyPersonalAccessTokensNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListMyPersonalAccessTokensNotImplemented) listMyPersonalAccessTokensRes() {}
-
-// ListMyPersonalAccessTokensServiceUnavailable represents sum type.
-type ListMyPersonalAccessTokensServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListMyPersonalAccessTokensServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListMyPersonalAccessTokensServiceUnavailableType is oneOf type of ListMyPersonalAccessTokensServiceUnavailable.
-type ListMyPersonalAccessTokensServiceUnavailableType string
-
-// Possible values for ListMyPersonalAccessTokensServiceUnavailableType.
-const (
-	UnavailableListMyPersonalAccessTokensServiceUnavailable ListMyPersonalAccessTokensServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListMyPersonalAccessTokensServiceUnavailable is Unavailable.
-func (s ListMyPersonalAccessTokensServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListMyPersonalAccessTokensServiceUnavailable
-}
-
-// SetUnavailable sets ListMyPersonalAccessTokensServiceUnavailable to Unavailable.
-func (s *ListMyPersonalAccessTokensServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListMyPersonalAccessTokensServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListMyPersonalAccessTokensServiceUnavailable is Unavailable.
-func (s ListMyPersonalAccessTokensServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListMyPersonalAccessTokensServiceUnavailable returns new ListMyPersonalAccessTokensServiceUnavailable from Unavailable.
-func NewUnavailableListMyPersonalAccessTokensServiceUnavailable(v Unavailable) ListMyPersonalAccessTokensServiceUnavailable {
-	var s ListMyPersonalAccessTokensServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListMyPersonalAccessTokensServiceUnavailable) listMyPersonalAccessTokensRes() {}
-
-// ListMyPersonalAccessTokensUnauthorized represents sum type.
-type ListMyPersonalAccessTokensUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListMyPersonalAccessTokensUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListMyPersonalAccessTokensUnauthorizedType is oneOf type of ListMyPersonalAccessTokensUnauthorized.
-type ListMyPersonalAccessTokensUnauthorizedType string
-
-// Possible values for ListMyPersonalAccessTokensUnauthorizedType.
-const (
-	AuthUnauthorizedListMyPersonalAccessTokensUnauthorized ListMyPersonalAccessTokensUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListMyPersonalAccessTokensUnauthorized is AuthUnauthorized.
-func (s ListMyPersonalAccessTokensUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListMyPersonalAccessTokensUnauthorized
-}
-
-// SetAuthUnauthorized sets ListMyPersonalAccessTokensUnauthorized to AuthUnauthorized.
-func (s *ListMyPersonalAccessTokensUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListMyPersonalAccessTokensUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListMyPersonalAccessTokensUnauthorized is AuthUnauthorized.
-func (s ListMyPersonalAccessTokensUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListMyPersonalAccessTokensUnauthorized returns new ListMyPersonalAccessTokensUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListMyPersonalAccessTokensUnauthorized(v AuthUnauthorized) ListMyPersonalAccessTokensUnauthorized {
-	var s ListMyPersonalAccessTokensUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListMyPersonalAccessTokensUnauthorized) listMyPersonalAccessTokensRes() {}
-
-// ListMyProjectsBadRequest represents sum type.
-type ListMyProjectsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListMyProjectsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListMyProjectsBadRequestType is oneOf type of ListMyProjectsBadRequest.
-type ListMyProjectsBadRequestType string
-
-// Possible values for ListMyProjectsBadRequestType.
-const (
-	ReqInvalidListMyProjectsBadRequest ListMyProjectsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListMyProjectsBadRequest is ReqInvalid.
-func (s ListMyProjectsBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListMyProjectsBadRequest
-}
-
-// SetReqInvalid sets ListMyProjectsBadRequest to ReqInvalid.
-func (s *ListMyProjectsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListMyProjectsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListMyProjectsBadRequest is ReqInvalid.
-func (s ListMyProjectsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListMyProjectsBadRequest returns new ListMyProjectsBadRequest from ReqInvalid.
-func NewReqInvalidListMyProjectsBadRequest(v ReqInvalid) ListMyProjectsBadRequest {
-	var s ListMyProjectsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListMyProjectsBadRequest) listMyProjectsRes() {}
-
 // ListMyProjectsForbidden represents sum type.
 type ListMyProjectsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -65317,92 +52816,6 @@ func NewSessProjectMismatchListMyProjectsForbidden(v SessProjectMismatch) ListMy
 
 func (*ListMyProjectsForbidden) listMyProjectsRes() {}
 
-// ListMyProjectsInternalServerError represents sum type.
-type ListMyProjectsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListMyProjectsInternalServerErrorType
-	Internal Internal
-}
-
-// ListMyProjectsInternalServerErrorType is oneOf type of ListMyProjectsInternalServerError.
-type ListMyProjectsInternalServerErrorType string
-
-// Possible values for ListMyProjectsInternalServerErrorType.
-const (
-	InternalListMyProjectsInternalServerError ListMyProjectsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListMyProjectsInternalServerError is Internal.
-func (s ListMyProjectsInternalServerError) IsInternal() bool {
-	return s.Type == InternalListMyProjectsInternalServerError
-}
-
-// SetInternal sets ListMyProjectsInternalServerError to Internal.
-func (s *ListMyProjectsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListMyProjectsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListMyProjectsInternalServerError is Internal.
-func (s ListMyProjectsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListMyProjectsInternalServerError returns new ListMyProjectsInternalServerError from Internal.
-func NewInternalListMyProjectsInternalServerError(v Internal) ListMyProjectsInternalServerError {
-	var s ListMyProjectsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListMyProjectsInternalServerError) listMyProjectsRes() {}
-
-// ListMyProjectsNotImplemented represents sum type.
-type ListMyProjectsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListMyProjectsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListMyProjectsNotImplementedType is oneOf type of ListMyProjectsNotImplemented.
-type ListMyProjectsNotImplementedType string
-
-// Possible values for ListMyProjectsNotImplementedType.
-const (
-	NotImplementedListMyProjectsNotImplemented ListMyProjectsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListMyProjectsNotImplemented is NotImplemented.
-func (s ListMyProjectsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListMyProjectsNotImplemented
-}
-
-// SetNotImplemented sets ListMyProjectsNotImplemented to NotImplemented.
-func (s *ListMyProjectsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListMyProjectsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListMyProjectsNotImplemented is NotImplemented.
-func (s ListMyProjectsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListMyProjectsNotImplemented returns new ListMyProjectsNotImplemented from NotImplemented.
-func NewNotImplementedListMyProjectsNotImplemented(v NotImplemented) ListMyProjectsNotImplemented {
-	var s ListMyProjectsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListMyProjectsNotImplemented) listMyProjectsRes() {}
-
 // Paginated list of projects, ordered by project ID.
 // Ref: #
 type ListMyProjectsResponse struct {
@@ -65459,49 +52872,6 @@ func (s *ListMyProjectsResponseHeaders) SetResponse(val ListMyProjectsResponse) 
 }
 
 func (*ListMyProjectsResponseHeaders) listMyProjectsRes() {}
-
-// ListMyProjectsServiceUnavailable represents sum type.
-type ListMyProjectsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListMyProjectsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListMyProjectsServiceUnavailableType is oneOf type of ListMyProjectsServiceUnavailable.
-type ListMyProjectsServiceUnavailableType string
-
-// Possible values for ListMyProjectsServiceUnavailableType.
-const (
-	UnavailableListMyProjectsServiceUnavailable ListMyProjectsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListMyProjectsServiceUnavailable is Unavailable.
-func (s ListMyProjectsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListMyProjectsServiceUnavailable
-}
-
-// SetUnavailable sets ListMyProjectsServiceUnavailable to Unavailable.
-func (s *ListMyProjectsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListMyProjectsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListMyProjectsServiceUnavailable is Unavailable.
-func (s ListMyProjectsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListMyProjectsServiceUnavailable returns new ListMyProjectsServiceUnavailable from Unavailable.
-func NewUnavailableListMyProjectsServiceUnavailable(v Unavailable) ListMyProjectsServiceUnavailable {
-	var s ListMyProjectsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListMyProjectsServiceUnavailable) listMyProjectsRes() {}
 
 // ListMySessionsBadRequest represents sum type.
 type ListMySessionsBadRequest struct {
@@ -65645,176 +53015,6 @@ func NewSessProjectMismatchListMySessionsForbidden(v SessProjectMismatch) ListMy
 
 func (*ListMySessionsForbidden) listMySessionsRes() {}
 
-// ListMySessionsInternalServerError represents sum type.
-type ListMySessionsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListMySessionsInternalServerErrorType
-	Internal Internal
-}
-
-// ListMySessionsInternalServerErrorType is oneOf type of ListMySessionsInternalServerError.
-type ListMySessionsInternalServerErrorType string
-
-// Possible values for ListMySessionsInternalServerErrorType.
-const (
-	InternalListMySessionsInternalServerError ListMySessionsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListMySessionsInternalServerError is Internal.
-func (s ListMySessionsInternalServerError) IsInternal() bool {
-	return s.Type == InternalListMySessionsInternalServerError
-}
-
-// SetInternal sets ListMySessionsInternalServerError to Internal.
-func (s *ListMySessionsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListMySessionsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListMySessionsInternalServerError is Internal.
-func (s ListMySessionsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListMySessionsInternalServerError returns new ListMySessionsInternalServerError from Internal.
-func NewInternalListMySessionsInternalServerError(v Internal) ListMySessionsInternalServerError {
-	var s ListMySessionsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListMySessionsInternalServerError) listMySessionsRes() {}
-
-// ListMySessionsNotImplemented represents sum type.
-type ListMySessionsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListMySessionsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListMySessionsNotImplementedType is oneOf type of ListMySessionsNotImplemented.
-type ListMySessionsNotImplementedType string
-
-// Possible values for ListMySessionsNotImplementedType.
-const (
-	NotImplementedListMySessionsNotImplemented ListMySessionsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListMySessionsNotImplemented is NotImplemented.
-func (s ListMySessionsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListMySessionsNotImplemented
-}
-
-// SetNotImplemented sets ListMySessionsNotImplemented to NotImplemented.
-func (s *ListMySessionsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListMySessionsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListMySessionsNotImplemented is NotImplemented.
-func (s ListMySessionsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListMySessionsNotImplemented returns new ListMySessionsNotImplemented from NotImplemented.
-func NewNotImplementedListMySessionsNotImplemented(v NotImplemented) ListMySessionsNotImplemented {
-	var s ListMySessionsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListMySessionsNotImplemented) listMySessionsRes() {}
-
-// ListMySessionsServiceUnavailable represents sum type.
-type ListMySessionsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListMySessionsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListMySessionsServiceUnavailableType is oneOf type of ListMySessionsServiceUnavailable.
-type ListMySessionsServiceUnavailableType string
-
-// Possible values for ListMySessionsServiceUnavailableType.
-const (
-	UnavailableListMySessionsServiceUnavailable ListMySessionsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListMySessionsServiceUnavailable is Unavailable.
-func (s ListMySessionsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListMySessionsServiceUnavailable
-}
-
-// SetUnavailable sets ListMySessionsServiceUnavailable to Unavailable.
-func (s *ListMySessionsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListMySessionsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListMySessionsServiceUnavailable is Unavailable.
-func (s ListMySessionsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListMySessionsServiceUnavailable returns new ListMySessionsServiceUnavailable from Unavailable.
-func NewUnavailableListMySessionsServiceUnavailable(v Unavailable) ListMySessionsServiceUnavailable {
-	var s ListMySessionsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListMySessionsServiceUnavailable) listMySessionsRes() {}
-
-// ListMyTeamsBadRequest represents sum type.
-type ListMyTeamsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListMyTeamsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListMyTeamsBadRequestType is oneOf type of ListMyTeamsBadRequest.
-type ListMyTeamsBadRequestType string
-
-// Possible values for ListMyTeamsBadRequestType.
-const (
-	ReqInvalidListMyTeamsBadRequest ListMyTeamsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListMyTeamsBadRequest is ReqInvalid.
-func (s ListMyTeamsBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidListMyTeamsBadRequest }
-
-// SetReqInvalid sets ListMyTeamsBadRequest to ReqInvalid.
-func (s *ListMyTeamsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListMyTeamsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListMyTeamsBadRequest is ReqInvalid.
-func (s ListMyTeamsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListMyTeamsBadRequest returns new ListMyTeamsBadRequest from ReqInvalid.
-func NewReqInvalidListMyTeamsBadRequest(v ReqInvalid) ListMyTeamsBadRequest {
-	var s ListMyTeamsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListMyTeamsBadRequest) listMyTeamsRes() {}
-
 // ListMyTeamsForbidden represents sum type.
 type ListMyTeamsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -65886,49 +53086,6 @@ func NewSessProjectMismatchListMyTeamsForbidden(v SessProjectMismatch) ListMyTea
 
 func (*ListMyTeamsForbidden) listMyTeamsRes() {}
 
-// ListMyTeamsInternalServerError represents sum type.
-type ListMyTeamsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListMyTeamsInternalServerErrorType
-	Internal Internal
-}
-
-// ListMyTeamsInternalServerErrorType is oneOf type of ListMyTeamsInternalServerError.
-type ListMyTeamsInternalServerErrorType string
-
-// Possible values for ListMyTeamsInternalServerErrorType.
-const (
-	InternalListMyTeamsInternalServerError ListMyTeamsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListMyTeamsInternalServerError is Internal.
-func (s ListMyTeamsInternalServerError) IsInternal() bool {
-	return s.Type == InternalListMyTeamsInternalServerError
-}
-
-// SetInternal sets ListMyTeamsInternalServerError to Internal.
-func (s *ListMyTeamsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListMyTeamsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListMyTeamsInternalServerError is Internal.
-func (s ListMyTeamsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListMyTeamsInternalServerError returns new ListMyTeamsInternalServerError from Internal.
-func NewInternalListMyTeamsInternalServerError(v Internal) ListMyTeamsInternalServerError {
-	var s ListMyTeamsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListMyTeamsInternalServerError) listMyTeamsRes() {}
-
 // ListMyTeamsNotFound represents sum type.
 type ListMyTeamsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -65969,92 +53126,6 @@ func NewUserNotFoundListMyTeamsNotFound(v UserNotFound) ListMyTeamsNotFound {
 }
 
 func (*ListMyTeamsNotFound) listMyTeamsRes() {}
-
-// ListMyTeamsNotImplemented represents sum type.
-type ListMyTeamsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListMyTeamsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListMyTeamsNotImplementedType is oneOf type of ListMyTeamsNotImplemented.
-type ListMyTeamsNotImplementedType string
-
-// Possible values for ListMyTeamsNotImplementedType.
-const (
-	NotImplementedListMyTeamsNotImplemented ListMyTeamsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListMyTeamsNotImplemented is NotImplemented.
-func (s ListMyTeamsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListMyTeamsNotImplemented
-}
-
-// SetNotImplemented sets ListMyTeamsNotImplemented to NotImplemented.
-func (s *ListMyTeamsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListMyTeamsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListMyTeamsNotImplemented is NotImplemented.
-func (s ListMyTeamsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListMyTeamsNotImplemented returns new ListMyTeamsNotImplemented from NotImplemented.
-func NewNotImplementedListMyTeamsNotImplemented(v NotImplemented) ListMyTeamsNotImplemented {
-	var s ListMyTeamsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListMyTeamsNotImplemented) listMyTeamsRes() {}
-
-// ListMyTeamsServiceUnavailable represents sum type.
-type ListMyTeamsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListMyTeamsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListMyTeamsServiceUnavailableType is oneOf type of ListMyTeamsServiceUnavailable.
-type ListMyTeamsServiceUnavailableType string
-
-// Possible values for ListMyTeamsServiceUnavailableType.
-const (
-	UnavailableListMyTeamsServiceUnavailable ListMyTeamsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListMyTeamsServiceUnavailable is Unavailable.
-func (s ListMyTeamsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListMyTeamsServiceUnavailable
-}
-
-// SetUnavailable sets ListMyTeamsServiceUnavailable to Unavailable.
-func (s *ListMyTeamsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListMyTeamsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListMyTeamsServiceUnavailable is Unavailable.
-func (s ListMyTeamsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListMyTeamsServiceUnavailable returns new ListMyTeamsServiceUnavailable from Unavailable.
-func NewUnavailableListMyTeamsServiceUnavailable(v Unavailable) ListMyTeamsServiceUnavailable {
-	var s ListMyTeamsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListMyTeamsServiceUnavailable) listMyTeamsRes() {}
 
 // A page of the caller's personal access tokens, newest first, expired ones included.
 // Ref: #
@@ -66112,49 +53183,6 @@ func (s *ListPersonalAccessTokensResponseHeaders) SetResponse(val ListPersonalAc
 }
 
 func (*ListPersonalAccessTokensResponseHeaders) listMyPersonalAccessTokensRes() {}
-
-// ListPoliciesBadRequest represents sum type.
-type ListPoliciesBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListPoliciesBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListPoliciesBadRequestType is oneOf type of ListPoliciesBadRequest.
-type ListPoliciesBadRequestType string
-
-// Possible values for ListPoliciesBadRequestType.
-const (
-	ReqInvalidListPoliciesBadRequest ListPoliciesBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListPoliciesBadRequest is ReqInvalid.
-func (s ListPoliciesBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListPoliciesBadRequest
-}
-
-// SetReqInvalid sets ListPoliciesBadRequest to ReqInvalid.
-func (s *ListPoliciesBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListPoliciesBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListPoliciesBadRequest is ReqInvalid.
-func (s ListPoliciesBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListPoliciesBadRequest returns new ListPoliciesBadRequest from ReqInvalid.
-func NewReqInvalidListPoliciesBadRequest(v ReqInvalid) ListPoliciesBadRequest {
-	var s ListPoliciesBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListPoliciesBadRequest) listPoliciesRes() {}
 
 // ListPoliciesForbidden represents sum type.
 type ListPoliciesForbidden struct {
@@ -66227,49 +53255,6 @@ func NewPolPermissionDeniedListPoliciesForbidden(v PolPermissionDenied) ListPoli
 
 func (*ListPoliciesForbidden) listPoliciesRes() {}
 
-// ListPoliciesInternalServerError represents sum type.
-type ListPoliciesInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListPoliciesInternalServerErrorType
-	Internal Internal
-}
-
-// ListPoliciesInternalServerErrorType is oneOf type of ListPoliciesInternalServerError.
-type ListPoliciesInternalServerErrorType string
-
-// Possible values for ListPoliciesInternalServerErrorType.
-const (
-	InternalListPoliciesInternalServerError ListPoliciesInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListPoliciesInternalServerError is Internal.
-func (s ListPoliciesInternalServerError) IsInternal() bool {
-	return s.Type == InternalListPoliciesInternalServerError
-}
-
-// SetInternal sets ListPoliciesInternalServerError to Internal.
-func (s *ListPoliciesInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListPoliciesInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListPoliciesInternalServerError is Internal.
-func (s ListPoliciesInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListPoliciesInternalServerError returns new ListPoliciesInternalServerError from Internal.
-func NewInternalListPoliciesInternalServerError(v Internal) ListPoliciesInternalServerError {
-	var s ListPoliciesInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListPoliciesInternalServerError) listPoliciesRes() {}
-
 // ListPoliciesNotFound represents sum type.
 type ListPoliciesNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -66311,49 +53296,6 @@ func NewPolNotFoundListPoliciesNotFound(v PolNotFound) ListPoliciesNotFound {
 
 func (*ListPoliciesNotFound) listPoliciesRes() {}
 
-// ListPoliciesNotImplemented represents sum type.
-type ListPoliciesNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListPoliciesNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListPoliciesNotImplementedType is oneOf type of ListPoliciesNotImplemented.
-type ListPoliciesNotImplementedType string
-
-// Possible values for ListPoliciesNotImplementedType.
-const (
-	NotImplementedListPoliciesNotImplemented ListPoliciesNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListPoliciesNotImplemented is NotImplemented.
-func (s ListPoliciesNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListPoliciesNotImplemented
-}
-
-// SetNotImplemented sets ListPoliciesNotImplemented to NotImplemented.
-func (s *ListPoliciesNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListPoliciesNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListPoliciesNotImplemented is NotImplemented.
-func (s ListPoliciesNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListPoliciesNotImplemented returns new ListPoliciesNotImplemented from NotImplemented.
-func NewNotImplementedListPoliciesNotImplemented(v NotImplemented) ListPoliciesNotImplemented {
-	var s ListPoliciesNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListPoliciesNotImplemented) listPoliciesRes() {}
-
 // A page of the project's policies, one per policy name, each as its newest revision.
 // Ref: #
 type ListPoliciesResponse struct {
@@ -66384,135 +53326,6 @@ func (s *ListPoliciesResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*ListPoliciesResponse) listPoliciesRes() {}
-
-// ListPoliciesServiceUnavailable represents sum type.
-type ListPoliciesServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListPoliciesServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListPoliciesServiceUnavailableType is oneOf type of ListPoliciesServiceUnavailable.
-type ListPoliciesServiceUnavailableType string
-
-// Possible values for ListPoliciesServiceUnavailableType.
-const (
-	UnavailableListPoliciesServiceUnavailable ListPoliciesServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListPoliciesServiceUnavailable is Unavailable.
-func (s ListPoliciesServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListPoliciesServiceUnavailable
-}
-
-// SetUnavailable sets ListPoliciesServiceUnavailable to Unavailable.
-func (s *ListPoliciesServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListPoliciesServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListPoliciesServiceUnavailable is Unavailable.
-func (s ListPoliciesServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListPoliciesServiceUnavailable returns new ListPoliciesServiceUnavailable from Unavailable.
-func NewUnavailableListPoliciesServiceUnavailable(v Unavailable) ListPoliciesServiceUnavailable {
-	var s ListPoliciesServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListPoliciesServiceUnavailable) listPoliciesRes() {}
-
-// ListPoliciesUnauthorized represents sum type.
-type ListPoliciesUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListPoliciesUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListPoliciesUnauthorizedType is oneOf type of ListPoliciesUnauthorized.
-type ListPoliciesUnauthorizedType string
-
-// Possible values for ListPoliciesUnauthorizedType.
-const (
-	AuthUnauthorizedListPoliciesUnauthorized ListPoliciesUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListPoliciesUnauthorized is AuthUnauthorized.
-func (s ListPoliciesUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListPoliciesUnauthorized
-}
-
-// SetAuthUnauthorized sets ListPoliciesUnauthorized to AuthUnauthorized.
-func (s *ListPoliciesUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListPoliciesUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListPoliciesUnauthorized is AuthUnauthorized.
-func (s ListPoliciesUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListPoliciesUnauthorized returns new ListPoliciesUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListPoliciesUnauthorized(v AuthUnauthorized) ListPoliciesUnauthorized {
-	var s ListPoliciesUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListPoliciesUnauthorized) listPoliciesRes() {}
-
-// ListPolicyRevisionsBadRequest represents sum type.
-type ListPolicyRevisionsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListPolicyRevisionsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListPolicyRevisionsBadRequestType is oneOf type of ListPolicyRevisionsBadRequest.
-type ListPolicyRevisionsBadRequestType string
-
-// Possible values for ListPolicyRevisionsBadRequestType.
-const (
-	ReqInvalidListPolicyRevisionsBadRequest ListPolicyRevisionsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListPolicyRevisionsBadRequest is ReqInvalid.
-func (s ListPolicyRevisionsBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListPolicyRevisionsBadRequest
-}
-
-// SetReqInvalid sets ListPolicyRevisionsBadRequest to ReqInvalid.
-func (s *ListPolicyRevisionsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListPolicyRevisionsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListPolicyRevisionsBadRequest is ReqInvalid.
-func (s ListPolicyRevisionsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListPolicyRevisionsBadRequest returns new ListPolicyRevisionsBadRequest from ReqInvalid.
-func NewReqInvalidListPolicyRevisionsBadRequest(v ReqInvalid) ListPolicyRevisionsBadRequest {
-	var s ListPolicyRevisionsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListPolicyRevisionsBadRequest) listPolicyRevisionsRes() {}
 
 // ListPolicyRevisionsForbidden represents sum type.
 type ListPolicyRevisionsForbidden struct {
@@ -66585,49 +53398,6 @@ func NewPolPermissionDeniedListPolicyRevisionsForbidden(v PolPermissionDenied) L
 
 func (*ListPolicyRevisionsForbidden) listPolicyRevisionsRes() {}
 
-// ListPolicyRevisionsInternalServerError represents sum type.
-type ListPolicyRevisionsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListPolicyRevisionsInternalServerErrorType
-	Internal Internal
-}
-
-// ListPolicyRevisionsInternalServerErrorType is oneOf type of ListPolicyRevisionsInternalServerError.
-type ListPolicyRevisionsInternalServerErrorType string
-
-// Possible values for ListPolicyRevisionsInternalServerErrorType.
-const (
-	InternalListPolicyRevisionsInternalServerError ListPolicyRevisionsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListPolicyRevisionsInternalServerError is Internal.
-func (s ListPolicyRevisionsInternalServerError) IsInternal() bool {
-	return s.Type == InternalListPolicyRevisionsInternalServerError
-}
-
-// SetInternal sets ListPolicyRevisionsInternalServerError to Internal.
-func (s *ListPolicyRevisionsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListPolicyRevisionsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListPolicyRevisionsInternalServerError is Internal.
-func (s ListPolicyRevisionsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListPolicyRevisionsInternalServerError returns new ListPolicyRevisionsInternalServerError from Internal.
-func NewInternalListPolicyRevisionsInternalServerError(v Internal) ListPolicyRevisionsInternalServerError {
-	var s ListPolicyRevisionsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListPolicyRevisionsInternalServerError) listPolicyRevisionsRes() {}
-
 // ListPolicyRevisionsNotFound represents sum type.
 type ListPolicyRevisionsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -66671,49 +53441,6 @@ func NewPolNotFoundListPolicyRevisionsNotFound(v PolNotFound) ListPolicyRevision
 
 func (*ListPolicyRevisionsNotFound) listPolicyRevisionsRes() {}
 
-// ListPolicyRevisionsNotImplemented represents sum type.
-type ListPolicyRevisionsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListPolicyRevisionsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListPolicyRevisionsNotImplementedType is oneOf type of ListPolicyRevisionsNotImplemented.
-type ListPolicyRevisionsNotImplementedType string
-
-// Possible values for ListPolicyRevisionsNotImplementedType.
-const (
-	NotImplementedListPolicyRevisionsNotImplemented ListPolicyRevisionsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListPolicyRevisionsNotImplemented is NotImplemented.
-func (s ListPolicyRevisionsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListPolicyRevisionsNotImplemented
-}
-
-// SetNotImplemented sets ListPolicyRevisionsNotImplemented to NotImplemented.
-func (s *ListPolicyRevisionsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListPolicyRevisionsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListPolicyRevisionsNotImplemented is NotImplemented.
-func (s ListPolicyRevisionsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListPolicyRevisionsNotImplemented returns new ListPolicyRevisionsNotImplemented from NotImplemented.
-func NewNotImplementedListPolicyRevisionsNotImplemented(v NotImplemented) ListPolicyRevisionsNotImplemented {
-	var s ListPolicyRevisionsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListPolicyRevisionsNotImplemented) listPolicyRevisionsRes() {}
-
 // A page of the revisions of one policy, newest first.
 // Ref: #
 type ListPolicyRevisionsResponse struct {
@@ -66744,92 +53471,6 @@ func (s *ListPolicyRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*ListPolicyRevisionsResponse) listPolicyRevisionsRes() {}
-
-// ListPolicyRevisionsServiceUnavailable represents sum type.
-type ListPolicyRevisionsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListPolicyRevisionsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListPolicyRevisionsServiceUnavailableType is oneOf type of ListPolicyRevisionsServiceUnavailable.
-type ListPolicyRevisionsServiceUnavailableType string
-
-// Possible values for ListPolicyRevisionsServiceUnavailableType.
-const (
-	UnavailableListPolicyRevisionsServiceUnavailable ListPolicyRevisionsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListPolicyRevisionsServiceUnavailable is Unavailable.
-func (s ListPolicyRevisionsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListPolicyRevisionsServiceUnavailable
-}
-
-// SetUnavailable sets ListPolicyRevisionsServiceUnavailable to Unavailable.
-func (s *ListPolicyRevisionsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListPolicyRevisionsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListPolicyRevisionsServiceUnavailable is Unavailable.
-func (s ListPolicyRevisionsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListPolicyRevisionsServiceUnavailable returns new ListPolicyRevisionsServiceUnavailable from Unavailable.
-func NewUnavailableListPolicyRevisionsServiceUnavailable(v Unavailable) ListPolicyRevisionsServiceUnavailable {
-	var s ListPolicyRevisionsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListPolicyRevisionsServiceUnavailable) listPolicyRevisionsRes() {}
-
-// ListPolicyRevisionsUnauthorized represents sum type.
-type ListPolicyRevisionsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListPolicyRevisionsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListPolicyRevisionsUnauthorizedType is oneOf type of ListPolicyRevisionsUnauthorized.
-type ListPolicyRevisionsUnauthorizedType string
-
-// Possible values for ListPolicyRevisionsUnauthorizedType.
-const (
-	AuthUnauthorizedListPolicyRevisionsUnauthorized ListPolicyRevisionsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListPolicyRevisionsUnauthorized is AuthUnauthorized.
-func (s ListPolicyRevisionsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListPolicyRevisionsUnauthorized
-}
-
-// SetAuthUnauthorized sets ListPolicyRevisionsUnauthorized to AuthUnauthorized.
-func (s *ListPolicyRevisionsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListPolicyRevisionsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListPolicyRevisionsUnauthorized is AuthUnauthorized.
-func (s ListPolicyRevisionsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListPolicyRevisionsUnauthorized returns new ListPolicyRevisionsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListPolicyRevisionsUnauthorized(v AuthUnauthorized) ListPolicyRevisionsUnauthorized {
-	var s ListPolicyRevisionsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListPolicyRevisionsUnauthorized) listPolicyRevisionsRes() {}
 
 // The project's live previews, newest first.
 // Ref: #
@@ -67004,49 +53645,6 @@ func NewProjPermissionDeniedListProjectMembersForbidden(v ProjPermissionDenied) 
 
 func (*ListProjectMembersForbidden) listProjectMembersRes() {}
 
-// ListProjectMembersInternalServerError represents sum type.
-type ListProjectMembersInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListProjectMembersInternalServerErrorType
-	Internal Internal
-}
-
-// ListProjectMembersInternalServerErrorType is oneOf type of ListProjectMembersInternalServerError.
-type ListProjectMembersInternalServerErrorType string
-
-// Possible values for ListProjectMembersInternalServerErrorType.
-const (
-	InternalListProjectMembersInternalServerError ListProjectMembersInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListProjectMembersInternalServerError is Internal.
-func (s ListProjectMembersInternalServerError) IsInternal() bool {
-	return s.Type == InternalListProjectMembersInternalServerError
-}
-
-// SetInternal sets ListProjectMembersInternalServerError to Internal.
-func (s *ListProjectMembersInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListProjectMembersInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListProjectMembersInternalServerError is Internal.
-func (s ListProjectMembersInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListProjectMembersInternalServerError returns new ListProjectMembersInternalServerError from Internal.
-func NewInternalListProjectMembersInternalServerError(v Internal) ListProjectMembersInternalServerError {
-	var s ListProjectMembersInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListProjectMembersInternalServerError) listProjectMembersRes() {}
-
 // ListProjectMembersNotFound represents sum type.
 type ListProjectMembersNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -67089,49 +53687,6 @@ func NewProjNotFoundListProjectMembersNotFound(v ProjNotFound) ListProjectMember
 }
 
 func (*ListProjectMembersNotFound) listProjectMembersRes() {}
-
-// ListProjectMembersNotImplemented represents sum type.
-type ListProjectMembersNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListProjectMembersNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListProjectMembersNotImplementedType is oneOf type of ListProjectMembersNotImplemented.
-type ListProjectMembersNotImplementedType string
-
-// Possible values for ListProjectMembersNotImplementedType.
-const (
-	NotImplementedListProjectMembersNotImplemented ListProjectMembersNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListProjectMembersNotImplemented is NotImplemented.
-func (s ListProjectMembersNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListProjectMembersNotImplemented
-}
-
-// SetNotImplemented sets ListProjectMembersNotImplemented to NotImplemented.
-func (s *ListProjectMembersNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListProjectMembersNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListProjectMembersNotImplemented is NotImplemented.
-func (s ListProjectMembersNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListProjectMembersNotImplemented returns new ListProjectMembersNotImplemented from NotImplemented.
-func NewNotImplementedListProjectMembersNotImplemented(v NotImplemented) ListProjectMembersNotImplemented {
-	var s ListProjectMembersNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListProjectMembersNotImplemented) listProjectMembersRes() {}
 
 type ListProjectMembersRelation string
 
@@ -67212,135 +53767,6 @@ func (s *ListProjectMembersResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*ListProjectMembersResponse) listProjectMembersRes() {}
 
-// ListProjectMembersServiceUnavailable represents sum type.
-type ListProjectMembersServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListProjectMembersServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListProjectMembersServiceUnavailableType is oneOf type of ListProjectMembersServiceUnavailable.
-type ListProjectMembersServiceUnavailableType string
-
-// Possible values for ListProjectMembersServiceUnavailableType.
-const (
-	UnavailableListProjectMembersServiceUnavailable ListProjectMembersServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListProjectMembersServiceUnavailable is Unavailable.
-func (s ListProjectMembersServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListProjectMembersServiceUnavailable
-}
-
-// SetUnavailable sets ListProjectMembersServiceUnavailable to Unavailable.
-func (s *ListProjectMembersServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListProjectMembersServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListProjectMembersServiceUnavailable is Unavailable.
-func (s ListProjectMembersServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListProjectMembersServiceUnavailable returns new ListProjectMembersServiceUnavailable from Unavailable.
-func NewUnavailableListProjectMembersServiceUnavailable(v Unavailable) ListProjectMembersServiceUnavailable {
-	var s ListProjectMembersServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListProjectMembersServiceUnavailable) listProjectMembersRes() {}
-
-// ListProjectMembersUnauthorized represents sum type.
-type ListProjectMembersUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListProjectMembersUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListProjectMembersUnauthorizedType is oneOf type of ListProjectMembersUnauthorized.
-type ListProjectMembersUnauthorizedType string
-
-// Possible values for ListProjectMembersUnauthorizedType.
-const (
-	AuthUnauthorizedListProjectMembersUnauthorized ListProjectMembersUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListProjectMembersUnauthorized is AuthUnauthorized.
-func (s ListProjectMembersUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListProjectMembersUnauthorized
-}
-
-// SetAuthUnauthorized sets ListProjectMembersUnauthorized to AuthUnauthorized.
-func (s *ListProjectMembersUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListProjectMembersUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListProjectMembersUnauthorized is AuthUnauthorized.
-func (s ListProjectMembersUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListProjectMembersUnauthorized returns new ListProjectMembersUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListProjectMembersUnauthorized(v AuthUnauthorized) ListProjectMembersUnauthorized {
-	var s ListProjectMembersUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListProjectMembersUnauthorized) listProjectMembersRes() {}
-
-// ListProjectPreviewsBadRequest represents sum type.
-type ListProjectPreviewsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListProjectPreviewsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListProjectPreviewsBadRequestType is oneOf type of ListProjectPreviewsBadRequest.
-type ListProjectPreviewsBadRequestType string
-
-// Possible values for ListProjectPreviewsBadRequestType.
-const (
-	ReqInvalidListProjectPreviewsBadRequest ListProjectPreviewsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListProjectPreviewsBadRequest is ReqInvalid.
-func (s ListProjectPreviewsBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListProjectPreviewsBadRequest
-}
-
-// SetReqInvalid sets ListProjectPreviewsBadRequest to ReqInvalid.
-func (s *ListProjectPreviewsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListProjectPreviewsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListProjectPreviewsBadRequest is ReqInvalid.
-func (s ListProjectPreviewsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListProjectPreviewsBadRequest returns new ListProjectPreviewsBadRequest from ReqInvalid.
-func NewReqInvalidListProjectPreviewsBadRequest(v ReqInvalid) ListProjectPreviewsBadRequest {
-	var s ListProjectPreviewsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListProjectPreviewsBadRequest) listProjectPreviewsRes() {}
-
 // ListProjectPreviewsForbidden represents sum type.
 type ListProjectPreviewsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -67412,49 +53838,6 @@ func NewDepPermissionDeniedListProjectPreviewsForbidden(v DepPermissionDenied) L
 
 func (*ListProjectPreviewsForbidden) listProjectPreviewsRes() {}
 
-// ListProjectPreviewsInternalServerError represents sum type.
-type ListProjectPreviewsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListProjectPreviewsInternalServerErrorType
-	Internal Internal
-}
-
-// ListProjectPreviewsInternalServerErrorType is oneOf type of ListProjectPreviewsInternalServerError.
-type ListProjectPreviewsInternalServerErrorType string
-
-// Possible values for ListProjectPreviewsInternalServerErrorType.
-const (
-	InternalListProjectPreviewsInternalServerError ListProjectPreviewsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListProjectPreviewsInternalServerError is Internal.
-func (s ListProjectPreviewsInternalServerError) IsInternal() bool {
-	return s.Type == InternalListProjectPreviewsInternalServerError
-}
-
-// SetInternal sets ListProjectPreviewsInternalServerError to Internal.
-func (s *ListProjectPreviewsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListProjectPreviewsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListProjectPreviewsInternalServerError is Internal.
-func (s ListProjectPreviewsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListProjectPreviewsInternalServerError returns new ListProjectPreviewsInternalServerError from Internal.
-func NewInternalListProjectPreviewsInternalServerError(v Internal) ListProjectPreviewsInternalServerError {
-	var s ListProjectPreviewsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListProjectPreviewsInternalServerError) listProjectPreviewsRes() {}
-
 // ListProjectPreviewsNotFound represents sum type.
 type ListProjectPreviewsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -67497,178 +53880,6 @@ func NewDepNotFoundListProjectPreviewsNotFound(v DepNotFound) ListProjectPreview
 }
 
 func (*ListProjectPreviewsNotFound) listProjectPreviewsRes() {}
-
-// ListProjectPreviewsNotImplemented represents sum type.
-type ListProjectPreviewsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListProjectPreviewsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListProjectPreviewsNotImplementedType is oneOf type of ListProjectPreviewsNotImplemented.
-type ListProjectPreviewsNotImplementedType string
-
-// Possible values for ListProjectPreviewsNotImplementedType.
-const (
-	NotImplementedListProjectPreviewsNotImplemented ListProjectPreviewsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListProjectPreviewsNotImplemented is NotImplemented.
-func (s ListProjectPreviewsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListProjectPreviewsNotImplemented
-}
-
-// SetNotImplemented sets ListProjectPreviewsNotImplemented to NotImplemented.
-func (s *ListProjectPreviewsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListProjectPreviewsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListProjectPreviewsNotImplemented is NotImplemented.
-func (s ListProjectPreviewsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListProjectPreviewsNotImplemented returns new ListProjectPreviewsNotImplemented from NotImplemented.
-func NewNotImplementedListProjectPreviewsNotImplemented(v NotImplemented) ListProjectPreviewsNotImplemented {
-	var s ListProjectPreviewsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListProjectPreviewsNotImplemented) listProjectPreviewsRes() {}
-
-// ListProjectPreviewsServiceUnavailable represents sum type.
-type ListProjectPreviewsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListProjectPreviewsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListProjectPreviewsServiceUnavailableType is oneOf type of ListProjectPreviewsServiceUnavailable.
-type ListProjectPreviewsServiceUnavailableType string
-
-// Possible values for ListProjectPreviewsServiceUnavailableType.
-const (
-	UnavailableListProjectPreviewsServiceUnavailable ListProjectPreviewsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListProjectPreviewsServiceUnavailable is Unavailable.
-func (s ListProjectPreviewsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListProjectPreviewsServiceUnavailable
-}
-
-// SetUnavailable sets ListProjectPreviewsServiceUnavailable to Unavailable.
-func (s *ListProjectPreviewsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListProjectPreviewsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListProjectPreviewsServiceUnavailable is Unavailable.
-func (s ListProjectPreviewsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListProjectPreviewsServiceUnavailable returns new ListProjectPreviewsServiceUnavailable from Unavailable.
-func NewUnavailableListProjectPreviewsServiceUnavailable(v Unavailable) ListProjectPreviewsServiceUnavailable {
-	var s ListProjectPreviewsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListProjectPreviewsServiceUnavailable) listProjectPreviewsRes() {}
-
-// ListProjectPreviewsUnauthorized represents sum type.
-type ListProjectPreviewsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListProjectPreviewsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListProjectPreviewsUnauthorizedType is oneOf type of ListProjectPreviewsUnauthorized.
-type ListProjectPreviewsUnauthorizedType string
-
-// Possible values for ListProjectPreviewsUnauthorizedType.
-const (
-	AuthUnauthorizedListProjectPreviewsUnauthorized ListProjectPreviewsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListProjectPreviewsUnauthorized is AuthUnauthorized.
-func (s ListProjectPreviewsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListProjectPreviewsUnauthorized
-}
-
-// SetAuthUnauthorized sets ListProjectPreviewsUnauthorized to AuthUnauthorized.
-func (s *ListProjectPreviewsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListProjectPreviewsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListProjectPreviewsUnauthorized is AuthUnauthorized.
-func (s ListProjectPreviewsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListProjectPreviewsUnauthorized returns new ListProjectPreviewsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListProjectPreviewsUnauthorized(v AuthUnauthorized) ListProjectPreviewsUnauthorized {
-	var s ListProjectPreviewsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListProjectPreviewsUnauthorized) listProjectPreviewsRes() {}
-
-// ListReleasesBadRequest represents sum type.
-type ListReleasesBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListReleasesBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListReleasesBadRequestType is oneOf type of ListReleasesBadRequest.
-type ListReleasesBadRequestType string
-
-// Possible values for ListReleasesBadRequestType.
-const (
-	ReqInvalidListReleasesBadRequest ListReleasesBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListReleasesBadRequest is ReqInvalid.
-func (s ListReleasesBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListReleasesBadRequest
-}
-
-// SetReqInvalid sets ListReleasesBadRequest to ReqInvalid.
-func (s *ListReleasesBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListReleasesBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListReleasesBadRequest is ReqInvalid.
-func (s ListReleasesBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListReleasesBadRequest returns new ListReleasesBadRequest from ReqInvalid.
-func NewReqInvalidListReleasesBadRequest(v ReqInvalid) ListReleasesBadRequest {
-	var s ListReleasesBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListReleasesBadRequest) listReleasesRes() {}
 
 // ListReleasesForbidden represents sum type.
 type ListReleasesForbidden struct {
@@ -67741,49 +53952,6 @@ func NewRelPermissionDeniedListReleasesForbidden(v RelPermissionDenied) ListRele
 
 func (*ListReleasesForbidden) listReleasesRes() {}
 
-// ListReleasesInternalServerError represents sum type.
-type ListReleasesInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListReleasesInternalServerErrorType
-	Internal Internal
-}
-
-// ListReleasesInternalServerErrorType is oneOf type of ListReleasesInternalServerError.
-type ListReleasesInternalServerErrorType string
-
-// Possible values for ListReleasesInternalServerErrorType.
-const (
-	InternalListReleasesInternalServerError ListReleasesInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListReleasesInternalServerError is Internal.
-func (s ListReleasesInternalServerError) IsInternal() bool {
-	return s.Type == InternalListReleasesInternalServerError
-}
-
-// SetInternal sets ListReleasesInternalServerError to Internal.
-func (s *ListReleasesInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListReleasesInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListReleasesInternalServerError is Internal.
-func (s ListReleasesInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListReleasesInternalServerError returns new ListReleasesInternalServerError from Internal.
-func NewInternalListReleasesInternalServerError(v Internal) ListReleasesInternalServerError {
-	var s ListReleasesInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListReleasesInternalServerError) listReleasesRes() {}
-
 // ListReleasesNotFound represents sum type.
 type ListReleasesNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -67825,49 +53993,6 @@ func NewRelNotFoundListReleasesNotFound(v RelNotFound) ListReleasesNotFound {
 
 func (*ListReleasesNotFound) listReleasesRes() {}
 
-// ListReleasesNotImplemented represents sum type.
-type ListReleasesNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListReleasesNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListReleasesNotImplementedType is oneOf type of ListReleasesNotImplemented.
-type ListReleasesNotImplementedType string
-
-// Possible values for ListReleasesNotImplementedType.
-const (
-	NotImplementedListReleasesNotImplemented ListReleasesNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListReleasesNotImplemented is NotImplemented.
-func (s ListReleasesNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListReleasesNotImplemented
-}
-
-// SetNotImplemented sets ListReleasesNotImplemented to NotImplemented.
-func (s *ListReleasesNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListReleasesNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListReleasesNotImplemented is NotImplemented.
-func (s ListReleasesNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListReleasesNotImplemented returns new ListReleasesNotImplemented from NotImplemented.
-func NewNotImplementedListReleasesNotImplemented(v NotImplemented) ListReleasesNotImplemented {
-	var s ListReleasesNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListReleasesNotImplemented) listReleasesRes() {}
-
 // A page of the project's releases, newest first.
 // Ref: #
 type ListReleasesResponse struct {
@@ -67898,133 +54023,6 @@ func (s *ListReleasesResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*ListReleasesResponse) listReleasesRes() {}
-
-// ListReleasesServiceUnavailable represents sum type.
-type ListReleasesServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListReleasesServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListReleasesServiceUnavailableType is oneOf type of ListReleasesServiceUnavailable.
-type ListReleasesServiceUnavailableType string
-
-// Possible values for ListReleasesServiceUnavailableType.
-const (
-	UnavailableListReleasesServiceUnavailable ListReleasesServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListReleasesServiceUnavailable is Unavailable.
-func (s ListReleasesServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListReleasesServiceUnavailable
-}
-
-// SetUnavailable sets ListReleasesServiceUnavailable to Unavailable.
-func (s *ListReleasesServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListReleasesServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListReleasesServiceUnavailable is Unavailable.
-func (s ListReleasesServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListReleasesServiceUnavailable returns new ListReleasesServiceUnavailable from Unavailable.
-func NewUnavailableListReleasesServiceUnavailable(v Unavailable) ListReleasesServiceUnavailable {
-	var s ListReleasesServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListReleasesServiceUnavailable) listReleasesRes() {}
-
-// ListReleasesUnauthorized represents sum type.
-type ListReleasesUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListReleasesUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListReleasesUnauthorizedType is oneOf type of ListReleasesUnauthorized.
-type ListReleasesUnauthorizedType string
-
-// Possible values for ListReleasesUnauthorizedType.
-const (
-	AuthUnauthorizedListReleasesUnauthorized ListReleasesUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListReleasesUnauthorized is AuthUnauthorized.
-func (s ListReleasesUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListReleasesUnauthorized
-}
-
-// SetAuthUnauthorized sets ListReleasesUnauthorized to AuthUnauthorized.
-func (s *ListReleasesUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListReleasesUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListReleasesUnauthorized is AuthUnauthorized.
-func (s ListReleasesUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListReleasesUnauthorized returns new ListReleasesUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListReleasesUnauthorized(v AuthUnauthorized) ListReleasesUnauthorized {
-	var s ListReleasesUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListReleasesUnauthorized) listReleasesRes() {}
-
-// ListSchemasBadRequest represents sum type.
-type ListSchemasBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListSchemasBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListSchemasBadRequestType is oneOf type of ListSchemasBadRequest.
-type ListSchemasBadRequestType string
-
-// Possible values for ListSchemasBadRequestType.
-const (
-	ReqInvalidListSchemasBadRequest ListSchemasBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListSchemasBadRequest is ReqInvalid.
-func (s ListSchemasBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidListSchemasBadRequest }
-
-// SetReqInvalid sets ListSchemasBadRequest to ReqInvalid.
-func (s *ListSchemasBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListSchemasBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListSchemasBadRequest is ReqInvalid.
-func (s ListSchemasBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListSchemasBadRequest returns new ListSchemasBadRequest from ReqInvalid.
-func NewReqInvalidListSchemasBadRequest(v ReqInvalid) ListSchemasBadRequest {
-	var s ListSchemasBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListSchemasBadRequest) listSchemasRes() {}
 
 // ListSchemasForbidden represents sum type.
 type ListSchemasForbidden struct {
@@ -68096,49 +54094,6 @@ func NewSchPermissionDeniedListSchemasForbidden(v SchPermissionDenied) ListSchem
 }
 
 func (*ListSchemasForbidden) listSchemasRes() {}
-
-// ListSchemasInternalServerError represents sum type.
-type ListSchemasInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListSchemasInternalServerErrorType
-	Internal Internal
-}
-
-// ListSchemasInternalServerErrorType is oneOf type of ListSchemasInternalServerError.
-type ListSchemasInternalServerErrorType string
-
-// Possible values for ListSchemasInternalServerErrorType.
-const (
-	InternalListSchemasInternalServerError ListSchemasInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListSchemasInternalServerError is Internal.
-func (s ListSchemasInternalServerError) IsInternal() bool {
-	return s.Type == InternalListSchemasInternalServerError
-}
-
-// SetInternal sets ListSchemasInternalServerError to Internal.
-func (s *ListSchemasInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListSchemasInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListSchemasInternalServerError is Internal.
-func (s ListSchemasInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListSchemasInternalServerError returns new ListSchemasInternalServerError from Internal.
-func NewInternalListSchemasInternalServerError(v Internal) ListSchemasInternalServerError {
-	var s ListSchemasInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListSchemasInternalServerError) listSchemasRes() {}
 
 type ListSchemasKind string
 
@@ -68215,49 +54170,6 @@ func NewSchNotFoundListSchemasNotFound(v SchNotFound) ListSchemasNotFound {
 
 func (*ListSchemasNotFound) listSchemasRes() {}
 
-// ListSchemasNotImplemented represents sum type.
-type ListSchemasNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListSchemasNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListSchemasNotImplementedType is oneOf type of ListSchemasNotImplemented.
-type ListSchemasNotImplementedType string
-
-// Possible values for ListSchemasNotImplementedType.
-const (
-	NotImplementedListSchemasNotImplemented ListSchemasNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListSchemasNotImplemented is NotImplemented.
-func (s ListSchemasNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListSchemasNotImplemented
-}
-
-// SetNotImplemented sets ListSchemasNotImplemented to NotImplemented.
-func (s *ListSchemasNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListSchemasNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListSchemasNotImplemented is NotImplemented.
-func (s ListSchemasNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListSchemasNotImplemented returns new ListSchemasNotImplemented from NotImplemented.
-func NewNotImplementedListSchemasNotImplemented(v NotImplemented) ListSchemasNotImplemented {
-	var s ListSchemasNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListSchemasNotImplemented) listSchemasRes() {}
-
 // A page of schemas, newest first.
 // Ref: #
 type ListSchemasResponse struct {
@@ -68330,135 +54242,6 @@ func (s *ListSchemasRevisions) UnmarshalText(data []byte) error {
 	}
 }
 
-// ListSchemasServiceUnavailable represents sum type.
-type ListSchemasServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListSchemasServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListSchemasServiceUnavailableType is oneOf type of ListSchemasServiceUnavailable.
-type ListSchemasServiceUnavailableType string
-
-// Possible values for ListSchemasServiceUnavailableType.
-const (
-	UnavailableListSchemasServiceUnavailable ListSchemasServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListSchemasServiceUnavailable is Unavailable.
-func (s ListSchemasServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListSchemasServiceUnavailable
-}
-
-// SetUnavailable sets ListSchemasServiceUnavailable to Unavailable.
-func (s *ListSchemasServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListSchemasServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListSchemasServiceUnavailable is Unavailable.
-func (s ListSchemasServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListSchemasServiceUnavailable returns new ListSchemasServiceUnavailable from Unavailable.
-func NewUnavailableListSchemasServiceUnavailable(v Unavailable) ListSchemasServiceUnavailable {
-	var s ListSchemasServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListSchemasServiceUnavailable) listSchemasRes() {}
-
-// ListSchemasUnauthorized represents sum type.
-type ListSchemasUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListSchemasUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListSchemasUnauthorizedType is oneOf type of ListSchemasUnauthorized.
-type ListSchemasUnauthorizedType string
-
-// Possible values for ListSchemasUnauthorizedType.
-const (
-	AuthUnauthorizedListSchemasUnauthorized ListSchemasUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListSchemasUnauthorized is AuthUnauthorized.
-func (s ListSchemasUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListSchemasUnauthorized
-}
-
-// SetAuthUnauthorized sets ListSchemasUnauthorized to AuthUnauthorized.
-func (s *ListSchemasUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListSchemasUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListSchemasUnauthorized is AuthUnauthorized.
-func (s ListSchemasUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListSchemasUnauthorized returns new ListSchemasUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListSchemasUnauthorized(v AuthUnauthorized) ListSchemasUnauthorized {
-	var s ListSchemasUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListSchemasUnauthorized) listSchemasRes() {}
-
-// ListUserIdentityLinksBadRequest represents sum type.
-type ListUserIdentityLinksBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListUserIdentityLinksBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListUserIdentityLinksBadRequestType is oneOf type of ListUserIdentityLinksBadRequest.
-type ListUserIdentityLinksBadRequestType string
-
-// Possible values for ListUserIdentityLinksBadRequestType.
-const (
-	ReqInvalidListUserIdentityLinksBadRequest ListUserIdentityLinksBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListUserIdentityLinksBadRequest is ReqInvalid.
-func (s ListUserIdentityLinksBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListUserIdentityLinksBadRequest
-}
-
-// SetReqInvalid sets ListUserIdentityLinksBadRequest to ReqInvalid.
-func (s *ListUserIdentityLinksBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListUserIdentityLinksBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListUserIdentityLinksBadRequest is ReqInvalid.
-func (s ListUserIdentityLinksBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListUserIdentityLinksBadRequest returns new ListUserIdentityLinksBadRequest from ReqInvalid.
-func NewReqInvalidListUserIdentityLinksBadRequest(v ReqInvalid) ListUserIdentityLinksBadRequest {
-	var s ListUserIdentityLinksBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListUserIdentityLinksBadRequest) listUserIdentityLinksRes() {}
-
 // ListUserIdentityLinksForbidden represents sum type.
 type ListUserIdentityLinksForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -68530,49 +54313,6 @@ func NewUserPermissionDeniedListUserIdentityLinksForbidden(v UserPermissionDenie
 
 func (*ListUserIdentityLinksForbidden) listUserIdentityLinksRes() {}
 
-// ListUserIdentityLinksInternalServerError represents sum type.
-type ListUserIdentityLinksInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListUserIdentityLinksInternalServerErrorType
-	Internal Internal
-}
-
-// ListUserIdentityLinksInternalServerErrorType is oneOf type of ListUserIdentityLinksInternalServerError.
-type ListUserIdentityLinksInternalServerErrorType string
-
-// Possible values for ListUserIdentityLinksInternalServerErrorType.
-const (
-	InternalListUserIdentityLinksInternalServerError ListUserIdentityLinksInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListUserIdentityLinksInternalServerError is Internal.
-func (s ListUserIdentityLinksInternalServerError) IsInternal() bool {
-	return s.Type == InternalListUserIdentityLinksInternalServerError
-}
-
-// SetInternal sets ListUserIdentityLinksInternalServerError to Internal.
-func (s *ListUserIdentityLinksInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListUserIdentityLinksInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListUserIdentityLinksInternalServerError is Internal.
-func (s ListUserIdentityLinksInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListUserIdentityLinksInternalServerError returns new ListUserIdentityLinksInternalServerError from Internal.
-func NewInternalListUserIdentityLinksInternalServerError(v Internal) ListUserIdentityLinksInternalServerError {
-	var s ListUserIdentityLinksInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListUserIdentityLinksInternalServerError) listUserIdentityLinksRes() {}
-
 // ListUserIdentityLinksNotFound represents sum type.
 type ListUserIdentityLinksNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -68615,49 +54355,6 @@ func NewUserNotFoundListUserIdentityLinksNotFound(v UserNotFound) ListUserIdenti
 }
 
 func (*ListUserIdentityLinksNotFound) listUserIdentityLinksRes() {}
-
-// ListUserIdentityLinksNotImplemented represents sum type.
-type ListUserIdentityLinksNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListUserIdentityLinksNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListUserIdentityLinksNotImplementedType is oneOf type of ListUserIdentityLinksNotImplemented.
-type ListUserIdentityLinksNotImplementedType string
-
-// Possible values for ListUserIdentityLinksNotImplementedType.
-const (
-	NotImplementedListUserIdentityLinksNotImplemented ListUserIdentityLinksNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListUserIdentityLinksNotImplemented is NotImplemented.
-func (s ListUserIdentityLinksNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListUserIdentityLinksNotImplemented
-}
-
-// SetNotImplemented sets ListUserIdentityLinksNotImplemented to NotImplemented.
-func (s *ListUserIdentityLinksNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListUserIdentityLinksNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListUserIdentityLinksNotImplemented is NotImplemented.
-func (s ListUserIdentityLinksNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListUserIdentityLinksNotImplemented returns new ListUserIdentityLinksNotImplemented from NotImplemented.
-func NewNotImplementedListUserIdentityLinksNotImplemented(v NotImplemented) ListUserIdentityLinksNotImplemented {
-	var s ListUserIdentityLinksNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListUserIdentityLinksNotImplemented) listUserIdentityLinksRes() {}
 
 // Response containing the provider accounts linked to the user.
 // Ref: #
@@ -68717,135 +54414,6 @@ func (s *ListUserIdentityLinksResponseHeaders) SetResponse(val ListUserIdentityL
 }
 
 func (*ListUserIdentityLinksResponseHeaders) listMyIdentityLinksRes() {}
-
-// ListUserIdentityLinksServiceUnavailable represents sum type.
-type ListUserIdentityLinksServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListUserIdentityLinksServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListUserIdentityLinksServiceUnavailableType is oneOf type of ListUserIdentityLinksServiceUnavailable.
-type ListUserIdentityLinksServiceUnavailableType string
-
-// Possible values for ListUserIdentityLinksServiceUnavailableType.
-const (
-	UnavailableListUserIdentityLinksServiceUnavailable ListUserIdentityLinksServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListUserIdentityLinksServiceUnavailable is Unavailable.
-func (s ListUserIdentityLinksServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListUserIdentityLinksServiceUnavailable
-}
-
-// SetUnavailable sets ListUserIdentityLinksServiceUnavailable to Unavailable.
-func (s *ListUserIdentityLinksServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListUserIdentityLinksServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListUserIdentityLinksServiceUnavailable is Unavailable.
-func (s ListUserIdentityLinksServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListUserIdentityLinksServiceUnavailable returns new ListUserIdentityLinksServiceUnavailable from Unavailable.
-func NewUnavailableListUserIdentityLinksServiceUnavailable(v Unavailable) ListUserIdentityLinksServiceUnavailable {
-	var s ListUserIdentityLinksServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListUserIdentityLinksServiceUnavailable) listUserIdentityLinksRes() {}
-
-// ListUserIdentityLinksUnauthorized represents sum type.
-type ListUserIdentityLinksUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListUserIdentityLinksUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListUserIdentityLinksUnauthorizedType is oneOf type of ListUserIdentityLinksUnauthorized.
-type ListUserIdentityLinksUnauthorizedType string
-
-// Possible values for ListUserIdentityLinksUnauthorizedType.
-const (
-	AuthUnauthorizedListUserIdentityLinksUnauthorized ListUserIdentityLinksUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListUserIdentityLinksUnauthorized is AuthUnauthorized.
-func (s ListUserIdentityLinksUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListUserIdentityLinksUnauthorized
-}
-
-// SetAuthUnauthorized sets ListUserIdentityLinksUnauthorized to AuthUnauthorized.
-func (s *ListUserIdentityLinksUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListUserIdentityLinksUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListUserIdentityLinksUnauthorized is AuthUnauthorized.
-func (s ListUserIdentityLinksUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListUserIdentityLinksUnauthorized returns new ListUserIdentityLinksUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListUserIdentityLinksUnauthorized(v AuthUnauthorized) ListUserIdentityLinksUnauthorized {
-	var s ListUserIdentityLinksUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListUserIdentityLinksUnauthorized) listUserIdentityLinksRes() {}
-
-// ListUserPasskeysBadRequest represents sum type.
-type ListUserPasskeysBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListUserPasskeysBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListUserPasskeysBadRequestType is oneOf type of ListUserPasskeysBadRequest.
-type ListUserPasskeysBadRequestType string
-
-// Possible values for ListUserPasskeysBadRequestType.
-const (
-	ReqInvalidListUserPasskeysBadRequest ListUserPasskeysBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListUserPasskeysBadRequest is ReqInvalid.
-func (s ListUserPasskeysBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListUserPasskeysBadRequest
-}
-
-// SetReqInvalid sets ListUserPasskeysBadRequest to ReqInvalid.
-func (s *ListUserPasskeysBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListUserPasskeysBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListUserPasskeysBadRequest is ReqInvalid.
-func (s ListUserPasskeysBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListUserPasskeysBadRequest returns new ListUserPasskeysBadRequest from ReqInvalid.
-func NewReqInvalidListUserPasskeysBadRequest(v ReqInvalid) ListUserPasskeysBadRequest {
-	var s ListUserPasskeysBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListUserPasskeysBadRequest) listUserPasskeysRes() {}
 
 // ListUserPasskeysForbidden represents sum type.
 type ListUserPasskeysForbidden struct {
@@ -68918,49 +54486,6 @@ func NewUserPermissionDeniedListUserPasskeysForbidden(v UserPermissionDenied) Li
 
 func (*ListUserPasskeysForbidden) listUserPasskeysRes() {}
 
-// ListUserPasskeysInternalServerError represents sum type.
-type ListUserPasskeysInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListUserPasskeysInternalServerErrorType
-	Internal Internal
-}
-
-// ListUserPasskeysInternalServerErrorType is oneOf type of ListUserPasskeysInternalServerError.
-type ListUserPasskeysInternalServerErrorType string
-
-// Possible values for ListUserPasskeysInternalServerErrorType.
-const (
-	InternalListUserPasskeysInternalServerError ListUserPasskeysInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListUserPasskeysInternalServerError is Internal.
-func (s ListUserPasskeysInternalServerError) IsInternal() bool {
-	return s.Type == InternalListUserPasskeysInternalServerError
-}
-
-// SetInternal sets ListUserPasskeysInternalServerError to Internal.
-func (s *ListUserPasskeysInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListUserPasskeysInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListUserPasskeysInternalServerError is Internal.
-func (s ListUserPasskeysInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListUserPasskeysInternalServerError returns new ListUserPasskeysInternalServerError from Internal.
-func NewInternalListUserPasskeysInternalServerError(v Internal) ListUserPasskeysInternalServerError {
-	var s ListUserPasskeysInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListUserPasskeysInternalServerError) listUserPasskeysRes() {}
-
 // ListUserPasskeysNotFound represents sum type.
 type ListUserPasskeysNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -69003,49 +54528,6 @@ func NewUserNotFoundListUserPasskeysNotFound(v UserNotFound) ListUserPasskeysNot
 }
 
 func (*ListUserPasskeysNotFound) listUserPasskeysRes() {}
-
-// ListUserPasskeysNotImplemented represents sum type.
-type ListUserPasskeysNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListUserPasskeysNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListUserPasskeysNotImplementedType is oneOf type of ListUserPasskeysNotImplemented.
-type ListUserPasskeysNotImplementedType string
-
-// Possible values for ListUserPasskeysNotImplementedType.
-const (
-	NotImplementedListUserPasskeysNotImplemented ListUserPasskeysNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListUserPasskeysNotImplemented is NotImplemented.
-func (s ListUserPasskeysNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListUserPasskeysNotImplemented
-}
-
-// SetNotImplemented sets ListUserPasskeysNotImplemented to NotImplemented.
-func (s *ListUserPasskeysNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListUserPasskeysNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListUserPasskeysNotImplemented is NotImplemented.
-func (s ListUserPasskeysNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListUserPasskeysNotImplemented returns new ListUserPasskeysNotImplemented from NotImplemented.
-func NewNotImplementedListUserPasskeysNotImplemented(v NotImplemented) ListUserPasskeysNotImplemented {
-	var s ListUserPasskeysNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListUserPasskeysNotImplemented) listUserPasskeysRes() {}
 
 // Response containing the user's passkeys.
 // Ref: #
@@ -69145,135 +54627,6 @@ func (s *ListUserPasskeysResponsePasskeysItem) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
-// ListUserPasskeysServiceUnavailable represents sum type.
-type ListUserPasskeysServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListUserPasskeysServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListUserPasskeysServiceUnavailableType is oneOf type of ListUserPasskeysServiceUnavailable.
-type ListUserPasskeysServiceUnavailableType string
-
-// Possible values for ListUserPasskeysServiceUnavailableType.
-const (
-	UnavailableListUserPasskeysServiceUnavailable ListUserPasskeysServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListUserPasskeysServiceUnavailable is Unavailable.
-func (s ListUserPasskeysServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListUserPasskeysServiceUnavailable
-}
-
-// SetUnavailable sets ListUserPasskeysServiceUnavailable to Unavailable.
-func (s *ListUserPasskeysServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListUserPasskeysServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListUserPasskeysServiceUnavailable is Unavailable.
-func (s ListUserPasskeysServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListUserPasskeysServiceUnavailable returns new ListUserPasskeysServiceUnavailable from Unavailable.
-func NewUnavailableListUserPasskeysServiceUnavailable(v Unavailable) ListUserPasskeysServiceUnavailable {
-	var s ListUserPasskeysServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListUserPasskeysServiceUnavailable) listUserPasskeysRes() {}
-
-// ListUserPasskeysUnauthorized represents sum type.
-type ListUserPasskeysUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListUserPasskeysUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListUserPasskeysUnauthorizedType is oneOf type of ListUserPasskeysUnauthorized.
-type ListUserPasskeysUnauthorizedType string
-
-// Possible values for ListUserPasskeysUnauthorizedType.
-const (
-	AuthUnauthorizedListUserPasskeysUnauthorized ListUserPasskeysUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListUserPasskeysUnauthorized is AuthUnauthorized.
-func (s ListUserPasskeysUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListUserPasskeysUnauthorized
-}
-
-// SetAuthUnauthorized sets ListUserPasskeysUnauthorized to AuthUnauthorized.
-func (s *ListUserPasskeysUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListUserPasskeysUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListUserPasskeysUnauthorized is AuthUnauthorized.
-func (s ListUserPasskeysUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListUserPasskeysUnauthorized returns new ListUserPasskeysUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListUserPasskeysUnauthorized(v AuthUnauthorized) ListUserPasskeysUnauthorized {
-	var s ListUserPasskeysUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListUserPasskeysUnauthorized) listUserPasskeysRes() {}
-
-// ListUserTeamsBadRequest represents sum type.
-type ListUserTeamsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListUserTeamsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListUserTeamsBadRequestType is oneOf type of ListUserTeamsBadRequest.
-type ListUserTeamsBadRequestType string
-
-// Possible values for ListUserTeamsBadRequestType.
-const (
-	ReqInvalidListUserTeamsBadRequest ListUserTeamsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListUserTeamsBadRequest is ReqInvalid.
-func (s ListUserTeamsBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListUserTeamsBadRequest
-}
-
-// SetReqInvalid sets ListUserTeamsBadRequest to ReqInvalid.
-func (s *ListUserTeamsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListUserTeamsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListUserTeamsBadRequest is ReqInvalid.
-func (s ListUserTeamsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListUserTeamsBadRequest returns new ListUserTeamsBadRequest from ReqInvalid.
-func NewReqInvalidListUserTeamsBadRequest(v ReqInvalid) ListUserTeamsBadRequest {
-	var s ListUserTeamsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListUserTeamsBadRequest) listUserTeamsRes() {}
-
 // ListUserTeamsForbidden represents sum type.
 type ListUserTeamsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -69345,49 +54698,6 @@ func NewUserPermissionDeniedListUserTeamsForbidden(v UserPermissionDenied) ListU
 
 func (*ListUserTeamsForbidden) listUserTeamsRes() {}
 
-// ListUserTeamsInternalServerError represents sum type.
-type ListUserTeamsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListUserTeamsInternalServerErrorType
-	Internal Internal
-}
-
-// ListUserTeamsInternalServerErrorType is oneOf type of ListUserTeamsInternalServerError.
-type ListUserTeamsInternalServerErrorType string
-
-// Possible values for ListUserTeamsInternalServerErrorType.
-const (
-	InternalListUserTeamsInternalServerError ListUserTeamsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListUserTeamsInternalServerError is Internal.
-func (s ListUserTeamsInternalServerError) IsInternal() bool {
-	return s.Type == InternalListUserTeamsInternalServerError
-}
-
-// SetInternal sets ListUserTeamsInternalServerError to Internal.
-func (s *ListUserTeamsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListUserTeamsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListUserTeamsInternalServerError is Internal.
-func (s ListUserTeamsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListUserTeamsInternalServerError returns new ListUserTeamsInternalServerError from Internal.
-func NewInternalListUserTeamsInternalServerError(v Internal) ListUserTeamsInternalServerError {
-	var s ListUserTeamsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListUserTeamsInternalServerError) listUserTeamsRes() {}
-
 // ListUserTeamsNotFound represents sum type.
 type ListUserTeamsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -69430,49 +54740,6 @@ func NewUserNotFoundListUserTeamsNotFound(v UserNotFound) ListUserTeamsNotFound 
 }
 
 func (*ListUserTeamsNotFound) listUserTeamsRes() {}
-
-// ListUserTeamsNotImplemented represents sum type.
-type ListUserTeamsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListUserTeamsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListUserTeamsNotImplementedType is oneOf type of ListUserTeamsNotImplemented.
-type ListUserTeamsNotImplementedType string
-
-// Possible values for ListUserTeamsNotImplementedType.
-const (
-	NotImplementedListUserTeamsNotImplemented ListUserTeamsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListUserTeamsNotImplemented is NotImplemented.
-func (s ListUserTeamsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListUserTeamsNotImplemented
-}
-
-// SetNotImplemented sets ListUserTeamsNotImplemented to NotImplemented.
-func (s *ListUserTeamsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListUserTeamsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListUserTeamsNotImplemented is NotImplemented.
-func (s ListUserTeamsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListUserTeamsNotImplemented returns new ListUserTeamsNotImplemented from NotImplemented.
-func NewNotImplementedListUserTeamsNotImplemented(v NotImplemented) ListUserTeamsNotImplemented {
-	var s ListUserTeamsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListUserTeamsNotImplemented) listUserTeamsRes() {}
 
 // Paginated list of the teams a user belongs to.
 // Ref: #
@@ -69532,135 +54799,6 @@ func (s *ListUserTeamsResponseHeaders) SetResponse(val ListUserTeamsResponse) {
 }
 
 func (*ListUserTeamsResponseHeaders) listMyTeamsRes() {}
-
-// ListUserTeamsServiceUnavailable represents sum type.
-type ListUserTeamsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListUserTeamsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListUserTeamsServiceUnavailableType is oneOf type of ListUserTeamsServiceUnavailable.
-type ListUserTeamsServiceUnavailableType string
-
-// Possible values for ListUserTeamsServiceUnavailableType.
-const (
-	UnavailableListUserTeamsServiceUnavailable ListUserTeamsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListUserTeamsServiceUnavailable is Unavailable.
-func (s ListUserTeamsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListUserTeamsServiceUnavailable
-}
-
-// SetUnavailable sets ListUserTeamsServiceUnavailable to Unavailable.
-func (s *ListUserTeamsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListUserTeamsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListUserTeamsServiceUnavailable is Unavailable.
-func (s ListUserTeamsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListUserTeamsServiceUnavailable returns new ListUserTeamsServiceUnavailable from Unavailable.
-func NewUnavailableListUserTeamsServiceUnavailable(v Unavailable) ListUserTeamsServiceUnavailable {
-	var s ListUserTeamsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListUserTeamsServiceUnavailable) listUserTeamsRes() {}
-
-// ListUserTeamsUnauthorized represents sum type.
-type ListUserTeamsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListUserTeamsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListUserTeamsUnauthorizedType is oneOf type of ListUserTeamsUnauthorized.
-type ListUserTeamsUnauthorizedType string
-
-// Possible values for ListUserTeamsUnauthorizedType.
-const (
-	AuthUnauthorizedListUserTeamsUnauthorized ListUserTeamsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListUserTeamsUnauthorized is AuthUnauthorized.
-func (s ListUserTeamsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListUserTeamsUnauthorized
-}
-
-// SetAuthUnauthorized sets ListUserTeamsUnauthorized to AuthUnauthorized.
-func (s *ListUserTeamsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListUserTeamsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListUserTeamsUnauthorized is AuthUnauthorized.
-func (s ListUserTeamsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListUserTeamsUnauthorized returns new ListUserTeamsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListUserTeamsUnauthorized(v AuthUnauthorized) ListUserTeamsUnauthorized {
-	var s ListUserTeamsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListUserTeamsUnauthorized) listUserTeamsRes() {}
-
-// ListVariablesBadRequest represents sum type.
-type ListVariablesBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       ListVariablesBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// ListVariablesBadRequestType is oneOf type of ListVariablesBadRequest.
-type ListVariablesBadRequestType string
-
-// Possible values for ListVariablesBadRequestType.
-const (
-	ReqInvalidListVariablesBadRequest ListVariablesBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether ListVariablesBadRequest is ReqInvalid.
-func (s ListVariablesBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListVariablesBadRequest
-}
-
-// SetReqInvalid sets ListVariablesBadRequest to ReqInvalid.
-func (s *ListVariablesBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListVariablesBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListVariablesBadRequest is ReqInvalid.
-func (s ListVariablesBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListVariablesBadRequest returns new ListVariablesBadRequest from ReqInvalid.
-func NewReqInvalidListVariablesBadRequest(v ReqInvalid) ListVariablesBadRequest {
-	var s ListVariablesBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListVariablesBadRequest) listVariablesRes() {}
 
 // ListVariablesForbidden represents sum type.
 type ListVariablesForbidden struct {
@@ -69733,49 +54871,6 @@ func NewVarPermissionDeniedListVariablesForbidden(v VarPermissionDenied) ListVar
 
 func (*ListVariablesForbidden) listVariablesRes() {}
 
-// ListVariablesInternalServerError represents sum type.
-type ListVariablesInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     ListVariablesInternalServerErrorType
-	Internal Internal
-}
-
-// ListVariablesInternalServerErrorType is oneOf type of ListVariablesInternalServerError.
-type ListVariablesInternalServerErrorType string
-
-// Possible values for ListVariablesInternalServerErrorType.
-const (
-	InternalListVariablesInternalServerError ListVariablesInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether ListVariablesInternalServerError is Internal.
-func (s ListVariablesInternalServerError) IsInternal() bool {
-	return s.Type == InternalListVariablesInternalServerError
-}
-
-// SetInternal sets ListVariablesInternalServerError to Internal.
-func (s *ListVariablesInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalListVariablesInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if ListVariablesInternalServerError is Internal.
-func (s ListVariablesInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalListVariablesInternalServerError returns new ListVariablesInternalServerError from Internal.
-func NewInternalListVariablesInternalServerError(v Internal) ListVariablesInternalServerError {
-	var s ListVariablesInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*ListVariablesInternalServerError) listVariablesRes() {}
-
 // ListVariablesNotFound represents sum type.
 type ListVariablesNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -69818,178 +54913,6 @@ func NewVarNotFoundListVariablesNotFound(v VarNotFound) ListVariablesNotFound {
 }
 
 func (*ListVariablesNotFound) listVariablesRes() {}
-
-// ListVariablesNotImplemented represents sum type.
-type ListVariablesNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           ListVariablesNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// ListVariablesNotImplementedType is oneOf type of ListVariablesNotImplemented.
-type ListVariablesNotImplementedType string
-
-// Possible values for ListVariablesNotImplementedType.
-const (
-	NotImplementedListVariablesNotImplemented ListVariablesNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether ListVariablesNotImplemented is NotImplemented.
-func (s ListVariablesNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedListVariablesNotImplemented
-}
-
-// SetNotImplemented sets ListVariablesNotImplemented to NotImplemented.
-func (s *ListVariablesNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedListVariablesNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if ListVariablesNotImplemented is NotImplemented.
-func (s ListVariablesNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedListVariablesNotImplemented returns new ListVariablesNotImplemented from NotImplemented.
-func NewNotImplementedListVariablesNotImplemented(v NotImplemented) ListVariablesNotImplemented {
-	var s ListVariablesNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*ListVariablesNotImplemented) listVariablesRes() {}
-
-// ListVariablesServiceUnavailable represents sum type.
-type ListVariablesServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListVariablesServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// ListVariablesServiceUnavailableType is oneOf type of ListVariablesServiceUnavailable.
-type ListVariablesServiceUnavailableType string
-
-// Possible values for ListVariablesServiceUnavailableType.
-const (
-	UnavailableListVariablesServiceUnavailable ListVariablesServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether ListVariablesServiceUnavailable is Unavailable.
-func (s ListVariablesServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableListVariablesServiceUnavailable
-}
-
-// SetUnavailable sets ListVariablesServiceUnavailable to Unavailable.
-func (s *ListVariablesServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableListVariablesServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if ListVariablesServiceUnavailable is Unavailable.
-func (s ListVariablesServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableListVariablesServiceUnavailable returns new ListVariablesServiceUnavailable from Unavailable.
-func NewUnavailableListVariablesServiceUnavailable(v Unavailable) ListVariablesServiceUnavailable {
-	var s ListVariablesServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*ListVariablesServiceUnavailable) listVariablesRes() {}
-
-// ListVariablesUnauthorized represents sum type.
-type ListVariablesUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             ListVariablesUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// ListVariablesUnauthorizedType is oneOf type of ListVariablesUnauthorized.
-type ListVariablesUnauthorizedType string
-
-// Possible values for ListVariablesUnauthorizedType.
-const (
-	AuthUnauthorizedListVariablesUnauthorized ListVariablesUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether ListVariablesUnauthorized is AuthUnauthorized.
-func (s ListVariablesUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedListVariablesUnauthorized
-}
-
-// SetAuthUnauthorized sets ListVariablesUnauthorized to AuthUnauthorized.
-func (s *ListVariablesUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedListVariablesUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListVariablesUnauthorized is AuthUnauthorized.
-func (s ListVariablesUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedListVariablesUnauthorized returns new ListVariablesUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedListVariablesUnauthorized(v AuthUnauthorized) ListVariablesUnauthorized {
-	var s ListVariablesUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*ListVariablesUnauthorized) listVariablesRes() {}
-
-// LookupInvitationBadRequest represents sum type.
-type LookupInvitationBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       LookupInvitationBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// LookupInvitationBadRequestType is oneOf type of LookupInvitationBadRequest.
-type LookupInvitationBadRequestType string
-
-// Possible values for LookupInvitationBadRequestType.
-const (
-	ReqInvalidLookupInvitationBadRequest LookupInvitationBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether LookupInvitationBadRequest is ReqInvalid.
-func (s LookupInvitationBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidLookupInvitationBadRequest
-}
-
-// SetReqInvalid sets LookupInvitationBadRequest to ReqInvalid.
-func (s *LookupInvitationBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidLookupInvitationBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if LookupInvitationBadRequest is ReqInvalid.
-func (s LookupInvitationBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidLookupInvitationBadRequest returns new LookupInvitationBadRequest from ReqInvalid.
-func NewReqInvalidLookupInvitationBadRequest(v ReqInvalid) LookupInvitationBadRequest {
-	var s LookupInvitationBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*LookupInvitationBadRequest) lookupInvitationRes() {}
 
 // LookupInvitationForbidden represents sum type.
 type LookupInvitationForbidden struct {
@@ -70062,49 +54985,6 @@ func NewAuthScopeInsufficientLookupInvitationForbidden(v AuthScopeInsufficient) 
 
 func (*LookupInvitationForbidden) lookupInvitationRes() {}
 
-// LookupInvitationInternalServerError represents sum type.
-type LookupInvitationInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     LookupInvitationInternalServerErrorType
-	Internal Internal
-}
-
-// LookupInvitationInternalServerErrorType is oneOf type of LookupInvitationInternalServerError.
-type LookupInvitationInternalServerErrorType string
-
-// Possible values for LookupInvitationInternalServerErrorType.
-const (
-	InternalLookupInvitationInternalServerError LookupInvitationInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether LookupInvitationInternalServerError is Internal.
-func (s LookupInvitationInternalServerError) IsInternal() bool {
-	return s.Type == InternalLookupInvitationInternalServerError
-}
-
-// SetInternal sets LookupInvitationInternalServerError to Internal.
-func (s *LookupInvitationInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalLookupInvitationInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if LookupInvitationInternalServerError is Internal.
-func (s LookupInvitationInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalLookupInvitationInternalServerError returns new LookupInvitationInternalServerError from Internal.
-func NewInternalLookupInvitationInternalServerError(v Internal) LookupInvitationInternalServerError {
-	var s LookupInvitationInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*LookupInvitationInternalServerError) lookupInvitationRes() {}
-
 // LookupInvitationNotFound represents sum type.
 type LookupInvitationNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -70147,135 +55027,6 @@ func NewInvNotFoundLookupInvitationNotFound(v InvNotFound) LookupInvitationNotFo
 }
 
 func (*LookupInvitationNotFound) lookupInvitationRes() {}
-
-// LookupInvitationNotImplemented represents sum type.
-type LookupInvitationNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           LookupInvitationNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// LookupInvitationNotImplementedType is oneOf type of LookupInvitationNotImplemented.
-type LookupInvitationNotImplementedType string
-
-// Possible values for LookupInvitationNotImplementedType.
-const (
-	NotImplementedLookupInvitationNotImplemented LookupInvitationNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether LookupInvitationNotImplemented is NotImplemented.
-func (s LookupInvitationNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedLookupInvitationNotImplemented
-}
-
-// SetNotImplemented sets LookupInvitationNotImplemented to NotImplemented.
-func (s *LookupInvitationNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedLookupInvitationNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if LookupInvitationNotImplemented is NotImplemented.
-func (s LookupInvitationNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedLookupInvitationNotImplemented returns new LookupInvitationNotImplemented from NotImplemented.
-func NewNotImplementedLookupInvitationNotImplemented(v NotImplemented) LookupInvitationNotImplemented {
-	var s LookupInvitationNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*LookupInvitationNotImplemented) lookupInvitationRes() {}
-
-// LookupInvitationServiceUnavailable represents sum type.
-type LookupInvitationServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        LookupInvitationServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// LookupInvitationServiceUnavailableType is oneOf type of LookupInvitationServiceUnavailable.
-type LookupInvitationServiceUnavailableType string
-
-// Possible values for LookupInvitationServiceUnavailableType.
-const (
-	UnavailableLookupInvitationServiceUnavailable LookupInvitationServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether LookupInvitationServiceUnavailable is Unavailable.
-func (s LookupInvitationServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableLookupInvitationServiceUnavailable
-}
-
-// SetUnavailable sets LookupInvitationServiceUnavailable to Unavailable.
-func (s *LookupInvitationServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableLookupInvitationServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if LookupInvitationServiceUnavailable is Unavailable.
-func (s LookupInvitationServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableLookupInvitationServiceUnavailable returns new LookupInvitationServiceUnavailable from Unavailable.
-func NewUnavailableLookupInvitationServiceUnavailable(v Unavailable) LookupInvitationServiceUnavailable {
-	var s LookupInvitationServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*LookupInvitationServiceUnavailable) lookupInvitationRes() {}
-
-// LookupInvitationUnauthorized represents sum type.
-type LookupInvitationUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             LookupInvitationUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// LookupInvitationUnauthorizedType is oneOf type of LookupInvitationUnauthorized.
-type LookupInvitationUnauthorizedType string
-
-// Possible values for LookupInvitationUnauthorizedType.
-const (
-	AuthUnauthorizedLookupInvitationUnauthorized LookupInvitationUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether LookupInvitationUnauthorized is AuthUnauthorized.
-func (s LookupInvitationUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedLookupInvitationUnauthorized
-}
-
-// SetAuthUnauthorized sets LookupInvitationUnauthorized to AuthUnauthorized.
-func (s *LookupInvitationUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedLookupInvitationUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if LookupInvitationUnauthorized is AuthUnauthorized.
-func (s LookupInvitationUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedLookupInvitationUnauthorized returns new LookupInvitationUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedLookupInvitationUnauthorized(v AuthUnauthorized) LookupInvitationUnauthorized {
-	var s LookupInvitationUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*LookupInvitationUnauthorized) lookupInvitationRes() {}
 
 // NewNilDateTime returns new NilDateTime with value set to v.
 func NewNilDateTime(v time.Time) NilDateTime {
@@ -70466,6 +55217,164 @@ func (s *NotImplementedDetails) init() NotImplementedDetails {
 	}
 	return m
 }
+
+// NotImplementedResponse represents sum type.
+type NotImplementedResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type           NotImplementedResponseType
+	NotImplemented NotImplemented
+}
+
+// NotImplementedResponseType is oneOf type of NotImplementedResponse.
+type NotImplementedResponseType string
+
+// Possible values for NotImplementedResponseType.
+const (
+	NotImplementedNotImplementedResponse NotImplementedResponseType = "not_implemented"
+)
+
+// IsNotImplemented reports whether NotImplementedResponse is NotImplemented.
+func (s NotImplementedResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedNotImplementedResponse
+}
+
+// SetNotImplemented sets NotImplementedResponse to NotImplemented.
+func (s *NotImplementedResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedNotImplementedResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if NotImplementedResponse is NotImplemented.
+func (s NotImplementedResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedNotImplementedResponse returns new NotImplementedResponse from NotImplemented.
+func NewNotImplementedNotImplementedResponse(v NotImplemented) NotImplementedResponse {
+	var s NotImplementedResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+func (*NotImplementedResponse) acceptInvitationRes()                {}
+func (*NotImplementedResponse) addProjectOriginRes()                {}
+func (*NotImplementedResponse) buildReleaseRes()                    {}
+func (*NotImplementedResponse) cancelInvitationRes()                {}
+func (*NotImplementedResponse) completeProjectClaimRes()            {}
+func (*NotImplementedResponse) completeUserPasskeyRegistrationRes() {}
+func (*NotImplementedResponse) createAuthAttemptChallengeRes()      {}
+func (*NotImplementedResponse) createAuthAttemptHandoffRes()        {}
+func (*NotImplementedResponse) createAuthAttemptRes()               {}
+func (*NotImplementedResponse) createDeploymentRes()                {}
+func (*NotImplementedResponse) createFlowRes()                      {}
+func (*NotImplementedResponse) createGrantRes()                     {}
+func (*NotImplementedResponse) createMyPersonalAccessTokenRes()     {}
+func (*NotImplementedResponse) createProjectClaimRes()              {}
+func (*NotImplementedResponse) createProjectRes()                   {}
+func (*NotImplementedResponse) createReleaseRes()                   {}
+func (*NotImplementedResponse) createSessionRes()                   {}
+func (*NotImplementedResponse) createTeamMembershipRes()            {}
+func (*NotImplementedResponse) createTeamRes()                      {}
+func (*NotImplementedResponse) createUserPasskeyRegistrationRes()   {}
+func (*NotImplementedResponse) createUserRes()                      {}
+func (*NotImplementedResponse) deactivateTeamRes()                  {}
+func (*NotImplementedResponse) deleteGrantRes()                     {}
+func (*NotImplementedResponse) deleteTeamMembershipRes()            {}
+func (*NotImplementedResponse) deleteUserRes()                      {}
+func (*NotImplementedResponse) deleteVariableRes()                  {}
+func (*NotImplementedResponse) evaluatePolicyRes()                  {}
+func (*NotImplementedResponse) exchangeHandoffRes()                 {}
+func (*NotImplementedResponse) getApplicationRes()                  {}
+func (*NotImplementedResponse) getApplicationRevisionRes()          {}
+func (*NotImplementedResponse) getAuthAttemptRes()                  {}
+func (*NotImplementedResponse) getBrandingRes()                     {}
+func (*NotImplementedResponse) getDeploymentRes()                   {}
+func (*NotImplementedResponse) getEventRes()                        {}
+func (*NotImplementedResponse) getFlowDefinitionRes()               {}
+func (*NotImplementedResponse) getFlowStepRes()                     {}
+func (*NotImplementedResponse) getGrantRes()                        {}
+func (*NotImplementedResponse) getIdpRes()                          {}
+func (*NotImplementedResponse) getIdpRevisionRes()                  {}
+func (*NotImplementedResponse) getInvitationRes()                   {}
+func (*NotImplementedResponse) getMyPasswordStateRes()              {}
+func (*NotImplementedResponse) getMySessionCsrfTokenRes()           {}
+func (*NotImplementedResponse) getMySessionRes()                    {}
+func (*NotImplementedResponse) getMyUserRes()                       {}
+func (*NotImplementedResponse) getMyUserSchemaRes()                 {}
+func (*NotImplementedResponse) getOAuthSettingsRes()                {}
+func (*NotImplementedResponse) getPolicyRes()                       {}
+func (*NotImplementedResponse) getPolicyRevisionRes()               {}
+func (*NotImplementedResponse) getProjectClaimStatusRes()           {}
+func (*NotImplementedResponse) getProjectRes()                      {}
+func (*NotImplementedResponse) getReleaseRes()                      {}
+func (*NotImplementedResponse) getSchemaRes()                       {}
+func (*NotImplementedResponse) getSessionRes()                      {}
+func (*NotImplementedResponse) getTeamRes()                         {}
+func (*NotImplementedResponse) getUserPasswordStateRes()            {}
+func (*NotImplementedResponse) getUserRes()                         {}
+func (*NotImplementedResponse) getVariableRes()                     {}
+func (*NotImplementedResponse) listBrandingRes()                    {}
+func (*NotImplementedResponse) listDeploymentVariablesRes()         {}
+func (*NotImplementedResponse) listDeploymentsRes()                 {}
+func (*NotImplementedResponse) listEventsRes()                      {}
+func (*NotImplementedResponse) listFlowDefinitionsRes()             {}
+func (*NotImplementedResponse) listIdpRevisionsRes()                {}
+func (*NotImplementedResponse) listInvitationsRes()                 {}
+func (*NotImplementedResponse) listMyConsentsRes()                  {}
+func (*NotImplementedResponse) listMyIdentityLinksRes()             {}
+func (*NotImplementedResponse) listMyPasskeysRes()                  {}
+func (*NotImplementedResponse) listMyPersonalAccessTokensRes()      {}
+func (*NotImplementedResponse) listMyProjectsRes()                  {}
+func (*NotImplementedResponse) listMySessionsRes()                  {}
+func (*NotImplementedResponse) listMyTeamsRes()                     {}
+func (*NotImplementedResponse) listPoliciesRes()                    {}
+func (*NotImplementedResponse) listPolicyRevisionsRes()             {}
+func (*NotImplementedResponse) listProjectMembersRes()              {}
+func (*NotImplementedResponse) listProjectPreviewsRes()             {}
+func (*NotImplementedResponse) listReleasesRes()                    {}
+func (*NotImplementedResponse) listSchemasRes()                     {}
+func (*NotImplementedResponse) listUserIdentityLinksRes()           {}
+func (*NotImplementedResponse) listUserPasskeysRes()                {}
+func (*NotImplementedResponse) listUserTeamsRes()                   {}
+func (*NotImplementedResponse) listVariablesRes()                   {}
+func (*NotImplementedResponse) lookupInvitationRes()                {}
+func (*NotImplementedResponse) publishApplicationRes()              {}
+func (*NotImplementedResponse) publishBrandingRes()                 {}
+func (*NotImplementedResponse) publishFlowDefinitionRes()           {}
+func (*NotImplementedResponse) publishIdpRes()                      {}
+func (*NotImplementedResponse) publishPolicyRes()                   {}
+func (*NotImplementedResponse) publishSchemaRes()                   {}
+func (*NotImplementedResponse) queryApplicationsRes()               {}
+func (*NotImplementedResponse) queryGrantsRes()                     {}
+func (*NotImplementedResponse) queryIdpsRes()                       {}
+func (*NotImplementedResponse) queryProjectsRes()                   {}
+func (*NotImplementedResponse) querySessionsRes()                   {}
+func (*NotImplementedResponse) queryTeamsRes()                      {}
+func (*NotImplementedResponse) queryUsersRes()                      {}
+func (*NotImplementedResponse) rejectInvitationRes()                {}
+func (*NotImplementedResponse) removeProjectOriginRes()             {}
+func (*NotImplementedResponse) removeProjectPreviewRes()            {}
+func (*NotImplementedResponse) revokeMyConsentRes()                 {}
+func (*NotImplementedResponse) revokeMyConsentsRes()                {}
+func (*NotImplementedResponse) revokeMyPersonalAccessTokenRes()     {}
+func (*NotImplementedResponse) revokeMySessionRes()                 {}
+func (*NotImplementedResponse) revokeReleaseRes()                   {}
+func (*NotImplementedResponse) revokeSessionRes()                   {}
+func (*NotImplementedResponse) revokeUserConsentsRes()              {}
+func (*NotImplementedResponse) rollbackDeploymentRes()              {}
+func (*NotImplementedResponse) rotateApplicationClientSecretRes()   {}
+func (*NotImplementedResponse) searchRes()                          {}
+func (*NotImplementedResponse) setUserPasswordRes()                 {}
+func (*NotImplementedResponse) setVariablesRes()                    {}
+func (*NotImplementedResponse) submitFlowStepRes()                  {}
+func (*NotImplementedResponse) updateMyUserRes()                    {}
+func (*NotImplementedResponse) updateProjectRes()                   {}
+func (*NotImplementedResponse) updateTeamRes()                      {}
+func (*NotImplementedResponse) updateUserRes()                      {}
+func (*NotImplementedResponse) verifyAuthAttemptChallengeRes()      {}
 
 type OAuth2 struct {
 	Token  string
@@ -102225,49 +87134,6 @@ func NewAuthScopeInsufficientPublishApplicationForbidden(v AuthScopeInsufficient
 
 func (*PublishApplicationForbidden) publishApplicationRes() {}
 
-// PublishApplicationInternalServerError represents sum type.
-type PublishApplicationInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     PublishApplicationInternalServerErrorType
-	Internal Internal
-}
-
-// PublishApplicationInternalServerErrorType is oneOf type of PublishApplicationInternalServerError.
-type PublishApplicationInternalServerErrorType string
-
-// Possible values for PublishApplicationInternalServerErrorType.
-const (
-	InternalPublishApplicationInternalServerError PublishApplicationInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether PublishApplicationInternalServerError is Internal.
-func (s PublishApplicationInternalServerError) IsInternal() bool {
-	return s.Type == InternalPublishApplicationInternalServerError
-}
-
-// SetInternal sets PublishApplicationInternalServerError to Internal.
-func (s *PublishApplicationInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalPublishApplicationInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if PublishApplicationInternalServerError is Internal.
-func (s PublishApplicationInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalPublishApplicationInternalServerError returns new PublishApplicationInternalServerError from Internal.
-func NewInternalPublishApplicationInternalServerError(v Internal) PublishApplicationInternalServerError {
-	var s PublishApplicationInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*PublishApplicationInternalServerError) publishApplicationRes() {}
-
 // PublishApplicationNotFound represents sum type.
 type PublishApplicationNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -102311,138 +87177,9 @@ func NewAppNotFoundPublishApplicationNotFound(v AppNotFound) PublishApplicationN
 
 func (*PublishApplicationNotFound) publishApplicationRes() {}
 
-// PublishApplicationNotImplemented represents sum type.
-type PublishApplicationNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           PublishApplicationNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// PublishApplicationNotImplementedType is oneOf type of PublishApplicationNotImplemented.
-type PublishApplicationNotImplementedType string
-
-// Possible values for PublishApplicationNotImplementedType.
-const (
-	NotImplementedPublishApplicationNotImplemented PublishApplicationNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether PublishApplicationNotImplemented is NotImplemented.
-func (s PublishApplicationNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedPublishApplicationNotImplemented
-}
-
-// SetNotImplemented sets PublishApplicationNotImplemented to NotImplemented.
-func (s *PublishApplicationNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedPublishApplicationNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if PublishApplicationNotImplemented is NotImplemented.
-func (s PublishApplicationNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedPublishApplicationNotImplemented returns new PublishApplicationNotImplemented from NotImplemented.
-func NewNotImplementedPublishApplicationNotImplemented(v NotImplemented) PublishApplicationNotImplemented {
-	var s PublishApplicationNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*PublishApplicationNotImplemented) publishApplicationRes() {}
-
 type PublishApplicationOK CreateApplicationResponse
 
 func (*PublishApplicationOK) publishApplicationRes() {}
-
-// PublishApplicationServiceUnavailable represents sum type.
-type PublishApplicationServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        PublishApplicationServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// PublishApplicationServiceUnavailableType is oneOf type of PublishApplicationServiceUnavailable.
-type PublishApplicationServiceUnavailableType string
-
-// Possible values for PublishApplicationServiceUnavailableType.
-const (
-	UnavailablePublishApplicationServiceUnavailable PublishApplicationServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether PublishApplicationServiceUnavailable is Unavailable.
-func (s PublishApplicationServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailablePublishApplicationServiceUnavailable
-}
-
-// SetUnavailable sets PublishApplicationServiceUnavailable to Unavailable.
-func (s *PublishApplicationServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailablePublishApplicationServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if PublishApplicationServiceUnavailable is Unavailable.
-func (s PublishApplicationServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailablePublishApplicationServiceUnavailable returns new PublishApplicationServiceUnavailable from Unavailable.
-func NewUnavailablePublishApplicationServiceUnavailable(v Unavailable) PublishApplicationServiceUnavailable {
-	var s PublishApplicationServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*PublishApplicationServiceUnavailable) publishApplicationRes() {}
-
-// PublishApplicationUnauthorized represents sum type.
-type PublishApplicationUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             PublishApplicationUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// PublishApplicationUnauthorizedType is oneOf type of PublishApplicationUnauthorized.
-type PublishApplicationUnauthorizedType string
-
-// Possible values for PublishApplicationUnauthorizedType.
-const (
-	AuthUnauthorizedPublishApplicationUnauthorized PublishApplicationUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether PublishApplicationUnauthorized is AuthUnauthorized.
-func (s PublishApplicationUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedPublishApplicationUnauthorized
-}
-
-// SetAuthUnauthorized sets PublishApplicationUnauthorized to AuthUnauthorized.
-func (s *PublishApplicationUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedPublishApplicationUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if PublishApplicationUnauthorized is AuthUnauthorized.
-func (s PublishApplicationUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedPublishApplicationUnauthorized returns new PublishApplicationUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedPublishApplicationUnauthorized(v AuthUnauthorized) PublishApplicationUnauthorized {
-	var s PublishApplicationUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*PublishApplicationUnauthorized) publishApplicationRes() {}
 
 // PublishApplicationUnprocessableEntity represents sum type.
 type PublishApplicationUnprocessableEntity struct {
@@ -102685,49 +87422,6 @@ func NewBrndPermissionDeniedPublishBrandingForbidden(v BrndPermissionDenied) Pub
 
 func (*PublishBrandingForbidden) publishBrandingRes() {}
 
-// PublishBrandingInternalServerError represents sum type.
-type PublishBrandingInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     PublishBrandingInternalServerErrorType
-	Internal Internal
-}
-
-// PublishBrandingInternalServerErrorType is oneOf type of PublishBrandingInternalServerError.
-type PublishBrandingInternalServerErrorType string
-
-// Possible values for PublishBrandingInternalServerErrorType.
-const (
-	InternalPublishBrandingInternalServerError PublishBrandingInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether PublishBrandingInternalServerError is Internal.
-func (s PublishBrandingInternalServerError) IsInternal() bool {
-	return s.Type == InternalPublishBrandingInternalServerError
-}
-
-// SetInternal sets PublishBrandingInternalServerError to Internal.
-func (s *PublishBrandingInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalPublishBrandingInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if PublishBrandingInternalServerError is Internal.
-func (s PublishBrandingInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalPublishBrandingInternalServerError returns new PublishBrandingInternalServerError from Internal.
-func NewInternalPublishBrandingInternalServerError(v Internal) PublishBrandingInternalServerError {
-	var s PublishBrandingInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*PublishBrandingInternalServerError) publishBrandingRes() {}
-
 // PublishBrandingNotFound represents sum type.
 type PublishBrandingNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -102770,135 +87464,6 @@ func NewBrndNotFoundPublishBrandingNotFound(v BrndNotFound) PublishBrandingNotFo
 }
 
 func (*PublishBrandingNotFound) publishBrandingRes() {}
-
-// PublishBrandingNotImplemented represents sum type.
-type PublishBrandingNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           PublishBrandingNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// PublishBrandingNotImplementedType is oneOf type of PublishBrandingNotImplemented.
-type PublishBrandingNotImplementedType string
-
-// Possible values for PublishBrandingNotImplementedType.
-const (
-	NotImplementedPublishBrandingNotImplemented PublishBrandingNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether PublishBrandingNotImplemented is NotImplemented.
-func (s PublishBrandingNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedPublishBrandingNotImplemented
-}
-
-// SetNotImplemented sets PublishBrandingNotImplemented to NotImplemented.
-func (s *PublishBrandingNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedPublishBrandingNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if PublishBrandingNotImplemented is NotImplemented.
-func (s PublishBrandingNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedPublishBrandingNotImplemented returns new PublishBrandingNotImplemented from NotImplemented.
-func NewNotImplementedPublishBrandingNotImplemented(v NotImplemented) PublishBrandingNotImplemented {
-	var s PublishBrandingNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*PublishBrandingNotImplemented) publishBrandingRes() {}
-
-// PublishBrandingServiceUnavailable represents sum type.
-type PublishBrandingServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        PublishBrandingServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// PublishBrandingServiceUnavailableType is oneOf type of PublishBrandingServiceUnavailable.
-type PublishBrandingServiceUnavailableType string
-
-// Possible values for PublishBrandingServiceUnavailableType.
-const (
-	UnavailablePublishBrandingServiceUnavailable PublishBrandingServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether PublishBrandingServiceUnavailable is Unavailable.
-func (s PublishBrandingServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailablePublishBrandingServiceUnavailable
-}
-
-// SetUnavailable sets PublishBrandingServiceUnavailable to Unavailable.
-func (s *PublishBrandingServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailablePublishBrandingServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if PublishBrandingServiceUnavailable is Unavailable.
-func (s PublishBrandingServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailablePublishBrandingServiceUnavailable returns new PublishBrandingServiceUnavailable from Unavailable.
-func NewUnavailablePublishBrandingServiceUnavailable(v Unavailable) PublishBrandingServiceUnavailable {
-	var s PublishBrandingServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*PublishBrandingServiceUnavailable) publishBrandingRes() {}
-
-// PublishBrandingUnauthorized represents sum type.
-type PublishBrandingUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             PublishBrandingUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// PublishBrandingUnauthorizedType is oneOf type of PublishBrandingUnauthorized.
-type PublishBrandingUnauthorizedType string
-
-// Possible values for PublishBrandingUnauthorizedType.
-const (
-	AuthUnauthorizedPublishBrandingUnauthorized PublishBrandingUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether PublishBrandingUnauthorized is AuthUnauthorized.
-func (s PublishBrandingUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedPublishBrandingUnauthorized
-}
-
-// SetAuthUnauthorized sets PublishBrandingUnauthorized to AuthUnauthorized.
-func (s *PublishBrandingUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedPublishBrandingUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if PublishBrandingUnauthorized is AuthUnauthorized.
-func (s PublishBrandingUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedPublishBrandingUnauthorized returns new PublishBrandingUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedPublishBrandingUnauthorized(v AuthUnauthorized) PublishBrandingUnauthorized {
-	var s PublishBrandingUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*PublishBrandingUnauthorized) publishBrandingRes() {}
 
 // PublishFlowDefinitionBadRequest represents sum type.
 type PublishFlowDefinitionBadRequest struct {
@@ -103255,135 +87820,6 @@ func NewSchNotFoundPublishFlowDefinitionNotFound(v SchNotFound) PublishFlowDefin
 
 func (*PublishFlowDefinitionNotFound) publishFlowDefinitionRes() {}
 
-// PublishFlowDefinitionNotImplemented represents sum type.
-type PublishFlowDefinitionNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           PublishFlowDefinitionNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// PublishFlowDefinitionNotImplementedType is oneOf type of PublishFlowDefinitionNotImplemented.
-type PublishFlowDefinitionNotImplementedType string
-
-// Possible values for PublishFlowDefinitionNotImplementedType.
-const (
-	NotImplementedPublishFlowDefinitionNotImplemented PublishFlowDefinitionNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether PublishFlowDefinitionNotImplemented is NotImplemented.
-func (s PublishFlowDefinitionNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedPublishFlowDefinitionNotImplemented
-}
-
-// SetNotImplemented sets PublishFlowDefinitionNotImplemented to NotImplemented.
-func (s *PublishFlowDefinitionNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedPublishFlowDefinitionNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if PublishFlowDefinitionNotImplemented is NotImplemented.
-func (s PublishFlowDefinitionNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedPublishFlowDefinitionNotImplemented returns new PublishFlowDefinitionNotImplemented from NotImplemented.
-func NewNotImplementedPublishFlowDefinitionNotImplemented(v NotImplemented) PublishFlowDefinitionNotImplemented {
-	var s PublishFlowDefinitionNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*PublishFlowDefinitionNotImplemented) publishFlowDefinitionRes() {}
-
-// PublishFlowDefinitionServiceUnavailable represents sum type.
-type PublishFlowDefinitionServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        PublishFlowDefinitionServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// PublishFlowDefinitionServiceUnavailableType is oneOf type of PublishFlowDefinitionServiceUnavailable.
-type PublishFlowDefinitionServiceUnavailableType string
-
-// Possible values for PublishFlowDefinitionServiceUnavailableType.
-const (
-	UnavailablePublishFlowDefinitionServiceUnavailable PublishFlowDefinitionServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether PublishFlowDefinitionServiceUnavailable is Unavailable.
-func (s PublishFlowDefinitionServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailablePublishFlowDefinitionServiceUnavailable
-}
-
-// SetUnavailable sets PublishFlowDefinitionServiceUnavailable to Unavailable.
-func (s *PublishFlowDefinitionServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailablePublishFlowDefinitionServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if PublishFlowDefinitionServiceUnavailable is Unavailable.
-func (s PublishFlowDefinitionServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailablePublishFlowDefinitionServiceUnavailable returns new PublishFlowDefinitionServiceUnavailable from Unavailable.
-func NewUnavailablePublishFlowDefinitionServiceUnavailable(v Unavailable) PublishFlowDefinitionServiceUnavailable {
-	var s PublishFlowDefinitionServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*PublishFlowDefinitionServiceUnavailable) publishFlowDefinitionRes() {}
-
-// PublishFlowDefinitionUnauthorized represents sum type.
-type PublishFlowDefinitionUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             PublishFlowDefinitionUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// PublishFlowDefinitionUnauthorizedType is oneOf type of PublishFlowDefinitionUnauthorized.
-type PublishFlowDefinitionUnauthorizedType string
-
-// Possible values for PublishFlowDefinitionUnauthorizedType.
-const (
-	AuthUnauthorizedPublishFlowDefinitionUnauthorized PublishFlowDefinitionUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether PublishFlowDefinitionUnauthorized is AuthUnauthorized.
-func (s PublishFlowDefinitionUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedPublishFlowDefinitionUnauthorized
-}
-
-// SetAuthUnauthorized sets PublishFlowDefinitionUnauthorized to AuthUnauthorized.
-func (s *PublishFlowDefinitionUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedPublishFlowDefinitionUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if PublishFlowDefinitionUnauthorized is AuthUnauthorized.
-func (s PublishFlowDefinitionUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedPublishFlowDefinitionUnauthorized returns new PublishFlowDefinitionUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedPublishFlowDefinitionUnauthorized(v AuthUnauthorized) PublishFlowDefinitionUnauthorized {
-	var s PublishFlowDefinitionUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*PublishFlowDefinitionUnauthorized) publishFlowDefinitionRes() {}
-
 // PublishIdpConflict represents sum type.
 type PublishIdpConflict struct {
 	// Type selects the active sum variant, switch on this field.
@@ -103614,138 +88050,9 @@ func NewIdpNotFoundPublishIdpNotFound(v IdpNotFound) PublishIdpNotFound {
 
 func (*PublishIdpNotFound) publishIdpRes() {}
 
-// PublishIdpNotImplemented represents sum type.
-type PublishIdpNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           PublishIdpNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// PublishIdpNotImplementedType is oneOf type of PublishIdpNotImplemented.
-type PublishIdpNotImplementedType string
-
-// Possible values for PublishIdpNotImplementedType.
-const (
-	NotImplementedPublishIdpNotImplemented PublishIdpNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether PublishIdpNotImplemented is NotImplemented.
-func (s PublishIdpNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedPublishIdpNotImplemented
-}
-
-// SetNotImplemented sets PublishIdpNotImplemented to NotImplemented.
-func (s *PublishIdpNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedPublishIdpNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if PublishIdpNotImplemented is NotImplemented.
-func (s PublishIdpNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedPublishIdpNotImplemented returns new PublishIdpNotImplemented from NotImplemented.
-func NewNotImplementedPublishIdpNotImplemented(v NotImplemented) PublishIdpNotImplemented {
-	var s PublishIdpNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*PublishIdpNotImplemented) publishIdpRes() {}
-
 type PublishIdpOK IdpResponse
 
 func (*PublishIdpOK) publishIdpRes() {}
-
-// PublishIdpServiceUnavailable represents sum type.
-type PublishIdpServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        PublishIdpServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// PublishIdpServiceUnavailableType is oneOf type of PublishIdpServiceUnavailable.
-type PublishIdpServiceUnavailableType string
-
-// Possible values for PublishIdpServiceUnavailableType.
-const (
-	UnavailablePublishIdpServiceUnavailable PublishIdpServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether PublishIdpServiceUnavailable is Unavailable.
-func (s PublishIdpServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailablePublishIdpServiceUnavailable
-}
-
-// SetUnavailable sets PublishIdpServiceUnavailable to Unavailable.
-func (s *PublishIdpServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailablePublishIdpServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if PublishIdpServiceUnavailable is Unavailable.
-func (s PublishIdpServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailablePublishIdpServiceUnavailable returns new PublishIdpServiceUnavailable from Unavailable.
-func NewUnavailablePublishIdpServiceUnavailable(v Unavailable) PublishIdpServiceUnavailable {
-	var s PublishIdpServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*PublishIdpServiceUnavailable) publishIdpRes() {}
-
-// PublishIdpUnauthorized represents sum type.
-type PublishIdpUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             PublishIdpUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// PublishIdpUnauthorizedType is oneOf type of PublishIdpUnauthorized.
-type PublishIdpUnauthorizedType string
-
-// Possible values for PublishIdpUnauthorizedType.
-const (
-	AuthUnauthorizedPublishIdpUnauthorized PublishIdpUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether PublishIdpUnauthorized is AuthUnauthorized.
-func (s PublishIdpUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedPublishIdpUnauthorized
-}
-
-// SetAuthUnauthorized sets PublishIdpUnauthorized to AuthUnauthorized.
-func (s *PublishIdpUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedPublishIdpUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if PublishIdpUnauthorized is AuthUnauthorized.
-func (s PublishIdpUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedPublishIdpUnauthorized returns new PublishIdpUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedPublishIdpUnauthorized(v AuthUnauthorized) PublishIdpUnauthorized {
-	var s PublishIdpUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*PublishIdpUnauthorized) publishIdpRes() {}
 
 // PublishPolicyBadRequest represents sum type.
 type PublishPolicyBadRequest struct {
@@ -103960,49 +88267,6 @@ func NewPolPermissionDeniedPublishPolicyForbidden(v PolPermissionDenied) Publish
 
 func (*PublishPolicyForbidden) publishPolicyRes() {}
 
-// PublishPolicyInternalServerError represents sum type.
-type PublishPolicyInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     PublishPolicyInternalServerErrorType
-	Internal Internal
-}
-
-// PublishPolicyInternalServerErrorType is oneOf type of PublishPolicyInternalServerError.
-type PublishPolicyInternalServerErrorType string
-
-// Possible values for PublishPolicyInternalServerErrorType.
-const (
-	InternalPublishPolicyInternalServerError PublishPolicyInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether PublishPolicyInternalServerError is Internal.
-func (s PublishPolicyInternalServerError) IsInternal() bool {
-	return s.Type == InternalPublishPolicyInternalServerError
-}
-
-// SetInternal sets PublishPolicyInternalServerError to Internal.
-func (s *PublishPolicyInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalPublishPolicyInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if PublishPolicyInternalServerError is Internal.
-func (s PublishPolicyInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalPublishPolicyInternalServerError returns new PublishPolicyInternalServerError from Internal.
-func NewInternalPublishPolicyInternalServerError(v Internal) PublishPolicyInternalServerError {
-	var s PublishPolicyInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*PublishPolicyInternalServerError) publishPolicyRes() {}
-
 // PublishPolicyNotFound represents sum type.
 type PublishPolicyNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -104045,49 +88309,6 @@ func NewPolNotFoundPublishPolicyNotFound(v PolNotFound) PublishPolicyNotFound {
 }
 
 func (*PublishPolicyNotFound) publishPolicyRes() {}
-
-// PublishPolicyNotImplemented represents sum type.
-type PublishPolicyNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           PublishPolicyNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// PublishPolicyNotImplementedType is oneOf type of PublishPolicyNotImplemented.
-type PublishPolicyNotImplementedType string
-
-// Possible values for PublishPolicyNotImplementedType.
-const (
-	NotImplementedPublishPolicyNotImplemented PublishPolicyNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether PublishPolicyNotImplemented is NotImplemented.
-func (s PublishPolicyNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedPublishPolicyNotImplemented
-}
-
-// SetNotImplemented sets PublishPolicyNotImplemented to NotImplemented.
-func (s *PublishPolicyNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedPublishPolicyNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if PublishPolicyNotImplemented is NotImplemented.
-func (s PublishPolicyNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedPublishPolicyNotImplemented returns new PublishPolicyNotImplemented from NotImplemented.
-func NewNotImplementedPublishPolicyNotImplemented(v NotImplemented) PublishPolicyNotImplemented {
-	var s PublishPolicyNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*PublishPolicyNotImplemented) publishPolicyRes() {}
 
 // One publish of a policy of the project. `policy` selects the template, and `config` sets that
 // template's settings. A setting left out is off, and `{}` switches every rule off. The policy catalog
@@ -104189,92 +88410,6 @@ func NewUserCreatePolicyInputPublishPolicyRequest(v UserCreatePolicyInput) Publi
 	s.SetUserCreatePolicyInput(v)
 	return s
 }
-
-// PublishPolicyServiceUnavailable represents sum type.
-type PublishPolicyServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        PublishPolicyServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// PublishPolicyServiceUnavailableType is oneOf type of PublishPolicyServiceUnavailable.
-type PublishPolicyServiceUnavailableType string
-
-// Possible values for PublishPolicyServiceUnavailableType.
-const (
-	UnavailablePublishPolicyServiceUnavailable PublishPolicyServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether PublishPolicyServiceUnavailable is Unavailable.
-func (s PublishPolicyServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailablePublishPolicyServiceUnavailable
-}
-
-// SetUnavailable sets PublishPolicyServiceUnavailable to Unavailable.
-func (s *PublishPolicyServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailablePublishPolicyServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if PublishPolicyServiceUnavailable is Unavailable.
-func (s PublishPolicyServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailablePublishPolicyServiceUnavailable returns new PublishPolicyServiceUnavailable from Unavailable.
-func NewUnavailablePublishPolicyServiceUnavailable(v Unavailable) PublishPolicyServiceUnavailable {
-	var s PublishPolicyServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*PublishPolicyServiceUnavailable) publishPolicyRes() {}
-
-// PublishPolicyUnauthorized represents sum type.
-type PublishPolicyUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             PublishPolicyUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// PublishPolicyUnauthorizedType is oneOf type of PublishPolicyUnauthorized.
-type PublishPolicyUnauthorizedType string
-
-// Possible values for PublishPolicyUnauthorizedType.
-const (
-	AuthUnauthorizedPublishPolicyUnauthorized PublishPolicyUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether PublishPolicyUnauthorized is AuthUnauthorized.
-func (s PublishPolicyUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedPublishPolicyUnauthorized
-}
-
-// SetAuthUnauthorized sets PublishPolicyUnauthorized to AuthUnauthorized.
-func (s *PublishPolicyUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedPublishPolicyUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if PublishPolicyUnauthorized is AuthUnauthorized.
-func (s PublishPolicyUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedPublishPolicyUnauthorized returns new PublishPolicyUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedPublishPolicyUnauthorized(v AuthUnauthorized) PublishPolicyUnauthorized {
-	var s PublishPolicyUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*PublishPolicyUnauthorized) publishPolicyRes() {}
 
 // PublishSchemaBadRequest represents sum type.
 type PublishSchemaBadRequest struct {
@@ -104657,49 +88792,6 @@ func NewSchPermissionDeniedPublishSchemaForbidden(v SchPermissionDenied) Publish
 
 func (*PublishSchemaForbidden) publishSchemaRes() {}
 
-// PublishSchemaInternalServerError represents sum type.
-type PublishSchemaInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     PublishSchemaInternalServerErrorType
-	Internal Internal
-}
-
-// PublishSchemaInternalServerErrorType is oneOf type of PublishSchemaInternalServerError.
-type PublishSchemaInternalServerErrorType string
-
-// Possible values for PublishSchemaInternalServerErrorType.
-const (
-	InternalPublishSchemaInternalServerError PublishSchemaInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether PublishSchemaInternalServerError is Internal.
-func (s PublishSchemaInternalServerError) IsInternal() bool {
-	return s.Type == InternalPublishSchemaInternalServerError
-}
-
-// SetInternal sets PublishSchemaInternalServerError to Internal.
-func (s *PublishSchemaInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalPublishSchemaInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if PublishSchemaInternalServerError is Internal.
-func (s PublishSchemaInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalPublishSchemaInternalServerError returns new PublishSchemaInternalServerError from Internal.
-func NewInternalPublishSchemaInternalServerError(v Internal) PublishSchemaInternalServerError {
-	var s PublishSchemaInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*PublishSchemaInternalServerError) publishSchemaRes() {}
-
 // PublishSchemaNotFound represents sum type.
 type PublishSchemaNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -104742,49 +88834,6 @@ func NewSchNotFoundPublishSchemaNotFound(v SchNotFound) PublishSchemaNotFound {
 }
 
 func (*PublishSchemaNotFound) publishSchemaRes() {}
-
-// PublishSchemaNotImplemented represents sum type.
-type PublishSchemaNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           PublishSchemaNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// PublishSchemaNotImplementedType is oneOf type of PublishSchemaNotImplemented.
-type PublishSchemaNotImplementedType string
-
-// Possible values for PublishSchemaNotImplementedType.
-const (
-	NotImplementedPublishSchemaNotImplemented PublishSchemaNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether PublishSchemaNotImplemented is NotImplemented.
-func (s PublishSchemaNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedPublishSchemaNotImplemented
-}
-
-// SetNotImplemented sets PublishSchemaNotImplemented to NotImplemented.
-func (s *PublishSchemaNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedPublishSchemaNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if PublishSchemaNotImplemented is NotImplemented.
-func (s PublishSchemaNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedPublishSchemaNotImplemented returns new PublishSchemaNotImplemented from NotImplemented.
-func NewNotImplementedPublishSchemaNotImplemented(v NotImplemented) PublishSchemaNotImplemented {
-	var s PublishSchemaNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*PublishSchemaNotImplemented) publishSchemaRes() {}
 
 // PublishSchemaReq represents sum type.
 type PublishSchemaReq struct {
@@ -104850,135 +88899,6 @@ func NewSchemaURLPublishSchemaReq(v SchemaURL) PublishSchemaReq {
 	s.SetSchemaURL(v)
 	return s
 }
-
-// PublishSchemaServiceUnavailable represents sum type.
-type PublishSchemaServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        PublishSchemaServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// PublishSchemaServiceUnavailableType is oneOf type of PublishSchemaServiceUnavailable.
-type PublishSchemaServiceUnavailableType string
-
-// Possible values for PublishSchemaServiceUnavailableType.
-const (
-	UnavailablePublishSchemaServiceUnavailable PublishSchemaServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether PublishSchemaServiceUnavailable is Unavailable.
-func (s PublishSchemaServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailablePublishSchemaServiceUnavailable
-}
-
-// SetUnavailable sets PublishSchemaServiceUnavailable to Unavailable.
-func (s *PublishSchemaServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailablePublishSchemaServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if PublishSchemaServiceUnavailable is Unavailable.
-func (s PublishSchemaServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailablePublishSchemaServiceUnavailable returns new PublishSchemaServiceUnavailable from Unavailable.
-func NewUnavailablePublishSchemaServiceUnavailable(v Unavailable) PublishSchemaServiceUnavailable {
-	var s PublishSchemaServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*PublishSchemaServiceUnavailable) publishSchemaRes() {}
-
-// PublishSchemaUnauthorized represents sum type.
-type PublishSchemaUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             PublishSchemaUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// PublishSchemaUnauthorizedType is oneOf type of PublishSchemaUnauthorized.
-type PublishSchemaUnauthorizedType string
-
-// Possible values for PublishSchemaUnauthorizedType.
-const (
-	AuthUnauthorizedPublishSchemaUnauthorized PublishSchemaUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether PublishSchemaUnauthorized is AuthUnauthorized.
-func (s PublishSchemaUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedPublishSchemaUnauthorized
-}
-
-// SetAuthUnauthorized sets PublishSchemaUnauthorized to AuthUnauthorized.
-func (s *PublishSchemaUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedPublishSchemaUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if PublishSchemaUnauthorized is AuthUnauthorized.
-func (s PublishSchemaUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedPublishSchemaUnauthorized returns new PublishSchemaUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedPublishSchemaUnauthorized(v AuthUnauthorized) PublishSchemaUnauthorized {
-	var s PublishSchemaUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*PublishSchemaUnauthorized) publishSchemaRes() {}
-
-// QueryApplicationsBadRequest represents sum type.
-type QueryApplicationsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       QueryApplicationsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// QueryApplicationsBadRequestType is oneOf type of QueryApplicationsBadRequest.
-type QueryApplicationsBadRequestType string
-
-// Possible values for QueryApplicationsBadRequestType.
-const (
-	ReqInvalidQueryApplicationsBadRequest QueryApplicationsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether QueryApplicationsBadRequest is ReqInvalid.
-func (s QueryApplicationsBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidQueryApplicationsBadRequest
-}
-
-// SetReqInvalid sets QueryApplicationsBadRequest to ReqInvalid.
-func (s *QueryApplicationsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidQueryApplicationsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if QueryApplicationsBadRequest is ReqInvalid.
-func (s QueryApplicationsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidQueryApplicationsBadRequest returns new QueryApplicationsBadRequest from ReqInvalid.
-func NewReqInvalidQueryApplicationsBadRequest(v ReqInvalid) QueryApplicationsBadRequest {
-	var s QueryApplicationsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*QueryApplicationsBadRequest) queryApplicationsRes() {}
 
 // QueryApplicationsForbidden represents sum type.
 type QueryApplicationsForbidden struct {
@@ -105079,49 +88999,6 @@ func NewAuthScopeInsufficientQueryApplicationsForbidden(v AuthScopeInsufficient)
 
 func (*QueryApplicationsForbidden) queryApplicationsRes() {}
 
-// QueryApplicationsInternalServerError represents sum type.
-type QueryApplicationsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     QueryApplicationsInternalServerErrorType
-	Internal Internal
-}
-
-// QueryApplicationsInternalServerErrorType is oneOf type of QueryApplicationsInternalServerError.
-type QueryApplicationsInternalServerErrorType string
-
-// Possible values for QueryApplicationsInternalServerErrorType.
-const (
-	InternalQueryApplicationsInternalServerError QueryApplicationsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether QueryApplicationsInternalServerError is Internal.
-func (s QueryApplicationsInternalServerError) IsInternal() bool {
-	return s.Type == InternalQueryApplicationsInternalServerError
-}
-
-// SetInternal sets QueryApplicationsInternalServerError to Internal.
-func (s *QueryApplicationsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalQueryApplicationsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if QueryApplicationsInternalServerError is Internal.
-func (s QueryApplicationsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalQueryApplicationsInternalServerError returns new QueryApplicationsInternalServerError from Internal.
-func NewInternalQueryApplicationsInternalServerError(v Internal) QueryApplicationsInternalServerError {
-	var s QueryApplicationsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*QueryApplicationsInternalServerError) queryApplicationsRes() {}
-
 // QueryApplicationsNotFound represents sum type.
 type QueryApplicationsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -105164,49 +89041,6 @@ func NewAppNotFoundQueryApplicationsNotFound(v AppNotFound) QueryApplicationsNot
 }
 
 func (*QueryApplicationsNotFound) queryApplicationsRes() {}
-
-// QueryApplicationsNotImplemented represents sum type.
-type QueryApplicationsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           QueryApplicationsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// QueryApplicationsNotImplementedType is oneOf type of QueryApplicationsNotImplemented.
-type QueryApplicationsNotImplementedType string
-
-// Possible values for QueryApplicationsNotImplementedType.
-const (
-	NotImplementedQueryApplicationsNotImplemented QueryApplicationsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether QueryApplicationsNotImplemented is NotImplemented.
-func (s QueryApplicationsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedQueryApplicationsNotImplemented
-}
-
-// SetNotImplemented sets QueryApplicationsNotImplemented to NotImplemented.
-func (s *QueryApplicationsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedQueryApplicationsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if QueryApplicationsNotImplemented is NotImplemented.
-func (s QueryApplicationsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedQueryApplicationsNotImplemented returns new QueryApplicationsNotImplemented from NotImplemented.
-func NewNotImplementedQueryApplicationsNotImplemented(v NotImplemented) QueryApplicationsNotImplemented {
-	var s QueryApplicationsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*QueryApplicationsNotImplemented) queryApplicationsRes() {}
 
 // Request to query the applications of a project.
 // Ref: #
@@ -105357,92 +89191,6 @@ func (s *QueryApplicationsResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*QueryApplicationsResponse) queryApplicationsRes() {}
-
-// QueryApplicationsServiceUnavailable represents sum type.
-type QueryApplicationsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        QueryApplicationsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// QueryApplicationsServiceUnavailableType is oneOf type of QueryApplicationsServiceUnavailable.
-type QueryApplicationsServiceUnavailableType string
-
-// Possible values for QueryApplicationsServiceUnavailableType.
-const (
-	UnavailableQueryApplicationsServiceUnavailable QueryApplicationsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether QueryApplicationsServiceUnavailable is Unavailable.
-func (s QueryApplicationsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableQueryApplicationsServiceUnavailable
-}
-
-// SetUnavailable sets QueryApplicationsServiceUnavailable to Unavailable.
-func (s *QueryApplicationsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableQueryApplicationsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if QueryApplicationsServiceUnavailable is Unavailable.
-func (s QueryApplicationsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableQueryApplicationsServiceUnavailable returns new QueryApplicationsServiceUnavailable from Unavailable.
-func NewUnavailableQueryApplicationsServiceUnavailable(v Unavailable) QueryApplicationsServiceUnavailable {
-	var s QueryApplicationsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*QueryApplicationsServiceUnavailable) queryApplicationsRes() {}
-
-// QueryApplicationsUnauthorized represents sum type.
-type QueryApplicationsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             QueryApplicationsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// QueryApplicationsUnauthorizedType is oneOf type of QueryApplicationsUnauthorized.
-type QueryApplicationsUnauthorizedType string
-
-// Possible values for QueryApplicationsUnauthorizedType.
-const (
-	AuthUnauthorizedQueryApplicationsUnauthorized QueryApplicationsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether QueryApplicationsUnauthorized is AuthUnauthorized.
-func (s QueryApplicationsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedQueryApplicationsUnauthorized
-}
-
-// SetAuthUnauthorized sets QueryApplicationsUnauthorized to AuthUnauthorized.
-func (s *QueryApplicationsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedQueryApplicationsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if QueryApplicationsUnauthorized is AuthUnauthorized.
-func (s QueryApplicationsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedQueryApplicationsUnauthorized returns new QueryApplicationsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedQueryApplicationsUnauthorized(v AuthUnauthorized) QueryApplicationsUnauthorized {
-	var s QueryApplicationsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*QueryApplicationsUnauthorized) queryApplicationsRes() {}
 
 // QueryGrantsBadRequest represents sum type.
 type QueryGrantsBadRequest struct {
@@ -105640,49 +89388,6 @@ func NewUserPermissionDeniedQueryGrantsForbidden(v UserPermissionDenied) QueryGr
 
 func (*QueryGrantsForbidden) queryGrantsRes() {}
 
-// QueryGrantsInternalServerError represents sum type.
-type QueryGrantsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     QueryGrantsInternalServerErrorType
-	Internal Internal
-}
-
-// QueryGrantsInternalServerErrorType is oneOf type of QueryGrantsInternalServerError.
-type QueryGrantsInternalServerErrorType string
-
-// Possible values for QueryGrantsInternalServerErrorType.
-const (
-	InternalQueryGrantsInternalServerError QueryGrantsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether QueryGrantsInternalServerError is Internal.
-func (s QueryGrantsInternalServerError) IsInternal() bool {
-	return s.Type == InternalQueryGrantsInternalServerError
-}
-
-// SetInternal sets QueryGrantsInternalServerError to Internal.
-func (s *QueryGrantsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalQueryGrantsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if QueryGrantsInternalServerError is Internal.
-func (s QueryGrantsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalQueryGrantsInternalServerError returns new QueryGrantsInternalServerError from Internal.
-func NewInternalQueryGrantsInternalServerError(v Internal) QueryGrantsInternalServerError {
-	var s QueryGrantsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*QueryGrantsInternalServerError) queryGrantsRes() {}
-
 // QueryGrantsNotFound represents sum type.
 type QueryGrantsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -105725,49 +89430,6 @@ func NewGrantNotFoundQueryGrantsNotFound(v GrantNotFound) QueryGrantsNotFound {
 }
 
 func (*QueryGrantsNotFound) queryGrantsRes() {}
-
-// QueryGrantsNotImplemented represents sum type.
-type QueryGrantsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           QueryGrantsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// QueryGrantsNotImplementedType is oneOf type of QueryGrantsNotImplemented.
-type QueryGrantsNotImplementedType string
-
-// Possible values for QueryGrantsNotImplementedType.
-const (
-	NotImplementedQueryGrantsNotImplemented QueryGrantsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether QueryGrantsNotImplemented is NotImplemented.
-func (s QueryGrantsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedQueryGrantsNotImplemented
-}
-
-// SetNotImplemented sets QueryGrantsNotImplemented to NotImplemented.
-func (s *QueryGrantsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedQueryGrantsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if QueryGrantsNotImplemented is NotImplemented.
-func (s QueryGrantsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedQueryGrantsNotImplemented returns new QueryGrantsNotImplemented from NotImplemented.
-func NewNotImplementedQueryGrantsNotImplemented(v NotImplemented) QueryGrantsNotImplemented {
-	var s QueryGrantsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*QueryGrantsNotImplemented) queryGrantsRes() {}
 
 // Request to query the grants of a project.
 // Ref: #
@@ -105931,133 +89593,6 @@ func (s *QueryGrantsResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*QueryGrantsResponse) queryGrantsRes() {}
 
-// QueryGrantsServiceUnavailable represents sum type.
-type QueryGrantsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        QueryGrantsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// QueryGrantsServiceUnavailableType is oneOf type of QueryGrantsServiceUnavailable.
-type QueryGrantsServiceUnavailableType string
-
-// Possible values for QueryGrantsServiceUnavailableType.
-const (
-	UnavailableQueryGrantsServiceUnavailable QueryGrantsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether QueryGrantsServiceUnavailable is Unavailable.
-func (s QueryGrantsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableQueryGrantsServiceUnavailable
-}
-
-// SetUnavailable sets QueryGrantsServiceUnavailable to Unavailable.
-func (s *QueryGrantsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableQueryGrantsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if QueryGrantsServiceUnavailable is Unavailable.
-func (s QueryGrantsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableQueryGrantsServiceUnavailable returns new QueryGrantsServiceUnavailable from Unavailable.
-func NewUnavailableQueryGrantsServiceUnavailable(v Unavailable) QueryGrantsServiceUnavailable {
-	var s QueryGrantsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*QueryGrantsServiceUnavailable) queryGrantsRes() {}
-
-// QueryGrantsUnauthorized represents sum type.
-type QueryGrantsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             QueryGrantsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// QueryGrantsUnauthorizedType is oneOf type of QueryGrantsUnauthorized.
-type QueryGrantsUnauthorizedType string
-
-// Possible values for QueryGrantsUnauthorizedType.
-const (
-	AuthUnauthorizedQueryGrantsUnauthorized QueryGrantsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether QueryGrantsUnauthorized is AuthUnauthorized.
-func (s QueryGrantsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedQueryGrantsUnauthorized
-}
-
-// SetAuthUnauthorized sets QueryGrantsUnauthorized to AuthUnauthorized.
-func (s *QueryGrantsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedQueryGrantsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if QueryGrantsUnauthorized is AuthUnauthorized.
-func (s QueryGrantsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedQueryGrantsUnauthorized returns new QueryGrantsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedQueryGrantsUnauthorized(v AuthUnauthorized) QueryGrantsUnauthorized {
-	var s QueryGrantsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*QueryGrantsUnauthorized) queryGrantsRes() {}
-
-// QueryIdpsBadRequest represents sum type.
-type QueryIdpsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       QueryIdpsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// QueryIdpsBadRequestType is oneOf type of QueryIdpsBadRequest.
-type QueryIdpsBadRequestType string
-
-// Possible values for QueryIdpsBadRequestType.
-const (
-	ReqInvalidQueryIdpsBadRequest QueryIdpsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether QueryIdpsBadRequest is ReqInvalid.
-func (s QueryIdpsBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidQueryIdpsBadRequest }
-
-// SetReqInvalid sets QueryIdpsBadRequest to ReqInvalid.
-func (s *QueryIdpsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidQueryIdpsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if QueryIdpsBadRequest is ReqInvalid.
-func (s QueryIdpsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidQueryIdpsBadRequest returns new QueryIdpsBadRequest from ReqInvalid.
-func NewReqInvalidQueryIdpsBadRequest(v ReqInvalid) QueryIdpsBadRequest {
-	var s QueryIdpsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*QueryIdpsBadRequest) queryIdpsRes() {}
-
 // QueryIdpsForbidden represents sum type.
 type QueryIdpsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -106157,49 +89692,6 @@ func NewIdpPermissionDeniedQueryIdpsForbidden(v IdpPermissionDenied) QueryIdpsFo
 
 func (*QueryIdpsForbidden) queryIdpsRes() {}
 
-// QueryIdpsInternalServerError represents sum type.
-type QueryIdpsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     QueryIdpsInternalServerErrorType
-	Internal Internal
-}
-
-// QueryIdpsInternalServerErrorType is oneOf type of QueryIdpsInternalServerError.
-type QueryIdpsInternalServerErrorType string
-
-// Possible values for QueryIdpsInternalServerErrorType.
-const (
-	InternalQueryIdpsInternalServerError QueryIdpsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether QueryIdpsInternalServerError is Internal.
-func (s QueryIdpsInternalServerError) IsInternal() bool {
-	return s.Type == InternalQueryIdpsInternalServerError
-}
-
-// SetInternal sets QueryIdpsInternalServerError to Internal.
-func (s *QueryIdpsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalQueryIdpsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if QueryIdpsInternalServerError is Internal.
-func (s QueryIdpsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalQueryIdpsInternalServerError returns new QueryIdpsInternalServerError from Internal.
-func NewInternalQueryIdpsInternalServerError(v Internal) QueryIdpsInternalServerError {
-	var s QueryIdpsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*QueryIdpsInternalServerError) queryIdpsRes() {}
-
 // QueryIdpsNotFound represents sum type.
 type QueryIdpsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -106240,49 +89732,6 @@ func NewIdpNotFoundQueryIdpsNotFound(v IdpNotFound) QueryIdpsNotFound {
 }
 
 func (*QueryIdpsNotFound) queryIdpsRes() {}
-
-// QueryIdpsNotImplemented represents sum type.
-type QueryIdpsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           QueryIdpsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// QueryIdpsNotImplementedType is oneOf type of QueryIdpsNotImplemented.
-type QueryIdpsNotImplementedType string
-
-// Possible values for QueryIdpsNotImplementedType.
-const (
-	NotImplementedQueryIdpsNotImplemented QueryIdpsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether QueryIdpsNotImplemented is NotImplemented.
-func (s QueryIdpsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedQueryIdpsNotImplemented
-}
-
-// SetNotImplemented sets QueryIdpsNotImplemented to NotImplemented.
-func (s *QueryIdpsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedQueryIdpsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if QueryIdpsNotImplemented is NotImplemented.
-func (s QueryIdpsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedQueryIdpsNotImplemented returns new QueryIdpsNotImplemented from NotImplemented.
-func NewNotImplementedQueryIdpsNotImplemented(v NotImplemented) QueryIdpsNotImplemented {
-	var s QueryIdpsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*QueryIdpsNotImplemented) queryIdpsRes() {}
 
 // Request to query the identity providers of a project.
 // Ref: #
@@ -106435,92 +89884,6 @@ func (s *QueryIdpsResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*QueryIdpsResponse) queryIdpsRes() {}
 
-// QueryIdpsServiceUnavailable represents sum type.
-type QueryIdpsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        QueryIdpsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// QueryIdpsServiceUnavailableType is oneOf type of QueryIdpsServiceUnavailable.
-type QueryIdpsServiceUnavailableType string
-
-// Possible values for QueryIdpsServiceUnavailableType.
-const (
-	UnavailableQueryIdpsServiceUnavailable QueryIdpsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether QueryIdpsServiceUnavailable is Unavailable.
-func (s QueryIdpsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableQueryIdpsServiceUnavailable
-}
-
-// SetUnavailable sets QueryIdpsServiceUnavailable to Unavailable.
-func (s *QueryIdpsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableQueryIdpsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if QueryIdpsServiceUnavailable is Unavailable.
-func (s QueryIdpsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableQueryIdpsServiceUnavailable returns new QueryIdpsServiceUnavailable from Unavailable.
-func NewUnavailableQueryIdpsServiceUnavailable(v Unavailable) QueryIdpsServiceUnavailable {
-	var s QueryIdpsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*QueryIdpsServiceUnavailable) queryIdpsRes() {}
-
-// QueryIdpsUnauthorized represents sum type.
-type QueryIdpsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             QueryIdpsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// QueryIdpsUnauthorizedType is oneOf type of QueryIdpsUnauthorized.
-type QueryIdpsUnauthorizedType string
-
-// Possible values for QueryIdpsUnauthorizedType.
-const (
-	AuthUnauthorizedQueryIdpsUnauthorized QueryIdpsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether QueryIdpsUnauthorized is AuthUnauthorized.
-func (s QueryIdpsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedQueryIdpsUnauthorized
-}
-
-// SetAuthUnauthorized sets QueryIdpsUnauthorized to AuthUnauthorized.
-func (s *QueryIdpsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedQueryIdpsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if QueryIdpsUnauthorized is AuthUnauthorized.
-func (s QueryIdpsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedQueryIdpsUnauthorized returns new QueryIdpsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedQueryIdpsUnauthorized(v AuthUnauthorized) QueryIdpsUnauthorized {
-	var s QueryIdpsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*QueryIdpsUnauthorized) queryIdpsRes() {}
-
 // QueryProjectsBadRequest represents sum type.
 type QueryProjectsBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -106635,49 +89998,6 @@ func NewProjPermissionDeniedQueryProjectsForbidden(v ProjPermissionDenied) Query
 
 func (*QueryProjectsForbidden) queryProjectsRes() {}
 
-// QueryProjectsInternalServerError represents sum type.
-type QueryProjectsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     QueryProjectsInternalServerErrorType
-	Internal Internal
-}
-
-// QueryProjectsInternalServerErrorType is oneOf type of QueryProjectsInternalServerError.
-type QueryProjectsInternalServerErrorType string
-
-// Possible values for QueryProjectsInternalServerErrorType.
-const (
-	InternalQueryProjectsInternalServerError QueryProjectsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether QueryProjectsInternalServerError is Internal.
-func (s QueryProjectsInternalServerError) IsInternal() bool {
-	return s.Type == InternalQueryProjectsInternalServerError
-}
-
-// SetInternal sets QueryProjectsInternalServerError to Internal.
-func (s *QueryProjectsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalQueryProjectsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if QueryProjectsInternalServerError is Internal.
-func (s QueryProjectsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalQueryProjectsInternalServerError returns new QueryProjectsInternalServerError from Internal.
-func NewInternalQueryProjectsInternalServerError(v Internal) QueryProjectsInternalServerError {
-	var s QueryProjectsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*QueryProjectsInternalServerError) queryProjectsRes() {}
-
 // QueryProjectsNotFound represents sum type.
 type QueryProjectsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -106720,49 +90040,6 @@ func NewProjNotFoundQueryProjectsNotFound(v ProjNotFound) QueryProjectsNotFound 
 }
 
 func (*QueryProjectsNotFound) queryProjectsRes() {}
-
-// QueryProjectsNotImplemented represents sum type.
-type QueryProjectsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           QueryProjectsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// QueryProjectsNotImplementedType is oneOf type of QueryProjectsNotImplemented.
-type QueryProjectsNotImplementedType string
-
-// Possible values for QueryProjectsNotImplementedType.
-const (
-	NotImplementedQueryProjectsNotImplemented QueryProjectsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether QueryProjectsNotImplemented is NotImplemented.
-func (s QueryProjectsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedQueryProjectsNotImplemented
-}
-
-// SetNotImplemented sets QueryProjectsNotImplemented to NotImplemented.
-func (s *QueryProjectsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedQueryProjectsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if QueryProjectsNotImplemented is NotImplemented.
-func (s QueryProjectsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedQueryProjectsNotImplemented returns new QueryProjectsNotImplemented from NotImplemented.
-func NewNotImplementedQueryProjectsNotImplemented(v NotImplemented) QueryProjectsNotImplemented {
-	var s QueryProjectsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*QueryProjectsNotImplemented) queryProjectsRes() {}
 
 // Request to query projects.
 // Ref: #
@@ -106913,92 +90190,6 @@ func (s *QueryProjectsResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*QueryProjectsResponse) queryProjectsRes() {}
 
-// QueryProjectsServiceUnavailable represents sum type.
-type QueryProjectsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        QueryProjectsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// QueryProjectsServiceUnavailableType is oneOf type of QueryProjectsServiceUnavailable.
-type QueryProjectsServiceUnavailableType string
-
-// Possible values for QueryProjectsServiceUnavailableType.
-const (
-	UnavailableQueryProjectsServiceUnavailable QueryProjectsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether QueryProjectsServiceUnavailable is Unavailable.
-func (s QueryProjectsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableQueryProjectsServiceUnavailable
-}
-
-// SetUnavailable sets QueryProjectsServiceUnavailable to Unavailable.
-func (s *QueryProjectsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableQueryProjectsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if QueryProjectsServiceUnavailable is Unavailable.
-func (s QueryProjectsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableQueryProjectsServiceUnavailable returns new QueryProjectsServiceUnavailable from Unavailable.
-func NewUnavailableQueryProjectsServiceUnavailable(v Unavailable) QueryProjectsServiceUnavailable {
-	var s QueryProjectsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*QueryProjectsServiceUnavailable) queryProjectsRes() {}
-
-// QueryProjectsUnauthorized represents sum type.
-type QueryProjectsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             QueryProjectsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// QueryProjectsUnauthorizedType is oneOf type of QueryProjectsUnauthorized.
-type QueryProjectsUnauthorizedType string
-
-// Possible values for QueryProjectsUnauthorizedType.
-const (
-	AuthUnauthorizedQueryProjectsUnauthorized QueryProjectsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether QueryProjectsUnauthorized is AuthUnauthorized.
-func (s QueryProjectsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedQueryProjectsUnauthorized
-}
-
-// SetAuthUnauthorized sets QueryProjectsUnauthorized to AuthUnauthorized.
-func (s *QueryProjectsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedQueryProjectsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if QueryProjectsUnauthorized is AuthUnauthorized.
-func (s QueryProjectsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedQueryProjectsUnauthorized returns new QueryProjectsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedQueryProjectsUnauthorized(v AuthUnauthorized) QueryProjectsUnauthorized {
-	var s QueryProjectsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*QueryProjectsUnauthorized) queryProjectsRes() {}
-
 // QuerySessionsBadRequest represents sum type.
 type QuerySessionsBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -107141,49 +90332,6 @@ func NewSessPermissionDeniedQuerySessionsForbidden(v SessPermissionDenied) Query
 
 func (*QuerySessionsForbidden) querySessionsRes() {}
 
-// QuerySessionsInternalServerError represents sum type.
-type QuerySessionsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     QuerySessionsInternalServerErrorType
-	Internal Internal
-}
-
-// QuerySessionsInternalServerErrorType is oneOf type of QuerySessionsInternalServerError.
-type QuerySessionsInternalServerErrorType string
-
-// Possible values for QuerySessionsInternalServerErrorType.
-const (
-	InternalQuerySessionsInternalServerError QuerySessionsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether QuerySessionsInternalServerError is Internal.
-func (s QuerySessionsInternalServerError) IsInternal() bool {
-	return s.Type == InternalQuerySessionsInternalServerError
-}
-
-// SetInternal sets QuerySessionsInternalServerError to Internal.
-func (s *QuerySessionsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalQuerySessionsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if QuerySessionsInternalServerError is Internal.
-func (s QuerySessionsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalQuerySessionsInternalServerError returns new QuerySessionsInternalServerError from Internal.
-func NewInternalQuerySessionsInternalServerError(v Internal) QuerySessionsInternalServerError {
-	var s QuerySessionsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*QuerySessionsInternalServerError) querySessionsRes() {}
-
 // QuerySessionsNotFound represents sum type.
 type QuerySessionsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -107226,49 +90374,6 @@ func NewSessNotFoundQuerySessionsNotFound(v SessNotFound) QuerySessionsNotFound 
 }
 
 func (*QuerySessionsNotFound) querySessionsRes() {}
-
-// QuerySessionsNotImplemented represents sum type.
-type QuerySessionsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           QuerySessionsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// QuerySessionsNotImplementedType is oneOf type of QuerySessionsNotImplemented.
-type QuerySessionsNotImplementedType string
-
-// Possible values for QuerySessionsNotImplementedType.
-const (
-	NotImplementedQuerySessionsNotImplemented QuerySessionsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether QuerySessionsNotImplemented is NotImplemented.
-func (s QuerySessionsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedQuerySessionsNotImplemented
-}
-
-// SetNotImplemented sets QuerySessionsNotImplemented to NotImplemented.
-func (s *QuerySessionsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedQuerySessionsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if QuerySessionsNotImplemented is NotImplemented.
-func (s QuerySessionsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedQuerySessionsNotImplemented returns new QuerySessionsNotImplemented from NotImplemented.
-func NewNotImplementedQuerySessionsNotImplemented(v NotImplemented) QuerySessionsNotImplemented {
-	var s QuerySessionsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*QuerySessionsNotImplemented) querySessionsRes() {}
 
 // Request to query the sessions of a project.
 // Ref: #
@@ -107444,133 +90549,6 @@ func (s *QuerySessionsResponseHeaders) SetResponse(val QuerySessionsResponse) {
 
 func (*QuerySessionsResponseHeaders) listMySessionsRes() {}
 
-// QuerySessionsServiceUnavailable represents sum type.
-type QuerySessionsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        QuerySessionsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// QuerySessionsServiceUnavailableType is oneOf type of QuerySessionsServiceUnavailable.
-type QuerySessionsServiceUnavailableType string
-
-// Possible values for QuerySessionsServiceUnavailableType.
-const (
-	UnavailableQuerySessionsServiceUnavailable QuerySessionsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether QuerySessionsServiceUnavailable is Unavailable.
-func (s QuerySessionsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableQuerySessionsServiceUnavailable
-}
-
-// SetUnavailable sets QuerySessionsServiceUnavailable to Unavailable.
-func (s *QuerySessionsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableQuerySessionsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if QuerySessionsServiceUnavailable is Unavailable.
-func (s QuerySessionsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableQuerySessionsServiceUnavailable returns new QuerySessionsServiceUnavailable from Unavailable.
-func NewUnavailableQuerySessionsServiceUnavailable(v Unavailable) QuerySessionsServiceUnavailable {
-	var s QuerySessionsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*QuerySessionsServiceUnavailable) querySessionsRes() {}
-
-// QuerySessionsUnauthorized represents sum type.
-type QuerySessionsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             QuerySessionsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// QuerySessionsUnauthorizedType is oneOf type of QuerySessionsUnauthorized.
-type QuerySessionsUnauthorizedType string
-
-// Possible values for QuerySessionsUnauthorizedType.
-const (
-	AuthUnauthorizedQuerySessionsUnauthorized QuerySessionsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether QuerySessionsUnauthorized is AuthUnauthorized.
-func (s QuerySessionsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedQuerySessionsUnauthorized
-}
-
-// SetAuthUnauthorized sets QuerySessionsUnauthorized to AuthUnauthorized.
-func (s *QuerySessionsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedQuerySessionsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if QuerySessionsUnauthorized is AuthUnauthorized.
-func (s QuerySessionsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedQuerySessionsUnauthorized returns new QuerySessionsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedQuerySessionsUnauthorized(v AuthUnauthorized) QuerySessionsUnauthorized {
-	var s QuerySessionsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*QuerySessionsUnauthorized) querySessionsRes() {}
-
-// QueryTeamsBadRequest represents sum type.
-type QueryTeamsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       QueryTeamsBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// QueryTeamsBadRequestType is oneOf type of QueryTeamsBadRequest.
-type QueryTeamsBadRequestType string
-
-// Possible values for QueryTeamsBadRequestType.
-const (
-	ReqInvalidQueryTeamsBadRequest QueryTeamsBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether QueryTeamsBadRequest is ReqInvalid.
-func (s QueryTeamsBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidQueryTeamsBadRequest }
-
-// SetReqInvalid sets QueryTeamsBadRequest to ReqInvalid.
-func (s *QueryTeamsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidQueryTeamsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if QueryTeamsBadRequest is ReqInvalid.
-func (s QueryTeamsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidQueryTeamsBadRequest returns new QueryTeamsBadRequest from ReqInvalid.
-func NewReqInvalidQueryTeamsBadRequest(v ReqInvalid) QueryTeamsBadRequest {
-	var s QueryTeamsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*QueryTeamsBadRequest) queryTeamsRes() {}
-
 // QueryTeamsForbidden represents sum type.
 type QueryTeamsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -107670,49 +90648,6 @@ func NewTeamPermissionDeniedQueryTeamsForbidden(v TeamPermissionDenied) QueryTea
 
 func (*QueryTeamsForbidden) queryTeamsRes() {}
 
-// QueryTeamsInternalServerError represents sum type.
-type QueryTeamsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     QueryTeamsInternalServerErrorType
-	Internal Internal
-}
-
-// QueryTeamsInternalServerErrorType is oneOf type of QueryTeamsInternalServerError.
-type QueryTeamsInternalServerErrorType string
-
-// Possible values for QueryTeamsInternalServerErrorType.
-const (
-	InternalQueryTeamsInternalServerError QueryTeamsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether QueryTeamsInternalServerError is Internal.
-func (s QueryTeamsInternalServerError) IsInternal() bool {
-	return s.Type == InternalQueryTeamsInternalServerError
-}
-
-// SetInternal sets QueryTeamsInternalServerError to Internal.
-func (s *QueryTeamsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalQueryTeamsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if QueryTeamsInternalServerError is Internal.
-func (s QueryTeamsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalQueryTeamsInternalServerError returns new QueryTeamsInternalServerError from Internal.
-func NewInternalQueryTeamsInternalServerError(v Internal) QueryTeamsInternalServerError {
-	var s QueryTeamsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*QueryTeamsInternalServerError) queryTeamsRes() {}
-
 // QueryTeamsNotFound represents sum type.
 type QueryTeamsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -107783,49 +90718,6 @@ func NewTeamProjectNotFoundQueryTeamsNotFound(v TeamProjectNotFound) QueryTeamsN
 }
 
 func (*QueryTeamsNotFound) queryTeamsRes() {}
-
-// QueryTeamsNotImplemented represents sum type.
-type QueryTeamsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           QueryTeamsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// QueryTeamsNotImplementedType is oneOf type of QueryTeamsNotImplemented.
-type QueryTeamsNotImplementedType string
-
-// Possible values for QueryTeamsNotImplementedType.
-const (
-	NotImplementedQueryTeamsNotImplemented QueryTeamsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether QueryTeamsNotImplemented is NotImplemented.
-func (s QueryTeamsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedQueryTeamsNotImplemented
-}
-
-// SetNotImplemented sets QueryTeamsNotImplemented to NotImplemented.
-func (s *QueryTeamsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedQueryTeamsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if QueryTeamsNotImplemented is NotImplemented.
-func (s QueryTeamsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedQueryTeamsNotImplemented returns new QueryTeamsNotImplemented from NotImplemented.
-func NewNotImplementedQueryTeamsNotImplemented(v NotImplemented) QueryTeamsNotImplemented {
-	var s QueryTeamsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*QueryTeamsNotImplemented) queryTeamsRes() {}
 
 // Request to query the teams of a project.
 // Ref: #
@@ -107976,133 +90868,6 @@ func (s *QueryTeamsResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*QueryTeamsResponse) queryTeamsRes() {}
 
-// QueryTeamsServiceUnavailable represents sum type.
-type QueryTeamsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        QueryTeamsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// QueryTeamsServiceUnavailableType is oneOf type of QueryTeamsServiceUnavailable.
-type QueryTeamsServiceUnavailableType string
-
-// Possible values for QueryTeamsServiceUnavailableType.
-const (
-	UnavailableQueryTeamsServiceUnavailable QueryTeamsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether QueryTeamsServiceUnavailable is Unavailable.
-func (s QueryTeamsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableQueryTeamsServiceUnavailable
-}
-
-// SetUnavailable sets QueryTeamsServiceUnavailable to Unavailable.
-func (s *QueryTeamsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableQueryTeamsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if QueryTeamsServiceUnavailable is Unavailable.
-func (s QueryTeamsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableQueryTeamsServiceUnavailable returns new QueryTeamsServiceUnavailable from Unavailable.
-func NewUnavailableQueryTeamsServiceUnavailable(v Unavailable) QueryTeamsServiceUnavailable {
-	var s QueryTeamsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*QueryTeamsServiceUnavailable) queryTeamsRes() {}
-
-// QueryTeamsUnauthorized represents sum type.
-type QueryTeamsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             QueryTeamsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// QueryTeamsUnauthorizedType is oneOf type of QueryTeamsUnauthorized.
-type QueryTeamsUnauthorizedType string
-
-// Possible values for QueryTeamsUnauthorizedType.
-const (
-	AuthUnauthorizedQueryTeamsUnauthorized QueryTeamsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether QueryTeamsUnauthorized is AuthUnauthorized.
-func (s QueryTeamsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedQueryTeamsUnauthorized
-}
-
-// SetAuthUnauthorized sets QueryTeamsUnauthorized to AuthUnauthorized.
-func (s *QueryTeamsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedQueryTeamsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if QueryTeamsUnauthorized is AuthUnauthorized.
-func (s QueryTeamsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedQueryTeamsUnauthorized returns new QueryTeamsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedQueryTeamsUnauthorized(v AuthUnauthorized) QueryTeamsUnauthorized {
-	var s QueryTeamsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*QueryTeamsUnauthorized) queryTeamsRes() {}
-
-// QueryUsersBadRequest represents sum type.
-type QueryUsersBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       QueryUsersBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// QueryUsersBadRequestType is oneOf type of QueryUsersBadRequest.
-type QueryUsersBadRequestType string
-
-// Possible values for QueryUsersBadRequestType.
-const (
-	ReqInvalidQueryUsersBadRequest QueryUsersBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether QueryUsersBadRequest is ReqInvalid.
-func (s QueryUsersBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidQueryUsersBadRequest }
-
-// SetReqInvalid sets QueryUsersBadRequest to ReqInvalid.
-func (s *QueryUsersBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidQueryUsersBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if QueryUsersBadRequest is ReqInvalid.
-func (s QueryUsersBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidQueryUsersBadRequest returns new QueryUsersBadRequest from ReqInvalid.
-func NewReqInvalidQueryUsersBadRequest(v ReqInvalid) QueryUsersBadRequest {
-	var s QueryUsersBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*QueryUsersBadRequest) queryUsersRes() {}
-
 // QueryUsersForbidden represents sum type.
 type QueryUsersForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -108202,49 +90967,6 @@ func NewUserPermissionDeniedQueryUsersForbidden(v UserPermissionDenied) QueryUse
 
 func (*QueryUsersForbidden) queryUsersRes() {}
 
-// QueryUsersInternalServerError represents sum type.
-type QueryUsersInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     QueryUsersInternalServerErrorType
-	Internal Internal
-}
-
-// QueryUsersInternalServerErrorType is oneOf type of QueryUsersInternalServerError.
-type QueryUsersInternalServerErrorType string
-
-// Possible values for QueryUsersInternalServerErrorType.
-const (
-	InternalQueryUsersInternalServerError QueryUsersInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether QueryUsersInternalServerError is Internal.
-func (s QueryUsersInternalServerError) IsInternal() bool {
-	return s.Type == InternalQueryUsersInternalServerError
-}
-
-// SetInternal sets QueryUsersInternalServerError to Internal.
-func (s *QueryUsersInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalQueryUsersInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if QueryUsersInternalServerError is Internal.
-func (s QueryUsersInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalQueryUsersInternalServerError returns new QueryUsersInternalServerError from Internal.
-func NewInternalQueryUsersInternalServerError(v Internal) QueryUsersInternalServerError {
-	var s QueryUsersInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*QueryUsersInternalServerError) queryUsersRes() {}
-
 // QueryUsersNotFound represents sum type.
 type QueryUsersNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -108285,49 +91007,6 @@ func NewUserNotFoundQueryUsersNotFound(v UserNotFound) QueryUsersNotFound {
 }
 
 func (*QueryUsersNotFound) queryUsersRes() {}
-
-// QueryUsersNotImplemented represents sum type.
-type QueryUsersNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           QueryUsersNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// QueryUsersNotImplementedType is oneOf type of QueryUsersNotImplemented.
-type QueryUsersNotImplementedType string
-
-// Possible values for QueryUsersNotImplementedType.
-const (
-	NotImplementedQueryUsersNotImplemented QueryUsersNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether QueryUsersNotImplemented is NotImplemented.
-func (s QueryUsersNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedQueryUsersNotImplemented
-}
-
-// SetNotImplemented sets QueryUsersNotImplemented to NotImplemented.
-func (s *QueryUsersNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedQueryUsersNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if QueryUsersNotImplemented is NotImplemented.
-func (s QueryUsersNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedQueryUsersNotImplemented returns new QueryUsersNotImplemented from NotImplemented.
-func NewNotImplementedQueryUsersNotImplemented(v NotImplemented) QueryUsersNotImplemented {
-	var s QueryUsersNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*QueryUsersNotImplemented) queryUsersRes() {}
 
 // Request to query the users of a project.
 // Ref: #
@@ -108489,92 +91168,6 @@ func (s *QueryUsersResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*QueryUsersResponse) queryUsersRes() {}
-
-// QueryUsersServiceUnavailable represents sum type.
-type QueryUsersServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        QueryUsersServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// QueryUsersServiceUnavailableType is oneOf type of QueryUsersServiceUnavailable.
-type QueryUsersServiceUnavailableType string
-
-// Possible values for QueryUsersServiceUnavailableType.
-const (
-	UnavailableQueryUsersServiceUnavailable QueryUsersServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether QueryUsersServiceUnavailable is Unavailable.
-func (s QueryUsersServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableQueryUsersServiceUnavailable
-}
-
-// SetUnavailable sets QueryUsersServiceUnavailable to Unavailable.
-func (s *QueryUsersServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableQueryUsersServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if QueryUsersServiceUnavailable is Unavailable.
-func (s QueryUsersServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableQueryUsersServiceUnavailable returns new QueryUsersServiceUnavailable from Unavailable.
-func NewUnavailableQueryUsersServiceUnavailable(v Unavailable) QueryUsersServiceUnavailable {
-	var s QueryUsersServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*QueryUsersServiceUnavailable) queryUsersRes() {}
-
-// QueryUsersUnauthorized represents sum type.
-type QueryUsersUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             QueryUsersUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// QueryUsersUnauthorizedType is oneOf type of QueryUsersUnauthorized.
-type QueryUsersUnauthorizedType string
-
-// Possible values for QueryUsersUnauthorizedType.
-const (
-	AuthUnauthorizedQueryUsersUnauthorized QueryUsersUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether QueryUsersUnauthorized is AuthUnauthorized.
-func (s QueryUsersUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedQueryUsersUnauthorized
-}
-
-// SetAuthUnauthorized sets QueryUsersUnauthorized to AuthUnauthorized.
-func (s *QueryUsersUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedQueryUsersUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if QueryUsersUnauthorized is AuthUnauthorized.
-func (s QueryUsersUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedQueryUsersUnauthorized returns new QueryUsersUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedQueryUsersUnauthorized(v AuthUnauthorized) QueryUsersUnauthorized {
-	var s QueryUsersUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*QueryUsersUnauthorized) queryUsersRes() {}
 
 // RejectInvitationBadRequest represents sum type.
 type RejectInvitationBadRequest struct {
@@ -108789,49 +91382,6 @@ func NewInvSelfRejectRejectInvitationForbidden(v InvSelfReject) RejectInvitation
 
 func (*RejectInvitationForbidden) rejectInvitationRes() {}
 
-// RejectInvitationInternalServerError represents sum type.
-type RejectInvitationInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     RejectInvitationInternalServerErrorType
-	Internal Internal
-}
-
-// RejectInvitationInternalServerErrorType is oneOf type of RejectInvitationInternalServerError.
-type RejectInvitationInternalServerErrorType string
-
-// Possible values for RejectInvitationInternalServerErrorType.
-const (
-	InternalRejectInvitationInternalServerError RejectInvitationInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether RejectInvitationInternalServerError is Internal.
-func (s RejectInvitationInternalServerError) IsInternal() bool {
-	return s.Type == InternalRejectInvitationInternalServerError
-}
-
-// SetInternal sets RejectInvitationInternalServerError to Internal.
-func (s *RejectInvitationInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalRejectInvitationInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if RejectInvitationInternalServerError is Internal.
-func (s RejectInvitationInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalRejectInvitationInternalServerError returns new RejectInvitationInternalServerError from Internal.
-func NewInternalRejectInvitationInternalServerError(v Internal) RejectInvitationInternalServerError {
-	var s RejectInvitationInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*RejectInvitationInternalServerError) rejectInvitationRes() {}
-
 // RejectInvitationNotFound represents sum type.
 type RejectInvitationNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -108874,135 +91424,6 @@ func NewInvNotFoundRejectInvitationNotFound(v InvNotFound) RejectInvitationNotFo
 }
 
 func (*RejectInvitationNotFound) rejectInvitationRes() {}
-
-// RejectInvitationNotImplemented represents sum type.
-type RejectInvitationNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           RejectInvitationNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// RejectInvitationNotImplementedType is oneOf type of RejectInvitationNotImplemented.
-type RejectInvitationNotImplementedType string
-
-// Possible values for RejectInvitationNotImplementedType.
-const (
-	NotImplementedRejectInvitationNotImplemented RejectInvitationNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether RejectInvitationNotImplemented is NotImplemented.
-func (s RejectInvitationNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedRejectInvitationNotImplemented
-}
-
-// SetNotImplemented sets RejectInvitationNotImplemented to NotImplemented.
-func (s *RejectInvitationNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedRejectInvitationNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if RejectInvitationNotImplemented is NotImplemented.
-func (s RejectInvitationNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedRejectInvitationNotImplemented returns new RejectInvitationNotImplemented from NotImplemented.
-func NewNotImplementedRejectInvitationNotImplemented(v NotImplemented) RejectInvitationNotImplemented {
-	var s RejectInvitationNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*RejectInvitationNotImplemented) rejectInvitationRes() {}
-
-// RejectInvitationServiceUnavailable represents sum type.
-type RejectInvitationServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        RejectInvitationServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// RejectInvitationServiceUnavailableType is oneOf type of RejectInvitationServiceUnavailable.
-type RejectInvitationServiceUnavailableType string
-
-// Possible values for RejectInvitationServiceUnavailableType.
-const (
-	UnavailableRejectInvitationServiceUnavailable RejectInvitationServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether RejectInvitationServiceUnavailable is Unavailable.
-func (s RejectInvitationServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableRejectInvitationServiceUnavailable
-}
-
-// SetUnavailable sets RejectInvitationServiceUnavailable to Unavailable.
-func (s *RejectInvitationServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableRejectInvitationServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if RejectInvitationServiceUnavailable is Unavailable.
-func (s RejectInvitationServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableRejectInvitationServiceUnavailable returns new RejectInvitationServiceUnavailable from Unavailable.
-func NewUnavailableRejectInvitationServiceUnavailable(v Unavailable) RejectInvitationServiceUnavailable {
-	var s RejectInvitationServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*RejectInvitationServiceUnavailable) rejectInvitationRes() {}
-
-// RejectInvitationUnauthorized represents sum type.
-type RejectInvitationUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             RejectInvitationUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// RejectInvitationUnauthorizedType is oneOf type of RejectInvitationUnauthorized.
-type RejectInvitationUnauthorizedType string
-
-// Possible values for RejectInvitationUnauthorizedType.
-const (
-	AuthUnauthorizedRejectInvitationUnauthorized RejectInvitationUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether RejectInvitationUnauthorized is AuthUnauthorized.
-func (s RejectInvitationUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedRejectInvitationUnauthorized
-}
-
-// SetAuthUnauthorized sets RejectInvitationUnauthorized to AuthUnauthorized.
-func (s *RejectInvitationUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedRejectInvitationUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RejectInvitationUnauthorized is AuthUnauthorized.
-func (s RejectInvitationUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedRejectInvitationUnauthorized returns new RejectInvitationUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedRejectInvitationUnauthorized(v AuthUnauthorized) RejectInvitationUnauthorized {
-	var s RejectInvitationUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*RejectInvitationUnauthorized) rejectInvitationRes() {}
 
 // Merged schema.
 // Ref: #
@@ -111343,49 +93764,6 @@ func NewOriginPermissionDeniedRemoveProjectOriginForbidden(v OriginPermissionDen
 
 func (*RemoveProjectOriginForbidden) removeProjectOriginRes() {}
 
-// RemoveProjectOriginInternalServerError represents sum type.
-type RemoveProjectOriginInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     RemoveProjectOriginInternalServerErrorType
-	Internal Internal
-}
-
-// RemoveProjectOriginInternalServerErrorType is oneOf type of RemoveProjectOriginInternalServerError.
-type RemoveProjectOriginInternalServerErrorType string
-
-// Possible values for RemoveProjectOriginInternalServerErrorType.
-const (
-	InternalRemoveProjectOriginInternalServerError RemoveProjectOriginInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether RemoveProjectOriginInternalServerError is Internal.
-func (s RemoveProjectOriginInternalServerError) IsInternal() bool {
-	return s.Type == InternalRemoveProjectOriginInternalServerError
-}
-
-// SetInternal sets RemoveProjectOriginInternalServerError to Internal.
-func (s *RemoveProjectOriginInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalRemoveProjectOriginInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if RemoveProjectOriginInternalServerError is Internal.
-func (s RemoveProjectOriginInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalRemoveProjectOriginInternalServerError returns new RemoveProjectOriginInternalServerError from Internal.
-func NewInternalRemoveProjectOriginInternalServerError(v Internal) RemoveProjectOriginInternalServerError {
-	var s RemoveProjectOriginInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*RemoveProjectOriginInternalServerError) removeProjectOriginRes() {}
-
 // RemoveProjectOriginNoContent is response for RemoveProjectOrigin operation.
 type RemoveProjectOriginNoContent struct{}
 
@@ -111434,49 +93812,6 @@ func NewOriginNotFoundRemoveProjectOriginNotFound(v OriginNotFound) RemoveProjec
 
 func (*RemoveProjectOriginNotFound) removeProjectOriginRes() {}
 
-// RemoveProjectOriginNotImplemented represents sum type.
-type RemoveProjectOriginNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           RemoveProjectOriginNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// RemoveProjectOriginNotImplementedType is oneOf type of RemoveProjectOriginNotImplemented.
-type RemoveProjectOriginNotImplementedType string
-
-// Possible values for RemoveProjectOriginNotImplementedType.
-const (
-	NotImplementedRemoveProjectOriginNotImplemented RemoveProjectOriginNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether RemoveProjectOriginNotImplemented is NotImplemented.
-func (s RemoveProjectOriginNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedRemoveProjectOriginNotImplemented
-}
-
-// SetNotImplemented sets RemoveProjectOriginNotImplemented to NotImplemented.
-func (s *RemoveProjectOriginNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedRemoveProjectOriginNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if RemoveProjectOriginNotImplemented is NotImplemented.
-func (s RemoveProjectOriginNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedRemoveProjectOriginNotImplemented returns new RemoveProjectOriginNotImplemented from NotImplemented.
-func NewNotImplementedRemoveProjectOriginNotImplemented(v NotImplemented) RemoveProjectOriginNotImplemented {
-	var s RemoveProjectOriginNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*RemoveProjectOriginNotImplemented) removeProjectOriginRes() {}
-
 type RemoveProjectOriginReq struct {
 	// The origin pattern exactly as stored on the project: the string that `createProject`
 	// (`POST /projects`), `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin`
@@ -111493,92 +93828,6 @@ func (s *RemoveProjectOriginReq) GetPattern() string {
 func (s *RemoveProjectOriginReq) SetPattern(val string) {
 	s.Pattern = val
 }
-
-// RemoveProjectOriginServiceUnavailable represents sum type.
-type RemoveProjectOriginServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        RemoveProjectOriginServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// RemoveProjectOriginServiceUnavailableType is oneOf type of RemoveProjectOriginServiceUnavailable.
-type RemoveProjectOriginServiceUnavailableType string
-
-// Possible values for RemoveProjectOriginServiceUnavailableType.
-const (
-	UnavailableRemoveProjectOriginServiceUnavailable RemoveProjectOriginServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether RemoveProjectOriginServiceUnavailable is Unavailable.
-func (s RemoveProjectOriginServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableRemoveProjectOriginServiceUnavailable
-}
-
-// SetUnavailable sets RemoveProjectOriginServiceUnavailable to Unavailable.
-func (s *RemoveProjectOriginServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableRemoveProjectOriginServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if RemoveProjectOriginServiceUnavailable is Unavailable.
-func (s RemoveProjectOriginServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableRemoveProjectOriginServiceUnavailable returns new RemoveProjectOriginServiceUnavailable from Unavailable.
-func NewUnavailableRemoveProjectOriginServiceUnavailable(v Unavailable) RemoveProjectOriginServiceUnavailable {
-	var s RemoveProjectOriginServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*RemoveProjectOriginServiceUnavailable) removeProjectOriginRes() {}
-
-// RemoveProjectOriginUnauthorized represents sum type.
-type RemoveProjectOriginUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             RemoveProjectOriginUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// RemoveProjectOriginUnauthorizedType is oneOf type of RemoveProjectOriginUnauthorized.
-type RemoveProjectOriginUnauthorizedType string
-
-// Possible values for RemoveProjectOriginUnauthorizedType.
-const (
-	AuthUnauthorizedRemoveProjectOriginUnauthorized RemoveProjectOriginUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether RemoveProjectOriginUnauthorized is AuthUnauthorized.
-func (s RemoveProjectOriginUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedRemoveProjectOriginUnauthorized
-}
-
-// SetAuthUnauthorized sets RemoveProjectOriginUnauthorized to AuthUnauthorized.
-func (s *RemoveProjectOriginUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedRemoveProjectOriginUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RemoveProjectOriginUnauthorized is AuthUnauthorized.
-func (s RemoveProjectOriginUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedRemoveProjectOriginUnauthorized returns new RemoveProjectOriginUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedRemoveProjectOriginUnauthorized(v AuthUnauthorized) RemoveProjectOriginUnauthorized {
-	var s RemoveProjectOriginUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*RemoveProjectOriginUnauthorized) removeProjectOriginRes() {}
 
 // RemoveProjectPreviewBadRequest represents sum type.
 type RemoveProjectPreviewBadRequest struct {
@@ -111722,49 +93971,6 @@ func NewDepPermissionDeniedRemoveProjectPreviewForbidden(v DepPermissionDenied) 
 
 func (*RemoveProjectPreviewForbidden) removeProjectPreviewRes() {}
 
-// RemoveProjectPreviewInternalServerError represents sum type.
-type RemoveProjectPreviewInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     RemoveProjectPreviewInternalServerErrorType
-	Internal Internal
-}
-
-// RemoveProjectPreviewInternalServerErrorType is oneOf type of RemoveProjectPreviewInternalServerError.
-type RemoveProjectPreviewInternalServerErrorType string
-
-// Possible values for RemoveProjectPreviewInternalServerErrorType.
-const (
-	InternalRemoveProjectPreviewInternalServerError RemoveProjectPreviewInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether RemoveProjectPreviewInternalServerError is Internal.
-func (s RemoveProjectPreviewInternalServerError) IsInternal() bool {
-	return s.Type == InternalRemoveProjectPreviewInternalServerError
-}
-
-// SetInternal sets RemoveProjectPreviewInternalServerError to Internal.
-func (s *RemoveProjectPreviewInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalRemoveProjectPreviewInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if RemoveProjectPreviewInternalServerError is Internal.
-func (s RemoveProjectPreviewInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalRemoveProjectPreviewInternalServerError returns new RemoveProjectPreviewInternalServerError from Internal.
-func NewInternalRemoveProjectPreviewInternalServerError(v Internal) RemoveProjectPreviewInternalServerError {
-	var s RemoveProjectPreviewInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*RemoveProjectPreviewInternalServerError) removeProjectPreviewRes() {}
-
 // RemoveProjectPreviewNoContent is response for RemoveProjectPreview operation.
 type RemoveProjectPreviewNoContent struct{}
 
@@ -111840,135 +94046,6 @@ func NewEnvProjectNotFoundRemoveProjectPreviewNotFound(v EnvProjectNotFound) Rem
 }
 
 func (*RemoveProjectPreviewNotFound) removeProjectPreviewRes() {}
-
-// RemoveProjectPreviewNotImplemented represents sum type.
-type RemoveProjectPreviewNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           RemoveProjectPreviewNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// RemoveProjectPreviewNotImplementedType is oneOf type of RemoveProjectPreviewNotImplemented.
-type RemoveProjectPreviewNotImplementedType string
-
-// Possible values for RemoveProjectPreviewNotImplementedType.
-const (
-	NotImplementedRemoveProjectPreviewNotImplemented RemoveProjectPreviewNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether RemoveProjectPreviewNotImplemented is NotImplemented.
-func (s RemoveProjectPreviewNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedRemoveProjectPreviewNotImplemented
-}
-
-// SetNotImplemented sets RemoveProjectPreviewNotImplemented to NotImplemented.
-func (s *RemoveProjectPreviewNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedRemoveProjectPreviewNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if RemoveProjectPreviewNotImplemented is NotImplemented.
-func (s RemoveProjectPreviewNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedRemoveProjectPreviewNotImplemented returns new RemoveProjectPreviewNotImplemented from NotImplemented.
-func NewNotImplementedRemoveProjectPreviewNotImplemented(v NotImplemented) RemoveProjectPreviewNotImplemented {
-	var s RemoveProjectPreviewNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*RemoveProjectPreviewNotImplemented) removeProjectPreviewRes() {}
-
-// RemoveProjectPreviewServiceUnavailable represents sum type.
-type RemoveProjectPreviewServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        RemoveProjectPreviewServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// RemoveProjectPreviewServiceUnavailableType is oneOf type of RemoveProjectPreviewServiceUnavailable.
-type RemoveProjectPreviewServiceUnavailableType string
-
-// Possible values for RemoveProjectPreviewServiceUnavailableType.
-const (
-	UnavailableRemoveProjectPreviewServiceUnavailable RemoveProjectPreviewServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether RemoveProjectPreviewServiceUnavailable is Unavailable.
-func (s RemoveProjectPreviewServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableRemoveProjectPreviewServiceUnavailable
-}
-
-// SetUnavailable sets RemoveProjectPreviewServiceUnavailable to Unavailable.
-func (s *RemoveProjectPreviewServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableRemoveProjectPreviewServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if RemoveProjectPreviewServiceUnavailable is Unavailable.
-func (s RemoveProjectPreviewServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableRemoveProjectPreviewServiceUnavailable returns new RemoveProjectPreviewServiceUnavailable from Unavailable.
-func NewUnavailableRemoveProjectPreviewServiceUnavailable(v Unavailable) RemoveProjectPreviewServiceUnavailable {
-	var s RemoveProjectPreviewServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*RemoveProjectPreviewServiceUnavailable) removeProjectPreviewRes() {}
-
-// RemoveProjectPreviewUnauthorized represents sum type.
-type RemoveProjectPreviewUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             RemoveProjectPreviewUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// RemoveProjectPreviewUnauthorizedType is oneOf type of RemoveProjectPreviewUnauthorized.
-type RemoveProjectPreviewUnauthorizedType string
-
-// Possible values for RemoveProjectPreviewUnauthorizedType.
-const (
-	AuthUnauthorizedRemoveProjectPreviewUnauthorized RemoveProjectPreviewUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether RemoveProjectPreviewUnauthorized is AuthUnauthorized.
-func (s RemoveProjectPreviewUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedRemoveProjectPreviewUnauthorized
-}
-
-// SetAuthUnauthorized sets RemoveProjectPreviewUnauthorized to AuthUnauthorized.
-func (s *RemoveProjectPreviewUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedRemoveProjectPreviewUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RemoveProjectPreviewUnauthorized is AuthUnauthorized.
-func (s RemoveProjectPreviewUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedRemoveProjectPreviewUnauthorized returns new RemoveProjectPreviewUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedRemoveProjectPreviewUnauthorized(v AuthUnauthorized) RemoveProjectPreviewUnauthorized {
-	var s RemoveProjectPreviewUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*RemoveProjectPreviewUnauthorized) removeProjectPreviewRes() {}
 
 // Merged schema.
 // Ref: #
@@ -112645,49 +94722,6 @@ func (s *RequestAPIPayloadMethod) UnmarshalText(data []byte) error {
 	}
 }
 
-// RevokeMyConsentBadRequest represents sum type.
-type RevokeMyConsentBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       RevokeMyConsentBadRequestType
-	ReqInvalid ReqInvalid
-}
-
-// RevokeMyConsentBadRequestType is oneOf type of RevokeMyConsentBadRequest.
-type RevokeMyConsentBadRequestType string
-
-// Possible values for RevokeMyConsentBadRequestType.
-const (
-	ReqInvalidRevokeMyConsentBadRequest RevokeMyConsentBadRequestType = "req.invalid"
-)
-
-// IsReqInvalid reports whether RevokeMyConsentBadRequest is ReqInvalid.
-func (s RevokeMyConsentBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidRevokeMyConsentBadRequest
-}
-
-// SetReqInvalid sets RevokeMyConsentBadRequest to ReqInvalid.
-func (s *RevokeMyConsentBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidRevokeMyConsentBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if RevokeMyConsentBadRequest is ReqInvalid.
-func (s RevokeMyConsentBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidRevokeMyConsentBadRequest returns new RevokeMyConsentBadRequest from ReqInvalid.
-func NewReqInvalidRevokeMyConsentBadRequest(v ReqInvalid) RevokeMyConsentBadRequest {
-	var s RevokeMyConsentBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*RevokeMyConsentBadRequest) revokeMyConsentRes() {}
-
 // RevokeMyConsentForbidden represents sum type.
 type RevokeMyConsentForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -112759,139 +94793,10 @@ func NewSessProjectMismatchRevokeMyConsentForbidden(v SessProjectMismatch) Revok
 
 func (*RevokeMyConsentForbidden) revokeMyConsentRes() {}
 
-// RevokeMyConsentInternalServerError represents sum type.
-type RevokeMyConsentInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     RevokeMyConsentInternalServerErrorType
-	Internal Internal
-}
-
-// RevokeMyConsentInternalServerErrorType is oneOf type of RevokeMyConsentInternalServerError.
-type RevokeMyConsentInternalServerErrorType string
-
-// Possible values for RevokeMyConsentInternalServerErrorType.
-const (
-	InternalRevokeMyConsentInternalServerError RevokeMyConsentInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether RevokeMyConsentInternalServerError is Internal.
-func (s RevokeMyConsentInternalServerError) IsInternal() bool {
-	return s.Type == InternalRevokeMyConsentInternalServerError
-}
-
-// SetInternal sets RevokeMyConsentInternalServerError to Internal.
-func (s *RevokeMyConsentInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalRevokeMyConsentInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if RevokeMyConsentInternalServerError is Internal.
-func (s RevokeMyConsentInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalRevokeMyConsentInternalServerError returns new RevokeMyConsentInternalServerError from Internal.
-func NewInternalRevokeMyConsentInternalServerError(v Internal) RevokeMyConsentInternalServerError {
-	var s RevokeMyConsentInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*RevokeMyConsentInternalServerError) revokeMyConsentRes() {}
-
 // RevokeMyConsentNoContent is response for RevokeMyConsent operation.
 type RevokeMyConsentNoContent struct{}
 
 func (*RevokeMyConsentNoContent) revokeMyConsentRes() {}
-
-// RevokeMyConsentNotImplemented represents sum type.
-type RevokeMyConsentNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           RevokeMyConsentNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// RevokeMyConsentNotImplementedType is oneOf type of RevokeMyConsentNotImplemented.
-type RevokeMyConsentNotImplementedType string
-
-// Possible values for RevokeMyConsentNotImplementedType.
-const (
-	NotImplementedRevokeMyConsentNotImplemented RevokeMyConsentNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether RevokeMyConsentNotImplemented is NotImplemented.
-func (s RevokeMyConsentNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedRevokeMyConsentNotImplemented
-}
-
-// SetNotImplemented sets RevokeMyConsentNotImplemented to NotImplemented.
-func (s *RevokeMyConsentNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedRevokeMyConsentNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if RevokeMyConsentNotImplemented is NotImplemented.
-func (s RevokeMyConsentNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedRevokeMyConsentNotImplemented returns new RevokeMyConsentNotImplemented from NotImplemented.
-func NewNotImplementedRevokeMyConsentNotImplemented(v NotImplemented) RevokeMyConsentNotImplemented {
-	var s RevokeMyConsentNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*RevokeMyConsentNotImplemented) revokeMyConsentRes() {}
-
-// RevokeMyConsentServiceUnavailable represents sum type.
-type RevokeMyConsentServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        RevokeMyConsentServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// RevokeMyConsentServiceUnavailableType is oneOf type of RevokeMyConsentServiceUnavailable.
-type RevokeMyConsentServiceUnavailableType string
-
-// Possible values for RevokeMyConsentServiceUnavailableType.
-const (
-	UnavailableRevokeMyConsentServiceUnavailable RevokeMyConsentServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether RevokeMyConsentServiceUnavailable is Unavailable.
-func (s RevokeMyConsentServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableRevokeMyConsentServiceUnavailable
-}
-
-// SetUnavailable sets RevokeMyConsentServiceUnavailable to Unavailable.
-func (s *RevokeMyConsentServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableRevokeMyConsentServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if RevokeMyConsentServiceUnavailable is Unavailable.
-func (s RevokeMyConsentServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableRevokeMyConsentServiceUnavailable returns new RevokeMyConsentServiceUnavailable from Unavailable.
-func NewUnavailableRevokeMyConsentServiceUnavailable(v Unavailable) RevokeMyConsentServiceUnavailable {
-	var s RevokeMyConsentServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*RevokeMyConsentServiceUnavailable) revokeMyConsentRes() {}
 
 // RevokeMyConsentsBadRequest represents sum type.
 type RevokeMyConsentsBadRequest struct {
@@ -113035,139 +94940,10 @@ func NewSessProjectMismatchRevokeMyConsentsForbidden(v SessProjectMismatch) Revo
 
 func (*RevokeMyConsentsForbidden) revokeMyConsentsRes() {}
 
-// RevokeMyConsentsInternalServerError represents sum type.
-type RevokeMyConsentsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     RevokeMyConsentsInternalServerErrorType
-	Internal Internal
-}
-
-// RevokeMyConsentsInternalServerErrorType is oneOf type of RevokeMyConsentsInternalServerError.
-type RevokeMyConsentsInternalServerErrorType string
-
-// Possible values for RevokeMyConsentsInternalServerErrorType.
-const (
-	InternalRevokeMyConsentsInternalServerError RevokeMyConsentsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether RevokeMyConsentsInternalServerError is Internal.
-func (s RevokeMyConsentsInternalServerError) IsInternal() bool {
-	return s.Type == InternalRevokeMyConsentsInternalServerError
-}
-
-// SetInternal sets RevokeMyConsentsInternalServerError to Internal.
-func (s *RevokeMyConsentsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalRevokeMyConsentsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if RevokeMyConsentsInternalServerError is Internal.
-func (s RevokeMyConsentsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalRevokeMyConsentsInternalServerError returns new RevokeMyConsentsInternalServerError from Internal.
-func NewInternalRevokeMyConsentsInternalServerError(v Internal) RevokeMyConsentsInternalServerError {
-	var s RevokeMyConsentsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*RevokeMyConsentsInternalServerError) revokeMyConsentsRes() {}
-
 // RevokeMyConsentsNoContent is response for RevokeMyConsents operation.
 type RevokeMyConsentsNoContent struct{}
 
 func (*RevokeMyConsentsNoContent) revokeMyConsentsRes() {}
-
-// RevokeMyConsentsNotImplemented represents sum type.
-type RevokeMyConsentsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           RevokeMyConsentsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// RevokeMyConsentsNotImplementedType is oneOf type of RevokeMyConsentsNotImplemented.
-type RevokeMyConsentsNotImplementedType string
-
-// Possible values for RevokeMyConsentsNotImplementedType.
-const (
-	NotImplementedRevokeMyConsentsNotImplemented RevokeMyConsentsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether RevokeMyConsentsNotImplemented is NotImplemented.
-func (s RevokeMyConsentsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedRevokeMyConsentsNotImplemented
-}
-
-// SetNotImplemented sets RevokeMyConsentsNotImplemented to NotImplemented.
-func (s *RevokeMyConsentsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedRevokeMyConsentsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if RevokeMyConsentsNotImplemented is NotImplemented.
-func (s RevokeMyConsentsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedRevokeMyConsentsNotImplemented returns new RevokeMyConsentsNotImplemented from NotImplemented.
-func NewNotImplementedRevokeMyConsentsNotImplemented(v NotImplemented) RevokeMyConsentsNotImplemented {
-	var s RevokeMyConsentsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*RevokeMyConsentsNotImplemented) revokeMyConsentsRes() {}
-
-// RevokeMyConsentsServiceUnavailable represents sum type.
-type RevokeMyConsentsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        RevokeMyConsentsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// RevokeMyConsentsServiceUnavailableType is oneOf type of RevokeMyConsentsServiceUnavailable.
-type RevokeMyConsentsServiceUnavailableType string
-
-// Possible values for RevokeMyConsentsServiceUnavailableType.
-const (
-	UnavailableRevokeMyConsentsServiceUnavailable RevokeMyConsentsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether RevokeMyConsentsServiceUnavailable is Unavailable.
-func (s RevokeMyConsentsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableRevokeMyConsentsServiceUnavailable
-}
-
-// SetUnavailable sets RevokeMyConsentsServiceUnavailable to Unavailable.
-func (s *RevokeMyConsentsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableRevokeMyConsentsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if RevokeMyConsentsServiceUnavailable is Unavailable.
-func (s RevokeMyConsentsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableRevokeMyConsentsServiceUnavailable returns new RevokeMyConsentsServiceUnavailable from Unavailable.
-func NewUnavailableRevokeMyConsentsServiceUnavailable(v Unavailable) RevokeMyConsentsServiceUnavailable {
-	var s RevokeMyConsentsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*RevokeMyConsentsServiceUnavailable) revokeMyConsentsRes() {}
 
 // RevokeMyPersonalAccessTokenBadRequest represents sum type.
 type RevokeMyPersonalAccessTokenBadRequest struct {
@@ -113367,49 +95143,6 @@ func NewSessProjectMismatchRevokeMyPersonalAccessTokenForbidden(v SessProjectMis
 
 func (*RevokeMyPersonalAccessTokenForbidden) revokeMyPersonalAccessTokenRes() {}
 
-// RevokeMyPersonalAccessTokenInternalServerError represents sum type.
-type RevokeMyPersonalAccessTokenInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     RevokeMyPersonalAccessTokenInternalServerErrorType
-	Internal Internal
-}
-
-// RevokeMyPersonalAccessTokenInternalServerErrorType is oneOf type of RevokeMyPersonalAccessTokenInternalServerError.
-type RevokeMyPersonalAccessTokenInternalServerErrorType string
-
-// Possible values for RevokeMyPersonalAccessTokenInternalServerErrorType.
-const (
-	InternalRevokeMyPersonalAccessTokenInternalServerError RevokeMyPersonalAccessTokenInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether RevokeMyPersonalAccessTokenInternalServerError is Internal.
-func (s RevokeMyPersonalAccessTokenInternalServerError) IsInternal() bool {
-	return s.Type == InternalRevokeMyPersonalAccessTokenInternalServerError
-}
-
-// SetInternal sets RevokeMyPersonalAccessTokenInternalServerError to Internal.
-func (s *RevokeMyPersonalAccessTokenInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalRevokeMyPersonalAccessTokenInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if RevokeMyPersonalAccessTokenInternalServerError is Internal.
-func (s RevokeMyPersonalAccessTokenInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalRevokeMyPersonalAccessTokenInternalServerError returns new RevokeMyPersonalAccessTokenInternalServerError from Internal.
-func NewInternalRevokeMyPersonalAccessTokenInternalServerError(v Internal) RevokeMyPersonalAccessTokenInternalServerError {
-	var s RevokeMyPersonalAccessTokenInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*RevokeMyPersonalAccessTokenInternalServerError) revokeMyPersonalAccessTokenRes() {}
-
 // RevokeMyPersonalAccessTokenNoContent is response for RevokeMyPersonalAccessToken operation.
 type RevokeMyPersonalAccessTokenNoContent struct{}
 
@@ -113457,135 +95190,6 @@ func NewTknPatNotFoundRevokeMyPersonalAccessTokenNotFound(v TknPatNotFound) Revo
 }
 
 func (*RevokeMyPersonalAccessTokenNotFound) revokeMyPersonalAccessTokenRes() {}
-
-// RevokeMyPersonalAccessTokenNotImplemented represents sum type.
-type RevokeMyPersonalAccessTokenNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           RevokeMyPersonalAccessTokenNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// RevokeMyPersonalAccessTokenNotImplementedType is oneOf type of RevokeMyPersonalAccessTokenNotImplemented.
-type RevokeMyPersonalAccessTokenNotImplementedType string
-
-// Possible values for RevokeMyPersonalAccessTokenNotImplementedType.
-const (
-	NotImplementedRevokeMyPersonalAccessTokenNotImplemented RevokeMyPersonalAccessTokenNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether RevokeMyPersonalAccessTokenNotImplemented is NotImplemented.
-func (s RevokeMyPersonalAccessTokenNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedRevokeMyPersonalAccessTokenNotImplemented
-}
-
-// SetNotImplemented sets RevokeMyPersonalAccessTokenNotImplemented to NotImplemented.
-func (s *RevokeMyPersonalAccessTokenNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedRevokeMyPersonalAccessTokenNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if RevokeMyPersonalAccessTokenNotImplemented is NotImplemented.
-func (s RevokeMyPersonalAccessTokenNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedRevokeMyPersonalAccessTokenNotImplemented returns new RevokeMyPersonalAccessTokenNotImplemented from NotImplemented.
-func NewNotImplementedRevokeMyPersonalAccessTokenNotImplemented(v NotImplemented) RevokeMyPersonalAccessTokenNotImplemented {
-	var s RevokeMyPersonalAccessTokenNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*RevokeMyPersonalAccessTokenNotImplemented) revokeMyPersonalAccessTokenRes() {}
-
-// RevokeMyPersonalAccessTokenServiceUnavailable represents sum type.
-type RevokeMyPersonalAccessTokenServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        RevokeMyPersonalAccessTokenServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// RevokeMyPersonalAccessTokenServiceUnavailableType is oneOf type of RevokeMyPersonalAccessTokenServiceUnavailable.
-type RevokeMyPersonalAccessTokenServiceUnavailableType string
-
-// Possible values for RevokeMyPersonalAccessTokenServiceUnavailableType.
-const (
-	UnavailableRevokeMyPersonalAccessTokenServiceUnavailable RevokeMyPersonalAccessTokenServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether RevokeMyPersonalAccessTokenServiceUnavailable is Unavailable.
-func (s RevokeMyPersonalAccessTokenServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableRevokeMyPersonalAccessTokenServiceUnavailable
-}
-
-// SetUnavailable sets RevokeMyPersonalAccessTokenServiceUnavailable to Unavailable.
-func (s *RevokeMyPersonalAccessTokenServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableRevokeMyPersonalAccessTokenServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if RevokeMyPersonalAccessTokenServiceUnavailable is Unavailable.
-func (s RevokeMyPersonalAccessTokenServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableRevokeMyPersonalAccessTokenServiceUnavailable returns new RevokeMyPersonalAccessTokenServiceUnavailable from Unavailable.
-func NewUnavailableRevokeMyPersonalAccessTokenServiceUnavailable(v Unavailable) RevokeMyPersonalAccessTokenServiceUnavailable {
-	var s RevokeMyPersonalAccessTokenServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*RevokeMyPersonalAccessTokenServiceUnavailable) revokeMyPersonalAccessTokenRes() {}
-
-// RevokeMyPersonalAccessTokenUnauthorized represents sum type.
-type RevokeMyPersonalAccessTokenUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             RevokeMyPersonalAccessTokenUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// RevokeMyPersonalAccessTokenUnauthorizedType is oneOf type of RevokeMyPersonalAccessTokenUnauthorized.
-type RevokeMyPersonalAccessTokenUnauthorizedType string
-
-// Possible values for RevokeMyPersonalAccessTokenUnauthorizedType.
-const (
-	AuthUnauthorizedRevokeMyPersonalAccessTokenUnauthorized RevokeMyPersonalAccessTokenUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether RevokeMyPersonalAccessTokenUnauthorized is AuthUnauthorized.
-func (s RevokeMyPersonalAccessTokenUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedRevokeMyPersonalAccessTokenUnauthorized
-}
-
-// SetAuthUnauthorized sets RevokeMyPersonalAccessTokenUnauthorized to AuthUnauthorized.
-func (s *RevokeMyPersonalAccessTokenUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedRevokeMyPersonalAccessTokenUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RevokeMyPersonalAccessTokenUnauthorized is AuthUnauthorized.
-func (s RevokeMyPersonalAccessTokenUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedRevokeMyPersonalAccessTokenUnauthorized returns new RevokeMyPersonalAccessTokenUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedRevokeMyPersonalAccessTokenUnauthorized(v AuthUnauthorized) RevokeMyPersonalAccessTokenUnauthorized {
-	var s RevokeMyPersonalAccessTokenUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*RevokeMyPersonalAccessTokenUnauthorized) revokeMyPersonalAccessTokenRes() {}
 
 // RevokeMySessionBadRequest represents sum type.
 type RevokeMySessionBadRequest struct {
@@ -113729,49 +95333,6 @@ func NewSessProjectMismatchRevokeMySessionForbidden(v SessProjectMismatch) Revok
 
 func (*RevokeMySessionForbidden) revokeMySessionRes() {}
 
-// RevokeMySessionInternalServerError represents sum type.
-type RevokeMySessionInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     RevokeMySessionInternalServerErrorType
-	Internal Internal
-}
-
-// RevokeMySessionInternalServerErrorType is oneOf type of RevokeMySessionInternalServerError.
-type RevokeMySessionInternalServerErrorType string
-
-// Possible values for RevokeMySessionInternalServerErrorType.
-const (
-	InternalRevokeMySessionInternalServerError RevokeMySessionInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether RevokeMySessionInternalServerError is Internal.
-func (s RevokeMySessionInternalServerError) IsInternal() bool {
-	return s.Type == InternalRevokeMySessionInternalServerError
-}
-
-// SetInternal sets RevokeMySessionInternalServerError to Internal.
-func (s *RevokeMySessionInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalRevokeMySessionInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if RevokeMySessionInternalServerError is Internal.
-func (s RevokeMySessionInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalRevokeMySessionInternalServerError returns new RevokeMySessionInternalServerError from Internal.
-func NewInternalRevokeMySessionInternalServerError(v Internal) RevokeMySessionInternalServerError {
-	var s RevokeMySessionInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*RevokeMySessionInternalServerError) revokeMySessionRes() {}
-
 // RevokeMySessionNoContent is response for RevokeMySession operation.
 type RevokeMySessionNoContent struct {
 	SetCookie string
@@ -113831,92 +95392,6 @@ func NewSessNotFoundRevokeMySessionNotFound(v SessNotFound) RevokeMySessionNotFo
 }
 
 func (*RevokeMySessionNotFound) revokeMySessionRes() {}
-
-// RevokeMySessionNotImplemented represents sum type.
-type RevokeMySessionNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           RevokeMySessionNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// RevokeMySessionNotImplementedType is oneOf type of RevokeMySessionNotImplemented.
-type RevokeMySessionNotImplementedType string
-
-// Possible values for RevokeMySessionNotImplementedType.
-const (
-	NotImplementedRevokeMySessionNotImplemented RevokeMySessionNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether RevokeMySessionNotImplemented is NotImplemented.
-func (s RevokeMySessionNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedRevokeMySessionNotImplemented
-}
-
-// SetNotImplemented sets RevokeMySessionNotImplemented to NotImplemented.
-func (s *RevokeMySessionNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedRevokeMySessionNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if RevokeMySessionNotImplemented is NotImplemented.
-func (s RevokeMySessionNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedRevokeMySessionNotImplemented returns new RevokeMySessionNotImplemented from NotImplemented.
-func NewNotImplementedRevokeMySessionNotImplemented(v NotImplemented) RevokeMySessionNotImplemented {
-	var s RevokeMySessionNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*RevokeMySessionNotImplemented) revokeMySessionRes() {}
-
-// RevokeMySessionServiceUnavailable represents sum type.
-type RevokeMySessionServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        RevokeMySessionServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// RevokeMySessionServiceUnavailableType is oneOf type of RevokeMySessionServiceUnavailable.
-type RevokeMySessionServiceUnavailableType string
-
-// Possible values for RevokeMySessionServiceUnavailableType.
-const (
-	UnavailableRevokeMySessionServiceUnavailable RevokeMySessionServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether RevokeMySessionServiceUnavailable is Unavailable.
-func (s RevokeMySessionServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableRevokeMySessionServiceUnavailable
-}
-
-// SetUnavailable sets RevokeMySessionServiceUnavailable to Unavailable.
-func (s *RevokeMySessionServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableRevokeMySessionServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if RevokeMySessionServiceUnavailable is Unavailable.
-func (s RevokeMySessionServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableRevokeMySessionServiceUnavailable returns new RevokeMySessionServiceUnavailable from Unavailable.
-func NewUnavailableRevokeMySessionServiceUnavailable(v Unavailable) RevokeMySessionServiceUnavailable {
-	var s RevokeMySessionServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*RevokeMySessionServiceUnavailable) revokeMySessionRes() {}
 
 // RevokeReleaseBadRequest represents sum type.
 type RevokeReleaseBadRequest struct {
@@ -114183,49 +95658,6 @@ func NewRelPermissionDeniedRevokeReleaseForbidden(v RelPermissionDenied) RevokeR
 
 func (*RevokeReleaseForbidden) revokeReleaseRes() {}
 
-// RevokeReleaseInternalServerError represents sum type.
-type RevokeReleaseInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     RevokeReleaseInternalServerErrorType
-	Internal Internal
-}
-
-// RevokeReleaseInternalServerErrorType is oneOf type of RevokeReleaseInternalServerError.
-type RevokeReleaseInternalServerErrorType string
-
-// Possible values for RevokeReleaseInternalServerErrorType.
-const (
-	InternalRevokeReleaseInternalServerError RevokeReleaseInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether RevokeReleaseInternalServerError is Internal.
-func (s RevokeReleaseInternalServerError) IsInternal() bool {
-	return s.Type == InternalRevokeReleaseInternalServerError
-}
-
-// SetInternal sets RevokeReleaseInternalServerError to Internal.
-func (s *RevokeReleaseInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalRevokeReleaseInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if RevokeReleaseInternalServerError is Internal.
-func (s RevokeReleaseInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalRevokeReleaseInternalServerError returns new RevokeReleaseInternalServerError from Internal.
-func NewInternalRevokeReleaseInternalServerError(v Internal) RevokeReleaseInternalServerError {
-	var s RevokeReleaseInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*RevokeReleaseInternalServerError) revokeReleaseRes() {}
-
 // RevokeReleaseNotFound represents sum type.
 type RevokeReleaseNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -114296,135 +95728,6 @@ func NewRelProjectNotFoundRevokeReleaseNotFound(v RelProjectNotFound) RevokeRele
 }
 
 func (*RevokeReleaseNotFound) revokeReleaseRes() {}
-
-// RevokeReleaseNotImplemented represents sum type.
-type RevokeReleaseNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           RevokeReleaseNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// RevokeReleaseNotImplementedType is oneOf type of RevokeReleaseNotImplemented.
-type RevokeReleaseNotImplementedType string
-
-// Possible values for RevokeReleaseNotImplementedType.
-const (
-	NotImplementedRevokeReleaseNotImplemented RevokeReleaseNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether RevokeReleaseNotImplemented is NotImplemented.
-func (s RevokeReleaseNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedRevokeReleaseNotImplemented
-}
-
-// SetNotImplemented sets RevokeReleaseNotImplemented to NotImplemented.
-func (s *RevokeReleaseNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedRevokeReleaseNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if RevokeReleaseNotImplemented is NotImplemented.
-func (s RevokeReleaseNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedRevokeReleaseNotImplemented returns new RevokeReleaseNotImplemented from NotImplemented.
-func NewNotImplementedRevokeReleaseNotImplemented(v NotImplemented) RevokeReleaseNotImplemented {
-	var s RevokeReleaseNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*RevokeReleaseNotImplemented) revokeReleaseRes() {}
-
-// RevokeReleaseServiceUnavailable represents sum type.
-type RevokeReleaseServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        RevokeReleaseServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// RevokeReleaseServiceUnavailableType is oneOf type of RevokeReleaseServiceUnavailable.
-type RevokeReleaseServiceUnavailableType string
-
-// Possible values for RevokeReleaseServiceUnavailableType.
-const (
-	UnavailableRevokeReleaseServiceUnavailable RevokeReleaseServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether RevokeReleaseServiceUnavailable is Unavailable.
-func (s RevokeReleaseServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableRevokeReleaseServiceUnavailable
-}
-
-// SetUnavailable sets RevokeReleaseServiceUnavailable to Unavailable.
-func (s *RevokeReleaseServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableRevokeReleaseServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if RevokeReleaseServiceUnavailable is Unavailable.
-func (s RevokeReleaseServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableRevokeReleaseServiceUnavailable returns new RevokeReleaseServiceUnavailable from Unavailable.
-func NewUnavailableRevokeReleaseServiceUnavailable(v Unavailable) RevokeReleaseServiceUnavailable {
-	var s RevokeReleaseServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*RevokeReleaseServiceUnavailable) revokeReleaseRes() {}
-
-// RevokeReleaseUnauthorized represents sum type.
-type RevokeReleaseUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             RevokeReleaseUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// RevokeReleaseUnauthorizedType is oneOf type of RevokeReleaseUnauthorized.
-type RevokeReleaseUnauthorizedType string
-
-// Possible values for RevokeReleaseUnauthorizedType.
-const (
-	AuthUnauthorizedRevokeReleaseUnauthorized RevokeReleaseUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether RevokeReleaseUnauthorized is AuthUnauthorized.
-func (s RevokeReleaseUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedRevokeReleaseUnauthorized
-}
-
-// SetAuthUnauthorized sets RevokeReleaseUnauthorized to AuthUnauthorized.
-func (s *RevokeReleaseUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedRevokeReleaseUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RevokeReleaseUnauthorized is AuthUnauthorized.
-func (s RevokeReleaseUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedRevokeReleaseUnauthorized returns new RevokeReleaseUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedRevokeReleaseUnauthorized(v AuthUnauthorized) RevokeReleaseUnauthorized {
-	var s RevokeReleaseUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*RevokeReleaseUnauthorized) revokeReleaseRes() {}
 
 // RevokeSessionBadRequest represents sum type.
 type RevokeSessionBadRequest struct {
@@ -114568,49 +95871,6 @@ func NewSessPermissionDeniedRevokeSessionForbidden(v SessPermissionDenied) Revok
 
 func (*RevokeSessionForbidden) revokeSessionRes() {}
 
-// RevokeSessionInternalServerError represents sum type.
-type RevokeSessionInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     RevokeSessionInternalServerErrorType
-	Internal Internal
-}
-
-// RevokeSessionInternalServerErrorType is oneOf type of RevokeSessionInternalServerError.
-type RevokeSessionInternalServerErrorType string
-
-// Possible values for RevokeSessionInternalServerErrorType.
-const (
-	InternalRevokeSessionInternalServerError RevokeSessionInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether RevokeSessionInternalServerError is Internal.
-func (s RevokeSessionInternalServerError) IsInternal() bool {
-	return s.Type == InternalRevokeSessionInternalServerError
-}
-
-// SetInternal sets RevokeSessionInternalServerError to Internal.
-func (s *RevokeSessionInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalRevokeSessionInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if RevokeSessionInternalServerError is Internal.
-func (s RevokeSessionInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalRevokeSessionInternalServerError returns new RevokeSessionInternalServerError from Internal.
-func NewInternalRevokeSessionInternalServerError(v Internal) RevokeSessionInternalServerError {
-	var s RevokeSessionInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*RevokeSessionInternalServerError) revokeSessionRes() {}
-
 // RevokeSessionNoContent is response for RevokeSession operation.
 type RevokeSessionNoContent struct{}
 
@@ -114658,135 +95918,6 @@ func NewSessNotFoundRevokeSessionNotFound(v SessNotFound) RevokeSessionNotFound 
 }
 
 func (*RevokeSessionNotFound) revokeSessionRes() {}
-
-// RevokeSessionNotImplemented represents sum type.
-type RevokeSessionNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           RevokeSessionNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// RevokeSessionNotImplementedType is oneOf type of RevokeSessionNotImplemented.
-type RevokeSessionNotImplementedType string
-
-// Possible values for RevokeSessionNotImplementedType.
-const (
-	NotImplementedRevokeSessionNotImplemented RevokeSessionNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether RevokeSessionNotImplemented is NotImplemented.
-func (s RevokeSessionNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedRevokeSessionNotImplemented
-}
-
-// SetNotImplemented sets RevokeSessionNotImplemented to NotImplemented.
-func (s *RevokeSessionNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedRevokeSessionNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if RevokeSessionNotImplemented is NotImplemented.
-func (s RevokeSessionNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedRevokeSessionNotImplemented returns new RevokeSessionNotImplemented from NotImplemented.
-func NewNotImplementedRevokeSessionNotImplemented(v NotImplemented) RevokeSessionNotImplemented {
-	var s RevokeSessionNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*RevokeSessionNotImplemented) revokeSessionRes() {}
-
-// RevokeSessionServiceUnavailable represents sum type.
-type RevokeSessionServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        RevokeSessionServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// RevokeSessionServiceUnavailableType is oneOf type of RevokeSessionServiceUnavailable.
-type RevokeSessionServiceUnavailableType string
-
-// Possible values for RevokeSessionServiceUnavailableType.
-const (
-	UnavailableRevokeSessionServiceUnavailable RevokeSessionServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether RevokeSessionServiceUnavailable is Unavailable.
-func (s RevokeSessionServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableRevokeSessionServiceUnavailable
-}
-
-// SetUnavailable sets RevokeSessionServiceUnavailable to Unavailable.
-func (s *RevokeSessionServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableRevokeSessionServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if RevokeSessionServiceUnavailable is Unavailable.
-func (s RevokeSessionServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableRevokeSessionServiceUnavailable returns new RevokeSessionServiceUnavailable from Unavailable.
-func NewUnavailableRevokeSessionServiceUnavailable(v Unavailable) RevokeSessionServiceUnavailable {
-	var s RevokeSessionServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*RevokeSessionServiceUnavailable) revokeSessionRes() {}
-
-// RevokeSessionUnauthorized represents sum type.
-type RevokeSessionUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             RevokeSessionUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// RevokeSessionUnauthorizedType is oneOf type of RevokeSessionUnauthorized.
-type RevokeSessionUnauthorizedType string
-
-// Possible values for RevokeSessionUnauthorizedType.
-const (
-	AuthUnauthorizedRevokeSessionUnauthorized RevokeSessionUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether RevokeSessionUnauthorized is AuthUnauthorized.
-func (s RevokeSessionUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedRevokeSessionUnauthorized
-}
-
-// SetAuthUnauthorized sets RevokeSessionUnauthorized to AuthUnauthorized.
-func (s *RevokeSessionUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedRevokeSessionUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RevokeSessionUnauthorized is AuthUnauthorized.
-func (s RevokeSessionUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedRevokeSessionUnauthorized returns new RevokeSessionUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedRevokeSessionUnauthorized(v AuthUnauthorized) RevokeSessionUnauthorized {
-	var s RevokeSessionUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*RevokeSessionUnauthorized) revokeSessionRes() {}
 
 // RevokeUserConsentsBadRequest represents sum type.
 type RevokeUserConsentsBadRequest struct {
@@ -114930,49 +96061,6 @@ func NewUserPermissionDeniedRevokeUserConsentsForbidden(v UserPermissionDenied) 
 
 func (*RevokeUserConsentsForbidden) revokeUserConsentsRes() {}
 
-// RevokeUserConsentsInternalServerError represents sum type.
-type RevokeUserConsentsInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     RevokeUserConsentsInternalServerErrorType
-	Internal Internal
-}
-
-// RevokeUserConsentsInternalServerErrorType is oneOf type of RevokeUserConsentsInternalServerError.
-type RevokeUserConsentsInternalServerErrorType string
-
-// Possible values for RevokeUserConsentsInternalServerErrorType.
-const (
-	InternalRevokeUserConsentsInternalServerError RevokeUserConsentsInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether RevokeUserConsentsInternalServerError is Internal.
-func (s RevokeUserConsentsInternalServerError) IsInternal() bool {
-	return s.Type == InternalRevokeUserConsentsInternalServerError
-}
-
-// SetInternal sets RevokeUserConsentsInternalServerError to Internal.
-func (s *RevokeUserConsentsInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalRevokeUserConsentsInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if RevokeUserConsentsInternalServerError is Internal.
-func (s RevokeUserConsentsInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalRevokeUserConsentsInternalServerError returns new RevokeUserConsentsInternalServerError from Internal.
-func NewInternalRevokeUserConsentsInternalServerError(v Internal) RevokeUserConsentsInternalServerError {
-	var s RevokeUserConsentsInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*RevokeUserConsentsInternalServerError) revokeUserConsentsRes() {}
-
 // RevokeUserConsentsNoContent is response for RevokeUserConsents operation.
 type RevokeUserConsentsNoContent struct{}
 
@@ -115020,135 +96108,6 @@ func NewUserNotFoundRevokeUserConsentsNotFound(v UserNotFound) RevokeUserConsent
 }
 
 func (*RevokeUserConsentsNotFound) revokeUserConsentsRes() {}
-
-// RevokeUserConsentsNotImplemented represents sum type.
-type RevokeUserConsentsNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           RevokeUserConsentsNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// RevokeUserConsentsNotImplementedType is oneOf type of RevokeUserConsentsNotImplemented.
-type RevokeUserConsentsNotImplementedType string
-
-// Possible values for RevokeUserConsentsNotImplementedType.
-const (
-	NotImplementedRevokeUserConsentsNotImplemented RevokeUserConsentsNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether RevokeUserConsentsNotImplemented is NotImplemented.
-func (s RevokeUserConsentsNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedRevokeUserConsentsNotImplemented
-}
-
-// SetNotImplemented sets RevokeUserConsentsNotImplemented to NotImplemented.
-func (s *RevokeUserConsentsNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedRevokeUserConsentsNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if RevokeUserConsentsNotImplemented is NotImplemented.
-func (s RevokeUserConsentsNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedRevokeUserConsentsNotImplemented returns new RevokeUserConsentsNotImplemented from NotImplemented.
-func NewNotImplementedRevokeUserConsentsNotImplemented(v NotImplemented) RevokeUserConsentsNotImplemented {
-	var s RevokeUserConsentsNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*RevokeUserConsentsNotImplemented) revokeUserConsentsRes() {}
-
-// RevokeUserConsentsServiceUnavailable represents sum type.
-type RevokeUserConsentsServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        RevokeUserConsentsServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// RevokeUserConsentsServiceUnavailableType is oneOf type of RevokeUserConsentsServiceUnavailable.
-type RevokeUserConsentsServiceUnavailableType string
-
-// Possible values for RevokeUserConsentsServiceUnavailableType.
-const (
-	UnavailableRevokeUserConsentsServiceUnavailable RevokeUserConsentsServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether RevokeUserConsentsServiceUnavailable is Unavailable.
-func (s RevokeUserConsentsServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableRevokeUserConsentsServiceUnavailable
-}
-
-// SetUnavailable sets RevokeUserConsentsServiceUnavailable to Unavailable.
-func (s *RevokeUserConsentsServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableRevokeUserConsentsServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if RevokeUserConsentsServiceUnavailable is Unavailable.
-func (s RevokeUserConsentsServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableRevokeUserConsentsServiceUnavailable returns new RevokeUserConsentsServiceUnavailable from Unavailable.
-func NewUnavailableRevokeUserConsentsServiceUnavailable(v Unavailable) RevokeUserConsentsServiceUnavailable {
-	var s RevokeUserConsentsServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*RevokeUserConsentsServiceUnavailable) revokeUserConsentsRes() {}
-
-// RevokeUserConsentsUnauthorized represents sum type.
-type RevokeUserConsentsUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             RevokeUserConsentsUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// RevokeUserConsentsUnauthorizedType is oneOf type of RevokeUserConsentsUnauthorized.
-type RevokeUserConsentsUnauthorizedType string
-
-// Possible values for RevokeUserConsentsUnauthorizedType.
-const (
-	AuthUnauthorizedRevokeUserConsentsUnauthorized RevokeUserConsentsUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether RevokeUserConsentsUnauthorized is AuthUnauthorized.
-func (s RevokeUserConsentsUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedRevokeUserConsentsUnauthorized
-}
-
-// SetAuthUnauthorized sets RevokeUserConsentsUnauthorized to AuthUnauthorized.
-func (s *RevokeUserConsentsUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedRevokeUserConsentsUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RevokeUserConsentsUnauthorized is AuthUnauthorized.
-func (s RevokeUserConsentsUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedRevokeUserConsentsUnauthorized returns new RevokeUserConsentsUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedRevokeUserConsentsUnauthorized(v AuthUnauthorized) RevokeUserConsentsUnauthorized {
-	var s RevokeUserConsentsUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*RevokeUserConsentsUnauthorized) revokeUserConsentsRes() {}
 
 // RollbackDeploymentBadRequest represents sum type.
 type RollbackDeploymentBadRequest struct {
@@ -115634,49 +96593,6 @@ func NewRelNotFoundRollbackDeploymentNotFound(v RelNotFound) RollbackDeploymentN
 
 func (*RollbackDeploymentNotFound) rollbackDeploymentRes() {}
 
-// RollbackDeploymentNotImplemented represents sum type.
-type RollbackDeploymentNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           RollbackDeploymentNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// RollbackDeploymentNotImplementedType is oneOf type of RollbackDeploymentNotImplemented.
-type RollbackDeploymentNotImplementedType string
-
-// Possible values for RollbackDeploymentNotImplementedType.
-const (
-	NotImplementedRollbackDeploymentNotImplemented RollbackDeploymentNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether RollbackDeploymentNotImplemented is NotImplemented.
-func (s RollbackDeploymentNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedRollbackDeploymentNotImplemented
-}
-
-// SetNotImplemented sets RollbackDeploymentNotImplemented to NotImplemented.
-func (s *RollbackDeploymentNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedRollbackDeploymentNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if RollbackDeploymentNotImplemented is NotImplemented.
-func (s RollbackDeploymentNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedRollbackDeploymentNotImplemented returns new RollbackDeploymentNotImplemented from NotImplemented.
-func NewNotImplementedRollbackDeploymentNotImplemented(v NotImplemented) RollbackDeploymentNotImplemented {
-	var s RollbackDeploymentNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*RollbackDeploymentNotImplemented) rollbackDeploymentRes() {}
-
 type RollbackDeploymentOK Deployment
 
 func (*RollbackDeploymentOK) rollbackDeploymentRes() {}
@@ -115710,92 +96626,6 @@ func (s *RollbackDeploymentRequest) SetMessage(val OptString) {
 func (s *RollbackDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID) {
 	s.ExpectedDeploymentID = val
 }
-
-// RollbackDeploymentServiceUnavailable represents sum type.
-type RollbackDeploymentServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        RollbackDeploymentServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// RollbackDeploymentServiceUnavailableType is oneOf type of RollbackDeploymentServiceUnavailable.
-type RollbackDeploymentServiceUnavailableType string
-
-// Possible values for RollbackDeploymentServiceUnavailableType.
-const (
-	UnavailableRollbackDeploymentServiceUnavailable RollbackDeploymentServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether RollbackDeploymentServiceUnavailable is Unavailable.
-func (s RollbackDeploymentServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableRollbackDeploymentServiceUnavailable
-}
-
-// SetUnavailable sets RollbackDeploymentServiceUnavailable to Unavailable.
-func (s *RollbackDeploymentServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableRollbackDeploymentServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if RollbackDeploymentServiceUnavailable is Unavailable.
-func (s RollbackDeploymentServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableRollbackDeploymentServiceUnavailable returns new RollbackDeploymentServiceUnavailable from Unavailable.
-func NewUnavailableRollbackDeploymentServiceUnavailable(v Unavailable) RollbackDeploymentServiceUnavailable {
-	var s RollbackDeploymentServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*RollbackDeploymentServiceUnavailable) rollbackDeploymentRes() {}
-
-// RollbackDeploymentUnauthorized represents sum type.
-type RollbackDeploymentUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             RollbackDeploymentUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// RollbackDeploymentUnauthorizedType is oneOf type of RollbackDeploymentUnauthorized.
-type RollbackDeploymentUnauthorizedType string
-
-// Possible values for RollbackDeploymentUnauthorizedType.
-const (
-	AuthUnauthorizedRollbackDeploymentUnauthorized RollbackDeploymentUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether RollbackDeploymentUnauthorized is AuthUnauthorized.
-func (s RollbackDeploymentUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedRollbackDeploymentUnauthorized
-}
-
-// SetAuthUnauthorized sets RollbackDeploymentUnauthorized to AuthUnauthorized.
-func (s *RollbackDeploymentUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedRollbackDeploymentUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RollbackDeploymentUnauthorized is AuthUnauthorized.
-func (s RollbackDeploymentUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedRollbackDeploymentUnauthorized returns new RollbackDeploymentUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedRollbackDeploymentUnauthorized(v AuthUnauthorized) RollbackDeploymentUnauthorized {
-	var s RollbackDeploymentUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*RollbackDeploymentUnauthorized) rollbackDeploymentRes() {}
 
 // RotateApplicationClientSecretBadRequest represents sum type.
 type RotateApplicationClientSecretBadRequest struct {
@@ -116010,49 +96840,6 @@ func NewAuthScopeInsufficientRotateApplicationClientSecretForbidden(v AuthScopeI
 
 func (*RotateApplicationClientSecretForbidden) rotateApplicationClientSecretRes() {}
 
-// RotateApplicationClientSecretInternalServerError represents sum type.
-type RotateApplicationClientSecretInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     RotateApplicationClientSecretInternalServerErrorType
-	Internal Internal
-}
-
-// RotateApplicationClientSecretInternalServerErrorType is oneOf type of RotateApplicationClientSecretInternalServerError.
-type RotateApplicationClientSecretInternalServerErrorType string
-
-// Possible values for RotateApplicationClientSecretInternalServerErrorType.
-const (
-	InternalRotateApplicationClientSecretInternalServerError RotateApplicationClientSecretInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether RotateApplicationClientSecretInternalServerError is Internal.
-func (s RotateApplicationClientSecretInternalServerError) IsInternal() bool {
-	return s.Type == InternalRotateApplicationClientSecretInternalServerError
-}
-
-// SetInternal sets RotateApplicationClientSecretInternalServerError to Internal.
-func (s *RotateApplicationClientSecretInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalRotateApplicationClientSecretInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if RotateApplicationClientSecretInternalServerError is Internal.
-func (s RotateApplicationClientSecretInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalRotateApplicationClientSecretInternalServerError returns new RotateApplicationClientSecretInternalServerError from Internal.
-func NewInternalRotateApplicationClientSecretInternalServerError(v Internal) RotateApplicationClientSecretInternalServerError {
-	var s RotateApplicationClientSecretInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*RotateApplicationClientSecretInternalServerError) rotateApplicationClientSecretRes() {}
-
 // RotateApplicationClientSecretNotFound represents sum type.
 type RotateApplicationClientSecretNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -116123,135 +96910,6 @@ func NewAppNotFoundRotateApplicationClientSecretNotFound(v AppNotFound) RotateAp
 }
 
 func (*RotateApplicationClientSecretNotFound) rotateApplicationClientSecretRes() {}
-
-// RotateApplicationClientSecretNotImplemented represents sum type.
-type RotateApplicationClientSecretNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           RotateApplicationClientSecretNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// RotateApplicationClientSecretNotImplementedType is oneOf type of RotateApplicationClientSecretNotImplemented.
-type RotateApplicationClientSecretNotImplementedType string
-
-// Possible values for RotateApplicationClientSecretNotImplementedType.
-const (
-	NotImplementedRotateApplicationClientSecretNotImplemented RotateApplicationClientSecretNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether RotateApplicationClientSecretNotImplemented is NotImplemented.
-func (s RotateApplicationClientSecretNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedRotateApplicationClientSecretNotImplemented
-}
-
-// SetNotImplemented sets RotateApplicationClientSecretNotImplemented to NotImplemented.
-func (s *RotateApplicationClientSecretNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedRotateApplicationClientSecretNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if RotateApplicationClientSecretNotImplemented is NotImplemented.
-func (s RotateApplicationClientSecretNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedRotateApplicationClientSecretNotImplemented returns new RotateApplicationClientSecretNotImplemented from NotImplemented.
-func NewNotImplementedRotateApplicationClientSecretNotImplemented(v NotImplemented) RotateApplicationClientSecretNotImplemented {
-	var s RotateApplicationClientSecretNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*RotateApplicationClientSecretNotImplemented) rotateApplicationClientSecretRes() {}
-
-// RotateApplicationClientSecretServiceUnavailable represents sum type.
-type RotateApplicationClientSecretServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        RotateApplicationClientSecretServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// RotateApplicationClientSecretServiceUnavailableType is oneOf type of RotateApplicationClientSecretServiceUnavailable.
-type RotateApplicationClientSecretServiceUnavailableType string
-
-// Possible values for RotateApplicationClientSecretServiceUnavailableType.
-const (
-	UnavailableRotateApplicationClientSecretServiceUnavailable RotateApplicationClientSecretServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether RotateApplicationClientSecretServiceUnavailable is Unavailable.
-func (s RotateApplicationClientSecretServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableRotateApplicationClientSecretServiceUnavailable
-}
-
-// SetUnavailable sets RotateApplicationClientSecretServiceUnavailable to Unavailable.
-func (s *RotateApplicationClientSecretServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableRotateApplicationClientSecretServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if RotateApplicationClientSecretServiceUnavailable is Unavailable.
-func (s RotateApplicationClientSecretServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableRotateApplicationClientSecretServiceUnavailable returns new RotateApplicationClientSecretServiceUnavailable from Unavailable.
-func NewUnavailableRotateApplicationClientSecretServiceUnavailable(v Unavailable) RotateApplicationClientSecretServiceUnavailable {
-	var s RotateApplicationClientSecretServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*RotateApplicationClientSecretServiceUnavailable) rotateApplicationClientSecretRes() {}
-
-// RotateApplicationClientSecretUnauthorized represents sum type.
-type RotateApplicationClientSecretUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             RotateApplicationClientSecretUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// RotateApplicationClientSecretUnauthorizedType is oneOf type of RotateApplicationClientSecretUnauthorized.
-type RotateApplicationClientSecretUnauthorizedType string
-
-// Possible values for RotateApplicationClientSecretUnauthorizedType.
-const (
-	AuthUnauthorizedRotateApplicationClientSecretUnauthorized RotateApplicationClientSecretUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether RotateApplicationClientSecretUnauthorized is AuthUnauthorized.
-func (s RotateApplicationClientSecretUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedRotateApplicationClientSecretUnauthorized
-}
-
-// SetAuthUnauthorized sets RotateApplicationClientSecretUnauthorized to AuthUnauthorized.
-func (s *RotateApplicationClientSecretUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedRotateApplicationClientSecretUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if RotateApplicationClientSecretUnauthorized is AuthUnauthorized.
-func (s RotateApplicationClientSecretUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedRotateApplicationClientSecretUnauthorized returns new RotateApplicationClientSecretUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedRotateApplicationClientSecretUnauthorized(v AuthUnauthorized) RotateApplicationClientSecretUnauthorized {
-	var s RotateApplicationClientSecretUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*RotateApplicationClientSecretUnauthorized) rotateApplicationClientSecretRes() {}
 
 // The client whose secret to replace, and what becomes of the secrets it holds now.
 // Ref: #
@@ -118028,49 +98686,6 @@ func NewSessProjectMismatchSearchForbidden(v SessProjectMismatch) SearchForbidde
 
 func (*SearchForbidden) searchRes() {}
 
-// SearchInternalServerError represents sum type.
-type SearchInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     SearchInternalServerErrorType
-	Internal Internal
-}
-
-// SearchInternalServerErrorType is oneOf type of SearchInternalServerError.
-type SearchInternalServerErrorType string
-
-// Possible values for SearchInternalServerErrorType.
-const (
-	InternalSearchInternalServerError SearchInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether SearchInternalServerError is Internal.
-func (s SearchInternalServerError) IsInternal() bool {
-	return s.Type == InternalSearchInternalServerError
-}
-
-// SetInternal sets SearchInternalServerError to Internal.
-func (s *SearchInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalSearchInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if SearchInternalServerError is Internal.
-func (s SearchInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalSearchInternalServerError returns new SearchInternalServerError from Internal.
-func NewInternalSearchInternalServerError(v Internal) SearchInternalServerError {
-	var s SearchInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*SearchInternalServerError) searchRes() {}
-
 // SearchNotFound represents sum type.
 type SearchNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -118139,49 +98754,6 @@ func NewTeamProjectNotFoundSearchNotFound(v TeamProjectNotFound) SearchNotFound 
 }
 
 func (*SearchNotFound) searchRes() {}
-
-// SearchNotImplemented represents sum type.
-type SearchNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           SearchNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// SearchNotImplementedType is oneOf type of SearchNotImplemented.
-type SearchNotImplementedType string
-
-// Possible values for SearchNotImplementedType.
-const (
-	NotImplementedSearchNotImplemented SearchNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether SearchNotImplemented is NotImplemented.
-func (s SearchNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedSearchNotImplemented
-}
-
-// SetNotImplemented sets SearchNotImplemented to NotImplemented.
-func (s *SearchNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedSearchNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if SearchNotImplemented is NotImplemented.
-func (s SearchNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedSearchNotImplemented returns new SearchNotImplemented from NotImplemented.
-func NewNotImplementedSearchNotImplemented(v NotImplemented) SearchNotImplemented {
-	var s SearchNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*SearchNotImplemented) searchRes() {}
 
 // Request to search a project.
 // Ref: #
@@ -118444,49 +99016,6 @@ func (s *SearchResultType) UnmarshalText(data []byte) error {
 	}
 }
 
-// SearchServiceUnavailable represents sum type.
-type SearchServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        SearchServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// SearchServiceUnavailableType is oneOf type of SearchServiceUnavailable.
-type SearchServiceUnavailableType string
-
-// Possible values for SearchServiceUnavailableType.
-const (
-	UnavailableSearchServiceUnavailable SearchServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether SearchServiceUnavailable is Unavailable.
-func (s SearchServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableSearchServiceUnavailable
-}
-
-// SetUnavailable sets SearchServiceUnavailable to Unavailable.
-func (s *SearchServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableSearchServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if SearchServiceUnavailable is Unavailable.
-func (s SearchServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableSearchServiceUnavailable returns new SearchServiceUnavailable from Unavailable.
-func NewUnavailableSearchServiceUnavailable(v Unavailable) SearchServiceUnavailable {
-	var s SearchServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*SearchServiceUnavailable) searchRes() {}
-
 // SearchUnauthorized represents sum type.
 type SearchUnauthorized struct {
 	// Type selects the active sum variant, switch on this field.
@@ -118615,6 +99144,165 @@ func (s *SecretVariableInput) SetValue(val VariableScalar) {
 func (s *SecretVariableInput) SetSecret(val bool) {
 	s.Secret = val
 }
+
+// ServiceUnavailableResponse represents sum type.
+type ServiceUnavailableResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        ServiceUnavailableResponseType
+	Unavailable Unavailable
+}
+
+// ServiceUnavailableResponseType is oneOf type of ServiceUnavailableResponse.
+type ServiceUnavailableResponseType string
+
+// Possible values for ServiceUnavailableResponseType.
+const (
+	UnavailableServiceUnavailableResponse ServiceUnavailableResponseType = "unavailable"
+)
+
+// IsUnavailable reports whether ServiceUnavailableResponse is Unavailable.
+func (s ServiceUnavailableResponse) IsUnavailable() bool {
+	return s.Type == UnavailableServiceUnavailableResponse
+}
+
+// SetUnavailable sets ServiceUnavailableResponse to Unavailable.
+func (s *ServiceUnavailableResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableServiceUnavailableResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ServiceUnavailableResponse is Unavailable.
+func (s ServiceUnavailableResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableServiceUnavailableResponse returns new ServiceUnavailableResponse from Unavailable.
+func NewUnavailableServiceUnavailableResponse(v Unavailable) ServiceUnavailableResponse {
+	var s ServiceUnavailableResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+func (*ServiceUnavailableResponse) acceptInvitationRes()                {}
+func (*ServiceUnavailableResponse) addProjectOriginRes()                {}
+func (*ServiceUnavailableResponse) buildReleaseRes()                    {}
+func (*ServiceUnavailableResponse) cancelInvitationRes()                {}
+func (*ServiceUnavailableResponse) completeProjectClaimRes()            {}
+func (*ServiceUnavailableResponse) completeUserPasskeyRegistrationRes() {}
+func (*ServiceUnavailableResponse) createAuthAttemptChallengeRes()      {}
+func (*ServiceUnavailableResponse) createAuthAttemptHandoffRes()        {}
+func (*ServiceUnavailableResponse) createAuthAttemptRes()               {}
+func (*ServiceUnavailableResponse) createDeploymentRes()                {}
+func (*ServiceUnavailableResponse) createFlowRes()                      {}
+func (*ServiceUnavailableResponse) createGrantRes()                     {}
+func (*ServiceUnavailableResponse) createInvitationRes()                {}
+func (*ServiceUnavailableResponse) createMyPersonalAccessTokenRes()     {}
+func (*ServiceUnavailableResponse) createProjectClaimRes()              {}
+func (*ServiceUnavailableResponse) createProjectRes()                   {}
+func (*ServiceUnavailableResponse) createReleaseRes()                   {}
+func (*ServiceUnavailableResponse) createSessionRes()                   {}
+func (*ServiceUnavailableResponse) createTeamMembershipRes()            {}
+func (*ServiceUnavailableResponse) createTeamRes()                      {}
+func (*ServiceUnavailableResponse) createUserPasskeyRegistrationRes()   {}
+func (*ServiceUnavailableResponse) createUserRes()                      {}
+func (*ServiceUnavailableResponse) deactivateTeamRes()                  {}
+func (*ServiceUnavailableResponse) deleteGrantRes()                     {}
+func (*ServiceUnavailableResponse) deleteTeamMembershipRes()            {}
+func (*ServiceUnavailableResponse) deleteUserRes()                      {}
+func (*ServiceUnavailableResponse) deleteVariableRes()                  {}
+func (*ServiceUnavailableResponse) evaluatePolicyRes()                  {}
+func (*ServiceUnavailableResponse) exchangeHandoffRes()                 {}
+func (*ServiceUnavailableResponse) getApplicationRes()                  {}
+func (*ServiceUnavailableResponse) getApplicationRevisionRes()          {}
+func (*ServiceUnavailableResponse) getAuthAttemptRes()                  {}
+func (*ServiceUnavailableResponse) getBrandingRes()                     {}
+func (*ServiceUnavailableResponse) getDeploymentRes()                   {}
+func (*ServiceUnavailableResponse) getEventRes()                        {}
+func (*ServiceUnavailableResponse) getFlowDefinitionRes()               {}
+func (*ServiceUnavailableResponse) getFlowStepRes()                     {}
+func (*ServiceUnavailableResponse) getGrantRes()                        {}
+func (*ServiceUnavailableResponse) getIdpRes()                          {}
+func (*ServiceUnavailableResponse) getIdpRevisionRes()                  {}
+func (*ServiceUnavailableResponse) getInvitationRes()                   {}
+func (*ServiceUnavailableResponse) getMyPasswordStateRes()              {}
+func (*ServiceUnavailableResponse) getMySessionCsrfTokenRes()           {}
+func (*ServiceUnavailableResponse) getMySessionRes()                    {}
+func (*ServiceUnavailableResponse) getMyUserRes()                       {}
+func (*ServiceUnavailableResponse) getMyUserSchemaRes()                 {}
+func (*ServiceUnavailableResponse) getOAuthSettingsRes()                {}
+func (*ServiceUnavailableResponse) getPolicyRes()                       {}
+func (*ServiceUnavailableResponse) getPolicyRevisionRes()               {}
+func (*ServiceUnavailableResponse) getProjectClaimStatusRes()           {}
+func (*ServiceUnavailableResponse) getProjectRes()                      {}
+func (*ServiceUnavailableResponse) getReleaseRes()                      {}
+func (*ServiceUnavailableResponse) getSchemaRes()                       {}
+func (*ServiceUnavailableResponse) getSessionRes()                      {}
+func (*ServiceUnavailableResponse) getTeamRes()                         {}
+func (*ServiceUnavailableResponse) getUserPasswordStateRes()            {}
+func (*ServiceUnavailableResponse) getUserRes()                         {}
+func (*ServiceUnavailableResponse) getVariableRes()                     {}
+func (*ServiceUnavailableResponse) listBrandingRes()                    {}
+func (*ServiceUnavailableResponse) listDeploymentVariablesRes()         {}
+func (*ServiceUnavailableResponse) listDeploymentsRes()                 {}
+func (*ServiceUnavailableResponse) listEventsRes()                      {}
+func (*ServiceUnavailableResponse) listFlowDefinitionsRes()             {}
+func (*ServiceUnavailableResponse) listIdpRevisionsRes()                {}
+func (*ServiceUnavailableResponse) listInvitationsRes()                 {}
+func (*ServiceUnavailableResponse) listMyConsentsRes()                  {}
+func (*ServiceUnavailableResponse) listMyIdentityLinksRes()             {}
+func (*ServiceUnavailableResponse) listMyPasskeysRes()                  {}
+func (*ServiceUnavailableResponse) listMyPersonalAccessTokensRes()      {}
+func (*ServiceUnavailableResponse) listMyProjectsRes()                  {}
+func (*ServiceUnavailableResponse) listMySessionsRes()                  {}
+func (*ServiceUnavailableResponse) listMyTeamsRes()                     {}
+func (*ServiceUnavailableResponse) listPoliciesRes()                    {}
+func (*ServiceUnavailableResponse) listPolicyRevisionsRes()             {}
+func (*ServiceUnavailableResponse) listProjectMembersRes()              {}
+func (*ServiceUnavailableResponse) listProjectPreviewsRes()             {}
+func (*ServiceUnavailableResponse) listReleasesRes()                    {}
+func (*ServiceUnavailableResponse) listSchemasRes()                     {}
+func (*ServiceUnavailableResponse) listUserIdentityLinksRes()           {}
+func (*ServiceUnavailableResponse) listUserPasskeysRes()                {}
+func (*ServiceUnavailableResponse) listUserTeamsRes()                   {}
+func (*ServiceUnavailableResponse) listVariablesRes()                   {}
+func (*ServiceUnavailableResponse) lookupInvitationRes()                {}
+func (*ServiceUnavailableResponse) publishApplicationRes()              {}
+func (*ServiceUnavailableResponse) publishBrandingRes()                 {}
+func (*ServiceUnavailableResponse) publishFlowDefinitionRes()           {}
+func (*ServiceUnavailableResponse) publishIdpRes()                      {}
+func (*ServiceUnavailableResponse) publishPolicyRes()                   {}
+func (*ServiceUnavailableResponse) publishSchemaRes()                   {}
+func (*ServiceUnavailableResponse) queryApplicationsRes()               {}
+func (*ServiceUnavailableResponse) queryGrantsRes()                     {}
+func (*ServiceUnavailableResponse) queryIdpsRes()                       {}
+func (*ServiceUnavailableResponse) queryProjectsRes()                   {}
+func (*ServiceUnavailableResponse) querySessionsRes()                   {}
+func (*ServiceUnavailableResponse) queryTeamsRes()                      {}
+func (*ServiceUnavailableResponse) queryUsersRes()                      {}
+func (*ServiceUnavailableResponse) rejectInvitationRes()                {}
+func (*ServiceUnavailableResponse) removeProjectOriginRes()             {}
+func (*ServiceUnavailableResponse) removeProjectPreviewRes()            {}
+func (*ServiceUnavailableResponse) revokeMyConsentRes()                 {}
+func (*ServiceUnavailableResponse) revokeMyConsentsRes()                {}
+func (*ServiceUnavailableResponse) revokeMyPersonalAccessTokenRes()     {}
+func (*ServiceUnavailableResponse) revokeMySessionRes()                 {}
+func (*ServiceUnavailableResponse) revokeReleaseRes()                   {}
+func (*ServiceUnavailableResponse) revokeSessionRes()                   {}
+func (*ServiceUnavailableResponse) revokeUserConsentsRes()              {}
+func (*ServiceUnavailableResponse) rollbackDeploymentRes()              {}
+func (*ServiceUnavailableResponse) rotateApplicationClientSecretRes()   {}
+func (*ServiceUnavailableResponse) searchRes()                          {}
+func (*ServiceUnavailableResponse) setUserPasswordRes()                 {}
+func (*ServiceUnavailableResponse) setVariablesRes()                    {}
+func (*ServiceUnavailableResponse) submitFlowStepRes()                  {}
+func (*ServiceUnavailableResponse) updateMyUserRes()                    {}
+func (*ServiceUnavailableResponse) updateProjectRes()                   {}
+func (*ServiceUnavailableResponse) updateTeamRes()                      {}
+func (*ServiceUnavailableResponse) updateUserRes()                      {}
+func (*ServiceUnavailableResponse) verifyAuthAttemptChallengeRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -121517,49 +102205,6 @@ func NewUserPermissionDeniedSetUserPasswordForbidden(v UserPermissionDenied) Set
 
 func (*SetUserPasswordForbidden) setUserPasswordRes() {}
 
-// SetUserPasswordInternalServerError represents sum type.
-type SetUserPasswordInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     SetUserPasswordInternalServerErrorType
-	Internal Internal
-}
-
-// SetUserPasswordInternalServerErrorType is oneOf type of SetUserPasswordInternalServerError.
-type SetUserPasswordInternalServerErrorType string
-
-// Possible values for SetUserPasswordInternalServerErrorType.
-const (
-	InternalSetUserPasswordInternalServerError SetUserPasswordInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether SetUserPasswordInternalServerError is Internal.
-func (s SetUserPasswordInternalServerError) IsInternal() bool {
-	return s.Type == InternalSetUserPasswordInternalServerError
-}
-
-// SetInternal sets SetUserPasswordInternalServerError to Internal.
-func (s *SetUserPasswordInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalSetUserPasswordInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if SetUserPasswordInternalServerError is Internal.
-func (s SetUserPasswordInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalSetUserPasswordInternalServerError returns new SetUserPasswordInternalServerError from Internal.
-func NewInternalSetUserPasswordInternalServerError(v Internal) SetUserPasswordInternalServerError {
-	var s SetUserPasswordInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*SetUserPasswordInternalServerError) setUserPasswordRes() {}
-
 // SetUserPasswordNoContent is response for SetUserPassword operation.
 type SetUserPasswordNoContent struct{}
 
@@ -121664,49 +102309,6 @@ func NewUserNotFoundSetUserPasswordNotFound(v UserNotFound) SetUserPasswordNotFo
 
 func (*SetUserPasswordNotFound) setUserPasswordRes() {}
 
-// SetUserPasswordNotImplemented represents sum type.
-type SetUserPasswordNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           SetUserPasswordNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// SetUserPasswordNotImplementedType is oneOf type of SetUserPasswordNotImplemented.
-type SetUserPasswordNotImplementedType string
-
-// Possible values for SetUserPasswordNotImplementedType.
-const (
-	NotImplementedSetUserPasswordNotImplemented SetUserPasswordNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether SetUserPasswordNotImplemented is NotImplemented.
-func (s SetUserPasswordNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedSetUserPasswordNotImplemented
-}
-
-// SetNotImplemented sets SetUserPasswordNotImplemented to NotImplemented.
-func (s *SetUserPasswordNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedSetUserPasswordNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if SetUserPasswordNotImplemented is NotImplemented.
-func (s SetUserPasswordNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedSetUserPasswordNotImplemented returns new SetUserPasswordNotImplemented from NotImplemented.
-func NewNotImplementedSetUserPasswordNotImplemented(v NotImplemented) SetUserPasswordNotImplemented {
-	var s SetUserPasswordNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*SetUserPasswordNotImplemented) setUserPasswordRes() {}
-
 // The request body for setting the user's password.
 // Ref: #
 type SetUserPasswordRequest struct {
@@ -121723,92 +102325,6 @@ func (s *SetUserPasswordRequest) GetPassword() string {
 func (s *SetUserPasswordRequest) SetPassword(val string) {
 	s.Password = val
 }
-
-// SetUserPasswordServiceUnavailable represents sum type.
-type SetUserPasswordServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        SetUserPasswordServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// SetUserPasswordServiceUnavailableType is oneOf type of SetUserPasswordServiceUnavailable.
-type SetUserPasswordServiceUnavailableType string
-
-// Possible values for SetUserPasswordServiceUnavailableType.
-const (
-	UnavailableSetUserPasswordServiceUnavailable SetUserPasswordServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether SetUserPasswordServiceUnavailable is Unavailable.
-func (s SetUserPasswordServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableSetUserPasswordServiceUnavailable
-}
-
-// SetUnavailable sets SetUserPasswordServiceUnavailable to Unavailable.
-func (s *SetUserPasswordServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableSetUserPasswordServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if SetUserPasswordServiceUnavailable is Unavailable.
-func (s SetUserPasswordServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableSetUserPasswordServiceUnavailable returns new SetUserPasswordServiceUnavailable from Unavailable.
-func NewUnavailableSetUserPasswordServiceUnavailable(v Unavailable) SetUserPasswordServiceUnavailable {
-	var s SetUserPasswordServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*SetUserPasswordServiceUnavailable) setUserPasswordRes() {}
-
-// SetUserPasswordUnauthorized represents sum type.
-type SetUserPasswordUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             SetUserPasswordUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// SetUserPasswordUnauthorizedType is oneOf type of SetUserPasswordUnauthorized.
-type SetUserPasswordUnauthorizedType string
-
-// Possible values for SetUserPasswordUnauthorizedType.
-const (
-	AuthUnauthorizedSetUserPasswordUnauthorized SetUserPasswordUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether SetUserPasswordUnauthorized is AuthUnauthorized.
-func (s SetUserPasswordUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedSetUserPasswordUnauthorized
-}
-
-// SetAuthUnauthorized sets SetUserPasswordUnauthorized to AuthUnauthorized.
-func (s *SetUserPasswordUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedSetUserPasswordUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if SetUserPasswordUnauthorized is AuthUnauthorized.
-func (s SetUserPasswordUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedSetUserPasswordUnauthorized returns new SetUserPasswordUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedSetUserPasswordUnauthorized(v AuthUnauthorized) SetUserPasswordUnauthorized {
-	var s SetUserPasswordUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*SetUserPasswordUnauthorized) setUserPasswordRes() {}
 
 // SetVariablesBadRequest represents sum type.
 type SetVariablesBadRequest struct {
@@ -122287,135 +102803,6 @@ func NewVarNotFoundSetVariablesNotFound(v VarNotFound) SetVariablesNotFound {
 }
 
 func (*SetVariablesNotFound) setVariablesRes() {}
-
-// SetVariablesNotImplemented represents sum type.
-type SetVariablesNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           SetVariablesNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// SetVariablesNotImplementedType is oneOf type of SetVariablesNotImplemented.
-type SetVariablesNotImplementedType string
-
-// Possible values for SetVariablesNotImplementedType.
-const (
-	NotImplementedSetVariablesNotImplemented SetVariablesNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether SetVariablesNotImplemented is NotImplemented.
-func (s SetVariablesNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedSetVariablesNotImplemented
-}
-
-// SetNotImplemented sets SetVariablesNotImplemented to NotImplemented.
-func (s *SetVariablesNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedSetVariablesNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if SetVariablesNotImplemented is NotImplemented.
-func (s SetVariablesNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedSetVariablesNotImplemented returns new SetVariablesNotImplemented from NotImplemented.
-func NewNotImplementedSetVariablesNotImplemented(v NotImplemented) SetVariablesNotImplemented {
-	var s SetVariablesNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*SetVariablesNotImplemented) setVariablesRes() {}
-
-// SetVariablesServiceUnavailable represents sum type.
-type SetVariablesServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        SetVariablesServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// SetVariablesServiceUnavailableType is oneOf type of SetVariablesServiceUnavailable.
-type SetVariablesServiceUnavailableType string
-
-// Possible values for SetVariablesServiceUnavailableType.
-const (
-	UnavailableSetVariablesServiceUnavailable SetVariablesServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether SetVariablesServiceUnavailable is Unavailable.
-func (s SetVariablesServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableSetVariablesServiceUnavailable
-}
-
-// SetUnavailable sets SetVariablesServiceUnavailable to Unavailable.
-func (s *SetVariablesServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableSetVariablesServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if SetVariablesServiceUnavailable is Unavailable.
-func (s SetVariablesServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableSetVariablesServiceUnavailable returns new SetVariablesServiceUnavailable from Unavailable.
-func NewUnavailableSetVariablesServiceUnavailable(v Unavailable) SetVariablesServiceUnavailable {
-	var s SetVariablesServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*SetVariablesServiceUnavailable) setVariablesRes() {}
-
-// SetVariablesUnauthorized represents sum type.
-type SetVariablesUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             SetVariablesUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// SetVariablesUnauthorizedType is oneOf type of SetVariablesUnauthorized.
-type SetVariablesUnauthorizedType string
-
-// Possible values for SetVariablesUnauthorizedType.
-const (
-	AuthUnauthorizedSetVariablesUnauthorized SetVariablesUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether SetVariablesUnauthorized is AuthUnauthorized.
-func (s SetVariablesUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedSetVariablesUnauthorized
-}
-
-// SetAuthUnauthorized sets SetVariablesUnauthorized to AuthUnauthorized.
-func (s *SetVariablesUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedSetVariablesUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if SetVariablesUnauthorized is AuthUnauthorized.
-func (s SetVariablesUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedSetVariablesUnauthorized returns new SetVariablesUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedSetVariablesUnauthorized(v AuthUnauthorized) SetVariablesUnauthorized {
-	var s SetVariablesUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*SetVariablesUnauthorized) setVariablesRes() {}
 
 // The name of the sign-up policy.
 // Ref: #
@@ -123835,92 +104222,6 @@ func NewUserNotFoundSubmitFlowStepNotFound(v UserNotFound) SubmitFlowStepNotFoun
 }
 
 func (*SubmitFlowStepNotFound) submitFlowStepRes() {}
-
-// SubmitFlowStepNotImplemented represents sum type.
-type SubmitFlowStepNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           SubmitFlowStepNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// SubmitFlowStepNotImplementedType is oneOf type of SubmitFlowStepNotImplemented.
-type SubmitFlowStepNotImplementedType string
-
-// Possible values for SubmitFlowStepNotImplementedType.
-const (
-	NotImplementedSubmitFlowStepNotImplemented SubmitFlowStepNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether SubmitFlowStepNotImplemented is NotImplemented.
-func (s SubmitFlowStepNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedSubmitFlowStepNotImplemented
-}
-
-// SetNotImplemented sets SubmitFlowStepNotImplemented to NotImplemented.
-func (s *SubmitFlowStepNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedSubmitFlowStepNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if SubmitFlowStepNotImplemented is NotImplemented.
-func (s SubmitFlowStepNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedSubmitFlowStepNotImplemented returns new SubmitFlowStepNotImplemented from NotImplemented.
-func NewNotImplementedSubmitFlowStepNotImplemented(v NotImplemented) SubmitFlowStepNotImplemented {
-	var s SubmitFlowStepNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*SubmitFlowStepNotImplemented) submitFlowStepRes() {}
-
-// SubmitFlowStepServiceUnavailable represents sum type.
-type SubmitFlowStepServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        SubmitFlowStepServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// SubmitFlowStepServiceUnavailableType is oneOf type of SubmitFlowStepServiceUnavailable.
-type SubmitFlowStepServiceUnavailableType string
-
-// Possible values for SubmitFlowStepServiceUnavailableType.
-const (
-	UnavailableSubmitFlowStepServiceUnavailable SubmitFlowStepServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether SubmitFlowStepServiceUnavailable is Unavailable.
-func (s SubmitFlowStepServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableSubmitFlowStepServiceUnavailable
-}
-
-// SetUnavailable sets SubmitFlowStepServiceUnavailable to Unavailable.
-func (s *SubmitFlowStepServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableSubmitFlowStepServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if SubmitFlowStepServiceUnavailable is Unavailable.
-func (s SubmitFlowStepServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableSubmitFlowStepServiceUnavailable returns new SubmitFlowStepServiceUnavailable from Unavailable.
-func NewUnavailableSubmitFlowStepServiceUnavailable(v Unavailable) SubmitFlowStepServiceUnavailable {
-	var s SubmitFlowStepServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*SubmitFlowStepServiceUnavailable) submitFlowStepRes() {}
 
 // SubmitFlowStepUnauthorized represents sum type.
 type SubmitFlowStepUnauthorized struct {
@@ -127154,6 +107455,147 @@ func (*TooManyRequestsHeaders) setUserPasswordRes()                 {}
 func (*TooManyRequestsHeaders) submitFlowStepRes()                  {}
 func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()      {}
 
+// UnauthorizedResponse represents sum type.
+type UnauthorizedResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type             UnauthorizedResponseType
+	AuthUnauthorized AuthUnauthorized
+}
+
+// UnauthorizedResponseType is oneOf type of UnauthorizedResponse.
+type UnauthorizedResponseType string
+
+// Possible values for UnauthorizedResponseType.
+const (
+	AuthUnauthorizedUnauthorizedResponse UnauthorizedResponseType = "auth.unauthorized"
+)
+
+// IsAuthUnauthorized reports whether UnauthorizedResponse is AuthUnauthorized.
+func (s UnauthorizedResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedUnauthorizedResponse
+}
+
+// SetAuthUnauthorized sets UnauthorizedResponse to AuthUnauthorized.
+func (s *UnauthorizedResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedUnauthorizedResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if UnauthorizedResponse is AuthUnauthorized.
+func (s UnauthorizedResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedUnauthorizedResponse returns new UnauthorizedResponse from AuthUnauthorized.
+func NewAuthUnauthorizedUnauthorizedResponse(v AuthUnauthorized) UnauthorizedResponse {
+	var s UnauthorizedResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+func (*UnauthorizedResponse) acceptInvitationRes()                {}
+func (*UnauthorizedResponse) addProjectOriginRes()                {}
+func (*UnauthorizedResponse) buildReleaseRes()                    {}
+func (*UnauthorizedResponse) cancelInvitationRes()                {}
+func (*UnauthorizedResponse) completeUserPasskeyRegistrationRes() {}
+func (*UnauthorizedResponse) createAuthAttemptChallengeRes()      {}
+func (*UnauthorizedResponse) createAuthAttemptHandoffRes()        {}
+func (*UnauthorizedResponse) createAuthAttemptRes()               {}
+func (*UnauthorizedResponse) createDeploymentRes()                {}
+func (*UnauthorizedResponse) createGrantRes()                     {}
+func (*UnauthorizedResponse) createInvitationRes()                {}
+func (*UnauthorizedResponse) createMyPersonalAccessTokenRes()     {}
+func (*UnauthorizedResponse) createProjectClaimRes()              {}
+func (*UnauthorizedResponse) createProjectRes()                   {}
+func (*UnauthorizedResponse) createReleaseRes()                   {}
+func (*UnauthorizedResponse) createSessionRes()                   {}
+func (*UnauthorizedResponse) createTeamMembershipRes()            {}
+func (*UnauthorizedResponse) createTeamRes()                      {}
+func (*UnauthorizedResponse) createUserPasskeyRegistrationRes()   {}
+func (*UnauthorizedResponse) createUserRes()                      {}
+func (*UnauthorizedResponse) deactivateTeamRes()                  {}
+func (*UnauthorizedResponse) deleteGrantRes()                     {}
+func (*UnauthorizedResponse) deleteTeamMembershipRes()            {}
+func (*UnauthorizedResponse) deleteUserRes()                      {}
+func (*UnauthorizedResponse) deleteVariableRes()                  {}
+func (*UnauthorizedResponse) evaluatePolicyRes()                  {}
+func (*UnauthorizedResponse) exchangeHandoffRes()                 {}
+func (*UnauthorizedResponse) getApplicationRes()                  {}
+func (*UnauthorizedResponse) getApplicationRevisionRes()          {}
+func (*UnauthorizedResponse) getAuthAttemptRes()                  {}
+func (*UnauthorizedResponse) getBrandingRes()                     {}
+func (*UnauthorizedResponse) getDeploymentRes()                   {}
+func (*UnauthorizedResponse) getEventRes()                        {}
+func (*UnauthorizedResponse) getFlowDefinitionRes()               {}
+func (*UnauthorizedResponse) getGrantRes()                        {}
+func (*UnauthorizedResponse) getIdpRes()                          {}
+func (*UnauthorizedResponse) getIdpRevisionRes()                  {}
+func (*UnauthorizedResponse) getInvitationRes()                   {}
+func (*UnauthorizedResponse) getMyUserRes()                       {}
+func (*UnauthorizedResponse) getOAuthSettingsRes()                {}
+func (*UnauthorizedResponse) getPolicyRes()                       {}
+func (*UnauthorizedResponse) getPolicyRevisionRes()               {}
+func (*UnauthorizedResponse) getProjectClaimStatusRes()           {}
+func (*UnauthorizedResponse) getProjectRes()                      {}
+func (*UnauthorizedResponse) getReleaseRes()                      {}
+func (*UnauthorizedResponse) getSchemaRes()                       {}
+func (*UnauthorizedResponse) getSessionRes()                      {}
+func (*UnauthorizedResponse) getTeamRes()                         {}
+func (*UnauthorizedResponse) getUserPasswordStateRes()            {}
+func (*UnauthorizedResponse) getUserRes()                         {}
+func (*UnauthorizedResponse) getVariableRes()                     {}
+func (*UnauthorizedResponse) listBrandingRes()                    {}
+func (*UnauthorizedResponse) listDeploymentVariablesRes()         {}
+func (*UnauthorizedResponse) listDeploymentsRes()                 {}
+func (*UnauthorizedResponse) listEventsRes()                      {}
+func (*UnauthorizedResponse) listFlowDefinitionsRes()             {}
+func (*UnauthorizedResponse) listIdpRevisionsRes()                {}
+func (*UnauthorizedResponse) listInvitationsRes()                 {}
+func (*UnauthorizedResponse) listMyPersonalAccessTokensRes()      {}
+func (*UnauthorizedResponse) listPoliciesRes()                    {}
+func (*UnauthorizedResponse) listPolicyRevisionsRes()             {}
+func (*UnauthorizedResponse) listProjectMembersRes()              {}
+func (*UnauthorizedResponse) listProjectPreviewsRes()             {}
+func (*UnauthorizedResponse) listReleasesRes()                    {}
+func (*UnauthorizedResponse) listSchemasRes()                     {}
+func (*UnauthorizedResponse) listUserIdentityLinksRes()           {}
+func (*UnauthorizedResponse) listUserPasskeysRes()                {}
+func (*UnauthorizedResponse) listUserTeamsRes()                   {}
+func (*UnauthorizedResponse) listVariablesRes()                   {}
+func (*UnauthorizedResponse) lookupInvitationRes()                {}
+func (*UnauthorizedResponse) publishApplicationRes()              {}
+func (*UnauthorizedResponse) publishBrandingRes()                 {}
+func (*UnauthorizedResponse) publishFlowDefinitionRes()           {}
+func (*UnauthorizedResponse) publishIdpRes()                      {}
+func (*UnauthorizedResponse) publishPolicyRes()                   {}
+func (*UnauthorizedResponse) publishSchemaRes()                   {}
+func (*UnauthorizedResponse) queryApplicationsRes()               {}
+func (*UnauthorizedResponse) queryGrantsRes()                     {}
+func (*UnauthorizedResponse) queryIdpsRes()                       {}
+func (*UnauthorizedResponse) queryProjectsRes()                   {}
+func (*UnauthorizedResponse) querySessionsRes()                   {}
+func (*UnauthorizedResponse) queryTeamsRes()                      {}
+func (*UnauthorizedResponse) queryUsersRes()                      {}
+func (*UnauthorizedResponse) rejectInvitationRes()                {}
+func (*UnauthorizedResponse) removeProjectOriginRes()             {}
+func (*UnauthorizedResponse) removeProjectPreviewRes()            {}
+func (*UnauthorizedResponse) revokeMyPersonalAccessTokenRes()     {}
+func (*UnauthorizedResponse) revokeReleaseRes()                   {}
+func (*UnauthorizedResponse) revokeSessionRes()                   {}
+func (*UnauthorizedResponse) revokeUserConsentsRes()              {}
+func (*UnauthorizedResponse) rollbackDeploymentRes()              {}
+func (*UnauthorizedResponse) rotateApplicationClientSecretRes()   {}
+func (*UnauthorizedResponse) setUserPasswordRes()                 {}
+func (*UnauthorizedResponse) setVariablesRes()                    {}
+func (*UnauthorizedResponse) updateMyUserRes()                    {}
+func (*UnauthorizedResponse) updateProjectRes()                   {}
+func (*UnauthorizedResponse) updateTeamRes()                      {}
+func (*UnauthorizedResponse) updateUserRes()                      {}
+func (*UnauthorizedResponse) verifyAuthAttemptChallengeRes()      {}
+
 // Merged schema.
 // Ref: #
 type Unavailable struct {
@@ -127476,178 +107918,6 @@ func NewSessProjectMismatchUpdateMyUserForbidden(v SessProjectMismatch) UpdateMy
 
 func (*UpdateMyUserForbidden) updateMyUserRes() {}
 
-// UpdateMyUserInternalServerError represents sum type.
-type UpdateMyUserInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     UpdateMyUserInternalServerErrorType
-	Internal Internal
-}
-
-// UpdateMyUserInternalServerErrorType is oneOf type of UpdateMyUserInternalServerError.
-type UpdateMyUserInternalServerErrorType string
-
-// Possible values for UpdateMyUserInternalServerErrorType.
-const (
-	InternalUpdateMyUserInternalServerError UpdateMyUserInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether UpdateMyUserInternalServerError is Internal.
-func (s UpdateMyUserInternalServerError) IsInternal() bool {
-	return s.Type == InternalUpdateMyUserInternalServerError
-}
-
-// SetInternal sets UpdateMyUserInternalServerError to Internal.
-func (s *UpdateMyUserInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalUpdateMyUserInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if UpdateMyUserInternalServerError is Internal.
-func (s UpdateMyUserInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalUpdateMyUserInternalServerError returns new UpdateMyUserInternalServerError from Internal.
-func NewInternalUpdateMyUserInternalServerError(v Internal) UpdateMyUserInternalServerError {
-	var s UpdateMyUserInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*UpdateMyUserInternalServerError) updateMyUserRes() {}
-
-// UpdateMyUserNotImplemented represents sum type.
-type UpdateMyUserNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           UpdateMyUserNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// UpdateMyUserNotImplementedType is oneOf type of UpdateMyUserNotImplemented.
-type UpdateMyUserNotImplementedType string
-
-// Possible values for UpdateMyUserNotImplementedType.
-const (
-	NotImplementedUpdateMyUserNotImplemented UpdateMyUserNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether UpdateMyUserNotImplemented is NotImplemented.
-func (s UpdateMyUserNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedUpdateMyUserNotImplemented
-}
-
-// SetNotImplemented sets UpdateMyUserNotImplemented to NotImplemented.
-func (s *UpdateMyUserNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedUpdateMyUserNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if UpdateMyUserNotImplemented is NotImplemented.
-func (s UpdateMyUserNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedUpdateMyUserNotImplemented returns new UpdateMyUserNotImplemented from NotImplemented.
-func NewNotImplementedUpdateMyUserNotImplemented(v NotImplemented) UpdateMyUserNotImplemented {
-	var s UpdateMyUserNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*UpdateMyUserNotImplemented) updateMyUserRes() {}
-
-// UpdateMyUserServiceUnavailable represents sum type.
-type UpdateMyUserServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        UpdateMyUserServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// UpdateMyUserServiceUnavailableType is oneOf type of UpdateMyUserServiceUnavailable.
-type UpdateMyUserServiceUnavailableType string
-
-// Possible values for UpdateMyUserServiceUnavailableType.
-const (
-	UnavailableUpdateMyUserServiceUnavailable UpdateMyUserServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether UpdateMyUserServiceUnavailable is Unavailable.
-func (s UpdateMyUserServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableUpdateMyUserServiceUnavailable
-}
-
-// SetUnavailable sets UpdateMyUserServiceUnavailable to Unavailable.
-func (s *UpdateMyUserServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableUpdateMyUserServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if UpdateMyUserServiceUnavailable is Unavailable.
-func (s UpdateMyUserServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableUpdateMyUserServiceUnavailable returns new UpdateMyUserServiceUnavailable from Unavailable.
-func NewUnavailableUpdateMyUserServiceUnavailable(v Unavailable) UpdateMyUserServiceUnavailable {
-	var s UpdateMyUserServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*UpdateMyUserServiceUnavailable) updateMyUserRes() {}
-
-// UpdateMyUserUnauthorized represents sum type.
-type UpdateMyUserUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             UpdateMyUserUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// UpdateMyUserUnauthorizedType is oneOf type of UpdateMyUserUnauthorized.
-type UpdateMyUserUnauthorizedType string
-
-// Possible values for UpdateMyUserUnauthorizedType.
-const (
-	AuthUnauthorizedUpdateMyUserUnauthorized UpdateMyUserUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether UpdateMyUserUnauthorized is AuthUnauthorized.
-func (s UpdateMyUserUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedUpdateMyUserUnauthorized
-}
-
-// SetAuthUnauthorized sets UpdateMyUserUnauthorized to AuthUnauthorized.
-func (s *UpdateMyUserUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedUpdateMyUserUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if UpdateMyUserUnauthorized is AuthUnauthorized.
-func (s UpdateMyUserUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedUpdateMyUserUnauthorized returns new UpdateMyUserUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedUpdateMyUserUnauthorized(v AuthUnauthorized) UpdateMyUserUnauthorized {
-	var s UpdateMyUserUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*UpdateMyUserUnauthorized) updateMyUserRes() {}
-
 // UpdateProjectBadRequest represents sum type.
 type UpdateProjectBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -127902,49 +108172,6 @@ func NewProjPermissionDeniedUpdateProjectForbidden(v ProjPermissionDenied) Updat
 
 func (*UpdateProjectForbidden) updateProjectRes() {}
 
-// UpdateProjectInternalServerError represents sum type.
-type UpdateProjectInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     UpdateProjectInternalServerErrorType
-	Internal Internal
-}
-
-// UpdateProjectInternalServerErrorType is oneOf type of UpdateProjectInternalServerError.
-type UpdateProjectInternalServerErrorType string
-
-// Possible values for UpdateProjectInternalServerErrorType.
-const (
-	InternalUpdateProjectInternalServerError UpdateProjectInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether UpdateProjectInternalServerError is Internal.
-func (s UpdateProjectInternalServerError) IsInternal() bool {
-	return s.Type == InternalUpdateProjectInternalServerError
-}
-
-// SetInternal sets UpdateProjectInternalServerError to Internal.
-func (s *UpdateProjectInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalUpdateProjectInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if UpdateProjectInternalServerError is Internal.
-func (s UpdateProjectInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalUpdateProjectInternalServerError returns new UpdateProjectInternalServerError from Internal.
-func NewInternalUpdateProjectInternalServerError(v Internal) UpdateProjectInternalServerError {
-	var s UpdateProjectInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*UpdateProjectInternalServerError) updateProjectRes() {}
-
 // UpdateProjectNotFound represents sum type.
 type UpdateProjectNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -127987,135 +108214,6 @@ func NewProjNotFoundUpdateProjectNotFound(v ProjNotFound) UpdateProjectNotFound 
 }
 
 func (*UpdateProjectNotFound) updateProjectRes() {}
-
-// UpdateProjectNotImplemented represents sum type.
-type UpdateProjectNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           UpdateProjectNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// UpdateProjectNotImplementedType is oneOf type of UpdateProjectNotImplemented.
-type UpdateProjectNotImplementedType string
-
-// Possible values for UpdateProjectNotImplementedType.
-const (
-	NotImplementedUpdateProjectNotImplemented UpdateProjectNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether UpdateProjectNotImplemented is NotImplemented.
-func (s UpdateProjectNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedUpdateProjectNotImplemented
-}
-
-// SetNotImplemented sets UpdateProjectNotImplemented to NotImplemented.
-func (s *UpdateProjectNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedUpdateProjectNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if UpdateProjectNotImplemented is NotImplemented.
-func (s UpdateProjectNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedUpdateProjectNotImplemented returns new UpdateProjectNotImplemented from NotImplemented.
-func NewNotImplementedUpdateProjectNotImplemented(v NotImplemented) UpdateProjectNotImplemented {
-	var s UpdateProjectNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*UpdateProjectNotImplemented) updateProjectRes() {}
-
-// UpdateProjectServiceUnavailable represents sum type.
-type UpdateProjectServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        UpdateProjectServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// UpdateProjectServiceUnavailableType is oneOf type of UpdateProjectServiceUnavailable.
-type UpdateProjectServiceUnavailableType string
-
-// Possible values for UpdateProjectServiceUnavailableType.
-const (
-	UnavailableUpdateProjectServiceUnavailable UpdateProjectServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether UpdateProjectServiceUnavailable is Unavailable.
-func (s UpdateProjectServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableUpdateProjectServiceUnavailable
-}
-
-// SetUnavailable sets UpdateProjectServiceUnavailable to Unavailable.
-func (s *UpdateProjectServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableUpdateProjectServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if UpdateProjectServiceUnavailable is Unavailable.
-func (s UpdateProjectServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableUpdateProjectServiceUnavailable returns new UpdateProjectServiceUnavailable from Unavailable.
-func NewUnavailableUpdateProjectServiceUnavailable(v Unavailable) UpdateProjectServiceUnavailable {
-	var s UpdateProjectServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*UpdateProjectServiceUnavailable) updateProjectRes() {}
-
-// UpdateProjectUnauthorized represents sum type.
-type UpdateProjectUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             UpdateProjectUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// UpdateProjectUnauthorizedType is oneOf type of UpdateProjectUnauthorized.
-type UpdateProjectUnauthorizedType string
-
-// Possible values for UpdateProjectUnauthorizedType.
-const (
-	AuthUnauthorizedUpdateProjectUnauthorized UpdateProjectUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether UpdateProjectUnauthorized is AuthUnauthorized.
-func (s UpdateProjectUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedUpdateProjectUnauthorized
-}
-
-// SetAuthUnauthorized sets UpdateProjectUnauthorized to AuthUnauthorized.
-func (s *UpdateProjectUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedUpdateProjectUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if UpdateProjectUnauthorized is AuthUnauthorized.
-func (s UpdateProjectUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedUpdateProjectUnauthorized returns new UpdateProjectUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedUpdateProjectUnauthorized(v AuthUnauthorized) UpdateProjectUnauthorized {
-	var s UpdateProjectUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*UpdateProjectUnauthorized) updateProjectRes() {}
 
 // UpdateTeamBadRequest represents sum type.
 type UpdateTeamBadRequest struct {
@@ -128354,49 +108452,6 @@ func NewTeamPermissionDeniedUpdateTeamForbidden(v TeamPermissionDenied) UpdateTe
 
 func (*UpdateTeamForbidden) updateTeamRes() {}
 
-// UpdateTeamInternalServerError represents sum type.
-type UpdateTeamInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     UpdateTeamInternalServerErrorType
-	Internal Internal
-}
-
-// UpdateTeamInternalServerErrorType is oneOf type of UpdateTeamInternalServerError.
-type UpdateTeamInternalServerErrorType string
-
-// Possible values for UpdateTeamInternalServerErrorType.
-const (
-	InternalUpdateTeamInternalServerError UpdateTeamInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether UpdateTeamInternalServerError is Internal.
-func (s UpdateTeamInternalServerError) IsInternal() bool {
-	return s.Type == InternalUpdateTeamInternalServerError
-}
-
-// SetInternal sets UpdateTeamInternalServerError to Internal.
-func (s *UpdateTeamInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalUpdateTeamInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if UpdateTeamInternalServerError is Internal.
-func (s UpdateTeamInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalUpdateTeamInternalServerError returns new UpdateTeamInternalServerError from Internal.
-func NewInternalUpdateTeamInternalServerError(v Internal) UpdateTeamInternalServerError {
-	var s UpdateTeamInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*UpdateTeamInternalServerError) updateTeamRes() {}
-
 // UpdateTeamNotFound represents sum type.
 type UpdateTeamNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -128468,49 +108523,6 @@ func NewTeamProjectNotFoundUpdateTeamNotFound(v TeamProjectNotFound) UpdateTeamN
 
 func (*UpdateTeamNotFound) updateTeamRes() {}
 
-// UpdateTeamNotImplemented represents sum type.
-type UpdateTeamNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           UpdateTeamNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// UpdateTeamNotImplementedType is oneOf type of UpdateTeamNotImplemented.
-type UpdateTeamNotImplementedType string
-
-// Possible values for UpdateTeamNotImplementedType.
-const (
-	NotImplementedUpdateTeamNotImplemented UpdateTeamNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether UpdateTeamNotImplemented is NotImplemented.
-func (s UpdateTeamNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedUpdateTeamNotImplemented
-}
-
-// SetNotImplemented sets UpdateTeamNotImplemented to NotImplemented.
-func (s *UpdateTeamNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedUpdateTeamNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if UpdateTeamNotImplemented is NotImplemented.
-func (s UpdateTeamNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedUpdateTeamNotImplemented returns new UpdateTeamNotImplemented from NotImplemented.
-func NewNotImplementedUpdateTeamNotImplemented(v NotImplemented) UpdateTeamNotImplemented {
-	var s UpdateTeamNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*UpdateTeamNotImplemented) updateTeamRes() {}
-
 // Ref: #
 type UpdateTeamRequest struct {
 	// The new name of the team. Must be unique within the project, ignoring case.
@@ -128526,92 +108538,6 @@ func (s *UpdateTeamRequest) GetName() OptString {
 func (s *UpdateTeamRequest) SetName(val OptString) {
 	s.Name = val
 }
-
-// UpdateTeamServiceUnavailable represents sum type.
-type UpdateTeamServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        UpdateTeamServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// UpdateTeamServiceUnavailableType is oneOf type of UpdateTeamServiceUnavailable.
-type UpdateTeamServiceUnavailableType string
-
-// Possible values for UpdateTeamServiceUnavailableType.
-const (
-	UnavailableUpdateTeamServiceUnavailable UpdateTeamServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether UpdateTeamServiceUnavailable is Unavailable.
-func (s UpdateTeamServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableUpdateTeamServiceUnavailable
-}
-
-// SetUnavailable sets UpdateTeamServiceUnavailable to Unavailable.
-func (s *UpdateTeamServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableUpdateTeamServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if UpdateTeamServiceUnavailable is Unavailable.
-func (s UpdateTeamServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableUpdateTeamServiceUnavailable returns new UpdateTeamServiceUnavailable from Unavailable.
-func NewUnavailableUpdateTeamServiceUnavailable(v Unavailable) UpdateTeamServiceUnavailable {
-	var s UpdateTeamServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*UpdateTeamServiceUnavailable) updateTeamRes() {}
-
-// UpdateTeamUnauthorized represents sum type.
-type UpdateTeamUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             UpdateTeamUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// UpdateTeamUnauthorizedType is oneOf type of UpdateTeamUnauthorized.
-type UpdateTeamUnauthorizedType string
-
-// Possible values for UpdateTeamUnauthorizedType.
-const (
-	AuthUnauthorizedUpdateTeamUnauthorized UpdateTeamUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether UpdateTeamUnauthorized is AuthUnauthorized.
-func (s UpdateTeamUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedUpdateTeamUnauthorized
-}
-
-// SetAuthUnauthorized sets UpdateTeamUnauthorized to AuthUnauthorized.
-func (s *UpdateTeamUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedUpdateTeamUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if UpdateTeamUnauthorized is AuthUnauthorized.
-func (s UpdateTeamUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedUpdateTeamUnauthorized returns new UpdateTeamUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedUpdateTeamUnauthorized(v AuthUnauthorized) UpdateTeamUnauthorized {
-	var s UpdateTeamUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*UpdateTeamUnauthorized) updateTeamRes() {}
 
 // UpdateUserBadRequest represents sum type.
 type UpdateUserBadRequest struct {
@@ -128874,49 +108800,6 @@ func NewUserPermissionDeniedUpdateUserForbidden(v UserPermissionDenied) UpdateUs
 
 func (*UpdateUserForbidden) updateUserRes() {}
 
-// UpdateUserInternalServerError represents sum type.
-type UpdateUserInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     UpdateUserInternalServerErrorType
-	Internal Internal
-}
-
-// UpdateUserInternalServerErrorType is oneOf type of UpdateUserInternalServerError.
-type UpdateUserInternalServerErrorType string
-
-// Possible values for UpdateUserInternalServerErrorType.
-const (
-	InternalUpdateUserInternalServerError UpdateUserInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether UpdateUserInternalServerError is Internal.
-func (s UpdateUserInternalServerError) IsInternal() bool {
-	return s.Type == InternalUpdateUserInternalServerError
-}
-
-// SetInternal sets UpdateUserInternalServerError to Internal.
-func (s *UpdateUserInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalUpdateUserInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if UpdateUserInternalServerError is Internal.
-func (s UpdateUserInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalUpdateUserInternalServerError returns new UpdateUserInternalServerError from Internal.
-func NewInternalUpdateUserInternalServerError(v Internal) UpdateUserInternalServerError {
-	var s UpdateUserInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*UpdateUserInternalServerError) updateUserRes() {}
-
 // UpdateUserNotFound represents sum type.
 type UpdateUserNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -128957,135 +108840,6 @@ func NewUserNotFoundUpdateUserNotFound(v UserNotFound) UpdateUserNotFound {
 }
 
 func (*UpdateUserNotFound) updateUserRes() {}
-
-// UpdateUserNotImplemented represents sum type.
-type UpdateUserNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           UpdateUserNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// UpdateUserNotImplementedType is oneOf type of UpdateUserNotImplemented.
-type UpdateUserNotImplementedType string
-
-// Possible values for UpdateUserNotImplementedType.
-const (
-	NotImplementedUpdateUserNotImplemented UpdateUserNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether UpdateUserNotImplemented is NotImplemented.
-func (s UpdateUserNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedUpdateUserNotImplemented
-}
-
-// SetNotImplemented sets UpdateUserNotImplemented to NotImplemented.
-func (s *UpdateUserNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedUpdateUserNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if UpdateUserNotImplemented is NotImplemented.
-func (s UpdateUserNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedUpdateUserNotImplemented returns new UpdateUserNotImplemented from NotImplemented.
-func NewNotImplementedUpdateUserNotImplemented(v NotImplemented) UpdateUserNotImplemented {
-	var s UpdateUserNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*UpdateUserNotImplemented) updateUserRes() {}
-
-// UpdateUserServiceUnavailable represents sum type.
-type UpdateUserServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        UpdateUserServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// UpdateUserServiceUnavailableType is oneOf type of UpdateUserServiceUnavailable.
-type UpdateUserServiceUnavailableType string
-
-// Possible values for UpdateUserServiceUnavailableType.
-const (
-	UnavailableUpdateUserServiceUnavailable UpdateUserServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether UpdateUserServiceUnavailable is Unavailable.
-func (s UpdateUserServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableUpdateUserServiceUnavailable
-}
-
-// SetUnavailable sets UpdateUserServiceUnavailable to Unavailable.
-func (s *UpdateUserServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableUpdateUserServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if UpdateUserServiceUnavailable is Unavailable.
-func (s UpdateUserServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableUpdateUserServiceUnavailable returns new UpdateUserServiceUnavailable from Unavailable.
-func NewUnavailableUpdateUserServiceUnavailable(v Unavailable) UpdateUserServiceUnavailable {
-	var s UpdateUserServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*UpdateUserServiceUnavailable) updateUserRes() {}
-
-// UpdateUserUnauthorized represents sum type.
-type UpdateUserUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             UpdateUserUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// UpdateUserUnauthorizedType is oneOf type of UpdateUserUnauthorized.
-type UpdateUserUnauthorizedType string
-
-// Possible values for UpdateUserUnauthorizedType.
-const (
-	AuthUnauthorizedUpdateUserUnauthorized UpdateUserUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether UpdateUserUnauthorized is AuthUnauthorized.
-func (s UpdateUserUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedUpdateUserUnauthorized
-}
-
-// SetAuthUnauthorized sets UpdateUserUnauthorized to AuthUnauthorized.
-func (s *UpdateUserUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedUpdateUserUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if UpdateUserUnauthorized is AuthUnauthorized.
-func (s UpdateUserUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedUpdateUserUnauthorized returns new UpdateUserUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedUpdateUserUnauthorized(v AuthUnauthorized) UpdateUserUnauthorized {
-	var s UpdateUserUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*UpdateUserUnauthorized) updateUserRes() {}
 
 // The variables to enter, keyed by name. Each is either a bare scalar (a non-secret value), an object
 // stating the `secret` flag, or `null` to remove the name.
@@ -135346,49 +115100,6 @@ func NewUserAlreadyExistsVerifyAuthAttemptChallengeConflict(v UserAlreadyExists)
 
 func (*VerifyAuthAttemptChallengeConflict) verifyAuthAttemptChallengeRes() {}
 
-// VerifyAuthAttemptChallengeInternalServerError represents sum type.
-type VerifyAuthAttemptChallengeInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type     VerifyAuthAttemptChallengeInternalServerErrorType
-	Internal Internal
-}
-
-// VerifyAuthAttemptChallengeInternalServerErrorType is oneOf type of VerifyAuthAttemptChallengeInternalServerError.
-type VerifyAuthAttemptChallengeInternalServerErrorType string
-
-// Possible values for VerifyAuthAttemptChallengeInternalServerErrorType.
-const (
-	InternalVerifyAuthAttemptChallengeInternalServerError VerifyAuthAttemptChallengeInternalServerErrorType = "internal"
-)
-
-// IsInternal reports whether VerifyAuthAttemptChallengeInternalServerError is Internal.
-func (s VerifyAuthAttemptChallengeInternalServerError) IsInternal() bool {
-	return s.Type == InternalVerifyAuthAttemptChallengeInternalServerError
-}
-
-// SetInternal sets VerifyAuthAttemptChallengeInternalServerError to Internal.
-func (s *VerifyAuthAttemptChallengeInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalVerifyAuthAttemptChallengeInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if VerifyAuthAttemptChallengeInternalServerError is Internal.
-func (s VerifyAuthAttemptChallengeInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalVerifyAuthAttemptChallengeInternalServerError returns new VerifyAuthAttemptChallengeInternalServerError from Internal.
-func NewInternalVerifyAuthAttemptChallengeInternalServerError(v Internal) VerifyAuthAttemptChallengeInternalServerError {
-	var s VerifyAuthAttemptChallengeInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*VerifyAuthAttemptChallengeInternalServerError) verifyAuthAttemptChallengeRes() {}
-
 // VerifyAuthAttemptChallengeNotFound represents sum type.
 type VerifyAuthAttemptChallengeNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -135459,135 +115170,6 @@ func NewUserNotFoundVerifyAuthAttemptChallengeNotFound(v UserNotFound) VerifyAut
 }
 
 func (*VerifyAuthAttemptChallengeNotFound) verifyAuthAttemptChallengeRes() {}
-
-// VerifyAuthAttemptChallengeNotImplemented represents sum type.
-type VerifyAuthAttemptChallengeNotImplemented struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           VerifyAuthAttemptChallengeNotImplementedType
-	NotImplemented NotImplemented
-}
-
-// VerifyAuthAttemptChallengeNotImplementedType is oneOf type of VerifyAuthAttemptChallengeNotImplemented.
-type VerifyAuthAttemptChallengeNotImplementedType string
-
-// Possible values for VerifyAuthAttemptChallengeNotImplementedType.
-const (
-	NotImplementedVerifyAuthAttemptChallengeNotImplemented VerifyAuthAttemptChallengeNotImplementedType = "not_implemented"
-)
-
-// IsNotImplemented reports whether VerifyAuthAttemptChallengeNotImplemented is NotImplemented.
-func (s VerifyAuthAttemptChallengeNotImplemented) IsNotImplemented() bool {
-	return s.Type == NotImplementedVerifyAuthAttemptChallengeNotImplemented
-}
-
-// SetNotImplemented sets VerifyAuthAttemptChallengeNotImplemented to NotImplemented.
-func (s *VerifyAuthAttemptChallengeNotImplemented) SetNotImplemented(v NotImplemented) {
-	s.Type = NotImplementedVerifyAuthAttemptChallengeNotImplemented
-	s.NotImplemented = v
-}
-
-// GetNotImplemented returns NotImplemented and true boolean if VerifyAuthAttemptChallengeNotImplemented is NotImplemented.
-func (s VerifyAuthAttemptChallengeNotImplemented) GetNotImplemented() (v NotImplemented, ok bool) {
-	if !s.IsNotImplemented() {
-		return v, false
-	}
-	return s.NotImplemented, true
-}
-
-// NewNotImplementedVerifyAuthAttemptChallengeNotImplemented returns new VerifyAuthAttemptChallengeNotImplemented from NotImplemented.
-func NewNotImplementedVerifyAuthAttemptChallengeNotImplemented(v NotImplemented) VerifyAuthAttemptChallengeNotImplemented {
-	var s VerifyAuthAttemptChallengeNotImplemented
-	s.SetNotImplemented(v)
-	return s
-}
-
-func (*VerifyAuthAttemptChallengeNotImplemented) verifyAuthAttemptChallengeRes() {}
-
-// VerifyAuthAttemptChallengeServiceUnavailable represents sum type.
-type VerifyAuthAttemptChallengeServiceUnavailable struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        VerifyAuthAttemptChallengeServiceUnavailableType
-	Unavailable Unavailable
-}
-
-// VerifyAuthAttemptChallengeServiceUnavailableType is oneOf type of VerifyAuthAttemptChallengeServiceUnavailable.
-type VerifyAuthAttemptChallengeServiceUnavailableType string
-
-// Possible values for VerifyAuthAttemptChallengeServiceUnavailableType.
-const (
-	UnavailableVerifyAuthAttemptChallengeServiceUnavailable VerifyAuthAttemptChallengeServiceUnavailableType = "unavailable"
-)
-
-// IsUnavailable reports whether VerifyAuthAttemptChallengeServiceUnavailable is Unavailable.
-func (s VerifyAuthAttemptChallengeServiceUnavailable) IsUnavailable() bool {
-	return s.Type == UnavailableVerifyAuthAttemptChallengeServiceUnavailable
-}
-
-// SetUnavailable sets VerifyAuthAttemptChallengeServiceUnavailable to Unavailable.
-func (s *VerifyAuthAttemptChallengeServiceUnavailable) SetUnavailable(v Unavailable) {
-	s.Type = UnavailableVerifyAuthAttemptChallengeServiceUnavailable
-	s.Unavailable = v
-}
-
-// GetUnavailable returns Unavailable and true boolean if VerifyAuthAttemptChallengeServiceUnavailable is Unavailable.
-func (s VerifyAuthAttemptChallengeServiceUnavailable) GetUnavailable() (v Unavailable, ok bool) {
-	if !s.IsUnavailable() {
-		return v, false
-	}
-	return s.Unavailable, true
-}
-
-// NewUnavailableVerifyAuthAttemptChallengeServiceUnavailable returns new VerifyAuthAttemptChallengeServiceUnavailable from Unavailable.
-func NewUnavailableVerifyAuthAttemptChallengeServiceUnavailable(v Unavailable) VerifyAuthAttemptChallengeServiceUnavailable {
-	var s VerifyAuthAttemptChallengeServiceUnavailable
-	s.SetUnavailable(v)
-	return s
-}
-
-func (*VerifyAuthAttemptChallengeServiceUnavailable) verifyAuthAttemptChallengeRes() {}
-
-// VerifyAuthAttemptChallengeUnauthorized represents sum type.
-type VerifyAuthAttemptChallengeUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type             VerifyAuthAttemptChallengeUnauthorizedType
-	AuthUnauthorized AuthUnauthorized
-}
-
-// VerifyAuthAttemptChallengeUnauthorizedType is oneOf type of VerifyAuthAttemptChallengeUnauthorized.
-type VerifyAuthAttemptChallengeUnauthorizedType string
-
-// Possible values for VerifyAuthAttemptChallengeUnauthorizedType.
-const (
-	AuthUnauthorizedVerifyAuthAttemptChallengeUnauthorized VerifyAuthAttemptChallengeUnauthorizedType = "auth.unauthorized"
-)
-
-// IsAuthUnauthorized reports whether VerifyAuthAttemptChallengeUnauthorized is AuthUnauthorized.
-func (s VerifyAuthAttemptChallengeUnauthorized) IsAuthUnauthorized() bool {
-	return s.Type == AuthUnauthorizedVerifyAuthAttemptChallengeUnauthorized
-}
-
-// SetAuthUnauthorized sets VerifyAuthAttemptChallengeUnauthorized to AuthUnauthorized.
-func (s *VerifyAuthAttemptChallengeUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
-	s.Type = AuthUnauthorizedVerifyAuthAttemptChallengeUnauthorized
-	s.AuthUnauthorized = v
-}
-
-// GetAuthUnauthorized returns AuthUnauthorized and true boolean if VerifyAuthAttemptChallengeUnauthorized is AuthUnauthorized.
-func (s VerifyAuthAttemptChallengeUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
-	if !s.IsAuthUnauthorized() {
-		return v, false
-	}
-	return s.AuthUnauthorized, true
-}
-
-// NewAuthUnauthorizedVerifyAuthAttemptChallengeUnauthorized returns new VerifyAuthAttemptChallengeUnauthorized from AuthUnauthorized.
-func NewAuthUnauthorizedVerifyAuthAttemptChallengeUnauthorized(v AuthUnauthorized) VerifyAuthAttemptChallengeUnauthorized {
-	var s VerifyAuthAttemptChallengeUnauthorized
-	s.SetAuthUnauthorized(v)
-	return s
-}
-
-func (*VerifyAuthAttemptChallengeUnauthorized) verifyAuthAttemptChallengeRes() {}
 
 // Proof for verifying a factor challenge.
 //

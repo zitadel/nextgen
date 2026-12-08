@@ -50,19 +50,19 @@ get:
           schema:
             $ref: ../grant.yaml
     '400':
-      $ref: getGrant-bad-request.yaml
+      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getGrant-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getGrant-forbidden.yaml
     '404':
       $ref: getGrant-not-found.yaml
     '500':
-      $ref: getGrant-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getGrant-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getGrant-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -98,17 +98,17 @@ delete:
     '400':
       $ref: deleteGrant-bad-request.yaml
     '401':
-      $ref: deleteGrant-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: deleteGrant-forbidden.yaml
     '404':
       $ref: deleteGrant-not-found.yaml
     '500':
-      $ref: deleteGrant-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: deleteGrant-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: deleteGrant-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

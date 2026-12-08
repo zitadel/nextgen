@@ -36,17 +36,17 @@ get:
           schema:
             $ref: ../../../components/schemas/errors/user-not_found.yaml
     '400':
-      $ref: getMyUser-bad-request.yaml
+      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getMyUser-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getMyUser-forbidden.yaml
     '500':
-      $ref: getMyUser-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getMyUser-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getMyUser-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -99,17 +99,17 @@ patch:
     '400':
       $ref: updateMyUser-bad-request.yaml
     '401':
-      $ref: updateMyUser-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: updateMyUser-forbidden.yaml
     '409':
       $ref: updateMyUser-conflict.yaml
     '500':
-      $ref: updateMyUser-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: updateMyUser-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: updateMyUser-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

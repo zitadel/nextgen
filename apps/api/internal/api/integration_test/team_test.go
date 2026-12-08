@@ -1038,7 +1038,7 @@ func TestQueryTeams(t *testing.T) {
 
 				resp, err := client.QueryTeams(t.Context(), tc.req, params)
 				require.NoError(t, err)
-				require.IsType(t, &api.QueryTeamsBadRequest{}, resp, helpers.MustMarshal(t, resp))
+				require.IsType(t, &api.BadRequestResponse{}, resp, helpers.MustMarshal(t, resp))
 				assert.Equal(t, api.ErrorCode(requestInvalid.Code), errorOf(t, resp).Code)
 			})
 		}
@@ -1147,7 +1147,7 @@ func TestQueryTeamsPageTokenRequiresMatchingSorting(t *testing.T) {
 		PageToken: api.NewOptNilPageToken(pageToken),
 	}, params)
 	require.NoError(t, err)
-	require.IsType(t, &api.QueryTeamsBadRequest{}, mismatch, helpers.MustMarshal(t, mismatch))
+	require.IsType(t, &api.BadRequestResponse{}, mismatch, helpers.MustMarshal(t, mismatch))
 	bad := errorOf(t, mismatch)
 	assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), bad.Code)
 	assert.Contains(t, string(helpers.MustMarshal(t, bad)), "page token does not match the requested sorting")

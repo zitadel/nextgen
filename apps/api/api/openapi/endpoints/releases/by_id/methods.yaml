@@ -107,19 +107,19 @@ get:
                     handle: default
                     revision_id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
     '400':
-      $ref: getRelease-bad-request.yaml
+      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getRelease-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getRelease-forbidden.yaml
     '404':
       $ref: getRelease-not-found.yaml
     '500':
-      $ref: getRelease-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getRelease-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getRelease-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

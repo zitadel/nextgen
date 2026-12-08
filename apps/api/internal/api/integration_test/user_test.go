@@ -1580,7 +1580,7 @@ func TestListPasskeys(t *testing.T) {
 			PageToken: api.NewOptPageToken("not-a-token"),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListUserPasskeysBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.BadRequestResponse{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("req.invalid"), errorOf(t, resp).Code)
 	})
 
@@ -1785,7 +1785,7 @@ func TestListUserIdentityLinks(t *testing.T) {
 			PageToken: api.NewOptPageToken("not-a-token"),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListUserIdentityLinksBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.BadRequestResponse{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("req.invalid"), errorOf(t, resp).Code)
 	})
 }

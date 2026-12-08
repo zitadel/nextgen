@@ -122,11 +122,11 @@ post:
     '404':
       $ref: completeProjectClaim-not-found.yaml
     '500':
-      $ref: completeProjectClaim-internal-server-error.yaml
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: completeProjectClaim-not-implemented.yaml
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: completeProjectClaim-service-unavailable.yaml
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

@@ -26,19 +26,19 @@ get:
           schema:
             $ref: ../invitation.yaml
     '400':
-      $ref: getInvitation-bad-request.yaml
+      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getInvitation-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getInvitation-forbidden.yaml
     '404':
       $ref: getInvitation-not-found.yaml
     '500':
-      $ref: getInvitation-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getInvitation-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getInvitation-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -75,17 +75,17 @@ delete:
     '400':
       $ref: cancelInvitation-bad-request.yaml
     '401':
-      $ref: cancelInvitation-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: cancelInvitation-forbidden.yaml
     '404':
       $ref: cancelInvitation-not-found.yaml
     '500':
-      $ref: cancelInvitation-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: cancelInvitation-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: cancelInvitation-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

@@ -100,15 +100,15 @@ get:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
     '400':
-      $ref: listMyProjects-bad-request.yaml
+      $ref: ../../../../components/responses/bad-request-response.yaml
     '403':
       $ref: listMyProjects-forbidden.yaml
     '500':
-      $ref: listMyProjects-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: listMyProjects-not-implemented.yaml
+      $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: listMyProjects-service-unavailable.yaml
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

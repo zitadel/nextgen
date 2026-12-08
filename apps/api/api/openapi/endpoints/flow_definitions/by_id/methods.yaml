@@ -23,17 +23,17 @@ get:
     '400':
       $ref: getFlowDefinition-bad-request.yaml
     '401':
-      $ref: getFlowDefinition-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getFlowDefinition-forbidden.yaml
     '404':
       $ref: getFlowDefinition-not-found.yaml
     '500':
-      $ref: getFlowDefinition-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getFlowDefinition-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getFlowDefinition-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

@@ -34,17 +34,17 @@ get:
     '400':
       $ref: getEvent-bad-request.yaml
     '401':
-      $ref: getEvent-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getEvent-forbidden.yaml
     '404':
       $ref: getEvent-not-found.yaml
     '500':
-      $ref: getEvent-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getEvent-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getEvent-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

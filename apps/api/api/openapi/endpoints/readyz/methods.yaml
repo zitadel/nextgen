@@ -31,9 +31,9 @@ get:
               summary: Server is not ready
               value: fail
     '400':
-      $ref: getReady-bad-request.yaml
+      $ref: ../../components/responses/bad-request-response.yaml
     '500':
-      $ref: getReady-internal-server-error.yaml
+      $ref: ../../components/responses/internal-server-error-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

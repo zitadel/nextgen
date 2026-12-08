@@ -22,19 +22,19 @@ get:
           schema:
             $ref: ../team-response.yaml
     '400':
-      $ref: getTeam-bad-request.yaml
+      $ref: ../../../components/responses/bad-request-response.yaml
     '401':
-      $ref: getTeam-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: getTeam-forbidden.yaml
     '404':
       $ref: getTeam-not-found.yaml
     '500':
-      $ref: getTeam-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: getTeam-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: getTeam-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -86,7 +86,7 @@ delete:
     '400':
       $ref: deactivateTeam-bad-request.yaml
     '401':
-      $ref: deactivateTeam-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: deactivateTeam-forbidden.yaml
     '404':
@@ -94,11 +94,11 @@ delete:
     '409':
       $ref: deactivateTeam-conflict.yaml
     '500':
-      $ref: deactivateTeam-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: deactivateTeam-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: deactivateTeam-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -141,7 +141,7 @@ patch:
     '400':
       $ref: updateTeam-bad-request.yaml
     '401':
-      $ref: updateTeam-unauthorized.yaml
+      $ref: ../../../components/responses/unauthorized-response.yaml
     '403':
       $ref: updateTeam-forbidden.yaml
     '404':
@@ -149,11 +149,11 @@ patch:
     '409':
       $ref: updateTeam-conflict.yaml
     '500':
-      $ref: updateTeam-internal-server-error.yaml
+      $ref: ../../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: updateTeam-not-implemented.yaml
+      $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: updateTeam-service-unavailable.yaml
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

@@ -34,11 +34,11 @@ get:
           schema:
             $ref: ../../../../../components/error-details.yaml
     '400':
-      $ref: getProjectClaimWindow-bad-request.yaml
+      $ref: ../../../../../components/responses/bad-request-response.yaml
     '404':
       $ref: getProjectClaimWindow-not-found.yaml
     '500':
-      $ref: getProjectClaimWindow-internal-server-error.yaml
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

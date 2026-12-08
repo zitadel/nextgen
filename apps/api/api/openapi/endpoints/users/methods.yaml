@@ -59,7 +59,7 @@ post:
     '400':
       $ref: createUser-bad-request.yaml
     '401':
-      $ref: createUser-unauthorized.yaml
+      $ref: ../../components/responses/unauthorized-response.yaml
     '403':
       $ref: createUser-forbidden.yaml
     '404':
@@ -67,11 +67,11 @@ post:
     '409':
       $ref: createUser-conflict.yaml
     '500':
-      $ref: createUser-internal-server-error.yaml
+      $ref: ../../components/responses/internal-server-error-response.yaml
     '501':
-      $ref: createUser-not-implemented.yaml
+      $ref: ../../components/responses/not-implemented-response.yaml
     '503':
-      $ref: createUser-service-unavailable.yaml
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
