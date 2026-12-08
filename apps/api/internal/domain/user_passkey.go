@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"strings"
 	"time"
@@ -213,6 +214,33 @@ func webAuthNConfig(rpID string, origins ...url.URL) (*webauthn.WebAuthn, error)
 	return webauthn.New(c)
 }
 
+// ErrPasskeyOtherUser is returned by [VerifyPasskeyChallenge] when a
+// discoverable assertion names a user other than the one the attempt has
+// identified. Callers reject it like any other invalid assertion.
+var ErrPasskeyOtherUser = errors.New("passkey belongs to a different user")
+
+// IsIdentified reports whether the challenge was issued for one user and lists
+// that user's passkeys as allowCredentials. A challenge without a user is
+// discoverable: the authenticator names the user in its assertion.
+func (c *PasskeyChallenge) IsIdentified() bool {
+	return len(c.UserID) > 0
+}
+
+// VerifyPasskeyChallenge validates an assertion against the challenge.
+//
+// The challenge decides how: an identified challenge ([PasskeyChallenge.IsIdentified])
+// validates against passkeys, the passkeys of userID. A discoverable challenge
+// resolves the user from the assertion's user handle and loads that user's
+// passkeys through passkey. When userID is set on a discoverable challenge —
+// the attempt identified a user but the challenge lists no credentials, see
+// [AuthAttempt.PreparePasskeyChallenge] — only a passkey of userID is
+// accepted; any other user's passkey fails with [ErrPasskeyOtherUser] before
+// its passkeys are loaded.
+//
+// A failure of passkey is a server fault, not a rejected assertion: it is
+// returned as a [Error] (a server fault as is, anything else as
+// [ErrInternal]) so the caller can tell it from a proof that did not verify,
+// which is never a [Error].
 func VerifyPasskeyChallenge(challenge *PasskeyChallenge, response []byte, userID string, passkeys []*UserPasskey, passkey func(userID string) ([]*UserPasskey, error)) (*PasskeyVerification, error) {
 	w, err := webAuthNConfig(challenge.RPID, challenge.RPOrigins...)
 	if err != nil {
@@ -224,7 +252,7 @@ func VerifyPasskeyChallenge(challenge *PasskeyChallenge, response []byte, userID
 	}
 	var credential *webauthn.Credential
 	var user webauthn.User
-	if userID != "" {
+	if challenge.IsIdentified() {
 		credential, err = w.ValidateLogin(&webAuthNUser{
 			userID:      userID,
 			username:    "",
@@ -232,9 +260,16 @@ func VerifyPasskeyChallenge(challenge *PasskeyChallenge, response []byte, userID
 			creds:       PasskeysToCredentials(passkeys),
 		}, sessionDataFromChallenge(challenge), parsedResponse)
 	} else {
+		// go-webauthn reports a handler error as a rejected assertion; keep the
+		// lookup's own error to hand it on as the server fault it is.
+		var lookupErr error
 		disc := webauthn.DiscoverableUserHandler(func(rawID, userHandle []byte) (user webauthn.User, err error) {
+			if userID != "" && string(userHandle) != userID {
+				return nil, ErrPasskeyOtherUser
+			}
 			passkeys, err := passkey(string(userHandle))
 			if err != nil {
+				lookupErr = err
 				return nil, err
 			}
 			return &webAuthNUser{
@@ -245,6 +280,16 @@ func VerifyPasskeyChallenge(challenge *PasskeyChallenge, response []byte, userID
 			}, nil
 		})
 		user, credential, err = w.ValidatePasskeyLogin(disc, sessionDataFromChallenge(challenge), parsedResponse)
+		if lookupErr != nil {
+			// Only a server fault keeps its own code (unavailable stays
+			// retryable). Any other answer of the lookup, a not-found for a
+			// user handle the caller chose, say, must not reach the caller as
+			// such: it would tell existing user IDs from unknown ones.
+			if domainErr, ok := errors.AsType[Error](lookupErr); ok && IsServerFault(domainErr) {
+				return nil, domainErr
+			}
+			return nil, ErrInternal(lookupErr)
+		}
 	}
 	if err != nil {
 		return nil, err

@@ -470,10 +470,19 @@ func loadAuthAttempt(ctx context.Context, stmts AuthAttemptStatements, projectID
 func (s *authAttemptService) IssueChallenge(ctx context.Context, input IssueChallengeInput) (_ *domain.AuthAttempt, err error) {
 	ctx, end := startSpan(ctx, "AuthAttemptService.IssueChallenge")
 	defer end(&err)
+	return s.issueChallenge(ctx, input, false)
+}
 
+// issueChallenge issues the challenge on the attempt. An internal attempt
+// carries a management-plane enrollment and is refused like an unknown one,
+// unless the enrollment itself issues on it (internal).
+func (s *authAttemptService) issueChallenge(ctx context.Context, input IssueChallengeInput, internal bool) (*domain.AuthAttempt, error) {
 	attempt, err := loadAuthAttempt(ctx, s.stmts.Statements(), input.ProjectID, input.AttemptID)
 	if err != nil {
 		return nil, err
+	}
+	if attempt.Internal && !internal {
+		return nil, domain.ErrAuthAttemptNotFound()
 	}
 
 	challenge, err := s.buildChallenge(ctx, attempt, input.Challenge)
@@ -575,6 +584,11 @@ func (s *authAttemptService) VerifyProof(ctx context.Context, input VerifyProofI
 	attempt, err := loadAuthAttempt(ctx, s.stmts.Statements(), input.ProjectID, input.AttemptID)
 	if err != nil {
 		return nil, err
+	}
+	if attempt.Internal {
+		// An internal attempt is verified only by FinishPasskeyEnrollment;
+		// here it stays invisible, as on the rest of the attempt surface.
+		return nil, domain.ErrAuthAttemptNotFound()
 	}
 
 	challenge, factor, txExtra, err := s.verify(ctx, attempt, input.Proof, input.ChallengeID)
@@ -969,13 +983,18 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		}
 		passkeyChallenge := challenge.(*domain.AuthChallengePasskey)
 		// userID is empty for a discoverable (usernameless) login; the user is then resolved
-		// from the assertion's user handle inside VerifyPasskeyChallenge.
+		// from the assertion's user handle inside VerifyPasskeyChallenge. An identified user
+		// on a discoverable challenge (issued before a completed check, so it listed no
+		// credentials) restricts that resolution to the identified user. The user's passkeys
+		// are loaded up front only for a challenge that listed them.
 		var (
 			userID   string
 			passkeys []*domain.UserPasskey
 		)
 		if userFactor != nil {
 			userID = userFactor.UserID
+		}
+		if userID != "" && passkeyChallenge.IsIdentified() {
 			passkeys, err = s.listUserPasskeys(ctx, attempt.ProjectID, userID)
 			if err != nil {
 				return nil, nil, nil, err
@@ -991,7 +1010,16 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			},
 		)
 		if err != nil {
+			// A domain error is the passkey lookup failing, not the proof: it
+			// stays a server fault and is not recorded against the challenge.
+			if _, fault := errors.AsType[domain.Error](err); fault {
+				return nil, nil, nil, err
+			}
 			return passkeyChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
+		}
+		// Fail closed: an identified attempt is signed in only by its own user's passkey.
+		if userID != "" && verification.UserID != userID {
+			return passkeyChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(domain.ErrPasskeyOtherUser)
 		}
 		// Discoverable login resolves the user cryptographically from the assertion; bind it onto
 		// the attempt — including the persisted user check row, which downstream consumers
@@ -1125,7 +1153,7 @@ func (s *authAttemptService) BeginPasskeyEnrollment(ctx context.Context, input B
 		return nil, err
 	}
 
-	issued, err := s.IssueChallenge(ctx, IssueChallengeInput{
+	issued, err := s.issueChallenge(ctx, IssueChallengeInput{
 		ProjectID: input.ProjectID,
 		AttemptID: attempt.ID,
 		Challenge: PasskeyRegistrationChallenge{
@@ -1135,7 +1163,7 @@ func (s *authAttemptService) BeginPasskeyEnrollment(ctx context.Context, input B
 			RPID:        input.RPID,
 			RPOrigins:   input.RPOrigins,
 		},
-	})
+	}, true)
 	if err != nil {
 		return nil, err
 	}

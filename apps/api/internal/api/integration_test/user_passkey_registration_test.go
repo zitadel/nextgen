@@ -217,6 +217,33 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, helpers.MustMarshal(t, handedOff), "att.not_found",
 			"an internal ceremony attempt must never hand off")
+
+		// ...nor take sign-in challenges or proofs.
+		issued, err := client.CreateAuthAttemptChallenge(t.Context(), &api.IssueChallengeRequest{Method: api.ChallengeMethodPassword},
+			api.CreateAuthAttemptChallengeParams{AttemptID: api.AttemptID(begun.RegistrationID)})
+		require.NoError(t, err)
+		assert.Contains(t, helpers.MustMarshal(t, issued), "att.not_found",
+			"an internal ceremony attempt must not take a challenge")
+
+		verified, err := client.VerifyAuthAttemptChallenge(t.Context(), &api.VerifyChallengeRequest{
+			OneOf: api.NewPasswordProofVerifyChallengeRequestSum(api.PasswordProof{Password: "irrelevant"}),
+		}, api.VerifyAuthAttemptChallengeParams{
+			AttemptID:   api.AttemptID(begun.RegistrationID),
+			ChallengeID: api.ChallengeID("ch_" + helpers.RandString(16)),
+		})
+		require.NoError(t, err)
+		assert.Contains(t, helpers.MustMarshal(t, verified), "att.not_found",
+			"an internal ceremony attempt must not take a proof")
+
+		// The refusals leave the ceremony intact for its own finish.
+		finished, err := client.CompleteUserPasskeyRegistration(t.Context(), &api.FinishUserPasskeyRegistrationRequest{
+			Attestation: attestMgmtRegistration(t, begun.Options),
+		}, api.CompleteUserPasskeyRegistrationParams{
+			UserID:         api.UserID(userID),
+			RegistrationID: begun.RegistrationID,
+		})
+		require.NoError(t, err)
+		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, finished, helpers.MustMarshal(t, finished))
 	})
 
 	t.Run("consumed_ceremony_cannot_be_finished_again", func(t *testing.T) {
