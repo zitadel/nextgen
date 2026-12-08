@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
-import { createReadStream, readFileSync, readdirSync } from "node:fs";
-import { open, stat } from "node:fs/promises";
+import { constants, createReadStream, readFileSync, readdirSync } from "node:fs";
+import { type FileHandle, open, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname } from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -109,8 +109,7 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
     });
     const env = spec.env ?? EMPTY_ENV;
     await Folder.create(dirname(spec.logPath), { private: true });
-    // The child writes to the descriptor itself, so it is opened here and not through a Folder.
-    const log = await open(spec.logPath, "a", 0o600);
+    const log = await BinaryLauncher.openLog(spec.logPath);
     try {
       const userFileArgs: string[] = [];
       const bootstrapEnv: NodeJS.ProcessEnv = {};
@@ -341,6 +340,36 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    * A server's whole log file, or an empty string if it has none yet. Read from
    * the file, not the process, so a stopped server's log is still there.
    */
+  /**
+   * Opens the server's log for appending. The child writes to the descriptor itself, so it is
+   * opened here and not through a Folder, and a link at the log's name is never followed: a
+   * project that commits `server.log` as a link to another file would have the server's output
+   * appended to that file.
+   *
+   * @param logPath - The log file.
+   * @returns The open log.
+   * @throws `ELINK` when the log is a link, and any other error opening it.
+   */
+  private static async openLog(logPath: string): Promise<FileHandle> {
+    try {
+      return await open(
+        logPath,
+        constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0),
+        0o600,
+      );
+    } catch (error) {
+      if (isErrno(error, "ELOOP")) {
+        throw Object.assign(
+          new Error(
+            `${logPath} is a link, and the CLI does not write the server's log through a link. Remove the link`,
+          ),
+          { code: "ELINK" },
+        );
+      }
+      throw error;
+    }
+  }
+
   static async readLog(logPath: string): Promise<string> {
     return (await Folder.file(logPath).readIfExists()) ?? "";
   }

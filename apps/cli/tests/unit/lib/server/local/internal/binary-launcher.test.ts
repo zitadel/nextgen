@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { once } from "node:events";
-import { appendFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, vi } from "vitest";
@@ -128,6 +128,25 @@ describe("local server binary helpers", () => {
     const [command, args] = vi.mocked(spawn).mock.calls[0] as unknown as [string, string[]];
     expect(command).toBe("/resolved/by/server-package/nextgen");
     expect(args).toEqual(["--migrate"]);
+  });
+
+  it("refuses a server log that is a link, so the server's output never lands in another file", async ({
+    dir,
+    other,
+  }) => {
+    vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
+    await mkdir(join(dir, "logs"));
+    await writeFile(join(other, "id_rsa"), "outside");
+    await symlink(join(other, "id_rsa"), join(dir, "logs", "server.log"));
+
+    const launching = new BinaryLauncher({
+      cliVersion: "0.0.0-test",
+      dataDir: join(dir, "data"),
+      logPath: join(dir, "logs", "server.log"),
+    }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
+
+    await expect(launching).rejects.toMatchObject({ code: "ELINK" });
+    expect(readFileSync(join(other, "id_rsa"), "utf8")).toBe("outside");
   });
 
   it("reports a server binary that cannot be run instead of crashing", async ({ dir }) => {
