@@ -1,5 +1,5 @@
 import { IdText } from "@/components/id-text";
-import { EllipsisVertical, ExternalLink, Plus } from "lucide-react";
+import { ExternalLink, Plus } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { toast } from "sonner";
 
@@ -228,12 +228,7 @@ function OriginRow({
             )}
             <CopyButton value={origin.pattern} label={`Copy ${origin.pattern}`} size="inline" />
           </div>
-          <RowMenu
-            name={origin.pattern}
-            icon={EllipsisVertical}
-            size="icon-xs"
-            contentClassName="w-50"
-          >
+          <RowMenu name={origin.pattern} size="icon-xs" contentClassName="w-50">
             <DropdownMenuItem onSelect={() => setEditOpen(true)}>Edit</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => setRemoveOpen(true)}>
