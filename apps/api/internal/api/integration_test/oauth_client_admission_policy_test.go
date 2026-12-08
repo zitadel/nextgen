@@ -16,7 +16,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 )
 
-// TestOAuthClientAdmissionPolicy is the `auth.client.admit` policy over HTTP
+// TestOAuthClientAdmissionPolicy is the `client_admission` policy over HTTP
 // from end to end (ADR 082 §9): a project that publishes none admits a
 // client by its document from any host, one that names hosts admits a
 // document from those alone and fetches no other, and a client the policy
@@ -50,8 +50,8 @@ func TestOAuthClientAdmissionPolicy(t *testing.T) {
 		t.Helper()
 		config := api.ClientAdmitConfig{DocumentHosts: append([]string{}, hosts...)}
 		resp, err := f.client.PublishPolicy(t.Context(), api.NewClientAdmitPolicyInputPublishPolicyRequest(api.ClientAdmitPolicyInput{
-			Operation: api.ClientAdmitPolicyInputOperationAuthClientAdmit,
-			Config:    config,
+			Policy: api.ClientAdmissionPolicyNameClientAdmission,
+			Config: config,
 		}), api.PublishPolicyParams{ProjectID: project})
 		require.NoError(t, err)
 		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
@@ -148,8 +148,8 @@ func TestOAuthClientAdmissionPolicy(t *testing.T) {
 	assert.Zero(t, host.Fetches(path))
 
 	resp2, err := f.client.PublishPolicy(t.Context(), api.NewClientAdmitPolicyInputPublishPolicyRequest(api.ClientAdmitPolicyInput{
-		Operation: api.ClientAdmitPolicyInputOperationAuthClientAdmit,
-		Config:    api.ClientAdmitConfig{},
+		Policy: api.ClientAdmissionPolicyNameClientAdmission,
+		Config: api.ClientAdmitConfig{},
 	}), api.PublishPolicyParams{ProjectID: project})
 	require.NoError(t, err)
 	require.IsType(t, &api.Policy{}, resp2, helpers.MustMarshal(t, resp2))
@@ -161,7 +161,7 @@ func TestOAuthClientAdmissionPolicy(t *testing.T) {
 	t.Run("an entry that is no host is malformed", func(t *testing.T) {
 		for _, entry := range []string{"https://client.example.com", "Client.example.com", "*.example.com", "client.example.com/oauth", strings.Repeat("a", 65)} {
 			status, code := publishRawPolicy(t, f.client.Token(), f.project.ID,
-				`{"operation": "auth.client.admit", "config": {"document_hosts": ["`+entry+`"]}}`)
+				`{"policy": "client_admission", "config": {"document_hosts": ["`+entry+`"]}}`)
 			assert.Equal(t, http.StatusBadRequest, status, entry)
 			assert.Equal(t, api.ErrorCode("req.invalid"), code, entry)
 		}
@@ -171,9 +171,9 @@ func TestOAuthClientAdmissionPolicy(t *testing.T) {
 		evaluate := func(t *testing.T, clientID string) *api.EvaluatePolicyResponse {
 			t.Helper()
 			resp, err := f.client.EvaluatePolicy(t.Context(), api.NewClientAdmitEvaluateRequestEvaluatePolicyRequest(api.ClientAdmitEvaluateRequest{
-				Operation: api.ClientAdmitEvaluateRequestOperationAuthClientAdmit,
-				Config:    api.ClientAdmitConfig{DocumentHosts: []string{"client.example.com"}},
-				Input:     api.ClientAdmitEvaluateInput{ClientID: clientID},
+				Policy: api.ClientAdmissionPolicyNameClientAdmission,
+				Config: api.ClientAdmitConfig{DocumentHosts: []string{"client.example.com"}},
+				Input:  api.ClientAdmitEvaluateInput{ClientID: clientID},
 			}), api.EvaluatePolicyParams{ProjectID: project})
 			require.NoError(t, err)
 			require.IsType(t, &api.EvaluatePolicyResponse{}, resp, helpers.MustMarshal(t, resp))

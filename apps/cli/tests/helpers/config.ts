@@ -10,7 +10,7 @@ import {
   isJsonObject,
   isJsonValue,
   type JsonObject,
-  type PolicyOperation,
+  type PolicyName,
   ZitadelConfig,
 } from "@/lib/zitadel";
 import { MemoryStore } from "@tests/helpers/storage/backend/memory";
@@ -304,7 +304,7 @@ export function aLoginFlow(options: LoginFlowOptions = {}): JsonObject {
 /**
  * The operation the policy builders are for.
  */
-export const PASSWORD_POLICY: PolicyOperation = "auth.factor.password.set";
+export const PASSWORD_POLICY: PolicyName = "password";
 
 /**
  * A password policy the server accepts, requiring twelve characters.
@@ -313,7 +313,7 @@ export const PASSWORD_POLICY: PolicyOperation = "auth.factor.password.set";
  * @returns The policy document.
  */
 export function aPasswordPolicy(config: JsonObject = { min_length: 12 }): JsonObject {
-  return { operation: PASSWORD_POLICY, config };
+  return { policy: PASSWORD_POLICY, config };
 }
 
 /**

@@ -291,11 +291,11 @@ type OAuthSettingsPayload struct {
 }
 
 // PolicyPayload records a published policy revision for policy.created (the
-// first publish of an operation) and policy.updated (every later one). The
+// first publish of a policy) and policy.updated (every later one). The
 // policy id is the event's entity_id. Config holds the instance's settings,
 // which are configuration values, never user data.
 type PolicyPayload struct {
-	Operation  string          `json:"operation"`
+	Name       string          `json:"policy"`
 	RevisionID string          `json:"revision_id"`
 	Config     json.RawMessage `json:"config"`
 }

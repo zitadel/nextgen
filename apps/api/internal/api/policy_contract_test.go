@@ -25,19 +25,19 @@ type policyUnion struct {
 	} `yaml:"discriminator"`
 }
 
-// policyBranch is one operation's branch of a union.
+// policyBranch is one policy's branch of a union.
 type policyBranch struct {
 	Properties struct {
-		Operation struct {
-			Enum []string `yaml:"enum"`
-		} `yaml:"operation"`
+		Policy struct {
+			Ref string `yaml:"$ref"`
+		} `yaml:"policy"`
 		Config struct {
 			Ref string `yaml:"$ref"`
 		} `yaml:"config"`
 	} `yaml:"properties"`
 }
 
-// policyConfig is an operation's typed config.
+// policyConfig is a policy's typed config.
 type policyConfig struct {
 	AdditionalProperties *bool `yaml:"additionalProperties"`
 	Properties           map[string]struct {
@@ -66,11 +66,11 @@ func readPolicySpec[T any](t *testing.T, name string) T {
 	return doc
 }
 
-// The publish request types each operation's config, and the template checks
+// The publish request types each policy's config, and the template checks
 // it again, so the two must agree: a setting the spec offers and the template
 // lacks fails every publish that uses it, and one the template has and the
 // spec lacks cannot be set. This pins both unions, the publish request and
-// the policy response, to the catalogued operations, and each operation's
+// the policy response, to the catalogued policies, and each policy's
 // typed config to exactly the template's settings, with the same types,
 // bounds and values.
 func TestPolicySpec_MatchesTemplates(t *testing.T) {
@@ -80,17 +80,19 @@ func TestPolicySpec_MatchesTemplates(t *testing.T) {
 	for _, union := range []string{"publish-policy-request.yaml", "policy.yaml"} {
 		t.Run(union, func(t *testing.T) {
 			doc := readPolicySpec[policyUnion](t, union)
-			require.Equal(t, "operation", doc.Discriminator.PropertyName)
-			require.Equal(t, engine.Operations(), slices.Sorted(maps.Keys(doc.Discriminator.Mapping)),
-				"the union and the catalog list different operations")
+			require.Equal(t, "policy", doc.Discriminator.PropertyName)
+			require.Equal(t, engine.Names(), slices.Sorted(maps.Keys(doc.Discriminator.Mapping)),
+				"the union and the catalog list different policies")
 
-			for operation, file := range doc.Discriminator.Mapping {
-				t.Run(operation, func(t *testing.T) {
-					template, err := engine.Template(operation)
+			for name, file := range doc.Discriminator.Mapping {
+				t.Run(name, func(t *testing.T) {
+					template, err := engine.Template(name)
 					require.NoError(t, err)
 
 					branch := readPolicySpec[policyBranch](t, file)
-					assert.Equal(t, []string{operation}, branch.Properties.Operation.Enum)
+					assert.Equal(t, []string{name}, readPolicySpec[struct {
+						Enum []string `yaml:"enum"`
+					}](t, branch.Properties.Policy.Ref).Enum)
 					require.NotEmpty(t, branch.Properties.Config.Ref, "%s has no typed config", file)
 
 					config := readPolicySpec[policyConfig](t, branch.Properties.Config.Ref)
@@ -129,7 +131,7 @@ func TestPolicySpec_MatchesTemplates(t *testing.T) {
 func TestPolicySpec_ClientAdmitHostsMatchTheTemplate(t *testing.T) {
 	engine, err := policy.New()
 	require.NoError(t, err)
-	template, err := engine.Template("auth.client.admit")
+	template, err := engine.Template("client_admission")
 	require.NoError(t, err)
 
 	config := readPolicySpec[policyConfig](t, "client-admit-config.yaml")
@@ -144,7 +146,7 @@ func TestPolicySpec_ClientAdmitHostsMatchTheTemplate(t *testing.T) {
 func TestPolicySpec_SolvedChallengesMatchTheTemplate(t *testing.T) {
 	engine, err := policy.New()
 	require.NoError(t, err)
-	template, err := engine.Template("user.create")
+	template, err := engine.Template("sign_up")
 	require.NoError(t, err)
 
 	input := readPolicySpec[policyConfig](t, "evaluate/user-create-evaluate-input.yaml")
