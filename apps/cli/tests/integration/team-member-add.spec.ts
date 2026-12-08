@@ -173,7 +173,7 @@ describe("team member add", () => {
         const app = await aSetUpApp();
         const teamId = await app.aTeam(TEAM);
         const userId = await app.aUser(IDENTIFIER);
-        await app.aTeamMember(TEAM, IDENTIFIER);
+        await app.joinTeam(TEAM, IDENTIFIER);
 
         await app.addTeamMember(TEAM, IDENTIFIER);
 
@@ -184,8 +184,8 @@ describe("team member add", () => {
         const app = await aSetUpApp();
         const teamId = await app.aTeam(TEAM);
         const userId = await app.aUser(IDENTIFIER);
-        await app.aTeamMember(TEAM, IDENTIFIER);
-        await app.aRemovedTeamMember(TEAM, IDENTIFIER);
+        await app.joinTeam(TEAM, IDENTIFIER);
+        await app.leaveTeam(TEAM, IDENTIFIER);
 
         await app.addTeamMember(TEAM, IDENTIFIER);
 
@@ -214,7 +214,7 @@ describe("team member add", () => {
         const app = await aSetUpApp();
         const teamId = await app.aTeam(TEAM);
         await app.aUser(IDENTIFIER);
-        await app.aDeactivatedTeam(teamId);
+        await app.deactivateTeam(teamId);
 
         const result = await app.addTeamMember(TEAM, IDENTIFIER);
 

@@ -235,10 +235,11 @@ export const TEAM_NAME = "Support";
  * member the last owner the server refuses to remove, and whether that member
  * has an identifier; one made with `identified: false` has none.
  * @returns The directory, and the project's, the team's and the member's ids.
+ * The caller removes the directory.
  */
 export async function aTeamWithOneMember(
   prefix: string,
-  options: Readonly<{ owning: boolean; identified?: boolean }>,
+  options: { owning: boolean; identified?: boolean },
 ): Promise<{ cwd: string; projectId: string; teamId: string; userId: string }> {
   const { id, project_secret: secret } = CreatedProject.parse(
     await callPlatform("/projects", "", { name: prefix }),
@@ -251,7 +252,7 @@ export async function aTeamWithOneMember(
       "x-auth-methods": { password: { enabled: true } },
     }),
   );
-  const [user, created] = await Promise.all([
+  const [user, team] = await Promise.all([
     callPlatform(`/users?project_id=${id}`, secret, {
       schema: schema.id,
       attributes: options.identified === false ? {} : { email: MEMBER_IDENTIFIER },
@@ -259,7 +260,7 @@ export async function aTeamWithOneMember(
     callPlatform(`/teams?project_id=${id}`, secret, { name: TEAM_NAME }),
   ]);
   const userId = Created.parse(user).id;
-  const teamId = Created.parse(created).id;
+  const teamId = Created.parse(team).id;
   await callPlatform(`/teams/${teamId}/memberships`, secret, { user_id: userId });
   if (options.owning) {
     ownProject(teamId);

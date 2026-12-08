@@ -123,7 +123,7 @@ describe("team member rm", () => {
       const app = await aSetUpApp();
       await app.aTeam(TEAM);
       await app.aUser(IDENTIFIER);
-      await app.aTeamMember(TEAM, IDENTIFIER);
+      await app.joinTeam(TEAM, IDENTIFIER);
       const args = ["team", "member", "rm", TEAM, IDENTIFIER, "--force"];
 
       await app.inEveryRendering((how) => app.run(how.json ? [...args, "--json"] : args, how.env));
@@ -134,7 +134,7 @@ describe("team member rm", () => {
         const app = await aSetUpApp();
         const teamId = await app.aTeam(TEAM);
         const userId = await app.aUser(IDENTIFIER);
-        await app.aTeamMember(TEAM, IDENTIFIER);
+        await app.joinTeam(TEAM, IDENTIFIER);
 
         const result = await app.removeTeamMember(TEAM, IDENTIFIER);
 
@@ -157,7 +157,7 @@ describe("team member rm", () => {
         const app = await aSetUpApp();
         const teamId = await app.aTeam(TEAM);
         await app.aUser(IDENTIFIER);
-        await app.aTeamMember(TEAM, IDENTIFIER);
+        await app.joinTeam(TEAM, IDENTIFIER);
 
         await app.removeTeamMember(TEAM, IDENTIFIER);
 
@@ -168,7 +168,7 @@ describe("team member rm", () => {
         const app = await aSetUpApp();
         const teamId = await app.aTeam(TEAM);
         const userId = await app.aUser(IDENTIFIER);
-        await app.aTeamMember(TEAM, IDENTIFIER);
+        await app.joinTeam(TEAM, IDENTIFIER);
 
         await app.removeTeamMember(teamId, userId);
 
@@ -201,8 +201,8 @@ describe("team member rm", () => {
         const app = await aSetUpApp();
         const teamId = await app.aTeam(TEAM);
         await app.aUser(IDENTIFIER);
-        await app.aTeamMember(TEAM, IDENTIFIER);
-        await app.aDeactivatedTeam(teamId);
+        await app.joinTeam(TEAM, IDENTIFIER);
+        await app.deactivateTeam(teamId);
 
         const result = await app.removeTeamMember(TEAM, IDENTIFIER);
 
@@ -231,7 +231,7 @@ describe("team member rm", () => {
         const app = await aSetUpApp();
         const teamId = await app.aTeam(TEAM);
         await app.aUser(IDENTIFIER);
-        await app.aTeamMember(TEAM, IDENTIFIER);
+        await app.joinTeam(TEAM, IDENTIFIER);
         platform.teamOwnsAProject(teamId);
 
         const result = await app.removeTeamMember(TEAM, IDENTIFIER);
@@ -243,7 +243,7 @@ describe("team member rm", () => {
         const app = await aSetUpApp();
         const teamId = await app.aTeam(TEAM);
         const userId = await app.aUser(IDENTIFIER);
-        await app.aTeamMember(TEAM, IDENTIFIER);
+        await app.joinTeam(TEAM, IDENTIFIER);
         platform.teamOwnsAProject(teamId);
 
         await app.removeTeamMember(TEAM, IDENTIFIER);
@@ -256,9 +256,9 @@ describe("team member rm", () => {
         const teamId = await app.aTeam(TEAM);
         await app.aUser(IDENTIFIER);
         const otherId = await app.aUser(OTHER);
-        await app.aTeamMember(TEAM, IDENTIFIER);
+        await app.joinTeam(TEAM, IDENTIFIER);
         platform.teamOwnsAProject(teamId);
-        await app.aTeamMember(TEAM, OTHER);
+        await app.joinTeam(TEAM, OTHER);
 
         await app.removeTeamMember(TEAM, IDENTIFIER);
 
@@ -336,7 +336,7 @@ describe("team member rm", () => {
         const app = await aSetUpApp();
         const teamId = await app.aTeam(TEAM);
         const userId = await app.aUser(IDENTIFIER);
-        await app.aTeamMember(TEAM, IDENTIFIER);
+        await app.joinTeam(TEAM, IDENTIFIER);
 
         await app.run(["team", "member", "rm", TEAM, IDENTIFIER, "--dry-run", "--json"]);
 
@@ -348,7 +348,7 @@ describe("team member rm", () => {
           const app = await aSetUpApp();
           await app.aTeam(TEAM);
           await app.aUser(IDENTIFIER);
-          await app.aTeamMember(TEAM, IDENTIFIER);
+          await app.joinTeam(TEAM, IDENTIFIER);
 
           const result = await app.run(["team", "member", "rm", TEAM, IDENTIFIER, "--json"]);
 
@@ -432,7 +432,7 @@ describe("team member rm", () => {
           const app = await aSetUpApp();
           const teamId = await app.aTeam(TEAM);
           const userId = await app.aUser(IDENTIFIER);
-          await app.aTeamMember(TEAM, IDENTIFIER);
+          await app.joinTeam(TEAM, IDENTIFIER);
 
           await app.run(["team", "member", "rm", TEAM, IDENTIFIER, "--json"]);
 
@@ -446,7 +446,7 @@ describe("team member rm", () => {
         const app = await aSetUpApp();
         await app.aTeam(TEAM);
         await app.aUser(IDENTIFIER);
-        await app.aTeamMember(TEAM, IDENTIFIER);
+        await app.joinTeam(TEAM, IDENTIFIER);
 
         const result = await app.run(["team", "member", "rm", TEAM, IDENTIFIER, "--force"]);
 
@@ -467,7 +467,7 @@ describe("team member rm", () => {
         const app = await aSetUpApp();
         await app.aTeam("Sup\u001b[2Jport");
         await app.aUser(IDENTIFIER);
-        await app.aTeamMember("Sup\u001b[2Jport", IDENTIFIER);
+        await app.joinTeam("Sup\u001b[2Jport", IDENTIFIER);
 
         const result = await app.run([
           "team",
@@ -487,7 +487,7 @@ describe("team member rm", () => {
         const app = await aSetUpApp();
         await app.aTeam("Sup\u001b[2Jport");
         await app.aUser(IDENTIFIER);
-        await app.aTeamMember("Sup\u001b[2Jport", IDENTIFIER);
+        await app.joinTeam("Sup\u001b[2Jport", IDENTIFIER);
 
         const result = await app.run(["team", "member", "rm", "Sup\u001b[2Jport", IDENTIFIER]);
 
