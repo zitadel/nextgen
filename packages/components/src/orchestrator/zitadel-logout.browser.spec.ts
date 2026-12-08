@@ -26,18 +26,25 @@ const it = base.extend<OtherTabFixtures>({
   otherTab,
 });
 
-beforeEach(() => {
-  _resetConfigForTesting();
-  applySession({
-    project_id: PROJECT_ID,
-    user_id: "user_test",
-  });
+/**
+ * Mounts a fresh `<zitadel-logout>` configured with the test project.
+ */
+const mount = (): void => {
   const logout = document.createElement("zitadel-logout");
   logout.project = configureZitadel({
     proxyPath: "/__nextgen",
     projectId: PROJECT_ID,
   });
   document.body.appendChild(logout);
+};
+
+beforeEach(() => {
+  _resetConfigForTesting();
+  applySession({
+    project_id: PROJECT_ID,
+    user_id: "user_test",
+  });
+  mount();
 });
 
 afterEach(() => {
@@ -109,10 +116,9 @@ describe("<zitadel-logout> announces a sign-out to other tabs (chromium)", () =>
 
 describe("<zitadel-logout> follows a session change in another tab (chromium)", () => {
   it("appears once another tab signs the visitor in", async ({ otherTab }) => {
-    const element = logout();
+    logout().remove();
     applySession(null);
-    element.remove();
-    document.body.appendChild(element);
+    mount();
     await expect.element(trigger()).not.toBeInTheDocument();
 
     applySession({ project_id: PROJECT_ID, user_id: "user_test" });
