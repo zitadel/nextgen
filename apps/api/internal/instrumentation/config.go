@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"time"
 
 	slogctx "github.com/veqryn/slog-context"
 	slogotel "github.com/veqryn/slog-context/otel"
@@ -15,10 +16,20 @@ import (
 )
 
 type Config struct {
-	ServiceName string       `mapstructure:"service_name"`
-	Log         LogConfig    `mapstructure:"log"`
-	Trace       TraceConfig  `mapstructure:"trace"`
-	Metric      MetricConfig `mapstructure:"metric"`
+	ServiceName string `mapstructure:"service_name"`
+	// ServiceVersion is the service.version telemetry carries; empty is the
+	// release the binary was built as.
+	ServiceVersion string       `mapstructure:"service_version"`
+	Log            LogConfig    `mapstructure:"log"`
+	Trace          TraceConfig  `mapstructure:"trace"`
+	Metric         MetricConfig `mapstructure:"metric"`
+	// IdleFlush, for a host that pauses an idle instance (where an export
+	// it pauses in is lost), turns on the export of the spans and metric
+	// points the server holds at the start of the request that follows one
+	// that left the server idle, so the export runs while a request holds
+	// the instance. It bounds that export; no response waits for it. Zero,
+	// the default, leaves exports to the exporters' own cadence.
+	IdleFlush time.Duration `mapstructure:"idle_flush"`
 }
 
 type LogConfig struct {
@@ -137,4 +148,7 @@ type TraceConfig struct {
 
 type MetricConfig struct {
 	Exporter zotel.ExporterConfig `mapstructure:"exporter"`
+	// Drop names instruments that record and export nothing, for a backend
+	// that bills per series and already derives them from spans.
+	Drop []string `mapstructure:"drop"`
 }

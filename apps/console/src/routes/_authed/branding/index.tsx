@@ -31,7 +31,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { BrandingRevision } from "@/features/branding/branding-palette";
 import { fetchLatestBranding } from "@/features/branding/api";
 import { flowDisplayName } from "@/features/flow-definitions/model";
-import { api } from "@/api/zitadel";
+import { fetchAllFlows } from "@/features/flow-definitions/api";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { Page } from "@/components/layout";
 import {
@@ -49,6 +49,7 @@ export const Route = createFileRoute("/_authed/branding/")({
   // Order 7: right after Login flows, whose screens it styles, as the design's
   // single-level sidebar places it.
   staticData: {
+    view: "none",
     scope: "project",
     nav: { label: "Branding", order: 7, icon: Paintbrush },
   },
@@ -59,10 +60,10 @@ export const Route = createFileRoute("/_authed/branding/")({
     const projectId = requireProjectScope(deps.project);
     const [revision, flows] = await Promise.all([
       fetchLatestBranding(projectId),
-      // One row per flow rather than per revision (#1246), as the Login
-      // flows directory asks for it. The preview starts a flow by name, so a
-      // second revision of one is an ambiguous row rather than another choice.
-      api.listFlowDefinitions({ project_id: projectId, revisions: "latest" }),
+      // Every page, one row per flow rather than per revision (#1246), as the
+      // Login flows directory asks for it. The preview starts a flow by name,
+      // so a second revision of one is an ambiguous row rather than another choice.
+      fetchAllFlows(projectId),
     ]);
     // The preview runs one of the project's own flows, so the selector lists
     // what it can actually render rather than a fixed set.
@@ -70,7 +71,7 @@ export const Route = createFileRoute("/_authed/branding/")({
     // Each entry carries the purposes it serves. A definition can serve one
     // without the other, and starting a flow for a purpose it does not serve
     // answers `flowdef.purpose_mismatch` rather than a preview.
-    const previewFlows: PreviewFlow[] = flows.flow_definitions.map((entry) => ({
+    const previewFlows: PreviewFlow[] = flows.map((entry) => ({
       name: entry.flow_definition.name,
       label: flowDisplayName(entry.flow_definition),
       purposes: Object.keys(entry.flow_definition.purposes ?? {}),

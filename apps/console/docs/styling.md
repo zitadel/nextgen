@@ -132,10 +132,10 @@ neutral.
 
 | Tone | Token | Meaning | Statuses |
 | --- | --- | --- | --- |
-| `positive` | `success` | in force and working | `active`, `live`, `on` |
+| `positive` | `success` | in force and working | `active`, `live` |
 | `caution` | `warning` | held for now; someone can lift it | `suspended` |
 | `critical` | `destructive` | on its way out, or gone, not coming back by itself | `pending_purge`, `expired` |
-| `neutral` | `muted-foreground` | off, or not yet on | `deactivated`, `inactive`, `draft`, `off` |
+| `neutral` | `muted-foreground` | off, or not yet on | `deactivated`, `inactive`, `draft` |
 
 A hard stop that is not one state among several (a revoked release) is the
 tinted `destructive` `Badge` with no dot, not a tone.
@@ -269,10 +269,11 @@ cards of labelled rows. Compose `Page` + `DetailHeader` from
 row and cards 16px apart (`DETAIL_STACK`).
 
 - A body card with a titled section is a `DetailSection`: the title, with an
-  optional `aside` on the label rail (a login flow's or a user's schema and
-  its `RevisionLink`) and `action` at the row's end, an optional
+  optional `aside` on the label rail (a user's schema and its
+  `RevisionLink`) and `action` at the row's end, an optional
   `description` (a muted sentence about the whole section) under them, a
-  rule, then the content. A single name field with its Save button is a
+  rule, then the content. A card whose content is one framed surface (a
+  login flow's diagram) turns the rule off (`rule={false}`). A single name field with its Save button is a
   `RenameCard` (`src/components/rename-card.tsx`).
 - A labelled value is a `DetailRow`, its value in `DETAIL_VALUE`, and a card's
   rows sit in `DetailRows`. Do not lay out a label and value by hand: every

@@ -15,13 +15,11 @@ server:
   # master_keys:
   #   master-key:
   #     use_for_encryption: true
-  #     # Provide the RSA private key as a file (PEM incl. OpenSSH, or JWK) ...
-  #     file: ./nextgen-data/master-keys/master-key.pem
+  #     # Provide an AES-256 key as a JWK file ({"kty":"oct","k":...}); a
+  #     # legacy RSA key (PEM incl. OpenSSH, or JWK) still decrypts ...
+  #     file: ./nextgen-data/master-keys/master-key.jwk
   #     # ... or inline it instead:
-  #     # private_key: |
-  #     #   -----BEGIN PRIVATE KEY-----
-  #     #   ...
-  #     #   -----END PRIVATE KEY-----
+  #     # private_key: '{"kty":"oct","alg":"A256KW","use":"enc","k":"..."}'
   console_enabled: true
   console_path: /ui/console
   # Public origin browsers reach this deployment at; feeds the claim and
@@ -44,8 +42,13 @@ server:
 #   sqlite: ./nextgen-data/zitadel.db
 #   # or:
 #   # postgres: postgres://zitadel:zitadel@localhost:5432/nextgen?sslmode=disable
-#   # or:
-#   # spanner: projects/PROJECT/instances/INSTANCE/databases/DATABASE
+
+# console:
+#   analytics:
+#     # Lets the console send its page views to Zitadel's product analytics
+#     # (env: NEXTGEN_CONSOLE_ANALYTICS_ENABLED). Off, the console sends
+#     # nothing and stores no ID.
+#     enabled: true
 
 password_hasher:
   # Algorithm used to hash new passwords/secrets. Defaults to argon2id
@@ -155,7 +158,7 @@ oauth:
   # Empty admits a document from any host. A host is spelled as its client
   # IDs spell it (lower case, with :port only when they name one) and is
   # matched whole. A document on a host not listed is never fetched. The list
-  # is deployed at start as the platform project's auth.client.admit policy.
+  # is deployed at start as the platform project's client_admission policy.
   # Env: NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS (separated by commas).
   # client_document_hosts:
   #   - claude.ai

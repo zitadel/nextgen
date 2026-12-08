@@ -11,7 +11,7 @@
 
 import type { ZitadelJwtPayload } from "./jwt.js";
 
-import { API_PREFIX, apiBaseUrl } from "@zitadel/api/runtime/base-url";
+import { API_PREFIX, apiBaseUrl, DEFAULT_PROXY_PATH } from "@zitadel/api/runtime/base-url";
 import { joinURL } from "ufo";
 
 import { isJwtShaped, verifyJwt } from "./jwt.js";
@@ -268,11 +268,6 @@ const AUTHORIZATION_SERVER_METADATA = "/.well-known/oauth-authorization-server";
  * The path that every OAuth issuer of the server lives under, before its project id.
  */
 const OAUTH_PREFIX = "/oauth";
-
-/**
- * The only proxy path that the server builds an issuer from.
- */
-const DEFAULT_PROXY_PATH = "/__nextgen";
 
 /**
  * The messages that have been logged in this process.
@@ -2114,6 +2109,28 @@ export interface ZitadelSessionRequest extends ZitadelBrowserRequest {
 }
 
 /**
+ * The backend and the project that a server SDK judged the session of a request by.
+ *
+ * A server SDK's middleware keeps it on the request beside the auth result, with the values it
+ * passed to {@link resolveSession}, so the server read of the signed-in user's own data asks the
+ * same backend about the same project. Where the middleware did not run, the request has none, and
+ * that read answers as signed out.
+ *
+ * @internal
+ */
+export interface ZitadelServerConnection {
+  /**
+   * The full URL of the Zitadel backend, for example `"http://localhost:8080"`.
+   */
+  readonly url: string;
+  /**
+   * The project a session counts in, or `undefined` when none is configured. With no project,
+   * nobody is signed in.
+   */
+  readonly projectId: string | undefined;
+}
+
+/**
  * The settings that {@link resolveSession} judges the session of a request by.
  *
  * The server SDKs build it from {@link ZitadelMiddlewareOptions} after they apply the defaults, so
@@ -2166,7 +2183,7 @@ export interface ZitadelResolveSessionOptions {
   /**
    * Whether an opaque session cookie is checked with the backend, a call to
    * the server on every request. `false` leaves it to a render layer that
-   * checks the session itself, as sdk-next's `auth()` does: the result hands
+   * checks the session itself, as sdk-next's `getAuth()` does: the result hands
    * the token on as {@link ZitadelResolvedSession.unchecked}. A JWT is judged either
    * way, without a call.
    *

@@ -63,6 +63,8 @@ export function AppShell({
   onSignOut?: () => void;
 }) {
   const view = useShellView();
+  // The platform project is the root, so its Events search above every project.
+  const atPlatform = usePlatformSelected();
   const [searchOpen, setSearchOpen] = useSearchShortcut();
 
   return (
@@ -71,7 +73,7 @@ export function AppShell({
         open={searchOpen}
         onOpenChange={setSearchOpen}
         userId={user?.userId}
-        allProjects={view === "account" || view === "settings"}
+        allProjects={view === "account" || view === "settings" || (view === "events" && atPlatform)}
       />
       <AppSidebar
         view={view}

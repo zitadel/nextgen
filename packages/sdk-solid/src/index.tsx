@@ -422,6 +422,38 @@ export type {
  */
 export { businessLocales } from "@zitadel/components";
 
+export { sessionStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+} from "@zitadel/sdk-core/session";
+export { useSession } from "./hooks/session.js";
+export type { ZitadelSessionResult } from "./hooks/types.js";
+export {
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+  useMyProjects,
+} from "./hooks/me.js";
+export { useUser } from "./hooks/user.js";
+export type { ZitadelUserResult } from "./hooks/types.js";
+export { userStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
+} from "@zitadel/sdk-core/session";
+
 /**
  * Renders the `<zitadel-login>` sign-in flow widget.
  *

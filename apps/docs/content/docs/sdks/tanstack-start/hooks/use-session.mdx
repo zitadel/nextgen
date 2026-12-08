@@ -1,0 +1,43 @@
+---
+title: useSession
+description: Read whether a user is signed in, and who, from TanStack Start components.
+---
+
+`useSession()` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where the stock `ZitadelSession` card is not enough.
+
+## Usage
+
+```tsx
+import { useSession } from "@zitadel/sdk-tanstack-start/components";
+
+export function AccountMenu() {
+  const { status, session } = useSession();
+  if (status === "loading") return null;
+  if (status === "error") return <span role="alert">Session unavailable</span>;
+  return status === "authenticated"
+    ? <a href="/profile">{session?.display ?? session?.identifier ?? "Account"}</a>
+    : <a href="/login">Sign in</a>;
+}
+```
+
+Call it inside a component and read the fields from the result.
+
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/tanstack-start#wire-the-sdk-into-your-app).
+
+The manual setup calls `configureZitadel()` only in the route that renders the components. Call it at the top of `src/routes/__root.tsx` too, which every page loads, so that the hook has a project on any page:
+
+```tsx
+import { configureZitadel } from "@zitadel/sdk-tanstack-start/client";
+
+configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
+```
+
+## Result
+
+The hook returns `status`, `session`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.
+
+## Server and hydration
+
+On a server, and during hydration, the hook reports `loading` and reads nothing, as [Session and user hooks](/docs/sdks/hooks#server-and-hydration) explains. To guard a route, call a server function in `beforeLoad`, as the [TanStack Start SDK](/docs/sdks/tanstack-start) page shows. Enforce access on the server as well.

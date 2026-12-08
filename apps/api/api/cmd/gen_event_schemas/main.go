@@ -53,6 +53,7 @@ var payloadByEventType = map[string]string{
 
 	"session.established": "session-established-payload.yaml",
 	"session.deleted":     "session-deleted-payload.yaml",
+	"session.expired":     "empty-event-payload.yaml",
 
 	"flow.signup_challenge.issued":   "empty-event-payload.yaml",
 	"flow.signup_challenge.consumed": "empty-event-payload.yaml",
@@ -174,6 +175,8 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"session.established": {description: "A session was established, by a sign-in or by exchanging a session."},
 	"session.deleted":     {description: "A session was revoked."},
+	"session.expired": {description: "A session expired and was reaped by the background sweeper. " +
+		"The actor type is system."},
 
 	"flow.signup_challenge.issued":   {description: "A sign-up proof-of-work challenge was issued."},
 	"flow.signup_challenge.consumed": {description: "A signup proof was spent before attempting user creation."},
@@ -212,9 +215,9 @@ var webhookByEventType = map[string]webhookDoc{
 		"which say whether its OAuth authorization server answers. A release build publishes one when the " +
 		"bundle's `oauth` resource differs from every earlier revision."},
 
-	"policy.created": {description: "A project published the first revision of its policy for an operation. " +
+	"policy.created": {description: "A project published the first revision of a policy. " +
 		"A policy guards an operation, such as setting a password."},
-	"policy.updated": {description: "A project published a new revision of its policy for an operation. The " +
+	"policy.updated": {description: "A project published a new revision of a policy. The " +
 		"payload holds the new revision and its settings."},
 
 	"policy.evaluate.denied": {description: "A project's policy refused an operation, such as setting a password " +

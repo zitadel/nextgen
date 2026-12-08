@@ -1,5 +1,6 @@
 post:
   operationId: acceptInvitation
+  x-zitadel-self: true
   summary: Accept an invitation
   description: |
     Accepts a pending invitation for the signed-in user and returns the updated
@@ -12,11 +13,16 @@ post:
     inviter cannot accept their own invitation. Every unknown or finished token
     answers the same opaque `404`.
 
-    Authenticate with a platform-project user session cookie (`sessionCookie`).
-    Cookie requests follow that scheme's CSRF rules.
+    Authenticate as a platform-project user: with their session cookie
+    (`sessionCookie`), whose requests follow that scheme's CSRF rules, or with
+    a token issued for them or one of their personal access tokens, with the
+    `grant.create` scope, since acceptance ends in a grant. A project secret
+    names no person and is never taken.
   tags:
     - Invitations
   security:
+    - oauth2:
+        - grant.create
     - sessionCookie: []
   requestBody:
     required: true

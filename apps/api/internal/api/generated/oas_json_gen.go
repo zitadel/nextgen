@@ -116,6 +116,22 @@ func (s AcceptInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthScopeInsufficientAcceptInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedAcceptInvitationErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -337,6 +353,9 @@ func (s *AcceptInvitationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidAcceptInvitationErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientAcceptInvitationErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedAcceptInvitationErrorResponse
 					found = true
@@ -389,6 +408,10 @@ func (s *AcceptInvitationErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidAcceptInvitationErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientAcceptInvitationErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedAcceptInvitationErrorResponse:
@@ -17587,6 +17610,12 @@ func (s *AuthTokenRevokedPayloadReason) Decode(d *jx.Decoder) error {
 	switch AuthTokenRevokedPayloadReason(v) {
 	case AuthTokenRevokedPayloadReasonPasswordSet:
 		*s = AuthTokenRevokedPayloadReasonPasswordSet
+	case AuthTokenRevokedPayloadReasonAppsDisconnected:
+		*s = AuthTokenRevokedPayloadReasonAppsDisconnected
+	case AuthTokenRevokedPayloadReasonAdminRevoked:
+		*s = AuthTokenRevokedPayloadReasonAdminRevoked
+	case AuthTokenRevokedPayloadReasonClientRevoked:
+		*s = AuthTokenRevokedPayloadReasonClientRevoked
 	default:
 		*s = AuthTokenRevokedPayloadReason(v)
 	}
@@ -22868,6 +22897,22 @@ func (s BuildReleaseErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthScopeInsufficientBuildReleaseErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedBuildReleaseErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -23290,6 +23335,9 @@ func (s *BuildReleaseErrorResponse) Decode(d *jx.Decoder) error {
 				case "app.revision_conflict":
 					s.Type = AppRevisionConflictBuildReleaseErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientBuildReleaseErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedBuildReleaseErrorResponse
 					found = true
@@ -23390,6 +23438,10 @@ func (s *BuildReleaseErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AppRevisionConflictBuildReleaseErrorResponse:
 		if err := s.AppRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientBuildReleaseErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedBuildReleaseErrorResponse:
@@ -26063,6 +26115,44 @@ func (s *ClaimWindowResponse) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ClientAdmissionPolicyName as json.
+func (s ClientAdmissionPolicyName) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ClientAdmissionPolicyName from json.
+func (s *ClientAdmissionPolicyName) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ClientAdmissionPolicyName to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ClientAdmissionPolicyName(v) {
+	case ClientAdmissionPolicyNameClientAdmission:
+		*s = ClientAdmissionPolicyNameClientAdmission
+	default:
+		*s = ClientAdmissionPolicyName(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ClientAdmissionPolicyName) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ClientAdmissionPolicyName) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *ClientAdmitConfig) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -26245,8 +26335,8 @@ func (s *ClientAdmitEvaluateRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ClientAdmitEvaluateRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -26259,7 +26349,7 @@ func (s *ClientAdmitEvaluateRequest) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfClientAdmitEvaluateRequest = [3]string{
-	0: "operation",
+	0: "policy",
 	1: "config",
 	2: "input",
 }
@@ -26273,15 +26363,15 @@ func (s *ClientAdmitEvaluateRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 1
@@ -26359,44 +26449,6 @@ func (s *ClientAdmitEvaluateRequest) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes ClientAdmitEvaluateRequestOperation as json.
-func (s ClientAdmitEvaluateRequestOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes ClientAdmitEvaluateRequestOperation from json.
-func (s *ClientAdmitEvaluateRequestOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ClientAdmitEvaluateRequestOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch ClientAdmitEvaluateRequestOperation(v) {
-	case ClientAdmitEvaluateRequestOperationAuthClientAdmit:
-		*s = ClientAdmitEvaluateRequestOperationAuthClientAdmit
-	default:
-		*s = ClientAdmitEvaluateRequestOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ClientAdmitEvaluateRequestOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ClientAdmitEvaluateRequestOperation) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode implements json.Marshaler.
 func (s *ClientAdmitPolicy) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -26419,8 +26471,8 @@ func (s *ClientAdmitPolicy) encodeFields(e *jx.Encoder) {
 		s.ProjectID.Encode(e)
 	}
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -26440,7 +26492,7 @@ var jsonFieldsNameOfClientAdmitPolicy = [7]string{
 	0: "id",
 	1: "revision_id",
 	2: "project_id",
-	3: "operation",
+	3: "policy",
 	4: "config",
 	5: "created_at",
 	6: "updated_at",
@@ -26485,15 +26537,15 @@ func (s *ClientAdmitPolicy) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"project_id\"")
 			}
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 4
@@ -26595,8 +26647,8 @@ func (s *ClientAdmitPolicyInput) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ClientAdmitPolicyInput) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -26605,7 +26657,7 @@ func (s *ClientAdmitPolicyInput) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfClientAdmitPolicyInput = [2]string{
-	0: "operation",
+	0: "policy",
 	1: "config",
 }
 
@@ -26618,15 +26670,15 @@ func (s *ClientAdmitPolicyInput) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 1
@@ -26690,82 +26742,6 @@ func (s *ClientAdmitPolicyInput) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ClientAdmitPolicyInput) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes ClientAdmitPolicyInputOperation as json.
-func (s ClientAdmitPolicyInputOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes ClientAdmitPolicyInputOperation from json.
-func (s *ClientAdmitPolicyInputOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ClientAdmitPolicyInputOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch ClientAdmitPolicyInputOperation(v) {
-	case ClientAdmitPolicyInputOperationAuthClientAdmit:
-		*s = ClientAdmitPolicyInputOperationAuthClientAdmit
-	default:
-		*s = ClientAdmitPolicyInputOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ClientAdmitPolicyInputOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ClientAdmitPolicyInputOperation) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes ClientAdmitPolicyOperation as json.
-func (s ClientAdmitPolicyOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes ClientAdmitPolicyOperation from json.
-func (s *ClientAdmitPolicyOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ClientAdmitPolicyOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch ClientAdmitPolicyOperation(v) {
-	case ClientAdmitPolicyOperationAuthClientAdmit:
-		*s = ClientAdmitPolicyOperationAuthClientAdmit
-	default:
-		*s = ClientAdmitPolicyOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ClientAdmitPolicyOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ClientAdmitPolicyOperation) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -38310,6 +38286,54 @@ func (s CreateProjectErrorResponse) Encode(e *jx.Encoder) {
 
 func (s CreateProjectErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientCreateProjectErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AuthUnauthorizedCreateProjectErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.unauthorized")
+		{
+			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ClaimNoPersonalTeamCreateProjectErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.no_personal_team")
+		{
+			s := s.ClaimNoPersonalTeam
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyDecryptFailedCreateProjectErrorResponse:
 		e.FieldStart("code")
 		e.Str("enc_key.decrypt_failed")
@@ -38486,6 +38510,22 @@ func (s CreateProjectErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimPersonalTeamNotActiveCreateProjectErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.personal_team_not_active")
+		{
+			s := s.ClaimPersonalTeamNotActive
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjNameInvalidCreateProjectErrorResponse:
 		e.FieldStart("code")
 		e.Str("proj.name_invalid")
@@ -38576,6 +38616,15 @@ func (s *CreateProjectErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientCreateProjectErrorResponse
+					found = true
+				case "auth.unauthorized":
+					s.Type = AuthUnauthorizedCreateProjectErrorResponse
+					found = true
+				case "claim.no_personal_team":
+					s.Type = ClaimNoPersonalTeamCreateProjectErrorResponse
+					found = true
 				case "enc_key.decrypt_failed":
 					s.Type = EncKeyDecryptFailedCreateProjectErrorResponse
 					found = true
@@ -38609,6 +38658,9 @@ func (s *CreateProjectErrorResponse) Decode(d *jx.Decoder) error {
 				case "origin.primary_not_exact":
 					s.Type = OriginPrimaryNotExactCreateProjectErrorResponse
 					found = true
+				case "claim.personal_team_not_active":
+					s.Type = ClaimPersonalTeamNotActiveCreateProjectErrorResponse
+					found = true
 				case "proj.name_invalid":
 					s.Type = ProjNameInvalidCreateProjectErrorResponse
 					found = true
@@ -38635,6 +38687,18 @@ func (s *CreateProjectErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientCreateProjectErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case AuthUnauthorizedCreateProjectErrorResponse:
+		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimNoPersonalTeamCreateProjectErrorResponse:
+		if err := s.ClaimNoPersonalTeam.Decode(d); err != nil {
+			return err
+		}
 	case EncKeyDecryptFailedCreateProjectErrorResponse:
 		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
 			return err
@@ -38677,6 +38741,10 @@ func (s *CreateProjectErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case OriginPrimaryNotExactCreateProjectErrorResponse:
 		if err := s.OriginPrimaryNotExact.Decode(d); err != nil {
+			return err
+		}
+	case ClaimPersonalTeamNotActiveCreateProjectErrorResponse:
+		if err := s.ClaimPersonalTeamNotActive.Decode(d); err != nil {
 			return err
 		}
 	case ProjNameInvalidCreateProjectErrorResponse:
@@ -38893,15 +38961,22 @@ func (s *CreateProjectResponse) encodeFields(e *jx.Encoder) {
 		e.FieldStart("created_at")
 		json.EncodeDateTime(e, s.CreatedAt)
 	}
+	{
+		if s.TeamID.Set {
+			e.FieldStart("team_id")
+			s.TeamID.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfCreateProjectResponse = [6]string{
+var jsonFieldsNameOfCreateProjectResponse = [7]string{
 	0: "id",
 	1: "name",
 	2: "project_secret",
 	3: "preview_secret",
 	4: "origins",
 	5: "created_at",
+	6: "team_id",
 }
 
 // Decode decodes CreateProjectResponse from json.
@@ -38990,6 +39065,16 @@ func (s *CreateProjectResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"created_at\"")
+			}
+		case "team_id":
+			if err := func() error {
+				s.TeamID.Reset()
+				if err := s.TeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_id\"")
 			}
 		default:
 			return d.Skip()
@@ -39099,6 +39184,22 @@ func (s CreateReleaseErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("app.registered")
 		{
 			s := s.AppRegistered
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AuthScopeInsufficientCreateReleaseErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -39347,6 +39448,9 @@ func (s *CreateReleaseErrorResponse) Decode(d *jx.Decoder) error {
 				case "app.registered":
 					s.Type = AppRegisteredCreateReleaseErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientCreateReleaseErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateReleaseErrorResponse
 					found = true
@@ -39402,6 +39506,10 @@ func (s *CreateReleaseErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AppRegisteredCreateReleaseErrorResponse:
 		if err := s.AppRegistered.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientCreateReleaseErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedCreateReleaseErrorResponse:
@@ -43177,6 +43285,22 @@ func (s DeactivateTeamErrorResponse) Encode(e *jx.Encoder) {
 
 func (s DeactivateTeamErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientDeactivateTeamErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedDeactivateTeamErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -43363,6 +43487,9 @@ func (s *DeactivateTeamErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientDeactivateTeamErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedDeactivateTeamErrorResponse
 					found = true
@@ -43407,6 +43534,10 @@ func (s *DeactivateTeamErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientDeactivateTeamErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedDeactivateTeamErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -44932,6 +45063,22 @@ func (s DeleteVariableErrorResponse) Encode(e *jx.Encoder) {
 
 func (s DeleteVariableErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientDeleteVariableErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedDeleteVariableErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -45086,6 +45233,9 @@ func (s *DeleteVariableErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientDeleteVariableErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedDeleteVariableErrorResponse
 					found = true
@@ -45124,6 +45274,10 @@ func (s *DeleteVariableErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientDeleteVariableErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedDeleteVariableErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -50243,8 +50397,8 @@ func (s EvaluatePolicyRequest) Encode(e *jx.Encoder) {
 func (s EvaluatePolicyRequest) encodeFields(e *jx.Encoder) {
 	switch s.Type {
 	case ClientAdmitEvaluateRequestEvaluatePolicyRequest:
-		e.FieldStart("operation")
-		e.Str("auth.client.admit")
+		e.FieldStart("policy")
+		e.Str("client_admission")
 		{
 			s := s.ClientAdmitEvaluateRequest
 			{
@@ -50257,8 +50411,8 @@ func (s EvaluatePolicyRequest) encodeFields(e *jx.Encoder) {
 			}
 		}
 	case PasswordSetEvaluateRequestEvaluatePolicyRequest:
-		e.FieldStart("operation")
-		e.Str("auth.factor.password.set")
+		e.FieldStart("policy")
+		e.Str("password")
 		{
 			s := s.PasswordSetEvaluateRequest
 			{
@@ -50277,8 +50431,8 @@ func (s EvaluatePolicyRequest) encodeFields(e *jx.Encoder) {
 			}
 		}
 	case UserCreateEvaluateRequestEvaluatePolicyRequest:
-		e.FieldStart("operation")
-		e.Str("user.create")
+		e.FieldStart("policy")
+		e.Str("sign_up")
 		{
 			s := s.UserCreateEvaluateRequest
 			{
@@ -50310,19 +50464,19 @@ func (s *EvaluatePolicyRequest) Decode(d *jx.Decoder) error {
 				return d.Skip()
 			}
 			switch string(key) {
-			case "operation":
+			case "policy":
 				typ, err := d.Str()
 				if err != nil {
 					return err
 				}
 				switch typ {
-				case "auth.client.admit":
+				case "client_admission":
 					s.Type = ClientAdmitEvaluateRequestEvaluatePolicyRequest
 					found = true
-				case "auth.factor.password.set":
+				case "password":
 					s.Type = PasswordSetEvaluateRequestEvaluatePolicyRequest
 					found = true
-				case "user.create":
+				case "sign_up":
 					s.Type = UserCreateEvaluateRequestEvaluatePolicyRequest
 					found = true
 				default:
@@ -56937,6 +57091,136 @@ func (s Event) encodeFields(e *jx.Encoder) {
 				s.Payload.Encode(e)
 			}
 		}
+	case SessionExpiredEventEvent:
+		e.FieldStart("event_type")
+		e.Str("session.expired")
+		{
+			s := s.SessionExpiredEvent
+			{
+				e.FieldStart("id")
+				e.Str(s.ID)
+			}
+			{
+				e.FieldStart("project_id")
+				s.ProjectID.Encode(e)
+			}
+			{
+				if s.TeamID.Set {
+					e.FieldStart("team_id")
+					s.TeamID.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("category")
+				s.Category.Encode(e)
+			}
+			{
+				e.FieldStart("occurred_at")
+				json.EncodeTimeFormat(e, s.OccurredAt, "2006-01-02T15:04:05.999Z07:00")
+			}
+			{
+				e.FieldStart("created_at")
+				json.EncodeTimeFormat(e, s.CreatedAt, "2006-01-02T15:04:05.999Z07:00")
+			}
+			{
+				if s.ActorID.Set {
+					e.FieldStart("actor_id")
+					s.ActorID.Encode(e)
+				}
+			}
+			{
+				if s.ActorType.Set {
+					e.FieldStart("actor_type")
+					s.ActorType.Encode(e)
+				}
+			}
+			{
+				if s.EntityType.Set {
+					e.FieldStart("entity_type")
+					s.EntityType.Encode(e)
+				}
+			}
+			{
+				if s.EntityID.Set {
+					e.FieldStart("entity_id")
+					s.EntityID.Encode(e)
+				}
+			}
+			{
+				if s.UserID.Set {
+					e.FieldStart("user_id")
+					s.UserID.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("client_id")
+				e.Str(s.ClientID)
+			}
+			{
+				if s.TokenID.Set {
+					e.FieldStart("token_id")
+					s.TokenID.Encode(e)
+				}
+			}
+			{
+				if s.DelegationType.Set {
+					e.FieldStart("delegation_type")
+					s.DelegationType.Encode(e)
+				}
+			}
+			{
+				if s.DelegationID.Set {
+					e.FieldStart("delegation_id")
+					s.DelegationID.Encode(e)
+				}
+			}
+			{
+				if s.Grantor.Set {
+					e.FieldStart("grantor")
+					s.Grantor.Encode(e)
+				}
+			}
+			{
+				if s.Fingerprint.Set {
+					e.FieldStart("fingerprint")
+					s.Fingerprint.Encode(e)
+				}
+			}
+			{
+				if s.RequestID.Set {
+					e.FieldStart("request_id")
+					s.RequestID.Encode(e)
+				}
+			}
+			{
+				if s.SessionID.Set {
+					e.FieldStart("session_id")
+					s.SessionID.Encode(e)
+				}
+			}
+			{
+				if s.FlowID.Set {
+					e.FieldStart("flow_id")
+					s.FlowID.Encode(e)
+				}
+			}
+			{
+				if s.CorrelationID.Set {
+					e.FieldStart("correlation_id")
+					s.CorrelationID.Encode(e)
+				}
+			}
+			{
+				if s.Metadata.Set {
+					e.FieldStart("metadata")
+					s.Metadata.Encode(e)
+				}
+			}
+			{
+				e.FieldStart("payload")
+				s.Payload.Encode(e)
+			}
+		}
 	case TeamCreatedEventEvent:
 		e.FieldStart("event_type")
 		e.Str("team.created")
@@ -58410,6 +58694,9 @@ func (s *Event) Decode(d *jx.Decoder) error {
 				case "session.established":
 					s.Type = SessionEstablishedEventEvent
 					found = true
+				case "session.expired":
+					s.Type = SessionExpiredEventEvent
+					found = true
 				case "team.created":
 					s.Type = TeamCreatedEventEvent
 					found = true
@@ -58650,6 +58937,10 @@ func (s *Event) Decode(d *jx.Decoder) error {
 		if err := s.SessionEstablishedEvent.Decode(d); err != nil {
 			return err
 		}
+	case SessionExpiredEventEvent:
+		if err := s.SessionExpiredEvent.Decode(d); err != nil {
+			return err
+		}
 	case TeamCreatedEventEvent:
 		if err := s.TeamCreatedEvent.Decode(d); err != nil {
 			return err
@@ -58737,6 +59028,12 @@ func (s *EventMetadata) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Mcp.Set {
+			e.FieldStart("mcp")
+			s.Mcp.Encode(e)
+		}
+	}
+	{
 		if s.Client.Set {
 			e.FieldStart("client")
 			s.Client.Encode(e)
@@ -58751,11 +59048,12 @@ func (s *EventMetadata) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfEventMetadata = [4]string{
+var jsonFieldsNameOfEventMetadata = [5]string{
 	0: "authorization",
 	1: "trace_id",
 	2: "invoked_by",
-	3: "client",
+	3: "mcp",
+	4: "client",
 }
 
 // Decode decodes EventMetadata from json.
@@ -58796,6 +59094,16 @@ func (s *EventMetadata) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"invoked_by\"")
+			}
+		case "mcp":
+			if err := func() error {
+				s.Mcp.Reset()
+				if err := s.Mcp.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mcp\"")
 			}
 		case "client":
 			if err := func() error {
@@ -59144,6 +59452,120 @@ func (s *EventMetadataClient) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *EventMetadataClient) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *EventMetadataMcp) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *EventMetadataMcp) encodeFields(e *jx.Encoder) {
+	{
+		if s.ClientName.Set {
+			e.FieldStart("client_name")
+			s.ClientName.Encode(e)
+		}
+	}
+	{
+		if s.ClientVersion.Set {
+			e.FieldStart("client_version")
+			s.ClientVersion.Encode(e)
+		}
+	}
+	{
+		if s.ProtocolVersion.Set {
+			e.FieldStart("protocol_version")
+			s.ProtocolVersion.Encode(e)
+		}
+	}
+	{
+		if s.Confirmed.Set {
+			e.FieldStart("confirmed")
+			s.Confirmed.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfEventMetadataMcp = [4]string{
+	0: "client_name",
+	1: "client_version",
+	2: "protocol_version",
+	3: "confirmed",
+}
+
+// Decode decodes EventMetadataMcp from json.
+func (s *EventMetadataMcp) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode EventMetadataMcp to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "client_name":
+			if err := func() error {
+				s.ClientName.Reset()
+				if err := s.ClientName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_name\"")
+			}
+		case "client_version":
+			if err := func() error {
+				s.ClientVersion.Reset()
+				if err := s.ClientVersion.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_version\"")
+			}
+		case "protocol_version":
+			if err := func() error {
+				s.ProtocolVersion.Reset()
+				if err := s.ProtocolVersion.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"protocol_version\"")
+			}
+		case "confirmed":
+			if err := func() error {
+				s.Confirmed.Reset()
+				if err := s.Confirmed.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"confirmed\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode EventMetadataMcp")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *EventMetadataMcp) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *EventMetadataMcp) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -81770,6 +82192,22 @@ func (s GetSessionErrorResponse) Encode(e *jx.Encoder) {
 
 func (s GetSessionErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientGetSessionErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedGetSessionErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -81908,6 +82346,9 @@ func (s *GetSessionErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientGetSessionErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedGetSessionErrorResponse
 					found = true
@@ -81943,6 +82384,10 @@ func (s *GetSessionErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientGetSessionErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedGetSessionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -99938,6 +100383,22 @@ func (s ListDeploymentVariablesErrorResponse) Encode(e *jx.Encoder) {
 
 func (s ListDeploymentVariablesErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientListDeploymentVariablesErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedListDeploymentVariablesErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -100108,6 +100569,9 @@ func (s *ListDeploymentVariablesErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientListDeploymentVariablesErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListDeploymentVariablesErrorResponse
 					found = true
@@ -100149,6 +100613,10 @@ func (s *ListDeploymentVariablesErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientListDeploymentVariablesErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedListDeploymentVariablesErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -101444,6 +101912,22 @@ func (s ListIdpRevisionsErrorResponse) Encode(e *jx.Encoder) {
 
 func (s ListIdpRevisionsErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientListIdpRevisionsErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedListIdpRevisionsErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -101582,6 +102066,9 @@ func (s *ListIdpRevisionsErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientListIdpRevisionsErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListIdpRevisionsErrorResponse
 					found = true
@@ -101617,6 +102104,10 @@ func (s *ListIdpRevisionsErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientListIdpRevisionsErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedListIdpRevisionsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -106555,6 +107046,22 @@ func (s ListProjectPreviewsErrorResponse) Encode(e *jx.Encoder) {
 
 func (s ListProjectPreviewsErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientListProjectPreviewsErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedListProjectPreviewsErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -106693,6 +107200,9 @@ func (s *ListProjectPreviewsErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientListProjectPreviewsErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedListProjectPreviewsErrorResponse
 					found = true
@@ -106728,6 +107238,10 @@ func (s *ListProjectPreviewsErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientListProjectPreviewsErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedListProjectPreviewsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -109665,6 +110179,22 @@ func (s LookupInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthScopeInsufficientLookupInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedLookupInvitationErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -109790,6 +110320,9 @@ func (s *LookupInvitationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidLookupInvitationErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientLookupInvitationErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedLookupInvitationErrorResponse
 					found = true
@@ -109824,6 +110357,10 @@ func (s *LookupInvitationErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidLookupInvitationErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientLookupInvitationErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedLookupInvitationErrorResponse:
@@ -114819,6 +115356,39 @@ func (s OptEventMetadataClient) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptEventMetadataClient) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes EventMetadataMcp as json.
+func (o OptEventMetadataMcp) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes EventMetadataMcp from json.
+func (o *OptEventMetadataMcp) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptEventMetadataMcp to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptEventMetadataMcp) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptEventMetadataMcp) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -121525,6 +122095,55 @@ func (s *OptNilSessionEstablishedEventActorType) UnmarshalJSON(data []byte) erro
 	return s.Decode(d)
 }
 
+// Encode encodes SessionExpiredEventActorType as json.
+func (o OptNilSessionExpiredEventActorType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes SessionExpiredEventActorType from json.
+func (o *OptNilSessionExpiredEventActorType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilSessionExpiredEventActorType to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v SessionExpiredEventActorType
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilSessionExpiredEventActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilSessionExpiredEventActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes SessionID as json.
 func (o OptNilSessionID) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -125631,6 +126250,39 @@ func (s OptSessionEstablishedEventDelegationType) MarshalJSON() ([]byte, error) 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptSessionEstablishedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SessionExpiredEventDelegationType as json.
+func (o OptSessionExpiredEventDelegationType) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes SessionExpiredEventDelegationType from json.
+func (o *OptSessionExpiredEventDelegationType) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSessionExpiredEventDelegationType to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSessionExpiredEventDelegationType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSessionExpiredEventDelegationType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -131640,6 +132292,44 @@ func (s *PasswordHashPolicyParamsHash) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PasswordPolicyName as json.
+func (s PasswordPolicyName) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PasswordPolicyName from json.
+func (s *PasswordPolicyName) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PasswordPolicyName to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PasswordPolicyName(v) {
+	case PasswordPolicyNamePassword:
+		*s = PasswordPolicyNamePassword
+	default:
+		*s = PasswordPolicyName(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PasswordPolicyName) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PasswordPolicyName) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *PasswordProof) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -132033,8 +132723,8 @@ func (s *PasswordSetEvaluateRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *PasswordSetEvaluateRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -132053,7 +132743,7 @@ func (s *PasswordSetEvaluateRequest) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfPasswordSetEvaluateRequest = [4]string{
-	0: "operation",
+	0: "policy",
 	1: "config",
 	2: "input",
 	3: "facts",
@@ -132068,15 +132758,15 @@ func (s *PasswordSetEvaluateRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 1
@@ -132164,44 +132854,6 @@ func (s *PasswordSetEvaluateRequest) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes PasswordSetEvaluateRequestOperation as json.
-func (s PasswordSetEvaluateRequestOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes PasswordSetEvaluateRequestOperation from json.
-func (s *PasswordSetEvaluateRequestOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PasswordSetEvaluateRequestOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch PasswordSetEvaluateRequestOperation(v) {
-	case PasswordSetEvaluateRequestOperationAuthFactorPasswordSet:
-		*s = PasswordSetEvaluateRequestOperationAuthFactorPasswordSet
-	default:
-		*s = PasswordSetEvaluateRequestOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s PasswordSetEvaluateRequestOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PasswordSetEvaluateRequestOperation) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode implements json.Marshaler.
 func (s *PasswordSetPolicy) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -132224,8 +132876,8 @@ func (s *PasswordSetPolicy) encodeFields(e *jx.Encoder) {
 		s.ProjectID.Encode(e)
 	}
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -132245,7 +132897,7 @@ var jsonFieldsNameOfPasswordSetPolicy = [7]string{
 	0: "id",
 	1: "revision_id",
 	2: "project_id",
-	3: "operation",
+	3: "policy",
 	4: "config",
 	5: "created_at",
 	6: "updated_at",
@@ -132290,15 +132942,15 @@ func (s *PasswordSetPolicy) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"project_id\"")
 			}
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 4
@@ -132400,8 +133052,8 @@ func (s *PasswordSetPolicyInput) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *PasswordSetPolicyInput) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -132410,7 +133062,7 @@ func (s *PasswordSetPolicyInput) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfPasswordSetPolicyInput = [2]string{
-	0: "operation",
+	0: "policy",
 	1: "config",
 }
 
@@ -132423,15 +133075,15 @@ func (s *PasswordSetPolicyInput) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 1
@@ -132495,82 +133147,6 @@ func (s *PasswordSetPolicyInput) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PasswordSetPolicyInput) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes PasswordSetPolicyInputOperation as json.
-func (s PasswordSetPolicyInputOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes PasswordSetPolicyInputOperation from json.
-func (s *PasswordSetPolicyInputOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PasswordSetPolicyInputOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch PasswordSetPolicyInputOperation(v) {
-	case PasswordSetPolicyInputOperationAuthFactorPasswordSet:
-		*s = PasswordSetPolicyInputOperationAuthFactorPasswordSet
-	default:
-		*s = PasswordSetPolicyInputOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s PasswordSetPolicyInputOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PasswordSetPolicyInputOperation) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes PasswordSetPolicyOperation as json.
-func (s PasswordSetPolicyOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes PasswordSetPolicyOperation from json.
-func (s *PasswordSetPolicyOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PasswordSetPolicyOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch PasswordSetPolicyOperation(v) {
-	case PasswordSetPolicyOperationAuthFactorPasswordSet:
-		*s = PasswordSetPolicyOperationAuthFactorPasswordSet
-	default:
-		*s = PasswordSetPolicyOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s PasswordSetPolicyOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PasswordSetPolicyOperation) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -133988,8 +134564,8 @@ func (s Policy) Encode(e *jx.Encoder) {
 func (s Policy) encodeFields(e *jx.Encoder) {
 	switch s.Type {
 	case ClientAdmitPolicyPolicy:
-		e.FieldStart("operation")
-		e.Str("auth.client.admit")
+		e.FieldStart("policy")
+		e.Str("client_admission")
 		{
 			s := s.ClientAdmitPolicy
 			{
@@ -134018,8 +134594,8 @@ func (s Policy) encodeFields(e *jx.Encoder) {
 			}
 		}
 	case PasswordSetPolicyPolicy:
-		e.FieldStart("operation")
-		e.Str("auth.factor.password.set")
+		e.FieldStart("policy")
+		e.Str("password")
 		{
 			s := s.PasswordSetPolicy
 			{
@@ -134048,8 +134624,8 @@ func (s Policy) encodeFields(e *jx.Encoder) {
 			}
 		}
 	case UserCreatePolicyPolicy:
-		e.FieldStart("operation")
-		e.Str("user.create")
+		e.FieldStart("policy")
+		e.Str("sign_up")
 		{
 			s := s.UserCreatePolicy
 			{
@@ -134097,19 +134673,19 @@ func (s *Policy) Decode(d *jx.Decoder) error {
 				return d.Skip()
 			}
 			switch string(key) {
-			case "operation":
+			case "policy":
 				typ, err := d.Str()
 				if err != nil {
 					return err
 				}
 				switch typ {
-				case "auth.client.admit":
+				case "client_admission":
 					s.Type = ClientAdmitPolicyPolicy
 					found = true
-				case "auth.factor.password.set":
+				case "password":
 					s.Type = PasswordSetPolicyPolicy
 					found = true
-				case "user.create":
+				case "sign_up":
 					s.Type = UserCreatePolicyPolicy
 					found = true
 				default:
@@ -136258,8 +136834,8 @@ func (s *PolicyPayload) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *PolicyPayload) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		e.Str(s.Operation)
+		e.FieldStart("policy")
+		e.Str(s.Policy)
 	}
 	{
 		e.FieldStart("revision_id")
@@ -136272,7 +136848,7 @@ func (s *PolicyPayload) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfPolicyPayload = [3]string{
-	0: "operation",
+	0: "policy",
 	1: "revision_id",
 	2: "config",
 }
@@ -136286,17 +136862,17 @@ func (s *PolicyPayload) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
-				s.Operation = string(v)
+				s.Policy = string(v)
 				if err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "revision_id":
 			requiredBitSet[0] |= 1 << 1
@@ -143747,6 +144323,22 @@ func (s PublishApplicationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthScopeInsufficientPublishApplicationErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedPublishApplicationErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -143893,6 +144485,9 @@ func (s *PublishApplicationErrorResponse) Decode(d *jx.Decoder) error {
 				case "app.revision_conflict":
 					s.Type = AppRevisionConflictPublishApplicationErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientPublishApplicationErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedPublishApplicationErrorResponse
 					found = true
@@ -143955,6 +144550,10 @@ func (s *PublishApplicationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AppRevisionConflictPublishApplicationErrorResponse:
 		if err := s.AppRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientPublishApplicationErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedPublishApplicationErrorResponse:
@@ -144199,6 +144798,22 @@ func (s PublishBrandingErrorResponse) Encode(e *jx.Encoder) {
 
 func (s PublishBrandingErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientPublishBrandingErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedPublishBrandingErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -144385,6 +145000,9 @@ func (s *PublishBrandingErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientPublishBrandingErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedPublishBrandingErrorResponse
 					found = true
@@ -144429,6 +145047,10 @@ func (s *PublishBrandingErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientPublishBrandingErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedPublishBrandingErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -144497,6 +145119,22 @@ func (s PublishFlowDefinitionErrorResponse) Encode(e *jx.Encoder) {
 
 func (s PublishFlowDefinitionErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientPublishFlowDefinitionErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedPublishFlowDefinitionErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -144715,6 +145353,9 @@ func (s *PublishFlowDefinitionErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientPublishFlowDefinitionErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedPublishFlowDefinitionErrorResponse
 					found = true
@@ -144765,6 +145406,10 @@ func (s *PublishFlowDefinitionErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientPublishFlowDefinitionErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedPublishFlowDefinitionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -144917,6 +145562,22 @@ func (s PublishIdpErrorResponse) Encode(e *jx.Encoder) {
 
 func (s PublishIdpErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientPublishIdpErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedPublishIdpErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -145119,6 +145780,9 @@ func (s *PublishIdpErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientPublishIdpErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedPublishIdpErrorResponse
 					found = true
@@ -145166,6 +145830,10 @@ func (s *PublishIdpErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientPublishIdpErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedPublishIdpErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -145390,6 +146058,22 @@ func (s PublishPolicyErrorResponse) Encode(e *jx.Encoder) {
 
 func (s PublishPolicyErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientPublishPolicyErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedPublishPolicyErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -145576,6 +146260,9 @@ func (s *PublishPolicyErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientPublishPolicyErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedPublishPolicyErrorResponse
 					found = true
@@ -145620,6 +146307,10 @@ func (s *PublishPolicyErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientPublishPolicyErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedPublishPolicyErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -145689,8 +146380,8 @@ func (s PublishPolicyRequest) Encode(e *jx.Encoder) {
 func (s PublishPolicyRequest) encodeFields(e *jx.Encoder) {
 	switch s.Type {
 	case ClientAdmitPolicyInputPublishPolicyRequest:
-		e.FieldStart("operation")
-		e.Str("auth.client.admit")
+		e.FieldStart("policy")
+		e.Str("client_admission")
 		{
 			s := s.ClientAdmitPolicyInput
 			{
@@ -145699,8 +146390,8 @@ func (s PublishPolicyRequest) encodeFields(e *jx.Encoder) {
 			}
 		}
 	case PasswordSetPolicyInputPublishPolicyRequest:
-		e.FieldStart("operation")
-		e.Str("auth.factor.password.set")
+		e.FieldStart("policy")
+		e.Str("password")
 		{
 			s := s.PasswordSetPolicyInput
 			{
@@ -145709,8 +146400,8 @@ func (s PublishPolicyRequest) encodeFields(e *jx.Encoder) {
 			}
 		}
 	case UserCreatePolicyInputPublishPolicyRequest:
-		e.FieldStart("operation")
-		e.Str("user.create")
+		e.FieldStart("policy")
+		e.Str("sign_up")
 		{
 			s := s.UserCreatePolicyInput
 			{
@@ -145738,19 +146429,19 @@ func (s *PublishPolicyRequest) Decode(d *jx.Decoder) error {
 				return d.Skip()
 			}
 			switch string(key) {
-			case "operation":
+			case "policy":
 				typ, err := d.Str()
 				if err != nil {
 					return err
 				}
 				switch typ {
-				case "auth.client.admit":
+				case "client_admission":
 					s.Type = ClientAdmitPolicyInputPublishPolicyRequest
 					found = true
-				case "auth.factor.password.set":
+				case "password":
 					s.Type = PasswordSetPolicyInputPublishPolicyRequest
 					found = true
-				case "user.create":
+				case "sign_up":
 					s.Type = UserCreatePolicyInputPublishPolicyRequest
 					found = true
 				default:
@@ -145807,6 +146498,22 @@ func (s PublishSchemaErrorResponse) Encode(e *jx.Encoder) {
 
 func (s PublishSchemaErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientPublishSchemaErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedPublishSchemaErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -146089,6 +146796,9 @@ func (s *PublishSchemaErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientPublishSchemaErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedPublishSchemaErrorResponse
 					found = true
@@ -146151,6 +146861,10 @@ func (s *PublishSchemaErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientPublishSchemaErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedPublishSchemaErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -150081,6 +150795,22 @@ func (s QuerySessionsErrorResponse) Encode(e *jx.Encoder) {
 
 func (s QuerySessionsErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientQuerySessionsErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedQuerySessionsErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -150235,6 +150965,9 @@ func (s *QuerySessionsErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientQuerySessionsErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedQuerySessionsErrorResponse
 					found = true
@@ -150273,6 +151006,10 @@ func (s *QuerySessionsErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientQuerySessionsErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedQuerySessionsErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -152858,6 +153595,22 @@ func (s RejectInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthScopeInsufficientRejectInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedRejectInvitationErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -153031,6 +153784,9 @@ func (s *RejectInvitationErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidRejectInvitationErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientRejectInvitationErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRejectInvitationErrorResponse
 					found = true
@@ -153074,6 +153830,10 @@ func (s *RejectInvitationErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidRejectInvitationErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientRejectInvitationErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedRejectInvitationErrorResponse:
@@ -158363,6 +159123,22 @@ func (s RemoveProjectPreviewErrorResponse) Encode(e *jx.Encoder) {
 
 func (s RemoveProjectPreviewErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientRemoveProjectPreviewErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedRemoveProjectPreviewErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -158533,6 +159309,9 @@ func (s *RemoveProjectPreviewErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientRemoveProjectPreviewErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRemoveProjectPreviewErrorResponse
 					found = true
@@ -158574,6 +159353,10 @@ func (s *RemoveProjectPreviewErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientRemoveProjectPreviewErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedRemoveProjectPreviewErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -161573,6 +162356,22 @@ func (s RevokeSessionErrorResponse) Encode(e *jx.Encoder) {
 
 func (s RevokeSessionErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientRevokeSessionErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedRevokeSessionErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -161727,6 +162526,9 @@ func (s *RevokeSessionErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientRevokeSessionErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRevokeSessionErrorResponse
 					found = true
@@ -161765,6 +162567,10 @@ func (s *RevokeSessionErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientRevokeSessionErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedRevokeSessionErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -161888,6 +162694,433 @@ func (s *RevokeSessionUnauthorized) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *RevokeSessionUnauthorized) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes RevokeUserConsentsErrorResponse as json.
+func (s RevokeUserConsentsErrorResponse) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s RevokeUserConsentsErrorResponse) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AuthUnauthorizedRevokeUserConsentsErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.unauthorized")
+		{
+			s := s.AuthUnauthorized
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EvtInvalidRevokeUserConsentsErrorResponse:
+		e.FieldStart("code")
+		e.Str("evt.invalid")
+		{
+			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InternalRevokeUserConsentsErrorResponse:
+		e.FieldStart("code")
+		e.Str("internal")
+		{
+			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case NotImplementedRevokeUserConsentsErrorResponse:
+		e.FieldStart("code")
+		e.Str("not_implemented")
+		{
+			s := s.NotImplemented
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ReqInvalidRevokeUserConsentsErrorResponse:
+		e.FieldStart("code")
+		e.Str("req.invalid")
+		{
+			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UnavailableRevokeUserConsentsErrorResponse:
+		e.FieldStart("code")
+		e.Str("unavailable")
+		{
+			s := s.Unavailable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserInvalidRevokeUserConsentsErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.invalid")
+		{
+			s := s.UserInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserNotFoundRevokeUserConsentsErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.not_found")
+		{
+			s := s.UserNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserPermissionDeniedRevokeUserConsentsErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.permission_denied")
+		{
+			s := s.UserPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes RevokeUserConsentsErrorResponse from json.
+func (s *RevokeUserConsentsErrorResponse) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RevokeUserConsentsErrorResponse to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "auth.unauthorized":
+					s.Type = AuthUnauthorizedRevokeUserConsentsErrorResponse
+					found = true
+				case "evt.invalid":
+					s.Type = EvtInvalidRevokeUserConsentsErrorResponse
+					found = true
+				case "internal":
+					s.Type = InternalRevokeUserConsentsErrorResponse
+					found = true
+				case "not_implemented":
+					s.Type = NotImplementedRevokeUserConsentsErrorResponse
+					found = true
+				case "req.invalid":
+					s.Type = ReqInvalidRevokeUserConsentsErrorResponse
+					found = true
+				case "unavailable":
+					s.Type = UnavailableRevokeUserConsentsErrorResponse
+					found = true
+				case "user.invalid":
+					s.Type = UserInvalidRevokeUserConsentsErrorResponse
+					found = true
+				case "user.not_found":
+					s.Type = UserNotFoundRevokeUserConsentsErrorResponse
+					found = true
+				case "user.permission_denied":
+					s.Type = UserPermissionDeniedRevokeUserConsentsErrorResponse
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AuthUnauthorizedRevokeUserConsentsErrorResponse:
+		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case EvtInvalidRevokeUserConsentsErrorResponse:
+		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case InternalRevokeUserConsentsErrorResponse:
+		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case NotImplementedRevokeUserConsentsErrorResponse:
+		if err := s.NotImplemented.Decode(d); err != nil {
+			return err
+		}
+	case ReqInvalidRevokeUserConsentsErrorResponse:
+		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case UnavailableRevokeUserConsentsErrorResponse:
+		if err := s.Unavailable.Decode(d); err != nil {
+			return err
+		}
+	case UserInvalidRevokeUserConsentsErrorResponse:
+		if err := s.UserInvalid.Decode(d); err != nil {
+			return err
+		}
+	case UserNotFoundRevokeUserConsentsErrorResponse:
+		if err := s.UserNotFound.Decode(d); err != nil {
+			return err
+		}
+	case UserPermissionDeniedRevokeUserConsentsErrorResponse:
+		if err := s.UserPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s RevokeUserConsentsErrorResponse) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *RevokeUserConsentsErrorResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes RevokeUserConsentsForbidden as json.
+func (s *RevokeUserConsentsForbidden) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes RevokeUserConsentsForbidden from json.
+func (s *RevokeUserConsentsForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RevokeUserConsentsForbidden to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = RevokeUserConsentsForbidden(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *RevokeUserConsentsForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *RevokeUserConsentsForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes RevokeUserConsentsInternalServerError as json.
+func (s *RevokeUserConsentsInternalServerError) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes RevokeUserConsentsInternalServerError from json.
+func (s *RevokeUserConsentsInternalServerError) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RevokeUserConsentsInternalServerError to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = RevokeUserConsentsInternalServerError(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *RevokeUserConsentsInternalServerError) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *RevokeUserConsentsInternalServerError) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes RevokeUserConsentsNotFound as json.
+func (s *RevokeUserConsentsNotFound) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes RevokeUserConsentsNotFound from json.
+func (s *RevokeUserConsentsNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RevokeUserConsentsNotFound to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = RevokeUserConsentsNotFound(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *RevokeUserConsentsNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *RevokeUserConsentsNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes RevokeUserConsentsUnauthorized as json.
+func (s *RevokeUserConsentsUnauthorized) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes RevokeUserConsentsUnauthorized from json.
+func (s *RevokeUserConsentsUnauthorized) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RevokeUserConsentsUnauthorized to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = RevokeUserConsentsUnauthorized(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *RevokeUserConsentsUnauthorized) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *RevokeUserConsentsUnauthorized) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -162741,6 +163974,22 @@ func (s RotateApplicationClientSecretErrorResponse) encodeFields(e *jx.Encoder) 
 				}
 			}
 		}
+	case AuthScopeInsufficientRotateApplicationClientSecretErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedRotateApplicationClientSecretErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -162878,6 +164127,9 @@ func (s *RotateApplicationClientSecretErrorResponse) Decode(d *jx.Decoder) error
 				case "app.permission_denied":
 					s.Type = AppPermissionDeniedRotateApplicationClientSecretErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientRotateApplicationClientSecretErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedRotateApplicationClientSecretErrorResponse
 					found = true
@@ -162928,6 +164180,10 @@ func (s *RotateApplicationClientSecretErrorResponse) Decode(d *jx.Decoder) error
 		}
 	case AppPermissionDeniedRotateApplicationClientSecretErrorResponse:
 		if err := s.AppPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientRotateApplicationClientSecretErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedRotateApplicationClientSecretErrorResponse:
@@ -171092,6 +172348,627 @@ func (s *SessionEstablishedPayload) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode implements json.Marshaler.
+func (s *SessionExpiredEvent) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SessionExpiredEvent) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("project_id")
+		s.ProjectID.Encode(e)
+	}
+	{
+		if s.TeamID.Set {
+			e.FieldStart("team_id")
+			s.TeamID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("event_type")
+		e.Str("session.expired")
+	}
+	{
+		e.FieldStart("category")
+		s.Category.Encode(e)
+	}
+	{
+		e.FieldStart("occurred_at")
+		json.EncodeTimeFormat(e, s.OccurredAt, "2006-01-02T15:04:05.999Z07:00")
+	}
+	{
+		e.FieldStart("created_at")
+		json.EncodeTimeFormat(e, s.CreatedAt, "2006-01-02T15:04:05.999Z07:00")
+	}
+	{
+		if s.ActorID.Set {
+			e.FieldStart("actor_id")
+			s.ActorID.Encode(e)
+		}
+	}
+	{
+		if s.ActorType.Set {
+			e.FieldStart("actor_type")
+			s.ActorType.Encode(e)
+		}
+	}
+	{
+		if s.EntityType.Set {
+			e.FieldStart("entity_type")
+			s.EntityType.Encode(e)
+		}
+	}
+	{
+		if s.EntityID.Set {
+			e.FieldStart("entity_id")
+			s.EntityID.Encode(e)
+		}
+	}
+	{
+		if s.UserID.Set {
+			e.FieldStart("user_id")
+			s.UserID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("client_id")
+		e.Str(s.ClientID)
+	}
+	{
+		if s.TokenID.Set {
+			e.FieldStart("token_id")
+			s.TokenID.Encode(e)
+		}
+	}
+	{
+		if s.DelegationType.Set {
+			e.FieldStart("delegation_type")
+			s.DelegationType.Encode(e)
+		}
+	}
+	{
+		if s.DelegationID.Set {
+			e.FieldStart("delegation_id")
+			s.DelegationID.Encode(e)
+		}
+	}
+	{
+		if s.Grantor.Set {
+			e.FieldStart("grantor")
+			s.Grantor.Encode(e)
+		}
+	}
+	{
+		if s.Fingerprint.Set {
+			e.FieldStart("fingerprint")
+			s.Fingerprint.Encode(e)
+		}
+	}
+	{
+		if s.RequestID.Set {
+			e.FieldStart("request_id")
+			s.RequestID.Encode(e)
+		}
+	}
+	{
+		if s.SessionID.Set {
+			e.FieldStart("session_id")
+			s.SessionID.Encode(e)
+		}
+	}
+	{
+		if s.FlowID.Set {
+			e.FieldStart("flow_id")
+			s.FlowID.Encode(e)
+		}
+	}
+	{
+		if s.CorrelationID.Set {
+			e.FieldStart("correlation_id")
+			s.CorrelationID.Encode(e)
+		}
+	}
+	{
+		if s.Metadata.Set {
+			e.FieldStart("metadata")
+			s.Metadata.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("payload")
+		s.Payload.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfSessionExpiredEvent = [24]string{
+	0:  "id",
+	1:  "project_id",
+	2:  "team_id",
+	3:  "event_type",
+	4:  "category",
+	5:  "occurred_at",
+	6:  "created_at",
+	7:  "actor_id",
+	8:  "actor_type",
+	9:  "entity_type",
+	10: "entity_id",
+	11: "user_id",
+	12: "client_id",
+	13: "token_id",
+	14: "delegation_type",
+	15: "delegation_id",
+	16: "grantor",
+	17: "fingerprint",
+	18: "request_id",
+	19: "session_id",
+	20: "flow_id",
+	21: "correlation_id",
+	22: "metadata",
+	23: "payload",
+}
+
+// Decode decodes SessionExpiredEvent from json.
+func (s *SessionExpiredEvent) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SessionExpiredEvent to nil")
+	}
+	var requiredBitSet [3]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "project_id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.ProjectID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"project_id\"")
+			}
+		case "team_id":
+			if err := func() error {
+				s.TeamID.Reset()
+				if err := s.TeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"team_id\"")
+			}
+		case "event_type":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.EventType = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"event_type\"")
+			}
+		case "category":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Category.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"category\"")
+			}
+		case "occurred_at":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := json.DecodeTimeFormat(d, "2006-01-02T15:04:05.999Z07:00")
+				s.OccurredAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"occurred_at\"")
+			}
+		case "created_at":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := json.DecodeTimeFormat(d, "2006-01-02T15:04:05.999Z07:00")
+				s.CreatedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"created_at\"")
+			}
+		case "actor_id":
+			if err := func() error {
+				s.ActorID.Reset()
+				if err := s.ActorID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor_id\"")
+			}
+		case "actor_type":
+			if err := func() error {
+				s.ActorType.Reset()
+				if err := s.ActorType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"actor_type\"")
+			}
+		case "entity_type":
+			if err := func() error {
+				s.EntityType.Reset()
+				if err := s.EntityType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity_type\"")
+			}
+		case "entity_id":
+			if err := func() error {
+				s.EntityID.Reset()
+				if err := s.EntityID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"entity_id\"")
+			}
+		case "user_id":
+			if err := func() error {
+				s.UserID.Reset()
+				if err := s.UserID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"user_id\"")
+			}
+		case "client_id":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.ClientID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_id\"")
+			}
+		case "token_id":
+			if err := func() error {
+				s.TokenID.Reset()
+				if err := s.TokenID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"token_id\"")
+			}
+		case "delegation_type":
+			if err := func() error {
+				s.DelegationType.Reset()
+				if err := s.DelegationType.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delegation_type\"")
+			}
+		case "delegation_id":
+			if err := func() error {
+				s.DelegationID.Reset()
+				if err := s.DelegationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delegation_id\"")
+			}
+		case "grantor":
+			if err := func() error {
+				s.Grantor.Reset()
+				if err := s.Grantor.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"grantor\"")
+			}
+		case "fingerprint":
+			if err := func() error {
+				s.Fingerprint.Reset()
+				if err := s.Fingerprint.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fingerprint\"")
+			}
+		case "request_id":
+			if err := func() error {
+				s.RequestID.Reset()
+				if err := s.RequestID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"request_id\"")
+			}
+		case "session_id":
+			if err := func() error {
+				s.SessionID.Reset()
+				if err := s.SessionID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"session_id\"")
+			}
+		case "flow_id":
+			if err := func() error {
+				s.FlowID.Reset()
+				if err := s.FlowID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"flow_id\"")
+			}
+		case "correlation_id":
+			if err := func() error {
+				s.CorrelationID.Reset()
+				if err := s.CorrelationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"correlation_id\"")
+			}
+		case "metadata":
+			if err := func() error {
+				s.Metadata.Reset()
+				if err := s.Metadata.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"metadata\"")
+			}
+		case "payload":
+			requiredBitSet[2] |= 1 << 7
+			if err := func() error {
+				if err := s.Payload.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"payload\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SessionExpiredEvent")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [3]uint8{
+		0b01111011,
+		0b00010000,
+		0b10000000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSessionExpiredEvent) {
+					name = jsonFieldsNameOfSessionExpiredEvent[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SessionExpiredEvent) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SessionExpiredEvent) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SessionExpiredEventActorType as json.
+func (s SessionExpiredEventActorType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes SessionExpiredEventActorType from json.
+func (s *SessionExpiredEventActorType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SessionExpiredEventActorType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch SessionExpiredEventActorType(v) {
+	case SessionExpiredEventActorTypeHuman:
+		*s = SessionExpiredEventActorTypeHuman
+	case SessionExpiredEventActorTypeService:
+		*s = SessionExpiredEventActorTypeService
+	case SessionExpiredEventActorTypeSystem:
+		*s = SessionExpiredEventActorTypeSystem
+	case SessionExpiredEventActorTypeAgent:
+		*s = SessionExpiredEventActorTypeAgent
+	default:
+		*s = SessionExpiredEventActorType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SessionExpiredEventActorType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SessionExpiredEventActorType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SessionExpiredEventCategory as json.
+func (s SessionExpiredEventCategory) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes SessionExpiredEventCategory from json.
+func (s *SessionExpiredEventCategory) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SessionExpiredEventCategory to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch SessionExpiredEventCategory(v) {
+	case SessionExpiredEventCategoryRequest:
+		*s = SessionExpiredEventCategoryRequest
+	case SessionExpiredEventCategoryAuth:
+		*s = SessionExpiredEventCategoryAuth
+	case SessionExpiredEventCategorySession:
+		*s = SessionExpiredEventCategorySession
+	case SessionExpiredEventCategoryAdmin:
+		*s = SessionExpiredEventCategoryAdmin
+	case SessionExpiredEventCategoryEntity:
+		*s = SessionExpiredEventCategoryEntity
+	case SessionExpiredEventCategorySignal:
+		*s = SessionExpiredEventCategorySignal
+	case SessionExpiredEventCategoryPolicy:
+		*s = SessionExpiredEventCategoryPolicy
+	default:
+		*s = SessionExpiredEventCategory(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SessionExpiredEventCategory) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SessionExpiredEventCategory) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SessionExpiredEventDelegationType as json.
+func (s SessionExpiredEventDelegationType) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes SessionExpiredEventDelegationType from json.
+func (s *SessionExpiredEventDelegationType) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SessionExpiredEventDelegationType to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch SessionExpiredEventDelegationType(v) {
+	case SessionExpiredEventDelegationTypeDirect:
+		*s = SessionExpiredEventDelegationTypeDirect
+	case SessionExpiredEventDelegationTypeDelegated:
+		*s = SessionExpiredEventDelegationTypeDelegated
+	case SessionExpiredEventDelegationTypePatShared:
+		*s = SessionExpiredEventDelegationTypePatShared
+	case SessionExpiredEventDelegationTypeExchanged:
+		*s = SessionExpiredEventDelegationTypeExchanged
+	default:
+		*s = SessionExpiredEventDelegationType(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SessionExpiredEventDelegationType) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SessionExpiredEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes SessionFilterField as json.
 func (s SessionFilterField) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -171955,6 +173832,22 @@ func (s SetUserPasswordErrorResponse) Encode(e *jx.Encoder) {
 
 func (s SetUserPasswordErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientSetUserPasswordErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedSetUserPasswordErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -172317,6 +174210,9 @@ func (s *SetUserPasswordErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientSetUserPasswordErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedSetUserPasswordErrorResponse
 					found = true
@@ -172394,6 +174290,10 @@ func (s *SetUserPasswordErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientSetUserPasswordErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedSetUserPasswordErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -172678,6 +174578,22 @@ func (s SetVariablesErrorResponse) Encode(e *jx.Encoder) {
 
 func (s SetVariablesErrorResponse) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthScopeInsufficientSetVariablesErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedSetVariablesErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -172976,6 +174892,9 @@ func (s *SetVariablesErrorResponse) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientSetVariablesErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedSetVariablesErrorResponse
 					found = true
@@ -173041,6 +174960,10 @@ func (s *SetVariablesErrorResponse) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthScopeInsufficientSetVariablesErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
 	case AuthUnauthorizedSetVariablesErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
@@ -173124,6 +175047,44 @@ func (s SetVariablesErrorResponse) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *SetVariablesErrorResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SignUpPolicyName as json.
+func (s SignUpPolicyName) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes SignUpPolicyName from json.
+func (s *SignUpPolicyName) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SignUpPolicyName to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch SignUpPolicyName(v) {
+	case SignUpPolicyNameSignUp:
+		*s = SignUpPolicyNameSignUp
+	default:
+		*s = SignUpPolicyName(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SignUpPolicyName) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SignUpPolicyName) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -181165,6 +183126,22 @@ func (s UpdateMyUserErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthScopeInsufficientUpdateMyUserErrorResponse:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthUnauthorizedUpdateMyUserErrorResponse:
 		e.FieldStart("code")
 		e.Str("auth.unauthorized")
@@ -181370,6 +183347,9 @@ func (s *UpdateMyUserErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidUpdateMyUserErrorResponse
 					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientUpdateMyUserErrorResponse
+					found = true
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedUpdateMyUserErrorResponse
 					found = true
@@ -181419,6 +183399,10 @@ func (s *UpdateMyUserErrorResponse) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidUpdateMyUserErrorResponse:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientUpdateMyUserErrorResponse:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
 		}
 	case AuthUnauthorizedUpdateMyUserErrorResponse:
@@ -184198,8 +186182,8 @@ func (s *UserCreateEvaluateRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *UserCreateEvaluateRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -184212,7 +186196,7 @@ func (s *UserCreateEvaluateRequest) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfUserCreateEvaluateRequest = [3]string{
-	0: "operation",
+	0: "policy",
 	1: "config",
 	2: "input",
 }
@@ -184226,15 +186210,15 @@ func (s *UserCreateEvaluateRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 1
@@ -184308,44 +186292,6 @@ func (s *UserCreateEvaluateRequest) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *UserCreateEvaluateRequest) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UserCreateEvaluateRequestOperation as json.
-func (s UserCreateEvaluateRequestOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes UserCreateEvaluateRequestOperation from json.
-func (s *UserCreateEvaluateRequestOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UserCreateEvaluateRequestOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch UserCreateEvaluateRequestOperation(v) {
-	case UserCreateEvaluateRequestOperationUserCreate:
-		*s = UserCreateEvaluateRequestOperationUserCreate
-	default:
-		*s = UserCreateEvaluateRequestOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UserCreateEvaluateRequestOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UserCreateEvaluateRequestOperation) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -185056,8 +187002,8 @@ func (s *UserCreatePolicy) encodeFields(e *jx.Encoder) {
 		s.ProjectID.Encode(e)
 	}
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -185077,7 +187023,7 @@ var jsonFieldsNameOfUserCreatePolicy = [7]string{
 	0: "id",
 	1: "revision_id",
 	2: "project_id",
-	3: "operation",
+	3: "policy",
 	4: "config",
 	5: "created_at",
 	6: "updated_at",
@@ -185122,15 +187068,15 @@ func (s *UserCreatePolicy) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"project_id\"")
 			}
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 4
@@ -185232,8 +187178,8 @@ func (s *UserCreatePolicyInput) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *UserCreatePolicyInput) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -185242,7 +187188,7 @@ func (s *UserCreatePolicyInput) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfUserCreatePolicyInput = [2]string{
-	0: "operation",
+	0: "policy",
 	1: "config",
 }
 
@@ -185255,15 +187201,15 @@ func (s *UserCreatePolicyInput) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 1
@@ -185327,82 +187273,6 @@ func (s *UserCreatePolicyInput) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *UserCreatePolicyInput) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UserCreatePolicyInputOperation as json.
-func (s UserCreatePolicyInputOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes UserCreatePolicyInputOperation from json.
-func (s *UserCreatePolicyInputOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UserCreatePolicyInputOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch UserCreatePolicyInputOperation(v) {
-	case UserCreatePolicyInputOperationUserCreate:
-		*s = UserCreatePolicyInputOperationUserCreate
-	default:
-		*s = UserCreatePolicyInputOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UserCreatePolicyInputOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UserCreatePolicyInputOperation) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UserCreatePolicyOperation as json.
-func (s UserCreatePolicyOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes UserCreatePolicyOperation from json.
-func (s *UserCreatePolicyOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UserCreatePolicyOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch UserCreatePolicyOperation(v) {
-	case UserCreatePolicyOperationUserCreate:
-		*s = UserCreatePolicyOperationUserCreate
-	default:
-		*s = UserCreatePolicyOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UserCreatePolicyOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UserCreatePolicyOperation) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

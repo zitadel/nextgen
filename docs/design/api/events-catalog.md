@@ -69,7 +69,7 @@ same TX (shared `request_id`).
 | **Flow definition** | `name`, `user_schema`, `purposes`, `audience` | Full `steps` graph |
 | **Branding** | `layout`, `logo_url`, `font_url`, `hero_url` | `liquid_template` |
 | **OAuth settings** | `enabled` | — |
-| **Policy** | `operation`, `revision_id`, `config` (the instance's settings) | — |
+| **Policy** | `policy`, `revision_id`, `config` (the instance's settings) | — |
 | **Schema** | `kind`, `object_type` | Schema document body |
 | **IdP connection** | `slug`, `protocol`, `template`, `display_name`, `revision_id` | Connection document body, `client_secret` |
 | **Application** | `slug`, `name`, `client_ids[]` (the clients the write created), `revision_id` | Application document body, client secrets and their hashes |
@@ -93,7 +93,9 @@ Event **columns** carry correlation: `request_id`, `session_id`, `flow_id`,
 
 Path A `request.api` may also carry observed requestor context on metadata
 (`ip`, `user_agent`, `origin` under `client`), and `invoked_by: "mcp"` when
-the MCP endpoint made the request for a tool call
+the MCP endpoint made the request for a tool call, with `mcp`
+(`client_name`, `client_version`, `protocol_version`, `confirmed`) naming
+the client as it names itself
 ([ADR 048, amendment of 2026-12-02](../../adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-12-02-what-invoked-a-request)). Join Path B mutations to that
 snapshot via `request_id`. Exported events enable offline SIEM rules; they
 are not inputs to the live risk evaluator
@@ -154,7 +156,7 @@ event's payload equals its `correlation_id`.
 
 - The user as a record: `user.created`, `user.updated`, `user.deleted`.
 - A session or a token that belongs to a user: `session.established`,
-  `session.deleted`, `auth.token.issued`, `auth.token.revoked`, and a code
+  `session.deleted`, `session.expired`, `auth.token.issued`, `auth.token.revoked`, and a code
   refused at redemption: `auth.request.exchange.failed`.
 - A sign-in, once its attempt has resolved a user: `auth.attempt.created`,
   `auth.attempt.handed_off`, `auth.check.succeeded`, `auth.check.failed`,
@@ -229,11 +231,13 @@ tracked below.
 | `RedeemCode` started a refresh grant, for a request that was granted `offline_access` (`CreateRefreshGrant`) | `auth.token.issued` | `auth` | `refresh_grant` | `scopes[]` (`offline_access` among them), `client_id`; `user_id` and `session_id` columns set. A rotation (`RotateRefreshGrant`) writes no event of its own: the refresh writes the access token's |
 | `DeleteTokenByID` / `RevokeToken` / `PersonalAccessTokenService.Revoke` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
 | A password set ended a person's personal access tokens (`SetPasswordUserAction`, ADR 095 §3; none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set`), `type` (`personal_access_token`), `count` (the unexpired tokens that ended); `user_id` column set to the owner, `entity_id` empty |
-| A person's refresh grants ended all at once (`EndUserGrants`): they disconnected every app (`revokeMyConsents`), or someone else set their password (`setUserPassword`); none when it ended none | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`apps_disconnected` or `password_set`), `count` (the grants that ended); `user_id` column set, `entity_id` empty |
+| A person's refresh grants ended all at once (`EndUserGrants`): they disconnected every app (`revokeMyConsents`), an administrator revoked them (`revokeUserConsents`), or someone else set their password (`setUserPassword`); none when it ended none | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`apps_disconnected`, `admin_revoked` or `password_set`), `count` (the grants that ended); `user_id` column set, `entity_id` empty |
+| A client revoked one of its grant's refresh tokens at the revocation endpoint (`RefreshService.Revoke`, RFC 7009) | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`client_revoked`); `user_id` and `session_id` columns set |
 | Session delete token peers (`DeleteTokensBySessionID`; ids unavailable). A session delete leaves the session's refresh grants (ADR 082, amendment 2026-12-03) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
 | A refresh ended its grant (`DeleteRefreshGrant`): a refresh token replaced longer ago than a minute was presented, the grant expired (30 days idle or 90 days since it was given), or its user is no longer active | `auth.token.revoked` | `auth` | `refresh_grant` | _(empty; `user_id` and `session_id` columns set)_ |
 | `CreateSession` / `ExchangeSession` | `session.established` | `session` | `session` | `user_id` (secondary) |
 | `DeleteSessionByID` (operator/API revoke) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
+| sessions.gc reaper (SessionsGC.Perform) | `session.expired` | `session` | `session` | _(empty; actor type system) |
 | Signup challenge issued | `flow.signup_challenge.issued` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | Signup proof consumed | `flow.signup_challenge.consumed` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | `CreateAuthAttempt` | `auth.attempt.created` | `auth` | `auth_attempt` | _(empty; `flow_id` / `session_id` columns)_ |
@@ -250,8 +254,8 @@ tracked below.
 | JSON schema create | `schema.created` | `admin` | `json_schema` | `kind`, `object_type` |
 | Branding create | `branding.created` | `admin` | `branding` | `layout`, `logo_url`, `font_url`, `hero_url` |
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
-| PolicyService publish (first revision of an operation's policy) | `policy.created` | `admin` | `policy` | `operation`, `revision_id`, `config` |
-| PolicyService publish (later revision) | `policy.updated` | `admin` | `policy` | `operation`, `revision_id`, `config` |
+| PolicyService publish (first revision of a policy) | `policy.created` | `admin` | `policy` | `policy`, `revision_id`, `config` |
+| PolicyService publish (later revision) | `policy.updated` | `admin` | `policy` | `policy`, `revision_id`, `config` |
 | A policy gate refuses its operation (best-effort, outside any transaction, so a decision can leave no event; ADR 093) | `policy.evaluate.denied` | `policy` | `policy` | `operation`, `revision_id`, `violations` |
 | A policy gate admits its operation, written the same way when it decides, when the server records every decision | `policy.evaluate.allowed` | `policy` | `policy` | `operation`, `revision_id` |
 | ReleaseService create | `release.created` | `admin` | `release` | `content_hash`, `message`, `git_sha`, `git_dirty`, `pointers` |
@@ -317,7 +321,6 @@ Types planned but not yet emitted by a live producer. Follow-up issues:
 | `user.deactivated` | [#878](https://github.com/zitadel/nextgen/issues/878) per-row emit from team cascade / UserService.Deactivate — `reason` enum; no primary-id echo |
 | `team.membership.updated` from user creation with a team, the personal team and claim Complete | [#879](https://github.com/zitadel/nextgen/issues/879): these paths write memberships and emit nothing yet; the membership API emits it (Path B) |
 | `claim.challenge_created` / `claim.completed` | [#880](https://github.com/zitadel/nextgen/issues/880) claim lifecycle emitters |
-| `session.expired` | [#881](https://github.com/zitadel/nextgen/issues/881) session reaper |
 | `preview.expired` | [#2280](https://github.com/zitadel/nextgen/issues/2280) preview expiry sweep |
 | `schema.deleted` | [#882](https://github.com/zitadel/nextgen/issues/882) schema delete API |
 | `auth.factor.password.removed` / TOTP enroll+remove / passkey remove / recovery enroll+remove | [#884](https://github.com/zitadel/nextgen/issues/884) factor remove + TOTP/recovery APIs — same `AuthFactorPayload` rules |

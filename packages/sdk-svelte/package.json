@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/sdk-svelte",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Svelte components for the Zitadel auth UI (client-side SPA).",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/sdk-svelte#readme",
   "bugs": {
@@ -34,7 +34,7 @@
   "scripts": {
     "build": "vite build && attw --pack . --profile=esm-only --no-emoji --no-summary",
     "typecheck": "svelte-check --tsconfig ./tsconfig.lib.json && svelte-check --tsconfig ./tsconfig.spec.json",
-    "test": "playwright install chromium && vitest run",
+    "test": "playwright install chromium && vitest run --coverage",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/sdk-svelte --reporter symbols --reporter github-actions",
     "prepack": "publint --strict",
     "docs:api": "typedoc"

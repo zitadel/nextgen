@@ -22,8 +22,10 @@ var _ Handler = UnimplementedHandler{}
 // claimed, and the creator still holds `admin` unless `created_by` is null. The inviter cannot accept
 // their own invitation. Every unknown or finished token answers the same opaque `404`.
 //
-// Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie requests follow
-// that scheme's CSRF rules.
+// Authenticate as a platform-project user: with their session cookie (`sessionCookie`), whose requests
+// follow that scheme's CSRF rules, or with a token issued for them or one of their personal access
+// tokens, with the `grant.create` scope, since acceptance ends in a grant. A project secret names no
+// person and is never taken.
 //
 // POST /invitations/accept
 func (UnimplementedHandler) AcceptInvitation(ctx context.Context, req *InvitationTokenRequest) (r AcceptInvitationRes, _ error) {
@@ -429,12 +431,21 @@ func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req
 // Creates a project and returns its project secret and preview secret, which no other endpoint
 // returns.
 //
-// A project is the top-level boundary that holds users, sessions and configuration. It has no owning
-// team until someone claims it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`).
+// A project is the top-level boundary that holds users, sessions and configuration.
 //
-// The request needs no credential and is rate-limited. On `429`, wait and retry. Unless
-// `seed_defaults` is `false`, the project starts with a default user schema and flow. The CLI sets it
-// to `false` and uploads its own from `.zitadel/`.
+// With a person's token, an access token issued for them or one of their personal access tokens, the
+// project is owned from the start by the person's personal team in the platform project, as a claim
+// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
+// without an active personal team is refused, with `claim.no_personal_team` or
+// `claim.personal_team_not_active`.
+//
+// Without a credential, the project has no owning team until someone claims it; see
+// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
+// credential here: a secret names no person whose team could own the project.
+//
+// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
+// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
+// from `.zitadel/`.
 //
 // POST /projects
 func (UnimplementedHandler) CreateProject(ctx context.Context, req *CreateProjectRequest) (r CreateProjectRes, _ error) {
@@ -1557,11 +1568,11 @@ func (UnimplementedHandler) ListMyTeams(ctx context.Context, params ListMyTeamsP
 
 // ListPolicies implements listPolicies operation.
 //
-// Lists the project's policies, one per operation, each as its newest revision.
+// Lists the project's policies, one per policy name, each as its newest revision.
 //
 // A policy holds a project's rules for one operation, such as setting a password. The list is ordered
-// by `created_at` (first publish) and then `id`. Filter by `operation` to read the policy of one
-// operation; a project that never published one gets an empty list.
+// by `created_at` (first publish) and then `id`. Filter by `policy` to read the policy of one name; a
+// project that never published one gets an empty list.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -1728,9 +1739,10 @@ func (UnimplementedHandler) ListVariables(ctx context.Context, params ListVariab
 // with access can neither accept nor decline the invitation.
 //
 // Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
-// the same opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`).
-// Lookup is a read: same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject
-// still do).
+// the same opaque `404`. Authenticate as a platform-project user: with their session cookie
+// (`sessionCookie`), or with a token issued for them or one of their personal access tokens, with the
+// `grant.read` scope. A project secret names no person and is never taken. Lookup is a read:
+// same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 //
 // POST /invitations/lookup
 func (UnimplementedHandler) LookupInvitation(ctx context.Context, req *InvitationTokenRequest) (r LookupInvitationRes, _ error) {
@@ -1850,18 +1862,18 @@ func (UnimplementedHandler) PublishIdp(ctx context.Context, req *CreateIdpReques
 
 // PublishPolicy implements publishPolicy operation.
 //
-// Publishes the project's policy for an operation as a new immutable revision, creating the policy on
-// its first publish. A revision applies once a deployed release pins it. Nothing already stored is
-// re-evaluated, so a stricter password policy applies the next time a password is set.
+// Publishes one policy of the project as a new immutable revision, creating the policy on its first
+// publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
+// so a stricter password policy applies the next time a password is set.
 //
 // A policy holds a project's rules for one operation, such as setting a password. The first publish
 // records a `policy.created` event and every later one a `policy.updated` event.
 //
-// The request is typed by `operation`. An unknown operation or setting, or a value of the wrong type
-// or outside its bounds, answers `req.invalid` like any malformed request.
+// The request is typed by `policy`. An unknown policy name or setting, or a value of the wrong type or
+// outside its bounds, answers `req.invalid` like any malformed request.
 //
-// The operation's template then checks the config again, together with the rules that relate settings
-// to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
+// The template of the policy then checks the config again, together with the rules that relate
+// settings to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
 // `details.details.violations` lists everything that failed, settings first, then rules.
 // `{"setting": "min_length"}` names one setting. `{"config_rule":
 // "min_length_not_above_max_length", "settings": ["min_length", "max_length"]}` names a rule across
@@ -2011,8 +2023,10 @@ func (UnimplementedHandler) QueryUsers(ctx context.Context, req *QueryUsersReque
 // Send the plaintext token from the invitation link fragment. The invitation keeps its metadata for
 // administrators, but this response returns `metadata` as null. The inviter cannot decline their own
 // invitation; an administrator cancels it instead. Every unknown or finished token answers the same
-// opaque `404`. Authenticate with a platform-project user session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
+// opaque `404`. Authenticate as a platform-project user: with their session cookie (`sessionCookie`),
+// whose requests follow that scheme's CSRF rules, or with a token issued for them or one of their
+// personal access tokens, with the `grant.create` scope, the scope of answering an invitation either
+// way. A project secret names no person and is never taken.
 //
 // POST /invitations/reject
 func (UnimplementedHandler) RejectInvitation(ctx context.Context, req *InvitationTokenRequest) (r RejectInvitationRes, _ error) {
@@ -2165,6 +2179,37 @@ func (UnimplementedHandler) RevokeRelease(ctx context.Context, params RevokeRele
 //
 // DELETE /sessions/{session_id}
 func (UnimplementedHandler) RevokeSession(ctx context.Context, params RevokeSessionParams) (r RevokeSessionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RevokeUserConsents implements revokeUserConsents operation.
+//
+// Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
+// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
+// holds for them, including the project's own clients that never asked for consent, and every
+// authorization code not redeemed yet.
+//
+// A refresh token outlives the session it was issued in, for up to 30 days without use and 90 days in
+// all, so this is how an administrator stops an agent or app connected to an account they fear is
+// compromised, without deactivating the user or setting their password. An access token issued with a
+// refresh token is refused from its next call; one issued without stays valid until it expires, within
+// minutes. The user's sessions and personal access tokens are not touched.
+//
+// One `auth.token.revoked` event records every call, with `reason` `admin_revoked` and the `count` of
+// refresh tokens that ended, absent when none did (consents and unredeemed codes may still have been
+// deleted).
+//
+// Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
+// of the user's project; for a user of the deployment's platform project the caller must also hold, on
+// every other project, at least each role the user holds there, and be a platform operator when the
+// user is one, or answers `403 user.permission_denied` with `details.details.reason`
+// `target_holds_more`. On the reserved platform project only an operator may call it for another user
+// (reason `operators_only`).
+//
+// DELETE /users/{user_id}/consents
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
+func (UnimplementedHandler) RevokeUserConsents(ctx context.Context, params RevokeUserConsentsParams) (r RevokeUserConsentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2332,6 +2377,9 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
+// A person's token, or one of their personal access tokens, calls it with the `user.set_password`
+// scope, which no other operation takes.
+//
 // PUT /users/{user_id}/password
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
@@ -2437,6 +2485,9 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 // the user's schema before commit. Concurrent writes are last-write-wins.
 //
 // With `project_id`, the user is updated only when the session belongs to that project.
+//
+// A token issued for the person, or one of their personal access tokens, updates them as their session
+// does, with the `user.write` scope.
 //
 // PATCH /users/me
 func (UnimplementedHandler) UpdateMyUser(ctx context.Context, req *PatchMyUserRequest, params UpdateMyUserParams) (r UpdateMyUserRes, _ error) {

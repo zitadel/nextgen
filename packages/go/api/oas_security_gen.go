@@ -35,6 +35,9 @@ type SecuritySource interface {
 
 // oauth2ScopesOAuth2 is a private map storing OAuth2 scopes per operation.
 var oauth2ScopesOAuth2 = map[string][]string{
+	AcceptInvitationOperation: []string{
+		"grant.create",
+	},
 	AddProjectOriginOperation: []string{
 		"origin.write",
 	},
@@ -67,6 +70,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	CreateMyPersonalAccessTokenOperation: []string{
 		"personal_access_token.create",
+	},
+	CreateProjectOperation: []string{
+		"project.write",
 	},
 	CreateProjectClaimOperation: []string{
 		"project.write",
@@ -262,6 +268,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListVariablesOperation: []string{
 		"variable.read",
 	},
+	LookupInvitationOperation: []string{
+		"grant.read",
+	},
 	PublishApplicationOperation: []string{
 		"application.write",
 	},
@@ -301,6 +310,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	QueryUsersOperation: []string{
 		"user.read",
 	},
+	RejectInvitationOperation: []string{
+		"grant.create",
+	},
 	RemoveProjectOriginOperation: []string{
 		"origin.delete",
 	},
@@ -316,6 +328,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	RevokeSessionOperation: []string{
 		"session.delete",
 	},
+	RevokeUserConsentsOperation: []string{
+		"user.write",
+	},
 	RollbackDeploymentOperation: []string{
 		"deployment.write",
 	},
@@ -326,10 +341,13 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"project.write",
 	},
 	SetUserPasswordOperation: []string{
-		"user.write",
+		"user.set_password",
 	},
 	SetVariablesOperation: []string{
 		"variable.write",
+	},
+	UpdateMyUserOperation: []string{
+		"user.write",
 	},
 	UpdateProjectOperation: []string{
 		"project.write",

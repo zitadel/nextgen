@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/cli",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Agent-friendly Zitadel CLI",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/apps/cli#readme",
   "bugs": {
@@ -60,6 +60,9 @@
       },
       "team": {
         "description": "Create and manage teams."
+      },
+      "team:member": {
+        "description": "Add and remove team members."
       },
       "session": {
         "description": "View and revoke sessions."
@@ -148,7 +151,7 @@
   "scripts": {
     "build": "tsdown && oclif manifest",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.spec.json",
-    "test": "vitest run",
+    "test": "vitest run --coverage",
     "check-advisories": "vitest run --config vitest.advisories.config.ts",
     "readme": "oclif readme",
     "prepack": "publint --strict",

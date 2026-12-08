@@ -4,6 +4,7 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../../components/schemas/errors/internal.yaml'
@@ -15,6 +16,7 @@ content:
       discriminator:
         propertyName: code
         mapping:
+          auth.scope_insufficient: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../components/schemas/errors/auth-unauthorized.yaml'
           evt.invalid: '../../../components/schemas/errors/evt-invalid.yaml'
           internal: '../../../components/schemas/errors/internal.yaml'
@@ -24,6 +26,8 @@ content:
           sess.permission_denied: '../../../components/schemas/errors/sess-permission_denied.yaml'
           unavailable: '../../../components/schemas/errors/unavailable.yaml'
     examples:
+      auth.scope_insufficient:
+        $ref: '../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../../components/examples/errors/auth-unauthorized.yaml'
       evt.invalid:

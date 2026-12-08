@@ -162,6 +162,22 @@ shared cases once" above).
   and README. Every other widget SDK carries the early-event case in `sdk-core`'s contract spec,
   and `LAZY_CALLBACK_SDKS` there names the exception.
 
+### Naming hooks and reads
+
+A browser hook inside a component is `use<Resource>` in React, Vue, Qwik, Solid and Svelte,
+and `inject<Resource>` in Angular, with the same resource word everywhere.
+
+- Outside a component, browser code uses `sessionStore` or `userStore`, which every
+  UI SDK exports; the self-data stores behind `useMy<Resource>` stay internal.
+- A server read runs only on the server: the session read is `getAuth`, and the
+  signed-in person's own data comes from one signed-in client, `getMe()`.
+- No UI or meta-framework SDK exports a browser one-shot read, and no two functions
+  share a name; `sdk-core/session` keeps `getSession`, the read its stores run.
+- Write each hook as one call of its SDK's `bindResource` (`hooks/bind-resource.ts`;
+  `useBindResource` in React); change the hook shape there, in all six SDKs.
+- A new resource is a store, a hook per framework and a server read, all
+  checked by the contract test ([#3489](https://github.com/zitadel/nextgen/issues/3489)).
+
 `sdk-core` has rules of its own: [`sdk-core/AGENTS.md`](sdk-core/AGENTS.md).
 
 ## `packages/api`

@@ -17,6 +17,7 @@
     "svelte",
     "qwik",
     "---Building blocks---",
+    "hooks",
     "components",
     "api-client"
   ]

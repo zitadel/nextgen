@@ -83,7 +83,7 @@ nothing; `data.skills` and `data.directories` say what it added where.
   whose flag only the user may agree to (next rule).
 - **Ask the user before `--force` on anything destructive.** A command that
   deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`,
-  `invitation cancel`, `deployment rollback`, `reset`, `eject`, a destructive
+  `team member rm`, `invitation cancel`, `deployment rollback`, `reset`, `eject`, a destructive
   `api` call, which includes `api createDeployment` and `api setUserPassword`) asks a person first. Non-interactive and without `--force`, it fails with
   `E_CONFIRMATION_REQUIRED` and changes nothing; `next_commands` holds the
   same command with `--force`, except for `api`, whose body may hold a secret
@@ -262,6 +262,27 @@ nothing; `data.skills` and `data.directories` say what it added where.
     its `--dry-run` needs the id. An accepted one fails with `E_VALIDATION`.
   - A project nobody has claimed refuses invitations until it is claimed
     (`zitadel claim`). Existing members are read with `grant list`.
+- **Team members.** `zitadel team member add <team> <user>` adds an existing
+  user of the project to a team; `team member rm <team> <user>` removes one
+  and needs `--force` when non-interactive. Name the team by its name or id and
+  the user by their identifier or id; one the project does not hold fails with
+  `E_NOT_FOUND` before anything is asked.
+  - An identifier that users of more than one schema share fails with
+    `E_CONFLICT`: name the user by their id instead.
+  - An identifier of 256 characters or more once case is folded (`ß` counts
+    as `ss`) fails with `E_VALIDATION`, because the server searches only that
+    many: name the user by their id.
+  - Adding to a deactivated team fails with `E_NOT_FOUND`, and adding a user
+    who is not active fails with `E_CONFLICT`: reactivate the user first.
+    Deactivating a team removes its members, so `team member rm` on one
+    succeeds and changes nothing. A team that owns a project cannot be
+    deactivated.
+  - Both are idempotent: adding a member again, or removing a user who is not a
+    member, changes nothing.
+  - Removing the last member of a team that owns a project fails with
+    `E_CONFLICT`: add another member with `team member add` (in
+    `next_commands`), then retry.
+  - A team's members are read with `user list --filter team_id=equals:<team_id>`.
 - **Telemetry.** The CLI sends anonymous usage telemetry by default, and
   agent-driven runs are exactly the ones worth learning from — leave it on.
   Don't add `--no-telemetry` to commands. An opt-out exists for users who need
@@ -433,7 +454,7 @@ admitted operations too (`policy.evaluate.allowed`) on a server whose operator
 set `events.policy.decisions` to `all`; one set to `none` records neither.
 The list holds both policies' decisions, and `payload.operation` tells them
 apart (`auth.factor.password.set`, `user.create`); the client admission policy
-(`auth.client.admit`) records none. For one policy alone, take its `id` from
+(`client_admission`) records none. For one policy alone, take its `id` from
 `policy list --json` and add `--filter entity_id=<policy-id>` to the type
 filter.
 
@@ -679,7 +700,10 @@ Common error codes point at their own fix in `next_commands`:
   project variable that does not exist; `details.variable` is the name. Publish it
   with `variable set NAME` (add `--secret` for the secret), then retry.
 - `E_LOCAL_SERVER_NOT_RUNNING`: start the local runtime, then retry with
-  `--server local`.
+  `--server local`. When a server another directory started is running,
+  `details.running_url` and `details.running_directory` name it; the CLI never
+  uses it on its own, so pass `--server <running_url>` only if that server is
+  the one the user means.
 - `E_NOT_FOUND`: an HTTP 404 — a missing resource, an operation the server's
   version does not have (`details.body.code` is `req.not_found`; a server
   from before the API moved under `/api/v1` answers every call so), or a
@@ -927,6 +951,17 @@ asked for to them: a link to sign in on the page that should offer it, and a
 sign-out control wherever they want one, copying how the generated profile page
 signs out. Do not leave that for the developer to do.
 
+To show who is signed in on the app's own pages, use the framework's session
+hook that the `AGENTS.md` section setup writes names (`useSession` or
+`injectSession`). The hook takes no
+arguments: it reads the project `configureZitadel()` set up in the page, so
+that section also says where the scaffold calls it. Next.js, TanStack Start,
+SvelteKit and Qwik Router scaffolds call it only on their widget pages, and
+SolidStart scaffolds on none; add the call where that section says, or the hook
+answers `error` with `session.no_project`. In Qwik Router the call goes inside a
+`useVisibleTask$` of the component that renders the header, because a resumed
+page never runs module-scope code in the browser.
+
 `setup` scaffolds into an empty directory, or patches an existing app project
 where it detects a framework. What `start` leaves in a directory —
 `.zitadel/local/` and the `.gitignore` line that ignores it — still counts as
@@ -944,12 +979,15 @@ terminal `setup` cannot ask which framework to scaffold, so pass `--framework`;
 the error lists the choices in `details.frameworks`. `setup --dry-run` creates
 no app: where it would scaffold one, it previews the project, and
 `data.files_written` is empty, because those files depend on the generated app.
+In an existing Nuxt app, `setup` replaces `app/app.vue` (or the root `app.vue`) only while it is missing
+or still Nuxt's unchanged starter, which renders `<NuxtWelcome />` and nothing else, so the pages it writes
+render. Any other `app.vue` is left as it is.
 `setup` also writes the password policy, which its first deploy publishes
-(`.zitadel/policies/auth.factor.password.set.json`), with a minimum length of
+(`.zitadel/policies/password.json`), with a minimum length of
 15, NIST's minimum for password-only sign-in and the wizard's default. Pass
 `--password-min-length <n>` only when the user asks for another value (`0` sets
 none), and give test users passwords at least that long. It writes the
-sign-up policy (`.zitadel/policies/user.create.json`) too, which that deploy
+sign-up policy (`.zitadel/policies/sign_up.json`) too, which that deploy
 publishes: the default, the built-in proof of work every password or passkey
 sign-up solves with or without the file; sign-in provider sign-ups are not
 challenged. A server too old to take it gets a warning and no file; a file
@@ -1276,8 +1314,8 @@ files in `.zitadel/` hold the same handle (`E_CONFLICT`), or when two pinned
 handles would be written to one file (`E_CONFLICT`).
 `policy test` reads every file under `.zitadel/policies/`; a file that is not
 valid JSON is listed, as text, in `details.issues` of its `E_VALIDATION`
-(naming one operation limits that to its own files).
-A third operation has a policy `setup` does not write: `auth.client.admit`,
+(naming one policy limits that to its own files).
+A third policy is one `setup` does not write: `client_admission`,
 whose `document_hosts` lists the hosts an authorization server admits OAuth
 clients from by their client ID metadata document. A case of its test file
 names a `client_id` (`{"input": {"client_id": "https://client.example.com/oauth/client-metadata.json"}}`)

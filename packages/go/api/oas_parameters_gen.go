@@ -880,8 +880,8 @@ type ListPoliciesParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// Only the policy of this operation.
-	Operation OptPolicyOperation `json:",omitempty,omitzero"`
+	// Only the policy of this name.
+	Policy OptPolicyName `json:",omitempty,omitzero"`
 }
 
 // ListPolicyRevisionsParams is parameters of listPolicyRevisions operation.
@@ -1210,6 +1210,13 @@ type RevokeSessionParams struct {
 	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
 	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) lists.
 	SessionID SessionID
+}
+
+// RevokeUserConsentsParams is parameters of revokeUserConsents operation.
+type RevokeUserConsentsParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
 }
 
 // RollbackDeploymentParams is parameters of rollbackDeployment operation.

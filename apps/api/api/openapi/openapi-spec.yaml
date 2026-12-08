@@ -179,6 +179,8 @@ paths:
     $ref: endpoints/users/query/methods.yaml
   /users/{user_id}:
     $ref: endpoints/users/by_id/methods.yaml
+  /users/{user_id}/consents:
+    $ref: endpoints/users/by_id/consents/methods.yaml
   /users/{user_id}/identity_links:
     $ref: endpoints/users/by_id/identity_links/methods.yaml
   /users/{user_id}/passkeys:
@@ -465,6 +467,8 @@ webhooks:
     $ref: endpoints/events/webhooks/session-deleted.yaml
   session.established:
     $ref: endpoints/events/webhooks/session-established.yaml
+  session.expired:
+    $ref: endpoints/events/webhooks/session-expired.yaml
   team.created:
     $ref: endpoints/events/webhooks/team-created.yaml
   team.deactivated:

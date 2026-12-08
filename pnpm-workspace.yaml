@@ -37,6 +37,7 @@ catalog:
   "@clack/prompts": ^1.8.1
   "@custom-elements-manifest/analyzer": ^0.11.0
   "@dagrejs/dagre": ^3.1.3
+  "@datadog/browser-rum-slim": ^7.19.0
   "@edge-runtime/vm": ^5.0.0
   "@faker-js/faker": ^10.5.0
   '@fontsource/arimo': ^5.2.8
@@ -62,8 +63,8 @@ catalog:
   "@playwright/test": ^1.65.0
   # rc.3 (2026-10-13) is younger than the one-day minimumReleaseAge; one entry
   # so sdk-qwik and sdk-qwik-router build and test against the same Qwik.
-  "@qwik.dev/core": ^2.0.0-rc.2
-  "@qwik.dev/router": ^2.0.0-rc.2
+  "@qwik.dev/core": ^2.0.0-rc.5
+  "@qwik.dev/router": ^2.0.0-rc.5
   # Exact: the OpenAPI lint gate, the casing-rule tests and the docs bundle all
   # call the library the Redocly CLI is built on, so they must agree.
   "@redocly/openapi-core": 2.76.0
@@ -130,8 +131,10 @@ catalog:
   memfs: ^4.80.0
   msw: ^2.15.0
   msw-storybook-addon: ^3.0.3
+  nanostores: ^1.5.5
   next: ^16.4.2
   nuxt: ^4.7.0
+  oauth4webapi: ^3.8.9
   oclif: ^4.24.0
   open: ^11.0.4
   orval: ^8.48.0

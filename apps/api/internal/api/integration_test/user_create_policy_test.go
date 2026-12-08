@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -29,12 +29,12 @@ func TestUserCreatePolicy(t *testing.T) {
 	config := api.UserCreateConfig{Challenge: api.NewOptUserCreateConfigChallenge(api.UserCreateConfigChallengeZitadelPow)}
 
 	resp, err := client.PublishPolicy(t.Context(), api.NewUserCreatePolicyInputPublishPolicyRequest(api.UserCreatePolicyInput{
-		Operation: api.UserCreatePolicyInputOperationUserCreate,
-		Config:    config,
+		Policy: api.SignUpPolicyNameSignUp,
+		Config: config,
 	}), api.PublishPolicyParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	published := userCreatePolicy(t, resp)
-	assert.Equal(t, api.UserCreatePolicyOperationUserCreate, published.Operation)
+	assert.Equal(t, api.SignUpPolicyNameSignUp, published.Policy)
 	assert.Equal(t, config, published.Config)
 
 	t.Run("reads back typed by its operation", func(t *testing.T) {
@@ -48,16 +48,16 @@ func TestUserCreatePolicy(t *testing.T) {
 
 	t.Run("a challenge the server cannot issue is malformed", func(t *testing.T) {
 		status, code := publishRawPolicy(t, client.Token(), project.ID,
-			`{"operation": "user.create", "config": {"challenge": "turnstile"}}`)
+			`{"policy": "sign_up", "config": {"challenge": "turnstile"}}`)
 		assert.Equal(t, http.StatusBadRequest, status)
 		assert.Equal(t, api.ErrorCode("req.invalid"), code)
 	})
 
 	t.Run("a dry run allows the built-in proof of work", func(t *testing.T) {
 		resp, err := client.EvaluatePolicy(t.Context(), api.NewUserCreateEvaluateRequestEvaluatePolicyRequest(api.UserCreateEvaluateRequest{
-			Operation: api.UserCreateEvaluateRequestOperationUserCreate,
-			Config:    config,
-			Input:     api.UserCreateEvaluateInput{SolvedChallenge: api.UserCreateEvaluateInputSolvedChallengeZitadelPow},
+			Policy: api.SignUpPolicyNameSignUp,
+			Config: config,
+			Input:  api.UserCreateEvaluateInput{SolvedChallenge: api.UserCreateEvaluateInputSolvedChallengeZitadelPow},
 		}), api.EvaluatePolicyParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.EvaluatePolicyResponse{}, resp, helpers.MustMarshal(t, resp))

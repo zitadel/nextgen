@@ -2,13 +2,13 @@ title: UserCreatePolicy
 type: object
 # Policies are specified in ADR 066, sign-up protection in ADR 088.
 description: |
-  One revision of a project's `user.create` policy. `id` is shared by every
-  revision of the operation's policy; `revision_id` names this revision.
+  One revision of a project's `sign_up` policy. `id` is shared by every
+  revision of the policy; `revision_id` names this revision.
 required:
   - id
   - revision_id
   - project_id
-  - operation
+  - policy
   - config
   - created_at
   - updated_at
@@ -23,12 +23,10 @@ properties:
     readOnly: true
     description: The project the policy belongs to.
     $ref: ../../components/schemas/project-id.yaml
-  operation:
-    type: string
-    enum:
-      - user.create
+  policy:
     readOnly: true
-    description: The operation the policy guards.
+    description: The name of the policy.
+    $ref: ../../components/schemas/sign-up-policy-name.yaml
   config:
     readOnly: true
     $ref: user-create-config.yaml
@@ -36,7 +34,7 @@ properties:
     type: string
     format: date-time
     readOnly: true
-    description: When the operation's policy was first published.
+    description: When the policy was first published.
   updated_at:
     type: string
     format: date-time

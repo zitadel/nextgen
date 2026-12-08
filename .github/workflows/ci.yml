@@ -61,8 +61,9 @@ jobs:
     # target, so its entries stay apart (docs/design/build/turborepo.md).
     runs-on:
       group: 32-arm-linux
-    # A run of every task, with no cache at all, takes about 7.5 minutes, so
-    # 15 stops a runaway task without cutting a slow run short.
+    # A run of every task, with no cache at all, takes about 7.5 minutes, and
+    # the coverage upload has 2 more, so 15 stops a runaway task without
+    # cutting a slow run short.
     timeout-minutes: 15
     permissions:
       contents: read
@@ -232,3 +233,15 @@ jobs:
             packages/api-mock/test-output/vitest/junit.xml
           if-no-files-found: ignore
           retention-days: 7
+
+      # Each tested package's coverage report, as a Codecov flag of its own
+      # (scripts/codecov-upload.mjs). The upload takes the job's OIDC token,
+      # which a fork's pull request does not get, and an outage of Codecov
+      # never fails the required check: the step's own deadline stops a
+      # stalled upload before the job's runs out. It comes last, so a stall
+      # costs no other step.
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node scripts/codecov-upload.mjs
