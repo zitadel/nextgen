@@ -33,7 +33,7 @@ import { getAuth, type ZitadelSolidFetchEvent } from "./middleware.js";
  *     throw new Error("Not signed in");
  *   }
  *   const profile = await me.profile();
- *   return profile.display;
+ *   return profile.id;
  * }
  * ```
  */

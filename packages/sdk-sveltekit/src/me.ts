@@ -34,7 +34,7 @@ import { getAuth } from "./handle.js";
  *     throw redirect(302, "/login");
  *   }
  *   const profile = await me.profile();
- *   return { display: profile.display };
+ *   return { id: profile.id };
  * };
  * ```
  */

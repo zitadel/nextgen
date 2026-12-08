@@ -34,7 +34,7 @@ import { CONNECTION_SHARED_MAP_KEY, getAuth } from "./request-handler.js";
  *     throw ev.redirect(302, "/login");
  *   }
  *   const profile = await me.profile();
- *   return profile.display;
+ *   return profile.id;
  * });
  * ```
  */

@@ -33,7 +33,7 @@ import { getAuth } from "./middleware.js";
  *     return null;
  *   }
  *   const profile = await me.profile();
- *   return profile.display;
+ *   return profile.id;
  * });
  * ```
  */

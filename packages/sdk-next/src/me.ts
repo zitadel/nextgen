@@ -33,7 +33,7 @@ import { authConnection, getAuth, type ZitadelAuthOptions } from "./auth.js";
  *     return <p>Not signed in</p>;
  *   }
  *   const profile = await me.profile();
- *   return <p>Hello {profile.display}</p>;
+ *   return <p>Hello {profile.id}</p>;
  * }
  * ```
  */

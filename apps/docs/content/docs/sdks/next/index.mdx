@@ -166,7 +166,7 @@ async function AccountName() {
     return <p>Not signed in</p>;
   }
   const profile = await me.profile();
-  return <p>{profile.display}</p>;
+  return <p>{profile.id}</p>;
 }
 ```
 

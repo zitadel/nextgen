@@ -114,7 +114,7 @@ export const useDisplayName = routeLoader$(async (ev) => {
     throw ev.redirect(302, "/login");
   }
   const profile = await me.profile();
-  return profile.display;
+  return profile.id;
 });
 ```
 

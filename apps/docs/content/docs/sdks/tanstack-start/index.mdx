@@ -156,7 +156,7 @@ export const getDisplayName = createServerFn().handler(async ({ context }) => {
     return null;
   }
   const profile = await me.profile();
-  return profile.display;
+  return profile.id;
 });
 ```
 

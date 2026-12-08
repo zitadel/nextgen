@@ -16,7 +16,7 @@ const { status, data } = useMyProfile();
 
 <template>
   <p v-if="status === 'error'" role="alert">Could not load your profile.</p>
-  <p v-else-if="status === 'ready'">{{ data?.display ?? data?.identifier }}</p>
+  <p v-else-if="status === 'ready'">{{ data?.id }}</p>
 </template>
 ```
 
@@ -32,4 +32,4 @@ Set up the SDK as the [session hook's setup](/docs/sdks/vue/hooks/use-session#se
 
 ## Result
 
-The hook returns `status`, `data`, `error` and `refresh()`, as [Account hook result](/docs/sdks/hooks#account-hook-result) describes. `data` holds the user's `id`, `schema`, `attributes` and `metadata`, and the `identifier` and `display` name.
+The hook returns `status`, `data`, `error` and `refresh()`, as [Account hook result](/docs/sdks/hooks#account-hook-result) describes. `data` holds the user's `id`, `schema`, `attributes` and `metadata`. What `attributes` holds depends on the user schema.

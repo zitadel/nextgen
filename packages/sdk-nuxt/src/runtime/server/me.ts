@@ -31,7 +31,7 @@ import { getAuth } from "./middleware";
  *     throw createError({ statusCode: 401 });
  *   }
  *   const profile = await me.profile();
- *   return { display: profile.display };
+ *   return { id: profile.id };
  * });
  * ```
  */
