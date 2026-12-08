@@ -48,9 +48,8 @@ const RELATIONS: { value: TeamUserRelation; label: string; denied: string; empty
  * team, or by nobody but themselves, reads as such, and the columns stay put
  * when the switch changes. On the owned view every row reads `This team`.
  *
- * **Add user always makes a member.** `POST /users?team_id=` creates a
- * membership and no endpoint sets a lifecycle owner, so `onAdded` is the
- * route's cue to show the members, where the new user appears.
+ * Add user adds in the relation on screen: a member on Members, and on Owned
+ * a user the team owns, who the server makes a member too.
  *
  * Members are `active` memberships only: the `team_id` filter does not match a
  * pending invite.
@@ -87,7 +86,7 @@ export function TeamUsers({
             </TabsTrigger>
           ))}
         </TabsList>
-        <AddUserSheet team={team} onCreated={onAdded}>
+        <AddUserSheet team={{ ...team, relation }} onCreated={onAdded}>
           {/* `px-2.5!`: `Button`'s `has-[>svg]:px-3` out-specifies a plain `px-2.5`. */}
           <Button className="shrink-0 gap-1.5 px-2.5!">
             <Plus aria-hidden />

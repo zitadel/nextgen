@@ -58,8 +58,11 @@ export async function fetchUsers(
 /** The two ways a user relates to a team, which ADR 024 keeps apart. */
 export type TeamUserRelation = "members" | "owned";
 
-/** The `POST /users/query` field each relation filters on. */
-const TEAM_RELATION_FIELD = {
+/**
+ * The field that names the team in each relation: the `POST /users/query`
+ * filter that lists it, and the `POST /users` parameter that creates into it.
+ */
+export const TEAM_RELATION_FIELD = {
   members: "team_id",
   owned: "lifecycle_owner_team_id",
 } as const satisfies Record<TeamUserRelation, string>;

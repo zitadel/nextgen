@@ -4,7 +4,7 @@ import { api } from "@/api/zitadel";
 import { FormSheet, FormSheetForm, SHEET_SECTION } from "@/components/form-sheet";
 import { SchemaFields, type SchemaFieldsLayout } from "@/features/schemas/components/schema-fields";
 import { type SchemaOption, SchemaPicker } from "@/features/schemas/components/schema-picker";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { useSchemaForm } from "@/features/schemas/use-schema-form";
@@ -12,6 +12,7 @@ import { useSubmit } from "@/hooks/use-submit";
 import { describeError } from "@/lib/api-error";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import { fetchAllSchemas } from "@/features/schemas/api";
+import { TEAM_RELATION_FIELD, type TeamUserRelation } from "@/features/users/api";
 import { schemaDisplayName, schemaFields, schemaPropertyNames } from "@/features/schemas/model";
 import {
   draftValue,
@@ -41,10 +42,18 @@ const SHEET_LAYOUT: SchemaFieldsLayout = { orientation: "vertical", labelRow: LA
  * the project selector from the MVP (design decisions log D6, 2026-07-31) and
  * the grant endpoints do not exist (#419).
  *
- * Opened from a team, the drawer adds the user to it: `team` is shown read-only
- * and the create carries it as `team_id`, which makes the new user a member of
- * the team, not owned by it (ADR 024). No endpoint sets a lifecycle owner.
+ * Opened from a team, the drawer adds the user to it in the relation the team
+ * page shows (ADR 024): `team` is shown read-only, and the create carries it
+ * as `team_id` for a member, or as `lifecycle_owner_team_id` for a user the
+ * team owns, who the server makes a member too.
  */
+/** A team, and the relation its page adds the new user in. */
+export interface AddUserTeam {
+  id: string;
+  name: string;
+  relation: TeamUserRelation;
+}
+
 export function AddUserSheet({
   children,
   team,
@@ -54,8 +63,8 @@ export function AddUserSheet({
 }: {
   /** The trigger — the Users toolbar's `Add` button. Without one, `open` opens it. */
   children?: ReactNode;
-  /** The team the new user joins, when the drawer is opened from one. */
-  team?: { id: string; name: string };
+  /** The team the new user is added to, when the drawer is opened from one. */
+  team?: AddUserTeam;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   /** Called with the new user after a successful create, so the caller can refresh or open them. */
@@ -73,7 +82,7 @@ function AddUserForm({
   onCreated,
   onClose,
 }: {
-  team?: { id: string; name: string };
+  team?: AddUserTeam;
   onCreated: (user: { id: string }) => void | Promise<void>;
   onClose: () => void;
 }) {
@@ -136,7 +145,10 @@ function AddUserForm({
     try {
       user = await api.createUser(
         { schema: selected.id, attributes },
-        { project_id: projectId, ...(team ? { team_id: team.id } : {}) },
+        {
+          project_id: projectId,
+          ...(team ? { [TEAM_RELATION_FIELD[team.relation]]: team.id } : {}),
+        },
       );
     } catch (cause) {
       form.applyServerError(cause);
@@ -174,10 +186,17 @@ function AddUserForm({
         {team && (
           <Field>
             <div className={LABEL_ROW}>
-              <FieldLabel htmlFor={teamFieldId}>Team</FieldLabel>
+              <FieldLabel htmlFor={teamFieldId}>
+                {team.relation === "owned" ? "Lifecycle owner" : "Team"}
+              </FieldLabel>
             </div>
             {/* Read-only, not a picker: the drawer was opened from this team. */}
             <Input id={teamFieldId} value={team.name} readOnly disabled />
+            {team.relation === "owned" && (
+              <FieldDescription>
+                The team owns this account: deactivating the team deactivates the user.
+              </FieldDescription>
+            )}
           </Field>
         )}
         <Field>

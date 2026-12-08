@@ -57,11 +57,7 @@ function TeamUsersPage() {
       relation={relation}
       loaded={users}
       onRelationChange={(next) => void showRelation(next)}
-      onAdded={async () => {
-        // Add user makes a member, so the members are where they appear.
-        if (relation === "members") await router.invalidate();
-        else await showRelation("members");
-      }}
+      onAdded={() => router.invalidate()}
     />
   );
 }

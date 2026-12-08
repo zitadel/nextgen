@@ -278,53 +278,68 @@ describe("team detail", () => {
     ).toBeInTheDocument();
   });
 
-  it("adds a user to the team, and shows the members they joined", async () => {
-    stubUsers(() => HttpResponse.json({ users: [] }));
-    let created: { url: URL; body: unknown } | undefined;
-    server.use(
-      http.get(SCHEMAS_URL, () =>
-        HttpResponse.json({
-          schemas: [
-            {
-              id: "sch_minimal",
-              schema: {
-                title: "Minimal",
-                kind: "user-schema",
-                objectType: "human-user",
-                required: ["email"],
-                properties: { email: { type: "string", format: "email" } },
+  it.each([
+    { relation: "members", path: USERS_PATH, field: "Team", param: "team_id" },
+    {
+      relation: "owned",
+      path: `${USERS_PATH}?relation=owned`,
+      field: "Lifecycle owner",
+      param: "lifecycle_owner_team_id",
+    },
+  ])(
+    "adds a user to the team's $relation, and stays on them",
+    async ({ relation, path, field, param }) => {
+      stubUsers(() => HttpResponse.json({ users: [] }));
+      let created: { url: URL; body: unknown } | undefined;
+      server.use(
+        http.get(SCHEMAS_URL, () =>
+          HttpResponse.json({
+            schemas: [
+              {
+                id: "sch_minimal",
+                schema: {
+                  title: "Minimal",
+                  kind: "user-schema",
+                  objectType: "human-user",
+                  required: ["email"],
+                  properties: { email: { type: "string", format: "email" } },
+                },
+                metadata: { created_at: "2026-07-01T00:00:00Z" },
               },
-              metadata: { created_at: "2026-07-01T00:00:00Z" },
-            },
-          ],
+            ],
+          }),
+        ),
+        http.post(USERS_URL, async ({ request }) => {
+          created = { url: new URL(request.url), body: await request.json() };
+          return HttpResponse.json({ id: "user_9" }, { status: 201 });
         }),
-      ),
-      http.post(USERS_URL, async ({ request }) => {
-        created = { url: new URL(request.url), body: await request.json() };
-        return HttpResponse.json({ id: "user_9" }, { status: 201 });
-      }),
-    );
-    const router = await renderDetail(`${USERS_PATH}?relation=owned`);
+      );
+      const router = await renderDetail(path);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Add user" }));
-    // The team is shown, and is not a choice.
-    // By role: the sidebar's list is labelled Team too.
-    const teamField = await screen.findByRole("textbox", { name: "Team" });
-    expect(teamField).toHaveValue("Acme Web");
-    expect(teamField).toBeDisabled();
-    await userEvent.type(await screen.findByLabelText("Email"), "maya@acme.com");
-    await userEvent.click(screen.getByRole("button", { name: "Add user" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Add user" }));
+      // The team is shown, and is not a choice.
+      // By role: the sidebar's list is labelled Team too.
+      const teamField = await screen.findByRole("textbox", { name: field });
+      expect(teamField).toHaveValue("Acme Web");
+      expect(teamField).toBeDisabled();
+      await userEvent.type(await screen.findByLabelText("Email"), "maya@acme.com");
+      await userEvent.click(screen.getByRole("button", { name: "Add user" }));
 
-    await waitFor(() => expect(created).toBeDefined());
-    expect(created?.url.searchParams.get("team_id")).toBe(TEAM_ID);
-    expect(created?.body).toEqual({
-      schema: "sch_minimal",
-      attributes: { email: "maya@acme.com" },
-    });
-    // The create makes a member, not an owned user, so the members are shown.
-    await waitFor(() =>
-      expect(screen.getByRole("tab", { name: "Members" })).toHaveAttribute("aria-selected", "true"),
-    );
-    expect(router.state.resolvedLocation?.search).not.toHaveProperty("relation");
-  });
+      await waitFor(() => expect(created).toBeDefined());
+      // One parameter names the team: the server makes an owned user a member.
+      expect(Object.fromEntries(created?.url.searchParams ?? [])).toEqual({
+        project_id: expect.any(String),
+        [param]: TEAM_ID,
+      });
+      expect(created?.body).toEqual({
+        schema: "sch_minimal",
+        attributes: { email: "maya@acme.com" },
+      });
+      // The new user is in the relation on screen, so the page stays on it.
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(router.state.resolvedLocation?.search.relation).toBe(
+        relation === "owned" ? "owned" : undefined,
+      );
+    },
+  );
 });
