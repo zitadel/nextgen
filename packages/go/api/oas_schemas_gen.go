@@ -11243,18 +11243,28 @@ func (s *AuthUnauthorized) SetDetails(val OptAuthUnauthorizedDetails) {
 	s.Details = val
 }
 
-func (*AuthUnauthorized) completeProjectClaimRes() {}
-func (*AuthUnauthorized) getMyPasswordStateRes()   {}
-func (*AuthUnauthorized) getMyUserSchemaRes()      {}
-func (*AuthUnauthorized) listMyConsentsRes()       {}
-func (*AuthUnauthorized) listMyIdentityLinksRes()  {}
-func (*AuthUnauthorized) listMyPasskeysRes()       {}
-func (*AuthUnauthorized) listMyProjectsRes()       {}
-func (*AuthUnauthorized) listMySessionsRes()       {}
-func (*AuthUnauthorized) listMyTeamsRes()          {}
-func (*AuthUnauthorized) revokeMyConsentRes()      {}
-func (*AuthUnauthorized) revokeMyConsentsRes()     {}
-func (*AuthUnauthorized) revokeMySessionRes()      {}
+func (*AuthUnauthorized) completeProjectClaimRes()        {}
+func (*AuthUnauthorized) getMyPasswordStateRes()          {}
+func (*AuthUnauthorized) getMyPlatformPasswordStateRes()  {}
+func (*AuthUnauthorized) getMyPlatformUserSchemaRes()     {}
+func (*AuthUnauthorized) getMyUserSchemaRes()             {}
+func (*AuthUnauthorized) listMyConsentsRes()              {}
+func (*AuthUnauthorized) listMyIdentityLinksRes()         {}
+func (*AuthUnauthorized) listMyPasskeysRes()              {}
+func (*AuthUnauthorized) listMyPlatformConsentsRes()      {}
+func (*AuthUnauthorized) listMyPlatformIdentityLinksRes() {}
+func (*AuthUnauthorized) listMyPlatformPasskeysRes()      {}
+func (*AuthUnauthorized) listMyPlatformSessionsRes()      {}
+func (*AuthUnauthorized) listMyPlatformTeamsRes()         {}
+func (*AuthUnauthorized) listMyProjectsRes()              {}
+func (*AuthUnauthorized) listMySessionsRes()              {}
+func (*AuthUnauthorized) listMyTeamsRes()                 {}
+func (*AuthUnauthorized) revokeMyConsentRes()             {}
+func (*AuthUnauthorized) revokeMyConsentsRes()            {}
+func (*AuthUnauthorized) revokeMyPlatformConsentRes()     {}
+func (*AuthUnauthorized) revokeMyPlatformConsentsRes()    {}
+func (*AuthUnauthorized) revokeMyPlatformSessionRes()     {}
+func (*AuthUnauthorized) revokeMySessionRes()             {}
 
 // Additional error-specific context.
 type AuthUnauthorizedDetails map[string]jx.Raw
@@ -11294,8 +11304,10 @@ func (s *AuthUnauthorizedHeaders) SetResponse(val AuthUnauthorized) {
 	s.Response = val
 }
 
-func (*AuthUnauthorizedHeaders) getMySessionCsrfTokenRes() {}
-func (*AuthUnauthorizedHeaders) getMySessionRes()          {}
+func (*AuthUnauthorizedHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*AuthUnauthorizedHeaders) getMyPlatformSessionRes()          {}
+func (*AuthUnauthorizedHeaders) getMySessionCsrfTokenRes()         {}
+func (*AuthUnauthorizedHeaders) getMySessionRes()                  {}
 
 // Merged schema.
 // Ref: #
@@ -12445,7 +12457,8 @@ func (s *BeginUserPasskeyRegistrationResponse) SetOptions(val BeginUserPasskeyRe
 	s.Options = val
 }
 
-func (*BeginUserPasskeyRegistrationResponse) createUserPasskeyRegistrationRes() {}
+func (*BeginUserPasskeyRegistrationResponse) createPlatformUserPasskeyRegistrationRes() {}
+func (*BeginUserPasskeyRegistrationResponse) createUserPasskeyRegistrationRes()         {}
 
 // The `PublicKeyCredentialCreationOptions` object, passed directly to the browser's
 // `navigator.credentials.create()`.
@@ -16719,6 +16732,31 @@ func (s *CompleteClaimResponse) SetClaimedAt(val time.Time) {
 
 func (*CompleteClaimResponse) completeProjectClaimRes() {}
 
+type CompletePlatformUserPasskeyRegistrationBadRequest ErrorDetails
+
+func (*CompletePlatformUserPasskeyRegistrationBadRequest) completePlatformUserPasskeyRegistrationRes() {
+}
+
+type CompletePlatformUserPasskeyRegistrationForbidden ErrorDetails
+
+func (*CompletePlatformUserPasskeyRegistrationForbidden) completePlatformUserPasskeyRegistrationRes() {
+}
+
+type CompletePlatformUserPasskeyRegistrationInternalServerError ErrorDetails
+
+func (*CompletePlatformUserPasskeyRegistrationInternalServerError) completePlatformUserPasskeyRegistrationRes() {
+}
+
+type CompletePlatformUserPasskeyRegistrationNotFound ErrorDetails
+
+func (*CompletePlatformUserPasskeyRegistrationNotFound) completePlatformUserPasskeyRegistrationRes() {
+}
+
+type CompletePlatformUserPasskeyRegistrationUnauthorized ErrorDetails
+
+func (*CompletePlatformUserPasskeyRegistrationUnauthorized) completePlatformUserPasskeyRegistrationRes() {
+}
+
 type CompleteProjectClaimBadRequest ErrorDetails
 
 func (*CompleteProjectClaimBadRequest) completeProjectClaimRes() {}
@@ -17965,6 +18003,8 @@ func (s *CompleteUserPasskeyRegistrationErrorResponseStatusCode) SetResponse(val
 	s.Response = val
 }
 
+func (*CompleteUserPasskeyRegistrationErrorResponseStatusCode) completePlatformUserPasskeyRegistrationRes() {
+}
 func (*CompleteUserPasskeyRegistrationErrorResponseStatusCode) completeUserPasskeyRegistrationRes() {}
 
 type CompleteUserPasskeyRegistrationForbidden ErrorDetails
@@ -18510,7 +18550,8 @@ func (s *ConsentNotFound) SetDetails(val OptConsentNotFoundDetails) {
 	s.Details = val
 }
 
-func (*ConsentNotFound) revokeMyConsentRes() {}
+func (*ConsentNotFound) revokeMyConsentRes()         {}
+func (*ConsentNotFound) revokeMyPlatformConsentRes() {}
 
 // Additional error-specific context.
 type ConsentNotFoundDetails map[string]jx.Raw
@@ -24595,6 +24636,92 @@ func (s *CreatePersonalAccessTokenResponseHeaders) SetResponse(val CreatePersona
 
 func (*CreatePersonalAccessTokenResponseHeaders) createMyPersonalAccessTokenRes() {}
 
+type CreatePlatformTeamBadRequest ErrorDetails
+
+func (*CreatePlatformTeamBadRequest) createPlatformTeamRes() {}
+
+type CreatePlatformTeamConflict ErrorDetails
+
+func (*CreatePlatformTeamConflict) createPlatformTeamRes() {}
+
+type CreatePlatformTeamForbidden ErrorDetails
+
+func (*CreatePlatformTeamForbidden) createPlatformTeamRes() {}
+
+type CreatePlatformTeamMembershipBadRequest ErrorDetails
+
+func (*CreatePlatformTeamMembershipBadRequest) createPlatformTeamMembershipRes() {}
+
+type CreatePlatformTeamMembershipConflict ErrorDetails
+
+func (*CreatePlatformTeamMembershipConflict) createPlatformTeamMembershipRes() {}
+
+type CreatePlatformTeamMembershipForbidden ErrorDetails
+
+func (*CreatePlatformTeamMembershipForbidden) createPlatformTeamMembershipRes() {}
+
+type CreatePlatformTeamMembershipNotFound ErrorDetails
+
+func (*CreatePlatformTeamMembershipNotFound) createPlatformTeamMembershipRes() {}
+
+type CreatePlatformTeamMembershipUnauthorized ErrorDetails
+
+func (*CreatePlatformTeamMembershipUnauthorized) createPlatformTeamMembershipRes() {}
+
+type CreatePlatformTeamNotFound ErrorDetails
+
+func (*CreatePlatformTeamNotFound) createPlatformTeamRes() {}
+
+type CreatePlatformTeamTooManyRequests ErrorDetails
+
+func (*CreatePlatformTeamTooManyRequests) createPlatformTeamRes() {}
+
+type CreatePlatformTeamUnauthorized ErrorDetails
+
+func (*CreatePlatformTeamUnauthorized) createPlatformTeamRes() {}
+
+type CreatePlatformUserBadRequest ErrorDetails
+
+func (*CreatePlatformUserBadRequest) createPlatformUserRes() {}
+
+type CreatePlatformUserConflict ErrorDetails
+
+func (*CreatePlatformUserConflict) createPlatformUserRes() {}
+
+type CreatePlatformUserForbidden ErrorDetails
+
+func (*CreatePlatformUserForbidden) createPlatformUserRes() {}
+
+type CreatePlatformUserInternalServerError ErrorDetails
+
+func (*CreatePlatformUserInternalServerError) createPlatformUserRes() {}
+
+type CreatePlatformUserPasskeyRegistrationBadRequest ErrorDetails
+
+func (*CreatePlatformUserPasskeyRegistrationBadRequest) createPlatformUserPasskeyRegistrationRes() {}
+
+type CreatePlatformUserPasskeyRegistrationForbidden ErrorDetails
+
+func (*CreatePlatformUserPasskeyRegistrationForbidden) createPlatformUserPasskeyRegistrationRes() {}
+
+type CreatePlatformUserPasskeyRegistrationInternalServerError ErrorDetails
+
+func (*CreatePlatformUserPasskeyRegistrationInternalServerError) createPlatformUserPasskeyRegistrationRes() {
+}
+
+type CreatePlatformUserPasskeyRegistrationNotFound ErrorDetails
+
+func (*CreatePlatformUserPasskeyRegistrationNotFound) createPlatformUserPasskeyRegistrationRes() {}
+
+type CreatePlatformUserPasskeyRegistrationUnauthorized ErrorDetails
+
+func (*CreatePlatformUserPasskeyRegistrationUnauthorized) createPlatformUserPasskeyRegistrationRes() {
+}
+
+type CreatePlatformUserUnauthorized ErrorDetails
+
+func (*CreatePlatformUserUnauthorized) createPlatformUserRes() {}
+
 // CreateProjectClaimErrorResponse represents sum type.
 type CreateProjectClaimErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -26733,7 +26860,8 @@ func (s *CreateSessionErrorResponseStatusCode) SetResponse(val CreateSessionErro
 	s.Response = val
 }
 
-func (*CreateSessionErrorResponseStatusCode) createSessionRes() {}
+func (*CreateSessionErrorResponseStatusCode) createPlatformSessionRes() {}
+func (*CreateSessionErrorResponseStatusCode) createSessionRes()         {}
 
 // Request to create an anonymous session.
 // Ref: #
@@ -27213,7 +27341,8 @@ func (s *CreateTeamErrorResponseStatusCode) SetResponse(val CreateTeamErrorRespo
 	s.Response = val
 }
 
-func (*CreateTeamErrorResponseStatusCode) createTeamRes() {}
+func (*CreateTeamErrorResponseStatusCode) createPlatformTeamRes() {}
+func (*CreateTeamErrorResponseStatusCode) createTeamRes()         {}
 
 type CreateTeamForbidden ErrorDetails
 
@@ -27602,7 +27731,8 @@ func (s *CreateTeamMembershipErrorResponseStatusCode) SetResponse(val CreateTeam
 	s.Response = val
 }
 
-func (*CreateTeamMembershipErrorResponseStatusCode) createTeamMembershipRes() {}
+func (*CreateTeamMembershipErrorResponseStatusCode) createPlatformTeamMembershipRes() {}
+func (*CreateTeamMembershipErrorResponseStatusCode) createTeamMembershipRes()         {}
 
 type CreateTeamMembershipForbidden ErrorDetails
 
@@ -28043,7 +28173,8 @@ func (s *CreateUserErrorResponseStatusCode) SetResponse(val CreateUserErrorRespo
 	s.Response = val
 }
 
-func (*CreateUserErrorResponseStatusCode) createUserRes() {}
+func (*CreateUserErrorResponseStatusCode) createPlatformUserRes() {}
+func (*CreateUserErrorResponseStatusCode) createUserRes()         {}
 
 type CreateUserForbidden ErrorDetails
 
@@ -28460,6 +28591,8 @@ func (s *CreateUserPasskeyRegistrationErrorResponseStatusCode) SetResponse(val C
 	s.Response = val
 }
 
+func (*CreateUserPasskeyRegistrationErrorResponseStatusCode) createPlatformUserPasskeyRegistrationRes() {
+}
 func (*CreateUserPasskeyRegistrationErrorResponseStatusCode) createUserPasskeyRegistrationRes() {}
 
 type CreateUserPasskeyRegistrationForbidden ErrorDetails
@@ -28578,7 +28711,29 @@ func (s *CsrfTokenResponseHeaders) SetResponse(val CsrfTokenResponse) {
 	s.Response = val
 }
 
-func (*CsrfTokenResponseHeaders) getMySessionCsrfTokenRes() {}
+func (*CsrfTokenResponseHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*CsrfTokenResponseHeaders) getMySessionCsrfTokenRes()         {}
+
+type DeactivatePlatformTeamBadRequest ErrorDetails
+
+func (*DeactivatePlatformTeamBadRequest) deactivatePlatformTeamRes() {}
+
+type DeactivatePlatformTeamConflict ErrorDetails
+
+func (*DeactivatePlatformTeamConflict) deactivatePlatformTeamRes() {}
+
+type DeactivatePlatformTeamForbidden ErrorDetails
+
+func (*DeactivatePlatformTeamForbidden) deactivatePlatformTeamRes() {}
+
+// DeactivatePlatformTeamNoContent is response for DeactivatePlatformTeam operation.
+type DeactivatePlatformTeamNoContent struct{}
+
+func (*DeactivatePlatformTeamNoContent) deactivatePlatformTeamRes() {}
+
+type DeactivatePlatformTeamUnauthorized ErrorDetails
+
+func (*DeactivatePlatformTeamUnauthorized) deactivatePlatformTeamRes() {}
 
 type DeactivateTeamBadRequest ErrorDetails
 
@@ -28935,7 +29090,8 @@ func (s *DeactivateTeamErrorResponseStatusCode) SetResponse(val DeactivateTeamEr
 	s.Response = val
 }
 
-func (*DeactivateTeamErrorResponseStatusCode) deactivateTeamRes() {}
+func (*DeactivateTeamErrorResponseStatusCode) deactivatePlatformTeamRes() {}
+func (*DeactivateTeamErrorResponseStatusCode) deactivateTeamRes()         {}
 
 type DeactivateTeamForbidden ErrorDetails
 
@@ -29287,6 +29443,48 @@ func (*DeleteGrantNotFound) deleteGrantRes() {}
 type DeleteGrantUnauthorized ErrorDetails
 
 func (*DeleteGrantUnauthorized) deleteGrantRes() {}
+
+type DeletePlatformTeamMembershipBadRequest ErrorDetails
+
+func (*DeletePlatformTeamMembershipBadRequest) deletePlatformTeamMembershipRes() {}
+
+type DeletePlatformTeamMembershipConflict ErrorDetails
+
+func (*DeletePlatformTeamMembershipConflict) deletePlatformTeamMembershipRes() {}
+
+type DeletePlatformTeamMembershipForbidden ErrorDetails
+
+func (*DeletePlatformTeamMembershipForbidden) deletePlatformTeamMembershipRes() {}
+
+// DeletePlatformTeamMembershipNoContent is response for DeletePlatformTeamMembership operation.
+type DeletePlatformTeamMembershipNoContent struct{}
+
+func (*DeletePlatformTeamMembershipNoContent) deletePlatformTeamMembershipRes() {}
+
+type DeletePlatformTeamMembershipNotFound ErrorDetails
+
+func (*DeletePlatformTeamMembershipNotFound) deletePlatformTeamMembershipRes() {}
+
+type DeletePlatformTeamMembershipUnauthorized ErrorDetails
+
+func (*DeletePlatformTeamMembershipUnauthorized) deletePlatformTeamMembershipRes() {}
+
+type DeletePlatformUserConflict ErrorDetails
+
+func (*DeletePlatformUserConflict) deletePlatformUserRes() {}
+
+// DeletePlatformUserNoContent is response for DeletePlatformUser operation.
+type DeletePlatformUserNoContent struct{}
+
+func (*DeletePlatformUserNoContent) deletePlatformUserRes() {}
+
+type DeletePlatformUserNotFound ErrorDetails
+
+func (*DeletePlatformUserNotFound) deletePlatformUserRes() {}
+
+type DeletePlatformUserUnauthorized ErrorDetails
+
+func (*DeletePlatformUserUnauthorized) deletePlatformUserRes() {}
 
 type DeleteTeamMembershipBadRequest ErrorDetails
 
@@ -29671,7 +29869,8 @@ func (s *DeleteTeamMembershipErrorResponseStatusCode) SetResponse(val DeleteTeam
 	s.Response = val
 }
 
-func (*DeleteTeamMembershipErrorResponseStatusCode) deleteTeamMembershipRes() {}
+func (*DeleteTeamMembershipErrorResponseStatusCode) deletePlatformTeamMembershipRes() {}
+func (*DeleteTeamMembershipErrorResponseStatusCode) deleteTeamMembershipRes()         {}
 
 type DeleteTeamMembershipForbidden ErrorDetails
 
@@ -30039,7 +30238,8 @@ func (s *DeleteUserErrorResponseStatusCode) SetResponse(val DeleteUserErrorRespo
 	s.Response = val
 }
 
-func (*DeleteUserErrorResponseStatusCode) deleteUserRes() {}
+func (*DeleteUserErrorResponseStatusCode) deletePlatformUserRes() {}
+func (*DeleteUserErrorResponseStatusCode) deleteUserRes()         {}
 
 // DeleteUserNoContent is response for DeleteUser operation.
 type DeleteUserNoContent struct{}
@@ -32345,11 +32545,14 @@ func (s *ErrorDetails) SetDetails(val OptErrorDetailsDetails) {
 
 func (*ErrorDetails) createAuthAttemptHandoffRes()   {}
 func (*ErrorDetails) createAuthAttemptRes()          {}
+func (*ErrorDetails) createPlatformSessionRes()      {}
 func (*ErrorDetails) createProjectClaimRes()         {}
 func (*ErrorDetails) createProjectRes()              {}
 func (*ErrorDetails) createSessionRes()              {}
 func (*ErrorDetails) getBrandingRes()                {}
 func (*ErrorDetails) getMyPasswordStateRes()         {}
+func (*ErrorDetails) getMyPlatformPasswordStateRes() {}
+func (*ErrorDetails) getMyPlatformUserSchemaRes()    {}
 func (*ErrorDetails) getMyUserSchemaRes()            {}
 func (*ErrorDetails) getOAuthSettingsRes()           {}
 func (*ErrorDetails) listFlowDefinitionsRes()        {}
@@ -32357,6 +32560,9 @@ func (*ErrorDetails) publishBrandingRes()            {}
 func (*ErrorDetails) publishFlowDefinitionRes()      {}
 func (*ErrorDetails) revokeMyConsentRes()            {}
 func (*ErrorDetails) revokeMyConsentsRes()           {}
+func (*ErrorDetails) revokeMyPlatformConsentRes()    {}
+func (*ErrorDetails) revokeMyPlatformConsentsRes()   {}
+func (*ErrorDetails) revokeMyPlatformSessionRes()    {}
 func (*ErrorDetails) revokeMySessionRes()            {}
 func (*ErrorDetails) rollbackDeploymentRes()         {}
 func (*ErrorDetails) submitFlowStepRes()             {}
@@ -35503,7 +35709,8 @@ func (s *ExchangeHandoffErrorResponseStatusCode) SetResponse(val ExchangeHandoff
 	s.Response = val
 }
 
-func (*ExchangeHandoffErrorResponseStatusCode) exchangeHandoffRes() {}
+func (*ExchangeHandoffErrorResponseStatusCode) exchangeHandoffRes()         {}
+func (*ExchangeHandoffErrorResponseStatusCode) exchangePlatformHandoffRes() {}
 
 type ExchangeHandoffForbidden ErrorDetails
 
@@ -35512,6 +35719,22 @@ func (*ExchangeHandoffForbidden) exchangeHandoffRes() {}
 type ExchangeHandoffUnauthorized ErrorDetails
 
 func (*ExchangeHandoffUnauthorized) exchangeHandoffRes() {}
+
+type ExchangePlatformHandoffBadRequest ErrorDetails
+
+func (*ExchangePlatformHandoffBadRequest) exchangePlatformHandoffRes() {}
+
+type ExchangePlatformHandoffConflict ErrorDetails
+
+func (*ExchangePlatformHandoffConflict) exchangePlatformHandoffRes() {}
+
+type ExchangePlatformHandoffForbidden ErrorDetails
+
+func (*ExchangePlatformHandoffForbidden) exchangePlatformHandoffRes() {}
+
+type ExchangePlatformHandoffUnauthorized ErrorDetails
+
+func (*ExchangePlatformHandoffUnauthorized) exchangePlatformHandoffRes() {}
 
 // Request to exchange a handoff token for a session and session_token.
 // Ref: #
@@ -36314,7 +36537,8 @@ func (s *FinishUserPasskeyRegistrationResponse) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
-func (*FinishUserPasskeyRegistrationResponse) completeUserPasskeyRegistrationRes() {}
+func (*FinishUserPasskeyRegistrationResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*FinishUserPasskeyRegistrationResponse) completeUserPasskeyRegistrationRes()         {}
 
 // Scopes which teams or apps this flow definition applies to. Empty or omitted fields mean "no
 // restriction"; when both are empty the definition matches every request in the project. The server
@@ -47167,7 +47391,16 @@ func (s *GetMyPasswordStateErrorResponseStatusCode) SetResponse(val GetMyPasswor
 	s.Response = val
 }
 
-func (*GetMyPasswordStateErrorResponseStatusCode) getMyPasswordStateRes() {}
+func (*GetMyPasswordStateErrorResponseStatusCode) getMyPasswordStateRes()         {}
+func (*GetMyPasswordStateErrorResponseStatusCode) getMyPlatformPasswordStateRes() {}
+
+type GetMyPlatformUserForbidden ErrorDetails
+
+func (*GetMyPlatformUserForbidden) getMyPlatformUserRes() {}
+
+type GetMyPlatformUserUnauthorized ErrorDetails
+
+func (*GetMyPlatformUserUnauthorized) getMyPlatformUserRes() {}
 
 // GetMySessionCsrfTokenErrorResponse represents sum type.
 type GetMySessionCsrfTokenErrorResponse struct {
@@ -47404,7 +47637,8 @@ func (s *GetMySessionCsrfTokenErrorResponseStatusCode) SetResponse(val GetMySess
 	s.Response = val
 }
 
-func (*GetMySessionCsrfTokenErrorResponseStatusCode) getMySessionCsrfTokenRes() {}
+func (*GetMySessionCsrfTokenErrorResponseStatusCode) getMyPlatformSessionCsrfTokenRes() {}
+func (*GetMySessionCsrfTokenErrorResponseStatusCode) getMySessionCsrfTokenRes()         {}
 
 // GetMySessionErrorResponse represents sum type.
 type GetMySessionErrorResponse struct {
@@ -47641,7 +47875,8 @@ func (s *GetMySessionErrorResponseStatusCode) SetResponse(val GetMySessionErrorR
 	s.Response = val
 }
 
-func (*GetMySessionErrorResponseStatusCode) getMySessionRes() {}
+func (*GetMySessionErrorResponseStatusCode) getMyPlatformSessionRes() {}
+func (*GetMySessionErrorResponseStatusCode) getMySessionRes()         {}
 
 // GetMyUserErrorResponse represents sum type.
 type GetMyUserErrorResponse struct {
@@ -47904,7 +48139,8 @@ func (s *GetMyUserErrorResponseStatusCode) SetResponse(val GetMyUserErrorRespons
 	s.Response = val
 }
 
-func (*GetMyUserErrorResponseStatusCode) getMyUserRes() {}
+func (*GetMyUserErrorResponseStatusCode) getMyPlatformUserRes() {}
+func (*GetMyUserErrorResponseStatusCode) getMyUserRes()         {}
 
 type GetMyUserForbidden ErrorDetails
 
@@ -48173,7 +48409,8 @@ func (s *GetMyUserSchemaErrorResponseStatusCode) SetResponse(val GetMyUserSchema
 	s.Response = val
 }
 
-func (*GetMyUserSchemaErrorResponseStatusCode) getMyUserSchemaRes() {}
+func (*GetMyUserSchemaErrorResponseStatusCode) getMyPlatformUserSchemaRes() {}
+func (*GetMyUserSchemaErrorResponseStatusCode) getMyUserSchemaRes()         {}
 
 type GetMyUserUnauthorized ErrorDetails
 
@@ -48443,6 +48680,50 @@ func (s *GetOAuthSettingsErrorResponseStatusCode) SetResponse(val GetOAuthSettin
 }
 
 func (*GetOAuthSettingsErrorResponseStatusCode) getOAuthSettingsRes() {}
+
+type GetPlatformSessionForbidden ErrorDetails
+
+func (*GetPlatformSessionForbidden) getPlatformSessionRes() {}
+
+type GetPlatformSessionNotFound ErrorDetails
+
+func (*GetPlatformSessionNotFound) getPlatformSessionRes() {}
+
+type GetPlatformSessionUnauthorized ErrorDetails
+
+func (*GetPlatformSessionUnauthorized) getPlatformSessionRes() {}
+
+type GetPlatformTeamNotFound ErrorDetails
+
+func (*GetPlatformTeamNotFound) getPlatformTeamRes() {}
+
+type GetPlatformTeamUnauthorized ErrorDetails
+
+func (*GetPlatformTeamUnauthorized) getPlatformTeamRes() {}
+
+type GetPlatformUserNotFound ErrorDetails
+
+func (*GetPlatformUserNotFound) getPlatformUserRes() {}
+
+type GetPlatformUserPasswordStateForbidden ErrorDetails
+
+func (*GetPlatformUserPasswordStateForbidden) getPlatformUserPasswordStateRes() {}
+
+type GetPlatformUserPasswordStateInternalServerError ErrorDetails
+
+func (*GetPlatformUserPasswordStateInternalServerError) getPlatformUserPasswordStateRes() {}
+
+type GetPlatformUserPasswordStateNotFound ErrorDetails
+
+func (*GetPlatformUserPasswordStateNotFound) getPlatformUserPasswordStateRes() {}
+
+type GetPlatformUserPasswordStateUnauthorized ErrorDetails
+
+func (*GetPlatformUserPasswordStateUnauthorized) getPlatformUserPasswordStateRes() {}
+
+type GetPlatformUserUnauthorized ErrorDetails
+
+func (*GetPlatformUserUnauthorized) getPlatformUserRes() {}
 
 // GetPolicyErrorResponse represents sum type.
 type GetPolicyErrorResponse struct {
@@ -50789,7 +51070,8 @@ func (s *GetSessionErrorResponseStatusCode) SetResponse(val GetSessionErrorRespo
 	s.Response = val
 }
 
-func (*GetSessionErrorResponseStatusCode) getSessionRes() {}
+func (*GetSessionErrorResponseStatusCode) getPlatformSessionRes() {}
+func (*GetSessionErrorResponseStatusCode) getSessionRes()         {}
 
 type GetSessionForbidden ErrorDetails
 
@@ -51060,7 +51342,8 @@ func (s *GetTeamErrorResponseStatusCode) SetResponse(val GetTeamErrorResponse) {
 	s.Response = val
 }
 
-func (*GetTeamErrorResponseStatusCode) getTeamRes() {}
+func (*GetTeamErrorResponseStatusCode) getPlatformTeamRes() {}
+func (*GetTeamErrorResponseStatusCode) getTeamRes()         {}
 
 type GetTeamNotFound ErrorDetails
 
@@ -51327,7 +51610,8 @@ func (s *GetUserErrorResponseStatusCode) SetResponse(val GetUserErrorResponse) {
 	s.Response = val
 }
 
-func (*GetUserErrorResponseStatusCode) getUserRes() {}
+func (*GetUserErrorResponseStatusCode) getPlatformUserRes() {}
+func (*GetUserErrorResponseStatusCode) getUserRes()         {}
 
 type GetUserNotFound ErrorDetails
 
@@ -51596,7 +51880,8 @@ func (s *GetUserPasswordStateErrorResponseStatusCode) SetResponse(val GetUserPas
 	s.Response = val
 }
 
-func (*GetUserPasswordStateErrorResponseStatusCode) getUserPasswordStateRes() {}
+func (*GetUserPasswordStateErrorResponseStatusCode) getPlatformUserPasswordStateRes() {}
+func (*GetUserPasswordStateErrorResponseStatusCode) getUserPasswordStateRes()         {}
 
 type GetUserPasswordStateForbidden ErrorDetails
 
@@ -63204,7 +63489,8 @@ func (s *ListMyConsentsErrorResponseStatusCode) SetResponse(val ListMyConsentsEr
 	s.Response = val
 }
 
-func (*ListMyConsentsErrorResponseStatusCode) listMyConsentsRes() {}
+func (*ListMyConsentsErrorResponseStatusCode) listMyConsentsRes()         {}
+func (*ListMyConsentsErrorResponseStatusCode) listMyPlatformConsentsRes() {}
 
 type ListMyConsentsForbidden ErrorDetails
 
@@ -63265,7 +63551,8 @@ func (s *ListMyConsentsResponseHeaders) SetResponse(val ListMyConsentsResponse) 
 	s.Response = val
 }
 
-func (*ListMyConsentsResponseHeaders) listMyConsentsRes() {}
+func (*ListMyConsentsResponseHeaders) listMyConsentsRes()         {}
+func (*ListMyConsentsResponseHeaders) listMyPlatformConsentsRes() {}
 
 type ListMyIdentityLinksBadRequest ErrorDetails
 
@@ -63534,7 +63821,8 @@ func (s *ListMyIdentityLinksErrorResponseStatusCode) SetResponse(val ListMyIdent
 	s.Response = val
 }
 
-func (*ListMyIdentityLinksErrorResponseStatusCode) listMyIdentityLinksRes() {}
+func (*ListMyIdentityLinksErrorResponseStatusCode) listMyIdentityLinksRes()         {}
+func (*ListMyIdentityLinksErrorResponseStatusCode) listMyPlatformIdentityLinksRes() {}
 
 type ListMyIdentityLinksForbidden ErrorDetails
 
@@ -63807,7 +64095,8 @@ func (s *ListMyPasskeysErrorResponseStatusCode) SetResponse(val ListMyPasskeysEr
 	s.Response = val
 }
 
-func (*ListMyPasskeysErrorResponseStatusCode) listMyPasskeysRes() {}
+func (*ListMyPasskeysErrorResponseStatusCode) listMyPasskeysRes()         {}
+func (*ListMyPasskeysErrorResponseStatusCode) listMyPlatformPasskeysRes() {}
 
 type ListMyPasskeysForbidden ErrorDetails
 
@@ -64089,6 +64378,46 @@ func (*ListMyPersonalAccessTokensForbidden) listMyPersonalAccessTokensRes() {}
 type ListMyPersonalAccessTokensUnauthorized ErrorDetails
 
 func (*ListMyPersonalAccessTokensUnauthorized) listMyPersonalAccessTokensRes() {}
+
+type ListMyPlatformConsentsBadRequest ErrorDetails
+
+func (*ListMyPlatformConsentsBadRequest) listMyPlatformConsentsRes() {}
+
+type ListMyPlatformConsentsForbidden ErrorDetails
+
+func (*ListMyPlatformConsentsForbidden) listMyPlatformConsentsRes() {}
+
+type ListMyPlatformIdentityLinksBadRequest ErrorDetails
+
+func (*ListMyPlatformIdentityLinksBadRequest) listMyPlatformIdentityLinksRes() {}
+
+type ListMyPlatformIdentityLinksForbidden ErrorDetails
+
+func (*ListMyPlatformIdentityLinksForbidden) listMyPlatformIdentityLinksRes() {}
+
+type ListMyPlatformPasskeysBadRequest ErrorDetails
+
+func (*ListMyPlatformPasskeysBadRequest) listMyPlatformPasskeysRes() {}
+
+type ListMyPlatformPasskeysForbidden ErrorDetails
+
+func (*ListMyPlatformPasskeysForbidden) listMyPlatformPasskeysRes() {}
+
+type ListMyPlatformSessionsBadRequest ErrorDetails
+
+func (*ListMyPlatformSessionsBadRequest) listMyPlatformSessionsRes() {}
+
+type ListMyPlatformSessionsForbidden ErrorDetails
+
+func (*ListMyPlatformSessionsForbidden) listMyPlatformSessionsRes() {}
+
+type ListMyPlatformTeamsBadRequest ErrorDetails
+
+func (*ListMyPlatformTeamsBadRequest) listMyPlatformTeamsRes() {}
+
+type ListMyPlatformTeamsForbidden ErrorDetails
+
+func (*ListMyPlatformTeamsForbidden) listMyPlatformTeamsRes() {}
 
 type ListMyProjectsBadRequest ErrorDetails
 
@@ -64663,7 +64992,8 @@ func (s *ListMySessionsErrorResponseStatusCode) SetResponse(val ListMySessionsEr
 	s.Response = val
 }
 
-func (*ListMySessionsErrorResponseStatusCode) listMySessionsRes() {}
+func (*ListMySessionsErrorResponseStatusCode) listMyPlatformSessionsRes() {}
+func (*ListMySessionsErrorResponseStatusCode) listMySessionsRes()         {}
 
 type ListMySessionsForbidden ErrorDetails
 
@@ -64936,7 +65266,8 @@ func (s *ListMyTeamsErrorResponseStatusCode) SetResponse(val ListMyTeamsErrorRes
 	s.Response = val
 }
 
-func (*ListMyTeamsErrorResponseStatusCode) listMyTeamsRes() {}
+func (*ListMyTeamsErrorResponseStatusCode) listMyPlatformTeamsRes() {}
+func (*ListMyTeamsErrorResponseStatusCode) listMyTeamsRes()         {}
 
 type ListMyTeamsForbidden ErrorDetails
 
@@ -64998,6 +65329,66 @@ func (s *ListPersonalAccessTokensResponseHeaders) SetResponse(val ListPersonalAc
 }
 
 func (*ListPersonalAccessTokensResponseHeaders) listMyPersonalAccessTokensRes() {}
+
+type ListPlatformUserIdentityLinksBadRequest ErrorDetails
+
+func (*ListPlatformUserIdentityLinksBadRequest) listPlatformUserIdentityLinksRes() {}
+
+type ListPlatformUserIdentityLinksForbidden ErrorDetails
+
+func (*ListPlatformUserIdentityLinksForbidden) listPlatformUserIdentityLinksRes() {}
+
+type ListPlatformUserIdentityLinksInternalServerError ErrorDetails
+
+func (*ListPlatformUserIdentityLinksInternalServerError) listPlatformUserIdentityLinksRes() {}
+
+type ListPlatformUserIdentityLinksNotFound ErrorDetails
+
+func (*ListPlatformUserIdentityLinksNotFound) listPlatformUserIdentityLinksRes() {}
+
+type ListPlatformUserIdentityLinksUnauthorized ErrorDetails
+
+func (*ListPlatformUserIdentityLinksUnauthorized) listPlatformUserIdentityLinksRes() {}
+
+type ListPlatformUserPasskeysBadRequest ErrorDetails
+
+func (*ListPlatformUserPasskeysBadRequest) listPlatformUserPasskeysRes() {}
+
+type ListPlatformUserPasskeysForbidden ErrorDetails
+
+func (*ListPlatformUserPasskeysForbidden) listPlatformUserPasskeysRes() {}
+
+type ListPlatformUserPasskeysInternalServerError ErrorDetails
+
+func (*ListPlatformUserPasskeysInternalServerError) listPlatformUserPasskeysRes() {}
+
+type ListPlatformUserPasskeysNotFound ErrorDetails
+
+func (*ListPlatformUserPasskeysNotFound) listPlatformUserPasskeysRes() {}
+
+type ListPlatformUserPasskeysUnauthorized ErrorDetails
+
+func (*ListPlatformUserPasskeysUnauthorized) listPlatformUserPasskeysRes() {}
+
+type ListPlatformUserTeamsBadRequest ErrorDetails
+
+func (*ListPlatformUserTeamsBadRequest) listPlatformUserTeamsRes() {}
+
+type ListPlatformUserTeamsForbidden ErrorDetails
+
+func (*ListPlatformUserTeamsForbidden) listPlatformUserTeamsRes() {}
+
+type ListPlatformUserTeamsInternalServerError ErrorDetails
+
+func (*ListPlatformUserTeamsInternalServerError) listPlatformUserTeamsRes() {}
+
+type ListPlatformUserTeamsNotFound ErrorDetails
+
+func (*ListPlatformUserTeamsNotFound) listPlatformUserTeamsRes() {}
+
+type ListPlatformUserTeamsUnauthorized ErrorDetails
+
+func (*ListPlatformUserTeamsUnauthorized) listPlatformUserTeamsRes() {}
 
 // ListPoliciesErrorResponse represents sum type.
 type ListPoliciesErrorResponse struct {
@@ -67209,7 +67600,8 @@ func (s *ListUserIdentityLinksErrorResponseStatusCode) SetResponse(val ListUserI
 	s.Response = val
 }
 
-func (*ListUserIdentityLinksErrorResponseStatusCode) listUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksErrorResponseStatusCode) listPlatformUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksErrorResponseStatusCode) listUserIdentityLinksRes()         {}
 
 type ListUserIdentityLinksForbidden ErrorDetails
 
@@ -67252,7 +67644,8 @@ func (s *ListUserIdentityLinksResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListUserIdentityLinksResponse) listUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksResponse) listPlatformUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksResponse) listUserIdentityLinksRes()         {}
 
 // ListUserIdentityLinksResponseHeaders wraps ListUserIdentityLinksResponse with response headers.
 type ListUserIdentityLinksResponseHeaders struct {
@@ -67280,7 +67673,8 @@ func (s *ListUserIdentityLinksResponseHeaders) SetResponse(val ListUserIdentityL
 	s.Response = val
 }
 
-func (*ListUserIdentityLinksResponseHeaders) listMyIdentityLinksRes() {}
+func (*ListUserIdentityLinksResponseHeaders) listMyIdentityLinksRes()         {}
+func (*ListUserIdentityLinksResponseHeaders) listMyPlatformIdentityLinksRes() {}
 
 type ListUserIdentityLinksUnauthorized ErrorDetails
 
@@ -67553,7 +67947,8 @@ func (s *ListUserPasskeysErrorResponseStatusCode) SetResponse(val ListUserPasske
 	s.Response = val
 }
 
-func (*ListUserPasskeysErrorResponseStatusCode) listUserPasskeysRes() {}
+func (*ListUserPasskeysErrorResponseStatusCode) listPlatformUserPasskeysRes() {}
+func (*ListUserPasskeysErrorResponseStatusCode) listUserPasskeysRes()         {}
 
 type ListUserPasskeysForbidden ErrorDetails
 
@@ -67596,7 +67991,8 @@ func (s *ListUserPasskeysResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListUserPasskeysResponse) listUserPasskeysRes() {}
+func (*ListUserPasskeysResponse) listPlatformUserPasskeysRes() {}
+func (*ListUserPasskeysResponse) listUserPasskeysRes()         {}
 
 // ListUserPasskeysResponseHeaders wraps ListUserPasskeysResponse with response headers.
 type ListUserPasskeysResponseHeaders struct {
@@ -67624,7 +68020,8 @@ func (s *ListUserPasskeysResponseHeaders) SetResponse(val ListUserPasskeysRespon
 	s.Response = val
 }
 
-func (*ListUserPasskeysResponseHeaders) listMyPasskeysRes() {}
+func (*ListUserPasskeysResponseHeaders) listMyPasskeysRes()         {}
+func (*ListUserPasskeysResponseHeaders) listMyPlatformPasskeysRes() {}
 
 type ListUserPasskeysResponsePasskeysItem struct {
 	// The unique identifier of the passkey.
@@ -67936,7 +68333,8 @@ func (s *ListUserTeamsErrorResponseStatusCode) SetResponse(val ListUserTeamsErro
 	s.Response = val
 }
 
-func (*ListUserTeamsErrorResponseStatusCode) listUserTeamsRes() {}
+func (*ListUserTeamsErrorResponseStatusCode) listPlatformUserTeamsRes() {}
+func (*ListUserTeamsErrorResponseStatusCode) listUserTeamsRes()         {}
 
 type ListUserTeamsForbidden ErrorDetails
 
@@ -67979,7 +68377,8 @@ func (s *ListUserTeamsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListUserTeamsResponse) listUserTeamsRes() {}
+func (*ListUserTeamsResponse) listPlatformUserTeamsRes() {}
+func (*ListUserTeamsResponse) listUserTeamsRes()         {}
 
 // ListUserTeamsResponseHeaders wraps ListUserTeamsResponse with response headers.
 type ListUserTeamsResponseHeaders struct {
@@ -68007,7 +68406,8 @@ func (s *ListUserTeamsResponseHeaders) SetResponse(val ListUserTeamsResponse) {
 	s.Response = val
 }
 
-func (*ListUserTeamsResponseHeaders) listMyTeamsRes() {}
+func (*ListUserTeamsResponseHeaders) listMyPlatformTeamsRes() {}
+func (*ListUserTeamsResponseHeaders) listMyTeamsRes()         {}
 
 type ListUserTeamsUnauthorized ErrorDetails
 
@@ -105188,6 +105588,50 @@ type QueryIdpsUnauthorized ErrorDetails
 
 func (*QueryIdpsUnauthorized) queryIdpsRes() {}
 
+type QueryPlatformSessionsBadRequest ErrorDetails
+
+func (*QueryPlatformSessionsBadRequest) queryPlatformSessionsRes() {}
+
+type QueryPlatformSessionsForbidden ErrorDetails
+
+func (*QueryPlatformSessionsForbidden) queryPlatformSessionsRes() {}
+
+type QueryPlatformSessionsUnauthorized ErrorDetails
+
+func (*QueryPlatformSessionsUnauthorized) queryPlatformSessionsRes() {}
+
+type QueryPlatformTeamsBadRequest ErrorDetails
+
+func (*QueryPlatformTeamsBadRequest) queryPlatformTeamsRes() {}
+
+type QueryPlatformTeamsForbidden ErrorDetails
+
+func (*QueryPlatformTeamsForbidden) queryPlatformTeamsRes() {}
+
+type QueryPlatformTeamsNotFound ErrorDetails
+
+func (*QueryPlatformTeamsNotFound) queryPlatformTeamsRes() {}
+
+type QueryPlatformTeamsTooManyRequests ErrorDetails
+
+func (*QueryPlatformTeamsTooManyRequests) queryPlatformTeamsRes() {}
+
+type QueryPlatformTeamsUnauthorized ErrorDetails
+
+func (*QueryPlatformTeamsUnauthorized) queryPlatformTeamsRes() {}
+
+type QueryPlatformUsersBadRequest ErrorDetails
+
+func (*QueryPlatformUsersBadRequest) queryPlatformUsersRes() {}
+
+type QueryPlatformUsersForbidden ErrorDetails
+
+func (*QueryPlatformUsersForbidden) queryPlatformUsersRes() {}
+
+type QueryPlatformUsersUnauthorized ErrorDetails
+
+func (*QueryPlatformUsersUnauthorized) queryPlatformUsersRes() {}
+
 type QueryProjectsBadRequest ErrorDetails
 
 func (*QueryProjectsBadRequest) queryProjectsRes() {}
@@ -105913,7 +106357,8 @@ func (s *QuerySessionsErrorResponseStatusCode) SetResponse(val QuerySessionsErro
 	s.Response = val
 }
 
-func (*QuerySessionsErrorResponseStatusCode) querySessionsRes() {}
+func (*QuerySessionsErrorResponseStatusCode) queryPlatformSessionsRes() {}
+func (*QuerySessionsErrorResponseStatusCode) querySessionsRes()         {}
 
 type QuerySessionsForbidden ErrorDetails
 
@@ -106063,7 +106508,8 @@ func (s *QuerySessionsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QuerySessionsResponse) querySessionsRes() {}
+func (*QuerySessionsResponse) queryPlatformSessionsRes() {}
+func (*QuerySessionsResponse) querySessionsRes()         {}
 
 // QuerySessionsResponseHeaders wraps QuerySessionsResponse with response headers.
 type QuerySessionsResponseHeaders struct {
@@ -106091,7 +106537,8 @@ func (s *QuerySessionsResponseHeaders) SetResponse(val QuerySessionsResponse) {
 	s.Response = val
 }
 
-func (*QuerySessionsResponseHeaders) listMySessionsRes() {}
+func (*QuerySessionsResponseHeaders) listMyPlatformSessionsRes() {}
+func (*QuerySessionsResponseHeaders) listMySessionsRes()         {}
 
 type QuerySessionsUnauthorized ErrorDetails
 
@@ -106418,7 +106865,8 @@ func (s *QueryTeamsErrorResponseStatusCode) SetResponse(val QueryTeamsErrorRespo
 	s.Response = val
 }
 
-func (*QueryTeamsErrorResponseStatusCode) queryTeamsRes() {}
+func (*QueryTeamsErrorResponseStatusCode) queryPlatformTeamsRes() {}
+func (*QueryTeamsErrorResponseStatusCode) queryTeamsRes()         {}
 
 type QueryTeamsForbidden ErrorDetails
 
@@ -106575,7 +107023,8 @@ func (s *QueryTeamsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryTeamsResponse) queryTeamsRes() {}
+func (*QueryTeamsResponse) queryPlatformTeamsRes() {}
+func (*QueryTeamsResponse) queryTeamsRes()         {}
 
 type QueryTeamsTooManyRequests ErrorDetails
 
@@ -106878,7 +107327,8 @@ func (s *QueryUsersErrorResponseStatusCode) SetResponse(val QueryUsersErrorRespo
 	s.Response = val
 }
 
-func (*QueryUsersErrorResponseStatusCode) queryUsersRes() {}
+func (*QueryUsersErrorResponseStatusCode) queryPlatformUsersRes() {}
+func (*QueryUsersErrorResponseStatusCode) queryUsersRes()         {}
 
 type QueryUsersForbidden ErrorDetails
 
@@ -107043,7 +107493,8 @@ func (s *QueryUsersResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryUsersResponse) queryUsersRes() {}
+func (*QueryUsersResponse) queryPlatformUsersRes() {}
+func (*QueryUsersResponse) queryUsersRes()         {}
 
 type QueryUsersUnauthorized ErrorDetails
 
@@ -111322,7 +111773,8 @@ func (s *RevokeMyConsentErrorResponseStatusCode) SetResponse(val RevokeMyConsent
 	s.Response = val
 }
 
-func (*RevokeMyConsentErrorResponseStatusCode) revokeMyConsentRes() {}
+func (*RevokeMyConsentErrorResponseStatusCode) revokeMyConsentRes()         {}
+func (*RevokeMyConsentErrorResponseStatusCode) revokeMyPlatformConsentRes() {}
 
 // RevokeMyConsentNoContent is response for RevokeMyConsent operation.
 type RevokeMyConsentNoContent struct{}
@@ -111592,7 +112044,8 @@ func (s *RevokeMyConsentsErrorResponseStatusCode) SetResponse(val RevokeMyConsen
 	s.Response = val
 }
 
-func (*RevokeMyConsentsErrorResponseStatusCode) revokeMyConsentsRes() {}
+func (*RevokeMyConsentsErrorResponseStatusCode) revokeMyConsentsRes()         {}
+func (*RevokeMyConsentsErrorResponseStatusCode) revokeMyPlatformConsentsRes() {}
 
 // RevokeMyConsentsNoContent is response for RevokeMyConsents operation.
 type RevokeMyConsentsNoContent struct{}
@@ -111965,6 +112418,33 @@ type RevokeMyPersonalAccessTokenUnauthorized ErrorDetails
 
 func (*RevokeMyPersonalAccessTokenUnauthorized) revokeMyPersonalAccessTokenRes() {}
 
+// RevokeMyPlatformConsentNoContent is response for RevokeMyPlatformConsent operation.
+type RevokeMyPlatformConsentNoContent struct{}
+
+func (*RevokeMyPlatformConsentNoContent) revokeMyPlatformConsentRes() {}
+
+// RevokeMyPlatformConsentsNoContent is response for RevokeMyPlatformConsents operation.
+type RevokeMyPlatformConsentsNoContent struct{}
+
+func (*RevokeMyPlatformConsentsNoContent) revokeMyPlatformConsentsRes() {}
+
+// RevokeMyPlatformSessionNoContent is response for RevokeMyPlatformSession operation.
+type RevokeMyPlatformSessionNoContent struct {
+	SetCookie string
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *RevokeMyPlatformSessionNoContent) GetSetCookie() string {
+	return s.SetCookie
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *RevokeMyPlatformSessionNoContent) SetSetCookie(val string) {
+	s.SetCookie = val
+}
+
+func (*RevokeMyPlatformSessionNoContent) revokeMyPlatformSessionRes() {}
+
 // RevokeMySessionErrorResponse represents sum type.
 type RevokeMySessionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -112256,7 +112736,8 @@ func (s *RevokeMySessionErrorResponseStatusCode) SetResponse(val RevokeMySession
 	s.Response = val
 }
 
-func (*RevokeMySessionErrorResponseStatusCode) revokeMySessionRes() {}
+func (*RevokeMySessionErrorResponseStatusCode) revokeMyPlatformSessionRes() {}
+func (*RevokeMySessionErrorResponseStatusCode) revokeMySessionRes()         {}
 
 // RevokeMySessionNoContent is response for RevokeMySession operation.
 type RevokeMySessionNoContent struct {
@@ -112274,6 +112755,40 @@ func (s *RevokeMySessionNoContent) SetSetCookie(val string) {
 }
 
 func (*RevokeMySessionNoContent) revokeMySessionRes() {}
+
+type RevokePlatformSessionForbidden ErrorDetails
+
+func (*RevokePlatformSessionForbidden) revokePlatformSessionRes() {}
+
+// RevokePlatformSessionNoContent is response for RevokePlatformSession operation.
+type RevokePlatformSessionNoContent struct{}
+
+func (*RevokePlatformSessionNoContent) revokePlatformSessionRes() {}
+
+type RevokePlatformSessionUnauthorized ErrorDetails
+
+func (*RevokePlatformSessionUnauthorized) revokePlatformSessionRes() {}
+
+type RevokePlatformUserConsentsForbidden ErrorDetails
+
+func (*RevokePlatformUserConsentsForbidden) revokePlatformUserConsentsRes() {}
+
+type RevokePlatformUserConsentsInternalServerError ErrorDetails
+
+func (*RevokePlatformUserConsentsInternalServerError) revokePlatformUserConsentsRes() {}
+
+// RevokePlatformUserConsentsNoContent is response for RevokePlatformUserConsents operation.
+type RevokePlatformUserConsentsNoContent struct{}
+
+func (*RevokePlatformUserConsentsNoContent) revokePlatformUserConsentsRes() {}
+
+type RevokePlatformUserConsentsNotFound ErrorDetails
+
+func (*RevokePlatformUserConsentsNotFound) revokePlatformUserConsentsRes() {}
+
+type RevokePlatformUserConsentsUnauthorized ErrorDetails
+
+func (*RevokePlatformUserConsentsUnauthorized) revokePlatformUserConsentsRes() {}
 
 // The release cannot be revoked because origins still serve it.
 // Ref: #
@@ -113038,7 +113553,8 @@ func (s *RevokeSessionErrorResponseStatusCode) SetResponse(val RevokeSessionErro
 	s.Response = val
 }
 
-func (*RevokeSessionErrorResponseStatusCode) revokeSessionRes() {}
+func (*RevokeSessionErrorResponseStatusCode) revokePlatformSessionRes() {}
+func (*RevokeSessionErrorResponseStatusCode) revokeSessionRes()         {}
 
 type RevokeSessionForbidden ErrorDetails
 
@@ -113344,7 +113860,8 @@ func (s *RevokeUserConsentsErrorResponseStatusCode) SetResponse(val RevokeUserCo
 	s.Response = val
 }
 
-func (*RevokeUserConsentsErrorResponseStatusCode) revokeUserConsentsRes() {}
+func (*RevokeUserConsentsErrorResponseStatusCode) revokePlatformUserConsentsRes() {}
+func (*RevokeUserConsentsErrorResponseStatusCode) revokeUserConsentsRes()         {}
 
 type RevokeUserConsentsForbidden ErrorDetails
 
@@ -115895,7 +116412,8 @@ func (s *SchemaHeaders) SetResponse(val Schema) {
 	s.Response = val
 }
 
-func (*SchemaHeaders) getMyUserSchemaRes() {}
+func (*SchemaHeaders) getMyPlatformUserSchemaRes() {}
+func (*SchemaHeaders) getMyUserSchemaRes()         {}
 
 // Ref: #
 type SchemaMetadata struct {
@@ -116956,7 +117474,8 @@ func (s *SessNotFoundHeaders) SetResponse(val SessNotFound) {
 	s.Response = val
 }
 
-func (*SessNotFoundHeaders) getMySessionRes() {}
+func (*SessNotFoundHeaders) getMyPlatformSessionRes() {}
+func (*SessNotFoundHeaders) getMySessionRes()         {}
 
 // Merged schema.
 // Ref: #
@@ -117090,8 +117609,10 @@ func (s *SessProjectMismatchHeaders) SetResponse(val SessProjectMismatch) {
 	s.Response = val
 }
 
-func (*SessProjectMismatchHeaders) getMySessionCsrfTokenRes() {}
-func (*SessProjectMismatchHeaders) getMySessionRes()          {}
+func (*SessProjectMismatchHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*SessProjectMismatchHeaders) getMyPlatformSessionRes()          {}
+func (*SessProjectMismatchHeaders) getMySessionCsrfTokenRes()         {}
+func (*SessProjectMismatchHeaders) getMySessionRes()                  {}
 
 // Merged schema.
 // Ref: #
@@ -118935,7 +119456,8 @@ func (s *SessionResponse) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
-func (*SessionResponse) getSessionRes() {}
+func (*SessionResponse) getPlatformSessionRes() {}
+func (*SessionResponse) getSessionRes()         {}
 
 // SessionResponseHeaders wraps SessionResponse with response headers.
 type SessionResponseHeaders struct {
@@ -118963,7 +119485,8 @@ func (s *SessionResponseHeaders) SetResponse(val SessionResponse) {
 	s.Response = val
 }
 
-func (*SessionResponseHeaders) getMySessionRes() {}
+func (*SessionResponseHeaders) getMyPlatformSessionRes() {}
+func (*SessionResponseHeaders) getMySessionRes()         {}
 
 type SessionResponseMetadata map[string]jx.Raw
 
@@ -119180,8 +119703,27 @@ func (s *SessionWithTokenResponseHeaders) SetResponse(val SessionWithTokenRespon
 	s.Response = val
 }
 
-func (*SessionWithTokenResponseHeaders) createSessionRes()   {}
-func (*SessionWithTokenResponseHeaders) exchangeHandoffRes() {}
+func (*SessionWithTokenResponseHeaders) createPlatformSessionRes()   {}
+func (*SessionWithTokenResponseHeaders) createSessionRes()           {}
+func (*SessionWithTokenResponseHeaders) exchangeHandoffRes()         {}
+func (*SessionWithTokenResponseHeaders) exchangePlatformHandoffRes() {}
+
+type SetPlatformUserPasswordBadRequest ErrorDetails
+
+func (*SetPlatformUserPasswordBadRequest) setPlatformUserPasswordRes() {}
+
+type SetPlatformUserPasswordInternalServerError ErrorDetails
+
+func (*SetPlatformUserPasswordInternalServerError) setPlatformUserPasswordRes() {}
+
+// SetPlatformUserPasswordNoContent is response for SetPlatformUserPassword operation.
+type SetPlatformUserPasswordNoContent struct{}
+
+func (*SetPlatformUserPasswordNoContent) setPlatformUserPasswordRes() {}
+
+type SetPlatformUserPasswordNotFound ErrorDetails
+
+func (*SetPlatformUserPasswordNotFound) setPlatformUserPasswordRes() {}
 
 type SetUserPasswordBadRequest ErrorDetails
 
@@ -119842,7 +120384,8 @@ func (s *SetUserPasswordErrorResponseStatusCode) SetResponse(val SetUserPassword
 	s.Response = val
 }
 
-func (*SetUserPasswordErrorResponseStatusCode) setUserPasswordRes() {}
+func (*SetUserPasswordErrorResponseStatusCode) setPlatformUserPasswordRes() {}
+func (*SetUserPasswordErrorResponseStatusCode) setUserPasswordRes()         {}
 
 type SetUserPasswordInternalServerError ErrorDetails
 
@@ -123431,7 +123974,8 @@ func (s *TeamMembership) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*TeamMembership) createTeamMembershipRes() {}
+func (*TeamMembership) createPlatformTeamMembershipRes() {}
+func (*TeamMembership) createTeamMembershipRes()         {}
 
 // The user's participation state on the team.
 type TeamMembershipStatus string
@@ -124384,9 +124928,12 @@ func (s *TeamResponse) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*TeamResponse) createTeamRes() {}
-func (*TeamResponse) getTeamRes()    {}
-func (*TeamResponse) updateTeamRes() {}
+func (*TeamResponse) createPlatformTeamRes() {}
+func (*TeamResponse) createTeamRes()         {}
+func (*TeamResponse) getPlatformTeamRes()    {}
+func (*TeamResponse) getTeamRes()            {}
+func (*TeamResponse) updatePlatformTeamRes() {}
+func (*TeamResponse) updateTeamRes()         {}
 
 // The lifecycle state of a team.
 //
@@ -125414,11 +125961,13 @@ func (s *TooManyRequestsHeaders) SetResponse(val TooManyRequests) {
 	s.Response = val
 }
 
-func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes() {}
-func (*TooManyRequestsHeaders) getFlowStepRes()                     {}
-func (*TooManyRequestsHeaders) setUserPasswordRes()                 {}
-func (*TooManyRequestsHeaders) submitFlowStepRes()                  {}
-func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()      {}
+func (*TooManyRequestsHeaders) completePlatformUserPasskeyRegistrationRes() {}
+func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes()         {}
+func (*TooManyRequestsHeaders) getFlowStepRes()                             {}
+func (*TooManyRequestsHeaders) setPlatformUserPasswordRes()                 {}
+func (*TooManyRequestsHeaders) setUserPasswordRes()                         {}
+func (*TooManyRequestsHeaders) submitFlowStepRes()                          {}
+func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()              {}
 
 // Merged schema.
 // Ref: #
@@ -125472,6 +126021,22 @@ func (s *UnavailableDetails) init() UnavailableDetails {
 	}
 	return m
 }
+
+type UpdateMyPlatformUserBadRequest ErrorDetails
+
+func (*UpdateMyPlatformUserBadRequest) updateMyPlatformUserRes() {}
+
+type UpdateMyPlatformUserConflict ErrorDetails
+
+func (*UpdateMyPlatformUserConflict) updateMyPlatformUserRes() {}
+
+type UpdateMyPlatformUserForbidden ErrorDetails
+
+func (*UpdateMyPlatformUserForbidden) updateMyPlatformUserRes() {}
+
+type UpdateMyPlatformUserUnauthorized ErrorDetails
+
+func (*UpdateMyPlatformUserUnauthorized) updateMyPlatformUserRes() {}
 
 type UpdateMyUserBadRequest ErrorDetails
 
@@ -125884,7 +126449,8 @@ func (s *UpdateMyUserErrorResponseStatusCode) SetResponse(val UpdateMyUserErrorR
 	s.Response = val
 }
 
-func (*UpdateMyUserErrorResponseStatusCode) updateMyUserRes() {}
+func (*UpdateMyUserErrorResponseStatusCode) updateMyPlatformUserRes() {}
+func (*UpdateMyUserErrorResponseStatusCode) updateMyUserRes()         {}
 
 type UpdateMyUserForbidden ErrorDetails
 
@@ -125893,6 +126459,46 @@ func (*UpdateMyUserForbidden) updateMyUserRes() {}
 type UpdateMyUserUnauthorized ErrorDetails
 
 func (*UpdateMyUserUnauthorized) updateMyUserRes() {}
+
+type UpdatePlatformTeamBadRequest ErrorDetails
+
+func (*UpdatePlatformTeamBadRequest) updatePlatformTeamRes() {}
+
+type UpdatePlatformTeamConflict ErrorDetails
+
+func (*UpdatePlatformTeamConflict) updatePlatformTeamRes() {}
+
+type UpdatePlatformTeamForbidden ErrorDetails
+
+func (*UpdatePlatformTeamForbidden) updatePlatformTeamRes() {}
+
+type UpdatePlatformTeamNotFound ErrorDetails
+
+func (*UpdatePlatformTeamNotFound) updatePlatformTeamRes() {}
+
+type UpdatePlatformTeamUnauthorized ErrorDetails
+
+func (*UpdatePlatformTeamUnauthorized) updatePlatformTeamRes() {}
+
+type UpdatePlatformUserBadRequest ErrorDetails
+
+func (*UpdatePlatformUserBadRequest) updatePlatformUserRes() {}
+
+type UpdatePlatformUserConflict ErrorDetails
+
+func (*UpdatePlatformUserConflict) updatePlatformUserRes() {}
+
+type UpdatePlatformUserForbidden ErrorDetails
+
+func (*UpdatePlatformUserForbidden) updatePlatformUserRes() {}
+
+type UpdatePlatformUserNotFound ErrorDetails
+
+func (*UpdatePlatformUserNotFound) updatePlatformUserRes() {}
+
+type UpdatePlatformUserUnauthorized ErrorDetails
+
+func (*UpdatePlatformUserUnauthorized) updatePlatformUserRes() {}
 
 type UpdateProjectBadRequest ErrorDetails
 
@@ -126720,7 +127326,8 @@ func (s *UpdateTeamErrorResponseStatusCode) SetResponse(val UpdateTeamErrorRespo
 	s.Response = val
 }
 
-func (*UpdateTeamErrorResponseStatusCode) updateTeamRes() {}
+func (*UpdateTeamErrorResponseStatusCode) updatePlatformTeamRes() {}
+func (*UpdateTeamErrorResponseStatusCode) updateTeamRes()         {}
 
 type UpdateTeamForbidden ErrorDetails
 
@@ -127159,7 +127766,8 @@ func (s *UpdateUserErrorResponseStatusCode) SetResponse(val UpdateUserErrorRespo
 	s.Response = val
 }
 
-func (*UpdateUserErrorResponseStatusCode) updateUserRes() {}
+func (*UpdateUserErrorResponseStatusCode) updatePlatformUserRes() {}
+func (*UpdateUserErrorResponseStatusCode) updateUserRes()         {}
 
 type UpdateUserForbidden ErrorDetails
 
@@ -127332,11 +127940,16 @@ func (s *User) SetTeamsTruncated(val OptBool) {
 	s.TeamsTruncated = val
 }
 
-func (*User) createUserRes()   {}
-func (*User) getMyUserRes()    {}
-func (*User) getUserRes()      {}
-func (*User) updateMyUserRes() {}
-func (*User) updateUserRes()   {}
+func (*User) createPlatformUserRes()   {}
+func (*User) createUserRes()           {}
+func (*User) getMyPlatformUserRes()    {}
+func (*User) getMyUserRes()            {}
+func (*User) getPlatformUserRes()      {}
+func (*User) getUserRes()              {}
+func (*User) updateMyPlatformUserRes() {}
+func (*User) updateMyUserRes()         {}
+func (*User) updatePlatformUserRes()   {}
+func (*User) updateUserRes()           {}
 
 // Merged schema.
 // Ref: #
@@ -129844,9 +130457,12 @@ func (s *UserNotFound) SetDetails(val OptUserNotFoundDetails) {
 	s.Details = val
 }
 
-func (*UserNotFound) getMyUserRes()       {}
-func (*UserNotFound) getMyUserSchemaRes() {}
-func (*UserNotFound) updateMyUserRes()    {}
+func (*UserNotFound) getMyPlatformUserRes()       {}
+func (*UserNotFound) getMyPlatformUserSchemaRes() {}
+func (*UserNotFound) getMyUserRes()               {}
+func (*UserNotFound) getMyUserSchemaRes()         {}
+func (*UserNotFound) updateMyPlatformUserRes()    {}
+func (*UserNotFound) updateMyUserRes()            {}
 
 // Additional error-specific context.
 type UserNotFoundDetails map[string]jx.Raw
@@ -130036,7 +130652,8 @@ func (s *UserPasswordState) SetSetAt(val OptDateTime) {
 	s.SetAt = val
 }
 
-func (*UserPasswordState) getUserPasswordStateRes() {}
+func (*UserPasswordState) getPlatformUserPasswordStateRes() {}
+func (*UserPasswordState) getUserPasswordStateRes()         {}
 
 // UserPasswordStateHeaders wraps UserPasswordState with response headers.
 type UserPasswordStateHeaders struct {
@@ -130064,7 +130681,8 @@ func (s *UserPasswordStateHeaders) SetResponse(val UserPasswordState) {
 	s.Response = val
 }
 
-func (*UserPasswordStateHeaders) getMyPasswordStateRes() {}
+func (*UserPasswordStateHeaders) getMyPasswordStateRes()         {}
+func (*UserPasswordStateHeaders) getMyPlatformPasswordStateRes() {}
 
 // Merged schema.
 // Ref: #

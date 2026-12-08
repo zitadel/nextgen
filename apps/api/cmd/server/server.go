@@ -804,6 +804,7 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 	if err != nil {
 		return nil, fmt.Errorf("failed to build api servers: %w", err)
 	}
+	apiServers.PlatformProjectID = cfg.Platform.ResolvedProjectID()
 	// Which of the control plane's databases this server reads, in the
 	// start's logs.
 	cellRT.LogPlatformMode()

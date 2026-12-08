@@ -1021,6 +1021,11 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 			if op.OperationID == "" {
 				return nil, fmt.Errorf("%s %s has no operationId", method, path)
 			}
+			if isPlatformTwin(path) {
+				// Served by the platform project's operation, whose
+				// contract this is (platform_paths.go).
+				continue
+			}
 			// ogen names an operation after its operationId, capitalized.
 			name := strings.ToUpper(op.OperationID[:1]) + op.OperationID[1:]
 			if _, dup := ops[name]; dup {
@@ -1053,4 +1058,16 @@ func bundledOperations(t *testing.T) map[string]specOperation {
 	ops, err := bundledOperationsOnce()
 	require.NoError(t, err)
 	return ops
+}
+
+// isPlatformTwin reports whether path is one of the platform's own account
+// paths, which the platform project's operations serve: the router never
+// routes to their own operations.
+func isPlatformTwin(path string) bool {
+	for _, r := range platformRoutes {
+		if r.Platform == path {
+			return true
+		}
+	}
+	return false
 }

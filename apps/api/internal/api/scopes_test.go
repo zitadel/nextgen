@@ -47,7 +47,10 @@ func TestReadScopesReachOnlyReads(t *testing.T) {
 	}
 	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&document))
 	reads := 0
-	for _, item := range document.Paths {
+	for path, item := range document.Paths {
+		if isPlatformTwin(path) {
+			continue
+		}
 		for method, raw := range item {
 			var operation struct {
 				OperationID   string                `json:"operationId"`
@@ -198,7 +201,10 @@ func TestPersonOperationsListScopeInsufficient(t *testing.T) {
 	}
 	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&document))
 	checked := 0
-	for _, item := range document.Paths {
+	for path, item := range document.Paths {
+		if isPlatformTwin(path) {
+			continue // the platform project's operation answers it
+		}
 		for _, raw := range item {
 			var operation struct {
 				OperationID string                `json:"operationId"`

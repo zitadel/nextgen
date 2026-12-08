@@ -25,6 +25,9 @@ type Servers struct {
 	// Probes answers the health probes at the root, which stays their home
 	// for good.
 	Probes Router
+	// PlatformProjectID is the platform project, which serves the platform's
+	// own account paths (/platform/users and the like).
+	PlatformProjectID string
 }
 
 // probePaths are the paths of the health probes, where orchestrators look for
@@ -65,7 +68,7 @@ func MountAPI(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler
 	// Exact path ahead of the prefix catch-all; observe only so tools need
 	// no CSRF or session cookie.
 	mux.Handle(openapibundled.Path, observe(openAPIDocumentHandler()))
-	prefixed := chain(withPathProjects(withLegacyPrimaryTargets(servers.API)))
+	prefixed := chain(withPathProjects(withLegacyPrimaryTargets(servers.API), servers.PlatformProjectID))
 	mux.Handle(client.PathPrefix+"/", prefixed)
 	mux.Handle(client.PathPrefix, prefixed)
 	probes := chain(servers.Probes)

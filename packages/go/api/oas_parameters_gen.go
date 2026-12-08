@@ -27,6 +27,16 @@ type CancelInvitationParams struct {
 	ProjectID ProjectID
 }
 
+// CompletePlatformUserPasskeyRegistrationParams is parameters of completePlatformUserPasskeyRegistration operation.
+type CompletePlatformUserPasskeyRegistrationParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+	// The `registration_id` that `createUserPasskeyRegistration`
+	// (`POST /projects/{project_id}/users/{user_id}/passkeys/registrations`) returns.
+	RegistrationID string
+}
+
 // CompleteProjectClaimParams is parameters of completeProjectClaim operation.
 type CompleteProjectClaimParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
@@ -109,6 +119,36 @@ type CreateInvitationParams struct {
 	ProjectID ProjectID
 }
 
+// CreatePlatformTeamMembershipParams is parameters of createPlatformTeamMembership operation.
+type CreatePlatformTeamMembershipParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID TeamID
+}
+
+// CreatePlatformUserParams is parameters of createPlatformUser operation.
+type CreatePlatformUserParams struct {
+	// Adds the new user to this team: creating the user also creates an active membership in it. Omit it
+	// to create a user with no memberships. Use the `id` that `createTeam`
+	// (`POST /projects/{project_id}/teams`) returns or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) lists.
+	//
+	// This is team membership, not lifecycle ownership. It does not decide who may deprovision the user,
+	// and the created user stays self-owned either way. The owning team is reported on reads as
+	// `metadata.lifecycle_owner_team_id` and cannot be set through this API.
+	//
+	// The team also scopes team-unique attributes for this create: an attribute the schema marks unique
+	// per team is checked against this team's members.
+	TeamID OptTeamID `json:",omitempty,omitzero"`
+}
+
+// CreatePlatformUserPasskeyRegistrationParams is parameters of createPlatformUserPasskeyRegistration operation.
+type CreatePlatformUserPasskeyRegistrationParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+}
+
 // CreateProjectClaimParams is parameters of createProjectClaim operation.
 type CreateProjectClaimParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
@@ -176,6 +216,13 @@ type CreateUserPasskeyRegistrationParams struct {
 	UserID UserID
 }
 
+// DeactivatePlatformTeamParams is parameters of deactivatePlatformTeam operation.
+type DeactivatePlatformTeamParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID TeamID
+}
+
 // DeactivateTeamParams is parameters of deactivateTeam operation.
 type DeactivateTeamParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
@@ -194,6 +241,23 @@ type DeleteGrantParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// DeletePlatformTeamMembershipParams is parameters of deletePlatformTeamMembership operation.
+type DeletePlatformTeamMembershipParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID TeamID
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+}
+
+// DeletePlatformUserParams is parameters of deletePlatformUser operation.
+type DeletePlatformUserParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
 }
 
 // DeleteTeamMembershipParams is parameters of deleteTeamMembership operation.
@@ -242,6 +306,14 @@ type ExchangeHandoffParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
+	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
+	// window return the cached payload without creating a new resource. See details in the endpoint
+	// description.
+	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+// ExchangePlatformHandoffParams is parameters of exchangePlatformHandoff operation.
+type ExchangePlatformHandoffParams struct {
 	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
 	// window return the cached payload without creating a new resource. See details in the endpoint
 	// description.
@@ -416,6 +488,50 @@ type GetOAuthSettingsParams struct {
 	// `buildRelease` (`POST /projects/{project_id}/releases/build`) or `getRelease`
 	// (`GET /projects/{project_id}/releases/{release_id}`) returns.
 	OAuthSettingsID string
+}
+
+// GetPlatformSessionParams is parameters of getPlatformSession operation.
+type GetPlatformSessionParams struct {
+	// The `session_id` that `createSession` (`POST /projects/{project_id}/sessions`) or `exchangeHandoff`
+	// (`POST /projects/{project_id}/sessions/exchange`) returns, or that `querySessions`
+	// (`POST /projects/{project_id}/sessions/query`) lists.
+	SessionID SessionID
+}
+
+// GetPlatformTeamParams is parameters of getPlatformTeam operation.
+type GetPlatformTeamParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID TeamID
+}
+
+// GetPlatformUserParams is parameters of getPlatformUser operation.
+type GetPlatformUserParams struct {
+	// Serves the user only when they hold an active membership in this team, and answers `404` otherwise.
+	// Use the `id` that `createTeam` (`POST /projects/{project_id}/teams`) returns or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) lists.
+	//
+	// This is team membership, not lifecycle ownership: it asks which team the user collaborates in, not
+	// which team may deprovision them. The owning team is reported separately as
+	// `metadata.lifecycle_owner_team_id`, and a user can belong to many teams while owning their own
+	// lifecycle.
+	//
+	// Only active memberships match. A user who has been invited but has not accepted is not served.
+	//
+	// It reads the user's memberships, so it takes the same permission as the `team_id` filter on
+	// `POST /projects/{project_id}/users/query`: `team_membership.read` for a project secret, read on the
+	// whole project for a console session. Otherwise the answer is `403 user.permission_denied`.
+	TeamID OptTeamID `json:",omitempty,omitzero"`
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+}
+
+// GetPlatformUserPasswordStateParams is parameters of getPlatformUserPasswordState operation.
+type GetPlatformUserPasswordStateParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
 }
 
 // GetPolicyParams is parameters of getPolicy operation.
@@ -775,6 +891,56 @@ type ListMyPersonalAccessTokensParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 }
 
+// ListMyPlatformConsentsParams is parameters of listMyPlatformConsents operation.
+type ListMyPlatformConsentsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListMyPlatformIdentityLinksParams is parameters of listMyPlatformIdentityLinks operation.
+type ListMyPlatformIdentityLinksParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListMyPlatformPasskeysParams is parameters of listMyPlatformPasskeys operation.
+type ListMyPlatformPasskeysParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListMyPlatformSessionsParams is parameters of listMyPlatformSessions operation.
+type ListMyPlatformSessionsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListMyPlatformTeamsParams is parameters of listMyPlatformTeams operation.
+type ListMyPlatformTeamsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
 // ListMyProjectsParams is parameters of listMyProjects operation.
 type ListMyProjectsParams struct {
 	// Maximum number of items to return.
@@ -821,6 +987,45 @@ type ListMyTeamsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// ListPlatformUserIdentityLinksParams is parameters of listPlatformUserIdentityLinks operation.
+type ListPlatformUserIdentityLinksParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+}
+
+// ListPlatformUserPasskeysParams is parameters of listPlatformUserPasskeys operation.
+type ListPlatformUserPasskeysParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+}
+
+// ListPlatformUserTeamsParams is parameters of listPlatformUserTeams operation.
+type ListPlatformUserTeamsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
 }
 
 // ListPoliciesParams is parameters of listPolicies operation.
@@ -1120,11 +1325,33 @@ type RevokeMyPersonalAccessTokenParams struct {
 	PersonalAccessTokenID PersonalAccessTokenID
 }
 
+// RevokeMyPlatformConsentParams is parameters of revokeMyPlatformConsent operation.
+type RevokeMyPlatformConsentParams struct {
+	// The consent ID (`consent_<opaque>`): the `id` that `listMyConsents`
+	// (`GET /projects/{project_id}/users/me/consents`) lists.
+	ConsentID ConsentID
+}
+
 // RevokeMySessionParams is parameters of revokeMySession operation.
 type RevokeMySessionParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// RevokePlatformSessionParams is parameters of revokePlatformSession operation.
+type RevokePlatformSessionParams struct {
+	// The `session_id` that `createSession` (`POST /projects/{project_id}/sessions`) or `exchangeHandoff`
+	// (`POST /projects/{project_id}/sessions/exchange`) returns, or that `querySessions`
+	// (`POST /projects/{project_id}/sessions/query`) lists.
+	SessionID SessionID
+}
+
+// RevokePlatformUserConsentsParams is parameters of revokePlatformUserConsents operation.
+type RevokePlatformUserConsentsParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
 }
 
 // RevokeReleaseParams is parameters of revokeRelease operation.
@@ -1186,6 +1413,16 @@ type SearchParams struct {
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
 }
 
+// SetPlatformUserPasswordParams is parameters of setPlatformUserPassword operation.
+type SetPlatformUserPasswordParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
+	// Standard browser `Origin` header. Selects the deployment whose password policy applies. Browsers
+	// send it automatically; no client action is required. Absent when the caller is not a browser.
+	Origin OptURI `json:",omitempty,omitzero"`
+}
+
 // SetUserPasswordParams is parameters of setUserPassword operation.
 type SetUserPasswordParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
@@ -1231,6 +1468,20 @@ type UpdateMyUserParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// UpdatePlatformTeamParams is parameters of updatePlatformTeam operation.
+type UpdatePlatformTeamParams struct {
+	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
+	// (`POST /projects/{project_id}/teams/query`) returns.
+	TeamID TeamID
+}
+
+// UpdatePlatformUserParams is parameters of updatePlatformUser operation.
+type UpdatePlatformUserParams struct {
+	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns.
+	UserID UserID
 }
 
 // UpdateProjectParams is parameters of updateProject operation.

@@ -65,6 +65,9 @@ type operation struct {
 	returnsSecret  bool
 	takesSecret    bool
 	appPlane       bool
+	// platformTwin is a platform account path (x-zitadel-platform-of): the
+	// project operation it names is the tool, for the platform project too.
+	platformTwin bool
 	// self says the operation is a person's own (x-zitadel-self): only the
 	// person, with their session or a token issued for them, calls it, and
 	// no project secret can.
@@ -167,6 +170,7 @@ type documentOperation struct {
 	TakesSecret   bool                        `json:"x-zitadel-takes-secret"`
 	Self          bool                        `json:"x-zitadel-self"`
 	Plane         string                      `json:"x-zitadel-plane"`
+	PlatformOf    string                      `json:"x-zitadel-platform-of"`
 	AgentNote     string                      `json:"x-zitadel-agent-note"`
 	Lists         string                      `json:"x-zitadel-lists"`
 	Tags          []string                    `json:"tags"`
@@ -255,6 +259,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		returnsSecret:  declared.ReturnsSecret,
 		takesSecret:    declared.TakesSecret,
 		appPlane:       declared.Plane == "app",
+		platformTwin:   declared.PlatformOf != "",
 		self:           declared.Self,
 		tags:           declared.Tags,
 	}
@@ -438,7 +443,7 @@ func objectSchema(schema map[string]any) bool {
 // decides who is shown it: a person's own reads are a person's token's, never
 // a project secret's (ADR 094 §6).
 func (op operation) offered() bool {
-	return op.bearer && !op.cookie && !op.appPlane
+	return op.bearer && !op.cookie && !op.appPlane && !op.platformTwin
 }
 
 // bodyArgument is the argument a tool takes its JSON body under.
