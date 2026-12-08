@@ -174,7 +174,11 @@ export class SignInStore {
    */
   private async save(file: CredentialsFile): Promise<void> {
     const folder = await Folder.create(dirname(this.path), { private: true });
-    await folder.chmod(".", 0o700);
+    // Windows keeps no Unix modes, and opening a folder to set one fails there.
+    // The folder is under %APPDATA%, which only its user can read already.
+    if (process.platform !== "win32") {
+      await folder.chmod(".", 0o700);
+    }
     await folder.writeText(basename(this.path), `${JSON.stringify(file, null, 2)}\n`, {
       mode: 0o600,
     });

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, vi } from "vitest";
 
 import { it } from "@tests/fixtures";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 const rosie = vi.hoisted(() => ({ agents: vi.fn() }));
 
@@ -64,6 +65,15 @@ describe("Skills.dirs", () => {
 
     expect(await Skills.dirs(project)).toEqual([".agents/skills", ".claude/skills"]);
   });
+
+  it.skipIf(process.platform === "win32")(
+    "adds to Claude Code's folder too when the project's is a link",
+    async ({ dir: packageRoot, other: project }) => {
+      await symlink(packageRoot, join(project, ".claude"));
+
+      expect(await Skills.dirs(project)).toEqual([".agents/skills", ".claude/skills"]);
+    },
+  );
 });
 
 describe("Skills.add", () => {
@@ -103,4 +113,43 @@ describe("Skills.add", () => {
 
     expect(await readFile(join(elsewhere, "SKILL.md"), "utf8")).toBe("someone else's\n");
   });
+
+  it.skipIf(process.platform === "win32")(
+    "adds through a .claude link that stays inside the project",
+    async ({ dir: packageRoot, other: project }) => {
+      await mkdir(join(project, "agent-config"));
+      await symlink("agent-config", join(project, ".claude"));
+
+      await Skills.add({
+        packageRoot,
+        projectDir: project,
+        skills: ["zitadel-cli"],
+        dirs: [".claude/skills"],
+      });
+
+      expect(
+        await readFile(join(project, "agent-config/skills/zitadel-cli/SKILL.md"), "utf8"),
+      ).toBe("this version\n");
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a .claude link that leads out of the project, naming it",
+    async ({ dir: packageRoot, other: project }) => {
+      const outside = join(packageRoot, "outside");
+      await mkdir(outside);
+      await symlink(outside, join(project, ".claude"));
+
+      const error = await rejectionOf(() => {
+        return Skills.add({
+          packageRoot,
+          projectDir: project,
+          skills: ["zitadel-cli"],
+          dirs: [".claude/skills"],
+        });
+      });
+
+      expect(error).toMatchObject({ code: "ELINK", message: expect.stringContaining(".claude") });
+    },
+  );
 });

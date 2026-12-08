@@ -1,4 +1,4 @@
-import { chmod, mkdir, readdir, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { FsSafeError } from "@openclaw/fs-safe";
@@ -25,6 +25,45 @@ describe("Folder", () => {
 
       expect(text).toBeUndefined();
     });
+
+    it.skipIf(process.platform === "win32")(
+      "reads through a link that stays inside the folder",
+      async ({ dir }) => {
+        await writeFile(join(dir, ".env"), "A=1");
+        await symlink(".env", join(dir, ".env.local"));
+
+        const text = await new Folder(dir).readIfExists(".env.local");
+
+        expect(text).toBe("A=1");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "reads through a linked folder that stays inside the folder",
+      async ({ dir }) => {
+        await mkdir(join(dir, "real"));
+        await writeFile(join(dir, "real", "a.txt"), "x");
+        await symlink("real", join(dir, "linked"));
+
+        const text = await new Folder(dir).readIfExists("linked/a.txt");
+
+        expect(text).toBe("x");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "refuses to read through a link that points outside the folder",
+      async ({ dir, other }) => {
+        await writeFile(join(other, "secret.txt"), "secret");
+        await symlink(join(other, "secret.txt"), join(dir, "link"));
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).readIfExists("link");
+        });
+
+        expect(error).toMatchObject({ code: "ELINK" });
+      },
+    );
   });
 
   describe("writeText", () => {
@@ -119,23 +158,47 @@ describe("Folder", () => {
           return new Folder(folder).writeText("link/x.txt", "pwned");
         });
 
-        expect(error).toMatchObject({ message: "symlink not allowed" });
+        expect(error).toMatchObject({ code: "ELINK" });
         expect(await new Folder(outside).stat("x.txt")).toBeUndefined();
       },
     );
 
     it.skipIf(process.platform === "win32")(
-      "refuses a link at the target, and leaves what it points at untouched",
-      async ({ dir }) => {
-        await writeFile(join(dir, "secret.txt"), "original");
-        await symlink(join(dir, "secret.txt"), join(dir, "a.txt"));
+      "refuses a link at the target that points outside, and leaves what it points at untouched",
+      async ({ dir, other }) => {
+        await writeFile(join(other, "secret.txt"), "original");
+        await symlink(join(other, "secret.txt"), join(dir, "a.txt"));
 
         const error = await rejectionOf(() => {
           return new Folder(dir).writeText("a.txt", "new");
         });
 
-        expect(error).toMatchObject({ message: "symlink not allowed" });
-        expect(await new Folder(dir).readIfExists("secret.txt")).toBe("original");
+        expect(error).toMatchObject({ code: "ELINK" });
+        expect(await readFile(join(other, "secret.txt"), "utf8")).toBe("original");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "writes through a link that stays inside the folder",
+      async ({ dir }) => {
+        await writeFile(join(dir, "CLAUDE.md"), "old");
+        await symlink("CLAUDE.md", join(dir, "AGENTS.md"));
+
+        await new Folder(dir).writeText("AGENTS.md", "new");
+
+        expect(await readFile(join(dir, "CLAUDE.md"), "utf8")).toBe("new");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "keeps a link that stays inside the folder when it writes through it",
+      async ({ dir }) => {
+        await writeFile(join(dir, "CLAUDE.md"), "old");
+        await symlink("CLAUDE.md", join(dir, "AGENTS.md"));
+
+        await new Folder(dir).writeText("AGENTS.md", "new");
+
+        expect((await lstat(join(dir, "AGENTS.md"))).isSymbolicLink()).toBe(true);
       },
     );
 
@@ -150,7 +213,7 @@ describe("Folder", () => {
           return new Folder(join(dir, "linked")).writeText("x.txt", "pwned");
         });
 
-        expect(error).toMatchObject({ message: "symlink not allowed" });
+        expect(error).toMatchObject({ code: "ELINK" });
         expect(await readdir(outside)).toEqual([]);
       },
     );
@@ -225,16 +288,16 @@ describe("Folder", () => {
       expect(await new Folder(dir).stat("missing")).toBeUndefined();
     });
 
-    it.skipIf(process.platform === "win32")("refuses to describe a link", async ({ dir }) => {
-      await writeFile(join(dir, "secret.txt"), "x");
-      await symlink(join(dir, "secret.txt"), join(dir, "link"));
+    it.skipIf(process.platform === "win32")(
+      "describes a link itself, without following it",
+      async ({ dir, other }) => {
+        await symlink(join(other, "secret.txt"), join(dir, "link"));
 
-      const error = await rejectionOf(() => {
-        return new Folder(dir).stat("link");
-      });
+        const entry = await new Folder(dir).stat("link");
 
-      expect(error).toMatchObject({ message: "symlink not allowed" });
-    });
+        expect(entry).toMatchObject({ isLink: true, isFile: false, isDirectory: false });
+      },
+    );
   });
 
   describe("chmod", () => {
@@ -250,18 +313,18 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
-      "refuses to set the mode through a link, and leaves the target's mode alone",
-      async ({ dir }) => {
-        await writeFile(join(dir, "secret.txt"), "x");
-        await chmod(join(dir, "secret.txt"), 0o644);
-        await symlink(join(dir, "secret.txt"), join(dir, "link"));
+      "refuses to set the mode through a link that points outside, and leaves the target's mode alone",
+      async ({ dir, other }) => {
+        await writeFile(join(other, "secret.txt"), "x");
+        await chmod(join(other, "secret.txt"), 0o644);
+        await symlink(join(other, "secret.txt"), join(dir, "link"));
 
         const error = await rejectionOf(() => {
           return new Folder(dir).chmod("link", 0o600);
         });
 
-        expect(error).toMatchObject({ message: "symlink not allowed" });
-        expect(await new Folder(dir).stat("secret.txt")).toMatchObject({ mode: 0o644 });
+        expect(error).toMatchObject({ code: "ELINK" });
+        expect(await new Folder(other).stat("secret.txt")).toMatchObject({ mode: 0o644 });
       },
     );
 
@@ -309,7 +372,7 @@ describe("Folder", () => {
           return new Folder(dir).mkdir("dangling");
         });
 
-        expect(error).toMatchObject({ message: "symlink not allowed" });
+        expect(error).toMatchObject({ code: "ENOENT" });
         expect(await readdir(dir)).toEqual(["dangling"]);
       },
     );
@@ -419,20 +482,21 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
-      "refuses to copy a tree into a folder that is a link",
-      async ({ dir }) => {
+      "refuses to copy a tree into a folder that is a link pointing outside",
+      async ({ dir, other }) => {
         const bundle = join(dir, "bundle");
+        const project = join(dir, "project");
         await mkdir(join(bundle, "skill"), { recursive: true });
         await writeFile(join(bundle, "skill", "a.txt"), "x");
-        await mkdir(join(dir, "real"));
-        await symlink(join(dir, "real"), join(dir, "linked"));
+        await mkdir(project);
+        await symlink(other, join(project, "linked"));
 
         const error = await rejectionOf(() => {
-          return new Folder(dir).copyTreeFrom(new Folder(bundle), "skill", "linked/skill");
+          return new Folder(project).copyTreeFrom(new Folder(bundle), "skill", "linked/skill");
         });
 
-        expect(error).toMatchObject({ message: "symlink not allowed" });
-        expect(await readdir(join(dir, "real"))).toEqual([]);
+        expect(error).toMatchObject({ code: "ELINK" });
+        expect(await readdir(other)).toEqual([]);
       },
     );
 

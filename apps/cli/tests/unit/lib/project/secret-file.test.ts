@@ -7,6 +7,7 @@ import { warnings } from "@/lib/ui";
 import { Project } from "@/lib/project";
 import { SecretFile } from "@/lib/project/secret-file";
 import { scratchDir } from "@tests/fixtures/scratch";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 describe("Project.lockDown", () => {
   it("warns instead of throwing when the mode cannot be applied", async () => {
@@ -61,9 +62,11 @@ describe("SecretFile.write", () => {
       await mkdir(outside);
       await symlink(outside, join(project, ".zitadel"));
 
-      await expect(
-        new SecretFile(join(project, ".zitadel", "secret")).write("s3cret"),
-      ).rejects.toThrow("symlink not allowed");
+      const error = await rejectionOf(() => {
+        return new SecretFile(join(project, ".zitadel", "secret")).write("s3cret");
+      });
+
+      expect(error).toMatchObject({ code: "ELINK" });
 
       expect(await readdir(outside)).toEqual([]);
     },

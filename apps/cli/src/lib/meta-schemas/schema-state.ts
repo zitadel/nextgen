@@ -102,7 +102,7 @@ export class SchemaState {
    *
    * @param path - The project-relative path.
    * @returns The linked segment, or `undefined` when none is a link.
-   * @throws Any error other than a link or a missing segment.
+   * @throws Any error other than a missing segment.
    */
   async linkOnPath(path: string): Promise<string | undefined> {
     const segments = path.split("/");
@@ -111,15 +111,12 @@ export class SchemaState {
     });
     const folder = new Folder(this.cwd);
     for (const prefix of prefixes) {
-      try {
-        if ((await folder.stat(prefix)) === undefined) {
-          return undefined;
-        }
-      } catch (error) {
-        if (error instanceof Error && error.message === "symlink not allowed") {
-          return prefix;
-        }
-        throw error;
+      const entry = await folder.stat(prefix);
+      if (entry === undefined) {
+        return undefined;
+      }
+      if (entry.isLink) {
+        return prefix;
       }
     }
     return undefined;

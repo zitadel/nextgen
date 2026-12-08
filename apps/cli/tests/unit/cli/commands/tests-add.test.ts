@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
-import { pathExists } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { test } from "@tests/fixtures";
 import { parseJson, runCliForTest } from "@tests/helpers/run-cli";
 import { TestKit } from "@/lib/test-kit";
@@ -137,7 +137,7 @@ describe("tests add", () => {
 
       await testsAdd(dir);
 
-      expect(await pathExists(join(dir, TestKit.CONFIG))).toBe(false);
+      expect(await new Folder(dir).stat(TestKit.CONFIG)).toBeUndefined();
     });
   });
 
@@ -213,7 +213,7 @@ describe("tests add", () => {
 
       await testsAdd(dir, "--dry-run");
 
-      expect(await pathExists(join(dir, TestKit.CONFIG))).toBe(false);
+      expect(await new Folder(dir).stat(TestKit.CONFIG)).toBeUndefined();
     });
   });
 });

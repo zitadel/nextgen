@@ -1,5 +1,3 @@
-import { posix } from "node:path";
-
 import { Folder } from "@/lib/folder";
 import { PM } from "@/lib/pm";
 import { ManagedFile } from "@/lib/orca/managed-file";
@@ -62,8 +60,7 @@ export async function withoutExistingTargets(
   const folder = new Folder(cwd);
   for (const op of ops) {
     if (op.kind === "write") {
-      const names = await folder.list(posix.dirname(op.path));
-      if (!names?.includes(posix.basename(op.path))) {
+      if ((await folder.stat(op.path)) === undefined) {
         kept.push(op);
       }
       continue;
@@ -72,8 +69,7 @@ export async function withoutExistingTargets(
       const candidates = typeof op.path === "string" ? [op.path] : op.path;
       const present = await Promise.all(
         candidates.map(async (candidate) => {
-          const names = await folder.list(posix.dirname(candidate));
-          return names?.includes(posix.basename(candidate)) === true;
+          return (await folder.stat(candidate)) !== undefined;
         }),
       );
       if (!present.includes(true)) {

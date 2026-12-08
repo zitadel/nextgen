@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GitDidNotStartError, RepositoryError } from "@/lib/git/errors";
 import { Git, GitResult } from "@/lib/git/git";
 import { GitScratch, isolateGit, write } from "@tests/helpers/git-repo";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 const scratch = new GitScratch();
 
@@ -156,7 +157,11 @@ describe("Git", () => {
     const root = await scratch.committed({ "real/a.txt": "a\n" });
     await symlink(join(root, "real"), join(root, "link"));
 
-    await expect(new Git(root).exists("link/a.txt")).rejects.toThrow("symlink not allowed");
+    const error = await rejectionOf(() => {
+      return new Git(root).exists("link/a.txt");
+    });
+
+    expect(error).toMatchObject({ code: "ELINK" });
   });
 
   it("names git's message in its error", async () => {

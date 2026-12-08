@@ -1,3 +1,4 @@
+import { createReadStream } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { text } from "node:stream/consumers";
@@ -83,7 +84,8 @@ export class ApiCall {
    * Reads a UTF-8 file the user named on the command line. The path may be relative to the
    * working directory, absolute, or climb out of the project, so a {@link Folder} is rooted at the
    * folder that holds the file, after links in the path are resolved: a link the user typed
-   * is followed, as a shell would, and the read itself cannot be sent elsewhere.
+   * is followed, as a shell would, and the read itself cannot be sent elsewhere. A pipe, as
+   * `--file <(cmd)` or `--file /dev/stdin` gives, is read as a stream, as `cat` would.
    *
    * @param path - The path as typed.
    * @returns The file's text.
@@ -92,7 +94,12 @@ export class ApiCall {
    */
   static async readFile(path: string): Promise<string> {
     const real = await realpath(resolve(path));
-    const contents = await File.at(real).readIfExists();
+    const file = File.at(real);
+    const found = await file.stat();
+    if (found !== undefined && !found.isFile && !found.isDirectory) {
+      return text(createReadStream(real));
+    }
+    const contents = await file.readIfExists();
     if (contents === undefined) {
       throw Object.assign(new Error(`ENOENT: no such file or directory, open '${path}'`), {
         code: "ENOENT",

@@ -74,19 +74,16 @@ export class Skills {
    * The project's folders to add the skills to: the shared one, and Claude
    * Code's as well when Claude Code is installed on this machine or the
    * project already has a `.claude/` folder, as one a teammate works on with it
-   * does.
+   * does. A `.claude` that is a link counts too: {@link Skills.add} follows one
+   * that stays in the project and refuses one that leads out of it.
    *
    * @param projectDir - The project's directory.
    * @returns The folders, relative to it.
    */
   static async dirs(projectDir: string): Promise<string[]> {
     const withClaude = [Skills.SHARED_DIR, Skills.CLAUDE_DIR];
-    try {
-      if ((await new Folder(projectDir).stat(".claude")) !== undefined) {
-        return withClaude;
-      }
-    } catch {
-      // A `.claude` that is a link is not a folder to add skills to.
+    if ((await new Folder(projectDir).stat(".claude")) !== undefined) {
+      return withClaude;
     }
     return (await Skills.claudeCodeInstalled()) ? withClaude : [Skills.SHARED_DIR];
   }
@@ -101,6 +98,7 @@ export class Skills {
    * @param options.projectDir - The project's directory.
    * @param options.skills - The skills to add.
    * @param options.dirs - The folders, relative to the project, to add them to.
+   * @throws When a folder on the way is a link that leads out of the project.
    */
   static async add(options: {
     packageRoot: string;

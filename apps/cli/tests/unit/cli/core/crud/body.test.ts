@@ -1,5 +1,8 @@
+import { createWriteStream } from "node:fs";
 import { symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+
+import { execa } from "execa";
 
 import { describe, expect } from "vitest";
 
@@ -29,6 +32,16 @@ describe("readRawBody", () => {
     await expect(readRawBody({ file: join(dir, "link.json") }, RETRY)).resolves.toEqual({
       name: "from-file",
     });
+  });
+
+  it.skipIf(process.platform === "win32")("reads --file from a pipe", async ({ dir }) => {
+    const pipe = join(dir, "body.pipe");
+    await execa("mkfifo", [pipe]);
+    createWriteStream(pipe).end('{"name":"from-pipe"}');
+
+    const body = await readRawBody({ file: pipe }, RETRY);
+
+    expect(body).toEqual({ name: "from-pipe" });
   });
 
   it("says a --file that is not there does not exist", async ({ dir }) => {

@@ -49,14 +49,17 @@ describe("Workspace", () => {
     expect(await workspaceIn(dir).inspect(join(dir, "f", "below"))).toBeUndefined();
   });
 
-  it.skipIf(process.platform === "win32")("refuses to inspect a link", async ({ dir }) => {
-    await new Folder(dir).writeText("secret.txt", "x");
-    await symlink(join(dir, "secret.txt"), join(dir, "link"));
+  it.skipIf(process.platform === "win32")(
+    "reports a link as a link, without following it",
+    async ({ dir }) => {
+      await new Folder(dir).writeText("secret.txt", "x");
+      await symlink(join(dir, "secret.txt"), join(dir, "link"));
 
-    await expect(workspaceIn(dir).inspect(join(dir, "link"))).rejects.toMatchObject({
-      message: "symlink not allowed",
-    });
-  });
+      const entry = await workspaceIn(dir).inspect(join(dir, "link"));
+
+      expect(entry).toMatchObject({ isLink: true, isFile: false });
+    },
+  );
 
   for (const atomic of [false, true]) {
     it(`keeps the mode of a file a plain edit rewrites (atomic: ${String(atomic)})`, async ({

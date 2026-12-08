@@ -1,8 +1,10 @@
 import { spawn } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
-import { open } from "node:fs/promises";
+import { createReadStream, readFileSync, readdirSync } from "node:fs";
+import { open, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname } from "node:path";
+import { StringDecoder } from "node:string_decoder";
+import { buffer } from "node:stream/consumers";
 
 import { resolveServerBinary, serverBinaryPath } from "@zitadel/server/binary";
 import { execa } from "execa";
@@ -390,16 +392,22 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
 /**
  * A log file another process appends to, read a part at a time: each
  * {@link AppendedLog.next} returns what was written since the one before, the
- * first the whole file. The file is read whole each time and the part already
- * returned is cut off, so nothing written in between is lost. A read can end
- * inside a character, which the file's text shows as a trailing replacement
- * character; that is held back until the rest of the character is written.
+ * first the whole file. Only the new bytes are read, from where the last read
+ * ended, so following a large log does not read it all again every time. A
+ * part can end inside a character, so the decoder keeps a character's first
+ * bytes until the rest are read.
+ *
+ * @remarks
+ * This reads with `node:fs`, not `Folder`: `Folder` reads whole files only, and
+ * this is the CLI's own log in its data folder, which it only reads.
  */
 export class AppendedLog {
   /** The log file's path. */
   private readonly path: string;
-  /** How many characters of the file have been returned. */
-  private returned = 0;
+  /** Turns bytes into text, keeping a character cut in two until its rest arrives. */
+  private readonly decoder = new StringDecoder("utf8");
+  /** How many bytes of the file have been read. */
+  private offset = 0;
 
   /**
    * @param path - The log file. It need not exist yet.
@@ -412,16 +420,30 @@ export class AppendedLog {
    * Reads what was appended since the last call.
    *
    * @returns The new text, or an empty string when there is none or the file is missing. A file
-   *   shorter than what was returned of it is another one, as after it was deleted, and is
-   *   returned from the top.
+   *   shorter than what was read of it is another one, as after it was deleted, and is read
+   *   from the top.
    * @throws When the file exists and cannot be read.
    */
   async next(): Promise<string> {
-    const text = await BinaryLauncher.readLog(this.path);
-    const whole = text.endsWith("\uFFFD") ? text.slice(0, -1) : text;
-    const from = whole.length < this.returned ? 0 : this.returned;
-    this.returned = whole.length;
-    return whole.slice(from);
+    try {
+      const { size } = await stat(this.path);
+      if (size < this.offset) {
+        this.offset = 0;
+      }
+      if (size === this.offset) {
+        return "";
+      }
+      const bytes = await buffer(
+        createReadStream(this.path, { start: this.offset, end: size - 1 }),
+      );
+      this.offset += bytes.length;
+      return this.decoder.write(bytes);
+    } catch (error) {
+      if (isErrno(error, "ENOENT")) {
+        return "";
+      }
+      throw error;
+    }
   }
 }
 

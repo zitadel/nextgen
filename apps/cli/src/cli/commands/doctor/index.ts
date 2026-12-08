@@ -38,6 +38,7 @@ import {
   checkCliVersion,
   type CheckContext,
   type CheckOutcome,
+  outcomeOf,
   SANITY_CHECKS,
 } from "./checks";
 import { LocalRuntimeChecks } from "./checks/local-runtime";
@@ -772,7 +773,7 @@ export default class Doctor extends Telemetered(
     if (hasConfig && flags.fix) {
       const before = await Promise.all(
         SANITY_CHECKS.map((check) => {
-          return check.run(ctx);
+          return outcomeOf(check, ctx);
         }),
       );
       for (const [index, check] of SANITY_CHECKS.entries()) {
@@ -798,7 +799,7 @@ export default class Doctor extends Telemetered(
     const projectChecks = hasConfig
       ? await Promise.all(
           SANITY_CHECKS.map((check) => {
-            return check.run(ctx);
+            return outcomeOf(check, ctx);
           }),
         )
       : [];
