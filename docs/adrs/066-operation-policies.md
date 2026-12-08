@@ -846,11 +846,22 @@ its rule has the name without the ending: the rule `mfa` reads the setting
 `mfa_enabled`. A setting that holds a limit and its rule keep one name, such
 as `max_age_seconds`, and so do the rules of the three existing policies.
 
-A rule still reads exactly one setting, and each setting is read by exactly
-one rule. `policy.New()` no longer compares the two names. The rule name is
-the key of a violation, the key in `constraints` and the suffix of the login
-text key, and the value is the setting's value. A denial by the rule `mfa` has
-`{ "violations": { "mfa": true } }`.
+The server no longer checks that a rule and its setting have the same name.
+
+A client sees the rule name, not the setting name, in three places.
+
+- **A denial.** The rule name is the key in `violations`.
+- **The `constraints` projection.** The rule name is the key.
+- **The login text.** The login UI looks up the message for a failed rule by
+  a text key that ends with the rule name, such as
+  `error.x-auth-methods#password_min_length` for the rule `min_length`.
+
+The value beside the rule name is the value of the rule's setting. A project
+sets `mfa_enabled` to `true`, and a denial by the rule `mfa` has this body.
+
+```json
+{ "violations": { "mfa": true } }
+```
 
 Each gate looks up its operation in the template when the server starts, and
 the server does not start if the template does not list the operation. An
@@ -902,11 +913,12 @@ same limit after the upgrade, without a change to its policy file. The rule
 for a server upgrade in [Data model](#data-model) does not cover this case,
 because a longer list rejects no stored policy.
 
-A rule that is new in the upgrade can be listed for any operation, because
-no stored policy sets its setting yet. A server upgrade also never removes
-a rule from a list. A project sets the rule's setting to have it enforced
-in the operations that list the rule, and a removal would stop the
-enforcement in one of them without a change to the policy file.
+A rule that is new in the upgrade and reads a setting that is new in the
+upgrade can be listed for any operation, because no stored policy sets the
+setting yet. A server upgrade also never removes a rule from a list. A
+project sets the rule's setting to have it enforced in the operations that
+list the rule, and a removal would stop the enforcement in one of them
+without a change to the policy file.
 
 The compatibility record (`internal/policy/testdata/settings_compat.json`)
 holds the `operations` lists of each policy beside its settings and config
