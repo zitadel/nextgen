@@ -463,9 +463,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
               help: true,
             }),
             initialValue:
-              replaced?.type === "project_member"
-                ? replaced.project_member.relation
-                : "viewer",
+              replaced?.type === "project_member" ? replaced.project_member.relation : "viewer",
             options: RELATIONS.map((relationOption) => {
               return {
                 value: relationOption,

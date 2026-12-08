@@ -111,6 +111,16 @@ describe("landing routes", () => {
       http.get("http://localhost/api/v1/schemas/sch_1", () =>
         HttpResponse.json({ id: "sch_1", schema: { properties: {} }, metadata: {} }),
       ),
+      // User detail reads the selected project for activation-invite copy.
+      http.get("http://localhost/api/v1/projects/:projectId", ({ params }) =>
+        HttpResponse.json({
+          id: params.projectId,
+          name: String(params.projectId),
+          origins: [],
+          created_at: "2026-07-01T00:00:00Z",
+          updated_at: "2026-07-01T00:00:00Z",
+        }),
+      ),
     );
     const router = await renderAt("/users/usr_1");
 
