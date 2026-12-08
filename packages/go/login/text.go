@@ -51,8 +51,6 @@ type Texts struct {
 	Locale string
 }
 
-// lookup is key's copy in the locale, else in English. ok tells a key the
-// catalogs lack from one whose copy is deliberately empty.
 // catalog is the catalog the locale renders from: its own when it is built
 // in, else English. A variant key is offered only when this one has it, so a
 // localised plain sentence always beats an English variant.
@@ -64,6 +62,8 @@ func (t Texts) catalog() map[string]string {
 	return all["en"]
 }
 
+// lookup is key's copy in the locale, else in English. ok tells a key the
+// catalogs lack from one whose copy is deliberately empty.
 func (t Texts) lookup(key string) (string, bool) {
 	all := catalogs()
 	if v, ok := all[t.Locale][key]; ok {
