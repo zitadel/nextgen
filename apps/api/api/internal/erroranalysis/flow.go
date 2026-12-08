@@ -501,6 +501,14 @@ func (f *frame) callErrors(call *ast.CallExpr) codeSet {
 		return codes
 	}
 
+	// A callee with no error result returns no error, whatever it calls. Walking
+	// it anyway is not only wasted: the http.ResponseWriter wrappers each call
+	// the next one's WriteHeader, so dispatch over every wrapper recurses
+	// through all of them, and as a cycle none of it is cached.
+	if !returnsError(fn) {
+		return codes
+	}
+
 	if code, ok := f.a.errorConstructor(fn); ok {
 		codes.add(code)
 		return codes
@@ -1029,6 +1037,22 @@ func unparen(e ast.Expr) ast.Expr {
 func containsType(list []types.Type, t types.Type) bool {
 	for _, existing := range list {
 		if types.Identical(existing, t) {
+			return true
+		}
+	}
+	return false
+}
+
+// returnsError reports whether one of fn's results can carry an error, the
+// only place an error reaches a caller.
+func returnsError(fn *types.Func) bool {
+	sig, _ := fn.Type().(*types.Signature)
+	if sig == nil {
+		return true
+	}
+	results := sig.Results()
+	for i := range results.Len() {
+		if implementsError(results.At(i).Type()) {
 			return true
 		}
 	}
