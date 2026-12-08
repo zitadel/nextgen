@@ -420,6 +420,39 @@ func (s *InvitationService) inviterRefs(ctx context.Context, projectID string, i
 // layer provides it (api.ProjectRoleCheck), next to the other authz checks.
 type ProjectRoleCheck func(ctx context.Context, stmts AllStatements, projectID, userID string) (string, error)
 
+// ensureInvitationAcceptAuthority rechecks project eligibility and the
+// creator's admin role at accept time (ADR 086 §10). A project secret names
+// no user, so only the project check applies when CreatedBy is nil.
+func ensureInvitationAcceptAuthority(
+	ctx context.Context,
+	stmts AllStatements,
+	platformProjectID string,
+	projectRole ProjectRoleCheck,
+	entity *domain.Invitation,
+) error {
+	claimed, err := projectIsClaimedOrExempt(ctx, stmts, platformProjectID, entity.ProjectID)
+	if err != nil {
+		return err
+	}
+	if !claimed {
+		return domain.ErrInvitationProjectUnclaimed()
+	}
+	if entity.CreatedBy == nil {
+		return nil
+	}
+	if projectRole == nil {
+		return domain.ErrInternal(fmt.Errorf("invitation accept: project role check is not configured"))
+	}
+	role, err := projectRole(ctx, stmts, entity.ProjectID, *entity.CreatedBy)
+	if err != nil {
+		return err
+	}
+	if role != domain.ProjectRoleAdmin {
+		return domain.ErrInvitationInviterNotAdmin()
+	}
+	return nil
+}
+
 // Lookup finds a pending invitation by its link's token for userID.
 func (s *InvitationService) Lookup(ctx context.Context, token, userID string) (_ *InvitationLookup, err error) {
 	ctx, end := startSpan(ctx, "InvitationService.Lookup")
@@ -480,22 +513,8 @@ func (s *InvitationService) Accept(ctx context.Context, token, userID string) (_
 		if err != nil {
 			return err
 		}
-		claimed, err := projectIsClaimedOrExempt(ctx, stmts, s.platformProjectID, entity.ProjectID)
-		if err != nil {
+		if err := ensureInvitationAcceptAuthority(ctx, stmts, s.platformProjectID, s.projectRole, entity); err != nil {
 			return err
-		}
-		if !claimed {
-			return domain.ErrInvitationProjectUnclaimed()
-		}
-		// A project secret names no user, so only the project check applies.
-		if entity.CreatedBy != nil {
-			role, err := s.projectRole(ctx, stmts, entity.ProjectID, *entity.CreatedBy)
-			if err != nil {
-				return err
-			}
-			if role != domain.ProjectRoleAdmin {
-				return domain.ErrInvitationInviterNotAdmin()
-			}
 		}
 		// The guarded status change goes first: it locks the row, so a racing
 		// accept misses here instead of colliding on the grant.

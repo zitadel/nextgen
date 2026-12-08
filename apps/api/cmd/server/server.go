@@ -374,6 +374,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		userLookup,
 		projectHashers,
 		passwordHasher,
+		api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()),
+		cfg.Platform.ResolvedProjectID(),
 	)
 	sessionService := service.NewSessionService(serviceDBPool, userRefs, cfg.Session)
 	projectService := service.NewProjectService(
@@ -585,23 +587,25 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return err
 	}
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
-		SecretScopes:   secretScopes,
-		NoConsentSkip:  !cfg.OAuth.ConsentSkip,
-		DB:             serviceDBPool,
-		Schemas:        storageSchemaResolver,
-		SchemaStore:    schemaStore,
-		AuthAttempts:   authAttemptSvc,
-		AuthRequests:   authRequestService,
-		Clients:        clientDirectory,
-		Users:          userService,
-		IDPConnections: idpConnectionService,
-		Keys:           keyService,
-		Variables:      variableService,
-		Hashers:        projectHashers,
-		Passwords:      passwordPolicy,
-		Protection:     signupProtection,
-		HTTPClient:     egressClient,
-		Root:           cfg.Platform.RootAccount(),
+		SecretScopes:      secretScopes,
+		NoConsentSkip:     !cfg.OAuth.ConsentSkip,
+		DB:                serviceDBPool,
+		Schemas:           storageSchemaResolver,
+		SchemaStore:       schemaStore,
+		AuthAttempts:      authAttemptSvc,
+		AuthRequests:      authRequestService,
+		Clients:           clientDirectory,
+		Users:             userService,
+		IDPConnections:    idpConnectionService,
+		Keys:              keyService,
+		Variables:         variableService,
+		Hashers:           projectHashers,
+		Passwords:         passwordPolicy,
+		Protection:        signupProtection,
+		HTTPClient:        egressClient,
+		Root:              cfg.Platform.RootAccount(),
+		ProjectRole:       api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()),
+		PlatformProjectID: cfg.Platform.ResolvedProjectID(),
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
