@@ -107,6 +107,8 @@ export class ZitadelSession extends ZitadelSurface {
    * In the second case the page's own path, query and hash go along as `next`, so signing in again
    * returns here. Unset, the card only stops showing the identity. Set it on a page that only
    * makes sense signed in.
+   * Give every session element on a page the same value: each one navigates on its own, and the
+   * last one to finish wins.
    */
   @property({ type: String, attribute: "post-sign-out-url" }) accessor postSignOutUrl = "";
 

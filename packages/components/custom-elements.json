@@ -11907,7 +11907,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path, query and hash go along as `next`, so signing in again\nreturns here. Unset, the control only stops rendering. Set it on a page that only makes\nsense signed in.",
+              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path, query and hash go along as `next`, so signing in again\nreturns here. Unset, the control only stops rendering. Set it on a page that only makes\nsense signed in.\nGive every session element on a page the same value: each one navigates on its own, and the\nlast one to finish wins.",
               "attribute": "post-sign-out-url"
             },
             {
@@ -12173,7 +12173,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path, query and hash go along as `next`, so signing in again\nreturns here. Unset, the control only stops rendering. Set it on a page that only makes\nsense signed in.",
+              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path, query and hash go along as `next`, so signing in again\nreturns here. Unset, the control only stops rendering. Set it on a page that only makes\nsense signed in.\nGive every session element on a page the same value: each one navigates on its own, and the\nlast one to finish wins.",
               "fieldName": "postSignOutUrl"
             },
             {
@@ -12281,7 +12281,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path, query and hash go along as `next`, so signing in again\nreturns here. Unset, the card only stops showing the identity. Set it on a page that only\nmakes sense signed in.",
+              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path, query and hash go along as `next`, so signing in again\nreturns here. Unset, the card only stops showing the identity. Set it on a page that only\nmakes sense signed in.\nGive every session element on a page the same value: each one navigates on its own, and the\nlast one to finish wins.",
               "attribute": "post-sign-out-url"
             },
             {
@@ -12544,7 +12544,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path, query and hash go along as `next`, so signing in again\nreturns here. Unset, the card only stops showing the identity. Set it on a page that only\nmakes sense signed in.",
+              "description": "URL to navigate to after a successful sign-out, and once another tab ends the session.\n\nIn the second case the page's own path, query and hash go along as `next`, so signing in again\nreturns here. Unset, the card only stops showing the identity. Set it on a page that only\nmakes sense signed in.\nGive every session element on a page the same value: each one navigates on its own, and the\nlast one to finish wins.",
               "fieldName": "postSignOutUrl"
             },
             {

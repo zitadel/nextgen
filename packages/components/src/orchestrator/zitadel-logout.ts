@@ -181,6 +181,8 @@ export class ZitadelLogout extends ZitadelConfigured {
    * In the second case the page's own path, query and hash go along as `next`, so signing in again
    * returns here. Unset, the control only stops rendering. Set it on a page that only makes
    * sense signed in.
+   * Give every session element on a page the same value: each one navigates on its own, and the
+   * last one to finish wins.
    */
   @property({ type: String, attribute: "post-sign-out-url" }) accessor postSignOutUrl = "";
 
