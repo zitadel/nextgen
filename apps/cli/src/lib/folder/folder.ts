@@ -674,17 +674,32 @@ export class File {
   }
 
   /**
-   * Writes the file, as {@link Folder.writeText} does in the file's own directory.
+   * Writes the file, as {@link Folder.writeText} does. The path is the caller's own, so a link
+   * on it is followed, wherever it points, and the file it reaches is written. A credential or
+   * an `exclusive` write never follows a link: it is written in the file's own directory, which
+   * refuses one.
    *
    * @param text - What to write.
    * @param options - As {@link Folder.writeText} takes them.
-   * @throws When `exclusive` is set and the file exists, or the file is a link that points outside its directory.
+   * @throws When `exclusive` is set and the file exists, or a credential or `exclusive` write
+   *   meets a link.
    */
   async writeText(
     text: string,
     options: { mode?: number; exclusive?: boolean; atomic?: boolean; credential?: boolean } = {},
   ): Promise<void> {
-    await this.folder.writeText(this.name, text, options);
+    if (options.credential === true || options.exclusive === true) {
+      await this.folder.writeText(this.name, text, options);
+      return;
+    }
+    const reached = await realpath(this.path).catch(() => {
+      return undefined;
+    });
+    if (reached === undefined) {
+      await this.folder.writeText(this.name, text, options);
+      return;
+    }
+    await new Folder(dirname(reached)).writeText(basename(reached), text, options);
   }
 
   /**

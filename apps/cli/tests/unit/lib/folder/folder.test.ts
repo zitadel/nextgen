@@ -1,8 +1,10 @@
+import { existsSync, statSync } from "node:fs";
 import {
   chmod,
   link,
   lstat,
   mkdir,
+  mkdtemp,
   readdir,
   readFile,
   realpath,
@@ -10,6 +12,7 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, parse, relative } from "node:path";
 
 import { execa } from "execa";
@@ -21,6 +24,13 @@ import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
 import { Folder, type FolderEntry } from "@/lib/folder";
+
+/** A folder on another filesystem than the temporary folder, where one exists (Linux). */
+const SHARED_MEMORY = "/dev/shm";
+
+/** Whether {@link SHARED_MEMORY} lies on another filesystem, so a rename to it gives EXDEV. */
+const ACROSS_DEVICES =
+  existsSync(SHARED_MEMORY) && statSync(SHARED_MEMORY).dev !== statSync(tmpdir()).dev;
 
 describe("Folder", () => {
   describe("readIfExists", () => {
@@ -800,6 +810,15 @@ describe("Folder", () => {
   });
 
   describe("move", () => {
+    it.runIf(ACROSS_DEVICES)("moves a folder to another filesystem", async ({ dir }) => {
+      const away = await mkdtemp(join(SHARED_MEMORY, "folder-"));
+      await writeFile(join(away, "a.txt"), "moved");
+
+      await new Folder("/").move(relative("/", away), relative("/", join(dir, "moved")));
+
+      expect(await readFile(join(dir, "moved", "a.txt"), "utf8")).toBe("moved");
+    });
+
     it("moves a file to a new name", async ({ dir }) => {
       await writeFile(join(dir, "a.txt"), "x");
 
@@ -933,6 +952,47 @@ describe("Folder", () => {
 
       expect(entry).toBeUndefined();
     });
+
+    it.skipIf(process.platform === "win32")(
+      "writes the file a link reaches when it points outside its own folder",
+      async ({ dir, other }) => {
+        await writeFile(join(other, "credentials.json"), "old");
+        await symlink(join(other, "credentials.json"), join(dir, "credentials.json"));
+
+        await Folder.file(join(dir, "credentials.json")).writeText("new", {
+          mode: 0o600,
+          atomic: true,
+        });
+
+        expect(await readFile(join(other, "credentials.json"), "utf8")).toBe("new");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "keeps the link when it writes the file the link reaches",
+      async ({ dir, other }) => {
+        await writeFile(join(other, "credentials.json"), "old");
+        await symlink(join(other, "credentials.json"), join(dir, "credentials.json"));
+
+        await Folder.file(join(dir, "credentials.json")).writeText("new", { atomic: true });
+
+        expect((await lstat(join(dir, "credentials.json"))).isSymbolicLink()).toBe(true);
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "refuses to write a credential through a link that points outside its own folder",
+      async ({ dir, other }) => {
+        await writeFile(join(other, "secret"), "theirs");
+        await symlink(join(other, "secret"), join(dir, "secret"));
+
+        const error = await rejectionOf(() => {
+          return Folder.file(join(dir, "secret")).writeText("ours", { credential: true });
+        });
+
+        expect(error).toMatchObject({ code: "ELINK" });
+      },
+    );
   });
 });
 

@@ -1,4 +1,4 @@
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { isErrno } from "@/lib/errno";
@@ -179,7 +179,7 @@ export class SignInStore {
     if (process.platform !== "win32") {
       await folder.chmod(".", 0o700);
     }
-    await folder.writeText(basename(this.path), `${JSON.stringify(file, null, 2)}\n`, {
+    await Folder.file(this.path).writeText(`${JSON.stringify(file, null, 2)}\n`, {
       mode: 0o600,
       atomic: true,
     });

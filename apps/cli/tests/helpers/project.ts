@@ -1,18 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import {
-  chmod,
-  mkdir,
-  readdir,
-  readFile,
-  realpath,
-  rename,
-  rm,
-  stat,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { parseEnv, promisify } from "node:util";
@@ -2204,20 +2193,6 @@ export class ScaffoldedApp {
   /** Removes the local secret, as a developer who deleted `.zitadel/secret` would. */
   losesItsLocalSecret(): Promise<void> {
     return this.deleteProjectFile(".zitadel/secret");
-  }
-
-  /** Links `.agents` to a folder of skills outside the app, as a developer sharing them would. */
-  async sharesItsSkillsFromOutside(): Promise<void> {
-    const outside = `${this.path}-agents`;
-    await mkdir(join(outside, "skills"), { recursive: true });
-    await symlink(outside, join(this.path, ".agents"));
-  }
-
-  /** Moves `.zitadel` out of the app and links it back, as a developer sharing it would. */
-  async keepsItsStateOutside(): Promise<void> {
-    const outside = `${this.path}-zitadel`;
-    await rename(join(this.path, ".zitadel"), outside);
-    await symlink(outside, join(this.path, ".zitadel"));
   }
 
   /** Removes a committed connection file, as the developer owning it would. */
