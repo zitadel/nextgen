@@ -106,8 +106,8 @@ func ErrInvitationRedeemViaFlow() Error {
 type InvitationType string
 
 const (
-	InvitationTypeProjectMember   InvitationType = "project_member"
-	InvitationTypeUserActivation  InvitationType = "user_activation"
+	InvitationTypeProjectMember  InvitationType = "project_member"
+	InvitationTypeUserActivation InvitationType = "user_activation"
 )
 
 // InvitationStatus is an invitation's lifecycle status. Storage keeps pending,

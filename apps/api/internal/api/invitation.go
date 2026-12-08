@@ -47,6 +47,13 @@ func (h *Handler) CreateInvitation(ctx context.Context, req api.CreateInvitation
 	if err != nil {
 		return nil, err
 	}
+	// user_activation mints a credential-establishment link for an existing
+	// user; hold the same cover check as requireCredentialTier (ADR 094 §4).
+	if input.Type == domain.InvitationTypeUserActivation {
+		if err := h.requireUserCover(ctx, userAccess, input.ProjectID, input.UserActivation.UserID); err != nil {
+			return nil, err
+		}
+	}
 	if err := requireReplaceScopes(ctx, input); err != nil {
 		return nil, err
 	}

@@ -217,6 +217,94 @@ func TestProjectUpdated_PayloadCarriesPasswordHashAlgorithm(t *testing.T) {
 	})
 }
 
+func TestProjectUpdated_PayloadCarriesInvitationLoginURL(t *testing.T) {
+	t.Parallel()
+
+	newService := func(t *testing.T, gotEvent **domain.Event, loginURL string) service.ProjectService {
+		t.Helper()
+		ctrl := gomock.NewController(t)
+		pool := servicemocks.NewMockPool(ctrl)
+		keyService := servicemocks.NewMockKeyService(ctrl)
+		statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+		statements := servicemocks.NewMockAllStatements(ctrl)
+		pool.EXPECT().Statements().Return(statements).AnyTimes()
+		pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(ctx context.Context, tx func(context.Context, service.Statementer[service.AllStatements]) error) error {
+				return tx(ctx, statementer)
+			},
+		).AnyTimes()
+		statementer.EXPECT().Statements().Return(statements).AnyTimes()
+		if loginURL != "" {
+			statements.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{
+				ID: "proj_1",
+				Origins: []domain.Origin{{
+					Pattern: "https://app.example.com",
+					Kind:    domain.OriginKindPrimary,
+				}},
+			}, nil)
+		}
+		statements.EXPECT().SetProjectInvitationLoginURL(gomock.Any(), "proj_1", loginURL).Return(nil)
+		statements.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).
+			Return(&domain.Project{ID: "proj_1", Name: "kept"}, nil)
+		statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, ev *domain.Event) error {
+				*gotEvent = ev
+				return nil
+			},
+		)
+
+		const baseURL = "https://example.com/api/schemas"
+		schemaValidator, err := domain.NewSchemaValidator(baseURL)
+		require.NoError(t, err)
+		return service.NewProjectService(service.NewPool(pool), baseURL, schemaValidator, keyService, testHasherFactory(t), domain.DefaultSharedHosts)
+	}
+
+	payloadOf := func(t *testing.T, event *domain.Event) domain.ProjectPayload {
+		t.Helper()
+		require.NotNil(t, event)
+		var payload domain.ProjectPayload
+		require.NoError(t, json.Unmarshal(event.Payload, &payload))
+		return payload
+	}
+
+	t.Run("records setting the login URL", func(t *testing.T) {
+		t.Parallel()
+
+		var gotEvent *domain.Event
+		svc := newService(t, &gotEvent, "https://app.example.com/login")
+		url := "https://app.example.com/login"
+
+		_, err := svc.Update(t.Context(), service.UpdateProjectRequest{
+			ID:                 "proj_1",
+			InvitationLoginURL: &url,
+		})
+		require.NoError(t, err)
+
+		payload := payloadOf(t, gotEvent)
+		require.NotNil(t, payload.InvitationLoginURL)
+		assert.Equal(t, url, *payload.InvitationLoginURL)
+		assert.Empty(t, payload.Name, "the delta carries only what the request named")
+	})
+
+	t.Run("records clearing the login URL", func(t *testing.T) {
+		t.Parallel()
+
+		var gotEvent *domain.Event
+		svc := newService(t, &gotEvent, "")
+		cleared := ""
+
+		_, err := svc.Update(t.Context(), service.UpdateProjectRequest{
+			ID:                 "proj_1",
+			InvitationLoginURL: &cleared,
+		})
+		require.NoError(t, err)
+
+		payload := payloadOf(t, gotEvent)
+		require.NotNil(t, payload.InvitationLoginURL, "clearing is a change, not a silence")
+		assert.Empty(t, *payload.InvitationLoginURL)
+	})
+}
+
 func TestAuthAttempt_CheckPayloadIncludesAttemptID(t *testing.T) {
 	t.Parallel()
 	ctrl := gomock.NewController(t)

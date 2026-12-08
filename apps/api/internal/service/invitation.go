@@ -162,16 +162,16 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 			return err
 		}
 		entity := &domain.Invitation{
-			ProjectID:          input.ProjectID,
-			Type:               input.Type,
-			ProjectMember:      input.ProjectMember,
-			UserActivation:     input.UserActivation,
-			EncryptedMetadata:  encryptedMetadata,
-			ExpiresAt:          now.Add(domain.InvitationExpiration),
-			JourneyID:          journeyID,
-			TokenHash:          tokenHash,
-			CreatedBy:          actor.ActorID,
-			CreatedByType:      actor.ActorType,
+			ProjectID:         input.ProjectID,
+			Type:              input.Type,
+			ProjectMember:     input.ProjectMember,
+			UserActivation:    input.UserActivation,
+			EncryptedMetadata: encryptedMetadata,
+			ExpiresAt:         now.Add(domain.InvitationExpiration),
+			JourneyID:         journeyID,
+			TokenHash:         tokenHash,
+			CreatedBy:         actor.ActorID,
+			CreatedByType:     actor.ActorType,
 		}
 		metadata = input.Metadata
 

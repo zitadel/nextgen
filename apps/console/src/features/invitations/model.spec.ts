@@ -55,9 +55,12 @@ describe("effectiveStatus", () => {
 });
 
 describe("roles", () => {
-  it("labels a project role, and a team invitation by its type", () => {
+  it("labels a project role, a team invitation by its type, and an activation invite", () => {
     expect(roleLabel(editor)).toBe("Editor");
     expect(roleLabel({ type: "team_member", team_member: { role: "member" } })).toBe("Team member");
+    expect(roleLabel({ type: "user_activation", user_activation: { user_id: "user_1" } })).toBe(
+      "Activation",
+    );
   });
 
   it("takes the article the role needs in prose", () => {
@@ -70,6 +73,9 @@ describe("roles", () => {
     expect(analyticsRole({ type: "team_member", team_member: { role: "member" } })).toBe(
       "team_member",
     );
+    expect(analyticsRole({ type: "user_activation", user_activation: { user_id: "user_1" } })).toBe(
+      "user_activation",
+    );
   });
 });
 
@@ -81,6 +87,25 @@ describe("invitationMessage", () => {
         "",
         "Accept the invitation:",
         "https://console.example/x#token=t",
+        "",
+        "This link expires in 72 hours.",
+      ].join("\n"),
+    );
+  });
+
+  it("wraps a user-activation link in how to activate and how long it lasts", () => {
+    expect(
+      invitationMessage(
+        "acme-app",
+        { type: "user_activation", user_activation: { user_id: "user_1" } },
+        "https://app.example/login?purpose=invite#token=t",
+      ),
+    ).toBe(
+      [
+        "You're invited to activate your account for acme-app on Zitadel.",
+        "",
+        "Open the link to set a password or passkey:",
+        "https://app.example/login?purpose=invite#token=t",
         "",
         "This link expires in 72 hours.",
       ].join("\n"),

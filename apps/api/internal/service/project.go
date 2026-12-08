@@ -585,6 +585,12 @@ func updateProjectPayload(req UpdateProjectRequest) domain.ProjectUpdatedPayload
 		}
 		payload.PasswordHashAlgorithm = &algorithm
 	}
+	if req.InvitationLoginURL != nil {
+		// Present-but-empty clears the URL; the pointer marks the field as
+		// touched so URL-only patches are not silent in project.updated.
+		url := *req.InvitationLoginURL
+		payload.InvitationLoginURL = &url
+	}
 	return payload
 }
 

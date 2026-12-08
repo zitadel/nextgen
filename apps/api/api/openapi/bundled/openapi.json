@@ -28090,6 +28090,10 @@
           "password_hash_algorithm": {
             "type": "string",
             "description": "The password hashing algorithm the project switched to. The empty string\nmeans it was handed back to the server default. Absent when the update\ndid not touch hashing.\n"
+          },
+          "invitation_login_url": {
+            "type": "string",
+            "description": "The app login page used for user_activation invitation links. The empty\nstring clears it. Absent when the update did not touch the URL.\n"
           }
         }
       },
@@ -41444,6 +41448,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-permission_denied"
                 }
               ],
               "discriminator": {
@@ -41470,7 +41477,8 @@
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
-                  "unavailable": "#/components/schemas/unavailable"
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.permission_denied": "#/components/schemas/user-permission_denied"
                 }
               }
             },
@@ -41540,6 +41548,9 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              },
+              "user.permission_denied": {
+                "$ref": "#/components/examples/user-permission_denied"
               }
             }
           }

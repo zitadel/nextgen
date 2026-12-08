@@ -22510,6 +22510,7 @@ type CreateInvitationErrorResponse struct {
 	ReqInvalid            ReqInvalid
 	EncKeyUnknownAlg      EncKeyUnknownAlg
 	Unavailable           Unavailable
+	UserPermissionDenied  UserPermissionDenied
 }
 
 // CreateInvitationErrorResponseType is oneOf type of CreateInvitationErrorResponse.
@@ -22539,6 +22540,7 @@ const (
 	ReqInvalidCreateInvitationErrorResponse            CreateInvitationErrorResponseType = "req.invalid"
 	EncKeyUnknownAlgCreateInvitationErrorResponse      CreateInvitationErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateInvitationErrorResponse           CreateInvitationErrorResponseType = "unavailable"
+	UserPermissionDeniedCreateInvitationErrorResponse  CreateInvitationErrorResponseType = "user.permission_denied"
 )
 
 // IsAuthCsrfInvalid reports whether CreateInvitationErrorResponse is AuthCsrfInvalid.
@@ -22649,6 +22651,11 @@ func (s CreateInvitationErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether CreateInvitationErrorResponse is Unavailable.
 func (s CreateInvitationErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateInvitationErrorResponse
+}
+
+// IsUserPermissionDenied reports whether CreateInvitationErrorResponse is UserPermissionDenied.
+func (s CreateInvitationErrorResponse) IsUserPermissionDenied() bool {
+	return s.Type == UserPermissionDeniedCreateInvitationErrorResponse
 }
 
 // SetAuthCsrfInvalid sets CreateInvitationErrorResponse to AuthCsrfInvalid.
@@ -23110,6 +23117,27 @@ func (s CreateInvitationErrorResponse) GetUnavailable() (v Unavailable, ok bool)
 func NewUnavailableCreateInvitationErrorResponse(v Unavailable) CreateInvitationErrorResponse {
 	var s CreateInvitationErrorResponse
 	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserPermissionDenied sets CreateInvitationErrorResponse to UserPermissionDenied.
+func (s *CreateInvitationErrorResponse) SetUserPermissionDenied(v UserPermissionDenied) {
+	s.Type = UserPermissionDeniedCreateInvitationErrorResponse
+	s.UserPermissionDenied = v
+}
+
+// GetUserPermissionDenied returns UserPermissionDenied and true boolean if CreateInvitationErrorResponse is UserPermissionDenied.
+func (s CreateInvitationErrorResponse) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
+	if !s.IsUserPermissionDenied() {
+		return v, false
+	}
+	return s.UserPermissionDenied, true
+}
+
+// NewUserPermissionDeniedCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from UserPermissionDenied.
+func NewUserPermissionDeniedCreateInvitationErrorResponse(v UserPermissionDenied) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetUserPermissionDenied(v)
 	return s
 }
 
@@ -101608,6 +101636,9 @@ type ProjectPayload struct {
 	// The password hashing algorithm the project switched to. The empty string means it was handed back to
 	// the server default. Absent when the update did not touch hashing.
 	PasswordHashAlgorithm OptString `json:"password_hash_algorithm"`
+	// The app login page used for user_activation invitation links. The empty string clears it. Absent
+	// when the update did not touch the URL.
+	InvitationLoginURL OptString `json:"invitation_login_url"`
 }
 
 // GetName returns the value of Name.
@@ -101625,6 +101656,11 @@ func (s *ProjectPayload) GetPasswordHashAlgorithm() OptString {
 	return s.PasswordHashAlgorithm
 }
 
+// GetInvitationLoginURL returns the value of InvitationLoginURL.
+func (s *ProjectPayload) GetInvitationLoginURL() OptString {
+	return s.InvitationLoginURL
+}
+
 // SetName sets the value of Name.
 func (s *ProjectPayload) SetName(val OptString) {
 	s.Name = val
@@ -101638,6 +101674,11 @@ func (s *ProjectPayload) SetOrigins(val []ProjectOrigin) {
 // SetPasswordHashAlgorithm sets the value of PasswordHashAlgorithm.
 func (s *ProjectPayload) SetPasswordHashAlgorithm(val OptString) {
 	s.PasswordHashAlgorithm = val
+}
+
+// SetInvitationLoginURL sets the value of InvitationLoginURL.
+func (s *ProjectPayload) SetInvitationLoginURL(val OptString) {
+	s.InvitationLoginURL = val
 }
 
 // The current state of a project.

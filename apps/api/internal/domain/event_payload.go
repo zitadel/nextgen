@@ -48,6 +48,10 @@ type ProjectPayload struct {
 	// stay out of the audit trail -- the algorithm is what a reader is checking,
 	// and the full method is readable from the project.
 	PasswordHashAlgorithm *string `json:"password_hash_algorithm,omitempty"`
+	// InvitationLoginURL records a change to the app login page used for
+	// user_activation invitation links. It is a pointer so the delta can tell
+	// "not touched" (absent) from "cleared" (empty string).
+	InvitationLoginURL *string `json:"invitation_login_url,omitempty"`
 }
 
 // OriginPayload is the allowlisted body for origin.added and origin.removed.
@@ -449,13 +453,13 @@ type InvitationUserActivationPayload struct {
 // InvitationCreatedPayload sets only the object Type names. Invitation
 // payloads never carry the metadata or the token (ADR 086 §5).
 type InvitationCreatedPayload struct {
-	Type                 string                             `json:"type"`
-	ProjectMember        *InvitationProjectMemberPayload    `json:"project_member,omitempty"`
-	TeamMember           *InvitationTeamMemberPayload       `json:"team_member,omitempty"`
-	UserActivation       *InvitationUserActivationPayload   `json:"user_activation,omitempty"`
-	JourneyID            string                             `json:"journey_id"`
-	ReplacesInvitationID string                             `json:"replaces_invitation_id,omitempty"`
-	ExpiresAt            time.Time                          `json:"expires_at"`
+	Type                 string                           `json:"type"`
+	ProjectMember        *InvitationProjectMemberPayload  `json:"project_member,omitempty"`
+	TeamMember           *InvitationTeamMemberPayload     `json:"team_member,omitempty"`
+	UserActivation       *InvitationUserActivationPayload `json:"user_activation,omitempty"`
+	JourneyID            string                           `json:"journey_id"`
+	ReplacesInvitationID string                           `json:"replaces_invitation_id,omitempty"`
+	ExpiresAt            time.Time                        `json:"expires_at"`
 }
 
 // InvitationAcceptedPayload names the accepting user. Grant events written on

@@ -20,6 +20,9 @@ CREATE INDEX idx_invitations_project_type_user
 -- +goose Down
 DROP INDEX IF EXISTS zitadel_nextgen.idx_invitations_project_type_user;
 
+-- Remove rows the restored CHECK would reject.
+DELETE FROM zitadel_nextgen.invitations WHERE type = 'user_activation';
+
 ALTER TABLE zitadel_nextgen.invitations
     DROP CONSTRAINT invitations_type_check;
 

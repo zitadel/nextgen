@@ -35381,6 +35381,22 @@ func (s CreateInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserPermissionDeniedCreateInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.permission_denied")
+		{
+			s := s.UserPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -35472,6 +35488,9 @@ func (s *CreateInvitationErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "unavailable":
 					s.Type = UnavailableCreateInvitationErrorResponse
+					found = true
+				case "user.permission_denied":
+					s.Type = UserPermissionDeniedCreateInvitationErrorResponse
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -35573,6 +35592,10 @@ func (s *CreateInvitationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case UnavailableCreateInvitationErrorResponse:
 		if err := s.Unavailable.Decode(d); err != nil {
+			return err
+		}
+	case UserPermissionDeniedCreateInvitationErrorResponse:
+		if err := s.UserPermissionDenied.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -146470,12 +146493,19 @@ func (s *ProjectPayload) encodeFields(e *jx.Encoder) {
 			s.PasswordHashAlgorithm.Encode(e)
 		}
 	}
+	{
+		if s.InvitationLoginURL.Set {
+			e.FieldStart("invitation_login_url")
+			s.InvitationLoginURL.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfProjectPayload = [3]string{
+var jsonFieldsNameOfProjectPayload = [4]string{
 	0: "name",
 	1: "origins",
 	2: "password_hash_algorithm",
+	3: "invitation_login_url",
 }
 
 // Decode decodes ProjectPayload from json.
@@ -146522,6 +146552,16 @@ func (s *ProjectPayload) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash_algorithm\"")
+			}
+		case "invitation_login_url":
+			if err := func() error {
+				s.InvitationLoginURL.Reset()
+				if err := s.InvitationLoginURL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"invitation_login_url\"")
 			}
 		default:
 			return d.Skip()

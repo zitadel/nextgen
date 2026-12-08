@@ -144,3 +144,9 @@ CREATE INDEX idx_invitations_project_created_at
 CREATE INDEX idx_invitations_project_status_expires_at
     ON invitations (project_id, status, expires_at);
 -- +goose StatementEnd
+
+-- Match Postgres Down: clear the column this migration added so Up→Down→Up
+-- does not fail with duplicate column name.
+-- +goose StatementBegin
+ALTER TABLE projects DROP COLUMN invitation_login_url;
+-- +goose StatementEnd
