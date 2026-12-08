@@ -100,8 +100,7 @@ export type PolicyVerdict = {
   readonly code?: string | undefined;
 
   /**
-   * Every failed rule keyed by name, with the value of the setting it is
-   * named after.
+   * Every failed rule keyed by name, with the value of the setting it reads.
    */
   readonly violations?: Readonly<Record<string, unknown>> | undefined;
 };

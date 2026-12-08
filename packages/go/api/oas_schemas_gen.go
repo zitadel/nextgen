@@ -32605,7 +32605,7 @@ type EvaluatePolicyResponse struct {
 	// example `user.password_empty`, `user.password_policy_violation`, for a sign-up `flow.proof_invalid`,
 	// or for a client `clientdoc.not_admitted`.
 	Code OptString `json:"code"`
-	// Every failed rule keyed by name, with the value of the setting it is named after, for example
+	// Every failed rule keyed by name, with the value of the setting it reads, for example
 	// `{"min_length": 12}`. It matches the live error's `details.violations`. Set only with
 	// `user.password_policy_violation`.
 	Violations OptEvaluatePolicyResponseViolations `json:"violations"`
@@ -32643,7 +32643,7 @@ func (s *EvaluatePolicyResponse) SetViolations(val OptEvaluatePolicyResponseViol
 
 func (*EvaluatePolicyResponse) evaluatePolicyRes() {}
 
-// Every failed rule keyed by name, with the value of the setting it is named after, for example
+// Every failed rule keyed by name, with the value of the setting it reads, for example
 // `{"min_length": 12}`. It matches the live error's `details.violations`. Set only with
 // `user.password_policy_violation`.
 type EvaluatePolicyResponseViolations map[string]jx.Raw

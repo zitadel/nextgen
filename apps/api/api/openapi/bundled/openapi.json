@@ -23775,7 +23775,7 @@
           "violations": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Every failed rule keyed by name, with the value of the setting it is\nnamed after, for example `{\"min_length\": 12}`. It matches the live\nerror's `details.violations`. Set only with\n`user.password_policy_violation`.\n"
+            "description": "Every failed rule keyed by name, with the value of the setting it\nreads, for example `{\"min_length\": 12}`. It matches the live\nerror's `details.violations`. Set only with\n`user.password_policy_violation`.\n"
           }
         }
       },

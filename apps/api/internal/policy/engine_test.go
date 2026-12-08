@@ -81,17 +81,17 @@ func TestNew_RejectsTemplate(t *testing.T) {
 		{
 			name:    "rule reads two settings",
 			replace: [2]string{`"value >= config.min"`, `"value >= config.min && value <= config.max"`},
-			wantErr: "must read exactly the setting it is named after",
+			wantErr: "must read exactly one setting",
 		},
 		{
 			name:    "rule reads no setting",
 			replace: [2]string{`"value >= config.min"`, `"value >= 1"`},
-			wantErr: "must read exactly the setting it is named after",
+			wantErr: "must read exactly one setting",
 		},
 		{
-			name:    "rule not named after its setting",
+			name:    "two rules read one setting",
 			replace: [2]string{`"value >= config.min"`, `"value >= config.max"`},
-			wantErr: "must read exactly the setting it is named after",
+			wantErr: `setting "max": rules "min" and "max" both read it`,
 		},
 		{
 			name:    "setting no rule reads",
@@ -280,6 +280,33 @@ const stringTemplate = `{
   "context": { "solved": "string" },
   "rules": [ { "name": "provider", "expression": "solved == config.provider" } ]
 }`
+
+// A rule named after what it enforces and not after the switch it reads keys
+// the violation and the constraint, with the value of the switch.
+func TestRuleNamedUnlikeItsSetting_KeysViolationsAndConstraints(t *testing.T) {
+	e, err := policy.New(policy.WithTemplates(mustTemplate(t, `{
+  "policy": "test_switch",
+  "operations": { "test.op": ["strict"] },
+  "config": { "strict_enabled": { "type": "boolean" } },
+  "context": { "count": "int" },
+  "rules": [ { "name": "strict", "expression": "!config.strict_enabled || count >= 2" } ]
+}`)))
+	require.NoError(t, err)
+	b, err := e.Bind(t.Context(), "test_switch", &policy.Instance{Kind: policy.KindPolicy, Name: "test_switch", Config: map[string]any{"strict_enabled": true}})
+	require.NoError(t, err)
+
+	active, err := b.Active("strict")
+	require.NoError(t, err)
+	assert.True(t, active)
+
+	d, err := b.Evaluate(t.Context(), map[string]any{"count": 1})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"strict": true}, d.Violations)
+
+	c, err := b.Constraints()
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"strict": true}, c.Rules)
+}
 
 func stringEngine(t *testing.T, limits policy.Limits) *policy.Engine {
 	t.Helper()

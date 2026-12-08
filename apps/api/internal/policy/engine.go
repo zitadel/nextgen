@@ -46,10 +46,9 @@ func WithTemplates(ts ...*Template) Option {
 
 // New compiles the catalog. Every rule is type-checked against its
 // template's settings and context and checked against the limits, every rule
-// must read exactly one setting and carry its name, and every setting must be
-// read by its rule, so a template the server cannot evaluate, or whose
-// violations clients could not key, fails here rather than at the first
-// request.
+// must read exactly one setting, and every setting must be read by exactly
+// one rule, so a template the server cannot evaluate, or whose violations
+// clients could not key, fails here rather than at the first request.
 func New(opts ...Option) (*Engine, error) {
 	o := options{limits: DefaultLimits()}
 	for _, opt := range opts {
@@ -121,13 +120,16 @@ func compileTemplate(t *Template, limits Limits) (*compiledTemplate, error) {
 			return nil, fmt.Errorf("rule %q: comprehension variables %v shadow a context field or config; rename them", rule.Name, names)
 		}
 		cr.ast = nil // only needed for the checks above
-		// One setting per rule, named after it: the rule name is then the
-		// key of both the violation and the constraint, and its value is
-		// that setting. A rule reading no setting would have to run without
-		// an instance, which "only what is configured is enforced" rules out
-		// for now.
-		if len(cr.reads) != 1 || cr.reads[0] != rule.Name {
-			return nil, fmt.Errorf("rule %q: must read exactly the setting it is named after, reads %v", rule.Name, cr.reads)
+		// One setting per rule and one rule per setting: the rule name is
+		// then the key of both the violation and the constraint, and its
+		// value is that setting. A rule reading no setting would have to run
+		// without an instance, which "only what is configured is enforced"
+		// rules out for now.
+		if len(cr.reads) != 1 {
+			return nil, fmt.Errorf("rule %q: must read exactly one setting, reads %v", rule.Name, cr.reads)
+		}
+		if i := slices.IndexFunc(ct.rules, func(r *compiledRule) bool { return r.reads[0] == cr.reads[0] }); i >= 0 {
+			return nil, fmt.Errorf("setting %q: rules %q and %q both read it", cr.reads[0], ct.rules[i].Name, rule.Name)
 		}
 		// The reference map also names comprehension variables (`m`,
 		// `@result`); only declared context fields are inputs.
@@ -140,7 +142,7 @@ func compileTemplate(t *Template, limits Limits) (*compiledTemplate, error) {
 	// The other direction: a setting no rule reads could be set and
 	// published and would do nothing.
 	for name := range t.Config {
-		if !slices.ContainsFunc(ct.rules, func(r *compiledRule) bool { return r.Name == name }) {
+		if !slices.ContainsFunc(ct.rules, func(r *compiledRule) bool { return r.reads[0] == name }) {
 			return nil, fmt.Errorf("setting %q: no rule reads it", name)
 		}
 	}
@@ -315,8 +317,8 @@ func (b *Bound) Active(rule string) (bool, error) {
 
 // Decision is the outcome of one evaluation. Allow is false when the
 // operation must be rejected; Violations maps every failed rule to the value
-// of the setting it is named after, so a client renders "at least 12
-// characters" from {"min_length": 12}.
+// of the setting it reads, so a client renders "at least 12 characters" from
+// {"min_length": 12}.
 type Decision struct {
 	Allow      bool           `json:"allow"`
 	Violations map[string]any `json:"violations,omitempty"`
@@ -366,7 +368,7 @@ func (b *Bound) Evaluate(ctx context.Context, requestContext map[string]any) (De
 			if violations == nil {
 				violations = make(map[string]any, len(b.active))
 			}
-			violations[rule.Name] = b.value(rule.Name)
+			violations[rule.Name] = b.value(rule.reads[0])
 		}
 	}
 	return Decision{Allow: len(violations) == 0, Violations: violations}, nil
@@ -388,7 +390,7 @@ func (b *Bound) Constraints() (Constraints, error) {
 	}
 	out := Constraints{Name: b.ct.Name, Rules: make(map[string]any, len(b.active))}
 	for _, rule := range b.active {
-		out.Rules[rule.Name] = b.value(rule.Name)
+		out.Rules[rule.Name] = b.value(rule.reads[0])
 	}
 	return out, nil
 }

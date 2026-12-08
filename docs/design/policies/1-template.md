@@ -46,8 +46,8 @@ operation lists. The gate of an operation looks up the operation in the
 template when the server starts, and the server does not start if the
 template does not list it.
 
-A rule and the setting it reads have the same name, so
-`auth.factor.password.set` enforces `min_length`, `max_length` and
+In the three templates a rule and the setting it reads have the same name,
+so `auth.factor.password.set` enforces `min_length`, `max_length` and
 `history_depth`.
 
 Each of the three templates lists one operation with every rule. The engine
@@ -120,21 +120,24 @@ context, so it can change with the server; it is not a public contract.
 
 ## `rules`
 
-Each rule is one boolean expression that reads exactly one setting and
-carries that setting's name, and every setting is read by its rule.
-`policy.New()` refuses a template where a rule reads no setting, reads two,
-or is named differently, and one with a setting no rule reads, which an
-instance could set to no effect. A template with a key the format does not
+Each rule is one boolean expression that reads exactly one setting, and
+every setting is read by exactly one rule. `policy.New()` refuses a template
+where a rule reads no setting or reads two, one where two rules read the same
+setting, and one with a setting no rule reads, which an instance could set to
+no effect. A template with a key the format does not
 have (a misspelled `config_rules`, a `default`) is refused too, rather than
 the key being ignored.
 
-The rule is what makes the naming worth enforcing: the name is at once the
-setting in the instance, the key of a violation in a denial, the key in
-`constraints`, and the suffix of the login text key
-(`error.x-auth-methods#password_min_length`). One name, four places, nothing
-to keep in step. Rule names are therefore public API: snake_case (checked
-when the template is parsed), and never renamed once published; a change in
-meaning is a new rule.
+A setting is named after what the project sets, and a rule after what the
+server enforces ([ADR 066](../../adrs/066-operation-policies.md)). A setting
+that holds a limit and its rule have one name, such as `min_length`. By
+convention a boolean setting ends in `_enabled`, and its rule has the name
+without the ending; `policy.New()` does not check the convention. The rule
+name is the key of a violation in a denial, the key in `constraints`, and the
+suffix of the login text key (`error.x-auth-methods#password_min_length`),
+and the value is the setting's value. Rule names are therefore public API:
+snake_case (checked when the template is parsed), and never renamed once
+published; a change in meaning is a new rule.
 
 Context fields take one of `int`, `bool`, `string`, `list<int>`,
 `list<bool>`, `list<string>`. CEL could declare more, but the engine could
