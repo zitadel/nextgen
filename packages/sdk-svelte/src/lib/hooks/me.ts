@@ -1,4 +1,4 @@
-import { bindableResource, selfStores } from "@zitadel/sdk-core/session";
+import type { ZitadelResourceOptions } from "@zitadel/sdk-core/session";
 
 import { bindResource } from "./bind-resource.js";
 
@@ -8,11 +8,11 @@ import { bindResource } from "./bind-resource.js";
  * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
  * store's answer one microtask later, so the page hydrates.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function useMyProfile(params?: Parameters<typeof selfStores.getMyUser>[0]) {
-  return bindResource("useMyProfile", bindableResource(selfStores.getMyUser(params)));
+export function useMyProfile(options?: ZitadelResourceOptions["myProfile"]) {
+  return bindResource("useMyProfile", "myProfile", options);
 }
 
 /**
@@ -21,11 +21,11 @@ export function useMyProfile(params?: Parameters<typeof selfStores.getMyUser>[0]
  * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
  * store's answer one microtask later, so the page hydrates.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function useMyUserSchema(params?: Parameters<typeof selfStores.getMyUserSchema>[0]) {
-  return bindResource("useMyUserSchema", bindableResource(selfStores.getMyUserSchema(params)));
+export function useMyUserSchema(options?: ZitadelResourceOptions["myUserSchema"]) {
+  return bindResource("useMyUserSchema", "myUserSchema", options);
 }
 
 /**
@@ -34,11 +34,11 @@ export function useMyUserSchema(params?: Parameters<typeof selfStores.getMyUserS
  * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
  * store's answer one microtask later, so the page hydrates.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function useMySessionDetails(params?: Parameters<typeof selfStores.getMySession>[0]) {
-  return bindResource("useMySessionDetails", bindableResource(selfStores.getMySession(params)));
+export function useMySessionDetails(options?: ZitadelResourceOptions["mySessionDetails"]) {
+  return bindResource("useMySessionDetails", "mySessionDetails", options);
 }
 
 /**
@@ -47,11 +47,11 @@ export function useMySessionDetails(params?: Parameters<typeof selfStores.getMyS
  * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
  * store's answer one microtask later, so the page hydrates.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function useMySessions(params?: Parameters<typeof selfStores.listMySessions>[0]) {
-  return bindResource("useMySessions", bindableResource(selfStores.listMySessions(params)));
+export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
+  return bindResource("useMySessions", "mySessions", options);
 }
 
 /**
@@ -60,11 +60,11 @@ export function useMySessions(params?: Parameters<typeof selfStores.listMySessio
  * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
  * store's answer one microtask later, so the page hydrates.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function useMyPasskeys(params?: Parameters<typeof selfStores.listMyPasskeys>[0]) {
-  return bindResource("useMyPasskeys", bindableResource(selfStores.listMyPasskeys(params)));
+export function useMyPasskeys(options?: ZitadelResourceOptions["myPasskeys"]) {
+  return bindResource("useMyPasskeys", "myPasskeys", options);
 }
 
 /**
@@ -73,14 +73,11 @@ export function useMyPasskeys(params?: Parameters<typeof selfStores.listMyPasske
  * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
  * store's answer one microtask later, so the page hydrates.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function useMyIdentityLinks(params?: Parameters<typeof selfStores.listMyIdentityLinks>[0]) {
-  return bindResource(
-    "useMyIdentityLinks",
-    bindableResource(selfStores.listMyIdentityLinks(params)),
-  );
+export function useMyIdentityLinks(options?: ZitadelResourceOptions["myIdentityLinks"]) {
+  return bindResource("useMyIdentityLinks", "myIdentityLinks", options);
 }
 
 /**
@@ -89,11 +86,11 @@ export function useMyIdentityLinks(params?: Parameters<typeof selfStores.listMyI
  * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
  * store's answer one microtask later, so the page hydrates.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function useMyConsents(params?: Parameters<typeof selfStores.listMyConsents>[0]) {
-  return bindResource("useMyConsents", bindableResource(selfStores.listMyConsents(params)));
+export function useMyConsents(options?: ZitadelResourceOptions["myConsents"]) {
+  return bindResource("useMyConsents", "myConsents", options);
 }
 
 /**
@@ -102,14 +99,11 @@ export function useMyConsents(params?: Parameters<typeof selfStores.listMyConsen
  * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
  * store's answer one microtask later, so the page hydrates.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function useMyPasswordState(params?: Parameters<typeof selfStores.getMyPasswordState>[0]) {
-  return bindResource(
-    "useMyPasswordState",
-    bindableResource(selfStores.getMyPasswordState(params)),
-  );
+export function useMyPasswordState(options?: ZitadelResourceOptions["myPasswordState"]) {
+  return bindResource("useMyPasswordState", "myPasswordState", options);
 }
 
 /**
@@ -118,16 +112,11 @@ export function useMyPasswordState(params?: Parameters<typeof selfStores.getMyPa
  * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
  * store's answer one microtask later, so the page hydrates.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function useMyAccessTokens(
-  params?: Parameters<typeof selfStores.listMyPersonalAccessTokens>[0],
-) {
-  return bindResource(
-    "useMyAccessTokens",
-    bindableResource(selfStores.listMyPersonalAccessTokens(params)),
-  );
+export function useMyAccessTokens(options?: ZitadelResourceOptions["myAccessTokens"]) {
+  return bindResource("useMyAccessTokens", "myAccessTokens", options);
 }
 
 /**
@@ -136,11 +125,11 @@ export function useMyAccessTokens(
  * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
  * store's answer one microtask later, so the page hydrates.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function useMyTeams(params?: Parameters<typeof selfStores.listMyTeams>[0]) {
-  return bindResource("useMyTeams", bindableResource(selfStores.listMyTeams(params)));
+export function useMyTeams(options?: ZitadelResourceOptions["myTeams"]) {
+  return bindResource("useMyTeams", "myTeams", options);
 }
 
 /**
@@ -149,9 +138,9 @@ export function useMyTeams(params?: Parameters<typeof selfStores.listMyTeams>[0]
  * Inside a component the readable starts at `loading`, the value the server rendered, and takes the
  * store's answer one microtask later, so the page hydrates.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns A readable of the result, with `refresh`.
  */
-export function useMyProjects(params?: Parameters<typeof selfStores.listMyProjects>[0]) {
-  return bindResource("useMyProjects", bindableResource(selfStores.listMyProjects(params)));
+export function useMyProjects(options?: ZitadelResourceOptions["myProjects"]) {
+  return bindResource("useMyProjects", "myProjects", options);
 }

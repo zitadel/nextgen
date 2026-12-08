@@ -1,4 +1,4 @@
-import { bindableResource, selfStores } from "@zitadel/sdk-core/session";
+import type { ZitadelResourceOptions } from "@zitadel/sdk-core/session";
 import { bindResource } from "./bind-resource.js";
 
 /**
@@ -7,11 +7,11 @@ import { bindResource } from "./bind-resource.js";
  * It must run in an injection context. Each field of the result is a signal, and `refresh` reads
  * it again.
  *
- * @param params - Optional request parameters, passed to the read.
+ * @param options - Optional request parameters, passed to the read.
  * @returns The read's snapshot as signals, and `refresh`.
  */
-export function injectMyProfile(params?: Parameters<typeof selfStores.getMyUser>[0]) {
-  return bindResource("injectMyProfile", bindableResource(selfStores.getMyUser(params)));
+export function injectMyProfile(options?: ZitadelResourceOptions["myProfile"]) {
+  return bindResource("injectMyProfile", "myProfile", options);
 }
 
 /**
@@ -20,11 +20,11 @@ export function injectMyProfile(params?: Parameters<typeof selfStores.getMyUser>
  * It must run in an injection context. Each field of the result is a signal, and `refresh` reads
  * it again.
  *
- * @param params - Optional request parameters, passed to the read.
+ * @param options - Optional request parameters, passed to the read.
  * @returns The read's snapshot as signals, and `refresh`.
  */
-export function injectMyUserSchema(params?: Parameters<typeof selfStores.getMyUserSchema>[0]) {
-  return bindResource("injectMyUserSchema", bindableResource(selfStores.getMyUserSchema(params)));
+export function injectMyUserSchema(options?: ZitadelResourceOptions["myUserSchema"]) {
+  return bindResource("injectMyUserSchema", "myUserSchema", options);
 }
 
 /**
@@ -33,11 +33,11 @@ export function injectMyUserSchema(params?: Parameters<typeof selfStores.getMyUs
  * It must run in an injection context. Each field of the result is a signal, and `refresh` reads
  * it again.
  *
- * @param params - Optional request parameters, passed to the read.
+ * @param options - Optional request parameters, passed to the read.
  * @returns The read's snapshot as signals, and `refresh`.
  */
-export function injectMySessionDetails(params?: Parameters<typeof selfStores.getMySession>[0]) {
-  return bindResource("injectMySessionDetails", bindableResource(selfStores.getMySession(params)));
+export function injectMySessionDetails(options?: ZitadelResourceOptions["mySessionDetails"]) {
+  return bindResource("injectMySessionDetails", "mySessionDetails", options);
 }
 
 /**
@@ -46,11 +46,11 @@ export function injectMySessionDetails(params?: Parameters<typeof selfStores.get
  * It must run in an injection context. Each field of the result is a signal, and `refresh` reads
  * it again.
  *
- * @param params - Optional request parameters, passed to the read.
+ * @param options - Optional request parameters, passed to the read.
  * @returns The read's snapshot as signals, and `refresh`.
  */
-export function injectMySessions(params?: Parameters<typeof selfStores.listMySessions>[0]) {
-  return bindResource("injectMySessions", bindableResource(selfStores.listMySessions(params)));
+export function injectMySessions(options?: ZitadelResourceOptions["mySessions"]) {
+  return bindResource("injectMySessions", "mySessions", options);
 }
 
 /**
@@ -59,11 +59,11 @@ export function injectMySessions(params?: Parameters<typeof selfStores.listMySes
  * It must run in an injection context. Each field of the result is a signal, and `refresh` reads
  * it again.
  *
- * @param params - Optional request parameters, passed to the read.
+ * @param options - Optional request parameters, passed to the read.
  * @returns The read's snapshot as signals, and `refresh`.
  */
-export function injectMyPasskeys(params?: Parameters<typeof selfStores.listMyPasskeys>[0]) {
-  return bindResource("injectMyPasskeys", bindableResource(selfStores.listMyPasskeys(params)));
+export function injectMyPasskeys(options?: ZitadelResourceOptions["myPasskeys"]) {
+  return bindResource("injectMyPasskeys", "myPasskeys", options);
 }
 
 /**
@@ -72,16 +72,11 @@ export function injectMyPasskeys(params?: Parameters<typeof selfStores.listMyPas
  * It must run in an injection context. Each field of the result is a signal, and `refresh` reads
  * it again.
  *
- * @param params - Optional request parameters, passed to the read.
+ * @param options - Optional request parameters, passed to the read.
  * @returns The read's snapshot as signals, and `refresh`.
  */
-export function injectMyIdentityLinks(
-  params?: Parameters<typeof selfStores.listMyIdentityLinks>[0],
-) {
-  return bindResource(
-    "injectMyIdentityLinks",
-    bindableResource(selfStores.listMyIdentityLinks(params)),
-  );
+export function injectMyIdentityLinks(options?: ZitadelResourceOptions["myIdentityLinks"]) {
+  return bindResource("injectMyIdentityLinks", "myIdentityLinks", options);
 }
 
 /**
@@ -90,11 +85,11 @@ export function injectMyIdentityLinks(
  * It must run in an injection context. Each field of the result is a signal, and `refresh` reads
  * it again.
  *
- * @param params - Optional request parameters, passed to the read.
+ * @param options - Optional request parameters, passed to the read.
  * @returns The read's snapshot as signals, and `refresh`.
  */
-export function injectMyConsents(params?: Parameters<typeof selfStores.listMyConsents>[0]) {
-  return bindResource("injectMyConsents", bindableResource(selfStores.listMyConsents(params)));
+export function injectMyConsents(options?: ZitadelResourceOptions["myConsents"]) {
+  return bindResource("injectMyConsents", "myConsents", options);
 }
 
 /**
@@ -103,16 +98,11 @@ export function injectMyConsents(params?: Parameters<typeof selfStores.listMyCon
  * It must run in an injection context. Each field of the result is a signal, and `refresh` reads
  * it again.
  *
- * @param params - Optional request parameters, passed to the read.
+ * @param options - Optional request parameters, passed to the read.
  * @returns The read's snapshot as signals, and `refresh`.
  */
-export function injectMyPasswordState(
-  params?: Parameters<typeof selfStores.getMyPasswordState>[0],
-) {
-  return bindResource(
-    "injectMyPasswordState",
-    bindableResource(selfStores.getMyPasswordState(params)),
-  );
+export function injectMyPasswordState(options?: ZitadelResourceOptions["myPasswordState"]) {
+  return bindResource("injectMyPasswordState", "myPasswordState", options);
 }
 
 /**
@@ -121,16 +111,11 @@ export function injectMyPasswordState(
  * It must run in an injection context. Each field of the result is a signal, and `refresh` reads
  * it again.
  *
- * @param params - Optional request parameters, passed to the read.
+ * @param options - Optional request parameters, passed to the read.
  * @returns The read's snapshot as signals, and `refresh`.
  */
-export function injectMyAccessTokens(
-  params?: Parameters<typeof selfStores.listMyPersonalAccessTokens>[0],
-) {
-  return bindResource(
-    "injectMyAccessTokens",
-    bindableResource(selfStores.listMyPersonalAccessTokens(params)),
-  );
+export function injectMyAccessTokens(options?: ZitadelResourceOptions["myAccessTokens"]) {
+  return bindResource("injectMyAccessTokens", "myAccessTokens", options);
 }
 
 /**
@@ -139,11 +124,11 @@ export function injectMyAccessTokens(
  * It must run in an injection context. Each field of the result is a signal, and `refresh` reads
  * it again.
  *
- * @param params - Optional request parameters, passed to the read.
+ * @param options - Optional request parameters, passed to the read.
  * @returns The read's snapshot as signals, and `refresh`.
  */
-export function injectMyTeams(params?: Parameters<typeof selfStores.listMyTeams>[0]) {
-  return bindResource("injectMyTeams", bindableResource(selfStores.listMyTeams(params)));
+export function injectMyTeams(options?: ZitadelResourceOptions["myTeams"]) {
+  return bindResource("injectMyTeams", "myTeams", options);
 }
 
 /**
@@ -152,9 +137,9 @@ export function injectMyTeams(params?: Parameters<typeof selfStores.listMyTeams>
  * It must run in an injection context. Each field of the result is a signal, and `refresh` reads
  * it again.
  *
- * @param params - Optional request parameters, passed to the read.
+ * @param options - Optional request parameters, passed to the read.
  * @returns The read's snapshot as signals, and `refresh`.
  */
-export function injectMyProjects(params?: Parameters<typeof selfStores.listMyProjects>[0]) {
-  return bindResource("injectMyProjects", bindableResource(selfStores.listMyProjects(params)));
+export function injectMyProjects(options?: ZitadelResourceOptions["myProjects"]) {
+  return bindResource("injectMyProjects", "myProjects", options);
 }

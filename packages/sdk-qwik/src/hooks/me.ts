@@ -1,4 +1,4 @@
-import { bindableResource, selfStores } from "@zitadel/sdk-core/session";
+import type { ZitadelResourceOptions } from "@zitadel/sdk-core/session";
 
 import { useBindResource } from "./bind-resource.js";
 
@@ -8,11 +8,11 @@ import { useBindResource } from "./bind-resource.js";
  * It binds the resource into a Qwik store that a browser-only task subscribes to, so the server
  * render stays `loading`. Read the fields in the component's JSX and call `refresh` to read again.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
  */
-export function useMyProfile(params?: Parameters<typeof selfStores.getMyUser>[0]) {
-  return useBindResource("useMyProfile", bindableResource(selfStores.getMyUser(params)));
+export function useMyProfile(options?: ZitadelResourceOptions["myProfile"]) {
+  return useBindResource("useMyProfile", "myProfile", options);
 }
 
 /**
@@ -21,11 +21,11 @@ export function useMyProfile(params?: Parameters<typeof selfStores.getMyUser>[0]
  * It binds the resource into a Qwik store that a browser-only task subscribes to, so the server
  * render stays `loading`. Read the fields in the component's JSX and call `refresh` to read again.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
  */
-export function useMyUserSchema(params?: Parameters<typeof selfStores.getMyUserSchema>[0]) {
-  return useBindResource("useMyUserSchema", bindableResource(selfStores.getMyUserSchema(params)));
+export function useMyUserSchema(options?: ZitadelResourceOptions["myUserSchema"]) {
+  return useBindResource("useMyUserSchema", "myUserSchema", options);
 }
 
 /**
@@ -34,11 +34,11 @@ export function useMyUserSchema(params?: Parameters<typeof selfStores.getMyUserS
  * It binds the resource into a Qwik store that a browser-only task subscribes to, so the server
  * render stays `loading`. Read the fields in the component's JSX and call `refresh` to read again.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
  */
-export function useMySessionDetails(params?: Parameters<typeof selfStores.getMySession>[0]) {
-  return useBindResource("useMySessionDetails", bindableResource(selfStores.getMySession(params)));
+export function useMySessionDetails(options?: ZitadelResourceOptions["mySessionDetails"]) {
+  return useBindResource("useMySessionDetails", "mySessionDetails", options);
 }
 
 /**
@@ -47,11 +47,11 @@ export function useMySessionDetails(params?: Parameters<typeof selfStores.getMyS
  * It binds the resource into a Qwik store that a browser-only task subscribes to, so the server
  * render stays `loading`. Read the fields in the component's JSX and call `refresh` to read again.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
  */
-export function useMySessions(params?: Parameters<typeof selfStores.listMySessions>[0]) {
-  return useBindResource("useMySessions", bindableResource(selfStores.listMySessions(params)));
+export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
+  return useBindResource("useMySessions", "mySessions", options);
 }
 
 /**
@@ -60,11 +60,11 @@ export function useMySessions(params?: Parameters<typeof selfStores.listMySessio
  * It binds the resource into a Qwik store that a browser-only task subscribes to, so the server
  * render stays `loading`. Read the fields in the component's JSX and call `refresh` to read again.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
  */
-export function useMyPasskeys(params?: Parameters<typeof selfStores.listMyPasskeys>[0]) {
-  return useBindResource("useMyPasskeys", bindableResource(selfStores.listMyPasskeys(params)));
+export function useMyPasskeys(options?: ZitadelResourceOptions["myPasskeys"]) {
+  return useBindResource("useMyPasskeys", "myPasskeys", options);
 }
 
 /**
@@ -73,14 +73,11 @@ export function useMyPasskeys(params?: Parameters<typeof selfStores.listMyPasske
  * It binds the resource into a Qwik store that a browser-only task subscribes to, so the server
  * render stays `loading`. Read the fields in the component's JSX and call `refresh` to read again.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
  */
-export function useMyIdentityLinks(params?: Parameters<typeof selfStores.listMyIdentityLinks>[0]) {
-  return useBindResource(
-    "useMyIdentityLinks",
-    bindableResource(selfStores.listMyIdentityLinks(params)),
-  );
+export function useMyIdentityLinks(options?: ZitadelResourceOptions["myIdentityLinks"]) {
+  return useBindResource("useMyIdentityLinks", "myIdentityLinks", options);
 }
 
 /**
@@ -89,11 +86,11 @@ export function useMyIdentityLinks(params?: Parameters<typeof selfStores.listMyI
  * It binds the resource into a Qwik store that a browser-only task subscribes to, so the server
  * render stays `loading`. Read the fields in the component's JSX and call `refresh` to read again.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
  */
-export function useMyConsents(params?: Parameters<typeof selfStores.listMyConsents>[0]) {
-  return useBindResource("useMyConsents", bindableResource(selfStores.listMyConsents(params)));
+export function useMyConsents(options?: ZitadelResourceOptions["myConsents"]) {
+  return useBindResource("useMyConsents", "myConsents", options);
 }
 
 /**
@@ -102,14 +99,11 @@ export function useMyConsents(params?: Parameters<typeof selfStores.listMyConsen
  * It binds the resource into a Qwik store that a browser-only task subscribes to, so the server
  * render stays `loading`. Read the fields in the component's JSX and call `refresh` to read again.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
  */
-export function useMyPasswordState(params?: Parameters<typeof selfStores.getMyPasswordState>[0]) {
-  return useBindResource(
-    "useMyPasswordState",
-    bindableResource(selfStores.getMyPasswordState(params)),
-  );
+export function useMyPasswordState(options?: ZitadelResourceOptions["myPasswordState"]) {
+  return useBindResource("useMyPasswordState", "myPasswordState", options);
 }
 
 /**
@@ -118,16 +112,11 @@ export function useMyPasswordState(params?: Parameters<typeof selfStores.getMyPa
  * It binds the resource into a Qwik store that a browser-only task subscribes to, so the server
  * render stays `loading`. Read the fields in the component's JSX and call `refresh` to read again.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
  */
-export function useMyAccessTokens(
-  params?: Parameters<typeof selfStores.listMyPersonalAccessTokens>[0],
-) {
-  return useBindResource(
-    "useMyAccessTokens",
-    bindableResource(selfStores.listMyPersonalAccessTokens(params)),
-  );
+export function useMyAccessTokens(options?: ZitadelResourceOptions["myAccessTokens"]) {
+  return useBindResource("useMyAccessTokens", "myAccessTokens", options);
 }
 
 /**
@@ -136,11 +125,11 @@ export function useMyAccessTokens(
  * It binds the resource into a Qwik store that a browser-only task subscribes to, so the server
  * render stays `loading`. Read the fields in the component's JSX and call `refresh` to read again.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
  */
-export function useMyTeams(params?: Parameters<typeof selfStores.listMyTeams>[0]) {
-  return useBindResource("useMyTeams", bindableResource(selfStores.listMyTeams(params)));
+export function useMyTeams(options?: ZitadelResourceOptions["myTeams"]) {
+  return useBindResource("useMyTeams", "myTeams", options);
 }
 
 /**
@@ -149,9 +138,9 @@ export function useMyTeams(params?: Parameters<typeof selfStores.listMyTeams>[0]
  * It binds the resource into a Qwik store that a browser-only task subscribes to, so the server
  * render stays `loading`. Read the fields in the component's JSX and call `refresh` to read again.
  *
- * @param params - The optional parameters of the read.
+ * @param options - The optional parameters of the read.
  * @returns The snapshot's fields and `refresh`, in the form the framework reads.
  */
-export function useMyProjects(params?: Parameters<typeof selfStores.listMyProjects>[0]) {
-  return useBindResource("useMyProjects", bindableResource(selfStores.listMyProjects(params)));
+export function useMyProjects(options?: ZitadelResourceOptions["myProjects"]) {
+  return useBindResource("useMyProjects", "myProjects", options);
 }

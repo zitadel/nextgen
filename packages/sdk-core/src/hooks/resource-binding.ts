@@ -4,6 +4,20 @@ import {
   type ZitadelUserSnapshot,
 } from "./session-store.js";
 import { userStore } from "./user-store.js";
+import { bindableResource } from "../resources/bindable.js";
+import { selfStores } from "../resources/me.js";
+
+/**
+ * The snapshot a self-data store holds.
+ */
+type SelfSnapshot<F extends (...args: never[]) => { get: () => unknown }> = ReturnType<
+  ReturnType<F>["get"]
+>;
+
+/**
+ * The options a self-data read takes.
+ */
+type SelfOptions<F extends (...args: never[]) => unknown> = Parameters<F>[0];
 
 /**
  * A store a binding reads: a snapshot, a server snapshot for hydration, subscriptions and a refresh.
@@ -77,6 +91,112 @@ export interface ZitadelResourceSnapshots {
    * The user view of the page's session.
    */
   user: ZitadelUserSnapshot;
+  /**
+   * The signed-in user's own profile.
+   */
+  myProfile: SelfSnapshot<typeof selfStores.getMyUser>;
+  /**
+   * The user schema that applies to the signed-in user.
+   */
+  myUserSchema: SelfSnapshot<typeof selfStores.getMyUserSchema>;
+  /**
+   * The details of the signed-in user's current session.
+   */
+  mySessionDetails: SelfSnapshot<typeof selfStores.getMySession>;
+  /**
+   * The signed-in user's sessions.
+   */
+  mySessions: SelfSnapshot<typeof selfStores.listMySessions>;
+  /**
+   * The signed-in user's passkeys.
+   */
+  myPasskeys: SelfSnapshot<typeof selfStores.listMyPasskeys>;
+  /**
+   * The identity provider accounts linked to the signed-in user.
+   */
+  myIdentityLinks: SelfSnapshot<typeof selfStores.listMyIdentityLinks>;
+  /**
+   * The consents the signed-in user has granted.
+   */
+  myConsents: SelfSnapshot<typeof selfStores.listMyConsents>;
+  /**
+   * Whether the signed-in user has a password, and its state.
+   */
+  myPasswordState: SelfSnapshot<typeof selfStores.getMyPasswordState>;
+  /**
+   * The signed-in user's personal access tokens.
+   */
+  myAccessTokens: SelfSnapshot<typeof selfStores.listMyPersonalAccessTokens>;
+  /**
+   * The teams the signed-in user belongs to.
+   */
+  myTeams: SelfSnapshot<typeof selfStores.listMyTeams>;
+  /**
+   * The projects the signed-in user can reach.
+   */
+  myProjects: SelfSnapshot<typeof selfStores.listMyProjects>;
+}
+
+/**
+ * The options each resource's read takes, by name. The session and the user take none.
+ *
+ * `Options` here names the options of {@link resourceStore}, one entry per resource.
+ *
+ * @internal
+ */
+export interface ZitadelResourceOptions {
+  /**
+   * The session takes no options.
+   */
+  session: undefined;
+  /**
+   * The user takes no options.
+   */
+  user: undefined;
+  /**
+   * The options of the read of the signed-in user's own profile.
+   */
+  myProfile: SelfOptions<typeof selfStores.getMyUser>;
+  /**
+   * The options of the read of the user schema that applies to the signed-in user.
+   */
+  myUserSchema: SelfOptions<typeof selfStores.getMyUserSchema>;
+  /**
+   * The options of the read of the details of the signed-in user's current session.
+   */
+  mySessionDetails: SelfOptions<typeof selfStores.getMySession>;
+  /**
+   * The options of the read of the signed-in user's sessions.
+   */
+  mySessions: SelfOptions<typeof selfStores.listMySessions>;
+  /**
+   * The options of the read of the signed-in user's passkeys.
+   */
+  myPasskeys: SelfOptions<typeof selfStores.listMyPasskeys>;
+  /**
+   * The options of the read of the identity provider accounts linked to the signed-in user.
+   */
+  myIdentityLinks: SelfOptions<typeof selfStores.listMyIdentityLinks>;
+  /**
+   * The options of the read of the consents the signed-in user has granted.
+   */
+  myConsents: SelfOptions<typeof selfStores.listMyConsents>;
+  /**
+   * The options of the read of whether the signed-in user has a password, and its state.
+   */
+  myPasswordState: SelfOptions<typeof selfStores.getMyPasswordState>;
+  /**
+   * The options of the read of the signed-in user's personal access tokens.
+   */
+  myAccessTokens: SelfOptions<typeof selfStores.listMyPersonalAccessTokens>;
+  /**
+   * The options of the read of the teams the signed-in user belongs to.
+   */
+  myTeams: SelfOptions<typeof selfStores.listMyTeams>;
+  /**
+   * The options of the read of the projects the signed-in user can reach.
+   */
+  myProjects: SelfOptions<typeof selfStores.listMyProjects>;
 }
 
 /**
@@ -91,25 +211,40 @@ export type ZitadelResourceKind = keyof ZitadelResourceSnapshots;
  * can, names a resource by kind and looks its store up here.
  */
 const STORES: {
-  [K in ZitadelResourceKind]: () => ZitadelBindableStore<ZitadelResourceSnapshots[K]>;
+  [K in ZitadelResourceKind]: (
+    options?: ZitadelResourceOptions[K],
+  ) => ZitadelBindableStore<ZitadelResourceSnapshots[K]>;
 } = {
   session: sessionStore,
   user: userStore,
+  myProfile: (options) => bindableResource(selfStores.getMyUser(options)),
+  myUserSchema: (options) => bindableResource(selfStores.getMyUserSchema(options)),
+  mySessionDetails: (options) => bindableResource(selfStores.getMySession(options)),
+  mySessions: (options) => bindableResource(selfStores.listMySessions(options)),
+  myPasskeys: (options) => bindableResource(selfStores.listMyPasskeys(options)),
+  myIdentityLinks: (options) => bindableResource(selfStores.listMyIdentityLinks(options)),
+  myConsents: (options) => bindableResource(selfStores.listMyConsents(options)),
+  myPasswordState: (options) => bindableResource(selfStores.getMyPasswordState(options)),
+  myAccessTokens: (options) => bindableResource(selfStores.listMyPersonalAccessTokens(options)),
+  myTeams: (options) => bindableResource(selfStores.listMyTeams(options)),
+  myProjects: (options) => bindableResource(selfStores.listMyProjects(options)),
 };
 
 /**
  * Returns the store of a resource. Every hook binds its store through this table, so a new resource
  * is one entry here and one hook per framework.
  *
- * @param kind - The resource, such as `session`.
- * @returns The resource's store.
+ * @param kind - The resource, such as `session` or `myProfile`.
+ * @param options - The options of the read, for a resource that takes them.
+ * @returns The resource's store. The same name and options return the same store.
  *
  * @internal
  */
 export function resourceStore<K extends ZitadelResourceKind>(
   kind: K,
+  options?: ZitadelResourceOptions[K],
 ): ZitadelBindableStore<ZitadelResourceSnapshots[K]> {
-  return STORES[kind]();
+  return STORES[kind](options);
 }
 
 /**

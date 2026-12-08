@@ -28,6 +28,7 @@ export {
   type ZitadelHookLifecycle,
   type ZitadelResourceBinding,
   type ZitadelResourceKind,
+  type ZitadelResourceOptions,
   type ZitadelResourceRefresh,
   type ZitadelResourceResult,
   type ZitadelResourceSnapshots,

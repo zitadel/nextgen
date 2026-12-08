@@ -4,6 +4,10 @@ import {
   type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
+  resourceStore,
+  type ZitadelResourceKind,
+  type ZitadelResourceOptions,
+  type ZitadelResourceSnapshots,
   type ZitadelHookLifecycle,
   type ZitadelResourceResult,
 } from "@zitadel/sdk-core/session";
@@ -83,7 +87,7 @@ function insideComponent(): boolean {
  * @param store - The store to bind, such as `sessionStore()`.
  * @returns The snapshot's fields and `refresh`.
  */
-export function useBindResource<S extends object>(
+function useBindStore<S extends object>(
   hook: string,
   store: ZitadelBindableStore<S>,
 ): ZitadelResourceResult<S> {
@@ -117,4 +121,21 @@ export function useBindResource<S extends object>(
   }, [binding]);
   const state = useSyncExternalStore(subscribe, binding.snapshot, serverSnapshot);
   return useMemo(() => binding.result(state), [state, binding]);
+}
+
+/**
+ * Binds a resource, named by kind, to React. Every hook of this SDK is one call of it, so a new
+ * resource needs no binding code of its own.
+ *
+ * @param hook - The hook's name, for the guard's message.
+ * @param kind - Which resource to bind, such as `session` or `myProfile`.
+ * @param options - The options of the read, for a resource that takes them.
+ * @returns The resource's fields and `refresh`.
+ */
+export function useBindResource<K extends ZitadelResourceKind>(
+  hook: string,
+  kind: K,
+  options?: ZitadelResourceOptions[K],
+): ZitadelResourceResult<ZitadelResourceSnapshots[K]> {
+  return useBindStore(hook, resourceStore(kind, options));
 }
