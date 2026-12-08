@@ -84903,6 +84903,38 @@ func (s GetFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvInviterNotAdminGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.inviter_not_admin")
+		{
+			s := s.InvInviterNotAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvProjectUnclaimedGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.project_unclaimed")
+		{
+			s := s.InvProjectUnclaimed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case NotImplementedGetFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
@@ -85287,6 +85319,12 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "tkn.invalid":
 					s.Type = TknInvalidGetFlowStepErrorResponse
 					found = true
+				case "inv.inviter_not_admin":
+					s.Type = InvInviterNotAdminGetFlowStepErrorResponse
+					found = true
+				case "inv.project_unclaimed":
+					s.Type = InvProjectUnclaimedGetFlowStepErrorResponse
+					found = true
 				case "not_implemented":
 					s.Type = NotImplementedGetFlowStepErrorResponse
 					found = true
@@ -85483,6 +85521,14 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case TknInvalidGetFlowStepErrorResponse:
 		if err := s.TknInvalid.Decode(d); err != nil {
+			return err
+		}
+	case InvInviterNotAdminGetFlowStepErrorResponse:
+		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
+			return err
+		}
+	case InvProjectUnclaimedGetFlowStepErrorResponse:
+		if err := s.InvProjectUnclaimed.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedGetFlowStepErrorResponse:
@@ -190422,11 +190468,43 @@ func (s SubmitFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvInviterNotAdminSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.inviter_not_admin")
+		{
+			s := s.InvInviterNotAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InvNotFoundSubmitFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("inv.not_found")
 		{
 			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvProjectUnclaimedSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.project_unclaimed")
+		{
+			s := s.InvProjectUnclaimed
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -190857,8 +190935,14 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "tkn.invalid":
 					s.Type = TknInvalidSubmitFlowStepErrorResponse
 					found = true
+				case "inv.inviter_not_admin":
+					s.Type = InvInviterNotAdminSubmitFlowStepErrorResponse
+					found = true
 				case "inv.not_found":
 					s.Type = InvNotFoundSubmitFlowStepErrorResponse
+					found = true
+				case "inv.project_unclaimed":
+					s.Type = InvProjectUnclaimedSubmitFlowStepErrorResponse
 					found = true
 				case "not_implemented":
 					s.Type = NotImplementedSubmitFlowStepErrorResponse
@@ -191068,8 +191152,16 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
+	case InvInviterNotAdminSubmitFlowStepErrorResponse:
+		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
+			return err
+		}
 	case InvNotFoundSubmitFlowStepErrorResponse:
 		if err := s.InvNotFound.Decode(d); err != nil {
+			return err
+		}
+	case InvProjectUnclaimedSubmitFlowStepErrorResponse:
+		if err := s.InvProjectUnclaimed.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedSubmitFlowStepErrorResponse:

@@ -49662,6 +49662,8 @@ type GetFlowStepErrorResponse struct {
 	IdpScopesMissingOpenid      IdpScopesMissingOpenid
 	Internal                    Internal
 	TknInvalid                  TknInvalid
+	InvInviterNotAdmin          InvInviterNotAdmin
+	InvProjectUnclaimed         InvProjectUnclaimed
 	NotImplemented              NotImplemented
 	ProjLastOwner               ProjLastOwner
 	RelNotDeployed              RelNotDeployed
@@ -49719,6 +49721,8 @@ const (
 	IdpScopesMissingOpenidGetFlowStepErrorResponse      GetFlowStepErrorResponseType = "idp.scopes_missing_openid"
 	InternalGetFlowStepErrorResponse                    GetFlowStepErrorResponseType = "internal"
 	TknInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "tkn.invalid"
+	InvInviterNotAdminGetFlowStepErrorResponse          GetFlowStepErrorResponseType = "inv.inviter_not_admin"
+	InvProjectUnclaimedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "inv.project_unclaimed"
 	NotImplementedGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "not_implemented"
 	ProjLastOwnerGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "proj.last_owner"
 	RelNotDeployedGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "rel.not_deployed"
@@ -49905,6 +49909,16 @@ func (s GetFlowStepErrorResponse) IsInternal() bool {
 // IsTknInvalid reports whether GetFlowStepErrorResponse is TknInvalid.
 func (s GetFlowStepErrorResponse) IsTknInvalid() bool {
 	return s.Type == TknInvalidGetFlowStepErrorResponse
+}
+
+// IsInvInviterNotAdmin reports whether GetFlowStepErrorResponse is InvInviterNotAdmin.
+func (s GetFlowStepErrorResponse) IsInvInviterNotAdmin() bool {
+	return s.Type == InvInviterNotAdminGetFlowStepErrorResponse
+}
+
+// IsInvProjectUnclaimed reports whether GetFlowStepErrorResponse is InvProjectUnclaimed.
+func (s GetFlowStepErrorResponse) IsInvProjectUnclaimed() bool {
+	return s.Type == InvProjectUnclaimedGetFlowStepErrorResponse
 }
 
 // IsNotImplemented reports whether GetFlowStepErrorResponse is NotImplemented.
@@ -50698,6 +50712,48 @@ func (s GetFlowStepErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
 func NewTknInvalidGetFlowStepErrorResponse(v TknInvalid) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetTknInvalid(v)
+	return s
+}
+
+// SetInvInviterNotAdmin sets GetFlowStepErrorResponse to InvInviterNotAdmin.
+func (s *GetFlowStepErrorResponse) SetInvInviterNotAdmin(v InvInviterNotAdmin) {
+	s.Type = InvInviterNotAdminGetFlowStepErrorResponse
+	s.InvInviterNotAdmin = v
+}
+
+// GetInvInviterNotAdmin returns InvInviterNotAdmin and true boolean if GetFlowStepErrorResponse is InvInviterNotAdmin.
+func (s GetFlowStepErrorResponse) GetInvInviterNotAdmin() (v InvInviterNotAdmin, ok bool) {
+	if !s.IsInvInviterNotAdmin() {
+		return v, false
+	}
+	return s.InvInviterNotAdmin, true
+}
+
+// NewInvInviterNotAdminGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from InvInviterNotAdmin.
+func NewInvInviterNotAdminGetFlowStepErrorResponse(v InvInviterNotAdmin) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetInvInviterNotAdmin(v)
+	return s
+}
+
+// SetInvProjectUnclaimed sets GetFlowStepErrorResponse to InvProjectUnclaimed.
+func (s *GetFlowStepErrorResponse) SetInvProjectUnclaimed(v InvProjectUnclaimed) {
+	s.Type = InvProjectUnclaimedGetFlowStepErrorResponse
+	s.InvProjectUnclaimed = v
+}
+
+// GetInvProjectUnclaimed returns InvProjectUnclaimed and true boolean if GetFlowStepErrorResponse is InvProjectUnclaimed.
+func (s GetFlowStepErrorResponse) GetInvProjectUnclaimed() (v InvProjectUnclaimed, ok bool) {
+	if !s.IsInvProjectUnclaimed() {
+		return v, false
+	}
+	return s.InvProjectUnclaimed, true
+}
+
+// NewInvProjectUnclaimedGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from InvProjectUnclaimed.
+func NewInvProjectUnclaimedGetFlowStepErrorResponse(v InvProjectUnclaimed) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetInvProjectUnclaimed(v)
 	return s
 }
 
@@ -129493,7 +129549,9 @@ type SubmitFlowStepErrorResponse struct {
 	IdpScopesMissingOpenid      IdpScopesMissingOpenid
 	Internal                    Internal
 	TknInvalid                  TknInvalid
+	InvInviterNotAdmin          InvInviterNotAdmin
 	InvNotFound                 InvNotFound
+	InvProjectUnclaimed         InvProjectUnclaimed
 	NotImplemented              NotImplemented
 	ProjLastOwner               ProjLastOwner
 	ProjOriginNotAllowed        ProjOriginNotAllowed
@@ -129554,7 +129612,9 @@ const (
 	IdpScopesMissingOpenidSubmitFlowStepErrorResponse      SubmitFlowStepErrorResponseType = "idp.scopes_missing_openid"
 	InternalSubmitFlowStepErrorResponse                    SubmitFlowStepErrorResponseType = "internal"
 	TknInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "tkn.invalid"
+	InvInviterNotAdminSubmitFlowStepErrorResponse          SubmitFlowStepErrorResponseType = "inv.inviter_not_admin"
 	InvNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "inv.not_found"
+	InvProjectUnclaimedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "inv.project_unclaimed"
 	NotImplementedSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "not_implemented"
 	ProjLastOwnerSubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "proj.last_owner"
 	ProjOriginNotAllowedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "proj.origin_not_allowed"
@@ -129750,9 +129810,19 @@ func (s SubmitFlowStepErrorResponse) IsTknInvalid() bool {
 	return s.Type == TknInvalidSubmitFlowStepErrorResponse
 }
 
+// IsInvInviterNotAdmin reports whether SubmitFlowStepErrorResponse is InvInviterNotAdmin.
+func (s SubmitFlowStepErrorResponse) IsInvInviterNotAdmin() bool {
+	return s.Type == InvInviterNotAdminSubmitFlowStepErrorResponse
+}
+
 // IsInvNotFound reports whether SubmitFlowStepErrorResponse is InvNotFound.
 func (s SubmitFlowStepErrorResponse) IsInvNotFound() bool {
 	return s.Type == InvNotFoundSubmitFlowStepErrorResponse
+}
+
+// IsInvProjectUnclaimed reports whether SubmitFlowStepErrorResponse is InvProjectUnclaimed.
+func (s SubmitFlowStepErrorResponse) IsInvProjectUnclaimed() bool {
+	return s.Type == InvProjectUnclaimedSubmitFlowStepErrorResponse
 }
 
 // IsNotImplemented reports whether SubmitFlowStepErrorResponse is NotImplemented.
@@ -130580,6 +130650,27 @@ func NewTknInvalidSubmitFlowStepErrorResponse(v TknInvalid) SubmitFlowStepErrorR
 	return s
 }
 
+// SetInvInviterNotAdmin sets SubmitFlowStepErrorResponse to InvInviterNotAdmin.
+func (s *SubmitFlowStepErrorResponse) SetInvInviterNotAdmin(v InvInviterNotAdmin) {
+	s.Type = InvInviterNotAdminSubmitFlowStepErrorResponse
+	s.InvInviterNotAdmin = v
+}
+
+// GetInvInviterNotAdmin returns InvInviterNotAdmin and true boolean if SubmitFlowStepErrorResponse is InvInviterNotAdmin.
+func (s SubmitFlowStepErrorResponse) GetInvInviterNotAdmin() (v InvInviterNotAdmin, ok bool) {
+	if !s.IsInvInviterNotAdmin() {
+		return v, false
+	}
+	return s.InvInviterNotAdmin, true
+}
+
+// NewInvInviterNotAdminSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from InvInviterNotAdmin.
+func NewInvInviterNotAdminSubmitFlowStepErrorResponse(v InvInviterNotAdmin) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetInvInviterNotAdmin(v)
+	return s
+}
+
 // SetInvNotFound sets SubmitFlowStepErrorResponse to InvNotFound.
 func (s *SubmitFlowStepErrorResponse) SetInvNotFound(v InvNotFound) {
 	s.Type = InvNotFoundSubmitFlowStepErrorResponse
@@ -130598,6 +130689,27 @@ func (s SubmitFlowStepErrorResponse) GetInvNotFound() (v InvNotFound, ok bool) {
 func NewInvNotFoundSubmitFlowStepErrorResponse(v InvNotFound) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetInvNotFound(v)
+	return s
+}
+
+// SetInvProjectUnclaimed sets SubmitFlowStepErrorResponse to InvProjectUnclaimed.
+func (s *SubmitFlowStepErrorResponse) SetInvProjectUnclaimed(v InvProjectUnclaimed) {
+	s.Type = InvProjectUnclaimedSubmitFlowStepErrorResponse
+	s.InvProjectUnclaimed = v
+}
+
+// GetInvProjectUnclaimed returns InvProjectUnclaimed and true boolean if SubmitFlowStepErrorResponse is InvProjectUnclaimed.
+func (s SubmitFlowStepErrorResponse) GetInvProjectUnclaimed() (v InvProjectUnclaimed, ok bool) {
+	if !s.IsInvProjectUnclaimed() {
+		return v, false
+	}
+	return s.InvProjectUnclaimed, true
+}
+
+// NewInvProjectUnclaimedSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from InvProjectUnclaimed.
+func NewInvProjectUnclaimedSubmitFlowStepErrorResponse(v InvProjectUnclaimed) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetInvProjectUnclaimed(v)
 	return s
 }
 
