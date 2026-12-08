@@ -20,7 +20,11 @@ type ExchangeStore interface {
 	UserIDFromLastVerifiedChecks(ctx context.Context, projectID string, last map[domain.AuthCheckType]StoredCheck) (*string, error)
 	UpdateSessionAfterExchange(ctx context.Context, projectID, sessionID string, userID *string, ttl time.Duration) error
 	DeleteAuthAttempt(ctx context.Context, projectID, attemptID string) error
-	CreateSessionToken(ctx context.Context, session *domain.Session, previousTokenID string) error
+	// CreateSessionToken mints the session's new token and, when
+	// previousTokenID names a row that still exists, deletes it. The bool is
+	// whether that previous row was deleted (false when none was named or the
+	// row was already gone, e.g. after RevokeToken).
+	CreateSessionToken(ctx context.Context, session *domain.Session, previousTokenID string) (deletedPrevious bool, err error)
 }
 
 // RunExchange performs handoff-token exchange: validate attempt, resolve or
@@ -105,10 +109,13 @@ func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffTok
 	if err != nil {
 		return nil, exchangeConflict(err)
 	}
-	if err := store.CreateSessionToken(ctx, refreshed, oldTokenID); err != nil {
+	deletedPrevious, err := store.CreateSessionToken(ctx, refreshed, oldTokenID)
+	if err != nil {
 		return nil, exchangeConflict(err)
 	}
-	if hadClientToken {
+	// Only a client-held token that this exchange actually deleted is a
+	// rotation: RevokeToken can leave sessions.token_id pointing at a gone row.
+	if hadClientToken && deletedPrevious {
 		refreshed.PreviousTokenID = oldTokenID
 	}
 	refreshed.FlowID = attempt.FlowID

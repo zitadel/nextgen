@@ -181,7 +181,11 @@ WHERE project_id = $1 AND user_id = $2
 	// until the delete commits.
 	lockUserStmt         = `SELECT 1 FROM zitadel_nextgen.users WHERE project_id = $1 AND id = $2 FOR UPDATE`
 	lockUserSessionsStmt = `SELECT id FROM zitadel_nextgen.sessions WHERE project_id = $1 AND user_id = $2 ORDER BY id FOR UPDATE`
-	lockUserTeamsStmt    = `SELECT team_id FROM zitadel_nextgen.team_memberships WHERE project_id = $1 AND user_id = $2 AND status <> $3 ORDER BY team_id FOR UPDATE`
+	// Lock every membership row, including already-removed ones: a concurrent
+	// AddMember can reactivate a removed membership, and that status-only
+	// update must wait for this lock so DeleteUserByID either records the
+	// removal or sees the membership already gone.
+	lockUserTeamsStmt = `SELECT team_id, status FROM zitadel_nextgen.team_memberships WHERE project_id = $1 AND user_id = $2 ORDER BY team_id FOR UPDATE`
 
 	deleteUserStmt = `
 DELETE FROM zitadel_nextgen.users
@@ -677,11 +681,22 @@ func (us userStatements) LockUserAccess(ctx context.Context, projectID, userID s
 	if access.SessionIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 		return nil, wrapError(err)
 	}
-	rows, err = us.client.Query(ctx, lockUserTeamsStmt, projectID, userID, domain.MembershipStatusRemoved.String())
+	rows, err = us.client.Query(ctx, lockUserTeamsStmt, projectID, userID)
 	if err != nil {
 		return nil, wrapError(err)
 	}
-	if access.TeamIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+	defer rows.Close()
+	for rows.Next() {
+		var teamID, status string
+		if err := rows.Scan(&teamID, &status); err != nil {
+			return nil, wrapError(err)
+		}
+		if status == domain.MembershipStatusRemoved.String() {
+			continue
+		}
+		access.TeamIDs = append(access.TeamIDs, teamID)
+	}
+	if err := rows.Err(); err != nil {
 		return nil, wrapError(err)
 	}
 	return access, nil

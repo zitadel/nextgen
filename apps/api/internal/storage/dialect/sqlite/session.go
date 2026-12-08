@@ -259,7 +259,7 @@ func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.S
 	session.CreatedAt = timeFromUnixNano(createdNano)
 	session.UpdatedAt = timeFromUnixNano(updatedNano)
 	session.ExpiresAt = timeFromUnixNano(expiresNano)
-	if err := ss.CreateSessionToken(ctx, session, ""); err != nil {
+	if _, err := ss.CreateSessionToken(ctx, session, ""); err != nil {
 		return err
 	}
 	rsi := newResourceScopeStatements(ss.client)
@@ -267,9 +267,10 @@ func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.S
 }
 
 // CreateSessionToken creates a session token and links it back to the session.
-func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *domain.Session, previousTokenID string) error {
+// The bool is whether previousTokenID named a token row that this call deleted.
+func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *domain.Session, previousTokenID string) (bool, error) {
 	if session.ID == "" {
-		return fmt.Errorf("session id is required")
+		return false, fmt.Errorf("session id is required")
 	}
 	expiresAt := session.ExpiresAt
 	tok := &domain.Token{
@@ -284,21 +285,23 @@ func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *dom
 	}
 	tokens := newTokenStatements(ss.client)
 	if err := tokens.CreateToken(ctx, tok); err != nil {
-		return fmt.Errorf("failed to create session token: %w", err)
+		return false, fmt.Errorf("failed to create session token: %w", err)
 	}
 	if _, err := ss.client.Exec(ctx,
 		`UPDATE sessions SET token_id = ? WHERE project_id = ? AND id = ?`,
 		tok.TokenID, session.ProjectID, session.ID,
 	); err != nil {
-		return fmt.Errorf("failed to set session token_id: %w", wrapError(err))
+		return false, fmt.Errorf("failed to set session token_id: %w", wrapError(err))
 	}
 	session.TokenID = tok.TokenID
-	if v2session.HasRealSessionToken(previousTokenID) {
-		if _, err := tokens.DeleteTokenByID(ctx, session.ProjectID, previousTokenID); err != nil {
-			return fmt.Errorf("failed to revoke previous session token: %w", err)
-		}
+	if !v2session.HasRealSessionToken(previousTokenID) {
+		return false, nil
 	}
-	return nil
+	deleted, err := tokens.DeleteTokenByID(ctx, session.ProjectID, previousTokenID)
+	if err != nil {
+		return false, fmt.Errorf("failed to revoke previous session token: %w", err)
+	}
+	return deleted, nil
 }
 
 // UpdateSessionAfterExchange updates user_id and/or time_to_live on a session.

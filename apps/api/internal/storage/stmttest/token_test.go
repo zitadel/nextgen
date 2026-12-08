@@ -177,16 +177,18 @@ func TestTokenStatements_Revocation(t *testing.T) {
 			require.NoError(t, err)
 			assert.True(t, got.Active(time.Now()), "a fresh record grants its token")
 
-			_, err = d.stmts.DeleteTokenByID(t.Context(), projectID, tok.TokenID)
+			deleted, err := d.stmts.DeleteTokenByID(t.Context(), projectID, tok.TokenID)
 			require.NoError(t, err)
+			assert.True(t, deleted, "the first revoke deletes the row")
 
 			// The record is gone, so the verifier resolves nothing.
 			_, err = d.stmts.GetTokenByID(t.Context(), projectID, tok.TokenID)
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 
 			// Revoking again is a no-op rather than an error.
-			_, err = d.stmts.DeleteTokenByID(t.Context(), projectID, tok.TokenID)
+			deleted, err = d.stmts.DeleteTokenByID(t.Context(), projectID, tok.TokenID)
 			require.NoError(t, err)
+			assert.False(t, deleted, "a repeat deletes nothing")
 		})
 
 		t.Run("revoking_a_session_deletes_the_tokens_it_issued", func(t *testing.T) {

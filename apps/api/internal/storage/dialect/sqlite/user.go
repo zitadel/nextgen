@@ -91,7 +91,7 @@ WHERE project_id = ? AND user_id = ? AND status <> ?`
 	// SQLite runs one writer at a time, so reading in the delete's
 	// transaction is enough: nothing else writes until it commits.
 	userSessionIDsStmt = `SELECT id FROM sessions WHERE project_id = ? AND user_id = ? ORDER BY id`
-	userTeamIDsStmt    = `SELECT team_id FROM team_memberships WHERE project_id = ? AND user_id = ? AND status <> ? ORDER BY team_id`
+	userTeamIDsStmt    = `SELECT team_id, status FROM team_memberships WHERE project_id = ? AND user_id = ? ORDER BY team_id`
 )
 
 type userStatements struct{ statement }
@@ -449,8 +449,25 @@ func (us userStatements) LockUserAccess(ctx context.Context, projectID, userID s
 	if err := ids(userSessionIDsStmt, &access.SessionIDs, projectID, userID); err != nil {
 		return nil, err
 	}
-	if err := ids(userTeamIDsStmt, &access.TeamIDs, projectID, userID, domain.MembershipStatusRemoved.String()); err != nil {
-		return nil, err
+	// Read every membership, including removed ones, then keep those that
+	// still need a removal event — matching postgres LockUserAccess.
+	rows, err := us.client.Query(ctx, userTeamIDsStmt, projectID, userID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var teamID, status string
+		if err := rows.Scan(&teamID, &status); err != nil {
+			return nil, wrapError(err)
+		}
+		if status == domain.MembershipStatusRemoved.String() {
+			continue
+		}
+		access.TeamIDs = append(access.TeamIDs, teamID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
 	}
 	return access, nil
 }

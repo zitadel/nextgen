@@ -130,10 +130,12 @@ func TestRefreshGrantStatements_Delete(t *testing.T) {
 		grant := createRefreshGrant(t, d, "sess_1")
 		kept := createRefreshGrantIn(t, d, grant.ProjectID, "sess_1", "tkn_kept")
 
-		_, err := d.stmts.DeleteRefreshGrant(t.Context(), grant.ProjectID, grant.ID)
+		deleted, err := d.stmts.DeleteRefreshGrant(t.Context(), grant.ProjectID, grant.ID)
 		require.NoError(t, err)
-		_, err = d.stmts.DeleteRefreshGrant(t.Context(), grant.ProjectID, grant.ID)
+		assert.True(t, deleted, "the first delete removes the grant")
+		deleted, err = d.stmts.DeleteRefreshGrant(t.Context(), grant.ProjectID, grant.ID)
 		require.NoError(t, err, "an unknown grant is no error")
+		assert.False(t, deleted, "a repeat deletes nothing")
 
 		_, err = d.stmts.GetRefreshGrant(t.Context(), grant.ProjectID, grant.ID)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))

@@ -15,21 +15,22 @@ import (
 )
 
 type fakeExchangeStore struct {
-	attempt        *domain.AuthAttempt
-	attemptErr     error
-	release        *domain.Release
-	releaseErr     error
-	sessions       map[string]*domain.Session
-	getSessionErr  error
-	insertErr      error
-	attemptChecks  []session.StoredCheck
-	sessionChecks  []session.StoredCheck
-	applyErr       error
-	userID         *string
-	userIDErr      error
-	updateErr      error
-	deleteErr      error
-	createTokenErr error
+	attempt             *domain.AuthAttempt
+	attemptErr          error
+	release             *domain.Release
+	releaseErr          error
+	sessions            map[string]*domain.Session
+	getSessionErr       error
+	insertErr           error
+	attemptChecks       []session.StoredCheck
+	sessionChecks       []session.StoredCheck
+	applyErr            error
+	userID              *string
+	userIDErr           error
+	updateErr           error
+	deleteErr           error
+	createTokenErr      error
+	createTokenNoDelete bool // previous token id is stale (already revoked)
 
 	deletedAttempt string
 	appliedOn      string
@@ -111,13 +112,16 @@ func (f *fakeExchangeStore) DeleteAuthAttempt(_ context.Context, _, attemptID st
 	return f.deleteErr
 }
 
-func (f *fakeExchangeStore) CreateSessionToken(_ context.Context, s *domain.Session, previousTokenID string) error {
+func (f *fakeExchangeStore) CreateSessionToken(_ context.Context, s *domain.Session, previousTokenID string) (bool, error) {
 	f.tokenPrev = previousTokenID
 	if f.createTokenErr != nil {
-		return f.createTokenErr
+		return false, f.createTokenErr
 	}
 	s.TokenID = "tok-rotated"
-	return nil
+	if f.createTokenNoDelete || previousTokenID == "" {
+		return false, nil
+	}
+	return true, nil
 }
 
 func completedAttempt(projectID string, sessionID *string) *domain.AuthAttempt {
@@ -174,6 +178,28 @@ func TestRunExchange_stepUpExistingSession(t *testing.T) {
 	assert.Equal(t, sid, got.ID)
 	assert.Equal(t, "tok-old", store.tokenPrev)
 	assert.Equal(t, "tok-rotated", got.TokenID)
+	assert.Equal(t, "tok-old", got.PreviousTokenID, "a client-held token this exchange deleted is the rotation")
+}
+
+func TestRunExchange_alreadyRevokedSessionTokenIsNotARotation(t *testing.T) {
+	t.Parallel()
+	sid := "sess-1"
+	store := &fakeExchangeStore{
+		attempt: completedAttempt("proj", &sid),
+		sessions: map[string]*domain.Session{
+			sid: {ProjectID: "proj", ID: sid, TokenID: "tok-gone", TimeToLive: time.Hour},
+		},
+		attemptChecks: []session.StoredCheck{
+			{ID: "c2", Type: domain.AuthCheckTypePassword, LastVerifiedAt: time.Now(), OnAttempt: true},
+		},
+		// Simulate RevokeToken: sessions.token_id still names the id, but the
+		// token row is gone so CreateSessionToken deletes nothing.
+		createTokenNoDelete: true,
+	}
+	got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
+	require.NoError(t, err)
+	assert.Equal(t, "tok-gone", store.tokenPrev)
+	assert.Empty(t, got.PreviousTokenID, "no row was deleted, so no auth.token.revoked")
 }
 
 // An exchange without a TTL leaves a session with the signed-in default,
