@@ -55,11 +55,21 @@ post:
         Set-Cookie:
           $ref: ../../components/headers/set-cookie-session-token.yaml
     '400':
-      description: Invalid request.
+      $ref: createSession-bad-request.yaml
+    '401':
+      $ref: createSession-unauthorized.yaml
+    '403':
+      $ref: createSession-forbidden.yaml
+    '500':
+      $ref: createSession-internal-server-error.yaml
+    '501':
+      $ref: createSession-not-implemented.yaml
+    '503':
+      $ref: createSession-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: createSession-error-response.yaml
 

@@ -27,26 +27,26 @@ get:
         application/json:
           schema:
             $ref: ../session-response.yaml
+    '400':
+      $ref: getSession-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: getSession-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: getSession-forbidden.yaml
     '404':
-      description: Session not found.
+      $ref: getSession-not-found.yaml
+    '500':
+      $ref: getSession-internal-server-error.yaml
+    '501':
+      $ref: getSession-not-implemented.yaml
+    '503':
+      $ref: getSession-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getSession-error-response.yaml
 
 delete:
   operationId: revokeSession
@@ -74,17 +74,23 @@ delete:
   responses:
     '204':
       description: The session was revoked. Also returned when the session was already absent.
+    '400':
+      $ref: revokeSession-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: revokeSession-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
+      $ref: revokeSession-forbidden.yaml
+    '404':
+      $ref: revokeSession-not-found.yaml
+    '500':
+      $ref: revokeSession-internal-server-error.yaml
+    '501':
+      $ref: revokeSession-not-implemented.yaml
+    '503':
+      $ref: revokeSession-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: revokeSession-error-response.yaml

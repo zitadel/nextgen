@@ -264,5 +264,23 @@ post:
                       message: 'flow definition: invalid'
                       details:
                         details: no purposes defined
+    '401':
+      $ref: buildRelease-unauthorized.yaml
+    '403':
+      $ref: buildRelease-forbidden.yaml
+    '404':
+      $ref: buildRelease-not-found.yaml
+    '409':
+      $ref: buildRelease-conflict.yaml
+    '500':
+      $ref: buildRelease-internal-server-error.yaml
+    '501':
+      $ref: buildRelease-not-implemented.yaml
+    '503':
+      $ref: buildRelease-service-unavailable.yaml
     default:
-      $ref: buildRelease-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

@@ -58,13 +58,27 @@ post:
           schema:
             $ref: ../../components/flows/flow-definition-response.yaml
     '400':
-      description: The request is invalid, for example because required fields are missing or a step configuration is invalid.
+      $ref: publishFlowDefinition-bad-request.yaml
+    '401':
+      $ref: publishFlowDefinition-unauthorized.yaml
+    '403':
+      $ref: publishFlowDefinition-forbidden.yaml
+    '404':
+      $ref: publishFlowDefinition-not-found.yaml
+    '409':
+      $ref: publishFlowDefinition-conflict.yaml
+    '500':
+      $ref: publishFlowDefinition-internal-server-error.yaml
+    '501':
+      $ref: publishFlowDefinition-not-implemented.yaml
+    '503':
+      $ref: publishFlowDefinition-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: publishFlowDefinition-error-response.yaml
 
 get:
   operationId: listFlowDefinitions
@@ -140,10 +154,22 @@ get:
           schema:
             $ref: ../../components/flows/flow-definition-list-response.yaml
     '400':
-      description: A query parameter or the page token is invalid.
+      $ref: listFlowDefinitions-bad-request.yaml
+    '401':
+      $ref: listFlowDefinitions-unauthorized.yaml
+    '403':
+      $ref: listFlowDefinitions-forbidden.yaml
+    '404':
+      $ref: listFlowDefinitions-not-found.yaml
+    '500':
+      $ref: listFlowDefinitions-internal-server-error.yaml
+    '501':
+      $ref: listFlowDefinitions-not-implemented.yaml
+    '503':
+      $ref: listFlowDefinitions-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: listFlowDefinitions-error-response.yaml

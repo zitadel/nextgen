@@ -63,21 +63,6 @@ post:
         application/json:
           schema:
             $ref: ../session-with-token-response.yaml
-    '400':
-      description: |
-        Invalid request. A handoff token that is unknown, already exchanged, or
-        expired is refused with `sess.invalid_handoff_token`. The response does
-        not say which, and in each case the caller starts a new sign-in.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
-    '401':
-      description: Missing or invalid project credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
       description: |
         The `project_id` does not match the project the credential belongs to
@@ -112,6 +97,22 @@ post:
               value:
                 code: rel.revoked
                 message: 'the release this attempt runs on was revoked'
+    '400':
+      $ref: exchangeHandoff-bad-request.yaml
+    '401':
+      $ref: exchangeHandoff-unauthorized.yaml
+    '404':
+      $ref: exchangeHandoff-not-found.yaml
+    '500':
+      $ref: exchangeHandoff-internal-server-error.yaml
+    '501':
+      $ref: exchangeHandoff-not-implemented.yaml
+    '503':
+      $ref: exchangeHandoff-service-unavailable.yaml
     default:
-      $ref: exchangeHandoff-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
 

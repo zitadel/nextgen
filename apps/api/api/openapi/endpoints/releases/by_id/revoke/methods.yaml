@@ -98,5 +98,23 @@ post:
                     - origin: https://acme-git-sso-acmeinc.vercel.app
                       deployment_id: dep_01KX4SD2F7H3F0N9WD3P2E4YM5
                       kind: preview
+    '400':
+      $ref: revokeRelease-bad-request.yaml
+    '401':
+      $ref: revokeRelease-unauthorized.yaml
+    '403':
+      $ref: revokeRelease-forbidden.yaml
+    '404':
+      $ref: revokeRelease-not-found.yaml
+    '500':
+      $ref: revokeRelease-internal-server-error.yaml
+    '501':
+      $ref: revokeRelease-not-implemented.yaml
+    '503':
+      $ref: revokeRelease-service-unavailable.yaml
     default:
-      $ref: revokeRelease-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

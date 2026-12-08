@@ -29,5 +29,23 @@ post:
         application/json:
           schema:
             $ref: challenge-response.yaml
+    '400':
+      $ref: createAuthAttemptChallenge-bad-request.yaml
+    '401':
+      $ref: createAuthAttemptChallenge-unauthorized.yaml
+    '404':
+      $ref: createAuthAttemptChallenge-not-found.yaml
+    '409':
+      $ref: createAuthAttemptChallenge-conflict.yaml
+    '500':
+      $ref: createAuthAttemptChallenge-internal-server-error.yaml
+    '501':
+      $ref: createAuthAttemptChallenge-not-implemented.yaml
+    '503':
+      $ref: createAuthAttemptChallenge-service-unavailable.yaml
     default:
-      $ref: createAuthAttemptChallenge-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

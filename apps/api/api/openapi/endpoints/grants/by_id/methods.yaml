@@ -49,28 +49,26 @@ get:
         application/json:
           schema:
             $ref: ../grant.yaml
+    '400':
+      $ref: getGrant-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: getGrant-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: getGrant-forbidden.yaml
     '404':
-      description: |
-        No unrevoked collaboration grant was found for the given project and
-        id (including setup and owning-team rows this API does not manage).
+      $ref: getGrant-not-found.yaml
+    '500':
+      $ref: getGrant-internal-server-error.yaml
+    '501':
+      $ref: getGrant-not-implemented.yaml
+    '503':
+      $ref: getGrant-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getGrant-error-response.yaml
 
 delete:
   operationId: deleteGrant
@@ -97,25 +95,23 @@ delete:
   responses:
     '204':
       description: The grant was revoked.
+    '400':
+      $ref: deleteGrant-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: deleteGrant-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: deleteGrant-forbidden.yaml
     '404':
-      description: |
-        No unrevoked collaboration grant was found for the given project and
-        id (including setup and owning-team rows this API does not manage).
+      $ref: deleteGrant-not-found.yaml
+    '500':
+      $ref: deleteGrant-internal-server-error.yaml
+    '501':
+      $ref: deleteGrant-not-implemented.yaml
+    '503':
+      $ref: deleteGrant-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: deleteGrant-error-response.yaml

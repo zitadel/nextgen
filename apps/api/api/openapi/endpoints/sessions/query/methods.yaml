@@ -32,22 +32,22 @@ post:
           schema:
             $ref: query-sessions-response.yaml
     '400':
-      description: Invalid request, for example invalid query parameters.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: querySessions-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: querySessions-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
+      $ref: querySessions-forbidden.yaml
+    '404':
+      $ref: querySessions-not-found.yaml
+    '500':
+      $ref: querySessions-internal-server-error.yaml
+    '501':
+      $ref: querySessions-not-implemented.yaml
+    '503':
+      $ref: querySessions-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: querySessions-error-response.yaml

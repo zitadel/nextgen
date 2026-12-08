@@ -26,26 +26,23 @@ delete:
   responses:
     '204':
       description: The token was revoked.
+    '400':
+      $ref: revokeMyPersonalAccessToken-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
+      $ref: revokeMyPersonalAccessToken-unauthorized.yaml
     '403':
-      description: |
-        The token was not issued with `personal_access_token.delete`, the
-        request did not carry the session's CSRF token, or the credential
-        belongs to no person who can hold one.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
+      $ref: revokeMyPersonalAccessToken-forbidden.yaml
     '404':
-      description: The caller has no personal access token with this ID.
+      $ref: revokeMyPersonalAccessToken-not-found.yaml
+    '500':
+      $ref: revokeMyPersonalAccessToken-internal-server-error.yaml
+    '501':
+      $ref: revokeMyPersonalAccessToken-not-implemented.yaml
+    '503':
+      $ref: revokeMyPersonalAccessToken-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../../components/error-details.yaml
-    default:
-      $ref: revokeMyPersonalAccessToken-error-response.yaml

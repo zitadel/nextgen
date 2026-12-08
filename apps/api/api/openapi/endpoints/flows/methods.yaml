@@ -95,12 +95,6 @@ post:
         application/json:
           schema:
             $ref: ../../components/flows/flow-response.yaml
-    '400':
-      description: The request was not valid, for example it names an unknown purpose.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '403':
       description: |
         The `Origin` is not admitted: `proj.origin_not_allowed` when it matches
@@ -147,5 +141,19 @@ post:
               value:
                 code: rel.revoked
                 message: 'the release this attempt runs on was revoked'
+    '400':
+      $ref: createFlow-bad-request.yaml
+    '404':
+      $ref: createFlow-not-found.yaml
+    '500':
+      $ref: createFlow-internal-server-error.yaml
+    '501':
+      $ref: createFlow-not-implemented.yaml
+    '503':
+      $ref: createFlow-service-unavailable.yaml
     default:
-      $ref: createFlow-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

@@ -41,29 +41,23 @@ delete:
   responses:
     '204':
       description: Every consent was revoked and every refresh token ended.
+    '400':
+      $ref: revokeUserConsents-bad-request.yaml
     '401':
-      description: Client was not authorized or the session is anonymous.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
+      $ref: revokeUserConsents-unauthorized.yaml
     '403':
-      description: Client does not have the permissions to perform this action.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
+      $ref: revokeUserConsents-forbidden.yaml
     '404':
-      description: No user was found for the provided user ID.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
+      $ref: revokeUserConsents-not-found.yaml
     '500':
-      description: Something went wrong on the server. This was not your fault.
+      $ref: revokeUserConsents-internal-server-error.yaml
+    '501':
+      $ref: revokeUserConsents-not-implemented.yaml
+    '503':
+      $ref: revokeUserConsents-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: revokeUserConsents-error-response.yaml

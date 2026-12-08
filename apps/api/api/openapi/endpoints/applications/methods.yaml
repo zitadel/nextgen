@@ -194,56 +194,26 @@ post:
                     client_id: client_01KWH3B72K7M7F0N9WD3P2E4YP
                     secret: sk_client_7Kp2mQx9vR4tL8nB3wZ5yH6jF1dS0aE2
     '400':
-      description: |
-        The document failed schema validation, breaks a rule of the
-        authorization server, or revises an existing application and changes
-        a field that is fixed for its life. The details identify the setting.
-        Fix the document and send it again.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: publishApplication-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: publishApplication-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: publishApplication-forbidden.yaml
     '404':
-      description: Project not found.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: publishApplication-not-found.yaml
     '409':
-      description: |
-        A `client_id` in the document is held, or was once held, by another
-        client of the project (`app.client_id_taken`). Pick another
-        id, or leave it out so the server generates one.
-
-        Or another revision of the same application was created at the same
-        instant (`app.revision_conflict`). Send the document again.
-
-        Or a release declares the application (`app.declared`). Change its
-        file under `.zitadel/applications/` and deploy.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: publishApplication-conflict.yaml
     '422':
-      description: |
-        The `Idempotency-Key` was sent before with another body
-        (`app.idempotency_key_reused`). Send the first body again, or use a
-        new key.
+      $ref: publishApplication-unprocessable-entity.yaml
+    '500':
+      $ref: publishApplication-internal-server-error.yaml
+    '501':
+      $ref: publishApplication-not-implemented.yaml
+    '503':
+      $ref: publishApplication-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: publishApplication-error-response.yaml

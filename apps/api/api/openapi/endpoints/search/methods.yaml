@@ -97,28 +97,22 @@ post:
           schema:
             $ref: search-response.yaml
     '400':
-      description: Invalid request, for example no `types`.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: search-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: search-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: search-forbidden.yaml
     '404':
-      description: Project not found.
+      $ref: search-not-found.yaml
+    '500':
+      $ref: search-internal-server-error.yaml
+    '501':
+      $ref: search-not-implemented.yaml
+    '503':
+      $ref: search-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: search-error-response.yaml

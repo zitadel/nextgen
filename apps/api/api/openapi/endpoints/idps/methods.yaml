@@ -206,6 +206,7 @@ post:
                     static_authorize_parameters:
                       prompt: select_account
     '400':
+      # keep: the handler answers this with its own typed response
       description: |
         The document failed schema validation, the server could not start a
         sign-in with it, or it revises an existing identity provider and
@@ -216,22 +217,22 @@ post:
           schema:
             $ref: ../../components/error-details.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: publishIdp-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: publishIdp-forbidden.yaml
     '404':
-      description: Project not found.
+      $ref: publishIdp-not-found.yaml
+    '409':
+      $ref: publishIdp-conflict.yaml
+    '500':
+      $ref: publishIdp-internal-server-error.yaml
+    '501':
+      $ref: publishIdp-not-implemented.yaml
+    '503':
+      $ref: publishIdp-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: publishIdp-error-response.yaml

@@ -40,5 +40,25 @@ post:
         application/json:
           schema:
             $ref: add-origin-response.yaml
+    '400':
+      $ref: addProjectOrigin-bad-request.yaml
+    '401':
+      $ref: addProjectOrigin-unauthorized.yaml
+    '403':
+      $ref: addProjectOrigin-forbidden.yaml
+    '404':
+      $ref: addProjectOrigin-not-found.yaml
+    '409':
+      $ref: addProjectOrigin-conflict.yaml
+    '500':
+      $ref: addProjectOrigin-internal-server-error.yaml
+    '501':
+      $ref: addProjectOrigin-not-implemented.yaml
+    '503':
+      $ref: addProjectOrigin-service-unavailable.yaml
     default:
-      $ref: addProjectOrigin-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

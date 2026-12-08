@@ -27,8 +27,26 @@ get:
         application/json:
           schema:
             $ref: ../variable-by-kind.yaml
+    '400':
+      $ref: getVariable-bad-request.yaml
+    '401':
+      $ref: getVariable-unauthorized.yaml
+    '403':
+      $ref: getVariable-forbidden.yaml
+    '404':
+      $ref: getVariable-not-found.yaml
+    '500':
+      $ref: getVariable-internal-server-error.yaml
+    '501':
+      $ref: getVariable-not-implemented.yaml
+    '503':
+      $ref: getVariable-service-unavailable.yaml
     default:
-      $ref: getVariable-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
 
 delete:
   operationId: deleteVariable
@@ -55,5 +73,23 @@ delete:
   responses:
     '204':
       description: The variable was deleted.
+    '400':
+      $ref: deleteVariable-bad-request.yaml
+    '401':
+      $ref: deleteVariable-unauthorized.yaml
+    '403':
+      $ref: deleteVariable-forbidden.yaml
+    '404':
+      $ref: deleteVariable-not-found.yaml
+    '500':
+      $ref: deleteVariable-internal-server-error.yaml
+    '501':
+      $ref: deleteVariable-not-implemented.yaml
+    '503':
+      $ref: deleteVariable-service-unavailable.yaml
     default:
-      $ref: deleteVariable-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

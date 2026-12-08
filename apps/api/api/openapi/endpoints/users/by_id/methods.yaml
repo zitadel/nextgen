@@ -48,22 +48,26 @@ get:
         application/json:
           schema:
             $ref: ../user.yaml
+    '400':
+      $ref: getUser-bad-request.yaml
     '401':
-      description: Client was not authorized or the session is anonymous.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: getUser-unauthorized.yaml
+    '403':
+      $ref: getUser-forbidden.yaml
     '404':
-      description: |
-        No user has this ID, or `team_id` is set and the user is not an active
-        member of that team.
+      $ref: getUser-not-found.yaml
+    '500':
+      $ref: getUser-internal-server-error.yaml
+    '501':
+      $ref: getUser-not-implemented.yaml
+    '503':
+      $ref: getUser-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getUser-error-response.yaml
 
 patch:
   operationId: updateUser
@@ -123,59 +127,27 @@ patch:
           schema:
             $ref: ../user.yaml
     '400':
-      description: |
-        Invalid request body, empty patch, unknown schema, or merged attributes
-        failing schema validation.
-
-        Merged attributes that fail the target schema answer `req.invalid`,
-        the same way a malformed body does and the same way a create does:
-        `details.details.fields` lists the dotted path of every failing field
-        from the request body, such as `attributes.country` or
-        `attributes.address.zip`, and a failure inside an array item by the
-        item's index, such as `attributes.phones.0.fax`. A field the patch did
-        not touch is named too when the merged document fails on it, as after a move to a schema
-        that requires it. Only the field names are reported, never the
-        rejected values. Fix the fields listed and send the patch again.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: updateUser-bad-request.yaml
     '401':
-      description: Client was not authorized or the session is anonymous.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: updateUser-unauthorized.yaml
     '403':
-      description: The credential may not manage users in this project.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: updateUser-forbidden.yaml
     '404':
-      description: User not found.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: updateUser-not-found.yaml
     '409':
-      description: |
-        A patched value is unique and already taken by another user, or
-        concurrent writes kept the user changing under the patch; retry.
-
-        A taken value answers `user.already_exists`, as on create, with
-        `details.details.fields` naming the attributes whose value is taken in
-        the same dotted form as a `400`, such as `attributes.email`. The user
-        holding the value is not named. When no attribute can be named, as
-        when the value was freed again since, `details` is absent. Send a
-        different value for each attribute named. Concurrent writes answer
-        `user.conflict`; send the patch again.
+      $ref: updateUser-conflict.yaml
+    '500':
+      $ref: updateUser-internal-server-error.yaml
+    '501':
+      $ref: updateUser-not-implemented.yaml
+    '503':
+      $ref: updateUser-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: updateUser-error-response.yaml
 
 delete:
     operationId: deleteUser
@@ -214,26 +186,25 @@ delete:
     responses:
       '204':
         description: The user was deleted.
+      '400':
+        $ref: deleteUser-bad-request.yaml
       '401':
-        description: Client was not authorized or the session is anonymous.
-        content:
-          application/json:
-            schema:
-              $ref: ../../../components/error-details.yaml
+        $ref: deleteUser-unauthorized.yaml
+      '403':
+        $ref: deleteUser-forbidden.yaml
       '404':
-        description: User not found.
-        content:
-          application/json:
-            schema:
-              $ref: ../../../components/error-details.yaml
+        $ref: deleteUser-not-found.yaml
       '409':
-        description: |
-          The user is the last active member of a project's owning team
-          (`proj.last_owner`). Add another member to that team, then retry.
-          `details.details.project_ids` names the projects.
+        $ref: deleteUser-conflict.yaml
+      '500':
+        $ref: deleteUser-internal-server-error.yaml
+      '501':
+        $ref: deleteUser-not-implemented.yaml
+      '503':
+        $ref: deleteUser-service-unavailable.yaml
+      default:
+        description: Any other error, with the shared error body.
         content:
           application/json:
             schema:
               $ref: ../../../components/error-details.yaml
-      default:
-        $ref: deleteUser-error-response.yaml

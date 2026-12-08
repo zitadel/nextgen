@@ -30,20 +30,26 @@ get:
         application/json:
           schema:
             $ref: ../project-detail-response.yaml
+    '400':
+      $ref: getProject-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: getProject-unauthorized.yaml
+    '403':
+      $ref: getProject-forbidden.yaml
     '404':
-      description: Project not found.
+      $ref: getProject-not-found.yaml
+    '500':
+      $ref: getProject-internal-server-error.yaml
+    '501':
+      $ref: getProject-not-implemented.yaml
+    '503':
+      $ref: getProject-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getProject-error-response.yaml
 
 patch:
   operationId: updateProject
@@ -84,22 +90,22 @@ patch:
           schema:
             $ref: ../project-detail-response.yaml
     '400':
-      description: Invalid request body.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: updateProject-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: updateProject-unauthorized.yaml
+    '403':
+      $ref: updateProject-forbidden.yaml
     '404':
-      description: Project not found.
+      $ref: updateProject-not-found.yaml
+    '500':
+      $ref: updateProject-internal-server-error.yaml
+    '501':
+      $ref: updateProject-not-implemented.yaml
+    '503':
+      $ref: updateProject-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: updateProject-error-response.yaml

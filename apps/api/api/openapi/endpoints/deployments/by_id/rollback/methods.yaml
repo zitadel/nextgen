@@ -144,5 +144,21 @@ post:
               value:
                 code: rel.revoked
                 message: 'release: revoked'
+    '401':
+      $ref: rollbackDeployment-unauthorized.yaml
+    '403':
+      $ref: rollbackDeployment-forbidden.yaml
+    '404':
+      $ref: rollbackDeployment-not-found.yaml
+    '500':
+      $ref: rollbackDeployment-internal-server-error.yaml
+    '501':
+      $ref: rollbackDeployment-not-implemented.yaml
+    '503':
+      $ref: rollbackDeployment-service-unavailable.yaml
     default:
-      $ref: rollbackDeployment-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

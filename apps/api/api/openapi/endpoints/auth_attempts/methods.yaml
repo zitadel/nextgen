@@ -67,5 +67,23 @@ post:
               value:
                 code: proj.mismatch
                 message: 'the project named in the request is not the one the credential belongs to'
+    '400':
+      $ref: createAuthAttempt-bad-request.yaml
+    '401':
+      $ref: createAuthAttempt-unauthorized.yaml
+    '404':
+      $ref: createAuthAttempt-not-found.yaml
+    '409':
+      $ref: createAuthAttempt-conflict.yaml
+    '500':
+      $ref: createAuthAttempt-internal-server-error.yaml
+    '501':
+      $ref: createAuthAttempt-not-implemented.yaml
+    '503':
+      $ref: createAuthAttempt-service-unavailable.yaml
     default:
-      $ref: createAuthAttempt-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

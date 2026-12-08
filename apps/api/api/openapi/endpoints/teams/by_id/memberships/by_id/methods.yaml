@@ -39,34 +39,24 @@ delete:
     '204':
       description: The user is not a member of the team.
     '400':
-      description: The provided input was not valid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
+      $ref: deleteTeamMembership-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
+      $ref: deleteTeamMembership-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
+      $ref: deleteTeamMembership-forbidden.yaml
     '404':
-      description: The team is unknown, or the user is unknown or belongs to another project.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
+      $ref: deleteTeamMembership-not-found.yaml
     '409':
-      description: The user is the last active member of a team that owns a project.
+      $ref: deleteTeamMembership-conflict.yaml
+    '500':
+      $ref: deleteTeamMembership-internal-server-error.yaml
+    '501':
+      $ref: deleteTeamMembership-not-implemented.yaml
+    '503':
+      $ref: deleteTeamMembership-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../../components/error-details.yaml
-    default:
-      $ref: deleteTeamMembership-error-response.yaml

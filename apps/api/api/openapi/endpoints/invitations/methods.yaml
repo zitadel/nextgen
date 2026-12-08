@@ -75,40 +75,6 @@ post:
         application/json:
           schema:
             $ref: create-invitation-response.yaml
-    '400':
-      description: The request body or parameters were not acceptable.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
-    '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
-    '403':
-      description: The caller is not a project administrator.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
-    '404':
-      description: |
-        Project not found, or the invitation to replace was not found or was
-        already accepted.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
-    '409':
-      description: |
-        The project cannot accept invitations yet (unclaimed), the pending
-        invitation cap was reached, or the server has no platform project.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '501':
       description: |
         `type` is `team_member`, which is declared but not implemented yet.
@@ -116,8 +82,26 @@ post:
         application/json:
           schema:
             $ref: ../../components/schemas/errors/not_implemented.yaml
+    '400':
+      $ref: createInvitation-bad-request.yaml
+    '401':
+      $ref: createInvitation-unauthorized.yaml
+    '403':
+      $ref: createInvitation-forbidden.yaml
+    '404':
+      $ref: createInvitation-not-found.yaml
+    '409':
+      $ref: createInvitation-conflict.yaml
+    '500':
+      $ref: createInvitation-internal-server-error.yaml
+    '503':
+      $ref: createInvitation-service-unavailable.yaml
     default:
-      $ref: createInvitation-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
 
 get:
   operationId: listInvitations
@@ -186,28 +170,22 @@ get:
           schema:
             $ref: list-invitations-response.yaml
     '400':
-      description: The page token is not valid. Send the `next_page_token` from the previous response unchanged.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: listInvitations-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: listInvitations-unauthorized.yaml
     '403':
-      description: The caller is not a project administrator.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: listInvitations-forbidden.yaml
     '404':
-      description: Project not found.
+      $ref: listInvitations-not-found.yaml
+    '500':
+      $ref: listInvitations-internal-server-error.yaml
+    '501':
+      $ref: listInvitations-not-implemented.yaml
+    '503':
+      $ref: listInvitations-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: listInvitations-error-response.yaml

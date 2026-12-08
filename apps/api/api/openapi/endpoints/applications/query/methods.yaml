@@ -125,28 +125,22 @@ post:
                           redirect_uris:
                             - https://backoffice.example.com/callback
     '400':
-      description: The request was not valid, for example it has invalid query parameters.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: queryApplications-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: queryApplications-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: queryApplications-forbidden.yaml
     '404':
-      description: Project not found.
+      $ref: queryApplications-not-found.yaml
+    '500':
+      $ref: queryApplications-internal-server-error.yaml
+    '501':
+      $ref: queryApplications-not-implemented.yaml
+    '503':
+      $ref: queryApplications-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: queryApplications-error-response.yaml

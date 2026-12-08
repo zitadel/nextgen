@@ -57,60 +57,24 @@ post:
           schema:
             $ref: user.yaml
     '400':
-      description: |
-        The provided input was not valid.
-
-        Attributes that fail the user schema answer `req.invalid`, the same
-        way a malformed body does: `details.details.fields` lists the dotted
-        path of every failing field from the request body, such as
-        `attributes.country` or `attributes.address.zip`, and a failure inside
-        an array item by the item's index, such as `attributes.phones.0.fax`.
-        Only the field names are reported, never the rejected values.
-
-        A `team_id` that names no team of `project_id` answers `user.invalid`:
-        a user joins only a team of their own project.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: createUser-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: createUser-unauthorized.yaml
     '403':
-      description: You do not have permission to create a user.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: createUser-forbidden.yaml
+    '404':
+      $ref: createUser-not-found.yaml
     '409':
-      description: |
-        A user already exists with one of the unique values. For example, when
-        the schema marks `email` as unique across the team, only one user can
-        have a given `email` attribute.
-
-        `details.details.fields` names the attributes whose value is taken in
-        the same dotted form as a `400`, such as `attributes.email`. The user
-        holding the value is not named. When no attribute can be named, as
-        when the value was freed again since, `details` is absent. Send a
-        different value for each attribute named.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
+      $ref: createUser-conflict.yaml
     '500':
-      description: |
-        Something went wrong on the server. This was not your fault.
-
-        One case is recoverable: the user was created but the server could not
-        read it back to answer with. The body then carries the created user's
-        ID in `details.user_id`. Fetch that user by ID with `getUser` (`GET /users/{user_id}`).
-        Repeating the create would conflict with the user that already exists.
+      $ref: createUser-internal-server-error.yaml
+    '501':
+      $ref: createUser-not-implemented.yaml
+    '503':
+      $ref: createUser-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: createUser-error-response.yaml

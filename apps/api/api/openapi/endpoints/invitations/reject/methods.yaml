@@ -36,39 +36,24 @@ post:
           schema:
             $ref: ../invitation.yaml
     '400':
-      description: The request body was not acceptable.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: rejectInvitation-bad-request.yaml
     '401':
-      description: Missing or invalid session.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: rejectInvitation-unauthorized.yaml
     '403':
-      description: |
-        The inviter cannot decline their own invitation, or CSRF failed
-        (`auth.csrf_invalid`).
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: rejectInvitation-forbidden.yaml
     '404':
-      description: Unknown or finished invitation token.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: rejectInvitation-not-found.yaml
     '409':
-      description: |
-        The user already has access to the project (`inv.already_member`,
-        with their strongest role as `details.details.relation`); the
-        invitation stays pending.
+      $ref: rejectInvitation-conflict.yaml
+    '500':
+      $ref: rejectInvitation-internal-server-error.yaml
+    '501':
+      $ref: rejectInvitation-not-implemented.yaml
+    '503':
+      $ref: rejectInvitation-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: rejectInvitation-error-response.yaml

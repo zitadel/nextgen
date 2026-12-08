@@ -39,28 +39,25 @@ get:
         application/json:
           schema:
             $ref: ../../../sessions/query/query-sessions-response.yaml
-    '400':
-      description: The page token or limit was not valid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '401':
       description: Missing or invalid session token.
       content:
         application/json:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
+    '400':
+      $ref: listMySessions-bad-request.yaml
     '403':
-      description: |
-        `sess.project_mismatch`: the session or the token belongs to a
-        different project than `project_id`.
-
-        `auth.scope_insufficient`: the token was not issued with `session.read`.
-        Ask the person for it.
+      $ref: listMySessions-forbidden.yaml
+    '500':
+      $ref: listMySessions-internal-server-error.yaml
+    '501':
+      $ref: listMySessions-not-implemented.yaml
+    '503':
+      $ref: listMySessions-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: listMySessions-error-response.yaml

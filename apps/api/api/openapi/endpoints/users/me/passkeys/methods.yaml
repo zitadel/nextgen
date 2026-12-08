@@ -34,28 +34,27 @@ get:
         application/json:
           schema:
             $ref: ../../by_id/passkeys/list-user-passkeys-response.yaml
-    '400':
-      description: The page token or limit was not valid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '401':
       description: Missing or invalid session token.
       content:
         application/json:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
+    '400':
+      $ref: listMyPasskeys-bad-request.yaml
     '403':
-      description: |
-        `sess.project_mismatch`: the session or the token belongs to a
-        different project than `project_id`.
-
-        `auth.scope_insufficient`: the token was not issued with `user.read`.
-        Ask the person for it.
+      $ref: listMyPasskeys-forbidden.yaml
+    '404':
+      $ref: listMyPasskeys-not-found.yaml
+    '500':
+      $ref: listMyPasskeys-internal-server-error.yaml
+    '501':
+      $ref: listMyPasskeys-not-implemented.yaml
+    '503':
+      $ref: listMyPasskeys-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: listMyPasskeys-error-response.yaml

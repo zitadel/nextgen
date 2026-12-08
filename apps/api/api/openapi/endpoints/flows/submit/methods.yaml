@@ -172,5 +172,21 @@ post:
         application/json:
           schema:
             $ref: ../../../components/schemas/too-many-requests.yaml
+    '401':
+      $ref: submitFlowStep-unauthorized.yaml
+    '403':
+      $ref: submitFlowStep-forbidden.yaml
+    '404':
+      $ref: submitFlowStep-not-found.yaml
+    '500':
+      $ref: submitFlowStep-internal-server-error.yaml
+    '501':
+      $ref: submitFlowStep-not-implemented.yaml
+    '503':
+      $ref: submitFlowStep-service-unavailable.yaml
     default:
-      $ref: submitFlowStep-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

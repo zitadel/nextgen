@@ -48,6 +48,7 @@ get:
           schema:
             $ref: ../../../components/flows/flow-response.yaml
     '409':
+      # keep: the handler answers this with its own typed response
       description: |
         The flow cannot continue: the flow's authentication attempt (one
         sign-in journey) expired or was already handed off
@@ -67,12 +68,14 @@ get:
                 code: rel.revoked
                 message: 'the release this attempt runs on was revoked'
     '404':
+      # keep: the handler answers this with its own typed response
       description: The flow was not found.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
     '410':
+      # keep: the handler answers this with its own typed response
       description: The flow has already completed.
       content:
         application/json:
@@ -90,5 +93,19 @@ get:
         application/json:
           schema:
             $ref: ../../../components/schemas/too-many-requests.yaml
+    '400':
+      $ref: getFlowStep-bad-request.yaml
+    '401':
+      $ref: getFlowStep-unauthorized.yaml
+    '500':
+      $ref: getFlowStep-internal-server-error.yaml
+    '501':
+      $ref: getFlowStep-not-implemented.yaml
+    '503':
+      $ref: getFlowStep-service-unavailable.yaml
     default:
-      $ref: getFlowStep-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

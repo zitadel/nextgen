@@ -149,8 +149,28 @@ post:
                   - kind: branding
                     handle: default
                     revision_id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
+    '400':
+      $ref: createRelease-bad-request.yaml
+    '401':
+      $ref: createRelease-unauthorized.yaml
+    '403':
+      $ref: createRelease-forbidden.yaml
+    '404':
+      $ref: createRelease-not-found.yaml
+    '409':
+      $ref: createRelease-conflict.yaml
+    '500':
+      $ref: createRelease-internal-server-error.yaml
+    '501':
+      $ref: createRelease-not-implemented.yaml
+    '503':
+      $ref: createRelease-service-unavailable.yaml
     default:
-      $ref: createRelease-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
 
 get:
   operationId: listReleases
@@ -258,5 +278,23 @@ get:
               summary: A digest no release carries
               value:
                 releases: []
+    '400':
+      $ref: listReleases-bad-request.yaml
+    '401':
+      $ref: listReleases-unauthorized.yaml
+    '403':
+      $ref: listReleases-forbidden.yaml
+    '404':
+      $ref: listReleases-not-found.yaml
+    '500':
+      $ref: listReleases-internal-server-error.yaml
+    '501':
+      $ref: listReleases-not-implemented.yaml
+    '503':
+      $ref: listReleases-service-unavailable.yaml
     default:
-      $ref: listReleases-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

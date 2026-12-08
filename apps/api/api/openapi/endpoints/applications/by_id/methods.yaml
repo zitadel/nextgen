@@ -48,25 +48,23 @@ get:
                       redirect_uris:
                         - https://shop.example.com/callback
                         - http://localhost:3000/callback
+    '400':
+      $ref: getApplication-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: getApplication-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: getApplication-forbidden.yaml
     '404':
-      description: |
-        No application with this ID exists in the given project
-        (`app.not_found`).
+      $ref: getApplication-not-found.yaml
+    '500':
+      $ref: getApplication-internal-server-error.yaml
+    '501':
+      $ref: getApplication-not-implemented.yaml
+    '503':
+      $ref: getApplication-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getApplication-error-response.yaml

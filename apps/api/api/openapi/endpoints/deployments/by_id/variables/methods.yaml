@@ -24,5 +24,23 @@ get:
         application/json:
           schema:
             $ref: ../../../variables/variables.yaml
+    '400':
+      $ref: listDeploymentVariables-bad-request.yaml
+    '401':
+      $ref: listDeploymentVariables-unauthorized.yaml
+    '403':
+      $ref: listDeploymentVariables-forbidden.yaml
+    '404':
+      $ref: listDeploymentVariables-not-found.yaml
+    '500':
+      $ref: listDeploymentVariables-internal-server-error.yaml
+    '501':
+      $ref: listDeploymentVariables-not-implemented.yaml
+    '503':
+      $ref: listDeploymentVariables-service-unavailable.yaml
     default:
-      $ref: listDeploymentVariables-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

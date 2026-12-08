@@ -21,20 +21,26 @@ get:
         application/json:
           schema:
             $ref: ../team-response.yaml
+    '400':
+      $ref: getTeam-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: getTeam-unauthorized.yaml
+    '403':
+      $ref: getTeam-forbidden.yaml
     '404':
-      description: Team not found.
+      $ref: getTeam-not-found.yaml
+    '500':
+      $ref: getTeam-internal-server-error.yaml
+    '501':
+      $ref: getTeam-not-implemented.yaml
+    '503':
+      $ref: getTeam-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getTeam-error-response.yaml
 
 delete:
   operationId: deactivateTeam
@@ -78,33 +84,27 @@ delete:
     '204':
       description: The team is deactivated.
     '400':
-      description: Invalid request.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: deactivateTeam-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: deactivateTeam-unauthorized.yaml
     '403':
-      description: |
-        Insufficient permissions, or the credentials are not bound to the
-        project.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: deactivateTeam-forbidden.yaml
+    '404':
+      $ref: deactivateTeam-not-found.yaml
     '409':
-      description: The team still owns a project and cannot be deactivated.
+      $ref: deactivateTeam-conflict.yaml
+    '500':
+      $ref: deactivateTeam-internal-server-error.yaml
+    '501':
+      $ref: deactivateTeam-not-implemented.yaml
+    '503':
+      $ref: deactivateTeam-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: deactivateTeam-error-response.yaml
 
 patch:
   operationId: updateTeam
@@ -139,34 +139,24 @@ patch:
           schema:
             $ref: ../team-response.yaml
     '400':
-      description: Invalid request.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: updateTeam-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: updateTeam-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: updateTeam-forbidden.yaml
     '404':
-      description: Team not found or not active, or the project does not exist.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: updateTeam-not-found.yaml
     '409':
-      description: A team with the same name already exists.
+      $ref: updateTeam-conflict.yaml
+    '500':
+      $ref: updateTeam-internal-server-error.yaml
+    '501':
+      $ref: updateTeam-not-implemented.yaml
+    '503':
+      $ref: updateTeam-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: updateTeam-error-response.yaml

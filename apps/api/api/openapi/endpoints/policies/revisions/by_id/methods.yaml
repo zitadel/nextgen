@@ -25,5 +25,23 @@ get:
         application/json:
           schema:
             $ref: ../../policy.yaml
+    '400':
+      $ref: getPolicyRevision-bad-request.yaml
+    '401':
+      $ref: getPolicyRevision-unauthorized.yaml
+    '403':
+      $ref: getPolicyRevision-forbidden.yaml
+    '404':
+      $ref: getPolicyRevision-not-found.yaml
+    '500':
+      $ref: getPolicyRevision-internal-server-error.yaml
+    '501':
+      $ref: getPolicyRevision-not-implemented.yaml
+    '503':
+      $ref: getPolicyRevision-service-unavailable.yaml
     default:
-      $ref: getPolicyRevision-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

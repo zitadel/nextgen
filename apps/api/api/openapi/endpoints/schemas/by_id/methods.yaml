@@ -30,5 +30,23 @@ get:
         application/json:
           schema:
             $ref: ../schema.yaml
+    '400':
+      $ref: getSchema-bad-request.yaml
+    '401':
+      $ref: getSchema-unauthorized.yaml
+    '403':
+      $ref: getSchema-forbidden.yaml
+    '404':
+      $ref: getSchema-not-found.yaml
+    '500':
+      $ref: getSchema-internal-server-error.yaml
+    '501':
+      $ref: getSchema-not-implemented.yaml
+    '503':
+      $ref: getSchema-service-unavailable.yaml
     default:
-      $ref: getSchema-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

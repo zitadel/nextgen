@@ -38,22 +38,22 @@ post:
           schema:
             $ref: invitation-lookup-response.yaml
     '400':
-      description: The request body was not acceptable.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: lookupInvitation-bad-request.yaml
     '401':
-      description: Missing or invalid session.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: lookupInvitation-unauthorized.yaml
+    '403':
+      $ref: lookupInvitation-forbidden.yaml
     '404':
-      description: Unknown or finished invitation token.
+      $ref: lookupInvitation-not-found.yaml
+    '500':
+      $ref: lookupInvitation-internal-server-error.yaml
+    '501':
+      $ref: lookupInvitation-not-implemented.yaml
+    '503':
+      $ref: lookupInvitation-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: lookupInvitation-error-response.yaml

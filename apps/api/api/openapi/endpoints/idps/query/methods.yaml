@@ -148,28 +148,22 @@ post:
                           - email
                         pkce_enabled: true
     '400':
-      description: The request was not valid, for example it has invalid query parameters.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: queryIdps-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: queryIdps-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: queryIdps-forbidden.yaml
     '404':
-      description: Project not found.
+      $ref: queryIdps-not-found.yaml
+    '500':
+      $ref: queryIdps-internal-server-error.yaml
+    '501':
+      $ref: queryIdps-not-implemented.yaml
+    '503':
+      $ref: queryIdps-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: queryIdps-error-response.yaml

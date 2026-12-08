@@ -29,31 +29,30 @@ get:
         application/json:
           schema:
             $ref: ../user.yaml
-    '401':
-      description: Client was not authorized or the session is anonymous.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
-    '403':
-      description: |
-        `sess.project_mismatch`: the session or the token belongs to a
-        different project than `project_id`.
-
-        `auth.scope_insufficient`: the token was not issued with `user.read`.
-        Ask the person for it.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
       description: The user the session refers to was not found.
       content:
         application/json:
           schema:
             $ref: ../../../components/schemas/errors/user-not_found.yaml
+    '400':
+      $ref: getMyUser-bad-request.yaml
+    '401':
+      $ref: getMyUser-unauthorized.yaml
+    '403':
+      $ref: getMyUser-forbidden.yaml
+    '500':
+      $ref: getMyUser-internal-server-error.yaml
+    '501':
+      $ref: getMyUser-not-implemented.yaml
+    '503':
+      $ref: getMyUser-service-unavailable.yaml
     default:
-      $ref: getMyUser-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
 
 patch:
   operationId: updateMyUser
@@ -91,57 +90,29 @@ patch:
         application/json:
           schema:
             $ref: ../user.yaml
-    '400':
-      description: |
-        Invalid request body, empty patch, or merged attributes failing schema
-        validation.
-
-        Merged attributes that fail the schema answer `req.invalid`, as on
-        `updateUser` (`PATCH /users/{user_id}`): `details.details.fields`
-        lists the dotted path of every failing field from the request body,
-        such as `attributes.address.zip` or `attributes.phones.0.fax`, never the
-        rejected values. Fix the fields listed and send the patch again.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
-    '401':
-      description: Client was not authorized or the session is anonymous.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
-    '403':
-      description: |
-        `sess.project_mismatch`: the session belongs to a different project than
-        `project_id`. The user is not changed.
-
-        `auth.csrf_invalid`: the request came from another site, or did not carry
-        the session's `X-Zitadel-CSRF` token (see the `sessionCookie` scheme).
-        It is refused before the session is looked at.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
       description: The user the session refers to was not found.
       content:
         application/json:
           schema:
             $ref: ../../../components/schemas/errors/user-not_found.yaml
+    '400':
+      $ref: updateMyUser-bad-request.yaml
+    '401':
+      $ref: updateMyUser-unauthorized.yaml
+    '403':
+      $ref: updateMyUser-forbidden.yaml
     '409':
-      description: |
-        A patched value is unique and already taken by another user, or
-        concurrent writes kept the user changing under the patch; retry.
-
-        A taken value answers `user.already_exists`, with
-        `details.details.fields` naming the attributes whose value is taken,
-        such as `attributes.email`. The user holding the value is not named.
-        Send a different value for each attribute named. After a concurrent-write
-        conflict, send the patch again.
+      $ref: updateMyUser-conflict.yaml
+    '500':
+      $ref: updateMyUser-internal-server-error.yaml
+    '501':
+      $ref: updateMyUser-not-implemented.yaml
+    '503':
+      $ref: updateMyUser-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: updateMyUser-error-response.yaml

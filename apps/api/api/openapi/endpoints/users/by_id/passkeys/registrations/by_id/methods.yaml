@@ -45,30 +45,6 @@ post:
         application/json:
           schema:
             $ref: finish-user-passkey-registration-response.yaml
-    '400':
-      description: The provided input was not valid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../../components/error-details.yaml
-    '401':
-      description: Client was not authorized or the session is anonymous.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../../components/error-details.yaml
-    '403':
-      description: Client does not have the permissions to perform this action.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../../components/error-details.yaml
-    '404':
-      description: No user was found for the provided user ID.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../../components/error-details.yaml
     '429':
       description: |
         The server is hashing or checking as many passwords as it allows right
@@ -81,11 +57,25 @@ post:
         application/json:
           schema:
             $ref: ../../../../../../components/schemas/too-many-requests.yaml
+    '400':
+      $ref: completeUserPasskeyRegistration-bad-request.yaml
+    '401':
+      $ref: completeUserPasskeyRegistration-unauthorized.yaml
+    '403':
+      $ref: completeUserPasskeyRegistration-forbidden.yaml
+    '404':
+      $ref: completeUserPasskeyRegistration-not-found.yaml
+    '409':
+      $ref: completeUserPasskeyRegistration-conflict.yaml
     '500':
-      description: Something went wrong on the server. This was not your fault.
+      $ref: completeUserPasskeyRegistration-internal-server-error.yaml
+    '501':
+      $ref: completeUserPasskeyRegistration-not-implemented.yaml
+    '503':
+      $ref: completeUserPasskeyRegistration-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../../../components/error-details.yaml
-    default:
-      $ref: completeUserPasskeyRegistration-error-response.yaml

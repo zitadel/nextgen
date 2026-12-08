@@ -55,8 +55,20 @@ get:
         application/json:
           schema:
             $ref: ../../../components/schemas/errors/sess-not_found.yaml
+    '400':
+      $ref: getMySession-bad-request.yaml
+    '500':
+      $ref: getMySession-internal-server-error.yaml
+    '501':
+      $ref: getMySession-not-implemented.yaml
+    '503':
+      $ref: getMySession-service-unavailable.yaml
     default:
-      $ref: getMySession-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
 
 delete:
   operationId: revokeMySession
@@ -91,19 +103,21 @@ delete:
         application/json:
           schema:
             $ref: ../../../components/schemas/errors/auth-unauthorized.yaml
+    '400':
+      $ref: revokeMySession-bad-request.yaml
     '403':
-      description: |
-        `sess.project_mismatch`: the session belongs to a different project than
-        `project_id`. It is not revoked, and its cookie is not cleared.
-
-        `auth.csrf_invalid`: the request came from another site, or did not carry
-        the session's `X-Zitadel-CSRF` token (see the `sessionCookie` scheme).
-        It is refused before the session is looked at. Fetch the token from
-        `GET /sessions/me/csrf` and send it.
+      $ref: revokeMySession-forbidden.yaml
+    '404':
+      $ref: revokeMySession-not-found.yaml
+    '500':
+      $ref: revokeMySession-internal-server-error.yaml
+    '501':
+      $ref: revokeMySession-not-implemented.yaml
+    '503':
+      $ref: revokeMySession-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-
-    default:
-      $ref: revokeMySession-error-response.yaml

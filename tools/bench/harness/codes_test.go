@@ -10,19 +10,46 @@ import (
 )
 
 // TestErrorCodesDecode holds the code vocabulary to the generated client: a
-// code listed for an operation must be one its error-response sum type
-// decodes, and the documented statuses' aliases must be listed too.
+// code listed for an operation must be one the operation's per-status error
+// types decode.
 func TestErrorCodesDecode(t *testing.T) {
+	decodeAny := func(decoders ...func(*jx.Decoder) error) func(code string) error {
+		return func(code string) error {
+			var last error
+			for _, decode := range decoders {
+				last = decode(jx.DecodeStr(fmt.Sprintf(`{"code":%q,"message":"m"}`, code)))
+				if last == nil {
+					return nil
+				}
+			}
+			return last
+		}
+	}
 	decoders := map[string]func(code string) error{
-		OpCreateFlow: func(code string) error {
-			return new(api.CreateFlowErrorResponse).Decode(jx.DecodeStr(fmt.Sprintf(`{"code":%q,"message":"m"}`, code)))
-		},
-		OpSubmitIdent: func(code string) error {
-			return new(api.SubmitFlowStepErrorResponse).Decode(jx.DecodeStr(fmt.Sprintf(`{"code":%q,"message":"m"}`, code)))
-		},
-		OpGetUser: func(code string) error {
-			return new(api.GetUserErrorResponse).Decode(jx.DecodeStr(fmt.Sprintf(`{"code":%q,"message":"m"}`, code)))
-		},
+		OpCreateFlow: decodeAny(
+			new(api.CreateFlowBadRequest).Decode,
+			new(api.CreateFlowInternalServerError).Decode,
+			new(api.CreateFlowNotFound).Decode,
+			new(api.CreateFlowNotImplemented).Decode,
+			new(api.CreateFlowServiceUnavailable).Decode,
+		),
+		OpSubmitIdent: decodeAny(
+			new(api.SubmitFlowStepForbidden).Decode,
+			new(api.SubmitFlowStepInternalServerError).Decode,
+			new(api.SubmitFlowStepNotFound).Decode,
+			new(api.SubmitFlowStepNotImplemented).Decode,
+			new(api.SubmitFlowStepServiceUnavailable).Decode,
+			new(api.SubmitFlowStepUnauthorized).Decode,
+		),
+		OpGetUser: decodeAny(
+			new(api.GetUserBadRequest).Decode,
+			new(api.GetUserForbidden).Decode,
+			new(api.GetUserInternalServerError).Decode,
+			new(api.GetUserNotFound).Decode,
+			new(api.GetUserNotImplemented).Decode,
+			new(api.GetUserServiceUnavailable).Decode,
+			new(api.GetUserUnauthorized).Decode,
+		),
 	}
 	decoders[OpSubmitPassword] = decoders[OpSubmitIdent]
 	for _, op := range Operations {

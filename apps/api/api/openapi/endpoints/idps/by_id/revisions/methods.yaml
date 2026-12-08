@@ -98,24 +98,23 @@ get:
                         pkce_enabled: true
                         static_authorize_parameters:
                           prompt: select_account
+    '400':
+      $ref: listIdpRevisions-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
+      $ref: listIdpRevisions-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
+      $ref: listIdpRevisions-forbidden.yaml
     '404':
-      description: |
-        No identity provider with this ID exists in the given project.
+      $ref: listIdpRevisions-not-found.yaml
+    '500':
+      $ref: listIdpRevisions-internal-server-error.yaml
+    '501':
+      $ref: listIdpRevisions-not-implemented.yaml
+    '503':
+      $ref: listIdpRevisions-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: listIdpRevisions-error-response.yaml

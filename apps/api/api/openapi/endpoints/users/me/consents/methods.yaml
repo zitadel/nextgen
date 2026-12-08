@@ -38,31 +38,28 @@ get:
         application/json:
           schema:
             $ref: list-my-consents-response.yaml
-    '400':
-      description: The page token or limit was not valid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '401':
       description: Missing or invalid session token.
       content:
         application/json:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
+    '400':
+      $ref: listMyConsents-bad-request.yaml
     '403':
-      description: |
-        `sess.project_mismatch`: the session or the token belongs to a
-        different project than `project_id`.
-
-        `auth.scope_insufficient`: the token was not issued with `user.read`.
-        Ask the person for it.
+      $ref: listMyConsents-forbidden.yaml
+    '500':
+      $ref: listMyConsents-internal-server-error.yaml
+    '501':
+      $ref: listMyConsents-not-implemented.yaml
+    '503':
+      $ref: listMyConsents-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: listMyConsents-error-response.yaml
 delete:
   operationId: revokeMyConsents
   x-zitadel-self: true
@@ -99,13 +96,19 @@ delete:
         application/json:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
+    '400':
+      $ref: revokeMyConsents-bad-request.yaml
     '403':
-      description: |
-        The session belongs to a different project than `project_id`, or the
-        request did not carry the session's CSRF token.
+      $ref: revokeMyConsents-forbidden.yaml
+    '500':
+      $ref: revokeMyConsents-internal-server-error.yaml
+    '501':
+      $ref: revokeMyConsents-not-implemented.yaml
+    '503':
+      $ref: revokeMyConsents-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: revokeMyConsents-error-response.yaml

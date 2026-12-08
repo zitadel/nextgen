@@ -47,22 +47,22 @@ post:
           schema:
             $ref: query-users-response.yaml
     '400':
-      description: The request was not valid, for example an unknown filter field or an unusable value.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: queryUsers-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: queryUsers-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
+      $ref: queryUsers-forbidden.yaml
+    '404':
+      $ref: queryUsers-not-found.yaml
+    '500':
+      $ref: queryUsers-internal-server-error.yaml
+    '501':
+      $ref: queryUsers-not-implemented.yaml
+    '503':
+      $ref: queryUsers-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: queryUsers-error-response.yaml

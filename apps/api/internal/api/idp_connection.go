@@ -30,7 +30,7 @@ func (h *Handler) PublishIdp(ctx context.Context, req *api.CreateIdpRequest, par
 		// The engine refuses this at sign-in too, where it is the server's
 		// fault. Only here is it the author's, so only here is it a 400.
 		errlog.Log(ctx, de)
-		refused := api.PublishIdpBadRequest(domainErrorDetails(de))
+		refused := domainErrorDetails(de)
 		return &refused, nil
 	}
 	if err != nil {

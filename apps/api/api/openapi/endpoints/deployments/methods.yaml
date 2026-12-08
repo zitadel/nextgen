@@ -263,8 +263,20 @@ post:
               value:
                 code: rel.revoked
                 message: 'release: revoked'
+    '401':
+      $ref: createDeployment-unauthorized.yaml
+    '500':
+      $ref: createDeployment-internal-server-error.yaml
+    '501':
+      $ref: createDeployment-not-implemented.yaml
+    '503':
+      $ref: createDeployment-service-unavailable.yaml
     default:
-      $ref: createDeployment-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
 get:
   operationId: listDeployments
   x-zitadel-cli: deployment list
@@ -477,5 +489,23 @@ get:
                           handle: default
                           revision_id: brnd_01KWH8Q5NZT7F0N9WD3P2E4YM6
                 next_page_token: null
+    '400':
+      $ref: listDeployments-bad-request.yaml
+    '401':
+      $ref: listDeployments-unauthorized.yaml
+    '403':
+      $ref: listDeployments-forbidden.yaml
+    '404':
+      $ref: listDeployments-not-found.yaml
+    '500':
+      $ref: listDeployments-internal-server-error.yaml
+    '501':
+      $ref: listDeployments-not-implemented.yaml
+    '503':
+      $ref: listDeployments-service-unavailable.yaml
     default:
-      $ref: listDeployments-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

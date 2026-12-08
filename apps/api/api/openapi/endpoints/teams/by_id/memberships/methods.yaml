@@ -53,36 +53,24 @@ post:
           schema:
             $ref: team-membership.yaml
     '400':
-      description: The provided input was not valid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
+      $ref: createTeamMembership-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
+      $ref: createTeamMembership-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
+      $ref: createTeamMembership-forbidden.yaml
     '404':
-      description: |
-        The team is unknown or deactivated, or the user is unknown or belongs
-        to another project.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
+      $ref: createTeamMembership-not-found.yaml
     '409':
-      description: The user is not active.
+      $ref: createTeamMembership-conflict.yaml
+    '500':
+      $ref: createTeamMembership-internal-server-error.yaml
+    '501':
+      $ref: createTeamMembership-not-implemented.yaml
+    '503':
+      $ref: createTeamMembership-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: createTeamMembership-error-response.yaml

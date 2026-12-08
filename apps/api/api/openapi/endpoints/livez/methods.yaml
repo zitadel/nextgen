@@ -22,11 +22,13 @@ get:
             ok:
               summary: Server is live
               value: ok
-    '4XX':
-      description: The request was rejected by the server.
+    '400':
+      $ref: getLive-bad-request.yaml
+    '500':
+      $ref: getLive-internal-server-error.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: getLive-error-response.yaml

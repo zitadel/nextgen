@@ -25,11 +25,23 @@ get:
         application/json:
           schema:
             $ref: ../oauth-settings-revision-response.yaml
+    '400':
+      $ref: getOAuthSettings-bad-request.yaml
+    '401':
+      $ref: getOAuthSettings-unauthorized.yaml
+    '403':
+      $ref: getOAuthSettings-forbidden.yaml
     '404':
-      description: No OAuth settings revision was found with the given ID.
+      $ref: getOAuthSettings-not-found.yaml
+    '500':
+      $ref: getOAuthSettings-internal-server-error.yaml
+    '501':
+      $ref: getOAuthSettings-not-implemented.yaml
+    '503':
+      $ref: getOAuthSettings-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getOAuthSettings-error-response.yaml

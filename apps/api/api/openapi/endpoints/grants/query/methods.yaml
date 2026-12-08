@@ -48,22 +48,22 @@ post:
           schema:
             $ref: query-grants-response.yaml
     '400':
-      description: Invalid request, for example invalid query parameters.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: queryGrants-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: queryGrants-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
+      $ref: queryGrants-forbidden.yaml
+    '404':
+      $ref: queryGrants-not-found.yaml
+    '500':
+      $ref: queryGrants-internal-server-error.yaml
+    '501':
+      $ref: queryGrants-not-implemented.yaml
+    '503':
+      $ref: queryGrants-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: queryGrants-error-response.yaml

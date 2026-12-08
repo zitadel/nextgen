@@ -102,5 +102,23 @@ post:
               value:
                 allowed: false
                 code: user.password_empty
+    '400':
+      $ref: evaluatePolicy-bad-request.yaml
+    '401':
+      $ref: evaluatePolicy-unauthorized.yaml
+    '403':
+      $ref: evaluatePolicy-forbidden.yaml
+    '404':
+      $ref: evaluatePolicy-not-found.yaml
+    '500':
+      $ref: evaluatePolicy-internal-server-error.yaml
+    '501':
+      $ref: evaluatePolicy-not-implemented.yaml
+    '503':
+      $ref: evaluatePolicy-service-unavailable.yaml
     default:
-      $ref: evaluatePolicy-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

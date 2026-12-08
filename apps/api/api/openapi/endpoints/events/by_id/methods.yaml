@@ -31,23 +31,23 @@ get:
         application/json:
           schema:
             $ref: ../event.yaml
+    '400':
+      $ref: getEvent-bad-request.yaml
     '401':
-      description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: getEvent-unauthorized.yaml
     '403':
-      description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
+      $ref: getEvent-forbidden.yaml
     '404':
-      description: No event was found for the given project and ID, or the project is not claimed yet.
+      $ref: getEvent-not-found.yaml
+    '500':
+      $ref: getEvent-internal-server-error.yaml
+    '501':
+      $ref: getEvent-not-implemented.yaml
+    '503':
+      $ref: getEvent-service-unavailable.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getEvent-error-response.yaml

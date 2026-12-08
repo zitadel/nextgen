@@ -55,5 +55,21 @@ post:
               value:
                 code: att.not_completed
                 message: 'authentication attempt is not completed'
+    '400':
+      $ref: createAuthAttemptHandoff-bad-request.yaml
+    '401':
+      $ref: createAuthAttemptHandoff-unauthorized.yaml
+    '404':
+      $ref: createAuthAttemptHandoff-not-found.yaml
+    '500':
+      $ref: createAuthAttemptHandoff-internal-server-error.yaml
+    '501':
+      $ref: createAuthAttemptHandoff-not-implemented.yaml
+    '503':
+      $ref: createAuthAttemptHandoff-service-unavailable.yaml
     default:
-      $ref: createAuthAttemptHandoff-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

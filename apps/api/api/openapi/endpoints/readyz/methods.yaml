@@ -30,11 +30,13 @@ get:
             fail:
               summary: Server is not ready
               value: fail
-    '4XX':
-      description: The request was rejected by the server.
+    '400':
+      $ref: getReady-bad-request.yaml
+    '500':
+      $ref: getReady-internal-server-error.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: getReady-error-response.yaml

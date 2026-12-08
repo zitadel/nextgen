@@ -25,8 +25,26 @@ get:
         application/json:
           schema:
             $ref: variables-by-kind.yaml
+    '400':
+      $ref: listVariables-bad-request.yaml
+    '401':
+      $ref: listVariables-unauthorized.yaml
+    '403':
+      $ref: listVariables-forbidden.yaml
+    '404':
+      $ref: listVariables-not-found.yaml
+    '500':
+      $ref: listVariables-internal-server-error.yaml
+    '501':
+      $ref: listVariables-not-implemented.yaml
+    '503':
+      $ref: listVariables-service-unavailable.yaml
     default:
-      $ref: listVariables-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
 
 patch:
   operationId: setVariables
@@ -89,5 +107,23 @@ patch:
         application/json:
           schema:
             $ref: variables-by-kind.yaml
+    '400':
+      $ref: setVariables-bad-request.yaml
+    '401':
+      $ref: setVariables-unauthorized.yaml
+    '403':
+      $ref: setVariables-forbidden.yaml
+    '404':
+      $ref: setVariables-not-found.yaml
+    '500':
+      $ref: setVariables-internal-server-error.yaml
+    '501':
+      $ref: setVariables-not-implemented.yaml
+    '503':
+      $ref: setVariables-service-unavailable.yaml
     default:
-      $ref: setVariables-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

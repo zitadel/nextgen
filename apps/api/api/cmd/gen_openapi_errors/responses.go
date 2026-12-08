@@ -1,0 +1,264 @@
+package main
+
+import (
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+var (
+	operationKeyLine = regexp.MustCompile(`^(get|put|post|delete|patch|options|head|trace):\s*$`)
+	operationIDLine  = regexp.MustCompile(`^( +)operationId:\s*(\S+)\s*$`)
+	responseKeyLine  = regexp.MustCompile(`^ *'?(\d{3}|default)'?:\s*$`)
+)
+
+// statusSlug names a status by its reason phrase in kebab case, so the type the
+// client generator makes from the file reads as the status does: "not-found"
+// becomes GetProjectNotFound.
+func statusSlug(status int) string {
+	return strings.ToLower(strings.ReplaceAll(http.StatusText(status), " ", "-"))
+}
+
+// removeStaleErrorResponses deletes the operation's generated response files
+// that this run did not write: those of the old layouts, and the file of a
+// status the operation no longer answers. A hand-written file is never touched.
+func removeStaleErrorResponses(dir, operationID string, written map[int]string) {
+	keep := map[string]bool{}
+	for _, name := range written {
+		keep[name] = true
+	}
+	matches, _ := filepath.Glob(filepath.Join(dir, operationID+"-*.yaml"))
+	for _, path := range matches {
+		if keep[filepath.Base(path)] {
+			continue
+		}
+		if head, err := os.ReadFile(path); err == nil && strings.HasPrefix(string(head), generatedHeader) {
+			_ = os.Remove(path)
+		}
+	}
+}
+
+type responseEntry struct {
+	key   string
+	lines []string
+}
+
+// generatedRef reports whether the response is a reference to a file this
+// generator wrote for the operation, even one a later pass has removed.
+func (e responseEntry) generatedRef(dir, operationID string) bool {
+	for _, line := range e.lines {
+		ref, ok := strings.CutPrefix(strings.TrimSpace(line), "$ref:")
+		if !ok {
+			continue
+		}
+		ref = strings.TrimSpace(ref)
+		if strings.Contains(ref, "/") || !strings.HasPrefix(ref, operationID+"-") {
+			return false
+		}
+		head, err := os.ReadFile(filepath.Join(dir, ref))
+		return err != nil || strings.HasPrefix(string(head), generatedHeader)
+	}
+	return false
+}
+
+// customized reports whether a hand-written response says more than the plain
+// error body: a schema of its own, a content type other than JSON, headers, or
+// a `# keep:` comment. Such a response is the operation's answer for its status
+// and is left as written. Only a reference to the shared error details, or to
+// a file this generator wrote, counts as plain and is replaced.
+func (e responseEntry) customized(dir, operationID string) bool {
+	text := strings.Join(e.lines, "\n")
+	for _, line := range e.lines {
+		if strings.HasPrefix(strings.TrimSpace(line), "# keep:") {
+			return true
+		}
+	}
+
+	var parsed map[string]struct {
+		Ref     string         `yaml:"$ref"`
+		Headers map[string]any `yaml:"headers"`
+		Content map[string]struct {
+			Schema   map[string]any `yaml:"schema"`
+			Examples map[string]any `yaml:"examples"`
+			Example  any            `yaml:"example"`
+		} `yaml:"content"`
+	}
+	if err := yaml.Unmarshal([]byte(text), &parsed); err != nil {
+		return true
+	}
+	for _, response := range parsed {
+		if len(response.Headers) > 0 {
+			return true
+		}
+		if response.Ref != "" {
+			if !strings.Contains(response.Ref, "/") && strings.HasPrefix(response.Ref, operationID+"-") {
+				head, err := os.ReadFile(filepath.Join(dir, response.Ref))
+				return err == nil && !strings.HasPrefix(string(head), generatedHeader)
+			}
+			return true
+		}
+		for mediaType, media := range response.Content {
+			if mediaType != "application/json" || len(media.Examples) > 0 || media.Example != nil {
+				return true
+			}
+			ref, _ := media.Schema["$ref"].(string)
+			if len(media.Schema) != 1 || !strings.HasSuffix(ref, "error-details.yaml") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// operationResponses locates the operation's responses block in the lines of a
+// methods.yaml: the block spans lines[start+1:end], its entries sit at
+// indent+2.
+func operationResponses(lines []string, operationID string) (start, end, base int, entries []responseEntry, err error) {
+	operationStart, operationEnd := -1, len(lines)
+	for i, line := range lines {
+		if !operationKeyLine.MatchString(line) {
+			continue
+		}
+		next := len(lines)
+		for j := i + 1; j < len(lines); j++ {
+			if operationKeyLine.MatchString(lines[j]) {
+				next = j
+				break
+			}
+		}
+		for j := i + 1; j < next; j++ {
+			if m := operationIDLine.FindStringSubmatch(lines[j]); m != nil && m[2] == operationID {
+				operationStart, operationEnd, base = i, next, len(m[1])
+			}
+		}
+	}
+	if operationStart < 0 {
+		return 0, 0, 0, nil, fmt.Errorf("operation %s not found", operationID)
+	}
+
+	start = -1
+	for i := operationStart; i < operationEnd; i++ {
+		if lines[i] == strings.Repeat(" ", base)+"responses:" {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return 0, 0, 0, nil, fmt.Errorf("operation %s has no responses", operationID)
+	}
+	end = operationEnd
+	for i := start + 1; i < operationEnd; i++ {
+		line := lines[i]
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if indent(line) <= base && !strings.HasPrefix(strings.TrimSpace(line), "#") {
+			end = i
+			break
+		}
+	}
+	// Trailing blank lines belong after the section, not to its last entry.
+	for end > start+1 && strings.TrimSpace(lines[end-1]) == "" {
+		end--
+	}
+
+	var pending []string
+	for i := start + 1; i < end; i++ {
+		line := lines[i]
+		if m := responseKeyLine.FindStringSubmatch(line); m != nil && indent(line) == base+2 {
+			e := responseEntry{key: m[1], lines: append(pending, line)}
+			pending = nil
+			for i+1 < end && (strings.TrimSpace(lines[i+1]) == "" || indent(lines[i+1]) > base+2) {
+				i++
+				e.lines = append(e.lines, lines[i])
+			}
+			entries = append(entries, e)
+			continue
+		}
+		pending = append(pending, line)
+	}
+	return start, end, base, entries, nil
+}
+
+// customizedStatuses are the statuses the operation answers with a response of
+// its own, which the generator leaves alone.
+func customizedStatuses(path, operationID string) (map[int]bool, error) {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	_, _, _, entries, err := operationResponses(strings.Split(string(content), "\n"), operationID)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	custom := map[int]bool{}
+	for _, e := range entries {
+		if status, convErr := strconv.Atoi(e.key); convErr == nil && e.customized(filepath.Dir(path), operationID) {
+			custom[status] = true
+		}
+	}
+	return custom, nil
+}
+
+// setErrorResponses makes the operation's responses in methods.yaml answer
+// every status in written with its generated file, and every other status with
+// the shared default. An existing `default` entry and any
+// plain hand-written entry for a generated status are replaced; every other
+// entry is left as it is. The edit is textual so the file's comments and
+// layout survive.
+func setErrorResponses(path, operationID string, written map[int]string, defaultRef string) error {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	lines := strings.Split(string(content), "\n")
+	start, end, base, entries, err := operationResponses(lines, operationID)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+
+	generated := map[string]bool{"default": true}
+	for status := range written {
+		generated[strconv.Itoa(status)] = true
+	}
+
+	var out []string
+	for _, e := range entries {
+		if !generated[e.key] && !e.generatedRef(filepath.Dir(path), operationID) {
+			out = append(out, e.lines...)
+		}
+	}
+	statuses := make([]int, 0, len(written))
+	for status := range written {
+		statuses = append(statuses, status)
+	}
+	sort.Ints(statuses)
+	pad := strings.Repeat(" ", base+2)
+	for _, status := range statuses {
+		out = append(out, fmt.Sprintf("%s'%d':", pad, status), fmt.Sprintf("%s  $ref: %s", pad, written[status]))
+	}
+	out = append(out,
+		pad+"default:",
+		pad+"  description: Any other error, with the shared error body.",
+		pad+"  content:",
+		pad+"    application/json:",
+		pad+"      schema:",
+		fmt.Sprintf("%s        $ref: %s", pad, defaultRef),
+	)
+
+	rebuilt := append([]string{}, lines[:start+1]...)
+	rebuilt = append(rebuilt, out...)
+	rebuilt = append(rebuilt, lines[end:]...)
+	return os.WriteFile(path, []byte(strings.Join(rebuilt, "\n")), 0o644)
+}
+
+func indent(line string) int {
+	return len(line) - len(strings.TrimLeft(line, " "))
+}

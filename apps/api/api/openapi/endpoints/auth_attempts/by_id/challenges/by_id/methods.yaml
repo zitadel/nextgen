@@ -72,5 +72,21 @@ post:
         application/json:
           schema:
             $ref: ../../../../../components/schemas/too-many-requests.yaml
+    '400':
+      $ref: verifyAuthAttemptChallenge-bad-request.yaml
+    '401':
+      $ref: verifyAuthAttemptChallenge-unauthorized.yaml
+    '404':
+      $ref: verifyAuthAttemptChallenge-not-found.yaml
+    '500':
+      $ref: verifyAuthAttemptChallenge-internal-server-error.yaml
+    '501':
+      $ref: verifyAuthAttemptChallenge-not-implemented.yaml
+    '503':
+      $ref: verifyAuthAttemptChallenge-service-unavailable.yaml
     default:
-      $ref: verifyAuthAttemptChallenge-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
