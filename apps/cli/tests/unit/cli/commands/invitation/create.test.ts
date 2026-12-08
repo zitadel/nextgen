@@ -412,7 +412,7 @@ describe("invitation create incompatible flags", () => {
     ]);
 
     // `--user` and `--name` are exclusive at the flag layer.
-    expect(parseJson(result.stdout).code).toBeTruthy();
+    expect(parseJson(result.stdout)).toMatchObject({ code: expect.any(String) });
     expect(posted).toEqual([]);
   });
 });
