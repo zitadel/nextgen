@@ -220,6 +220,40 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
+      "refuses to write a credential through a link that stays inside the folder",
+      async ({ dir }) => {
+        await writeFile(join(dir, "README.md"), "readme");
+        await symlink("README.md", join(dir, ".env.local"));
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).writeText(".env.local", "SECRET=s3cret\n", { mode: 0o600 });
+        });
+
+        expect(error).toBeInstanceOf(Error);
+
+        expect(error).toMatchObject({ code: "ELINK" });
+        expect(await readFile(join(dir, "README.md"), "utf8")).toBe("readme");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "refuses to write a credential into a folder that is a link inside the folder",
+      async ({ dir }) => {
+        await mkdir(join(dir, "public"));
+        await symlink("public", join(dir, ".zitadel"));
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).writeText(".zitadel/secret", "s3cret", { mode: 0o600 });
+        });
+
+        expect(error).toBeInstanceOf(Error);
+
+        expect(error).toMatchObject({ code: "ELINK" });
+        expect(await new Folder(dir).stat("public/secret")).toBeUndefined();
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
       "writes into a folder that is itself reached through a link",
       async ({ dir, other }) => {
         await symlink(other, join(dir, "linked"));
@@ -447,6 +481,24 @@ describe("Folder", () => {
 
         expect(error).toMatchObject({ code: "ELINK" });
         expect((await new Folder(other).stat("secret.txt"))?.mode).toBe(0o644);
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "refuses to make an entry private through a link that stays inside the folder",
+      async ({ dir }) => {
+        await mkdir(join(dir, "public"));
+        await chmod(join(dir, "public"), 0o755);
+        await symlink("public", join(dir, ".zitadel"));
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).chmod(".zitadel", 0o700);
+        });
+
+        expect(error).toBeInstanceOf(Error);
+
+        expect(error).toMatchObject({ code: "ELINK" });
+        expect((await new Folder(dir).stat("public"))?.mode).toBe(0o755);
       },
     );
 

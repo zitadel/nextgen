@@ -1,4 +1,4 @@
-import { chmod, mkdir, readdir, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -69,6 +69,22 @@ describe("SecretFile.write", () => {
       expect(error).toMatchObject({ code: "ELINK" });
 
       expect(await readdir(outside)).toEqual([]);
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "refuses to write through a link to another file in the project, and leaves that file alone",
+    async () => {
+      const project = await scratchDir("zitadel-secret-file-");
+      await writeFile(join(project, "README.md"), "readme\n");
+      await symlink("README.md", join(project, ".env.local"));
+
+      const error = await rejectionOf(() => {
+        return new SecretFile(join(project, ".env.local"), project).write("CLIENT_SECRET=s3cret\n");
+      });
+
+      expect(error).toMatchObject({ code: "ELINK" });
+      expect(await readFile(join(project, "README.md"), "utf8")).toBe("readme\n");
     },
   );
 });

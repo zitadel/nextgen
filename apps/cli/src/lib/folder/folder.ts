@@ -115,13 +115,19 @@ export class Folder {
    * @param path - A path relative to the folder.
    * @param text - What to write.
    * @param options - The file's mode, and whether an existing file is refused. Without a mode, an existing file keeps its mode, and a new one gets the default for the umask.
-   * @throws `EEXIST` when `exclusive` is set and the file exists, and a refusal for a path that leaves the folder.
+   *   A mode only its owner can read marks a credential, which is never written through a link,
+   *   not even one that stays inside the folder.
+   * @throws `EEXIST` when `exclusive` is set and the file exists, `ELINK` for a credential on a
+   *   link, and a refusal for a path that leaves the folder.
    */
   async writeText(
     path: string,
     text: string,
     options: { mode?: number; exclusive?: boolean } = {},
   ): Promise<void> {
+    if (options.mode !== undefined && Folder.isPrivate(options.mode)) {
+      await this.refuseLinks(path);
+    }
     const target = await this.resolved(path, true);
     const existing = await Folder.statIfExists(target);
     const mode = options.mode ?? (existing?.mode ?? 0o666 & ~process.umask()) & 0o777;
@@ -198,10 +204,14 @@ export class Folder {
    * link, so a link swapped in after the check is refused rather than followed.
    *
    * @param path - A path relative to the folder.
-   * @param mode - The permission bits to set.
-   * @throws When the entry is missing or leaves the folder.
+   * @param mode - The permission bits to set. A mode only the owner can read is never set through a
+   *   link, as {@link Folder.writeText} does not write one.
+   * @throws When the entry is missing or leaves the folder, and `ELINK` for a private mode on a link.
    */
   async chmod(path: string, mode: number): Promise<void> {
+    if (Folder.isPrivate(mode)) {
+      await this.refuseLinks(path);
+    }
     const handle = await open(
       await this.resolved(path, true),
       READ_NO_FOLLOW | (constants.O_NONBLOCK ?? 0),
@@ -384,6 +394,61 @@ export class Folder {
   }
 
   /**
+   * The segments of a path relative to the folder, without empty and `.` segments.
+   *
+   * @param path - A path relative to the folder.
+   * @returns Its segments, in order.
+   * @throws `EOUTSIDE` when the path is absolute or climbs out with `..`.
+   */
+  private static segmentsOf(path: string): string[] {
+    const segments = path.split(/[\\/]+/).filter((segment) => {
+      return segment !== "" && segment !== ".";
+    });
+    if (segments.includes("..") || isAbsolute(path)) {
+      throw Object.assign(new Error(`${path} is outside the folder`), { code: "EOUTSIDE" });
+    }
+    return segments;
+  }
+
+  /**
+   * Whether a mode keeps an entry from everyone but its owner, as a credential's does.
+   *
+   * @param mode - The permission bits.
+   * @returns True when neither the group nor anyone else may read, write or enter it.
+   */
+  private static isPrivate(mode: number): boolean {
+    return (mode & 0o077) === 0;
+  }
+
+  /**
+   * Refuses a path that passes through a link anywhere below the folder, wherever the link points.
+   * A credential written through a link inside the project lands in whatever file the link names,
+   * such as a page the app serves or a file that is committed.
+   *
+   * @param path - A path relative to the folder.
+   * @throws `ELINK` when an entry on the path is a link, and `EOUTSIDE` when the path leaves the folder.
+   */
+  private async refuseLinks(path: string): Promise<void> {
+    const segments = Folder.segmentsOf(path);
+    const top = await realpath(this.rootDir);
+    for (const [index] of segments.entries()) {
+      const candidate = join(top, ...segments.slice(0, index + 1));
+      const stats = await Folder.lstatIfExists(candidate);
+      if (stats === undefined) {
+        return;
+      }
+      if (stats.isSymbolicLink()) {
+        throw Object.assign(
+          new Error(
+            `${candidate} is a link, and the CLI does not write a credential through a link. Replace the link with a real folder or file`,
+          ),
+          { code: "ELINK" },
+        );
+      }
+    }
+  }
+
+  /**
    * Whether an error means the path is missing. A missing path is not a refusal.
    *
    * @param error - The error a call threw.
@@ -409,12 +474,7 @@ export class Folder {
    * @throws `EOUTSIDE` when the path is absolute or climbs out with `..`, `ELINK` when a link points outside the folder, and `ENOTDIR` when a file sits where a folder is needed.
    */
   private async resolved(path: string, followLast: boolean): Promise<string> {
-    const segments = path.split(/[\\/]+/).filter((segment) => {
-      return segment !== "" && segment !== ".";
-    });
-    if (segments.includes("..") || isAbsolute(path)) {
-      throw Object.assign(new Error(`${path} is outside the folder`), { code: "EOUTSIDE" });
-    }
+    const segments = Folder.segmentsOf(path);
     const top = await realpath(this.rootDir);
     const walked = followLast ? segments : segments.slice(0, -1);
     const kept = followLast ? [] : segments.slice(-1);

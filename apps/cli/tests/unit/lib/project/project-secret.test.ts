@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -6,6 +6,7 @@ import { describe, expect } from "vitest";
 import { ZitadelError } from "@/lib/errors";
 import { Project } from "@/lib/project";
 import { it } from "@tests/fixtures";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 const VALID_SECRET = {
   project_id: "proj-001",
@@ -151,4 +152,19 @@ describe("ProjectSecret.write", () => {
 
     expect((await Project.at(cwd).secret()).data).toEqual(VALID_SECRET);
   });
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a .zitadel that links to a folder the app serves, and writes no secret there",
+    async ({ dir: cwd }) => {
+      await mkdir(join(cwd, "public"));
+      await symlink("public", join(cwd, ".zitadel"));
+
+      const error = await rejectionOf(() => {
+        return Project.at(cwd).writeSecret(VALID_SECRET);
+      });
+
+      expect(error).toMatchObject({ code: "ELINK" });
+      expect(await readdir(join(cwd, "public"))).toEqual([]);
+    },
+  );
 });

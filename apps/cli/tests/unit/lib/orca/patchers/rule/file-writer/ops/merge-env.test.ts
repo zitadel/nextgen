@@ -1,9 +1,10 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 import { MergeEnvOp } from "@/lib/orca/patchers/rule/file-writer/ops/merge-env";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
@@ -70,6 +71,49 @@ describe("MergeEnvOp", () => {
 
     expect(change).toMatchObject({ mode: 0o600, reassertMode: true });
   });
+
+  it("holds an env file that must never be committed at 0600, though the op names no mode", async ({
+    dir,
+  }) => {
+    const change = await new MergeEnvOp({
+      kind: "merge-env",
+      path: ".env.local",
+      entries: { A: "1" },
+    }).plan(workspaceIn(dir));
+
+    expect(change).toMatchObject({ mode: 0o600, reassertMode: true });
+  });
+
+  it("leaves .env.example, which is committed, at the mode it would have", async ({ dir }) => {
+    const change = await new MergeEnvOp({
+      kind: "merge-env",
+      path: ".env.example",
+      entries: { A: "" },
+    }).plan(workspaceIn(dir));
+
+    expect(change).toMatchObject({ mode: undefined });
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "refuses to write the secret through an .env.local that links to another file in the project",
+    async ({ dir }) => {
+      await writeFile(join(dir, "README.md"), "readme\n");
+      await symlink("README.md", join(dir, ".env.local"));
+      const workspace = workspaceIn(dir);
+      const change = await new MergeEnvOp({
+        kind: "merge-env",
+        path: ".env.local",
+        entries: { ZITADEL_PROJECT_SECRET: "s3cret" },
+      }).plan(workspace);
+
+      const error = await rejectionOf(() => {
+        return workspace.commit(change);
+      });
+
+      expect(error).toMatchObject({ code: "ELINK" });
+      expect(await readFile(join(dir, "README.md"), "utf8")).toBe("readme\n");
+    },
+  );
 
   it("does not quote a line it leaves alone, so an entry the file already holds cannot refuse the run", async ({
     dir,
