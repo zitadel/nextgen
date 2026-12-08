@@ -140,10 +140,10 @@ var runPlatformStep = func(base []string, args []string) error {
 }
 
 // startPlatform starts the control plane beside the lead's cell, on a
-// loopback port, and tells the cell where it is. A control plane that stops
-// is started again on the same port, waiting longer each time it stops soon
-// after starting; the cell keeps serving its own traffic meanwhile and
-// answers the control plane's with 502 until it is back.
+// loopback port, and tells the cell where it is. A control plane that does
+// not start, or stops, is started again on the same port, waiting longer each
+// time; the cell keeps serving its own traffic meanwhile and answers the
+// control plane's with 502 until it is back.
 var startPlatform = func(base []string) error {
 	port, err := freeLoopbackPort()
 	if err != nil {
@@ -154,46 +154,30 @@ var startPlatform = func(base []string) error {
 		return err
 	}
 	env := platformEnv(base, "PORT="+port, "NEXTGEN_SERVER_DATA_DIR="+platformDataDir(base))
-	start := func() (*exec.Cmd, error) {
-		cmd := exec.Command(self)
-		cmd.Env = env
-		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		endWithParent(cmd)
-		return cmd, cmd.Start()
-	}
-	cmd, err := start()
-	if err != nil {
-		return fmt.Errorf("start the control plane: %w", err)
-	}
-	go keepPlatform(cmd, start)
+	go keepPlatform(func() (func() error, error) { return spawn(self, env) })
 	fmt.Fprintf(os.Stderr, "launcher: cell %s leads: the control plane runs beside it on 127.0.0.1:%s\n", cellID(), port)
 	return os.Setenv(platformLocalURLVar, "http://127.0.0.1:"+port)
 }
 
-// keepPlatform waits for the control plane and starts it again when it
-// stops: after 1 s, doubling up to 30 s while it keeps stopping within a
-// minute of its start.
-func keepPlatform(cmd *exec.Cmd, start func() (*exec.Cmd, error)) {
+// keepPlatform starts the control plane and starts it again whenever it
+// stops: after 1 s, doubling up to 30 s while it keeps failing to start or
+// stopping within a minute of its start.
+func keepPlatform(start func() (func() error, error)) {
 	backoff := time.Second
 	for {
-		started := time.Now()
-		err := cmd.Wait()
-		if time.Since(started) > time.Minute {
-			backoff = time.Second
+		wait, err := start()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "launcher: start the control plane: %v; trying again in %s\n", err, backoff)
+		} else {
+			started := time.Now()
+			err = wait()
+			if time.Since(started) > time.Minute {
+				backoff = time.Second
+			}
+			fmt.Fprintf(os.Stderr, "launcher: the control plane beside this cell stopped (%v); starting it again in %s\n", err, backoff)
 		}
-		fmt.Fprintf(os.Stderr, "launcher: the control plane beside this cell stopped (%v); starting it again in %s\n", err, backoff)
 		time.Sleep(backoff)
 		backoff = min(backoff*2, 30*time.Second)
-		for {
-			next, err := start()
-			if err == nil {
-				cmd = next
-				break
-			}
-			fmt.Fprintf(os.Stderr, "launcher: start the control plane: %v; trying again in %s\n", err, backoff)
-			time.Sleep(backoff)
-			backoff = min(backoff*2, 30*time.Second)
-		}
 	}
 }
 
