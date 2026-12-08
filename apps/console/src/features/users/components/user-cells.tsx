@@ -6,6 +6,7 @@ import { SECONDARY_LINK } from "@/components/typography";
 import { DocumentViewer } from "@/components/document-viewer";
 import {
   RESOURCE_CELL,
+  RESOURCE_CLAMP,
   RESOURCE_ROW_LINK,
   RESOURCE_STICKY_BODY,
   RESOURCE_STICKY_START,
@@ -27,9 +28,6 @@ import { formatDate } from "@/lib/date";
 import type { UserSchema } from "@/features/schemas/model";
 import type { AttributeSummary, UserRow } from "@/features/users/list";
 import { cn } from "@/lib/utils";
-
-/** The User and schema-driven cells clamp at 280px and truncate. */
-export const USER_CLAMP = "max-w-70";
 
 /**
  * The User cell of a user table: the server-resolved identity (display →
@@ -64,7 +62,7 @@ export function UserIdentityCell({
     <TableCell
       className={cn(
         RESOURCE_CELL,
-        USER_CLAMP,
+        RESOURCE_CLAMP,
         "text-sm",
         sticky && [RESOURCE_STICKY_START, RESOURCE_STICKY_BODY],
       )}
@@ -209,7 +207,9 @@ export function UserAttributesCell({
 }) {
   const empty = summary.entries.length === 0 && summary.more === 0;
   return (
-    <TableCell className={cn(RESOURCE_CELL, "w-70 max-w-70 text-muted-foreground text-sm")}>
+    <TableCell
+      className={cn(RESOURCE_CELL, "w-70", RESOURCE_CLAMP, "text-muted-foreground text-sm")}
+    >
       {empty ? (
         "—"
       ) : (

@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import {
   LoadMore,
   RESOURCE_CELL,
+  RESOURCE_TABLE,
   RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
@@ -54,7 +55,7 @@ export function Members({ teamId, loaded }: { teamId: string; loaded: MembersPag
   return (
     <>
       <div className={RESOURCE_TABLE_WRAP}>
-        <Table className="text-xs">
+        <Table className={RESOURCE_TABLE}>
           <TableHeader>
             <ResourceHeaderRow>
               <ResourceHeadCell>User</ResourceHeadCell>

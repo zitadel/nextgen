@@ -13,6 +13,7 @@ import {
   SHEET_SECTION,
 } from "@/components/form-sheet";
 import { IdText } from "@/components/id-text";
+import { MONO_VALUE } from "@/components/typography";
 import {
   REVISION_MENU,
   REVISION_TRIGGER,
@@ -345,8 +346,12 @@ function RevisionForm({
           </Select>
           <FieldDescription>
             Currently on{" "}
-            <IdText id={currentId} title={currentId} className="inline-flex max-w-60" />. Moving
-            this user doesn&rsquo;t change the revision new registrations use.
+            <IdText
+              id={currentId}
+              title={currentId}
+              className={`inline-flex max-w-72 ${MONO_VALUE}`}
+            />
+            . Moving this user doesn&rsquo;t change the revision new registrations use.
           </FieldDescription>
         </Field>
 
@@ -472,7 +477,7 @@ function RemovedRow({
   return (
     <div className={REMOVED_ROW}>
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate font-mono text-xs" title={attribute.name}>
+        <span className={`truncate ${MONO_VALUE}`} title={attribute.name}>
           {attribute.name}
         </span>
         <span className="text-muted-foreground truncate text-xs" title={value}>

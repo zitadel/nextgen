@@ -13,7 +13,7 @@ import {
 } from "@/components/detail-page";
 import { DocumentViewer } from "@/components/document-viewer";
 import { Page } from "@/components/layout";
-import { PANEL_BODY_CELL, PANEL_HEAD_CELL } from "@/components/typography";
+import { PANEL_BODY_CELL, PANEL_HEAD_CELL, SECONDARY_LINK } from "@/components/typography";
 import {
   Table,
   TableBody,
@@ -112,7 +112,7 @@ function FlowDefinitionDetail() {
                   <Link
                     to="/schemas/$schemaId"
                     params={{ schemaId }}
-                    className="text-sm leading-5 font-medium text-primary underline-offset-4 hover:underline"
+                    className={`text-sm leading-5 ${SECONDARY_LINK}`}
                   >
                     {schemaName}
                   </Link>

@@ -130,16 +130,17 @@ function LoginFlowsScreen() {
         {/* The same resource table as the other directories (D17). Six columns
             need more room than four, so the table's own minimum width is wider
             than the shared one; the step chips wrap within their column, so a
-            flow with many steps grows its row rather than the table. */}
+            flow with many steps grows its row rather than the table. Name
+            takes what the other columns leave. */}
         <Table className={`${RESOURCE_TABLE_FIXED} min-w-[52rem]`}>
           <TableHeader>
             <ResourceHeaderRow>
-              <ResourceHeadCell className="w-[20%]">Name</ResourceHeadCell>
+              <ResourceHeadCell>Name</ResourceHeadCell>
               <ResourceHeadCell className="w-[16%]">Purposes</ResourceHeadCell>
               <ResourceHeadCell className="w-[30%]">Steps</ResourceHeadCell>
               <ResourceHeadCell className="w-[14%]">User schema</ResourceHeadCell>
               <ResourceHeadCell className="w-[11%]">Last change</ResourceHeadCell>
-              <ResourceMenuHead className="w-[9%]" />
+              <ResourceMenuHead narrow="phone" className="w-[9%]" />
             </ResourceHeaderRow>
           </TableHeader>
           <TableBody>
@@ -201,7 +202,7 @@ function FlowRowItem({ id, definition, updatedAt, schema }: FlowRow) {
         )}
       </TableCell>
       <TableCell className={RESOURCE_CELL_MUTED}>{formatDate(updatedAt)}</TableCell>
-      <ResourceMenuCell>
+      <ResourceMenuCell narrow="phone">
         <RowMenu name={name}>
           <DropdownMenuItem asChild>
             <Link to="/flow-definitions/$definitionId" params={{ definitionId: id }}>

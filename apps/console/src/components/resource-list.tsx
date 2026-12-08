@@ -49,12 +49,18 @@ export const RESOURCE_HEADER = "px-0 lg:px-2";
 /** The table's distance from the title row. */
 export const RESOURCE_TABLE_TOP = "mt-4 lg:mt-5";
 
+/** A resource table's text: 12px, which a cell raises where the design does. */
+export const RESOURCE_TABLE = "text-xs";
+
+/** The width a name or value cell clamps at before it truncates: 280px. */
+export const RESOURCE_CLAMP = "max-w-70";
+
 /**
  * A table on a fractional grid. Below 576px the card scrolls it sideways, as
  * the Users table scrolls, rather than squeezing the columns into cells too
  * narrow to read; the design draws no narrow variant of these tables.
  */
-export const RESOURCE_TABLE_FIXED = "min-w-[36rem] table-fixed text-xs";
+export const RESOURCE_TABLE_FIXED = `min-w-[36rem] table-fixed ${RESOURCE_TABLE}`;
 
 /** A screen's title: the 24/24 display face, shared with the detail shell. */
 export const RESOURCE_TITLE = PAGE_TITLE;
@@ -207,6 +213,8 @@ const RESOURCE_STICKY_END =
 /**
  * The one row tint: `muted` mixed onto the card. It is opaque, so the sticky
  * cells (`RESOURCE_STICKY_BODY`) read it from the row and match it exactly.
+ * A row with a colour of its own (a failed event) sets `--row-tint` to its
+ * hover colour and `--row-fill` to its resting one, both opaque.
  */
 const ROW_TINT = "[--row-tint:color-mix(in_oklab,var(--color-muted)_40%,var(--color-card))]";
 
@@ -227,7 +235,7 @@ export const ROW_HOVER = `${ROW_OPEN} [--row-hover:var(--row-tint)] hover:bg-[va
  * while the rest of the row fades.
  */
 export const RESOURCE_STICKY_BODY =
-  "transition-colors bg-card group-hover:bg-[var(--row-hover,var(--color-card))] group-has-[[aria-haspopup][aria-expanded=true]]:bg-[var(--row-tint)]";
+  "transition-colors bg-[var(--row-fill,var(--color-card))] group-hover:bg-[var(--row-hover,var(--row-fill,var(--color-card)))] group-has-[[aria-haspopup][aria-expanded=true]]:bg-[var(--row-tint)]";
 
 /**
  * How tall a table's rows are, set once on its card (`RESOURCE_TABLE_WRAP`)

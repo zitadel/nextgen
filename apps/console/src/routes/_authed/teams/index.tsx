@@ -16,6 +16,7 @@ import {
   RESOURCE_HEADER,
   RESOURCE_ROW_ICON,
   RESOURCE_ROW_LINK,
+  RESOURCE_TABLE,
   RESOURCE_TITLE,
   ResourceEmptyRow,
   ResourceHeadCell,
@@ -148,7 +149,7 @@ function TeamsScreen() {
                   name truncates rather than pushing `Status` and `Created` out
                   of place. The trailing column is the one the design reserves
                   for the row menu. */}
-              <Table className="table-fixed text-xs">
+              <Table className={`table-fixed ${RESOURCE_TABLE}`}>
                 <TableHeader>
                   <ResourceHeaderRow>
                     <ResourceHeadCell className={COLUMN}>Name</ResourceHeadCell>

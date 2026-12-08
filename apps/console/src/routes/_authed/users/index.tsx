@@ -9,6 +9,8 @@ import {
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
   RESOURCE_STICKY_START,
+  RESOURCE_CLAMP,
+  RESOURCE_TABLE,
   RESOURCE_TABLE_TOP,
   ResourceEmptyRow,
   ResourceHeadCell,
@@ -21,7 +23,6 @@ import {
 } from "@/components/resource-list";
 import { StatusBadge } from "@/components/status-badge";
 import {
-  USER_CLAMP,
   UserAttributesCell,
   UserIdCell,
   UserIdentityCell,
@@ -261,7 +262,11 @@ function UsersScreen() {
           aria-busy={searching || undefined}
           className={cn(RESOURCE_TABLE_TOP, searching && "opacity-60")}
         >
-          <Table className="text-xs" onContextMenu={keepLinkMenu} onPointerDown={keepLinkPress}>
+          <Table
+            className={RESOURCE_TABLE}
+            onContextMenu={keepLinkMenu}
+            onPointerDown={keepLinkPress}
+          >
             <TableHeader>
               <ResourceHeaderRow>
                 <ResourceHeadCell className={RESOURCE_STICKY_START}>User</ResourceHeadCell>
@@ -330,7 +335,7 @@ function UsersScreen() {
                         teamsKnown: teamsExpanded,
                       }}
                     />
-                    <TableCell className={`${RESOURCE_CELL_MUTED} ${USER_CLAMP}`}>
+                    <TableCell className={`${RESOURCE_CELL_MUTED} ${RESOURCE_CLAMP}`}>
                       {user.schemaId ? (
                         <Link
                           to="/schemas/$schemaId"
@@ -347,7 +352,7 @@ function UsersScreen() {
                     {pinned.map((column) => (
                       <TableCell
                         key={column.key}
-                        className={`${RESOURCE_CELL_MUTED} ${USER_CLAMP}`}
+                        className={`${RESOURCE_CELL_MUTED} ${RESOURCE_CLAMP}`}
                       >
                         {user.values[column.key] ?? "—"}
                       </TableCell>
@@ -363,7 +368,7 @@ function UsersScreen() {
                       <StatusBadge status={user.status} />
                     </TableCell>
                     {teamsExpanded && (
-                      <TableCell className={`${RESOURCE_CELL_MUTED} ${USER_CLAMP}`}>
+                      <TableCell className={`${RESOURCE_CELL_MUTED} ${RESOURCE_CLAMP}`}>
                         <TeamCell teams={user.teams} truncated={user.teamsTruncated} />
                       </TableCell>
                     )}

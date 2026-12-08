@@ -92,7 +92,7 @@ export function DeploymentRowItem({
       <TableCell className={RESOURCE_CELL_MUTED}>
         <time dateTime={deployment.deployed_at}>{formatRecent(deployment.deployed_at)}</time>
       </TableCell>
-      <ResourceMenuCell>
+      <ResourceMenuCell narrow="phone">
         <RowMenu name={deployment.id}>
           <DropdownMenuItem asChild>
             <Link to="/releases/$releaseId" params={params}>

@@ -238,6 +238,31 @@ describe("ResourceRow", () => {
     expect(plain.row).not.toContain("--row-hover");
   });
 
+  it("a row with a colour of its own hands it to its menu cell", () => {
+    render(
+      <Table>
+        <TableBody>
+          <ResourceRow
+            data-testid="row"
+            onOpen={() => {}}
+            className="[--row-fill:red] [--row-tint:blue] bg-[var(--row-fill)]"
+          >
+            <ResourceMenuCell narrow>
+              <button type="button">Actions</button>
+            </ResourceMenuCell>
+          </ResourceRow>
+        </TableBody>
+      </Table>,
+    );
+    const row = screen.getByTestId("row").className.split(" ");
+    // The row's own tint replaces the shared one, which its hover and open menu read.
+    expect(row.filter((token) => token.startsWith("[--row-tint:"))).toEqual(["[--row-tint:blue]"]);
+    expect(row).toContain("hover:bg-[var(--row-tint)]");
+    const cell = screen.getByRole("cell").className.split(" ");
+    expect(cell).toContain("bg-[var(--row-fill,var(--color-card))]");
+    expect(cell).not.toContain("bg-card");
+  });
+
   it("row without onOpen still tints for an open menu", () => {
     const row = renderRow();
     expect(row.className).toContain(
@@ -289,6 +314,6 @@ describe("the pinned row menu", () => {
     );
     const card = screen.getByRole("region", { name: "Rows" });
     expect(card).toHaveClass("group/scroll", "extra", "overflow-x-auto");
-    expect(card.querySelector("td")).toHaveClass("bg-card", "px-2");
+    expect(card.querySelector("td")).toHaveClass("bg-[var(--row-fill,var(--color-card))]", "px-2");
   });
 });

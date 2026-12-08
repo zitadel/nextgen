@@ -410,9 +410,9 @@ function RowTime({ at }: { at: string }) {
   );
 }
 
-/** A failed row's tint, opaque: the pinned menu cell covers the columns scrolled under it. */
-const FAILURE_STICKY =
-  "transition-colors bg-[color-mix(in_oklab,var(--color-destructive)_5%,var(--color-card))] group-hover:bg-[color-mix(in_oklab,var(--color-destructive)_10%,var(--color-card))]";
+/** A failed row's fill and its tint, opaque: the pinned menu cell reads both from the row. */
+const FAILURE_ROW =
+  "[--row-fill:color-mix(in_oklab,var(--color-destructive)_5%,var(--color-card))] [--row-tint:color-mix(in_oklab,var(--color-destructive)_10%,var(--color-card))] bg-[var(--row-fill)]";
 
 /**
  * One event. The whole row opens it in the drawer; its menu narrows the list
@@ -466,7 +466,7 @@ function EventRow({
       data-state={selected ? "selected" : undefined}
       aria-selected={selected}
       className={cn(
-        failure && "bg-destructive/5 hover:bg-destructive/10",
+        failure && FAILURE_ROW,
         together && !selected && "bg-muted/60",
         selected && "bg-muted hover:bg-muted",
         added && "animate-in fade-in-0 duration-700 motion-reduce:animate-none",
@@ -569,8 +569,8 @@ function EventRow({
       )}
       <ResourceMenuCell
         narrow
-        // The pinned cell paints its own fill, so it takes the row's.
-        fill={selected ? "bg-muted" : failure ? FAILURE_STICKY : undefined}
+        // An open row is `muted`, which the pinned cell cannot read from the row.
+        fill={selected ? "bg-muted" : undefined}
       >
         <RowMenu name={`${event.event_type}, ${event.id}`} size="icon-xs" contentClassName="w-56">
           <DropdownMenuItem asChild>
