@@ -216,6 +216,10 @@ instrumentation:
 - `auto` reads the standard OpenTelemetry environment variables
   (`OTEL_TRACES_EXPORTER`, `OTEL_EXPORTER_OTLP_ENDPOINT`, and the others). When
   none of them is set, no spans are exported.
+- `exporter.batch_duration` is the longest a span waits in the buffer before
+  it is sent. Left unset, the OpenTelemetry default applies:
+  `OTEL_BSP_SCHEDULE_DELAY` in milliseconds, or 5 seconds. The SDK takes
+  `OTEL_BSP_SCHEDULE_DELAY=0` as is, which keeps a CPU core busy.
 - A traced request keeps all of its spans, including one span per database
   statement.
 
