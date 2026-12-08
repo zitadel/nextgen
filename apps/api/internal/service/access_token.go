@@ -237,11 +237,11 @@ func (v *accessTokenVerifier) grantSession(ctx context.Context, claims accessTok
 		!now.Before(grant.ExpiresAt) {
 		return nil, domain.ErrTokenRevoked()
 	}
-	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)
+	active, err := userActive(ctx, stmts, v.projectID, claims.Subject)
 	if err != nil {
 		return nil, verifierFault(err, "failed to read the token's user")
 	}
-	if user == nil {
+	if !active {
 		return nil, domain.ErrTokenRevoked()
 	}
 	session, err := stmts.GetSessionByID(ctx, v.projectID, claims.SessionID)

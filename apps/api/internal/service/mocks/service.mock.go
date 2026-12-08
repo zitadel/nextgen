@@ -3546,6 +3546,44 @@ func (c *MockAllStatementsFailCall) DoAndReturn(f func(context.Context, string, 
 	return c
 }
 
+// FillSigningKeyPublicKey mocks base method.
+func (m *MockAllStatements) FillSigningKeyPublicKey(ctx context.Context, projectID, id, publicJWK string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FillSigningKeyPublicKey", ctx, projectID, id, publicJWK)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// FillSigningKeyPublicKey indicates an expected call of FillSigningKeyPublicKey.
+func (mr *MockAllStatementsMockRecorder) FillSigningKeyPublicKey(ctx, projectID, id, publicJWK any) *MockAllStatementsFillSigningKeyPublicKeyCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FillSigningKeyPublicKey", reflect.TypeOf((*MockAllStatements)(nil).FillSigningKeyPublicKey), ctx, projectID, id, publicJWK)
+	return &MockAllStatementsFillSigningKeyPublicKeyCall{Call: call}
+}
+
+// MockAllStatementsFillSigningKeyPublicKeyCall wrap *gomock.Call
+type MockAllStatementsFillSigningKeyPublicKeyCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsFillSigningKeyPublicKeyCall) Return(arg0 error) *MockAllStatementsFillSigningKeyPublicKeyCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsFillSigningKeyPublicKeyCall) Do(f func(context.Context, string, string, string) error) *MockAllStatementsFillSigningKeyPublicKeyCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsFillSigningKeyPublicKeyCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockAllStatementsFillSigningKeyPublicKeyCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // GetActiveOwningTeamGrant mocks base method.
 func (m *MockAllStatements) GetActiveOwningTeamGrant(ctx context.Context, projectID string) (*domain.AuthzAssignment, error) {
 	m.ctrl.T.Helper()
@@ -11012,6 +11050,44 @@ func (c *MockCryptoKeyStatementsCreateSigningKeyCall) Do(f func(context.Context,
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockCryptoKeyStatementsCreateSigningKeyCall) DoAndReturn(f func(context.Context, *domain.SigningKey) error) *MockCryptoKeyStatementsCreateSigningKeyCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// FillSigningKeyPublicKey mocks base method.
+func (m *MockCryptoKeyStatements) FillSigningKeyPublicKey(ctx context.Context, projectID, id, publicJWK string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FillSigningKeyPublicKey", ctx, projectID, id, publicJWK)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// FillSigningKeyPublicKey indicates an expected call of FillSigningKeyPublicKey.
+func (mr *MockCryptoKeyStatementsMockRecorder) FillSigningKeyPublicKey(ctx, projectID, id, publicJWK any) *MockCryptoKeyStatementsFillSigningKeyPublicKeyCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FillSigningKeyPublicKey", reflect.TypeOf((*MockCryptoKeyStatements)(nil).FillSigningKeyPublicKey), ctx, projectID, id, publicJWK)
+	return &MockCryptoKeyStatementsFillSigningKeyPublicKeyCall{Call: call}
+}
+
+// MockCryptoKeyStatementsFillSigningKeyPublicKeyCall wrap *gomock.Call
+type MockCryptoKeyStatementsFillSigningKeyPublicKeyCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockCryptoKeyStatementsFillSigningKeyPublicKeyCall) Return(arg0 error) *MockCryptoKeyStatementsFillSigningKeyPublicKeyCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockCryptoKeyStatementsFillSigningKeyPublicKeyCall) Do(f func(context.Context, string, string, string) error) *MockCryptoKeyStatementsFillSigningKeyPublicKeyCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockCryptoKeyStatementsFillSigningKeyPublicKeyCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockCryptoKeyStatementsFillSigningKeyPublicKeyCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -18599,6 +18675,44 @@ func NewMockKeyService(ctrl *gomock.Controller) *MockKeyService {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockKeyService) EXPECT() *MockKeyServiceMockRecorder {
 	return m.recorder
+}
+
+// FillPublicSigningKeys mocks base method.
+func (m *MockKeyService) FillPublicSigningKeys(ctx context.Context) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FillPublicSigningKeys", ctx)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// FillPublicSigningKeys indicates an expected call of FillPublicSigningKeys.
+func (mr *MockKeyServiceMockRecorder) FillPublicSigningKeys(ctx any) *MockKeyServiceFillPublicSigningKeysCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FillPublicSigningKeys", reflect.TypeOf((*MockKeyService)(nil).FillPublicSigningKeys), ctx)
+	return &MockKeyServiceFillPublicSigningKeysCall{Call: call}
+}
+
+// MockKeyServiceFillPublicSigningKeysCall wrap *gomock.Call
+type MockKeyServiceFillPublicSigningKeysCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockKeyServiceFillPublicSigningKeysCall) Return(arg0 error) *MockKeyServiceFillPublicSigningKeysCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockKeyServiceFillPublicSigningKeysCall) Do(f func(context.Context) error) *MockKeyServiceFillPublicSigningKeysCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockKeyServiceFillPublicSigningKeysCall) DoAndReturn(f func(context.Context) error) *MockKeyServiceFillPublicSigningKeysCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
 }
 
 // GetCrypter mocks base method.

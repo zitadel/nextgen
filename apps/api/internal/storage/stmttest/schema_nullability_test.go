@@ -73,6 +73,9 @@ func sharedSchemaColumns(t *testing.T) []schematest.ColumnNullability {
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "token_id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "previous_token_id", Nullable: true})
 	cols = append(cols, schematest.ColumnNullability{Table: "tokens", Column: "name", Nullable: true})
+	// A signing key's public half; NULL on a key stored before D95 until the
+	// server fills it in.
+	cols = append(cols, schematest.ColumnNullability{Table: "signing_keys", Column: "public_key", Nullable: true})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "rotated_at", Nullable: true})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "client_id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "user_id"})

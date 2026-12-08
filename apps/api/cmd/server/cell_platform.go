@@ -26,18 +26,24 @@ const platformPoolConns = 8
 // the primary while the copy is behind), and over the primary alone for the
 // second look at a refusal. issuer is the platform project's issuer, empty
 // without OAuth. Off a cell it returns nil and does nothing.
-func cellPlatform(ctx context.Context, cfg Config, masterKey *domain.MasterKeys, localKeys service.KeyService, issuer string) (*api.CellPlatform, func(), error) {
+//
+// It holds no master key (D95): a platform session token and a personal
+// access token are checked by the hash their record keeps, an access token
+// by the public half its signing key keeps in the clear, so nothing the cell
+// reads from the control plane's database is unsealed, and the cell can mint
+// none of the platform's credentials. What it reads is cell.ReadContract.
+func cellPlatform(ctx context.Context, cfg Config, localKeys service.KeyService, issuer string) (*api.CellPlatform, func(), error) {
 	rt := cfg.cellRuntime()
 	pf := rt.Platform()
 	if pf == nil {
 		return nil, func() {}, nil
 	}
 	ccfg := rt.Config()
-	replica, err := openPlatformDB(ctx, ccfg.PlatformDSN)
+	replica, err := openPlatformDB(ctx, ccfg.PlatformDSN, ccfg.PlatformRole)
 	if err != nil {
 		return nil, nil, fmt.Errorf("cell platform copy: %w", err)
 	}
-	primary, err := openPlatformDB(ctx, ccfg.PlatformPrimaryDSN)
+	primary, err := openPlatformDB(ctx, ccfg.PlatformPrimaryDSN, ccfg.PlatformRole)
 	if err != nil {
 		_ = replica.Close(ctx)
 		return nil, nil, fmt.Errorf("cell platform primary: %w", err)
@@ -58,7 +64,8 @@ func cellPlatform(ctx context.Context, cfg Config, masterKey *domain.MasterKeys,
 		if err != nil {
 			return api.CellPlatformSide{}, nil, err
 		}
-		keys := service.NewKeyService(db, *masterKey, crypters, signing, cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{})
+		// No master key: unsealing anything fails, by design.
+		keys := service.NewKeyService(db, domain.MasterKeys{}, crypters, signing, cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{})
 		s := api.CellPlatformSide{Tokens: service.NewTokenService(keys, db)}
 		if cfg.PersonalAccessTokens.Enabled && cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
 			s.PersonalAccessTokens = service.NewPersonalAccessTokenService(db, domain.PlatformProjectID, api.PersonScopes)
@@ -83,10 +90,10 @@ func cellPlatform(ctx context.Context, cfg Config, masterKey *domain.MasterKeys,
 }
 
 // openPlatformDB opens a pool on one of the control plane's databases with
-// cell.PlatformPoolConfig's short-lived connections: a moved writer is found
-// by name again within their lifetime.
-func openPlatformDB(ctx context.Context, dsn string) (database.Pool, error) {
-	pcfg, err := cell.PlatformPoolConfig(dsn, platformPoolConns)
+// cell.PlatformPoolConfig's short-lived connections, in role where one is
+// named: a moved writer is found by name again within their lifetime.
+func openPlatformDB(ctx context.Context, dsn, role string) (database.Pool, error) {
+	pcfg, err := cell.PlatformPoolConfig(dsn, platformPoolConns, role)
 	if err != nil {
 		return nil, err
 	}

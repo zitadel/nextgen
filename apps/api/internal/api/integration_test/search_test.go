@@ -260,11 +260,9 @@ func TestSearchSessionCaller(t *testing.T) {
 	require.NoError(t, err)
 	subject := seedSearchUser(t, project.ID, "", map[string]any{"email": "search-subject@session.example.com"})
 
-	tokenCrypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), project.ID, domain.EncryptionKeyPurposeToken)
-	require.NoError(t, err)
 	sessionClient := func(t *testing.T, userID string) *helpers.ApiClient {
 		t.Helper()
-		token, err := harness.CreateActiveSession(t, project.ID, userID).Token(tokenCrypter)
+		token, err := harness.CreateActiveSession(t, project.ID, userID).Token()
 		require.NoError(t, err)
 		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)

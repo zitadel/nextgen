@@ -201,6 +201,9 @@ type CryptoKeyStatements interface {
 	// so the list is not paged.
 	ListSigningKeys(ctx context.Context, filter database.Filter[domain.SigningKeyField]) ([]*domain.SigningKey, error)
 	CreateSigningKey(ctx context.Context, key *domain.SigningKey) error
+	// FillSigningKeyPublicKey stores the public half of a key stored before
+	// D95, and leaves one that has it as it is.
+	FillSigningKeyPublicKey(ctx context.Context, projectID, id, publicJWK string) error
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -646,6 +649,11 @@ type UniqueAttributeClaim struct {
 type UserQueryOptions struct {
 	// AttributeKeys limits hydrated EAV keys; empty means all attributes.
 	AttributeKeys []string
+	// OmitAttributes reads no attributes at all: the user's row alone, which
+	// is all a credential check needs (whether the person is active). A
+	// cell's checks of a platform credential read the control plane's
+	// database this way, since its role there may not read a profile (D95).
+	OmitAttributes bool
 	// Attributes, when non-empty, restricts to users matching all key/value pairs.
 	Attributes []domain.Attribute
 	// UniqueAttributesOnly restricts Attributes matching to values stored

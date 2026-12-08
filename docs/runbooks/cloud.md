@@ -230,6 +230,17 @@ branch database needs no grant.
 | `CLOUD_DATABASE_POOLER` | `none` |
 | `NEXTGEN_CELLS`, `NEXTGEN_CELL_HOP_SECRET` | `eu1,us1`; the hop secret |
 
+- **What a cell reads:** a cell's credential and access checks may take
+  the role `cell_auth`, which reads only the tables `cell.ReadContract`
+  lists ([D95](../design/decisions.md)); the control plane's read side in a
+  region keeps `cell_reader`'s reads. Every migrate of the control plane
+  grants the role those tables, once it exists. To turn it on, create it
+  once on the control plane's cluster as an administrator
+  (`CREATE ROLE cell_auth NOLOGIN; GRANT cell_auth TO cell_reader;`),
+  redeploy so a migrate grants it, then set
+  `NEXTGEN_CELL_PLATFORM_ROLE=cell_auth`. A cell whose login may not take
+  the role answers platform requests with 503.
+
 - **Heartbeat:** pg_cron beats only in `cron.database_name`, so a branch
   database gets the control plane's own beat (`source = 'app'`), which
   stops while Vercel freezes the control plane. A cell then reads the lag as

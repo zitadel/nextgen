@@ -23,14 +23,18 @@ const (
 	updateEncryptionKeyStmt = `UPDATE zitadel_nextgen.encryption_keys SET key = $2 WHERE id = $1`
 
 	createSigningKeyStmt = `
-	INSERT INTO zitadel_nextgen.signing_keys (id, project_id, key, algorithm, state, activated_at, retired_at, purpose)
-	VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	INSERT INTO zitadel_nextgen.signing_keys (id, project_id, key, algorithm, state, activated_at, retired_at, purpose, public_key)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 	RETURNING id, created_at
 `
 	signingKeyQuery = `
-	SELECT id, project_id, key, algorithm, state, created_at, activated_at, retired_at, purpose
+	SELECT id, project_id, key, algorithm, state, created_at, activated_at, retired_at, purpose, public_key
 	FROM zitadel_nextgen.signing_keys
 `
+	// Only a key whose public half is missing: a second server filling in
+	// the same key changes nothing.
+	fillSigningKeyPublicKeyStmt = `UPDATE zitadel_nextgen.signing_keys SET public_key = $3
+	WHERE project_id = $1 AND id = $2 AND public_key IS NULL`
 )
 
 type cryptoKeyStatements struct{ statement }
@@ -80,8 +84,14 @@ func (s cryptoKeyStatements) CreateSigningKey(ctx context.Context, key *domain.S
 		return err
 	}
 	return s.client.QueryRow(ctx, createSigningKeyStmt,
-		key.ID, key.ProjectID, key.Key, key.Algorithm, key.State, key.ActivatedAt, key.RetiredAt, key.Purpose,
+		key.ID, key.ProjectID, key.Key, key.Algorithm, key.State, key.ActivatedAt, key.RetiredAt, key.Purpose, tokenOptionalString(&key.PublicJWK),
 	).Scan(&key.ID, &key.CreatedAt)
+}
+
+// FillSigningKeyPublicKey implements [service.CryptoKeyStatements].
+func (s cryptoKeyStatements) FillSigningKeyPublicKey(ctx context.Context, projectID, id, publicJWK string) error {
+	_, err := s.client.Exec(ctx, fillSigningKeyPublicKeyStmt, projectID, id, publicJWK)
+	return wrapError(err)
 }
 
 func (s cryptoKeyStatements) GetSigningKey(ctx context.Context, filter database.Filter[domain.SigningKeyField]) (*domain.SigningKey, error) {
@@ -175,9 +185,13 @@ func (s cryptoKeyStatements) scanEncryptionKey(row pgx.CollectableRow) (*domain.
 
 func (s cryptoKeyStatements) scanSigningKey(row pgx.CollectableRow) (*domain.SigningKey, error) {
 	key := new(domain.SigningKey)
-	err := row.Scan(&key.ID, &key.ProjectID, &key.Key, &key.Algorithm, &key.State, &key.CreatedAt, &key.ActivatedAt, &key.RetiredAt, &key.Purpose)
+	var public *string
+	err := row.Scan(&key.ID, &key.ProjectID, &key.Key, &key.Algorithm, &key.State, &key.CreatedAt, &key.ActivatedAt, &key.RetiredAt, &key.Purpose, &public)
 	if err != nil {
 		return nil, err
+	}
+	if public != nil {
+		key.PublicJWK = *public
 	}
 	return key, nil
 }

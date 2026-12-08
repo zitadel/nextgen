@@ -91,9 +91,7 @@ func sessionCookieIn(t *testing.T, project *domain.Project, userID string) *http
 	t.Helper()
 
 	session := harness.CreateActiveSession(t, project.ID, userID)
-	crypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), project.ID, domain.EncryptionKeyPurposeToken)
-	require.NoError(t, err)
-	token, err := session.Token(crypter)
+	token, err := session.Token()
 	require.NoError(t, err)
 	return &http.Cookie{Name: "__Host-zitadel_session", Value: token}
 }

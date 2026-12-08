@@ -74,9 +74,7 @@ func signedInSession(t *testing.T, project *domain.Project, email string) (*doma
 	)
 	require.NoError(t, err)
 
-	tokenCrypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), project.ID, domain.EncryptionKeyPurposeToken)
-	require.NoError(t, err)
-	sessionToken, err := session.Token(tokenCrypter)
+	sessionToken, err := session.Token()
 	require.NoError(t, err)
 
 	return session, sessionToken

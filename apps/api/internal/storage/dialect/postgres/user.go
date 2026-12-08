@@ -685,6 +685,9 @@ func (us userStatements) hydrateUsers(ctx context.Context, users []*domain.User,
 	defer v2user.FillRepeats(groups)
 
 	for _, group := range groups {
+		if opts.OmitAttributes {
+			break
+		}
 		rows, err := us.client.Query(ctx, userAttributesByIDsQuery, group.ProjectID, group.IDs, attrKeys)
 		if err != nil {
 			return wrapError(err)

@@ -56,9 +56,7 @@ func reservedCookie(t *testing.T, h *helpers.Harness, userID string) *http.Cooki
 	t.Helper()
 	platform := h.EnsurePlatformProject(t)
 	session := h.CreateActiveSession(t, platform.ID, userID)
-	crypter, err := h.EnsureKeyService(t).GetProjectCrypter(t.Context(), platform.ID, domain.EncryptionKeyPurposeToken)
-	require.NoError(t, err)
-	token, err := session.Token(crypter)
+	token, err := session.Token()
 	require.NoError(t, err)
 	return &http.Cookie{Name: "__Host-zitadel_session", Value: token}
 }

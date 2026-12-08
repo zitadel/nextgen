@@ -58,8 +58,9 @@ type Token struct {
 	SAMLSessionID *string
 	// Name, SecretHash and ClientID are a [TokenTypePersonalAccessToken]'s:
 	// what its owner called it, the hash of its secret (ADR 095 §4), and the
-	// client of the token that created it. They are stored with the record
-	// and never sealed into a token.
+	// client of the token that created it. A [TokenTypeSessionToken] keeps
+	// the hash of its secret too (D95). They are stored with the record and
+	// never sealed into a token.
 	Name       string `json:"-"`
 	SecretHash string `json:"-"`
 	ClientID   string `json:"-"`

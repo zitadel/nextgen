@@ -221,3 +221,41 @@ func TestSigningKey_Activate(t *testing.T) {
 		require.NotNil(t, k.ActivatedAt)
 	})
 }
+
+// The public half is stored in the clear (D95): it verifies what the sealed
+// seed signs without anything to unseal it, and a key stored before it gets
+// the same half from its seed.
+func TestSigningKey_StoredPublicKey(t *testing.T) {
+	kek := &crypto.InverseCrypter{}
+	key, err := NewSigningKey("proj", SigningKeyPurposeToken, jose.EdDSA, kek)
+	require.NoError(t, err)
+	key.ID = "sig_key_test"
+	require.NotEmpty(t, key.PublicJWK)
+	assert.NotContains(t, key.PublicJWK, `"d"`, "the private half never leaves the seal")
+
+	stored, ok, err := key.StoredPublicKey()
+	require.NoError(t, err)
+	require.True(t, ok)
+	unsealed, err := key.PublicKey(kek)
+	require.NoError(t, err)
+	assert.Equal(t, unsealed.Key, stored.Key)
+	assert.Equal(t, "sig_key_test", stored.KeyID)
+	assert.Equal(t, string(jose.EdDSA), stored.Algorithm)
+	assert.Equal(t, "sig", stored.Use)
+
+	signer, err := key.Signer(kek, nil)
+	require.NoError(t, err)
+	jws, err := signer.Sign([]byte("payload"))
+	require.NoError(t, err)
+	verified, err := jws.Verify(stored)
+	require.NoError(t, err)
+	assert.Equal(t, []byte("payload"), verified)
+
+	old := *key
+	old.PublicJWK = ""
+	_, ok, err = old.StoredPublicKey()
+	require.NoError(t, err)
+	assert.False(t, ok, "a key stored before D95 has no public half yet")
+	require.NoError(t, old.FillPublicJWK(kek))
+	assert.JSONEq(t, key.PublicJWK, old.PublicJWK)
+}
