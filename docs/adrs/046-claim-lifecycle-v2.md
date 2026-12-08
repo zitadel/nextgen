@@ -3,6 +3,12 @@
 > **Status:** Implemented (accepted 2026-07-24; fully implemented 2026-08-20)
 > **Date:** 2026-07-24
 >
+> **Proposed amendment — [ADR 097](097-built-in-console-sign-in.md) §3:**
+> completing a claim asks `project_creator` on the platform, which every
+> account holds only where `platform.self_service` is `on` (the hosted
+> cloud). The personal team of §4 is created at a person's first create or
+> claim, not at registration.
+>
 > **Amendment (2026-08-20):** fully implemented. The server serves
 > `/projects/{project_id}/claim/{init,status,complete}`: the claim service
 > (#909) and the handlers with integration tests (#912) landed on top of the

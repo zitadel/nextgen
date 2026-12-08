@@ -2,6 +2,11 @@
 
 > **Status:** Implemented — 2026-10-24 (originally Proposed 2026-10-22)
 > **Date:** 2026-10-22
+>
+> **Proposed amendment — [ADR 097](097-built-in-console-sign-in.md) §3:**
+> the `platform` type gains `project_creator`, which operators hold and
+> which creating or claiming a project asks.
+>
 > **Context:** Who may act on every project of a deployment, and how that
 > authority is stored, resolved, issued and shown to customers. This is the
 > deployment-wide operator relation that

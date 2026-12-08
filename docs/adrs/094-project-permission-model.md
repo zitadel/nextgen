@@ -2,6 +2,13 @@
 
 > **Status:** Proposed
 > **Date:** 2026-12-02
+>
+> **Proposed amendment — [ADR 097](097-built-in-console-sign-in.md):**
+> the platform project's sign-in is built in. §5's rule that its
+> configuration writes ask `platform#operator` becomes a refusal for
+> everyone, origins and deployments included, and `createProject` for a
+> person's token asks `project_creator` on the platform.
+>
 > **Amends:** [ADR 075](075-platform-operators.md) §6 and its rejected
 > alternative "A separate listing and a capability read for operators" (an
 > operator listing), [ADR 036](036-api-credential-planes.md) (which operations
