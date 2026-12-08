@@ -5183,6 +5183,36 @@ describe("api-mock teams, users and grants", () => {
     });
   });
 
+  test("keeps the owner a deleted member's team had left", async () => {
+    const { project, ada, bob } = await twoUsers("memberships-owner-deleted");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await added(project, teamId, ada);
+    await added(project, teamId, bob);
+    ownProject(teamId);
+    await fetch(`${API}/users/${ada}`, { method: "DELETE", headers: project.auth });
+
+    const status = await removed(project, teamId, bob);
+
+    expect({ status, members: await membersOf(project, teamId) }).toEqual({
+      status: 409,
+      members: [bob],
+    });
+  });
+
+  test("refuses to delete the last member of an owning team", async () => {
+    const { project, ada } = await twoUsers("memberships-owner-user-deleted");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await added(project, teamId, ada);
+    ownProject(teamId);
+
+    const res = await fetch(`${API}/users/${ada}`, { method: "DELETE", headers: project.auth });
+
+    expect({ status: res.status, members: await membersOf(project, teamId) }).toEqual({
+      status: 409,
+      members: [ada],
+    });
+  });
+
   test("answers 404 for a user another project holds", async () => {
     const owner = await newProject("memberships-scoped-owner");
     const { ada } = await twoUsers("memberships-scoped-other");

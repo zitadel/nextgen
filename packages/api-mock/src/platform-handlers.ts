@@ -634,6 +634,10 @@ const USER_NOT_FOUND = errorBody("user.not_found", "user not found");
 const GRANT_NOT_FOUND = errorBody("grant.not_found", "grant not found");
 const SESSION_NOT_FOUND = errorBody("sess.not_found", "The session was not found");
 const UNAUTHORIZED = errorBody("auth.unauthorized", "missing or invalid credentials");
+const LAST_OWNER = errorBody(
+  "proj.last_owner",
+  "This user is the last active member of the team that owns a project. Add another member to that team, then try again.",
+);
 
 type Store = {
   projects: Map<string, ProjectRecord>;
@@ -2648,6 +2652,27 @@ function teamField(team: TeamRecord, field: string): string {
     default:
       return team.createdAt;
   }
+}
+
+/**
+ * Whether a user leaving a team, or every team, leaves a project with no
+ * owner, as `ensureProjectOwnerRemains` in `internal/service` refuses it: the
+ * user is the one active member of a team that owns a project.
+ *
+ * @param userId - The user who leaves.
+ * @param teamId - The one team they leave, or undefined when they leave every team.
+ * @returns Whether a project would be left without an owner.
+ */
+function leavesNoOwner(userId: string, teamId?: string): boolean {
+  return [...store.claims.values()].some((claim) => {
+    if (teamId !== undefined && claim.teamId !== teamId) {
+      return false;
+    }
+    const active = [...store.memberships.values()].filter((membership) => {
+      return membership.teamId === claim.teamId && membership.status === "active";
+    });
+    return active.length === 1 && active[0]?.userId === userId;
+  });
 }
 
 /**
@@ -4956,20 +4981,8 @@ export function setupPlatformHandlers() {
       if (membership === undefined || membership.status !== "active") {
         return new HttpResponse(null, { status: 204 });
       }
-      const active = [...store.memberships.values()].filter((candidate) => {
-        return candidate.teamId === team.id && candidate.status === "active";
-      });
-      const owns = [...store.claims.values()].some((claim) => {
-        return claim.teamId === team.id;
-      });
-      if (owns && active.length === 1) {
-        return HttpResponse.json(
-          errorBody(
-            "proj.last_owner",
-            "This user is the last active member of the team that owns a project. Add another member to that team, then try again.",
-          ),
-          { status: 409 },
-        );
+      if (leavesNoOwner(user.id, team.id)) {
+        return HttpResponse.json(LAST_OWNER, { status: 409 });
       }
       store.memberships.set(key, { ...membership, status: "inactive", updatedAt: nowIso() });
       return new HttpResponse(null, { status: 204 });
@@ -5097,7 +5110,15 @@ export function setupPlatformHandlers() {
       if (user === undefined || user.projectId !== bearerProjectId(request)) {
         return new HttpResponse(null, { status: 204 });
       }
+      if (leavesNoOwner(user.id)) {
+        return HttpResponse.json(LAST_OWNER, { status: 409 });
+      }
       store.users.delete(user.id);
+      for (const membership of store.memberships.values()) {
+        if (membership.userId === user.id) {
+          store.memberships.delete(membershipKey(membership.teamId, user.id));
+        }
+      }
       for (const grant of store.grants.values()) {
         if ("user_id" in grant.principal && grant.principal.user_id === user.id) {
           store.grants.delete(grant.id);
