@@ -13,8 +13,10 @@ import { useSubmit } from "@/hooks/use-submit";
  * Adds an existing user of the project to a team (#3413), where Add user
  * creates a new one in it.
  *
+ * The picker leaves out the team's members where it can tell them apart.
  * `POST /teams/{team_id}/memberships` is idempotent: a user who is already a
- * member is answered with their membership, so picking one is no error. The
+ * member is answered with their membership, so one who slips through is no
+ * error. The
  * server decides who may add a member, and its refusal is shown as it words
  * it (ADR 030): the console has no read of what the caller may do.
  */
@@ -78,6 +80,7 @@ function AddMemberForm({
           <FieldLabel htmlFor={userId}>User</FieldLabel>
           <UserPicker
             id={userId}
+            excludeTeamId={team.id}
             selected={user}
             onSelect={(picked) => {
               setUser(picked);

@@ -389,6 +389,53 @@ describe("team detail", () => {
     expect(await screen.findByRole("link", { name: "Katherine Johnson" })).toBeInTheDocument();
   });
 
+  it("leaves the team's members out of the Add member picker", async () => {
+    const membership = (id: string, status: string) => ({
+      teams: [{ id, name: "A team", membership_status: status }],
+    });
+    const bodies = stubMembers(
+      () => [],
+      [
+        { ...user("user_1", "Ada Lovelace"), ...membership(TEAM_ID, "active") },
+        { ...user("user_2", "Grace Hopper"), ...membership("team_2", "active") },
+        // An invite is no membership yet: the Members list leaves it out too.
+        { ...user("user_3", "Alan Turing"), ...membership(TEAM_ID, "pending") },
+      ],
+    );
+    await renderDetail(USERS_PATH);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Add member" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add member" }));
+    await userEvent.click(dialog.getByRole("combobox", { name: "User" }));
+
+    expect(await screen.findByRole("option", { name: /Grace Hopper/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Alan Turing/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Ada Lovelace/ })).not.toBeInTheDocument();
+    // The teams ride on the search's own read.
+    expect(bodies.at(-1)).toEqual(expect.objectContaining({ expand: ["teams"] }));
+  });
+
+  it("says so when everyone the search found is already a member", async () => {
+    stubMembers(
+      () => [],
+      [
+        {
+          ...user("user_1", "Ada Lovelace"),
+          teams: [{ id: TEAM_ID, name: "Acme Web", membership_status: "active" }],
+        },
+      ],
+    );
+    await renderDetail(USERS_PATH);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Add member" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add member" }));
+    await userEvent.click(dialog.getByRole("combobox", { name: "User" }));
+
+    expect(
+      await screen.findByText("Everyone found is already a member. Search for someone else."),
+    ).toBeInTheDocument();
+  });
+
   it("removes a member after a confirmation that the account stays", async () => {
     let removed = false;
     stubMembers(() => (removed ? [] : [user("user_1", "Ada Lovelace")]));
