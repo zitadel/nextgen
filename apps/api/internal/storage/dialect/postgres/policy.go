@@ -14,7 +14,7 @@ import (
 
 const (
 	createPolicyStmt = `INSERT INTO zitadel_nextgen.policies ` +
-		`(project_id, id, operation) VALUES ($1, $2, $3) RETURNING created_at`
+		`(project_id, id, name) VALUES ($1, $2, $3) RETURNING created_at`
 
 	// The first revision takes the column default now(), the policy row's
 	// transaction timestamp, so a policy nobody revised has CreatedAt ==
@@ -29,11 +29,11 @@ const (
 		`(project_id, id, policy_id, config, created_at) VALUES ($1, $2, $3, $4, clock_timestamp()) RETURNING created_at`
 
 	// FOR UPDATE holds the policy row until the transaction ends, so a second
-	// publish of the same operation waits and then follows the first.
+	// publish of the same policy waits and then follows the first.
 	lockPolicyStmt = `SELECT id FROM zitadel_nextgen.policies` +
 		` WHERE project_id = $1 AND id = $2 FOR UPDATE`
 
-	policyQuery = `SELECT p.project_id, p.id, p.operation, r.id, r.config, p.created_at, r.created_at
+	policyQuery = `SELECT p.project_id, p.id, p.name, r.id, r.config, p.created_at, r.created_at
 FROM zitadel_nextgen.policies p
 JOIN zitadel_nextgen.policy_revisions r
   ON r.project_id = p.project_id AND r.policy_id = p.id`
@@ -65,7 +65,7 @@ func (s policyStatements) CreatePolicy(ctx context.Context, entity *domain.Polic
 		if err := tx.QueryRow(ctx, createPolicyStmt,
 			entity.ProjectID,
 			entity.ID,
-			entity.Operation,
+			entity.Name,
 		).Scan(&entity.CreatedAt); err != nil {
 			return wrapError(err)
 		}
@@ -185,7 +185,7 @@ func scanPolicy(row pgx.CollectableRow) (*domain.Policy, error) {
 	if err := row.Scan(
 		&entity.ProjectID,
 		&entity.ID,
-		&entity.Operation,
+		&entity.Name,
 		&entity.RevisionID,
 		&config,
 		&entity.CreatedAt,

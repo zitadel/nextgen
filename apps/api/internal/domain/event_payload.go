@@ -292,11 +292,11 @@ type OAuthSettingsPayload struct {
 }
 
 // PolicyPayload records a published policy revision for policy.created (the
-// first publish of an operation) and policy.updated (every later one). The
+// first publish of a policy) and policy.updated (every later one). The
 // policy id is the event's entity_id. Config holds the instance's settings,
 // which are configuration values, never user data.
 type PolicyPayload struct {
-	Operation  string          `json:"operation"`
+	Name       string          `json:"policy"`
 	RevisionID string          `json:"revision_id"`
 	Config     json.RawMessage `json:"config"`
 }
@@ -556,7 +556,7 @@ type SignupChallengePayload struct{}
 // (delta: only the fields the update named, with their new values). The
 // signing secret is never part of it, plain or encrypted, and of the url
 // only the scheme and host are recorded: its path, like its query, may be the
-// receiver's credential (ADR 097 §5).
+// receiver's credential (ADR 098 §5).
 //
 // Description and Enabled are pointers so the delta can tell "not named"
 // (absent) from the empty string and false.

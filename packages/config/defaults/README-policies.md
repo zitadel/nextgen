@@ -1,12 +1,12 @@
 # `.zitadel/policies/`
 
-This folder holds your project's operation policies: the rules Zitadel checks
-before an operation runs. One file per operation, named after it, and
+This folder holds your project's policies: the rules Zitadel checks
+before an operation runs. One file per policy, named after it, and
 optionally a test file beside it (see [Testing a policy](#testing-a-policy)).
 The guide [Set the password policy](https://preview.zitadel.com/docs/guides/password-policy)
 walks through the settings.
 
-`auth.factor.password.set.json` is the password policy, checked whenever a
+`password.json` is the password policy, checked whenever a
 password is set: at sign-up and through the API. `zitadel setup` writes it
 with the minimum length you chose during setup: 15 characters by default,
 another minimum, or none. With the default:
@@ -14,7 +14,7 @@ another minimum, or none. With the default:
 ``` json
 {
   "$schema": "../meta/policy.json",
-  "operation": "auth.factor.password.set",
+  "policy": "password",
   "config": { "min_length": 15 }
 }
 ```
@@ -38,13 +38,13 @@ least 8 when it is always used with a second one.
 
 ## The sign-up policy
 
-`user.create.json` is the sign-up policy, checked before a sign-up in your
+`sign_up.json` is the sign-up policy, checked before a sign-up in your
 login creates a user. `zitadel setup` writes it as Zitadel's default:
 
 ``` json
 {
   "$schema": "../meta/policy.json",
-  "operation": "user.create",
+  "policy": "sign_up",
   "config": { "challenge": "zitadel_pow" }
 }
 ```
@@ -74,7 +74,7 @@ newest primary deployment's. Passwords already stored are not checked again.
 
 Your editor validates the file against `.zitadel/meta/policy.json`, and
 `zitadel deploy` refuses an unknown setting, a value outside its bounds or a
-file not named after its operation before anything is sent.
+file not named after its policy before anything is sent.
 
 A policy keeps its revisions. Deploying without the file switches the policy
 off for sign-ins, sign-ups and the API alike, and deploying the file again
@@ -82,7 +82,7 @@ brings it back.
 
 ## Testing a policy
 
-`auth.factor.password.set.test.json` beside the policy holds cases you write:
+`password.test.json` beside the policy holds cases you write:
 an input, and the decision you expect. `zitadel policy test` sends each case
 to Zitadel, which evaluates it exactly as a real password set would, and
 reports the ones that do not hold. Your editor validates the file against
@@ -91,7 +91,7 @@ reports the ones that do not hold. Your editor validates the file against
 ``` json
 {
   "$schema": "../meta/policy-test.json",
-  "operation": "auth.factor.password.set",
+  "policy": "password",
   "cases": [
     {
       "name": "too short",
@@ -121,7 +121,7 @@ reports the ones that do not hold. Your editor validates the file against
   The decision and the rules hold wherever a password is set; the `code` is
   what an API call answers, while your app's sign-up shows the same rules as
   errors on the password field.
-- A test of the sign-up policy, `user.create.test.json`, names the challenge
+- A test of the sign-up policy, `sign_up.test.json`, names the challenge
   each sign-up solved: `"input": { "solved_challenge": "zitadel_pow" }`.
 
 `zitadel policy test --release <id>` runs the same cases against the policy a

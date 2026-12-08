@@ -2,7 +2,6 @@ package domain_test
 
 import (
 	"crypto/rand"
-	"crypto/rsa"
 	"strconv"
 	"strings"
 	"testing"
@@ -409,16 +408,17 @@ func TestProjectKeySet_Activate(t *testing.T) {
 	})
 }
 
-// newTestMasterKey builds a master key backed by a fresh RSA key. A real master
-// key rather than a stub crypter is what makes the wrapping assertions above
-// meaningful: material it did not wrap fails to decrypt. 2048 bits keeps it
-// fast while remaining large enough to wrap a 256-bit key.
+// newTestMasterKey builds an AES-256 master key from fresh random material. A
+// real master key rather than a stub crypter is what makes the wrapping
+// assertions above meaningful: material it did not wrap fails to decrypt.
 func newTestMasterKey(t *testing.T) *domain.MasterKey {
 	t.Helper()
 
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	material := make([]byte, domain.MasterKeySize)
+	_, err := rand.Read(material)
 	require.NoError(t, err)
-	masterKey := domain.NewMasterKey("master-1", *key, true)
+	masterKey, err := domain.NewAESMasterKey("master-1", material, true)
+	require.NoError(t, err)
 	return &masterKey
 }
 

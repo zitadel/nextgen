@@ -1,16 +1,20 @@
 # Template
 
-One template per operation, defined by Zitadel and shipped with the server
+One template per policy, defined by Zitadel and shipped with the server
 ([`internal/policy/templates/`](../../../apps/api/internal/policy/templates/)). A
-template has four parts: `config`, the settings an instance may set;
-`config_rules`, how those settings relate to each other; `context`, the
-values the rules receive; `rules`, the named boolean CEL expressions that must
-all hold, as far as they are active, for the operation to proceed.
+template has five parts: `operations`, the operations that evaluate the
+policy; `config`, the settings an instance may set; `config_rules`, how those
+settings relate to each other; `context`, the values the rules receive;
+`rules`, the named boolean CEL expressions that must all hold, as far as they
+are active, for the operation to proceed.
 
 ```json
-// auth.factor.password.set — template
+// password — template
 {
-  "operation": "auth.factor.password.set",
+  "policy": "password",
+  "operations": {
+    "auth.factor.password.set": ["min_length", "max_length", "history_depth"]
+  },
   "config": {
     "min_length":    { "type": "integer", "minimum": 1, "maximum": 64 },
     "max_length":    { "type": "integer", "minimum": 1, "maximum": 64 },
@@ -31,6 +35,24 @@ all hold, as far as they are active, for the operation to proceed.
   ]
 }
 ```
+
+## `operations`
+
+One entry per operation that evaluates the policy, with the names of the
+rules the operation evaluates
+([ADR 066](../../adrs/066-operation-policies.md)). `policy.New()` refuses a
+template where a listed name is not a rule, and one with a rule that no
+operation lists. The gate of an operation looks up the operation in the
+template when the server starts, and the server does not start if the
+template does not list it.
+
+In the three templates a rule and the setting it reads have the same name,
+so `auth.factor.password.set` enforces `min_length`, `max_length` and
+`history_depth`.
+
+Each of the three templates lists one operation with every rule. The engine
+does not read the lists when it evaluates yet: an evaluation runs every
+active rule of the policy.
 
 ## `config`
 
@@ -98,21 +120,25 @@ context, so it can change with the server; it is not a public contract.
 
 ## `rules`
 
-Each rule is one boolean expression that reads exactly one setting and
-carries that setting's name, and every setting is read by its rule.
-`policy.New()` refuses a template where a rule reads no setting, reads two,
-or is named differently, and one with a setting no rule reads, which an
-instance could set to no effect. A template with a key the format does not
-have (a misspelled `config_rules`, a `default`) is refused too, rather than
-the key being ignored.
+Each rule is one boolean expression that reads exactly one setting, because
+a violation has the value of that setting. `policy.New()` refuses a template
+where a rule reads no setting or reads two, and one with a setting no rule
+reads, which an instance could set to no effect. A template with a key the
+format does not have (a misspelled `config_rules`, a `default`) is refused
+too, rather than the key being ignored.
 
-The rule is what makes the naming worth enforcing: the name is at once the
-setting in the instance, the key of a violation in a denial, the key in
+A setting is named after what the project sets, and a rule after what the
+server enforces ([ADR 066](../../adrs/066-operation-policies.md)). A setting
+that holds a limit and its rule have one name, such as `min_length`. By
+convention a boolean setting ends in `_enabled`, and the rule that enforces
+it has the name without the ending. A further rule that reads the same
+setting has a name of its own. `policy.New()` does not check the convention.
+The rule name is the key of a violation in a denial, the key in
 `constraints`, and the suffix of the login text key
-(`error.x-auth-methods#password_min_length`). One name, four places, nothing
-to keep in step. Rule names are therefore public API: snake_case (checked
-when the template is parsed), and never renamed once published; a change in
-meaning is a new rule.
+(`error.x-auth-methods#password_min_length`), and the value is the setting's
+value. Rule names are therefore public API: snake_case (checked when the
+template is parsed), and never renamed once published; a change in meaning is
+a new rule.
 
 Context fields take one of `int`, `bool`, `string`, `list<int>`,
 `list<bool>`, `list<string>`. CEL could declare more, but the engine could
