@@ -14,7 +14,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
-import { SECTION_HEADING, PAGE_TITLE } from "./typography";
+import { MONO_VALUE, SECTION_HEADING, PAGE_TITLE } from "./typography";
 
 /**
  * Shared geometry for the console's detail screens, the detail counterpart of
@@ -387,7 +387,11 @@ export function DetailHeader({
                   {item.copyable ? (
                     <>
                       {/* One line, cut in the middle: a URI id must not widen the page. */}
-                      <IdText id={item.value} title={item.value} className="text-foreground" />
+                      <IdText
+                        id={item.value}
+                        title={item.value}
+                        className={cn(MONO_VALUE, "text-foreground")}
+                      />
                       <CopyButton value={item.value} label={`Copy ${item.label}`} size="inline" />
                     </>
                   ) : (

@@ -1,15 +1,16 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Workflow } from "lucide-react";
 
+import { SECONDARY_LINK } from "@/components/typography";
 import { api } from "@/api/zitadel";
 import {
+  LoadMore,
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
   RESOURCE_ROW_ICON,
   RESOURCE_ROW_LINK,
   RESOURCE_TABLE_FIXED,
   RESOURCE_TABLE_TOP,
-  RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
   ResourceHeaderRow,
@@ -17,6 +18,8 @@ import {
   ResourceRow,
   ResourceTitle,
   RowMenu,
+  ResourceMenuCell,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { InlineCode } from "@/components/ui/inline-code";
@@ -30,7 +33,13 @@ import {
   flowPurposeSummary,
   flowStepNames,
 } from "@/features/flow-definitions/model";
-import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
+import { useLoadMore } from "@/hooks/use-load-more";
+import { LIST_PAGE_SIZE } from "@/lib/paging";
+import {
+  projectScopeDeps,
+  requireProjectScope,
+  useRequiredProjectScope,
+} from "@/features/projects/project-scope";
 import { schemaDisplayName } from "@/features/schemas/model";
 import { Page } from "@/components/layout";
 
@@ -51,8 +60,12 @@ export const Route = createFileRoute("/_authed/flow-definitions/")({
       project_id: requireProjectScope(deps.project),
       revisions: "latest",
       expand: ["user_schema"],
+      limit: LIST_PAGE_SIZE,
     });
-    return { flows: page.flow_definitions.map(toFlowRow) };
+    return {
+      flows: page.flow_definitions.map(toFlowRow),
+      nextPageToken: page.next_page_token ?? undefined,
+    };
   },
   component: LoginFlowsScreen,
 });
@@ -62,10 +75,8 @@ export interface FlowRow {
   id: string;
   definition: FlowDefinition;
   updatedAt: string;
-  /** `undefined` when the schema does not resolve for this caller. */
-  schemaName: string | undefined;
-  /** The revision behind {@link schemaName}, for the row's link to the schema. */
-  schemaId: string | undefined;
+  /** The schema's name and the revision the row links to; `undefined` when it does not resolve for this caller. */
+  schema: { id: string; name: string } | undefined;
 }
 
 // Mapped rather than spread so the wire's snake_case stops at the loader.
@@ -77,32 +88,59 @@ function toFlowRow(entry: FlowDefinitionEntry): FlowRow {
     id: entry.id,
     definition,
     updatedAt: entry.updated_at,
-    schemaName: embed ? schemaDisplayName(embed.schema, definition.user_schema) : undefined,
-    schemaId: embed?.id,
+    schema: embed
+      ? {
+          id: embed.id,
+          name: schemaDisplayName(embed.schema, definition.user_schema),
+        }
+      : undefined,
   };
 }
 
 function LoginFlowsScreen() {
-  const { flows } = Route.useLoaderData();
+  const projectId = useRequiredProjectScope();
+  const loaded = Route.useLoaderData();
+
+  const paging = useLoadMore(
+    loaded,
+    async (pageToken) => {
+      // Same `revisions` and `expand` as the loader: the cursor only pins the
+      // ordering, so a filter drift between pages would page over another set.
+      const page = await api.listFlowDefinitions({
+        project_id: projectId,
+        revisions: "latest",
+        expand: ["user_schema"],
+        limit: LIST_PAGE_SIZE,
+        page_token: pageToken,
+      });
+      return {
+        items: page.flow_definitions.map(toFlowRow),
+        nextPageToken: page.next_page_token ?? undefined,
+      };
+    },
+    "Could not load more login flows.",
+  );
+  const flows = [...loaded.flows, ...paging.extra];
 
   return (
     <Page>
       <ResourceTitle>Login flows</ResourceTitle>
 
-      <div className={`${RESOURCE_TABLE_WRAP} ${RESOURCE_TABLE_TOP}`}>
+      <ResourceScrollCard className={RESOURCE_TABLE_TOP}>
         {/* The same resource table as the other directories (D17). Six columns
             need more room than four, so the table's own minimum width is wider
             than the shared one; the step chips wrap within their column, so a
-            flow with many steps grows its row rather than the table. */}
+            flow with many steps grows its row rather than the table. Name
+            takes what the other columns leave. */}
         <Table className={`${RESOURCE_TABLE_FIXED} min-w-[52rem]`}>
           <TableHeader>
             <ResourceHeaderRow>
-              <ResourceHeadCell className="w-[20%]">Name</ResourceHeadCell>
+              <ResourceHeadCell>Name</ResourceHeadCell>
               <ResourceHeadCell className="w-[16%]">Purposes</ResourceHeadCell>
               <ResourceHeadCell className="w-[30%]">Steps</ResourceHeadCell>
               <ResourceHeadCell className="w-[14%]">User schema</ResourceHeadCell>
               <ResourceHeadCell className="w-[11%]">Last change</ResourceHeadCell>
-              <ResourceMenuHead className="w-[9%]" />
+              <ResourceMenuHead narrow="phone" className="w-[9%]" />
             </ResourceHeaderRow>
           </TableHeader>
           <TableBody>
@@ -117,13 +155,14 @@ function LoginFlowsScreen() {
           Edit the definitions locally, then deploy your changes with{" "}
           <CliCommand>{CLI_DEPLOY}</CliCommand>.
         </CliHint>
-      </div>
+      </ResourceScrollCard>
+      <LoadMore paging={paging} />
     </Page>
   );
 }
 
 /** One row of the flows directory. The whole row opens the flow. */
-function FlowRowItem({ id, definition, updatedAt, schemaName, schemaId }: FlowRow) {
+function FlowRowItem({ id, definition, updatedAt, schema }: FlowRow) {
   const navigate = useNavigate();
   const name = flowDisplayName(definition);
   const purposes = flowPurposeSummary(definition);
@@ -156,21 +195,14 @@ function FlowRowItem({ id, definition, updatedAt, schemaName, schemaId }: FlowRo
         </div>
       </TableCell>
       <TableCell className={`${RESOURCE_CELL} truncate text-sm`}>
-        {schemaName &&
-          (schemaId ? (
-            <Link
-              to="/schemas/$schemaId"
-              params={{ schemaId }}
-              className="text-foreground font-medium underline-offset-2 hover:underline"
-            >
-              {schemaName}
-            </Link>
-          ) : (
-            <span className="text-foreground font-medium">{schemaName}</span>
-          ))}
+        {schema && (
+          <Link to="/schemas/$schemaId" params={{ schemaId: schema.id }} className={SECONDARY_LINK}>
+            {schema.name}
+          </Link>
+        )}
       </TableCell>
       <TableCell className={RESOURCE_CELL_MUTED}>{formatDate(updatedAt)}</TableCell>
-      <TableCell className={`${RESOURCE_CELL} text-right`}>
+      <ResourceMenuCell narrow="phone">
         <RowMenu name={name}>
           <DropdownMenuItem asChild>
             <Link to="/flow-definitions/$definitionId" params={{ definitionId: id }}>
@@ -178,7 +210,7 @@ function FlowRowItem({ id, definition, updatedAt, schemaName, schemaId }: FlowRo
             </Link>
           </DropdownMenuItem>
         </RowMenu>
-      </TableCell>
+      </ResourceMenuCell>
     </ResourceRow>
   );
 }

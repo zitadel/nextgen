@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Box } from "lucide-react";
+import { SECONDARY_LINK } from "@/components/typography";
 import { Badge } from "@/components/ui/badge";
 import type { UserTeam } from "@/features/users/model";
 
@@ -33,11 +34,7 @@ export function TeamCell({ teams, truncated }: { teams: UserTeam[]; truncated: b
             {/* The separator sits outside the anchor: it belongs to the list,
                 not to either team it divides. */}
             {index > 0 && ", "}
-            <Link
-              to="/teams/$teamId"
-              params={{ teamId: team.id }}
-              className="hover:text-foreground underline-offset-2 hover:underline"
-            >
+            <Link to="/teams/$teamId" params={{ teamId: team.id }} className={SECONDARY_LINK}>
               {team.name}
             </Link>
             {team.status && team.status !== "active" && (
