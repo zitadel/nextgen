@@ -782,12 +782,12 @@ and carried the operation's name.
 
 The change comes from the MFA requirements of
 [#3166](https://github.com/zitadel/nextgen/issues/3166). They add an
-`authentication` policy with four settings: `mfa`, `phishing_resistant`,
-`max_age_seconds` and `recent_check_seconds`. The server compares all four
-when a sign-in attempt is handed off, and only `mfa` and
-`phishing_resistant` on a token refresh and on a session read. With one
-policy per operation, a project would repeat `mfa` and `phishing_resistant`
-in three policy files.
+`authentication` policy with four settings: `mfa_enabled`,
+`phishing_resistance_enabled`, `max_age_seconds` and `recent_check_seconds`.
+The server compares all four when a sign-in attempt is handed off, and only
+`mfa_enabled` and `phishing_resistance_enabled` on a token refresh and on a
+session read. With one policy per operation, a project would repeat
+`mfa_enabled` and `phishing_resistance_enabled` in three policy files.
 
 The `operation` key of a policy file and of its template becomes `policy`,
 and the policy file is `.zitadel/policies/<policy>.json`. The policy name is
@@ -813,21 +813,23 @@ the `operations` key of the `authentication` template.
   "policy": "authentication",
   "operations": {
     "auth.attempt.hand_off": [
-      "mfa",
-      "phishing_resistant",
+      "mfa_enabled",
+      "phishing_resistance_enabled",
       "max_age_seconds",
       "recent_check_seconds"
     ],
-    "token.refresh": ["mfa", "phishing_resistant"],
-    "session.read": ["mfa", "phishing_resistant"]
+    "token.refresh": ["mfa_enabled", "phishing_resistance_enabled"],
+    "session.read": ["mfa_enabled", "phishing_resistance_enabled"]
   }
 }
 ```
 
 An operation evaluates only the rules listed for it, and its request context
-needs only the fields that those rules read. A template of an existing
-policy lists its one operation with every rule, so the three existing
-policies behave as before. `policy.New()` checks the lists when the server
+needs only the fields that those rules read. Each name in a list is a rule,
+and a rule has the name of the setting it reads, so the list also says which
+settings the operation enforces. A template of an existing policy lists its
+one operation with every rule, so the three existing policies behave as
+before. `policy.New()` checks the lists when the server
 starts, so every listed name must be a rule of the template and every rule
 must be listed for at least one operation.
 
@@ -844,15 +846,15 @@ the top-level key of a test file, and the test file is
 A dry run (`POST /policies/evaluate`) names the operation to evaluate in an
 `operation` key beside `policy`. The server evaluates only the rules listed
 for that operation, and `input` and `facts` have the shape of that
-operation. This dry run of the `authentication` policy evaluates `mfa` and
-`phishing_resistant`, the two rules that the template lists for
-`token.refresh`.
+operation. This dry run of the `authentication` policy evaluates
+`mfa_enabled` and `phishing_resistance_enabled`, the two rules that the
+template lists for `token.refresh`.
 
 ```json
 {
   "policy": "authentication",
   "operation": "token.refresh",
-  "config": { "mfa": true, "phishing_resistant": true }
+  "config": { "mfa_enabled": true, "phishing_resistance_enabled": true }
 }
 ```
 
@@ -909,7 +911,7 @@ only the context for those rules.
 
 This ADR also lists "Duplication across operations" as a risk. The risk is
 smaller now. The operations that list a rule from the server version that
-ships it share one setting: `mfa` is set once for the hand-off, the token
-refresh and the session read. An operation that needs the same control later
-cannot list the rule, because a server upgrade never adds an earlier rule to
-a list, and gets a setting of its own.
+ships it share one setting: `mfa_enabled` is set once for the hand-off, the
+token refresh and the session read. An operation that needs the same control
+later cannot list the rule, because a server upgrade never adds an earlier
+rule to a list, and gets a setting of its own.
