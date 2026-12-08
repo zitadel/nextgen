@@ -40,14 +40,7 @@ const (
 	ControlPlanePath = "cp"
 	// RouteHeader says how a request reached the cell that answered it:
 	// "edge" (the edge routed it), "relay" (another server relayed it).
-	RouteHeader = "X-Zitadel-Cell-Route"
-	// DirectHeader names, on an answer this cell had to fetch from another
-	// one, the cell whose path prefix ("/<cell>/...") reaches that answer
-	// without the detour: the project's cell, or the lead for what the
-	// control plane serves. A client that calls again may put the prefix in
-	// front of the same path. It is a hint: every cell still routes what
-	// reaches it.
-	DirectHeader = "X-Zitadel-Direct-Cell"
+	RouteHeader  = "X-Zitadel-Cell-Route"
 	bypassHeader = "x-vercel-protection-bypass"
 	apiPrefix    = "/api/v1"
 	// oauthLoginPathHeader is oauth.LoginPathHeader (the oauth package
@@ -144,12 +137,8 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// With the control plane in the lead's function, a create the
 			// edge sent here is the control plane's to place: it goes there
 			// as it came. A signed create is the control plane's answer.
-			// A cell's prefix in front of it changes nothing: the prefix
-			// picks the function that takes the request, not the cell the
-			// project is placed in.
-			if route == "edge" && cfg.Regional() && isProjectCreate(r) && r.Header.Get(CreateHeader) == "" {
+			if route == "edge" && !prefixed && cfg.Regional() && isProjectCreate(r) && r.Header.Get(CreateHeader) == "" {
 				trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"))
-				hintDirect(w, cfg, ControlPlanePath)
 				relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
 				return
 			}
@@ -246,7 +235,6 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				// control plane's: it goes there, as it came.
 				if isPlatformPath(r.URL.Path) {
 					span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"))
-					hintDirect(w, cfg, ControlPlanePath)
 					relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
 					return
 				}
@@ -276,7 +264,6 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 							attribute.String("zitadel.cell.jurisdiction", pl.Jurisdiction), attribute.String("zitadel.cell.edge_cache", pl.EdgeCache))
 						// relay holds the answer to the policy the home
 						// cell stamps on it (limitEdgeCaching).
-						hintDirect(w, cfg, pl.Cell)
 						relay(w, r, cfg, pl.Cell, r.Header.Get("Authorization"), true, attribute.String("zitadel.project_id", projectID))
 						return
 					}
@@ -286,15 +273,9 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				// before this cell's copy caught up, a flow the control plane
 				// started) is the control plane's: it goes there once, on its
 				// explicit path, and the control plane passes it on if its
-				// directory names a cell. So does an API call sent to this
-				// cell by name: a client that learnt the lead's prefix
-				// (DirectHeader) calls the control plane through it, and one
-				// that names a cell for a project it does not hold is still
-				// answered. Anything else under the prefix is this cell's own
-				// (its probes, its cron jobs).
-				if !known && (!prefixed || isAPIPath(r.URL.Path)) {
+				// directory names a cell.
+				if !prefixed && !known {
 					span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"), attribute.String("zitadel.project_id", projectID))
-					hintDirect(w, cfg, ControlPlanePath)
 					relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true, attribute.String("zitadel.project_id", projectID))
 					return
 				}
@@ -434,6 +415,10 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == ClaimPath && r.Method == http.MethodPost {
 		c.serveClaim(w, r)
+		return
+	}
+	if r.URL.Path == EventsPath && r.Method == http.MethodPost {
+		c.serveEvents(w, r)
 		return
 	}
 	span := trace.SpanFromContext(r.Context())
@@ -800,8 +785,14 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	}
 	toPlatform := cellID == ControlPlanePath
 	var local http.Handler
+	// reading: this region's copy answers, and the lead is asked only when
+	// the copy says no (readsHere).
+	reading := false
 	if toPlatform && cfg.Bases[ControlPlanePath] == "" {
 		local = cfg.localPlatform()
+		if local == nil && asCame && readsHere(r, cfg) {
+			local, reading = cfg.platformReader(), true
+		}
 	}
 	if toPlatform {
 		// What the edge used to send the control plane itself: every header
@@ -877,7 +868,7 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		// In memory: the control plane writes its answer here, through
 		// what the HTTP answer below goes through.
 		in := serverRequest(out, r, "/"+ControlPlanePath+r.URL.EscapedPath())
-		local.ServeHTTP(&answerWriter{ResponseWriter: w, before: func(h http.Header) {
+		answer := &answerWriter{ResponseWriter: w, before: func(h http.Header) {
 			h.Del("Strict-Transport-Security")
 			if !asCame {
 				h.Del("Set-Cookie")
@@ -886,7 +877,25 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 			limitEdgeCaching(r, h, policy, jurisdiction)
 			h.Set(ServedByHeader, cellID)
 			h.Set("X-Zitadel-Hop-Ms", fmt.Sprint(time.Since(start).Milliseconds()))
-		}}, in)
+			if reading {
+				h.Set(PlatformReadHeader, cfg.Self)
+			}
+		}}
+		if !reading {
+			local.ServeHTTP(answer, in)
+			return
+		}
+		read := &readAnswer{header: http.Header{}, anonymous: anonymous(r)}
+		local.ServeHTTP(read, in)
+		if read.final() {
+			span.SetAttributes(attribute.String("zitadel.cell.platform_read", "copy"))
+			read.writeTo(answer)
+			return
+		}
+		// The copy said no, or could not say: only the lead's word counts.
+		span.SetAttributes(attribute.String("zitadel.cell.platform_read", "lead"), attribute.Int("zitadel.cell.platform_read.copy_status", read.status))
+		span.End()
+		relay(w, r.WithContext(context.WithValue(r.Context(), leadOnlyKey{}, true)), cfg, cellID, authorization, asCame, attrs...)
 		return
 	}
 	resp, err := relayClient.Do(out)
@@ -916,30 +925,15 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	// it, by the policy the home cell stamped on it ("none" without one).
 	policy, jurisdiction := policyFromAnswer(resp.Header)
 	limitEdgeCaching(r, w.Header(), policy, jurisdiction)
+	if toPlatform && asCame && wroteToPlatform(r, resp.StatusCode) && cfg.platformReader() != nil {
+		// The caller's next reads see this write: they go to the lead
+		// until the region's copy has it (readsHere).
+		w.Header().Add("Set-Cookie", freshCookie(r))
+	}
 	w.Header().Set(ServedByHeader, cellID)
 	w.Header().Set("X-Zitadel-Hop-Ms", fmt.Sprint(time.Since(start).Milliseconds()))
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
-}
-
-// hintDirect names, on the answer to a request this cell is about to relay,
-// the cell whose prefix reaches the answer directly (DirectHeader): target
-// itself, or the lead for the control plane. It names none where the prefix
-// would not help: the control plane runs in this process, or the target has
-// a base of its own (NEXTGEN_CELL_BASES), which no path under this origin
-// reaches.
-func hintDirect(w http.ResponseWriter, cfg Config, target string) {
-	cellID := target
-	if target == ControlPlanePath {
-		if cfg.Bases[ControlPlanePath] != "" || cfg.localPlatform() != nil {
-			return
-		}
-		cellID = cfg.Lead
-	}
-	if cellID == "" || cellID == cfg.Self || cfg.Bases[cellID] != "" {
-		return
-	}
-	w.Header().Set(DirectHeader, cellID)
 }
 
 // isControlPlanePath reports whether path is under the control plane's
@@ -1260,12 +1254,6 @@ func PublicErrorJSON(code, message string) []byte {
 // chooses its tool sets.
 func isMCPPath(path string) bool {
 	rest, ok := strings.CutPrefix(path, apiPrefix+"/mcp")
-	return ok && (rest == "" || rest[0] == '/')
-}
-
-// isAPIPath reports whether path is under /api/v1.
-func isAPIPath(path string) bool {
-	rest, ok := strings.CutPrefix(path, apiPrefix)
 	return ok && (rest == "" || rest[0] == '/')
 }
 

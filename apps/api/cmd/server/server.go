@@ -3,6 +3,7 @@ package server
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -116,7 +117,11 @@ func NewCommand(opts ...Option) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("the control plane beside this cell: %w", err)
 			}
-			do.platform = &cp
+			if o.beside.Reader {
+				do.reader = &cp
+			} else {
+				do.platform = &cp
+			}
 		}
 		return run(cmd.Context(), cfg, userFiles, do)
 	}
@@ -204,6 +209,15 @@ type phases struct {
 	// beside marks the control plane's own app beside a cell: it reports
 	// nothing of its own (the process reports once).
 	beside bool
+	// reader is the control plane's configuration over this region's copy
+	// of its database, when this server is a cell that does not lead and
+	// answers platform reads itself (cell/platform_read.go).
+	reader *Config
+	// queue marks that reader's own app, the control plane's read side: it
+	// writes nothing to its database, which is a read-only copy. It starts
+	// no job, purge, export or heartbeat, and hands the request events of
+	// what it answers to queue, the cell's outbox.
+	queue func(ctx context.Context, events []json.RawMessage) error
 }
 
 // run is the server's lifetime. Its result is named so that the deferred report
@@ -280,9 +294,22 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The lead's function: the control plane runs beside the cell in this
 	// process, and the cell hands it its requests in memory.
 	if do.platform != nil {
-		cp := startBeside(ctx, proc, *do.platform)
+		cp := startBeside(ctx, proc, *do.platform, phases{serve: true, beside: true})
 		defer cp.close()
 		cellRT.SetLocalPlatform(cp)
+	}
+	// Every other cell's function: the control plane's read side runs
+	// beside the cell, over the region's copy of its database.
+	if do.reader != nil {
+		switch outbox := cellRT.Outbox(); {
+		case cellRT.Platform() == nil || outbox == nil:
+			slog.Warn("this cell reads no copy of the control plane's database or names no database of its own: platform reads go to the lead")
+		default:
+			rd := startBeside(ctx, proc, *do.reader, phases{serve: true, beside: true, queue: outbox.Queue})
+			defer rd.close()
+			cellRT.SetPlatformReader(rd)
+			outbox.Start(ctx)
+		}
 	}
 	handler := a.handler
 	keyService := a.keys
@@ -712,14 +739,29 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 	exportAdapter := service.EventExportAdapter{Pool: serviceDBPool}
 	requestEventCfg := audit.DefaultRequestBufferConfig()
 	requestEventCfg.FlushWait = cfg.Events.Request.FlushWait
-	requestEventBuf := audit.NewRequestBuffer(exportAdapter, requestEventCfg)
+	var requestEvents audit.EventBatchInserter = exportAdapter
+	readOnly := do.queue != nil
+	if readOnly {
+		// The read side's database is a copy: its request events wait in
+		// the cell's outbox for the control plane.
+		requestEvents = queuedEvents{ids: serviceDBPool.Statements(), queue: do.queue}
+	}
+	requestEventBuf := audit.NewRequestBuffer(requestEvents, requestEventCfg)
 	a.onClose(requestEventBuf.Close)
 
+	// The purge, the jobs and the export write: the read side runs none.
 	retentionJob := audit.NewRetentionJob(exportAdapter, cfg.Events.Retention)
-	retentionJob.Start()
+	if !readOnly {
+		retentionJob.Start()
+	}
 	a.onClose(retentionJob.Close)
 
-	jobsEngine, err := startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC)
+	var jobsEngine *jobs.Engine
+	if readOnly {
+		jobsEngine = jobs.New(jobs.PoolTransactor(serviceDBPool), cfg.Jobs)
+	} else {
+		jobsEngine, err = startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("start jobs engine: %w", err)
 	}
@@ -729,11 +771,13 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 		_ = jobsEngine.Close(closeCtx)
 	})
 
-	shipper := audit.NewShipper(exportAdapter, cfg.Events.Export)
-	if err := shipper.Start(ctx); err != nil {
-		return nil, fmt.Errorf("start event shipper: %w", err)
+	if !readOnly {
+		shipper := audit.NewShipper(exportAdapter, cfg.Events.Export)
+		if err := shipper.Start(ctx); err != nil {
+			return nil, fmt.Errorf("start event shipper: %w", err)
+		}
+		a.onClose(shipper.Close)
 	}
-	a.onClose(shipper.Close)
 
 	facts := serviceping.Facts{
 		Version:    build.Version(),
@@ -811,8 +855,12 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 	if cellRT.Config().IsControlPlane() {
 		// The hop names the person the control plane authenticated.
 		cellRT.SetPersonOf(securityHandler.CellPerson)
-		// Cells measure their copy's lag by this heartbeat.
-		cellRT.StartHeartbeat(ctx)
+		if !readOnly {
+			// Cells measure their copy's lag by this heartbeat.
+			cellRT.StartHeartbeat(ctx)
+			// The request events of the reads a region answered.
+			cellRT.SetEventAnswerer(takeQueuedEvents(exportAdapter))
+		}
 	}
 
 	// The OAuth authorization server (ADR 081), behind oauth.enabled. A

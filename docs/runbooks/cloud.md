@@ -263,7 +263,10 @@ names the function that also runs the control plane:
   unreachable), the cell keeps serving its own requests, the control plane
   is built again with backoff, and its requests get 503 meanwhile. Its build
   migrates and seeds the control plane's database first, then the cell's.
-- **The other functions** send what is the control plane's (platform
+- **The other functions** answer the control plane's reads themselves
+  where they can ([Platform reads in every
+  region](#platform-reads-in-every-region)) and send the rest of what is
+  the control plane's (platform
   calls, project creates, `/cp/...`) through the edge to
   `/<lead>/cp/...`, with the caller's host and address signed with the hop
   secret. Redirects go back to the caller. A request that would cross the
@@ -271,16 +274,6 @@ names the function that also runs the control plane:
   function runs no control plane. The caller reads the API's `unavailable`;
   `details.reason` names what happened between the servers
   (`cell.platform_loop` here), as it does on every such error.
-- **A caller can skip the detour.** An answer a function fetched from
-  another one (a project in the other region's cell, anything the control
-  plane serves) names the cell that gives it directly in
-  `X-Zitadel-Direct-Cell`. The cell's id in front of the same path
-  (`/eu1/api/v1/...`) goes straight to that function, and the console calls
-  that way once it has read the header. The prefix only picks the function:
-  it routes an API call as it does without the prefix, so a prefix that is
-  out of date still gets the right answer, and names the cell to use next.
-  What is not an API call under a cell's prefix (its probes, its cron jobs)
-  is that cell's own.
 - **A deployment without cells** (no `CLOUD_<LEAD>_DATABASE_URL`, the lead
   not in `NEXTGEN_CELLS`; production today): the lead's function runs the
   control plane alone, as the single server did, and the other functions
@@ -291,6 +284,45 @@ names the function that also runs the control plane:
 To move the control plane to another region, move its database's writer
 there first, then set `NEXTGEN_PLATFORM_LEAD` and redeploy. While old and new
 deployments overlap, each sends the control plane's requests to its own lead.
+
+### Platform reads in every region
+
+A function that is not the lead's and has its region's copy of the control
+plane's database (`CLOUD_<CELL>_PLATFORM_DSN`) also runs the control plane's
+read side: the control plane's handlers, built from the same configuration
+the lead renders, with the copy as their database. Nothing that writes
+starts there (no seeding, job engine, event retention, export, heartbeat or
+key migration). The rule: **a region says yes itself and asks the lead
+before it says no.**
+
+| Request for the control plane | Answered by |
+| --- | --- |
+| `GET`/`HEAD` with a browser's session cookie, or with no credential | the region, from its copy (`X-Zitadel-Platform-Read: <cell>` on the answer) |
+| the same, when the copy answers 401, 403, 404 or 5xx, or more than 4 MiB | the lead; nothing of the copy's answer reaches the caller. A 401 for a request with no credential at all is the region's |
+| the same, for 5 s after that browser wrote something (cookie `zitadel_fresh`) | the lead, so a browser reads its own write |
+| any write, any request with an `Authorization` header, MCP and other streams | the lead, as before |
+| anything, while the copy is more than 5 s behind or unreachable | the lead, as before. A lag that is unknown (a preview's branch database, whose heartbeat stops with the control plane) is not a lag: the copy answers, as it does for the directory |
+
+- **Audit events.** The read side cannot write the request event of a read
+  it answers to a read-only copy. It queues the event in the cell's own
+  database (`zitadel_nextgen.cell_event_outbox`, created by the cell's
+  migration) and hands the queue to the lead right after the request and
+  every 15 s, signed with the hop secret
+  (`/.well-known/zitadel/cell/events`). The lead takes request events only,
+  writes each once by its id, and dates it by when the request began. A
+  queue that grows means the lead is unreachable or refuses the hand-over
+  (the cell logs `cell: queued events were not handed to the control plane`); events are kept until
+  they are taken.
+- **Programs.** A CLI, an infrastructure tool or an agent reads back what
+  it just wrote and keeps no cookie, so a request with a token is never
+  answered from a copy.
+- **Connections and memory.** The read side holds a connection pool of its
+  own on the copy (at most four connections per instance, as every pool),
+  beside the pool the cell already reads the copy with, and a second set
+  of caches. A read side that is not up yet, or whose configuration could
+  not be rendered, costs nothing but the hop: the lead answers.
+- **Off switch.** `NEXTGEN_PLATFORM_READS=lead` and a redeploy send every
+  platform read to the lead again.
 
 ## One-time setup
 

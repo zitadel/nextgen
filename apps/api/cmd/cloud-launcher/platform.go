@@ -136,9 +136,36 @@ var runPlatformStep = func(base []string, args []string) error {
 	return nil
 }
 
-// platformBeside is the control plane the lead's function runs beside its
-// cell, nil in every other function.
+// platformBeside is the control plane a cell's function runs beside its
+// cell: the control plane itself in the lead's function, its read side
+// (prepareReader) in every other that has the region's copy of the control
+// plane's database, nil where there is neither.
 var platformBeside *server.Beside
+
+// platformReadsVar says where a region's platform reads are answered:
+// "lead" sends them all to the lead, as before a region answered any;
+// anything else, or unset, answers them in the region from its copy.
+const platformReadsVar = "NEXTGEN_PLATFORM_READS"
+
+// platformCopyDSN is the region's copy of the control plane's database, as
+// the deployment names it for this cell (applyCell), or "" when it names
+// none or keeps platform reads on the lead.
+func platformCopyDSN() string {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv(platformReadsVar)), "lead") {
+		return ""
+	}
+	if v := os.Getenv("CLOUD_" + strings.ToUpper(cellID()) + "_PLATFORM_DSN"); v != "" {
+		return v
+	}
+	return os.Getenv("NEXTGEN_CELL_PLATFORM_DSN")
+}
+
+// readsPlatform reports whether this launcher's function answers platform
+// reads itself: a cell's function that is not the lead's and has the
+// region's copy of the control plane's database.
+func readsPlatform() bool {
+	return regional() && cellID() != platformLead() && platformCopyDSN() != ""
+}
 
 // servingArgs reports whether the launcher was asked to serve, not to run a
 // build step.
@@ -163,6 +190,29 @@ func prepareBeside(start []string) (*server.Beside, error) {
 	}
 	fmt.Fprintf(os.Stderr, "launcher: cell %s leads: the control plane runs beside it in this process\n", platformLead())
 	return &server.Beside{ConfigPath: args[i+1], Env: os.Environ()}, nil
+}
+
+// prepareReader renders the control plane's configuration for its read side
+// in a region that is not the lead's: the deployment's environment as it
+// came, as prepareBeside takes it, with the region's copy as its database.
+// A preview's branch database is swapped in as for every database URL. The
+// server starts nothing there that writes (cmd/server's Beside.Reader).
+func prepareReader(start []string, copyDSN string) (*server.Beside, error) {
+	defer setEnviron(start)
+	setEnviron(platformEnv(start,
+		"NEXTGEN_SERVER_DATA_DIR="+platformDataDir(start),
+		databaseURLVar+"="+copyDSN,
+	))
+	args, err := prepareServer(nil)
+	if err != nil {
+		return nil, err
+	}
+	i := slices.Index(args, "--config")
+	if i < 0 || i+1 >= len(args) {
+		return nil, fmt.Errorf("no configuration rendered for the control plane's read side: %v", args)
+	}
+	fmt.Fprintf(os.Stderr, "launcher: cell %s answers platform reads from its region's copy; cell %s leads\n", cellID(), platformLead())
+	return &server.Beside{ConfigPath: args[i+1], Env: os.Environ(), Reader: true}, nil
 }
 
 // setEnviron makes env the process's environment.

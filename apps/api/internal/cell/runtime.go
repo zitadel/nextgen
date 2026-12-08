@@ -27,6 +27,9 @@ type shared struct {
 	claims   ClaimAnswerer
 	personOf PersonOf
 	local    http.Handler
+	reader   http.Handler
+	events   EventAnswerer
+	outbox   *Outbox
 }
 
 // New builds the runtime of cfg: the control plane's directory when cfg is a
@@ -45,6 +48,11 @@ func New(cfg Config) *Runtime {
 		slog.Info("cell: reading platform data from the local copy of the control plane's database", slog.String("cell", cfg.Self))
 	}
 	cfg.s = s
+	// A cell queues, in its own database, the events of the platform reads
+	// it answers (events.go).
+	if cfg.IsCell() && cfg.Directory != "" {
+		s.outbox = newOutbox(cfg)
+	}
 	return &Runtime{cfg: cfg}
 }
 
@@ -110,6 +118,15 @@ func (rt *Runtime) PlatformRemote() *PlatformRemote {
 func (rt *Runtime) SetLocalPlatform(h http.Handler) {
 	rt.cfg.s.mu.Lock()
 	rt.cfg.s.local = h
+	rt.cfg.s.mu.Unlock()
+}
+
+// SetPlatformReader makes h, the control plane's handlers over this region's
+// copy of its database, answer what this cell would otherwise ask the lead
+// to read (see readsHere). Only a cell that does not lead has one.
+func (rt *Runtime) SetPlatformReader(h http.Handler) {
+	rt.cfg.s.mu.Lock()
+	rt.cfg.s.reader = h
 	rt.cfg.s.mu.Unlock()
 }
 
@@ -188,6 +205,17 @@ func (c Config) personOf() PersonOf {
 	c.s.mu.RLock()
 	defer c.s.mu.RUnlock()
 	return c.s.personOf
+}
+
+// platformReader is the control plane's read side in this process, nil
+// without one.
+func (c Config) platformReader() http.Handler {
+	if c.s == nil {
+		return nil
+	}
+	c.s.mu.RLock()
+	defer c.s.mu.RUnlock()
+	return c.s.reader
 }
 
 // localPlatform is the control plane in this process, nil without one.
