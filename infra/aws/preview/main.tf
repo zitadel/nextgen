@@ -77,3 +77,8 @@ output "endpoints" {
 output "cluster_ids" {
   value = module.env.cluster_ids
 }
+
+output "datadog_secret_arns" {
+  description = "The apply job writes the Datadog API key into these."
+  value       = module.env.datadog_secret_arns
+}

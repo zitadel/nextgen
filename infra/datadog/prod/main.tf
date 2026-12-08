@@ -60,6 +60,14 @@ module "monitors" {
   notify              = var.notify
 }
 
+module "catalog" {
+  source           = "../modules/aurora-catalog"
+  environment      = "prod"
+  cp_cluster_ids   = [local.clusters.cp_euc1, local.clusters.cp_use1]
+  cell_cluster_ids = { eu1 = local.clusters.eu1, us1 = local.clusters.us1 }
+  stage            = "production"
+}
+
 variable "account_id" {
   type = string
 }
