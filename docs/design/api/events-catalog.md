@@ -218,7 +218,7 @@ tracked below.
 | `AddOrigin` | `origin.added` | `entity` | `origin` | `pattern`, `kind` |
 | `RemoveOrigin` | `origin.removed` | `entity` | `origin` | `pattern`, `kind` |
 | `RemovePreview` (when a row was deleted) | `preview.removed` | `entity` | `preview` | _(empty)_ |
-| `CreateUser` | `user.created` | `entity` | `user` | `schema_id`, `attribute_keys[]`, `attributes` (`x-audit` values only) |
+| `CreateUser` | `user.created` | `entity` | `user` | `schema_id`, `attribute_keys[]`, `attributes` (`x-audit` values only), `lifecycle_owner_team_id` (a team-owned user only) |
 | Unique violation on create | `user.create.failed` | `entity` | `user` | `key_name` |
 | `PatchUser` (attribute patch) | `user.updated` | `entity` | `user` | `attribute_keys[]`, `attributes` (`x-audit` values only) |
 | `DeleteUserByID` | `user.deleted` | `entity` | `user` | _(empty)_ |

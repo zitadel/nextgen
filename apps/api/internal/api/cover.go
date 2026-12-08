@@ -350,6 +350,31 @@ func (h *Handler) requireTeamCover(ctx context.Context, res resourceAccess, team
 	return h.requireTeamHeld(ctx, res, teamProjectID, teamID, held, owned, false)
 }
 
+// requireLifecycleOwner holds creating a user a team owns the lifecycle
+// of (ADR 024). On the platform project such a team is one only an operator
+// deactivates, since that deactivates a customer's account
+// (requireTeamDeactivation), so only an operator makes a team into one. A
+// team of any other project is that project's to manage.
+func (h *Handler) requireLifecycleOwner(ctx context.Context, teamProjectID string) error {
+	if !h.platformHomed(teamProjectID) {
+		return nil
+	}
+	scope, ok := GetScopeContext(ctx)
+	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
+		return userAccess.denied()
+	}
+	operator, err := h.platformOperator(ctx, scope)
+	if err != nil {
+		return err
+	}
+	if !operator {
+		return coverRefused(userAccess, domain.AuthzRefusalOperatorsOnly,
+			"a team that owns the lifecycle of an account of the platform project deactivates it when the team is deactivated: only an operator creates such an account")
+	}
+	markPlatformOperator(ctx, scope)
+	return nil
+}
+
 // requireTeamDeactivation holds deactivating a team of the platform project
 // to the roles its members hold through it (ADR 094 §7). A team that owns a
 // project is never deactivated (team.owns_project, #1231), so the service
