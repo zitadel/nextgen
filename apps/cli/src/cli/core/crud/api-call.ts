@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { realpath } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { text } from "node:stream/consumers";
 
@@ -83,9 +83,10 @@ export class ApiCall {
   /**
    * Reads a UTF-8 file the user named on the command line. The path may be relative to the
    * working directory, absolute, or climb out of the project, so a {@link Folder} is rooted at the
-   * folder that holds the file, after links in the path are resolved: a link the user typed
-   * is followed, as a shell would, and the read itself cannot be sent elsewhere. A pipe, as
-   * `--file <(cmd)` or `--file /dev/stdin` gives, is read as a stream, as `cat` would.
+   * folder that holds the file, and a link the user typed is followed, as a shell would. A pipe,
+   * as `--file <(cmd)` or `--file /dev/stdin` gives, is found before any link is resolved and
+   * read as a stream, as `cat` would: on Linux such a path links to `pipe:[N]`, which no
+   * `realpath` can resolve.
    *
    * @param path - The path as typed.
    * @returns The file's text.
@@ -93,13 +94,14 @@ export class ApiCall {
    *   path is not a file.
    */
   static async readFile(path: string): Promise<string> {
-    const real = await realpath(resolve(path));
-    const file = Folder.file(real);
-    const found = await file.stat();
-    if (found !== undefined && !found.isFile && !found.isDirectory) {
-      return text(createReadStream(real));
+    const typed = resolve(path);
+    const found = await stat(typed).catch(() => {
+      return undefined;
+    });
+    if (found !== undefined && !found.isFile() && !found.isDirectory()) {
+      return text(createReadStream(typed));
     }
-    const contents = await file.readIfExists();
+    const contents = await Folder.file(typed).readIfExists();
     if (contents === undefined) {
       throw Object.assign(new Error(`ENOENT: no such file or directory, open '${path}'`), {
         code: "ENOENT",
