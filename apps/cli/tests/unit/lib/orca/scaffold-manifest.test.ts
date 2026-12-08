@@ -38,6 +38,18 @@ describe("Orca.readManifest", () => {
     ["an entry without a hash", { scaffold: { files: { a: { class: "presentation" } } } }],
     ["an unknown class", { scaffold: { files: { a: { hash: "x", class: "other" } } } }],
     ["an unknown posture", { scaffold: { files: {}, posture: "frame" } }],
+    [
+      "a file outside the project",
+      { scaffold: { files: { "../../../dev/zero": { hash: "x", class: "presentation" } } } },
+    ],
+    [
+      "a file named by its absolute path",
+      { scaffold: { files: { "/dev/zero": { hash: "x", class: "presentation" } } } },
+    ],
+    [
+      "a file climbing out with a Windows separator",
+      { scaffold: { files: { "app\\..\\..\\secret": { hash: "x", class: "presentation" } } } },
+    ],
   ] as const;
 
   for (const [what, state] of MALFORMED) {

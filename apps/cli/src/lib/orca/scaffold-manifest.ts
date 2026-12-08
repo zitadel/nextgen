@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isAbsolute, relative, sep } from "node:path";
+import { isAbsolute, posix, relative, sep, win32 } from "node:path";
 
 import { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
@@ -36,7 +36,8 @@ export class ScaffoldManifestFile {
   /**
    * Read the scaffold manifest from `.zitadel/state.json`, or `undefined` when
    * the file, the section, its `files` record, or any file entry is missing or
-   * malformed (each entry needs a string `hash` and a known `class`).
+   * malformed (each entry needs a string `hash` and a known `class`, and each
+   * key a path inside the project: neither absolute nor climbing out with `..`).
    * `undefined` sends the doctor managed-files check into its template-derived
    * fallback mode, so a corrupt or future-shaped manifest degrades rather than
    * breaks.
@@ -53,7 +54,10 @@ export class ScaffoldManifestFile {
       if (!isObject(scaffold.files)) {
         return undefined;
       }
-      for (const entry of Object.values(scaffold.files)) {
+      for (const [key, entry] of Object.entries(scaffold.files)) {
+        if (!ScaffoldManifestFile.isInsideProject(key)) {
+          return undefined;
+        }
         if (!isObject(entry)) {
           return undefined;
         }
@@ -146,6 +150,20 @@ export class ScaffoldManifestFile {
   }
 
   /** Normalizes an absolute or relative path to a cwd-relative posix key. */
+  /**
+   * Whether a manifest key names a file inside the project: a relative path that never
+   * climbs out with `..`, on either platform's spelling.
+   *
+   * @param key - A key of the manifest's `files` record.
+   * @returns `true` when the key stays inside the project.
+   */
+  private static isInsideProject(key: string): boolean {
+    if (key === "" || posix.isAbsolute(key) || win32.isAbsolute(key)) {
+      return false;
+    }
+    return !key.split(/[\\/]/).includes("..");
+  }
+
   private static relativePosix(cwd: string, path: string): string {
     const rel = isAbsolute(path) ? relative(cwd, path) : path;
     return rel.split(sep).join("/");
