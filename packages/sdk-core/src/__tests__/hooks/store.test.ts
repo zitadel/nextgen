@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createStore, type ZitadelStore } from "../../hooks/store.js";
+import { createStore, type ZitadelStore, type ZitadelStoreDefinition } from "../../hooks/store.js";
 
 /**
  * The snapshot of the stores in this file: where the read stands, and the answer.
@@ -22,38 +22,79 @@ interface Answer {
 const PROJECT = { projectId: "store-proj", proxyPath: "/__nextgen" };
 
 /**
+ * The definition of the stores in this file: each read that starts adds the function that answers
+ * it to `reads`, in the order the reads started.
+ *
+ * @param reads - Where each read adds the function that answers it.
+ * @returns The definition.
+ */
+function waitingDefinition(reads: Array<(value: string) => void>): ZitadelStoreDefinition<Answer> {
+  return {
+    loading: { status: "loading", value: null },
+    read: () => {
+      return new Promise<Answer>((resolve) => {
+        reads.push((value) => {
+          resolve({ status: "ready", value });
+        });
+      });
+    },
+    failed: (previous) => {
+      return { status: "error", value: previous.value };
+    },
+  };
+}
+
+/**
  * `it` with a store of the test's own whose reads wait for the test: each read that starts adds the
- * function that answers it to `reads`, in the order the reads started.
+ * function that answers it to `reads`, in the order the reads started. `releasable` is such a store
+ * that is released once unused and does not read on a sign-out, as an account store is; `events`
+ * is where both hear the page's events.
  */
 const test = it.extend<{
+  events: EventTarget;
   reads: Array<(value: string) => void>;
+  releasable: ZitadelStore<Answer>;
   store: ZitadelStore<Answer>;
 }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+  events: async ({}, use) => {
+    await use(new EventTarget());
+  },
   // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
   reads: async ({}, use) => {
     await use([]);
   },
-  store: async ({ reads }, use) => {
+  releasable: async ({ reads, events }, use) => {
     await use(
       createStore<Answer>(
         {
-          loading: { status: "loading", value: null },
-          read: () => {
-            return new Promise<Answer>((resolve) => {
-              reads.push((value) => {
-                resolve({ status: "ready", value });
-              });
-            });
-          },
-          failed: (previous) => {
-            return { status: "error", value: previous.value };
+          ...waitingDefinition(reads),
+          readsOnSignOut: false,
+          mounted: () => {
+            return () => {};
           },
         },
-        { config: () => PROJECT, events: new EventTarget() },
+        { config: () => PROJECT, events },
       ),
     );
   },
+  store: async ({ reads, events }, use) => {
+    await use(createStore<Answer>(waitingDefinition(reads), { config: () => PROJECT, events }));
+  },
 });
+
+/**
+ * Lets the store's last subscriber leave and waits out nanostores' unmount delay, so a store that is
+ * released once unused is released.
+ *
+ * @param unsubscribe - The last subscriber's function that stops listening.
+ */
+async function leaveForGood(unsubscribe: () => void): Promise<void> {
+  vi.useFakeTimers();
+  unsubscribe();
+  await vi.advanceTimersByTimeAsync(5000);
+  vi.useRealTimers();
+}
 
 /**
  * Waits until the store has started the given number of reads.
@@ -114,5 +155,74 @@ describe("createStore()", () => {
     await older;
 
     expect(store.getSnapshot().value).toBe("newer");
+  });
+
+  test("keeps its answer after the unmount delay when it is never released", async ({
+    store,
+    reads,
+  }) => {
+    const unsubscribe = store.subscribe(() => {});
+    await started(reads, 1);
+    reads[0]?.("alice");
+    await store.settled();
+
+    await leaveForGood(unsubscribe);
+
+    expect(store.getSnapshot()).toEqual({ status: "ready", value: "alice" });
+  });
+
+  test("reads again on its next subscriber once released", async ({ releasable, reads }) => {
+    const first = releasable.subscribe(() => {});
+    await started(reads, 1);
+    reads[0]?.("alice");
+    await releasable.settled();
+    await leaveForGood(first);
+
+    const second = releasable.subscribe(() => {});
+    await started(reads, 2);
+    second();
+
+    expect(reads).toHaveLength(2);
+  });
+
+  test("never publishes the answer of a read that was running when it was released", async ({
+    releasable,
+    reads,
+  }) => {
+    const first = releasable.subscribe(() => {});
+    await started(reads, 1);
+    await leaveForGood(first);
+    const seen: Array<string | null> = [];
+    const second = releasable.subscribe((snapshot) => {
+      seen.push(snapshot.value);
+    });
+    await started(reads, 2);
+
+    reads[0]?.("late");
+    reads[1]?.("fresh");
+    await releasable.settled();
+    second();
+
+    expect(seen).toEqual([null, "fresh"]);
+  });
+
+  test("reads nothing on a sign-out when its definition opts out", async ({
+    releasable,
+    reads,
+    events,
+  }) => {
+    const unsubscribe = releasable.subscribe(() => {});
+    await started(reads, 1);
+    reads[0]?.("alice");
+    await releasable.settled();
+
+    events.dispatchEvent(new Event("zitadel-signout"));
+    const refreshed = releasable.refresh();
+    await started(reads, 2);
+    reads[1]?.("bob");
+    await refreshed;
+    unsubscribe();
+
+    expect(reads).toHaveLength(2);
   });
 });

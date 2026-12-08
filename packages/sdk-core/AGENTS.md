@@ -43,7 +43,8 @@ A store is one shared browser read, like `sessionStore`: a `create<Name>Store()`
 - **Build every store on `createStore()` in `src/hooks/store.ts`,** the session and each account read;
   a kind supplies only its read and snapshot shapes, never an engine of its own.
 - **Account stores are the exception:** `src/resources/me.ts` keeps one internal store per kind and
-  options, keyed by the sorted options; they take options and are never exported.
+  options, keyed by the sorted options; they take options, are never exported, read again when the session
+  store's user changes, and are released through `mounted` (nanostores' `onMount`) once unused.
 - **Keep a store's state inside its factory,** read on the first subscribe, `settled()` or `refresh()`
   and never reset; never key, reference-count or time a store by hand.
 - **Give the page's store function no arguments.** It builds its store from `configureZitadel()` and
@@ -63,8 +64,8 @@ Known limits of every resource hook, from
   shows after it, so Svelte and Angular may show `loading` for one frame when an answer is already cached.
 - The server renders `loading` and does not send the session to the browser, because there is no server
   seeding yet.
-- A sign-in completed in place needs `refresh()` after the app's handoff exchange: the store reads again on
-  `zitadel-signout`, and on `zitadel-configured` while it holds `session.no_project`, never on `zitadel-flow-complete`, which fires before the cookie.
+- A sign-in completed in place needs `refresh()` after the app's handoff exchange (account stores follow the
+  session store): the session store reads again on `zitadel-signout`, and on `zitadel-configured` while it holds `session.no_project`, never on `zitadel-flow-complete`, which fires before the cookie.
 
 ## The contract spec and its cache
 

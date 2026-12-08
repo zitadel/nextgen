@@ -1,4 +1,4 @@
-import { atom } from "nanostores";
+import { atom, onMount } from "nanostores";
 
 import { ZITADEL_CONFIGURED_EVENT, type ZitadelProject } from "../config.js";
 
@@ -18,8 +18,10 @@ export interface ZitadelStoreSnapshot {
  * One shared browser read: its answer, and the ways to read it again.
  *
  * The store reads when something first subscribes and keeps the answer for the store's life. It
- * reads again only on `refresh()`, on sign-out, and once `configureZitadel()` supplies the project
- * it lacked. A failed read is an answer too: a later subscriber does not read again.
+ * reads again only on `refresh()`, on sign-out unless its definition opts out, and once
+ * `configureZitadel()` supplies the project it lacked. A failed read is an answer too: a later
+ * subscriber does not read again. A store whose definition sets `mounted` is released once nothing
+ * subscribes, and its next subscriber reads again.
  *
  * @typeParam S - The snapshot the store holds.
  * @internal
@@ -149,6 +151,24 @@ export interface ZitadelStoreDefinition<S extends ZitadelStoreSnapshot> {
    * @returns The snapshot to publish.
    */
   readonly published?: (previous: S, next: S) => S;
+  /**
+   * Whether the store reads again on `zitadel-signout`. Unset, it does, as the session store does.
+   * A store that follows the session store instead sets it to `false`.
+   *
+   * @defaultValue `true`
+   */
+  readonly readsOnSignOut?: boolean;
+  /**
+   * Called when the store gains its first subscriber, and returns the function called when it is
+   * released. Set, the store is released through nanostores' `onMount` once it has had no
+   * subscriber for nanostores' unmount delay: it stops hearing the page's events, drops its answer
+   * and any read still running, and its next subscriber reads again. Unset, the store is never
+   * released and keeps its answer for the page, as the session store does. Reading a snapshot,
+   * `refresh()` or `settled()` does not count as a subscriber.
+   *
+   * @returns The function called when the store is released.
+   */
+  readonly mounted?: () => () => void;
 }
 
 /**
@@ -254,9 +274,19 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   source: ZitadelStoreSource,
 ): ZitadelStore<S> {
   /**
-   * The store's answer. Nothing drops it when subscribers leave.
+   * The store's answer. Only a release, for a definition that sets `mounted`, drops it.
    */
   const $state = atom<S>(definition.loading);
+
+  /**
+   * Returns the snapshot the store holds. It reads the atom's value without `get()`, which would
+   * count as a subscriber for a moment and so start the atom's mount and unmount.
+   *
+   * @returns The current snapshot.
+   */
+  function held(): S {
+    return $state.value ?? definition.loading;
+  }
 
   /**
    * The newest read.
@@ -288,7 +318,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
    * @param snapshot - The new snapshot.
    */
   function publish(snapshot: S): void {
-    const previous = $state.get();
+    const previous = held();
     const shaped = definition.published ? definition.published(previous, snapshot) : snapshot;
     try {
       $state.set(Object.freeze({ ...shaped }));
@@ -308,13 +338,13 @@ export function createStore<S extends ZitadelStoreSnapshot>(
     const generation = reads.generation;
     reads.replaced.wake();
     reads.replaced = replacedSignal();
-    const answer = (snapshot: S, awaitingProject: boolean): void => {
+    const answer = (snapshot: () => S, awaitingProject: boolean): void => {
       if (generation === reads.generation) {
         reads.awaitingProject = awaitingProject;
-        publish(snapshot);
+        publish(snapshot());
       }
     };
-    const previous = $state.get();
+    const previous = held();
     // The read starts a microtask later, so it is registered as the newest read before any
     // subscriber hears of it, and a `settled()` called from that notification waits for its answer.
     const current: Promise<void> = Promise.resolve()
@@ -322,12 +352,13 @@ export function createStore<S extends ZitadelStoreSnapshot>(
         try {
           const project = source.config();
           if (!project?.projectId) {
-            answer(definition.failed($state.get(), { reason: "no_project" }), true);
+            answer(() => definition.failed(held(), { reason: "no_project" }), true);
             return;
           }
-          answer(await definition.read(project), false);
+          const snapshot = await definition.read(project);
+          answer(() => snapshot, false);
         } catch (error) {
-          answer(definition.failed($state.get(), { reason: "read_failed", error }), false);
+          answer(() => definition.failed(held(), { reason: "read_failed", error }), false);
         }
       })
       .finally(() => {
@@ -354,7 +385,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
     while (reads.current) {
       await Promise.race([reads.current, reads.replaced.promise]);
     }
-    return $state.get();
+    return held();
   }
 
   /**
@@ -369,19 +400,57 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   }
 
   /**
+   * Whether the store reads again on `zitadel-signout`.
+   */
+  const readsOnSignOut = definition.readsOnSignOut ?? true;
+
+  /**
    * Starts listening, once per store, for the events that change the answer. A sign-out fires once
    * the server has ended the session, and the configuration event once a project is known.
    * `zitadel-flow-complete` is not one of them: it fires before the sign-in is exchanged for the
-   * session cookie, so a read then would answer signed out. The listeners stay for the store's life,
-   * so a sign-out is seen even while nothing subscribes.
+   * session cookie, so a read then would answer signed out. The listeners stay until the store is
+   * released, and a store that is never released keeps them for its life, so a sign-out is seen
+   * even while nothing subscribes.
    */
   function listenForChanges(): void {
     if (lifecycle.started) {
       return;
     }
     lifecycle.started = true;
-    source.events.addEventListener("zitadel-signout", read);
+    if (readsOnSignOut) {
+      source.events.addEventListener("zitadel-signout", read);
+    }
     source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
+  }
+
+  /**
+   * Releases the store: it stops hearing the page's events, drops any read still running, so that
+   * read's answer is never published, wakes every caller waiting on it, and goes back to `loading`,
+   * so its next subscriber reads again as a new store would.
+   */
+  function release(): void {
+    if (lifecycle.started) {
+      lifecycle.started = false;
+      source.events.removeEventListener("zitadel-signout", read);
+      source.events.removeEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
+    }
+    reads.generation += 1;
+    reads.replaced.wake();
+    reads.replaced = replacedSignal();
+    reads.current = undefined;
+    reads.awaitingProject = false;
+    $state.set(definition.loading);
+  }
+
+  const mounted = definition.mounted;
+  if (mounted) {
+    onMount($state, () => {
+      const released = mounted();
+      return () => {
+        release();
+        released();
+      };
+    });
   }
 
   /**
@@ -392,7 +461,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
    */
   function ensureAnswer(): Promise<S> {
     listenForChanges();
-    const answered = $state.get().status !== "loading";
+    const answered = held().status !== "loading";
     if (!answered && !reads.current) {
       read();
     }
@@ -400,11 +469,11 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   }
 
   return {
-    getSnapshot: () => $state.get(),
+    getSnapshot: () => held(),
     getServerSnapshot: () => definition.loading,
     subscribe: (listener) => {
       const stop = $state.listen(listener);
-      handOver(listener, $state.get());
+      handOver(listener, held());
       void ensureAnswer();
       return stop;
     },

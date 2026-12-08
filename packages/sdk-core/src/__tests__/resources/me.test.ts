@@ -1,11 +1,14 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { operations } from "@zitadel/api/generated/operations";
+import { applySession } from "@zitadel/api-mock";
 import { it as mockIt } from "@zitadel/api-mock/vitest";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
+import { createSessionStore, sessionStore } from "../../hooks/session-store.js";
 import {
   excludedOperations,
+  followSession,
   pendingWriteOperations,
   selfReadOperations,
   selfStores,
@@ -55,6 +58,66 @@ const API_ORIGIN = "https://api.example.test";
  * The project the self reads in this file run for.
  */
 const PROJECT = { projectId: "proj-self", proxyPath: API_ORIGIN };
+
+/**
+ * A session of {@link PROJECT} for the mock to answer with.
+ */
+const BOB = {
+  project_id: "proj-self",
+  user_id: "user-1",
+  user: { user_id: "user-1", display: "Bob" },
+};
+
+/**
+ * The answer the server gives a read of the caller's teams when nobody is signed in.
+ *
+ * @returns The 401 handler of the teams read.
+ */
+function teamsSignedOut(): ReturnType<typeof http.get> {
+  return http.get(`${API_ORIGIN}/api/v1/users/me/teams`, () => {
+    return HttpResponse.json({ error: "unauthenticated" }, { status: 401 });
+  });
+}
+
+/**
+ * The answer the server gives a read of the caller's teams when someone is signed in.
+ *
+ * @returns The handler of the teams read.
+ */
+function teamsSignedIn(): ReturnType<typeof http.get> {
+  return http.get(`${API_ORIGIN}/api/v1/users/me/teams`, () => {
+    return HttpResponse.json({ teams: [] });
+  });
+}
+
+/**
+ * The reads of the caller's teams that the server saw with the given page size.
+ *
+ * @param requests - Every request the server saw.
+ * @param limit - The page size that tells one test's store from another's.
+ * @returns The matching reads.
+ */
+function teamReads(requests: readonly Request[], limit: number): Request[] {
+  return requests.filter((request) => {
+    const url = new URL(request.url);
+    return (
+      url.pathname === "/api/v1/users/me/teams" && url.searchParams.get("limit") === String(limit)
+    );
+  });
+}
+
+/**
+ * Lets the store's last subscriber leave and waits out nanostores' unmount delay, so the store is
+ * released.
+ *
+ * @param unsubscribe - The last subscriber's function that stops listening.
+ */
+async function leaveForGood(unsubscribe: () => void): Promise<void> {
+  vi.useFakeTimers();
+  unsubscribe();
+  await vi.advanceTimersByTimeAsync(5000);
+  vi.useRealTimers();
+}
 
 /**
  * `it` with the mock server answering every read under {@link API_ORIGIN}, a page `window` and
@@ -276,19 +339,94 @@ describe("self-scoped stores on a page, after an answer", () => {
 
     expect(store.getSnapshot().data).toEqual({ passkeys: [], next_page_token: "next" });
   });
+});
 
-  onPage("read again on a sign-out", async ({ pageDocument, requests }) => {
+describe("self-scoped stores on a page, as the signed-in user changes", () => {
+  onPage("read again and reach ready after an in-place sign-in", async ({ server }) => {
     configureZitadel(PROJECT);
-    const store = selfStores.listMySessions();
-    await store.refresh();
+    applySession(null);
+    await sessionStore().refresh();
+    server.use(teamsSignedOut());
+    const store = selfStores.listMyTeams({ limit: 31 });
+    const unsubscribe = store.subscribe(() => {});
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("error");
+    });
 
-    pageDocument.dispatchEvent(new Event("zitadel-signout"));
+    server.use(teamsSignedIn());
+    applySession(BOB);
+    await sessionStore().refresh();
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("ready");
+    });
+    unsubscribe();
+
+    expect(store.getSnapshot().status).toBe("ready");
+  });
+
+  onPage("read again and drop the data after a sign-out", async ({ server }) => {
+    configureZitadel(PROJECT);
+    applySession(BOB);
+    await sessionStore().refresh();
+    server.use(teamsSignedIn());
+    const store = selfStores.listMyTeams({ limit: 32 });
+    const unsubscribe = store.subscribe(() => {});
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("ready");
+    });
+
+    server.use(teamsSignedOut());
+    applySession(null);
+    await sessionStore().refresh();
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("error");
+    });
+    unsubscribe();
+
+    expect(store.getSnapshot().data).toBeNull();
+  });
+
+  onPage("read once when the session gives its first answer", async ({ requests }) => {
+    configureZitadel(PROJECT);
+    applySession(BOB);
+    const store = selfStores.listMyTeams({ limit: 33 });
+    const session = createSessionStore({ config: () => PROJECT, events: new EventTarget() });
+    const stop = followSession(session, () => [store]);
+    const unsubscribe = store.subscribe(() => {});
+
+    await session.settled();
     await store.settled();
+    unsubscribe();
+    stop();
 
-    const reads = requests.filter(
-      (request) => new URL(request.url).pathname === "/api/v1/users/me/sessions",
-    );
-    expect(reads).toHaveLength(2);
+    expect(teamReads(requests, 33)).toHaveLength(1);
+  });
+
+  onPage("read again with a new store once the last subscriber has left", async ({ requests }) => {
+    configureZitadel(PROJECT);
+    const first = selfStores.listMyTeams({ limit: 34 });
+    const unsubscribe = first.subscribe(() => {});
+    await first.settled();
+    await leaveForGood(unsubscribe);
+
+    const second = selfStores.listMyTeams({ limit: 34 });
+    const again = second.subscribe(() => {});
+    await second.settled();
+    again();
+
+    expect(teamReads(requests, 34)).toHaveLength(2);
+  });
+
+  onPage("return a new store for the same options once the last subscriber has left", async () => {
+    configureZitadel(PROJECT);
+    const first = selfStores.listMyTeams({ limit: 35 });
+    const unsubscribe = first.subscribe(() => {});
+    await first.settled();
+    await leaveForGood(unsubscribe);
+
+    const second = selfStores.listMyTeams({ limit: 35 });
+
+    expect(second).not.toBe(first);
   });
 });
 

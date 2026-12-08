@@ -9,6 +9,7 @@ import {
   type ZitadelStoreDefinition,
   type ZitadelStoreFailure,
 } from "../hooks/store.js";
+import { sessionStore, type ZitadelSessionSnapshot } from "../hooks/session-store.js";
 import { projectScopedReads } from "./self-reads.js";
 
 /**
@@ -229,6 +230,87 @@ async function callOperation(
 }
 
 /**
+ * The account store of any kind, as the session follower refreshes it.
+ */
+type AnyAccountStore = ZitadelStore<ZitadelResourceSnapshot<unknown>>;
+
+/**
+ * Every account store of the page, of every kind, that has not been released: the stores the
+ * session follower refreshes when the signed-in user changes.
+ */
+const accountStores = new Set<AnyAccountStore>();
+
+/**
+ * Whether the page's account stores follow the page's session store yet. They start following when
+ * the first account store is built in a browser.
+ */
+const following: { started: boolean } = { started: false };
+
+/**
+ * The signed-in user of a settled session answer: the user id when signed in, `null` when signed
+ * out, and `undefined` while the session is `loading` or has failed with no earlier answer.
+ *
+ * @param snapshot - The session snapshot.
+ * @returns The user id, `null`, or `undefined` when the answer says nothing about the user.
+ */
+function settledUser(snapshot: ZitadelSessionSnapshot): string | null | undefined {
+  if (snapshot.status === "authenticated") {
+    return snapshot.session?.userId ?? null;
+  }
+  if (snapshot.status === "unauthenticated") {
+    return null;
+  }
+  return undefined;
+}
+
+/**
+ * Makes account stores follow the signed-in user of a session store. When a settled answer names
+ * another user than the previous settled answer, signed out to signed in, signed in to signed out,
+ * or one user to another, every store that `stores` returns reads again. The session's first settled
+ * answer only records the user, because an account store already reads on its own first subscribe,
+ * and an answer that changes only `isRefreshing` or the error names the same user and reads nothing.
+ *
+ * @param session - The session store to follow.
+ * @param stores - Returns the account stores to read again.
+ * @returns The function that stops following.
+ *
+ * @internal
+ */
+export function followSession(
+  session: Pick<ZitadelStore<ZitadelSessionSnapshot>, "subscribe">,
+  stores: () => Iterable<Pick<AnyAccountStore, "refresh">>,
+): () => void {
+  const seen: { user: string | null | undefined } = { user: undefined };
+  return session.subscribe((snapshot) => {
+    const user = settledUser(snapshot);
+    if (user === undefined) {
+      return;
+    }
+    const previous = seen.user;
+    seen.user = user;
+    if (previous === undefined || previous === user) {
+      return;
+    }
+    for (const store of stores()) {
+      void store.refresh();
+    }
+  });
+}
+
+/**
+ * Makes the page's account stores follow the page's session store, once per page.
+ */
+function followPageSession(): void {
+  if (following.started) {
+    return;
+  }
+  following.started = true;
+  followSession(sessionStore(), () => {
+    return [...accountStores];
+  });
+}
+
+/**
  * The function that returns the shared store of one account read for a set of options.
  *
  * @typeParam P - The options of the read.
@@ -247,6 +329,12 @@ type AccountStores<P, T> = (options?: P) => ZitadelStore<ZitadelResourceSnapshot
  * is published, as the session store freezes its session, so no caller can change what another
  * reads. On a server it builds nothing and keeps nothing: every call returns one store
  * that stays `loading`, so distinct options do not fill a cache for the life of the process.
+ *
+ * A store does not read on `zitadel-signout` itself: every account store reads again when the
+ * page's session store answers with another signed-in user, so an in-place sign-in and a sign-out
+ * both reach it. A store is released once nothing has subscribed to it for nanostores' unmount
+ * delay: it leaves the map and stops hearing the page's events, so the next caller with the same
+ * options gets a new store that reads again.
  *
  * @param op - The operation name.
  * @returns The function that returns the shared store for a set of options.
@@ -268,6 +356,7 @@ function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<
     if (known) {
       return known;
     }
+    followPageSession();
     const definition: ZitadelStoreDefinition<ZitadelResourceSnapshot<Data<K>>> = {
       loading,
       read: async (project) => {
@@ -279,9 +368,24 @@ function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<
         deepFreeze(next.data);
         return next;
       },
+      readsOnSignOut: false,
+      mounted: () => {
+        // A store released while a caller kept it comes back on that caller's next subscribe.
+        if (!stores.has(key)) {
+          stores.set(key, store);
+        }
+        accountStores.add(store);
+        return () => {
+          if (stores.get(key) === store) {
+            stores.delete(key);
+          }
+          accountStores.delete(store);
+        };
+      },
     };
     const store = createStore(definition, { config: getZitadelConfig, events: document });
     stores.set(key, store);
+    accountStores.add(store);
     return store;
   };
 }
