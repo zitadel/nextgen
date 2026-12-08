@@ -100,6 +100,6 @@ A later SDK version may add statuses, so handle an unknown one with a default br
 
 The first component that uses an account hook starts the read. The answer stays while a component uses the hook. When the last such component is gone, the next one that uses the hook reads again.
 
-An account hook also reads again on `refresh()` and on sign-out. After a sign-out the read answers `401`, so the hook drops its data. A hook that failed because `configureZitadel()` had not run reads again once it runs.
+An account hook also reads again on `refresh()` and whenever the signed-in user changes: a sign-in in place, a sign-out, or a switch to another user. It follows the session hook, so the first account hook on a page also starts the session read. After a sign-out the read answers `401`, so the hook drops its data. A hook that failed because `configureZitadel()` had not run reads again once it runs.
 
 On a server, and during hydration, an account hook reports `loading` with `data` set to `null`, and reads nothing, as [Server and hydration](#server-and-hydration) explains.
