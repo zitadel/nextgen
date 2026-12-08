@@ -594,7 +594,7 @@ sections:
 ### Asking Claude for a review
 
 Claude reviews a pull request only when a maintainer asks, with a comment on
-the PR conversation or in a review thread:
+the PR conversation (not in a review thread):
 
 ```text
 @claude review [mode] [focus…]
@@ -613,8 +613,9 @@ so `@claude review the retry loop` is a `quick` review of the retry loop.
 - Claude posts inline comments and a summary. It never pushes, approves or
   requests changes, and its findings are advice: the reviewers decide.
 - It reviews against the `AGENTS.md` files and `.github/instructions/`, with
-  the rubric in [`.github/claude-review/rubric.md`](.github/claude-review/rubric.md);
-  change those to change what it checks.
+  the rubric in [`.github/claude-review/rubric.md`](.github/claude-review/rubric.md),
+  all as they are on `main`: a pull request that changes them is reviewed by
+  the old rules.
 
 ### Merging
 
