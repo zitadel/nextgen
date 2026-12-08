@@ -13,3 +13,5 @@ The CLI reads a project file only when it is a regular file: a named pipe or a d
 `doctor` treats a scaffold manifest in `.zitadel/state.json` whose file keys are absolute or climb out of the project with `..` as malformed, and falls back to checking the files setup writes.
 
 `logs` reads the project's own `.zitadel/local/server.log`, whatever `log_path` `.zitadel/local/runtime.json` holds, so a committed runtime record can no longer point it at another file or a device. `logs --follow` refuses a log that is a link or not a regular file.
+
+`claim`, `login` and `console` open a page in the browser only when it is an absolute `http:` or `https:` URL, so a server cannot have the CLI launch a local program or file through the desktop's opener; anything else is still printed for the reader to judge.
