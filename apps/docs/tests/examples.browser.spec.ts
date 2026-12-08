@@ -80,12 +80,15 @@ test("the playground uses the reader's session after visiting a live example", a
   await context.route(
     (url) =>
       url.origin === origin &&
-      ["/api/v1/sessions/me", "/api/v1/teams/query"].includes(url.pathname),
+      (url.pathname === "/api/v1/projects/proj_platform/sessions/me" ||
+        /^\/api\/v1\/projects\/[^/]+\/teams\/query$/.test(url.pathname)),
     async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
-      calls.push(`${request.method()} ${path}`);
-      if (path === "/api/v1/sessions/me") {
+      calls.push(
+        `${request.method()} ${path.replace(/^\/api\/v1\/projects\/(?!proj_platform\/)[^/]+/, "/api/v1/projects/{project_id}")}`,
+      );
+      if (path === "/api/v1/projects/proj_platform/sessions/me") {
         await route.fulfill({
           json: { user: { user_id: "usr_docs_test", display: "Docs regression reader" } },
         });
@@ -120,7 +123,11 @@ test("the playground uses the reader's session after visiting a live example", a
 
   await expect
     .poll(() => calls)
-    .toEqual(["GET /api/v1/sessions/me", "GET /api/v1/sessions/me", "POST /api/v1/teams/query"]);
+    .toEqual([
+      "GET /api/v1/projects/proj_platform/sessions/me",
+      "GET /api/v1/projects/proj_platform/sessions/me",
+      "POST /api/v1/projects/{project_id}/teams/query",
+    ]);
 });
 
 test("the design guide's login wears the stylesheet it shows", async ({ page }) => {

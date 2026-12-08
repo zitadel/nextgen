@@ -57,7 +57,7 @@ export function SessionProjectPicker(props: PickerProps) {
   const { path, parameters } = useOperation();
   // On self-service endpoints this parameter asserts the session's home,
   // rather than choosing a project to manage (session-project-id.yaml).
-  if (/^\/(users|sessions)\/me(?:\/|$)/.test(path)) return null;
+  if (/^\/projects\/\{project_id\}\/(users|sessions)\/me(?:\/|$)/.test(path)) return null;
   const parameter = parameters
     .flatMap((group) => group.items)
     .find((param) => param.name === "project_id" && (param.in === "query" || param.in === "path"));
@@ -90,7 +90,7 @@ function ProjectPicker({
   const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const searchId = useId();
-  const target = resolveUrl("/users/me/projects");
+  const target = resolveUrl("/platform/me/projects");
   const sameOrigin =
     typeof window !== "undefined" && new URL(target).origin === window.location.origin;
 
