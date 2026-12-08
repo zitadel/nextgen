@@ -151,7 +151,7 @@ export type InstalledPackage = { version: string; path: string };
 
 /** Whether `dir` is the root of a workspace, above which no app's dependencies are installed. */
 async function isWorkspaceRoot(dir: string): Promise<boolean> {
-  if ((await new Folder(dir).readIfExists("pnpm-workspace.yaml")) !== undefined) {
+  if ((await new Folder(dir).readIfReadable("pnpm-workspace.yaml")) !== undefined) {
     return true;
   }
   const pkg = await readPackageJson(dir).catch(() => {

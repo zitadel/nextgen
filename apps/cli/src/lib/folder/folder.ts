@@ -112,6 +112,21 @@ export class Folder {
   }
 
   /**
+   * Reads a UTF-8 text file the caller only looks at to decide something, such as a detector.
+   * A file it may not read, because it is outside the folder, is not a regular file or cannot
+   * be opened, counts as absent, like a missing one. Nothing outside the folder or without an
+   * end is read.
+   *
+   * @param path - A path relative to the folder.
+   * @returns The file's text, or `undefined` when it is missing or may not be read.
+   */
+  async readIfReadable(path: string): Promise<string | undefined> {
+    return this.readIfExists(path).catch(() => {
+      return undefined;
+    });
+  }
+
+  /**
    * Reads a file's bytes as they are, for a caller that must put them back unchanged.
    *
    * @param path - A path relative to the folder.

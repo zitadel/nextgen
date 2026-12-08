@@ -95,6 +95,34 @@ describe("Folder", () => {
     );
   });
 
+  describe("readIfReadable", () => {
+    it("reads a file inside its folder", async ({ dir }) => {
+      await writeFile(join(dir, "a.txt"), "hello");
+
+      expect(await new Folder(dir).readIfReadable("a.txt")).toBe("hello");
+    });
+
+    it("answers undefined for a path that leaves the folder", async ({ dir }) => {
+      expect(await new Folder(dir).readIfReadable("../a.txt")).toBeUndefined();
+    });
+
+    it("answers undefined for a link out of the folder", async ({ dir, other }) => {
+      await writeFile(join(other, "a.txt"), "outside");
+      await symlink(join(other, "a.txt"), join(dir, "a.txt"));
+
+      expect(await new Folder(dir).readIfReadable("a.txt")).toBeUndefined();
+    });
+
+    it.skipIf(process.platform === "win32")(
+      "answers undefined for a named pipe without reading it",
+      async ({ dir }) => {
+        await execa("mkfifo", [join(dir, "pipe")]);
+
+        expect(await new Folder(dir).readIfReadable("pipe")).toBeUndefined();
+      },
+    );
+  });
+
   describe("readBytesIfExists", () => {
     it("reads bytes that are not UTF-8 unchanged", async ({ dir }) => {
       await writeFile(join(dir, ".env"), Buffer.from([0x41, 0x3d, 0xe9, 0x0a]));

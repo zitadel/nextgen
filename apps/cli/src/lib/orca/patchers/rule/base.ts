@@ -114,7 +114,7 @@ async function firstExisting(
   cwd: string,
 ): Promise<string | undefined> {
   for (const candidate of candidates) {
-    if ((await new Folder(cwd).readIfExists(candidate)) !== undefined) {
+    if ((await new Folder(cwd).readIfReadable(candidate)) !== undefined) {
       return candidate;
     }
   }
@@ -259,7 +259,7 @@ export abstract class AbstractRulePatcher implements Patcher {
     if (client === undefined) {
       return false;
     }
-    const source = await new Folder(cwd).readIfExists(client);
+    const source = await new Folder(cwd).readIfReadable(client);
     return source === undefined || !wiresPublishableKey(source);
   }
 
@@ -304,7 +304,7 @@ export abstract class AbstractRulePatcher implements Patcher {
       let path = candidates[0] ?? "";
       let source: string | undefined;
       for (const candidate of candidates) {
-        const contents = await new Folder(opts.cwd).readIfExists(candidate);
+        const contents = await new Folder(opts.cwd).readIfReadable(candidate);
         if (contents !== undefined) {
           path = candidate;
           source = contents;

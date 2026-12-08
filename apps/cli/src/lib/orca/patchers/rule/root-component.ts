@@ -77,7 +77,7 @@ export async function assertMountsRootComponent(
   if (entry === undefined) {
     return;
   }
-  const source = await peek(cwd, entry);
+  const source = await new Folder(cwd).readIfReadable(entry);
   if (source === undefined) {
     return;
   }
@@ -122,7 +122,7 @@ export async function assertMountsRootComponent(
  * no `index.html` or it loads no local module.
  */
 export async function viteEntry(cwd: string): Promise<string | undefined> {
-  const html = await peek(cwd, "index.html");
+  const html = await new Folder(cwd).readIfReadable("index.html");
   if (html === undefined) {
     return undefined;
   }
@@ -177,7 +177,7 @@ function withoutComments(html: string): string {
  */
 export async function angularEntry(cwd: string): Promise<string> {
   const fallback = "src/main.ts";
-  const text = await peek(cwd, "angular.json");
+  const text = await new Folder(cwd).readIfReadable("angular.json");
   if (text === undefined) {
     return fallback;
   }
@@ -439,19 +439,4 @@ function walk(node: unknown, visit: (node: AstNode) => void): void {
       walk(value, visit);
     }
   }
-}
-
-/**
- * Reads a file setup only looks at to decide whether to stop. One it may not read, because it
- * is outside the app or is not a regular file, counts as absent, as one it cannot find does:
- * setup then goes ahead, and nothing outside the app or without an end is ever read.
- *
- * @param cwd - The app's folder.
- * @param path - The file, relative to the app.
- * @returns The file's text, or `undefined` when it is missing or may not be read.
- */
-async function peek(cwd: string, path: string): Promise<string | undefined> {
-  return new Folder(cwd).readIfExists(path).catch(() => {
-    return undefined;
-  });
 }
