@@ -2,7 +2,7 @@
  * The server read of the signed-in user's own data, the counterpart of the browser hooks such as
  * `useMyProfile`.
  *
- * Every meta-framework SDK wraps {@link createMe} in its `getMe`, so each read runs the same way in
+ * Every meta-framework SDK wraps `createMe` in its `getMe`, so each read runs the same way in
  * every framework: with the session token its middleware verified, against the backend and the
  * project it verified the token for.
  *
