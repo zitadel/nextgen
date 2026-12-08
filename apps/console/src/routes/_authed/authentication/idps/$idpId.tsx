@@ -13,8 +13,8 @@ import {
 } from "@/components/detail-page";
 import { DocumentViewer } from "@/components/document-viewer";
 import { Page } from "@/components/layout";
-import { SUBSECTION_HEADING } from "@/components/typography";
-import { CopyButton } from "@/components/ui/copy-button";
+import { SECONDARY_LINK, SUBSECTION_HEADING } from "@/components/typography";
+import { CopyableValue } from "@/components/copyable-value";
 import { formatDate } from "@/lib/date";
 import { fetchAllFlows } from "@/features/flow-definitions/api";
 import { flowDisplayName } from "@/features/flow-definitions/model";
@@ -67,7 +67,7 @@ function IdpDetail() {
           <Link
             to="/authentication"
             search={{ tab: "identity-providers" }}
-            className="hover:text-foreground transition-colors"
+            className={SECONDARY_LINK}
           >
             Identity providers
           </Link>
@@ -90,12 +90,9 @@ function IdpDetail() {
               </DetailRow>
               <DetailRow align={clientId ? "control" : "start"} label="Client ID">
                 {clientId ? (
-                  <span className="flex min-w-0 items-center gap-2">
-                    {/* Shown as written: a `${{ VAR }}` reference stays a
-                        reference — the value differs per environment. */}
-                    <span className={DETAIL_VALUE}>{clientId}</span>
-                    <CopyButton value={clientId} label="Copy Client ID" className="shrink-0" />
-                  </span>
+                  // Shown as written: a `${{ VAR }}` reference stays a
+                  // reference — the value differs per environment.
+                  <CopyableValue text={clientId} label="Copy Client ID" id />
                 ) : (
                   <span className={DETAIL_VALUE_EMPTY}>—</span>
                 )}
@@ -136,18 +133,14 @@ function References({ items, to }: { items: IdpReference[]; to: "schema" | "flow
         <Fragment key={item.id}>
           {index > 0 && <span className="mr-1">,</span>}
           {to === "schema" ? (
-            <Link
-              to="/schemas/$schemaId"
-              params={{ schemaId: item.id }}
-              className="underline-offset-2 hover:underline"
-            >
+            <Link to="/schemas/$schemaId" params={{ schemaId: item.id }} className={SECONDARY_LINK}>
               {item.name}
             </Link>
           ) : (
             <Link
               to="/flow-definitions/$definitionId"
               params={{ definitionId: item.id }}
-              className="underline-offset-2 hover:underline"
+              className={SECONDARY_LINK}
             >
               {item.name}
             </Link>
