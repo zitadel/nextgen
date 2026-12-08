@@ -301,7 +301,7 @@ before it says no.**
 | the same, when the copy answers 401, 403, 404 or 5xx, or more than 4 MiB | the lead; nothing of the copy's answer reaches the caller. A 401 for a request with no credential at all is the region's |
 | the same, for 5 s after that browser wrote something (cookie `zitadel_fresh`) | the lead, so a browser reads its own write |
 | any write, any request with an `Authorization` header, MCP and other streams | the lead, as before |
-| anything, while the copy is more than 5 s behind, of unknown lag or unreachable | the lead, as before |
+| anything, while the copy is more than 5 s behind or unreachable | the lead, as before. A lag that is unknown (a preview's branch database, whose heartbeat stops with the control plane) is not a lag: the copy answers, as it does for the directory |
 
 - **Audit events.** The read side cannot write the request event of a read
   it answers to a read-only copy. It queues the event in the cell's own
