@@ -101,9 +101,9 @@ func (ps projectStatements) GetProjectByID(ctx context.Context, id string) (*dom
 }
 
 const (
-	updateProjectStmt                   = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, invitation_login_url, created_at, updated_at`
-	setProjectPasswordHashPolicyStmt    = `UPDATE zitadel_nextgen.projects SET password_hash_policy = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
-	setProjectInvitationLoginURLStmt    = `UPDATE zitadel_nextgen.projects SET invitation_login_url = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
+	updateProjectStmt                = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, invitation_login_url, created_at, updated_at`
+	setProjectPasswordHashPolicyStmt = `UPDATE zitadel_nextgen.projects SET password_hash_policy = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
+	setProjectInvitationLoginURLStmt = `UPDATE zitadel_nextgen.projects SET invitation_login_url = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
 )
 
 // UpdateProject implements [service.ProjectStatements].

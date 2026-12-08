@@ -943,6 +943,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "file",
     "force",
     "input",
+    "invitation-login-url",
     "name",
     "non-interactive",
     "password-hash-algorithm",
