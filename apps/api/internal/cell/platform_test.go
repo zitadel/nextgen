@@ -321,3 +321,19 @@ func TestDSNHostKeepsCredentialsOut(t *testing.T) {
 	assert.Equal(t, "", dsnHost(""))
 	assert.NotContains(t, dsnHost("host=db.example user=u password=s3cret"), "s3cret")
 }
+
+// TestThePlatformProjectIsPlacedWithoutAskingADatabase: the control plane's
+// own project is in no cell and no directory, so its placement is no read on
+// either database, and above all no second look at a primary in another
+// region.
+func TestThePlatformProjectIsPlacedWithoutAskingADatabase(t *testing.T) {
+	p := newPlatform(Config{Self: "us1", PlatformDSN: "postgres://nowhere.invalid/cp", PlatformPrimaryDSN: "postgres://nowhere.invalid/cp"})
+	p.probeLoop.Do(func() {})
+	p.primaryState.Store(&primaryProbe{probedAt: time.Now().Add(time.Hour)})
+	p.state.Store(&platformState{replicaOK: true, primaryOK: true, probedAt: time.Now().Add(time.Hour)})
+	pl, found, err := p.Placement(context.Background(), domain.PlatformProjectID)
+	require.NoError(t, err)
+	assert.False(t, found)
+	assert.Equal(t, Placement{}, pl)
+	assert.True(t, p.confirm.allow("placement:"+domain.PlatformProjectID, time.Now()), "no second look was spent")
+}

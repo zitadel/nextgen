@@ -258,3 +258,64 @@ func TestTheControlPlaneTakesEventsFromCellsOnly(t *testing.T) {
 	cp.cfg.s.events = nil
 	assert.Equal(t, http.StatusServiceUnavailable, hand(batch(`{"id":"evt_4"}`), eventsPurpose), "a control plane that takes none")
 }
+
+// TestARegionAnswersAPostQueryFromItsCopy: a query that takes its filter in a
+// POST body (x-zitadel-read-only) is a read: the copy answers it with the
+// body as sent, and it marks nobody as having written.
+func TestARegionAnswersAPostQueryFromItsCopy(t *testing.T) {
+	l := newLead(t, http.StatusOK)
+	var got []string
+	reader := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, r.Method+" "+r.URL.Path+" "+string(b))
+		_, _ = io.WriteString(w, `{"from":"copy"}`)
+	})
+	h := wrap(readingCell(l.URL, reader, 300), http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("the cell's own API answered") }))
+	for _, path := range []string{
+		"/api/v1/platform/users/query",
+		"/api/v1/projects/proj_gone/applications/query",
+	} {
+		got = nil
+		req := httptest.NewRequest(http.MethodPost, "https://app.example"+path, strings.NewReader(`{"page_size":5}`))
+		req.Header.Set("Cookie", "session=s")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		require.Equal(t, http.StatusOK, w.Code, path)
+		assert.Equal(t, `{"from":"copy"}`, w.Body.String(), path)
+		assert.Equal(t, []string{"POST /cp" + path + ` {"page_size":5}`}, got, path)
+		assert.Equal(t, "us1", w.Header().Get(PlatformReadHeader), path)
+		for _, c := range w.Result().Cookies() {
+			assert.NotEqual(t, freshCookieName, c.Name, path)
+		}
+	}
+	assert.Empty(t, l.paths, "the lead was asked")
+}
+
+// TestAPostQueryTheCopyRefusesReachesTheLeadWhole: the copy read the body;
+// the lead gets it all the same, and its answer to a query marks nobody.
+func TestAPostQueryTheCopyRefusesReachesTheLeadWhole(t *testing.T) {
+	var body string
+	l := &lead{}
+	l.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		l.paths, body = append(l.paths, r.Method+" "+r.URL.Path), string(b)
+		_, _ = io.WriteString(w, "lead")
+	}))
+	t.Cleanup(l.Close)
+	reader := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.ReadAll(r.Body)
+		w.WriteHeader(http.StatusNotFound)
+	})
+	h := wrap(readingCell(l.URL, reader, 300), http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	req := httptest.NewRequest(http.MethodPost, "https://app.example/api/v1/platform/teams/query", strings.NewReader(`{"filter":"x"}`))
+	req.Header.Set("Cookie", "session=s")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "lead", w.Body.String())
+	assert.Equal(t, []string{"POST /eu1/cp/api/v1/platform/teams/query"}, l.paths)
+	assert.Equal(t, `{"filter":"x"}`, body)
+	for _, c := range w.Result().Cookies() {
+		assert.NotEqual(t, freshCookieName, c.Name)
+	}
+}

@@ -13,8 +13,9 @@ import (
 // lead is answered there, in this process. The rule is one sentence: a
 // region says yes itself and asks the lead before it says no.
 //
-//   - Only a read (GET, HEAD) is answered here. Every write goes to the lead,
-//     as before: the copy is read-only.
+//   - Only a read is answered here: GET, HEAD, and a query that takes its
+//     filter in a POST body (the spec's x-zitadel-read-only, readOnlyWrite).
+//     Every write goes to the lead, as before: the copy is read-only.
 //   - A copy cannot tell "not arrived yet" from "does not exist", so an
 //     answer that refuses (401, 403, 404) or fails (5xx) is not given: the
 //     request goes to the lead, whose answer is the one the caller gets. A
@@ -24,7 +25,7 @@ import (
 //     nothing the lead knows changes it.
 //   - A caller that just wrote reads its own write: the answer to a write
 //     relayed to the lead sets a cookie for freshFor, and a request that
-//     carries it goes to the lead.
+//     carries it goes to the lead. A POST query is no write: it sets none.
 //   - A request with an Authorization header is a program's (a CLI, an
 //     infrastructure tool, an agent): it reads back what it just wrote and
 //     keeps no cookie that says it wrote, so its reads stay the lead's. What
@@ -55,7 +56,7 @@ type leadOnlyKey struct{}
 
 // readsHere reports whether this cell's reader answers r instead of the lead.
 func readsHere(r *http.Request, cfg Config) bool {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+	if !reads(r) {
 		return false
 	}
 	if cfg.platformReader() == nil || r.Context().Value(leadOnlyKey{}) != nil {
@@ -80,10 +81,20 @@ func readsHere(r *http.Request, cfg Config) bool {
 	return src.CopyOK && !src.Primary && !src.FailClosed
 }
 
+// reads reports whether r only reads: a GET, a HEAD, or a query that takes
+// its filter in a POST body.
+func reads(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead:
+		return true
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, apiPrefix+"/")
+	return ok && readOnlyWrite(r.Method, "/"+rest)
+}
+
 // wroteToPlatform reports whether r changed something on the control plane.
 func wroteToPlatform(r *http.Request, status int) bool {
-	switch r.Method {
-	case http.MethodGet, http.MethodHead, http.MethodOptions:
+	if r.Method == http.MethodOptions || reads(r) {
 		return false
 	}
 	return status < http.StatusBadRequest

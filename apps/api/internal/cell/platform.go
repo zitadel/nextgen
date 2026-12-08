@@ -13,6 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/zitadel/nextgen/internal/domain"
 )
 
 // The global control plane: the control plane's database is replicated to every region (an Aurora Global Database:
@@ -636,6 +638,13 @@ func (c *confirmer) negative(key string, now time.Time) {
 // a move, and a control plane database that cannot be read must not stop a
 // cell from serving its own projects.
 func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, bool, error) {
+	if projectID == domain.PlatformProjectID {
+		// The control plane's own project: no cell holds it and no
+		// directory names it, so neither database is asked. Confirming
+		// that miss on the primary cost a cross-region read every
+		// placementMissTTL on every instance.
+		return Placement{}, false, nil
+	}
 	now := time.Now()
 	p.plMu.RLock()
 	e, cached := p.pl[projectID]
