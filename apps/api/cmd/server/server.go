@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -54,6 +55,7 @@ import (
 	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
+	"github.com/zitadel/nextgen/internal/instrumentation/instance"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
@@ -325,9 +327,17 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	serverErr := make(chan error, 1)
 
+	// Listening here rather than in ListenAndServe below: the moment the
+	// server accepts connections is a step of a cold start.
+	ln, err := net.Listen("tcp", listenAddress(httpServer.Addr))
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", httpServer.Addr, err)
+	}
+	instance.Mark(instance.StepListening)
+
 	go func() {
 		slog.Info("server listening for requests", slog.String("address", httpServer.Addr))
-		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := httpServer.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serverErr <- err
 		}
 		slog.Debug("stopped listening")
@@ -366,6 +376,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	case err := <-serverErr:
 		return err
 	}
+}
+
+// listenAddress is addr as http.Server.ListenAndServe reads it: empty is
+// ":http".
+func listenAddress(addr string) string {
+	if addr == "" {
+		return ":http"
+	}
+	return addr
 }
 
 // process is what a server process sets up once, for every app it serves:
@@ -408,6 +427,16 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 	}()
 	cellRT := cfg.Cell
 	hasherFactory := proc.hashers
+	// The cell layer's own database connections open beside the rest of
+	// the start, not on the first request that needs each.
+	if do.serve {
+		go func() {
+			cellRT.Warm(ctx)
+			if !do.beside {
+				instance.Mark(instance.StepWarm)
+			}
+		}()
+	}
 	pool, err := startDatabase(ctx, cfg, do.migrate)
 	if err != nil {
 		return nil, err
@@ -734,9 +763,10 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 		return nil, fmt.Errorf("failed to resolve the default project: %w", err)
 	}
 	// A start that does not seed cannot repair what differs from its
-	// seeding, and nothing else would say so before the next deployment.
+	// seeding, and nothing else would say so before the next deployment. It
+	// only reports, so the server does not wait for it to listen.
 	if !do.seed && cfg.Platform.BootstrapProject {
-		reportPlatformDrift(ctx, consoleHosts[0], defaultProject, deploymentService)
+		go reportPlatformDrift(ctx, consoleHosts[0], defaultProject, deploymentService)
 	}
 	if defaultProject != nil {
 		slog.Info("default project resolved", slog.String("project_id", defaultProject.ID))
@@ -1811,10 +1841,22 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery, rt *cell.
 
 // withTracing is the edge of the server's handler chain: what an incoming
 // trace context means (withIncomingTraceContext), then the server span of the
-// request (middleware.WithServerSpan), in front of every mount of next and
-// all their middleware.
+// request (middleware.WithServerSpan), which names the process that answers
+// and, on its first request, the process's start (withInstance), in front of
+// every mount of next and all their middleware.
 func withTracing(cfg instrumentation.TraceConfig, propagator propagation.TextMapPropagator, provider trace.TracerProvider, next http.Handler) http.Handler {
-	return withIncomingTraceContext(cfg, propagator, middleware.WithServerSpan(provider)(next))
+	return withIncomingTraceContext(cfg, propagator, middleware.WithServerSpan(provider)(withInstance(next)))
+}
+
+// withInstance puts the process on the request's server span
+// (instance.Annotate): a cold start is told from a warm one by its spans.
+func withInstance(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if span, ok := middleware.ServerSpan(r.Context()); ok {
+			instance.Annotate(span, time.Now())
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // withIncomingTraceContext decides what an incoming trace context means for

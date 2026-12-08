@@ -7,9 +7,11 @@ import (
 	slogctx "github.com/veqryn/slog-context"
 
 	"github.com/zitadel/nextgen/cmd/server"
+	"github.com/zitadel/nextgen/internal/instrumentation/instance"
 )
 
 func main() {
+	instance.Mark(instance.StepMain)
 	if err := server.NewCommand().Execute(); err != nil {
 		// Not log.Fatal: once the server has installed its slog default, the
 		// log package is bridged into it at INFO and without a source, which

@@ -87,6 +87,7 @@ import (
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
 	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/crypto"
+	"github.com/zitadel/nextgen/internal/instrumentation/instance"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 )
 
@@ -124,6 +125,7 @@ var servingParams = []struct{ key, value string }{
 var keyIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 func main() {
+	instance.Mark(instance.StepMain)
 	// The deployment's environment as it came, before applyCell points it
 	// at the cell's databases: the control plane a lead starts runs on it.
 	startEnv := os.Environ()
