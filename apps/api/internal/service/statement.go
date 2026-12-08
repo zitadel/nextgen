@@ -226,13 +226,13 @@ type ReleaseStatements interface {
 }
 
 // PolicyStatements persists operation policies and their revisions (ADR 066,
-// ADR 063): a policy per operation per project, and an immutable revision per
+// ADR 063): a policy per name per project, and an immutable revision per
 // publish.
 type PolicyStatements interface {
 	Statements
 	// CreatePolicy writes the policy, its first revision and the
 	// resource-scope row in one transaction, and sets the ids and timestamps
-	// on entity. An operation that already has a policy in the project
+	// on entity. A name that already has a policy in the project
 	// returns *database.UniqueError.
 	CreatePolicy(ctx context.Context, entity *domain.Policy) error
 	// RevisePolicy appends a revision holding entity.Config and sets
@@ -246,7 +246,7 @@ type PolicyStatements interface {
 	// *database.NoRowFoundError.
 	LockPolicy(ctx context.Context, projectID, id string) error
 	// GetPolicy returns the one policy filter selects at its newest revision
-	// (policystore.ByOperation, policystore.ByID), or
+	// (policystore.ByName, policystore.ByID), or
 	// *database.NoRowFoundError.
 	GetPolicy(ctx context.Context, filter database.Filter[domain.PolicyField]) (*domain.Policy, error)
 	// GetPolicyRevision returns the policy at the given revision, newest or

@@ -2,7 +2,7 @@ title: UserCreatePolicyConfig
 type: object
 additionalProperties: false
 description: |
-  The settings of a `user.create` policy, checked before a sign-up creates a
+  The settings of a `sign_up` policy, checked before a sign-up creates a
   user. Every setting is optional; a setting left out switches its rule off,
   and `{}` switches every rule off. Zitadel's own sign-up protection, a proof
   of work on every sign-up with a password or a passkey and limits per

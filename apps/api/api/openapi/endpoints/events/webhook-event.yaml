@@ -582,8 +582,8 @@ oneOf:
             $ref: payloads/origin-payload.yaml
   - title: policy.created
     description: |
-      A project published the first revision of its policy for an operation.
-      A policy guards an operation, such as setting a password.
+      A project published the first revision of a policy. A policy guards an
+      operation, such as setting a password.
     allOf:
       - $ref: webhook-event-base.yaml
       - type: object
@@ -635,8 +635,8 @@ oneOf:
             $ref: payloads/policy-decision-payload.yaml
   - title: policy.updated
     description: |
-      A project published a new revision of its policy for an operation.
-      `data` holds the new revision and its settings.
+      A project published a new revision of a policy. `data` holds the new
+      revision and its settings.
     allOf:
       - $ref: webhook-event-base.yaml
       - type: object
