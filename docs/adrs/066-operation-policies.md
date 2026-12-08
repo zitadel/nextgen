@@ -813,25 +813,38 @@ following example illustrates `operations` in the `authentication` template.
   "policy": "authentication",
   "operations": {
     "auth.attempt.hand_off": [
-      "mfa_enabled",
-      "phishing_resistance_enabled",
+      "mfa",
+      "phishing_resistance",
       "max_age_seconds",
       "recent_check_seconds"
     ],
-    "token.refresh": ["mfa_enabled", "phishing_resistance_enabled"],
-    "session.read": ["mfa_enabled", "phishing_resistance_enabled"]
+    "token.refresh": ["mfa", "phishing_resistance"],
+    "session.read": ["mfa", "phishing_resistance"]
   }
 }
 ```
 
 An operation evaluates only the rules listed for it, and its request context
-needs only the fields that those rules read. A rule and the setting it reads
-have the same name, so `token.refresh` enforces `mfa_enabled` and
-`phishing_resistance_enabled` and no other setting. A template of an existing
-policy lists its one operation with every rule, so the three existing
-policies behave as before. `policy.New()` checks the lists when the server
-starts, so every listed name must be a rule of the template and every rule
-must be listed for at least one operation.
+needs only the fields that those rules read. The rule `mfa` reads the setting
+`mfa_enabled` and the rule `phishing_resistance` reads the setting
+`phishing_resistance_enabled`, so `token.refresh` enforces those two settings
+and no other. A template of an existing policy lists its one operation with
+every rule, so the three existing policies behave as before. `policy.New()`
+checks the lists when the server starts, so every listed name must be a rule
+of the template and every rule must be listed for at least one operation.
+
+A rule no longer has to have the name of the setting it reads. A setting is
+named after what the project sets, and a rule is named after what the server
+enforces. A boolean setting is a switch and its name ends in `_enabled`, and
+its rule has the name without the ending: the rule `mfa` reads the setting
+`mfa_enabled`. A setting that holds a limit and its rule keep one name, such
+as `max_age_seconds`, and so do the rules of the three existing policies.
+
+A rule still reads exactly one setting, and each setting is read by exactly
+one rule. `policy.New()` no longer compares the two names. The rule name is
+the key of a violation, the key in `constraints` and the suffix of the login
+text key, and the value is the setting's value. A denial by the rule `mfa` has
+`{ "violations": { "mfa": true } }`.
 
 Each gate looks up its operation in the template when the server starts, and
 the server does not start if the template does not list the operation. An
@@ -846,9 +859,9 @@ the top-level key of a test file, and the test file is
 A dry run (`POST /policies/evaluate`) names the operation to evaluate in an
 `operation` key beside `policy`. The server evaluates only the rules listed
 for that operation, and `input` and `facts` have the shape of that
-operation. This dry run of the `authentication` policy evaluates
-`mfa_enabled` and `phishing_resistance_enabled`, the two rules that the
-template lists for `token.refresh`.
+operation. This dry run of the `authentication` policy evaluates `mfa` and
+`phishing_resistance`, the two rules that the template lists for
+`token.refresh`.
 
 ```json
 {
@@ -895,11 +908,10 @@ rules, and the test requires the lists in the record to equal the lists in
 the templates. Every change to a list therefore shows up in the diff of the
 record.
 
-The rest of the model stays as it is. A rule reads exactly the setting it is
-named after, an omitted setting switches its rule off, and a project has one
-policy of each name, pinned by a release. The `constraints` projection still
-covers the whole policy, and the path segment of the `constraints` endpoint
-is the policy name. A decision event
+The rest of the model stays as it is. An omitted setting switches its rule
+off, and a project has one policy of each name, pinned by a release. The
+`constraints` projection still covers the whole policy, and the path segment
+of the `constraints` endpoint is the policy name. A decision event
 ([ADR 093](093-policy-decision-events.md)) records the policy name and the
 operation in which the policy was evaluated.
 
