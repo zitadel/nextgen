@@ -56,7 +56,7 @@ export type PolicyUnderTest = {
  */
 export type PolicySuiteResult = {
   /**
-   * The operation the file tests.
+   * The name of the policy the file tests.
    */
   readonly name: PolicyName;
 
@@ -77,9 +77,9 @@ export type PolicySuiteResult = {
 };
 
 /**
- * One operation's evaluate request.
+ * The evaluate request of one policy.
  *
- * @typeParam Operation - The operation.
+ * @typeParam Name - The policy name.
  */
 type EvaluationOf<Name extends PolicyName> = Extract<PolicyEvaluation, { policy: Name }>;
 

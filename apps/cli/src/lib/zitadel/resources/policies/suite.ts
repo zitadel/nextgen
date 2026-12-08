@@ -91,7 +91,7 @@ export class PolicyTest extends ConfigDocument<PolicyTestValue> {
   }
 
   /**
-   * The name a test file must have, so it sits beside its policy's policy.
+   * The name a test file must have, so it sits beside the file of its policy.
    *
    * @param name - The name of the policy the cases test.
    * @returns The policy name followed by `.test.json`.
