@@ -3,6 +3,12 @@
 > **Status:** Proposed
 > **Date:** 2026-06-24
 > **Context:** cryptography, secrets and key lifecycle
+>
+> **Amended 2026-12-08** ([§Keys per component](#amendment-2026-12-08-keys-per-component)):
+> in a deployment with a control plane and cells, each component has keys of
+> its own, never holds another's private keys, and signs what it tells
+> another component with an Ed25519 key that the receiver verifies with the
+> public half. See [ADR 097](097-platform-and-projects-storage-and-trust.md).
 
 ## Context
 
@@ -198,3 +204,75 @@ By enabling NIST compliance, certain features and policies will be enabled or
 disabled by default. For example, password hashing and encryption primitives will
 be restricted to those allowed by the selected compliance profile (e.g., FIPS-approved
 algorithms); the exact rules will be validated at implementation time.
+
+## Amendment (2026-12-08): keys per component
+
+> **Status:** Proposed. Implemented: a cell's platform side holds no master
+> key, and signing keys keep their public half in the clear (decision D95).
+> Not implemented: a master key per component in the hosted cloud, Ed25519
+> signatures between components, secret scopes per component.
+
+### Context
+
+A deployment with data residency runs a control plane and cells
+([ADR 097](097-platform-and-projects-storage-and-trust.md)). The key
+hierarchy above was written for one server with one master key. In the
+first build of cells:
+
+- every component (the control plane and each cell) was given the same
+  master key, so each could unwrap every other's project keys;
+- a cell needed the platform's master key to check a platform session
+  token (a JWE) and to read a signing key's public half;
+- what one component tells another (a hop that names the person, a signed
+  create or abandon, a claim question, the client's address and host, a
+  hand-over of queued events) was signed with HMAC-SHA256, keyed per
+  receiving cell from one shared hop secret. Whoever holds that secret can
+  sign for every cell, and the hosted cloud gives it to every region's
+  function.
+
+### Decision
+
+1. **A component is a server with a database of its own**: the control
+   plane, or one cell. A single server is one component, and nothing in
+   this amendment changes it.
+2. **Each component has its own master key.** It wraps the key encryption
+   keys of the projects in that component's database and nothing else. The
+   control plane's wraps the platform project's; a cell's wraps its
+   projects'. A component never holds another component's master key.
+3. **Keys do not travel between components.** What one component must
+   check of another's data is checked without the other's private keys: a
+   platform session token is opaque and checked by its row, an access token
+   by the public half stored in `signing_keys.public_key` (D95).
+   Metadata the control plane seals for a cell's project (an invitation's)
+   is sealed with the platform project's keys (D94).
+4. **Components sign with Ed25519.** Each component has a signing key pair.
+   The control plane signs hops, creates, abandons and claim questions with
+   its private key, and each cell verifies with the control plane's public
+   key. A cell signs what it sends (a relay to another cell, the client's
+   address and host, a hand-over of queued events) with its own private
+   key, verified with its public key. No symmetric secret is shared between
+   components.
+5. **What a signature covers.** A purpose tag (so a signature for one use is
+   never accepted for another), the sender, the receiver, the time, and the
+   request it belongs to: method, path, query and a hash of the body. A
+   create also names the project id the control plane minted. A signature
+   is valid for 30 seconds and carries a nonce the receiver remembers for
+   that long, so it cannot be replayed.
+6. **Public keys travel by configuration**, each with a key id. A component
+   accepts every public key it is configured with, so a key is rotated by
+   adding the new one everywhere, switching the signer, then removing the
+   old one.
+7. **Secrets are scoped per component.** A component's process receives
+   only its own master key, its own database URLs, its own private signing
+   key and the others' public keys. In the hosted cloud this needs an
+   environment per region, not one environment for every function. It is a
+   gate for production cells, not for previews.
+
+### Consequences
+
+- A compromised cell exposes its own projects' keys and data, not the
+  platform's and not another cell's, once §7 holds in the hosted cloud.
+- Until then the shared environment still gives every function every
+  secret, and the HMAC hop secret lets any of them sign for any cell.
+- Rotation of a master key or a signing key is per component, by the
+  procedure in [Rotation](#rotation) and §6 above.

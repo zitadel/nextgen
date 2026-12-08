@@ -25,6 +25,11 @@
 > **Amended 2026-11-03** (§2, §8): a grant to a foreign user or team needs a
 > claimed project, and the grant read shows a granted principal's label, not
 > its profile (zitadel/nextgen#2653).
+>
+> **Amended 2026-12-08 by [ADR 097](097-platform-and-projects-storage-and-trust.md)**
+> (§2, §8): in a deployment with cells, a role assignment to a
+> platform-homed principal is written in the control plane's database, not
+> the protected project's cell, and its audit event is the control plane's.
 
 ## Context
 
