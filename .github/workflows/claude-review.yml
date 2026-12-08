@@ -61,6 +61,10 @@ jobs:
           dest="$RUNNER_TEMP/claude-review"
           mkdir -p "$dest/main"
           cp .github/claude-review/rubric.md "$dest/rubric.md"
+          # The subagent type the prompt starts: read-only tools, so a
+          # subagent cannot post past the reviewer.
+          mkdir -p ~/.claude/agents
+          cp .github/claude-review/review-lens.md ~/.claude/agents/
           git archive HEAD | tar -x -C "$dest/main"
           # GitHub refuses diffs over 20,000 lines or 300 files; the files
           # API still has each file's patch.
@@ -89,6 +93,9 @@ jobs:
             --permission-mode default
             # Agent starts the subagents of the `security` mode; Task is its older name.
             --allowedTools "Agent,Task,mcp__github_inline_comment__create_inline_comment"
+            # Built-in subagent types get the inline-comment tool; only the
+            # staged `review-lens` type is read-only.
+            --disallowedTools "Agent(general-purpose),Task(general-purpose),Agent(Explore),Task(Explore),Agent(Plan),Task(Plan)"
             # Tag mode allows Read, Grep, Glob and LS on any path. The action
             # puts the job token in .git/config; /proc holds the environment
             # with both tokens. ~/.claude stays readable apart from its
@@ -147,8 +154,9 @@ jobs:
 
             ## Security subagent
 
-            In `security` mode, start one subagent before your own review,
-            with the PR number, the focus, the input paths, and this brief:
+            In `security` mode, start one `review-lens` subagent before your
+            own review, with the PR number, the focus, the input paths, and
+            this brief:
 
             > Review only the security of this pull request's diff and the
             > code it reaches. First read the `AGENTS.md` files above the
