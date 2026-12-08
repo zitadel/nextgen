@@ -2504,20 +2504,6 @@ const ALL_OPERATIONS = [
 ] as const;
 
 /**
- * What the team list accepts, as `internal/service/team.go` builds its filters:
- * every operation but `starts_with` on `created_at` and `name`, and only
- * `equals` on `status`.
- */
-const TEAM_FILTER_RULES: Readonly<Record<string, FilterRule>> = {
-  created_at: { allowed: ALL_OPERATIONS.filter((operation) => operation !== "starts_with") },
-  name: {
-    allowed: ALL_OPERATIONS.filter((operation) => operation !== "starts_with"),
-    foldsCase: true,
-  },
-  status: { allowed: ["equals"] },
-};
-
-/**
  * What the user list accepts: `identifier` only `starts_with` and `team_id`
  * only `equals`, each once, as the contract states.
  */
@@ -2532,28 +2518,43 @@ const USER_FILTER_RULES: Readonly<Record<string, FilterRule>> = {
   lifecycle_owner_team_id: { allowed: ALL_OPERATIONS },
 };
 
-/** A timestamp filter on a grant, as `internal/service/list.go` compares one. */
-const GRANT_TIMESTAMP_RULE: FilterRule = {
+/** A timestamp filter, as `internal/service/list.go` compares one. */
+const TIMESTAMP_RULE: FilterRule = {
   allowed: ["equals", "less_than", "greater_than", "greater_than_or_equal"],
   unimplemented: ["not_equals", "less_than_or_equal"],
 };
 
-/** A principal id filter on a grant, as `internal/service/list.go` matches text. */
-const GRANT_PRINCIPAL_RULE: FilterRule = {
+/** A text filter, as `internal/service/list.go` matches one. */
+const TEXT_RULE: FilterRule = {
   allowed: ["equals", "contains"],
   unimplemented: ["not_equals", "not_contains"],
 };
 
 /** What the grant list accepts, as `internal/service/grant.go` builds its filters. */
 const GRANT_FILTER_RULES: Readonly<Record<string, FilterRule>> = {
-  created_at: GRANT_TIMESTAMP_RULE,
-  expires_at: { ...GRANT_TIMESTAMP_RULE, nullable: true },
-  user_id: GRANT_PRINCIPAL_RULE,
-  team_id: GRANT_PRINCIPAL_RULE,
+  created_at: TIMESTAMP_RULE,
+  expires_at: { ...TIMESTAMP_RULE, nullable: true },
+  user_id: TEXT_RULE,
+  team_id: TEXT_RULE,
   relation: {
     allowed: ["equals"],
     unimplemented: ["not_equals", "contains", "not_contains"],
     values: ["viewer", "editor", "admin"],
+  },
+};
+
+/**
+ * What the team list accepts, as `internal/service/team.go` builds its filters:
+ * `created_at` as a timestamp, `name` as text whose `equals` folds case, and
+ * `status` by `equals` on its two values.
+ */
+const TEAM_FILTER_RULES: Readonly<Record<string, FilterRule>> = {
+  created_at: TIMESTAMP_RULE,
+  name: { ...TEXT_RULE, foldsCase: true },
+  status: {
+    allowed: ["equals"],
+    unimplemented: ["not_equals"],
+    values: ["active", "deactivated"],
   },
 };
 

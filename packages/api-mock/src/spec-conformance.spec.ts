@@ -5194,6 +5194,28 @@ describe("api-mock teams, users and grants", () => {
   });
 
   test.each([
+    ["name less_than", { field: "name", operation: "less_than", value: "S" }, 400],
+    ["name not_equals", { field: "name", operation: "not_equals", value: "Support" }, 501],
+    ["name not_contains", { field: "name", operation: "not_contains", value: "Sup" }, 501],
+    [
+      "created_at less_than_or_equal",
+      { field: "created_at", operation: "less_than_or_equal", value: "2026-01-01T00:00:00Z" },
+      501,
+    ],
+    ["created_at contains", { field: "created_at", operation: "contains", value: "2026" }, 400],
+    ["status not_equals", { field: "status", operation: "not_equals", value: "active" }, 501],
+    ["an unknown status", { field: "status", operation: "equals", value: "archived" }, 400],
+  ])("refuses a team filter on %s", async (_label, filter, status) => {
+    const project = await newProject("teams-filter-refused");
+
+    const res = await listed<unknown>(project, `/teams/query?project_id=${project.id}`, {
+      filter: [filter],
+    });
+
+    expect(res.status).toBe(status);
+  });
+
+  test.each([
     {
       refused: "a team query by the start of a name",
       status: 400,
