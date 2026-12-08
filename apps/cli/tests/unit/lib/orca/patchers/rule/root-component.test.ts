@@ -11,7 +11,6 @@ import {
   viteEntry,
 } from "@/lib/orca/patchers/rule/root-component";
 import { it } from "@tests/fixtures";
-import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /** A React root, as the React patcher writes and mounts it. */
 const REACT_ROOT: RootMount = {
@@ -114,22 +113,28 @@ describe("angularEntry", () => {
 });
 
 describe("assertMountsRootComponent", () => {
-  it("refuses an index.html entry that climbs out of the project", async ({ dir }) => {
+  it("goes ahead without reading an index.html entry that climbs out of the project", async ({
+    dir,
+  }) => {
     const cwd = await project(dir, {
       "index.html": '<script type="module" src="/../../../../../../dev/zero"></script>\n',
     });
     const entry = await viteEntry(cwd);
 
-    const error = await rejectionOf(() => {
-      return assertMountsRootComponent(cwd, entry, REACT_ROOT);
-    });
+    await expect(assertMountsRootComponent(cwd, entry, REACT_ROOT)).resolves.toBeUndefined();
+  });
 
-    expect(error).toBeInstanceOf(Error);
-    expect(error).toMatchObject({ code: "EOUTSIDE" });
+  it("goes ahead when the entry is a module beside the app", async ({ dir }) => {
+    const cwd = await project(dir, {
+      "index.html": '<script type="module" src="../shared/main.ts"></script>\n',
+    });
+    const entry = await viteEntry(cwd);
+
+    await expect(assertMountsRootComponent(cwd, entry, REACT_ROOT)).resolves.toBeUndefined();
   });
 
   it.skipIf(process.platform === "win32")(
-    "refuses an angular.json entry that is a named pipe rather than reading it",
+    "goes ahead without reading an angular.json entry that is a named pipe",
     async ({ dir }) => {
       const cwd = await project(dir, {
         "angular.json": JSON.stringify({
@@ -140,12 +145,7 @@ describe("assertMountsRootComponent", () => {
       await execa("mkfifo", [join(cwd, "src/main.ts")]);
       const entry = await angularEntry(cwd);
 
-      const error = await rejectionOf(() => {
-        return assertMountsRootComponent(cwd, entry, REACT_ROOT);
-      });
-
-      expect(error).toBeInstanceOf(Error);
-      expect(error).toMatchObject({ code: "ENOTFILE" });
+      await expect(assertMountsRootComponent(cwd, entry, REACT_ROOT)).resolves.toBeUndefined();
     },
   );
 
