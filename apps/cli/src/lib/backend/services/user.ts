@@ -85,7 +85,7 @@ export class UserService extends ApiService {
    * identifier and no user has it as their id.
    */
   async get(reference: string): Promise<QueriedUser> {
-    if (reference.startsWith("user_")) {
+    if (/^user_[a-zA-Z0-9_-]+$/.test(reference)) {
       try {
         return await this.client.getUser(reference);
       } catch (error) {

@@ -61,7 +61,7 @@ export class TeamService extends ApiService {
    * @throws NotFoundError when the project holds no team of that id or name.
    */
   async get(reference: string): Promise<TeamRecord> {
-    if (reference.startsWith("team_")) {
+    if (/^team_[a-zA-Z0-9_-]+$/.test(reference)) {
       try {
         return await this.client.getTeam(reference);
       } catch (error) {
