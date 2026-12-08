@@ -48,6 +48,9 @@ export class Workspace {
   readonly dryRun: boolean;
   readonly force: boolean;
 
+  /** The folder every read and write goes through, so a link that leaves the project is refused. */
+  private readonly files: Folder;
+
   /**
    * @param options - Where and how plans are applied.
    */
@@ -55,6 +58,7 @@ export class Workspace {
     this.cwd = options.cwd;
     this.dryRun = options.dryRun;
     this.force = options.force;
+    this.files = new Folder(options.cwd);
 
     Object.freeze(this);
   }
@@ -90,28 +94,11 @@ export class Workspace {
   }
 
   /**
-   * The folder every write goes through, so a link in the project is refused rather than followed.
-   *
-   * @returns The confined folder for the project.
-   */
-  private get files(): Folder {
-    return new Folder(this.cwd);
-  }
-
-  /**
-   * @param path - A path on disk inside the project.
-   * @returns The path relative to the project, as the confined folder takes it.
-   */
-  private within(path: string): string {
-    return relative(this.cwd, path);
-  }
-
-  /**
    * @param path - A path on disk.
    * @returns What the file holds, or `undefined` when there is none.
    */
   async read(path: string): Promise<string | undefined> {
-    return await this.files.readIfExists(this.within(path));
+    return await this.files.readIfExists(relative(this.cwd, path));
   }
 
   /**
@@ -119,7 +106,7 @@ export class Workspace {
    * @returns What is there, or `undefined` when nothing is.
    */
   async inspect(path: string): Promise<Entry | undefined> {
-    return await this.files.stat(this.within(path));
+    return await this.files.stat(relative(this.cwd, path));
   }
 
   /**
@@ -167,7 +154,7 @@ export class Workspace {
     const action = Workspace.directoryAction(isExisting, isDrifted);
 
     if (!this.dryRun) {
-      await this.files.mkdir(this.within(path));
+      await this.files.mkdir(relative(this.cwd, path));
     }
     if (!this.dryRun && mode) {
       await SecretFile.enforceMode(path, mode);
@@ -207,7 +194,7 @@ export class Workspace {
    */
   private async store(change: FileChange): Promise<void> {
     const { path, next, mode } = change;
-    await this.files.writeText(this.within(path), next, { mode });
+    await this.files.writeText(relative(this.cwd, path), next, { mode });
     if (mode !== undefined) {
       await SecretFile.enforceMode(path, mode);
     }

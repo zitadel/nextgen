@@ -88,7 +88,7 @@ export class Folder {
    * @returns The file.
    */
   static file(path: string): File {
-    return File.at(path);
+    return new File(path);
   }
 
   /**
@@ -576,19 +576,9 @@ export class File {
   /**
    * @param path - The file's full path.
    */
-  private constructor(path: string) {
+  constructor(path: string) {
     this.folder = new Folder(dirname(path));
     this.name = basename(path);
-  }
-
-  /**
-   * The file at a path.
-   *
-   * @param path - The file's full path.
-   * @returns The file.
-   */
-  static at(path: string): File {
-    return new File(path);
   }
 
   /**
