@@ -4970,13 +4970,13 @@ export function setupPlatformHandlers() {
       if (projectId === undefined) {
         return HttpResponse.json(UNAUTHORIZED, { status: 401 });
       }
-      const team = store.teams.get(path.data.team_id);
-      if (team === undefined || team.projectId !== projectId || team.status !== "active") {
-        return HttpResponse.json(TEAM_NOT_FOUND, { status: 404 });
-      }
       const body = parse(CreateTeamMembershipBody, await readJson(request));
       if (!body.ok) {
         return body.response;
+      }
+      const team = store.teams.get(path.data.team_id);
+      if (team === undefined || team.projectId !== projectId || team.status !== "active") {
+        return HttpResponse.json(TEAM_NOT_FOUND, { status: 404 });
       }
       const user = store.users.get(body.data.user_id);
       if (user === undefined || user.projectId !== projectId) {

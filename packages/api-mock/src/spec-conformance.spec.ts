@@ -5177,6 +5177,18 @@ describe("api-mock teams, users and grants", () => {
     });
   });
 
+  test("refuses a membership body without a user before looking for the team", async () => {
+    const project = await newProject("memberships-body-first");
+
+    const res = await fetch(`${API}/teams/team_unknown/memberships`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...project.auth },
+      body: JSON.stringify({}),
+    });
+
+    expect(res.status).toBe(400);
+  });
+
   test("lists no members of a team once it is deactivated", async () => {
     const { project, ada } = await twoUsers("memberships-deactivated-team");
     const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
