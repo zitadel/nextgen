@@ -870,6 +870,7 @@ export class ZitadelLogin extends ZitadelSurface {
       this.moveFocusToFirstField(initial && this.variant === "page");
     }
     await this.maybeAutoRedeemInvitation();
+    this.maybeAutoStartSso();
   }
 
   /**
@@ -1258,6 +1259,31 @@ export class ZitadelLogin extends ZitadelSurface {
 
     if (await this.maybeRedirectToProvider(wire)) return;
     void this.maybeCompleteFlow(wire);
+  }
+
+  /**
+   * When the server has narrowed the step to a single SSO provider and no
+   * local credential UI (no fields, no passkey action), submit that provider
+   * immediately so the visitor is redirected without an extra click.
+   *
+   * An identifier step that also lists providers still has fields, so it is
+   * not auto-started — only a post-identifier IdP-only credential step is.
+   *
+   * Runs from {@link hydrateStepAfterRender} after `loading` has settled:
+   * {@link applyResponse} is entered while `startFlow`/`submit` still hold
+   * `loading`, and {@link submit} refuses work while that flag is set.
+   */
+  private maybeAutoStartSso(): void {
+    if (this.preview || this.loading || !this.response) return;
+    const step = this.response.step;
+    if (step.complete || step.redirect_url) return;
+    const providers = step.sso_providers ?? [];
+    if (providers.length !== 1) return;
+    if ((step.fields ?? []).length > 0) return;
+    if ((step.actions ?? []).some((action) => action.kind === "passkey")) return;
+    const providerId = providers[0]?.id;
+    if (!providerId) return;
+    void this.submit(SSO_ACTION, undefined, providerId);
   }
 
   /**

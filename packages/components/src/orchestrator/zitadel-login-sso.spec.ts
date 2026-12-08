@@ -740,4 +740,61 @@ describe("<zitadel-login> with identity providers", () => {
 
     expect(element.shadowRoot?.querySelector("zl-sso-providers")).toBeNull();
   });
+
+  it("auto-starts SSO when the served step is IdP-only", async () => {
+    // A post-identifier credential step narrowed to one linked provider and no
+    // local factors. The orchestrator submits that provider without a click so
+    // return_target is attached and the browser hops.
+    let ssoBody: { action?: string; sso_provider_id?: string; return_target?: string } | undefined;
+    server.use(
+      http.post("*/flows", () =>
+        HttpResponse.json(
+          {
+            id: "flow_idp_only",
+            session_token: "st_idp_only",
+            step: {
+              name: "password",
+              texts: { title_key: "password.title" },
+              fields: [],
+              actions: [],
+              sso_providers: [GOOGLE],
+              gates: {},
+            },
+            branding: {},
+          },
+          { status: 201 },
+        ),
+      ),
+      http.post("*/flows/*/submit", async ({ request }) => {
+        ssoBody = (await request.json()) as typeof ssoBody;
+        return HttpResponse.json({
+          id: "flow_idp_only",
+          session_token: "st_idp_only",
+          step: {
+            name: "sso-redirect",
+            texts: { title_key: "sso.redirect.title" },
+            fields: [],
+            actions: [],
+            gates: {},
+            redirect_url: "https://idp.mock.invalid/authorize",
+          },
+          branding: {},
+        });
+      }),
+    );
+
+    const navigations = await withStubbedNavigation(async () => {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      host.appendChild(element);
+      await waitFor(() => (ssoBody ? true : null));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(ssoBody?.action).toBe("sso");
+    expect(ssoBody?.sso_provider_id).toBe(GOOGLE.id);
+    expect(ssoBody?.return_target).toContain("flow=flow_idp_only");
+    expect(navigations).toEqual(["https://idp.mock.invalid/authorize"]);
+  });
 });

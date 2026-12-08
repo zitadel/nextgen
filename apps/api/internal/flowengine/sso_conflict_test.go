@@ -268,6 +268,11 @@ func ssoConflictWorld(t *testing.T) (*flowTestWorld, *domain.FlowDefinition, *fl
 			{ID: "google", Name: "Google", ConnectionID: "idp-1"},
 		}, nil).
 		AnyTimes()
+	// Enrollment probes for the bound conflict account. Tests that care about
+	// passkey flip w.enrollment.passkey; password + both linked IdPs is the
+	// conflict step's default shape.
+	w.enrollment.password = true
+	w.enrollment.linked = []string{"idp-2", "idp-1"}
 	return w, def, state
 }
 
@@ -298,7 +303,7 @@ func TestFlowStateMachine_Render_SSOConflictNamesVerifiedAccountAndDropsCollidin
 	w.expectParked(conflictParked(true), nil)
 	w.expectOwner("email", "alice@example.com", "user-9")
 	w.expectBindCollision("user-9", nil)
-	w.ssoIdentities.EXPECT().UserHasPasskey(gomock.Any(), testProjectID, "user-9").Return(false, nil)
+	w.enrollment.passkey = false
 
 	result, err := w.sm.Render(t.Context(), served(def), state)
 	require.NoError(t, err)
@@ -321,7 +326,7 @@ func TestFlowStateMachine_Render_SSOConflictDoesNotNameUnverifiedAccount(t *test
 	w.expectParked(conflictParked(false), nil)
 	w.expectOwner("email", "alice@example.com", "user-9")
 	w.expectBindCollision("user-9", nil)
-	w.ssoIdentities.EXPECT().UserHasPasskey(gomock.Any(), testProjectID, "user-9").Return(true, nil)
+	w.enrollment.passkey = true
 
 	result, err := w.sm.Render(t.Context(), served(def), state)
 	require.NoError(t, err)
@@ -341,7 +346,7 @@ func TestFlowStateMachine_Render_SSOConflictDropsOtherTypedIdentifier(t *testing
 	w.expectParked(conflictParked(false), nil)
 	w.expectOwner("email", "alice@example.com", "user-9")
 	w.expectBindCollision("user-9", nil)
-	w.ssoIdentities.EXPECT().UserHasPasskey(gomock.Any(), testProjectID, "user-9").Return(true, nil)
+	w.enrollment.passkey = true
 
 	result, err := w.sm.Render(t.Context(), served(def), state)
 	require.NoError(t, err)

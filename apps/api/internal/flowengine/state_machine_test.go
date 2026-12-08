@@ -116,6 +116,14 @@ type flowTestWorld struct {
 	passwords          *fakePasswordPolicy
 	deps               flowengine.Deps
 	sm                 *flowengine.Runtime
+	// enrollment answers the post-identifier credential probes. The zero
+	// value (nothing enrolled) leaves the authored step alone so existing
+	// tests keep their shape; adaptive-credential tests flip these.
+	enrollment struct {
+		password bool
+		passkey  bool
+		linked   []string
+	}
 }
 
 // fakePasswordPolicy answers the password length bounds; the zero value is a
@@ -176,7 +184,7 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 	}
 	sm := flowengine.New(deps)
 
-	return &flowTestWorld{
+	w := &flowTestWorld{
 		mock:               mock,
 		hasher:             hasher,
 		schemaResolver:     schemaResolver,
@@ -189,6 +197,27 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 		deps:               deps,
 		sm:                 sm,
 	}
+	// Adaptive credential probes: nothing enrolled by default so the step
+	// renders as authored. Tests that need a specific shape flip w.enrollment.
+	ssoIdentities.EXPECT().
+		UserHasPassword(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(context.Context, string, string) (bool, error) {
+			return w.enrollment.password, nil
+		}).
+		AnyTimes()
+	ssoIdentities.EXPECT().
+		UserHasPasskey(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(context.Context, string, string) (bool, error) {
+			return w.enrollment.passkey, nil
+		}).
+		AnyTimes()
+	ssoIdentities.EXPECT().
+		UserLinkedConnectionIDs(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(context.Context, string, string) ([]string, error) {
+			return w.enrollment.linked, nil
+		}).
+		AnyTimes()
+	return w
 }
 
 // loginDefinition builds a single-step login flow: a `credentials`
