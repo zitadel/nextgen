@@ -10,7 +10,7 @@ import {
   type ZitadelStoreFailure,
 } from "../hooks/store.js";
 import { sessionStore, type ZitadelSessionSnapshot } from "../hooks/session-store.js";
-import { projectScopedReads } from "./self-reads.js";
+import { selfReadArguments, type ZitadelSelfReadOptions } from "./self-reads.js";
 
 /**
  * Where an account read stands: `loading` until the first answer, `ready` once it has data, and
@@ -91,7 +91,7 @@ type Operation<K extends SelfRead> = Extract<ZitadelApi[K], (...args: never[]) =
 /**
  * The options a self-scoped read takes.
  */
-type Params<K extends SelfRead> = NonNullable<Parameters<Operation<K>>[0]>;
+type Params<K extends SelfRead> = ZitadelSelfReadOptions[K];
 
 /**
  * The data a self-scoped read answers with.
@@ -215,18 +215,15 @@ async function callOperation(
   project: ZitadelProject,
   options: Readonly<Record<string, unknown>> | undefined,
 ): Promise<unknown> {
-  const withProject = projectScopedReads.has(op)
-    ? { ...options, project_id: options?.project_id ?? project.projectId }
-    : options;
   const api = getApi(project) as unknown as Record<
     string,
-    ((p: unknown, init: RequestInit) => Promise<unknown>) | undefined
+    ((...args: unknown[]) => Promise<unknown>) | undefined
   >;
   const call = api[op];
   if (!call) {
     throw new Error(`Unknown operation: ${op}`);
   }
-  return call(withProject, SELF_READ_INIT);
+  return call(...selfReadArguments(op, options, project.projectId), SELF_READ_INIT);
 }
 
 /**
