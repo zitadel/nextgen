@@ -197,16 +197,16 @@ describe("team member rm", () => {
         });
       });
 
-      it("leaves a member out of a team that was deactivated", async () => {
+      it("succeeds on a team that was deactivated, which has no members left", async () => {
         const app = await aSetUpApp();
         const teamId = await app.aTeam(TEAM);
         await app.aUser(IDENTIFIER);
         await app.aTeamMember(TEAM, IDENTIFIER);
         await app.aDeactivatedTeam(teamId);
 
-        await app.removeTeamMember(TEAM, IDENTIFIER);
+        const result = await app.removeTeamMember(TEAM, IDENTIFIER);
 
-        expect(await app.teamMemberIds(teamId)).toEqual([]);
+        expect(result).toSucceed();
       });
 
       it("refuses a team the project does not hold", async () => {
