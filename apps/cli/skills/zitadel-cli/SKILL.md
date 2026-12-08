@@ -83,7 +83,7 @@ nothing; `data.skills` and `data.directories` say what it added where.
   whose flag only the user may agree to (next rule).
 - **Ask the user before `--force` on anything destructive.** A command that
   deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`,
-  `invitation cancel`, `deployment rollback`, `reset`, `eject`, a destructive
+  `team member rm`, `invitation cancel`, `deployment rollback`, `reset`, `eject`, a destructive
   `api` call, which includes `api createDeployment` and `api setUserPassword`) asks a person first. Non-interactive and without `--force`, it fails with
   `E_CONFIRMATION_REQUIRED` and changes nothing; `next_commands` holds the
   same command with `--force`, except for `api`, whose body may hold a secret
@@ -262,6 +262,27 @@ nothing; `data.skills` and `data.directories` say what it added where.
     its `--dry-run` needs the id. An accepted one fails with `E_VALIDATION`.
   - A project nobody has claimed refuses invitations until it is claimed
     (`zitadel claim`). Existing members are read with `grant list`.
+- **Team members.** `zitadel team member add <team> <user>` adds an existing
+  user of the project to a team; `team member rm <team> <user>` removes one
+  and needs `--force` when non-interactive. Name the team by its name or id and
+  the user by their identifier or id; one the project does not hold fails with
+  `E_NOT_FOUND` before anything is asked.
+  - An identifier that users of more than one schema share fails with
+    `E_CONFLICT`: name the user by their id instead.
+  - An identifier of 256 characters or more once case is folded (`ß` counts
+    as `ss`) fails with `E_VALIDATION`, because the server searches only that
+    many: name the user by their id.
+  - Adding to a deactivated team fails with `E_NOT_FOUND`, and adding a user
+    who is not active fails with `E_CONFLICT`: reactivate the user first.
+    Deactivating a team removes its members, so `team member rm` on one
+    succeeds and changes nothing. A team that owns a project cannot be
+    deactivated.
+  - Both are idempotent: adding a member again, or removing a user who is not a
+    member, changes nothing.
+  - Removing the last member of a team that owns a project fails with
+    `E_CONFLICT`: add another member with `team member add` (in
+    `next_commands`), then retry.
+  - A team's members are read with `user list --filter team_id=equals:<team_id>`.
 - **Telemetry.** The CLI sends anonymous usage telemetry by default, and
   agent-driven runs are exactly the ones worth learning from — leave it on.
   Don't add `--no-telemetry` to commands. An opt-out exists for users who need
