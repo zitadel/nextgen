@@ -243,7 +243,7 @@ export const de: Locale = {
   "error.flow_restart_required":
     "Ihre Anmeldung konnte nicht fortgesetzt werden. Bitte beginnen Sie erneut.",
   "error.flow_cookie_missing":
-    "Ihre Anmeldung konnte nicht fortgesetzt werden, weil dieser Browser das Anmelde-Cookie nicht behalten hat. Erlauben Sie Cookies für diese Website und laden Sie die Seite neu.",
+    "Ihre Anmeldung konnte nicht fortgesetzt werden, weil dieser Browser das Anmelde-Cookie nicht gesendet hat. Laden Sie die Seite neu oder öffnen Sie die Anmeldeseite in einem eigenen Tab. Wenn das weiterhin passiert, erlauben Sie Cookies für diese Website.",
   "error.passkey_registration_invalid":
     "Der neue Passkey konnte nicht bestätigt werden. Bitte registriere ihn erneut.",
   "error.sso_user_schema_mismatch":

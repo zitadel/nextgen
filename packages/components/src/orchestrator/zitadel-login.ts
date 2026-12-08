@@ -1059,8 +1059,8 @@ export class ZitadelLogin extends ZitadelSurface {
 
   /**
    * Set while a fresh flow replaces one the server refused to continue
-   * (`flow.restart_required`, `flow.cookie_expired` or `flow.cookie_invalid`
-   * for a flow cookie that lapsed or went missing, or `flow.sso_user_schema_mismatch` for an SSO
+   * (`flow.restart_required`, `flow.cookie_expired` for a flow cookie that lapsed, or
+   * `flow.sso_user_schema_mismatch` for an SSO
    * sign-in the user's schema cannot complete). It bypasses the resume handle, puts the notice
    * on the new first step, and refuses a second restart until a step renders,
    * so a server that keeps refusing cannot loop the widget.
@@ -1069,14 +1069,6 @@ export class ZitadelLogin extends ZitadelSurface {
 
   /** The step error the fresh flow opens with, set by the refusal that restarted it. */
   private restartNotice = "error.flow_restart_required";
-
-  /**
-   * Set once a missing flow cookie (`flow.cookie_invalid`) started a fresh flow, and cleared once a
-   * submit goes through. While it is set, a missing cookie is shown as an error instead of starting
-   * another flow: a browser that never sends the cookie, as in a cross-site frame, would otherwise
-   * send the user round the same restart forever.
-   */
-  private cookieRestarted = false;
 
   private async startFlow(): Promise<void> {
     this.loading = true;
@@ -1167,12 +1159,15 @@ export class ZitadelLogin extends ZitadelSurface {
   /**
    * Start a fresh flow when the server says this one cannot continue (a
    * parked identity whose connection no longer fits, or a flow cookie that
-   * expired or went missing while the step stood open). Returns whether it did;
+   * expired while the step stood open). Returns whether it did;
    * a second refusal before any step rendered is reported as an ordinary
-   * error instead, and so is a missing cookie after one fresh flow already
-   * replaced a missing cookie (see {@link cookieRestarted}). A provider identity linked to a user of another schema
+   * error instead. A provider identity linked to a user of another schema
    * also starts a fresh flow, but its notice does not ask the visitor to start
    * again, since the same provider can never succeed here.
+   *
+   * A missing flow cookie (`flow.cookie_invalid`) does not start a fresh flow:
+   * the browser did not send the cookie, as from a cross-site frame, and it
+   * would not send the fresh flow's cookie either. It is shown as an error.
    */
   private async restartIfRequired(error: unknown): Promise<boolean> {
     const code = apiErrorCode(error);
@@ -1180,16 +1175,9 @@ export class ZitadelLogin extends ZitadelSurface {
       this.restarting ||
       (code !== "flow.restart_required" &&
         code !== "flow.cookie_expired" &&
-        code !== "flow.cookie_invalid" &&
         code !== "flow.sso_user_schema_mismatch")
     ) {
       return false;
-    }
-    if (code === "flow.cookie_invalid") {
-      if (this.cookieRestarted) {
-        return false;
-      }
-      this.cookieRestarted = true;
     }
     this.restartNotice =
       code === "flow.sso_user_schema_mismatch"
@@ -2114,7 +2102,6 @@ export class ZitadelLogin extends ZitadelSurface {
         checking = false;
       }
       wire ??= await apiSubmitStep(client, id, body);
-      this.cookieRestarted = false;
       void this.applyResponse(wire);
       emit(this, "zitadel-flow-step", { step: wire.step });
     } catch (error) {

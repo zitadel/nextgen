@@ -2,4 +2,4 @@
 "@zitadel/components": patch
 ---
 
-A `<zitadel-login>` whose flow cookie is missing (`flow.cookie_invalid`) starts one fresh flow and asks the user to start again, as before. If the cookie is missing again, as in a cross-site frame that blocks it, the login now asks the user to allow cookies for the site, instead of starting a fresh flow on every submit.
+A `<zitadel-login>` whose flow cookie the browser did not send (`flow.cookie_invalid`) no longer starts a fresh flow, which looped on every submit when the browser never sends the cookie, as from a cross-site frame. It now asks the user to reload the page or open the sign-in page in its own tab. A flow cookie that expired (`flow.cookie_expired`) still starts a fresh flow.
