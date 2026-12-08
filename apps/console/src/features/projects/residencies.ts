@@ -37,7 +37,7 @@ export function useResidencies(): Residencies | undefined {
 
 /**
  * A residency as every screen names it: the server's name for it ("United
- * States", "Europe (EU + UK)"), so the list, a project's header and the
+ * States", "European Union"), so the list, a project's header and the
  * choice at creation read the same. Until the names are read, and for a
  * residency the server no longer offers, its id in capitals (`US`).
  */

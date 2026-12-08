@@ -9,7 +9,7 @@ import (
 func TestResidenciesComeFromTheCells(t *testing.T) {
 	cp := Config{Cells: []string{"us1", "eu1", "eu2"}}
 	assert.Equal(t, []Residency{
-		{ID: "eu", Name: "Europe (EU + UK)", Jurisdiction: "EU"},
+		{ID: "eu", Name: "European Union", Jurisdiction: "EU"},
 		{ID: "us", Name: "United States", Jurisdiction: "US"},
 	}, cp.Residencies())
 	assert.True(t, cp.ResidencyRequired())

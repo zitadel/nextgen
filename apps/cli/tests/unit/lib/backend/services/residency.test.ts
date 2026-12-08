@@ -8,7 +8,7 @@ import { answering, refusal } from "@tests/helpers/api-answers";
 describe("ResidencyService.offered", () => {
   it("answers the residencies the server offers", async ({ server, client }) => {
     const offered = {
-      residencies: [{ id: "eu", name: "Europe (EU + UK)", jurisdiction: "EU" }],
+      residencies: [{ id: "eu", name: "European Union", jurisdiction: "EU" }],
       required: true,
     };
     answering(server, "getResidencies", offered);

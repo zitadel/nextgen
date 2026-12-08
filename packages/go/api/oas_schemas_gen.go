@@ -111334,7 +111334,7 @@ func (*ResidenciesResponse) getResidenciesRes() {}
 // Ref: #
 type Residency struct {
 	ID ResidencyID `json:"id"`
-	// The residency's name, for a person to choose by, such as `Europe (EU + UK)`.
+	// The residency's name, for a person to choose by, such as `European Union`.
 	Name string `json:"name"`
 	// The legal area the data stays in, such as `EU` or `US`.
 	Jurisdiction string `json:"jurisdiction"`
