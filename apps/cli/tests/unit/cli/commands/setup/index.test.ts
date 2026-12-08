@@ -733,19 +733,19 @@ function hostingThePlatform(serverUrl: string) {
  */
 function signingInTheAdmin(serverUrl: string) {
   return [
-    http.post(`${serverUrl}/api/v1/projects/:projectId/auth_attempts`, () => {
+    http.post(`${serverUrl}/api/v1/platform/auth_attempts`, () => {
       return HttpResponse.json({ attempt_id: "att_1" }, { status: 201 });
     }),
-    http.post(`${serverUrl}/api/v1/projects/:projectId/auth_attempts/:attempt/challenges`, () => {
+    http.post(`${serverUrl}/api/v1/platform/auth_attempts/:attempt/challenges`, () => {
       return HttpResponse.json({ challenge_id: "ch_1" }, { status: 201 });
     }),
     http.post(
-      `${serverUrl}/api/v1/projects/:projectId/auth_attempts/:attempt/challenges/:challenge/verify`,
+      `${serverUrl}/api/v1/platform/auth_attempts/:attempt/challenges/:challenge/verify`,
       () => {
         return HttpResponse.json({ attempt_id: "att_1" });
       },
     ),
-    http.post(`${serverUrl}/api/v1/projects/:projectId/auth_attempts/:attempt/handoff`, () => {
+    http.post(`${serverUrl}/api/v1/platform/auth_attempts/:attempt/handoff`, () => {
       return HttpResponse.json({ handoff_token: "handoff_1" });
     }),
     http.post(`${serverUrl}/api/v1/platform/sessions/exchange`, () => {
