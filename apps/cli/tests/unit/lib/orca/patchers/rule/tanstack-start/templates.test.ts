@@ -7,6 +7,7 @@ import {
   startTemplate,
 } from "@/lib/orca/patchers/rule/tanstack-start/templates";
 import type { PatchContext } from "@/lib/orca/patchers/types";
+import { CliPackage } from "@/lib/upgrade";
 
 /** What `@tanstack/react-start` 1.168.10, the detector floor, exports and the templates may import. */
 const FLOOR_EXPORTS = [
@@ -30,8 +31,10 @@ const context: PatchContext = {
     created_at: "2026-01-01T00:00:00.000Z",
   },
   issuer: "http://localhost:3000",
-  server: "https://api.zitadel.cloud",
+  server: "https://preview.zitadel.com",
+  defaultServer: "https://preview.zitadel.com",
   cliVersion: "0.1.0-alpha.0",
+  sdkVersion: CliPackage.at("0.1.0-alpha.0").selector(),
 };
 
 function reactStartImports(source: string): string[] {
@@ -54,5 +57,11 @@ describe("TanStack Start templates", () => {
     for (const name of imported) {
       expect(FLOOR_EXPORTS).toContain(name);
     }
+  });
+
+  it("sends a signed-out profile visit to login with the requested path in next", () => {
+    expect(profileRouteTemplate()).toMatch(
+      /beforeLoad: async \(\{ location \}\) => \{\s+const auth = await fetchAuth\(\);\s+if \(!auth\.isAuthenticated\) \{\s+throw redirect\(\{ to: "\/login", search: \{ next: location\.publicHref \} \}\);/,
+    );
   });
 });

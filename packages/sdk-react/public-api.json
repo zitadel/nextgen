@@ -1,0 +1,16 @@
+{
+  "entries": {
+    ".": {
+      "source": "src/index.tsx",
+      "kind": "ui",
+      "session": {
+        "name": "useSession",
+        "why": "React hooks are named use*, and useSession reads the session through useSyncExternalStore."
+      },
+      "user": {
+        "name": "useUser",
+        "why": "React hooks are named use*, and useUser reads the signed-in user from the same shared store as useSession."
+      }
+    }
+  }
+}

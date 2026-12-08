@@ -11,11 +11,11 @@ description: >-
 
 # @zitadel/sdk-qwik-router
 
-A Qwik Router request handler and helpers that add Zitadel (Nextgen) auth to a
+A Qwik Router request handler and helpers that add Zitadel auth to a
 Qwik 2 app. The handler proxies auth traffic same-origin under `/__nextgen`,
 verifies the session JWT via JWKS on the server, stores the result on
 `requestEvent.sharedMap`, and redirects unauthenticated requests on protected
-routes. The package is server-only; the widgets come from `@zitadel/sdk-qwik`.
+routes. It also re-exports the widgets from `/components`, so one package is enough.
 
 ## When to use
 
@@ -29,8 +29,6 @@ adjusting a scaffolded wiring.
 
 ```bash
 pnpm add -D @zitadel/sdk-qwik-router@latest
-# the login/logout/session widgets are a separate package:
-pnpm add -D @zitadel/sdk-qwik@latest
 ```
 
 Install both as **dev dependencies**: Qwik bundles `devDependencies` into the
@@ -40,12 +38,12 @@ must migrate to `@qwik.dev/*` first.
 
 ## Integrate
 
-**1. Request handler.** Add a root plugin, e.g. `src/routes/plugin@nextgen.ts`:
+**1. Request handler.** Add a root plugin, e.g. `src/routes/plugin@zitadel.ts`:
 
 ```ts
-import { createNextgenOnRequest } from '@zitadel/sdk-qwik-router/server';
+import { createZitadelOnRequest } from '@zitadel/sdk-qwik-router/server';
 
-export const onRequest = createNextgenOnRequest({
+export const onRequest = createZitadelOnRequest({
   protectedRoutes: ['/admin', '/dashboard*'], // trailing * matches sub-paths
   loginPath: '/login',
 });
@@ -57,7 +55,7 @@ read per request from Qwik Router's `requestEvent.env` (where Vite loads
 Sessions count only in the app's own project: `projectId`, else
 `ZITADEL_PROJECT_ID`, else `PUBLIC_ZITADEL_PROJECT_ID`, read the same way. With
 none set, nobody is signed in. To run
-alongside your own handler, export an array: `[createNextgenOnRequest({...}), myOnRequest]`.
+alongside your own handler, export an array: `[createZitadelOnRequest({...}), myOnRequest]`.
 
 **2. Read auth server-side** with `getAuth(ev)` in a `routeLoader$`, action, or
 endpoint:
@@ -66,7 +64,7 @@ endpoint:
 import { routeLoader$ } from '@qwik.dev/router';
 import { getAuth } from '@zitadel/sdk-qwik-router/server';
 
-export const useUser = routeLoader$((ev) => {
+export const useAuthLoader = routeLoader$((ev) => {
   const auth = getAuth(ev);
   if (!auth.isAuthenticated) throw ev.redirect(302, '/login');
   return { userId: auth.session.userId };
@@ -77,11 +75,11 @@ export const useUser = routeLoader$((ev) => {
 all without a session, export a loader like this one from the route itself —
 Qwik Router runs it on the server for `<Link>` navigation too.
 
-**3. Render the widgets** from `@zitadel/sdk-qwik`:
+**3. Render the widgets** from `@zitadel/sdk-qwik-router/components`:
 
 ```tsx
 import { component$ } from '@qwik.dev/core';
-import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-qwik';
+import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-qwik-router/components';
 
 const project = configureZitadel({
   projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID,
@@ -98,14 +96,15 @@ signed-in card with sign-out, and `<ZitadelLogout>` a sign-out control on its ow
 
 ## Widget props and events
 
-This SDK is server-only. The widgets come from `@zitadel/sdk-qwik`, so read its skill for the widget props and events.
+`ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` from `@zitadel/sdk-qwik-router/components` are the `@zitadel/sdk-qwik` widgets, so read its skill for the widget props and events.
 
 ## Read these, don't guess
 
 The package README at `node_modules/@zitadel/sdk-qwik-router/README.md` and the
-bundled `.d.ts` types (`dist/server.d.ts`, `dist/client.d.ts`) are authoritative
-and versioned with the installed package — read them before wiring anything, and
-let them override anything remembered. This skill teaches the pattern, not a
+`.d.ts` types under `dist/` (start at `dist/server.d.ts` and `dist/client.d.ts`
+and follow their re-exports) are authoritative and versioned with the installed
+package — read them before wiring anything, and let them override anything
+remembered. This skill teaches the pattern, not a
 full catalog of options or the shared JWT-verification pipeline (that lives in
 `@zitadel/sdk-core`). For widget props and QRL callbacks, read
 `node_modules/@zitadel/sdk-qwik/README.md` and its types. Check exact option
@@ -118,9 +117,32 @@ names and defaults against the installed version rather than assuming.
 - **Dev dependency, not dependency.** Qwik's starter `vite.config.ts` throws if a
   package is listed in both sections, and a regular dependency stays external to
   the server bundle.
-- **`@zitadel/sdk-qwik-router` renders no widgets.** They come from
-  `@zitadel/sdk-qwik`.
+- **Import widgets from `/components`, not `/server` or `/client`.** Those two
+  entries load on edge runtimes and export no widgets.
 - **Env comes from `requestEvent.env`.** Vite loads `.env.local` there, not onto
   `process.env`, so the handler reads it per request.
 - **Client-side `<Link>` navigation skips the handler.** Without a route
   loader guard, only the `ZitadelSession` card sends a signed-out visitor away.
+
+- Reading who is signed in from components: `useSession` from
+  `@zitadel/sdk-qwik-router/components` (it takes no arguments). It reads in the
+  browser only: on a server and during hydration it is `loading`, which is
+  unknown, not signed out, and its `error` status means no answer yet, so never
+  redirect to sign-in on `error` and keep no auth state of your own. A sign-out
+  in place updates every component by itself: the stock session and logout
+  components fire their sign-out event after the server cleared the session, and
+  the hook reads again on it. It does not read again on the flow-complete event,
+  which fires before the sign-in is exchanged for the session cookie; an app
+  that completes a sign-in in place and exchanges the handoff itself calls
+  `refresh` once its exchange is done. It reads the project that
+  `configureZitadel()` set up in this browser page. In Qwik Router, a resumed
+  page runs no module-scope code in the browser, so call `configureZitadel()`
+  inside a `useVisibleTask$` with `{ strategy: "document-ready" }` in the
+  component that renders the header. A mounted hook reads again when
+  `configureZitadel()` stores a configuration for the first time. The README has the result fields
+  and the statuses.
+
+- Reading only the signed-in user from components: `useUser` from
+  `@zitadel/sdk-qwik-router/components` (it takes no arguments). It is the user
+  view of the session: it shares the read of `useSession`, loads the same way
+  and never carries a token. The README has the result fields and the statuses.

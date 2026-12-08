@@ -1,0 +1,11 @@
+---
+title: React hooks
+description: Every React hook in @zitadel/sdk-react, one page per hook.
+---
+
+| Hook | Returns | Use it for |
+| --- | --- | --- |
+| [`useSession`](/docs/sdks/react/hooks/use-session) | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
+| [`useUser`](/docs/sdks/react/hooks/use-user) | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
+
+Import them from `@zitadel/sdk-react`. [Session and user hooks](/docs/sdks/hooks) describes what they return and how they behave on a server.

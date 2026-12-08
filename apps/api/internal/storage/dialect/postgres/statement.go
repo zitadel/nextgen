@@ -15,6 +15,7 @@ type queryExecutor interface {
 }
 
 type statements struct {
+	signupProtectionStatements
 	projectStatements
 	originStatements
 	flowDefinitionStatements
@@ -22,6 +23,7 @@ type statements struct {
 	jsonSchemaStatements
 	releaseStatements
 	idpConnectionStatements
+	applicationStatements
 	policyStatements
 	idpIdentityLinkStatements
 	deploymentStatements
@@ -37,15 +39,22 @@ type statements struct {
 	userPasskeyStatements
 	userRecoveryCodesStatements
 	brandingStatements
+	oauthSettingsStatements
 	variableStatements
 	variableSetStatements
 	claimStatements
+	authRequestStatements
+	refreshGrantStatements
+	consentStatements
+	invitationStatements
 	resourceScopeStatements
+	searchEntryStatements
 	authzAssignmentStatements
 	authzMembershipEdgeStatements
 	authzCatalogStatements
 	authzResolverStatements
 	eventStatements
+	jobStatements
 }
 
 func (s statements) Statements() service.AllStatements {
@@ -58,6 +67,7 @@ func (s statements) IsStatements() {}
 func newStatements(client queryExecutor) statements {
 	client = traced(client)
 	return statements{
+		signupProtectionStatements:    newSignupProtectionStatements(client),
 		projectStatements:             newProjectStatements(client),
 		originStatements:              newOriginStatements(client),
 		flowDefinitionStatements:      newFlowDefinitionStatements(client),
@@ -65,6 +75,7 @@ func newStatements(client queryExecutor) statements {
 		jsonSchemaStatements:          newJSONSchemaStatements(client),
 		releaseStatements:             newReleaseStatements(client),
 		idpConnectionStatements:       newIDPConnectionStatements(client),
+		applicationStatements:         newApplicationStatements(client),
 		policyStatements:              newPolicyStatements(client),
 		idpIdentityLinkStatements:     newIDPIdentityLinkStatements(client),
 		deploymentStatements:          newDeploymentStatements(client),
@@ -80,15 +91,22 @@ func newStatements(client queryExecutor) statements {
 		userPasskeyStatements:         newUserPasskeyStatements(client),
 		userRecoveryCodesStatements:   newUserRecoveryCodesStatements(client),
 		brandingStatements:            newBrandingStatements(client),
+		oauthSettingsStatements:       newOAuthSettingsStatements(client),
 		variableStatements:            newVariableStatements(client),
 		variableSetStatements:         newVariableSetStatements(client),
 		claimStatements:               newClaimStatements(client),
+		authRequestStatements:         newAuthRequestStatements(client),
+		refreshGrantStatements:        newRefreshGrantStatements(client),
+		consentStatements:             newConsentStatements(client),
+		invitationStatements:          newInvitationStatements(client),
 		resourceScopeStatements:       newResourceScopeStatements(client),
+		searchEntryStatements:         newSearchEntryStatements(client),
 		authzAssignmentStatements:     newAuthzAssignmentStatements(client),
 		authzMembershipEdgeStatements: newAuthzMembershipEdgeStatements(client),
 		authzCatalogStatements:        newAuthzCatalogStatements(client),
 		authzResolverStatements:       newAuthzResolverStatements(client),
 		eventStatements:               newEventStatements(client),
+		jobStatements:                 newJobStatements(client),
 	}
 }
 

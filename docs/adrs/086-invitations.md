@@ -180,19 +180,12 @@ stateDiagram-v2
   adapter knows that service's errors and decides which of them mean
   "already done". Its outcome is success, which lets acceptance continue, or
   a failure, which aborts it.
-- **The `project_member` adapter** calls the grant service with the accepting
-  user and the relation. Grants are unique per user and relation, and roles
-  are additive, so:
-  - no grant for that relation yet: the grant service creates one;
-  - a different relation already held: a second grant is created, and the
-    strongest wins;
-  - an identical active grant: the grant service refuses a duplicate, and the
-    adapter treats that as success;
-  - an identical expired grant still holds the binding: the adapter revokes
-    it and creates a new one.
-
-  These rules follow the grant service as it is. If it starts accepting
-  duplicates, the adapter gets simpler; the invitation doesn't change.
+- **The `project_member` adapter** refuses a user who already has access to
+  the project (amendment of 2026-11-25), then calls the grant service with
+  the accepting user and the relation. Grants are unique per user and
+  relation, so an expired grant of that relation still holds the binding:
+  the grant service revokes it, without re-reading its expiry, before it
+  writes the new one.
 - **Provenance:** the grant row doesn't point back to the invitation (ADR 054
   §6 keeps provenance in events). The grant service emits `authz.granted`,
   and `authz.revoked` for a replaced expired grant. They share
@@ -234,8 +227,8 @@ browser-plane preview secret carries.
 |---|---|
 | `POST /invitations?project_id=`: create, or replace with `replaces_invitation_id`; returns the invitation and `link` | project `admin` |
 | `GET /invitations?project_id=[&status=][&type=]`: list | project `admin` |
-| `GET /invitations/{id}?project_id=` | project `admin` |
-| `DELETE /invitations/{id}?project_id=`: cancel | project `admin` |
+| `GET /invitations/{invitation_id}?project_id=` | project `admin` |
+| `DELETE /invitations/{invitation_id}?project_id=`: cancel | project `admin` |
 | `POST /invitations/lookup`, `/accept`, `/reject` with `{token}` | platform-project session; CSRF on writes |
 | `GET /projects/{project_id}/members` | `project.write`, or a session that can read the project |
 
@@ -320,6 +313,11 @@ change. #2458 specifies the events; this ADR adjusts them slightly.
   capture.
 - `sessionStorage` holds it only while the page needs it. It's cleared on
   accept, decline, an unknown token, and sign-out.
+- A session can end without sign-out (it expires, or is revoked elsewhere), so
+  the token belongs to the first signed-in account the page shows it to: for
+  any other account that signs in on the tab it is dropped unshown. The page
+  names the signed-in account and offers **Use another account**, the one
+  path that hands the token to the next sign-in.
 
 **Authority**
 - Creating, listing, reading and cancelling run the same project `admin` check
@@ -402,3 +400,159 @@ change. #2458 specifies the events; this ADR adjusts them slightly.
   (`platform.bootstrap_project`); the link is the only delivery.
 - v4 migration docs: v4 project members map to grants; v4 invite codes don't
   carry over.
+
+## Amendment (2026-11-11): replace deletes any unaccepted original
+
+This replaces the replace rule in §4, and the matching sentences in §4's
+erasure rule and §10's state changes (#2852).
+
+- Replace deletes the original in the same transaction whether it is pending,
+  expired or rejected. The list shows one invitation per journey, and the
+  events keep the history (`invitation.cancelled` with reason `replaced`).
+- An accepted invitation can't be replaced; replace answers the same `404` as
+  for an unknown id.
+- Metadata still moves to the new invitation when the replace sends none of
+  its own. A rejected original has none left to move.
+- Cancel is unchanged: it deletes only a pending invitation, and an expired
+  one keeps its row until the cleanup job exists.
+
+## Amendment (2026-11-12): the adapter's grant call and redeem rules
+
+This refines §3's lookup and §4's adapter and self-accept rules (#2853).
+
+- **The grant service takes the caller's transaction.** `GrantService.Create`
+  opens its own transaction, and transactions don't nest, so the
+  `project_member` adapter calls `WriteUserGrant`, which runs in the
+  invitation's transaction.
+- **§4's leftover-grant revoke lives in that method, not in the adapter,**
+  because on Postgres a unique violation aborts the transaction. The adapter
+  only maps the invitation's type to the call.
+- **Accept changes the status before it grants.** The guarded status change
+  locks the row, so of two racing accepts the loser misses it and gets
+  `404 inv.not_found`, before any grant is written.
+- **Like accepting, the inviter can't decline their own invitation**
+  (`inv.self_reject`). An administrator cancels it instead, so a mistaken
+  decline doesn't record a `rejected` the invitee never made.
+- **Lookup names the inviter.** The invitee can't read platform users, so
+  lookup returns the creator as a user reference, as the members list does.
+  It is null when a project secret created the invitation.
+
+## Amendment (2026-11-12): `invitation_cancelled`
+
+§9 sends no event when a pending invitation is cancelled. Cancel deletes the
+row, so a cancelled journey ends at `invitation_created` and counts against
+the 72-hour acceptance rate as an invitation nobody opened, the same error
+`invitation_rejected` was added to avoid.
+
+| Event | Sent by | When |
+|---|---|---|
+| `invitation_cancelled` | the console's invitations list; `zitadel invitation cancel` | after the API confirms the cancel |
+
+- It carries `role` and `invitation_journey_id`, like the other three.
+- A replace sends no `invitation_cancelled`: the new invitation keeps the
+  journey, so the journey goes on.
+- The cancel answers `204` with no body, so `zitadel invitation cancel
+  <invitation_id>` reads the invitation before it asks to confirm. The
+  question names who the invitation is for and its role, and the event takes
+  its role and journey from that read. A cancel with no id picks from the
+  pending and declined invitations, which it has already read.
+- Cancelling a declined invitation sends none: its journey already ended
+  with `invitation_rejected`.
+- The 72-hour acceptance rate leaves out cancelled journeys.
+
+## Amendment (2026-11-13): a decline keeps the metadata, and the list's filters
+
+This replaces §4's erasure rule for declines and §4's cancel rule, and the
+matching sentence in the 2026-11-11 amendment.
+
+- **A decline keeps `metadata`.** The administrators still see who the
+  declined link was for. Accept still nulls it in the same transaction.
+- **`rejected_at` records when the invitee declined,** as `accepted_at` does
+  for accept. It is set only on a rejected invitation.
+- **Cancel deletes a pending or a rejected invitation.** It is how an
+  administrator removes a declined invitation and its metadata before the
+  cleanup job exists. An expired invitation still keeps its row.
+- **Replace moves a rejected original's metadata** when the replace sends none
+  of its own.
+- **The list's `status` filter repeats** (`status=pending&status=expired`)
+  and matches any of the values, as the events list's filters do. The console
+  hides accepted invitations by listing the other statuses.
+- **The list expands the inviter** with `expand=inviter`: `inviter` is the
+  creator as a user reference, as lookup returns it, and null when a project
+  secret created the invitation.
+
+## Amendment (2026-11-13): the redeem calls' rate limit lives at the edge
+
+This refines §10's rule that `lookup`, `accept` and `reject` are rate-limited.
+
+- Their volume is limited at the edge, the first layer of
+  [ADR 078](078-abuse-prevention-in-layers.md). No guard in the server
+  answers them, so, per ADR 078 §7, they declare no `429`.
+- A server guard waits for [ADR 088](088-abuse-protection-per-operation.md).
+  The 128-bit token and the same `404` for every unknown or finished one
+  already make guessing a link impractical.
+
+## Amendment (2026-11-13): one who and when for the answer
+
+This replaces `accepted_by` and `accepted_at` in §1, and `rejected_at` in the
+earlier amendment of this date.
+
+- **`responded_by`** and **`responded_at`** say who accepted or declined the
+  link and when; `status` says which. Both are null while the invitation is
+  pending or expired.
+- A decline records the user, as accept does. The `invitation.rejected`
+  event already carried it.
+- The shape follows `created_by` and `created_at`: no nested object, and no
+  outcome field beside `status`.
+
+  ```json
+  {
+    "id": "inv_01JD3B7K2M9P4R6T8V0X2Z4C6E",
+    "status": "accepted",
+    "metadata": null,
+    "responded_by": "user_01JD4F2H6K8M0P2R4T6V8X0Z2B",
+    "responded_at": "2026-11-05T08:12:44Z"
+  }
+  ```
+
+## Amendment (2026-11-23): cancel removes an expired invitation
+
+This replaces the cancel rule in the 2026-11-11 and the first 2026-11-13
+amendments.
+
+- **Cancel deletes any invitation that wasn't accepted:** pending, expired or
+  rejected, the same rows replace deletes. An administrator removes an
+  expired invitation and its metadata without making a new link, before the
+  cleanup job exists.
+- An accepted invitation still answers the same `404` as an unknown id.
+- **Cancelling an expired invitation sends no product event
+  `invitation_cancelled`** (§9), as for a declined one: its journey already
+  counts as not accepted, and the 72-hour acceptance rate leaves out
+  cancelled journeys. The audit event `invitation.cancelled` (§5) is still
+  written for every cancel.
+
+## Amendment (2026-11-25): a user with access can't redeem an invitation
+
+This refines §4's `project_member` adapter for a user who already has access
+(#3330).
+
+- **Invitations bring people into a project; they don't change anyone's
+  access.** A user who already has access to the project can neither accept
+  nor decline its invitations: both answer `409 inv.already_member`, with
+  their strongest role as `relation` in the error's details. Changing a role
+  goes through grants.
+- **The invitation stays pending** for the person it was meant for. No grant
+  is written and no event is emitted: the refused transaction rolls back.
+- **Access is what the authorization check grants**, by any path: a grant to
+  the user or to a team they are a member of, the owning team, a grant
+  borrowed through a team (tuple-to-userset), or operating the deployment
+  (ADR 075). An expired grant gives none, so accept still renews it.
+- **The check belongs to the type's adapter**, like the grant. For
+  `project_member` it asks the resolver for the user's strongest project role,
+  the same question accept asks about the inviter (§10). `team_member` will
+  ask about team membership. Accept and decline run it after the project
+  lock, so it sees a grant that a racing accept or administrator wrote.
+- **Lookup returns the same answer** as `membership: { relation }` on the
+  `project_member` variant, or null, so the accept page can show it in place
+  of Accept and Decline. Each type's variant carries its own, so access to a
+  project never blocks a team invitation.

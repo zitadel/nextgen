@@ -2,27 +2,34 @@ package middleware
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
-	slogctx "github.com/veqryn/slog-context"
-	slogotel "github.com/veqryn/slog-context/otel"
-	"go.opentelemetry.io/otel/trace"
+	semconv "go.opentelemetry.io/otel/semconv/v1.39.0"
 
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 )
 
+// getLoggingContext is the logger of the request line: the request stream,
+// without the stream's group, so the line's fields keep the OpenTelemetry
+// HTTP names a log backend maps to its own (http.request.method, url.path,
+// http.route, http.response.status_code) and a query names the same field on
+// the line and on the request's server span.
 func getLoggingContext(ctx context.Context) *slog.Logger {
-	logger := zlog.GetLoggingContext(ctx)
-	logger = zlog.WithStream(logger, zlog.StreamRequest)
-	return logger
+	return zlog.GetLoggingContext(ctx).With(slog.String(zlog.StreamAttributeKey, zlog.StreamRequest.String()))
 }
 
 // WithLogging logs one Info line per request, whatever the status. The line
-// is written when the handler returns or panics. The path is logged without
-// its query, so no query value (an authorization code, a single-use state)
-// reaches the log. Errors are logged by the API error sink, not here.
+// is written when the handler returns or panics. Its message reads like an
+// access log line, "POST /api/v1/projects 201 12ms", so a log viewer that
+// shows only the message tells requests apart; the same values are fields
+// too, to search and group by. The path is logged without its query, so no
+// query value (an authorization code, a single-use state) reaches the log,
+// and without line breaks in the message. Errors are logged by the API error
+// sink, not here.
 func WithLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -51,34 +58,68 @@ func WithLogging(next http.Handler) http.Handler {
 				status = http.StatusOK
 			}
 			operationID, _ := GetOperationIDContext(ctx)
-			// The server span ended before this runs, and the trace extractor
-			// reads only a recording span, so the IDs come from the holder. They
-			// are prepended so they sit at the root of the line, as on every
-			// other line. The span context on ctx is what the OTLP handler reads.
-			if sc := GetServerSpanContext(ctx); sc.IsSampled() {
-				ctx = trace.ContextWithSpanContext(ctx, sc)
-				ctx = slogctx.Prepend(ctx,
-					slog.String(slogotel.DefaultKeyTraceID, sc.TraceID().String()),
-					slog.String(slogotel.DefaultKeySpanID, sc.SpanID().String()),
-				)
+			duration := time.Since(start)
+			// The line carries the IDs of the request's server span, as every
+			// line of the request does: WithServerSpan runs outside this, so the
+			// span is on ctx and still open.
+			// The method and the path are the caller's text: without line
+			// breaks, a handler that writes text cannot be made to start a
+			// line of its own with them.
+			method, path := oneLine(r.Method), oneLine(r.URL.Path)
+			attrs := []slog.Attr{
+				slog.String(string(semconv.HTTPRequestMethodKey), method),
+				slog.String(string(semconv.URLPathKey), path),
 			}
-			logger.InfoContext(ctx, "request served",
-				slog.String("method", r.Method),
-				slog.String("path", r.URL.Path),
+			if route := requestRoute(r.Pattern); route != "" {
+				attrs = append(attrs, slog.String(string(semconv.HTTPRouteKey), route))
+			}
+			attrs = append(attrs,
 				slog.String("operation_id", operationID),
-				slog.Int("status", status),
-				slog.Int64("response_size", lrw.bytes),
-				slog.Duration("duration", time.Since(start)),
+				slog.Int(string(semconv.HTTPResponseStatusCodeKey), status),
+				slog.Int64(string(semconv.HTTPResponseBodySizeKey), lrw.bytes),
+				slog.Duration("duration", duration),
 			)
+			logger.LogAttrs(ctx, slog.LevelInfo, requestLine(method, path, status, duration), attrs...)
 		}()
 		next.ServeHTTP(lrw, r.WithContext(ctx))
 	})
 }
 
+// requestLine is the message of a request's line: its method, its path
+// without the query, its status and its duration, rounded to what a reader
+// compares (microseconds under a millisecond, milliseconds above).
+func requestLine(method, path string, status int, duration time.Duration) string {
+	if duration >= time.Millisecond {
+		duration = duration.Round(time.Millisecond)
+	} else {
+		duration = duration.Round(time.Microsecond)
+	}
+	return oneLine(fmt.Sprintf("%s %s %d %s", method, path, status, duration))
+}
+
+// oneLine is text without its line breaks. ReplaceAll rather than a
+// Replacer: it is the sanitizer CodeQL's log-injection query recognizes.
+func oneLine(text string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
+}
+
+// requestRoute is the http.route of a request the mux matched with pattern:
+// the pattern's path, a template the server registered and never the
+// caller's path. A subtree pattern, a mount such as the API's that a whole
+// tree of paths shares, names no route; the operation_id names an API
+// operation.
+func requestRoute(pattern string) string {
+	route := patternRoute(pattern)
+	if route == "" || strings.HasSuffix(route, "/") {
+		return ""
+	}
+	return route
+}
+
 // ---------------------- LOGGING RESPONSE WRITER -----------------------------
 
 // loggingResponseWriter records the status and the number of body bytes
-// written, for the request line.
+// written, for the request line and the server span.
 type loggingResponseWriter struct {
 	http.ResponseWriter
 	statusCode int

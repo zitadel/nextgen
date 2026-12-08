@@ -1,0 +1,34 @@
+# The hosts the Vercel env vars point at (CLOUD_DATABASE_URL,
+# CLOUD_<CELL>_DATABASE_URL, CLOUD_<CELL>_PLATFORM_DSN,
+# NEXTGEN_CELL_PLATFORM_PRIMARY_DSN). Hosts only; credentials stay in
+# Secrets Manager.
+
+output "cp_global_writer_endpoint" {
+  description = "Follows the writer across a switchover: what the cp and NEXTGEN_CELL_PLATFORM_PRIMARY_DSN use."
+  value       = aws_rds_global_cluster.cp.endpoint
+}
+
+output "cp_reader_endpoints" {
+  description = "The cp copy each cell reads (CLOUD_<CELL>_PLATFORM_DSN)."
+  value = {
+    eu1 = module.cp_euc1.reader_endpoint
+    us1 = module.cp_use1.reader_endpoint
+  }
+}
+
+output "cell_writer_endpoints" {
+  value = {
+    eu1 = module.cell_eu1.writer_endpoint
+    us1 = module.cell_us1.writer_endpoint
+  }
+}
+
+output "cluster_ids" {
+  description = "For the Datadog monitors."
+  value = {
+    cp_euc1 = module.cp_euc1.cluster_id
+    cp_use1 = module.cp_use1.cluster_id
+    eu1     = module.cell_eu1.cluster_id
+    us1     = module.cell_us1.cluster_id
+  }
+}

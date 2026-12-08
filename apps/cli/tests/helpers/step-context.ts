@@ -1,28 +1,14 @@
 import { DeploymentService, SchemaService, UserService, VariableService } from "@/lib/backend";
 import type { StepContext } from "@/lib/publish/pipeline";
-import { shellCommand } from "@/lib/suggestion";
 import { type ConfigStore, type ConfigurationBundle, ZitadelConfig } from "@/lib/zitadel";
 import { MemoryStore } from "@tests/helpers/storage/backend/memory";
-import { type ClientStubs, fakeClient } from "@tests/helpers/fake-client";
+import { testClient } from "@tests/helpers/api-answers";
 import { PROJECT_ID } from "@tests/helpers/records";
 
 /**
- * The environment selector every suggestion a step makes carries.
+ * What a test changes of a step's context: any field of it.
  */
-export const ENVIRONMENT_SELECTOR = "--env staging";
-
-/**
- * What a test changes of a step's context: any field of it, and the client
- * operations its services answer.
- */
-export type StepContextOverrides = Partial<StepContext> &
-  Readonly<{
-    /**
-     * The operations the deployment, variable, schema and user services
-     * answer. Anything left out fails the call that reaches it.
-     */
-    client?: ClientStubs;
-  }>;
+export type StepContextOverrides = Partial<StepContext>;
 
 /**
  * The context a publish step runs in: a deploy of an empty configuration,
@@ -33,12 +19,15 @@ export type StepContextOverrides = Partial<StepContext> &
  * up with, unless the overrides give one; without a configuration it is empty,
  * as a release of nothing cannot be built.
  *
- * @param overrides - Fields to set in place of the defaults, and the client stubs.
+ * The deployment, variable, schema and user services run on a real
+ * {@link testClient}, so a test answers what they send through its `server`
+ * fixture, and a request it did not answer fails it.
+ *
+ * @param overrides - Fields to set in place of the defaults.
  * @returns The context.
  */
-export function aStepContext(overrides: StepContextOverrides = {}): StepContext {
-  const { client: stubs = {}, ...fields } = overrides;
-  const client = fakeClient(stubs);
+export function aStepContext(fields: StepContextOverrides = {}): StepContext {
+  const client = testClient();
   const config = fields.config ?? ZitadelConfig.empty();
   const store = fields.store ?? new MemoryStore();
   return {
@@ -54,10 +43,12 @@ export function aStepContext(overrides: StepContextOverrides = {}): StepContext 
     color: false,
     config,
     store,
+    referenced:
+      fields.referenced ??
+      config.branding.all.flatMap((branding) => {
+        return branding.listReferencedPaths(store);
+      }),
     bundle: fields.bundle ?? bundleOf(fields.config, store),
-    suggest: (args) => {
-      return shellCommand(`${args} ${ENVIRONMENT_SELECTOR}`);
-    },
     ...fields,
   };
 }

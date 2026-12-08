@@ -1,12 +1,15 @@
 post:
   operationId: querySessions
-  x-zitadel-cli: sessions list
+  x-zitadel-cli: session list
+  x-zitadel-read-only: true
   summary: Query sessions
   description: |
     Returns a page of a project's sessions.
 
     Sessions of every lifecycle state are returned; each carries its `state`.
-    Requires the `session.read` scope.
+    Requires the `session.read` scope and the admin role on the project: each
+    session records the IP and user agent its user signed in from, so a viewer
+    or an editor is refused.
   tags:
     - Sessions
   security:

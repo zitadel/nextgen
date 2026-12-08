@@ -91,6 +91,7 @@ func TestBuildReleaseRequestShape(t *testing.T) {
 		// bundle as a whole is the server's to refuse, not the decoder's.
 		"empty kinds": `{"bundle":{"schemas":[],"flow_definitions":[]}}`,
 		"schema url":  `{"bundle":{"schemas":[{"kind":"schema-url","url":"https://acme.example/human.json"}]}}`,
+		"oauth only":  `{"bundle":{"oauth":{"enabled":true}}}`,
 	}
 	for name, body := range accepted {
 		t.Run(name, func(t *testing.T) {
@@ -107,6 +108,11 @@ func TestBuildReleaseRequestShape(t *testing.T) {
 		// A project has one branding: an array of them is refused at
 		// decoding, before it can be materialised element by element.
 		"branding as an array": `{"bundle":{"branding":[{},{}]}}`,
+		// OAuth settings have one required field and no default for it, so an
+		// empty object says nothing and is refused; so is a second key.
+		"oauth without enabled":     `{"bundle":{"oauth":{}}}`,
+		"oauth with an unknown key": `{"bundle":{"oauth":{"enabled":true,"issuer":"https://acme.example"}}}`,
+		"oauth as an array":         `{"bundle":{"oauth":[{"enabled":true}]}}`,
 	}
 	for name, body := range refused {
 		t.Run(name, func(t *testing.T) {
@@ -135,16 +141,18 @@ func TestReleaseErrorResponseConflicts(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, releaseErrorResponse(domain.ErrReleaseInUse(domain.ReleaseInUseDetails{})).StatusCode)
 }
 
-// The 409 names every origin still serving the release, so the caller can
-// deploy elsewhere or roll back before revoking again.
+// The 409 names every origin still serving the release and its kind, so the
+// caller can deploy, roll back or remove the preview before revoking again.
 func TestReleaseInUseResponseCarriesOrigins(t *testing.T) {
 	resp, ok := releaseInUseResponse(t.Context(), domain.ErrReleaseInUse(domain.ReleaseInUseDetails{Origins: []domain.ReleaseInUseOrigin{
-		{Origin: "https://app.acme.com", DeploymentID: "dep_1"},
+		{Origin: "https://app.acme.com", DeploymentID: "dep_1", Kind: domain.DeploymentOriginKindPrimary},
+		{Origin: "https://pr-1-acme.vercel.app", DeploymentID: "dep_2", Kind: domain.DeploymentOriginKindPreview},
 	}}))
 	require.True(t, ok)
 	assert.Equal(t, api.ErrorCode(domain.ErrReleaseInUse(domain.ReleaseInUseDetails{}).Code), resp.Code)
 	assert.Equal(t, []api.RevokeReleaseConflictDetailsOriginsItem{
-		{Origin: "https://app.acme.com", DeploymentID: "dep_1"},
+		{Origin: "https://app.acme.com", DeploymentID: "dep_1", Kind: api.DeploymentKindPrimary},
+		{Origin: "https://pr-1-acme.vercel.app", DeploymentID: "dep_2", Kind: api.DeploymentKindPreview},
 	}, resp.Details.Origins)
 }
 
@@ -168,6 +176,31 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
 			Scope:     []string{"project.write", "release.write"},
+		})
+		require.NoError(t, requireBuildKindScopes(ctx, bundle))
+	})
+
+	t.Run("a person's token builds with the kinds its ceiling carries", func(t *testing.T) {
+		person := func(scopes ...string) context.Context {
+			return WithScopeContext(context.Background(), ScopeContext{
+				ProjectID:     "proj_a",
+				PrincipalType: domain.AuthzPrincipalTypeUser,
+				PrincipalID:   "user_a",
+				Ceiling:       scopes,
+				Limited:       true,
+			})
+		}
+		require.NoError(t, requireBuildKindScopes(person("release.write", "idp.write", "branding.write"), bundle))
+		err := requireBuildKindScopes(person("release.write", "idp.write"), bundle)
+		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
+		assert.Contains(t, err.Error(), "branding.write")
+	})
+
+	t.Run("a person's session is decided by the role gate", func(t *testing.T) {
+		ctx := WithScopeContext(context.Background(), ScopeContext{
+			ProjectID:     "proj_a",
+			PrincipalType: domain.AuthzPrincipalTypeUser,
+			PrincipalID:   "user_a",
 		})
 		require.NoError(t, requireBuildKindScopes(ctx, bundle))
 	})
@@ -209,6 +242,19 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		assert.Contains(t, err.Error(), "policy.write")
 	})
 
+	t.Run("missing oauth_settings.write is named", func(t *testing.T) {
+		ctx := WithScopeContext(context.Background(), ScopeContext{
+			ProjectID: "proj_a",
+			Scope:     []string{"release.write"},
+		})
+		err := requireBuildKindScopes(ctx, api.ConfigurationBundle{
+			OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true}),
+		})
+		require.Error(t, err)
+		assertDomainCode(t, err, domain.ErrReleasePermissionDenied().Code)
+		assert.Contains(t, err.Error(), "oauth_settings.write")
+	})
+
 	t.Run("empty kinds need no extra scope", func(t *testing.T) {
 		ctx := WithScopeContext(context.Background(), ScopeContext{
 			ProjectID: "proj_a",
@@ -216,4 +262,37 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		})
 		require.NoError(t, requireBuildKindScopes(ctx, api.ConfigurationBundle{}))
 	})
+}
+
+// The bundle's oauth singleton maps onto the build input under the project
+// the path names, so the service can validate it like branding.
+func TestMapBuildReleaseRequestMapsOAuth(t *testing.T) {
+	t.Parallel()
+
+	input, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{
+		Bundle: api.ConfigurationBundle{OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true})},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, input.OAuth)
+	assert.Equal(t, "proj_1", input.OAuth.ProjectID)
+	assert.True(t, input.OAuth.Enabled)
+
+	without, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{})
+	require.NoError(t, err)
+	assert.Nil(t, without.OAuth)
+}
+
+// An OAuth settings revision is read back under its own envelope, and its
+// errors map like branding's.
+func TestOAuthSettingsResponses(t *testing.T) {
+	t.Parallel()
+
+	resp := oauthSettingsRevisionResponse(&domain.OAuthSettings{ID: "oauthset_1", Enabled: true})
+	assert.Equal(t, "oauthset_1", resp.ID)
+	assert.True(t, resp.OAuth.Enabled)
+
+	assert.Equal(t, http.StatusNotFound, oauthSettingsErrorResponse(domain.ErrOAuthSettingsNotFound()).StatusCode)
+	assert.Equal(t, http.StatusForbidden, oauthSettingsErrorResponse(domain.ErrOAuthSettingsPermissionDenied()).StatusCode)
+	assert.Equal(t, http.StatusBadRequest, oauthSettingsErrorResponse(domain.ErrOAuthSettingsMissingProjectID()).StatusCode)
+	assert.Equal(t, http.StatusNotFound, errorResponse(domain.ErrOAuthSettingsNotFound()).StatusCode, "errorResponse routes the prefix")
 }

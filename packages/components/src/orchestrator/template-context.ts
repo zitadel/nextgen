@@ -18,9 +18,11 @@
  *    the control that started it shows progress; not on the wire.
  */
 import type {
+  CreateFlow201Client,
   CreateFlow201Step,
   CreateFlow201StepActionsItem,
   CreateFlow201StepChallenge,
+  CreateFlow201StepConsent,
   CreateFlow201StepFieldsItem,
   CreateFlow201StepGates,
   CreateFlow201StepIdentifier,
@@ -82,6 +84,20 @@ export type LiquidContext = {
    * change it.
    */
   identifier: CreateFlow201StepIdentifier | null;
+  /**
+   * What the visitor is asked to agree to, on the `consent` step the server
+   * inserts before it answers an OAuth client that is not the project's own
+   * (`step.consent`): who asks, where the answer goes, and what for.
+   */
+  consent: CreateFlow201StepConsent | null;
+  /**
+   * The OAuth client whose authorization request the flow answers
+   * (`FlowResponse.client`), on every step of such a flow: the application
+   * the visitor signs in to. `null` in a flow that answers none. The name is
+   * the client's own text, and a first-party client is the only one the
+   * project vouches for.
+   */
+  client: CreateFlow201Client | null;
   messages: readonly FlowMessage[];
   identity: FlowIdentity | null;
   errors: readonly FlowError[];

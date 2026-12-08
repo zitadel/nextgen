@@ -10,9 +10,11 @@ description: |
     its name
   - `idp`: an identity provider connection, matched on its `slug` and its
     `display_name`
+  - `application`: an application, matched on its `slug` and its `name`
 enum:
   - user
   - team
   - schema
   - flow_definition
   - idp
+  - application

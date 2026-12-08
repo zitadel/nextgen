@@ -64,6 +64,26 @@ The widgets are **browser** components. In SvelteKit, mount them in a
   `ZitadelLogout`) are where the browser lands after each flow.
 - **Session card.** `<ZitadelSession {project} />` renders the signed-in user.
 - **Callbacks** are optional props; see Widget props and events.
+- For your own UI (navigation, account menus), read who is signed in with the
+  `useSession()` store (it takes no arguments), and read it as `$session`. A
+  route guard or loader is not a component: there, await
+  `sessionStore().settled()` in the browser. It reads in the browser only: on a
+  server and during hydration it is `loading`, which is unknown, not signed out,
+  and its `error` status means no answer yet, so never redirect to sign-in on
+  `error` and keep no auth state of your own. A sign-out in place updates every
+  component by itself: the stock session and logout components fire their
+  sign-out event after the server cleared the session, and the hook reads again
+  on it. It does not read again on the flow-complete event, which fires before
+  the sign-in is exchanged for the session cookie; an app that completes a
+  sign-in in place and exchanges the handoff itself calls `refresh` once its
+  exchange is done. It reads the project that `configureZitadel()` set up in
+  this browser page. A mounted store also reads again when `configureZitadel()`
+  stores a configuration for the first time. The README has the result fields
+  and the statuses.
+- For an app's own UI that needs only who is signed in, read the user with the
+  `useUser()` store (it takes no arguments). It is the user view of the
+  session: it shares the read of `useSession`, loads the same way and never
+  carries a token. The README has the result fields and the statuses.
 
 ## Widget props and events
 
@@ -74,7 +94,7 @@ The widgets are **browser** components. In SvelteKit, mount them in a
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle from `configureZitadel(...)`. Wins over `projectId` and `proxyPath`. |
 | `projectId` | `string` | unset | Login, Logout, Session | Project id, read when no `project` handle is passed. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
-| `purpose` | `CreateFlowBodyPurpose` | `"login"` | Login | Flow purpose. |
+| `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Flow purpose. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
 | `postSignInUrl` | `string` | unset | Login | Where to navigate after a completed sign-in. When the page's `next` query parameter names a path on the same origin, as the server SDKs' middleware sets it for a signed-out visit to a protected route, the widget returns there instead. |
 | `forcePostSignInUrl` | `boolean` | `false` | Login | Navigates to `postSignInUrl` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own. |
@@ -119,8 +139,9 @@ here:
   optional. Read the types before passing a prop you are unsure of.
 
 The public exports are `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`,
-`configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, plus the
-`ZitadelConfig` / `ZitadelProject` types.
+`configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`,
+`useSession`, `sessionStore`, plus the `ZitadelConfig` /
+`ZitadelProject` and session types.
 
 ## Gotchas
 

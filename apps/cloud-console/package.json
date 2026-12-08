@@ -9,11 +9,11 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:all": "pnpm run test",
+    "test": "vitest run --coverage",
     "lint": "biome check ."
   },
   "dependencies": {
+    "@datadog/browser-rum-slim": "catalog:",
     "@vercel/analytics": "catalog:",
     "@vercel/speed-insights": "catalog:",
     "botid": "catalog:",
@@ -25,6 +25,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/react": "catalog:",
+    "@zitadel/api": "workspace:*",
     "@zitadel/cloud-functions": "workspace:*",
     "@zitadel/console": "workspace:*",
     "@zitadel/sdk-react": "workspace:*",

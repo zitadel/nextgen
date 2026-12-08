@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { formatDateTime } from "@/lib/date";
+import { formatDate, formatDateTime } from "@/lib/date";
 import { TEST_PROJECT_ID, scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
@@ -1498,7 +1498,7 @@ describe("user detail", () => {
     await renderDetail();
     await screen.findByRole("heading", { name: "maya@acme.com" });
 
-    expect(screen.getByText("active")).toBeInTheDocument();
+    expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText("Created")).toBeInTheDocument();
     // Derived rather than hardcoded: the screen renders the viewer's locale, so
     // asserting one locale's output would pass only on machines set to it.
@@ -1510,7 +1510,7 @@ describe("user detail", () => {
     expect(screen.getByText(expected)).toBeInTheDocument();
   });
 
-  it("leads with the display and subtitles the identifier when both resolve", async () => {
+  it("leads with the display and puts the identifier first on the identity line", async () => {
     stub({
       user: {
         id: USER_ID,
@@ -1523,7 +1523,9 @@ describe("user detail", () => {
     });
     await renderDetail();
     expect(await screen.findByRole("heading", { name: "Maya Patel" })).toBeInTheDocument();
-    expect(screen.getAllByText("maya@acme.com").length).toBeGreaterThanOrEqual(1);
+    const terms = screen.getAllByRole("term").map((term) => term.textContent);
+    expect(terms.slice(0, 2)).toEqual(["Identifier", "User ID"]);
+    expect(screen.getAllByRole("definition")[0]).toHaveTextContent("maya@acme.com");
   });
 
   it("omits status and created on a record the server has not stamped", async () => {
@@ -1542,7 +1544,7 @@ describe("user detail", () => {
     await screen.findByRole("heading", { name: "maya@acme.com" });
 
     expect(screen.queryByText("Created")).not.toBeInTheDocument();
-    expect(screen.queryByText("active")).not.toBeInTheDocument();
+    expect(screen.queryByText("Active")).not.toBeInTheDocument();
   });
 
   it("does not show a last sign-in — no field carries it", async () => {
@@ -1553,63 +1555,31 @@ describe("user detail", () => {
     expect(screen.queryByText(/Last sign-in/i)).not.toBeInTheDocument();
   });
 
-  it("shows when the passkey was verified on the Authentication tab", async () => {
-    stub();
-    await renderDetail();
-
-    await userEvent.click(await screen.findByRole("tab", { name: "Authentication" }));
-    const panel = within(screen.getByRole("tabpanel"));
-    expect(
-      panel.getByText(`Verified ${formatDateTime("2026-07-01T00:00:00Z")}`),
-    ).toBeInTheDocument();
-  });
-
-  it("shows when the password was set, in the same card as the passkey", async () => {
-    stub();
-    await renderDetail();
-
-    await userEvent.click(await screen.findByRole("tab", { name: "Authentication" }));
-    const panel = within(screen.getByRole("tabpanel"));
-    expect(panel.getByText("Password")).toBeInTheDocument();
-    // "Set", not the design's "Verified": the API records when it was set, and
-    // no check of it.
-    expect(panel.getByText(`Set ${formatDateTime("2026-04-28T13:32:00Z")}`)).toBeInTheDocument();
-  });
-
-  it("says when the user has no password", async () => {
-    stub({ password: {} });
+  async function openAuthentication() {
     await renderDetail();
     await userEvent.click(await screen.findByRole("tab", { name: "Authentication" }));
-    expect(within(screen.getByRole("tabpanel")).getByText("Not set")).toBeInTheDocument();
-  });
+    return within(screen.getByRole("tabpanel"));
+  }
 
-  it("keeps the card when the password read fails", async () => {
-    stub({ passwordStatus: 500 });
-    await renderDetail();
-    await userEvent.click(await screen.findByRole("tab", { name: "Authentication" }));
-    const panel = within(screen.getByRole("tabpanel"));
-    expect(panel.getByText("Could not be loaded")).toBeInTheDocument();
-    expect(panel.getByText(/^Verified /)).toBeInTheDocument();
-  });
-
-  it("counts several passkeys and dates the latest", async () => {
+  it("lists each passkey with its name, ID and registration date, newest first", async () => {
     stub({
       passkeys: [
-        { id: "pk_1", name: "MacBook", created_at: "2026-07-01T00:00:00Z" },
-        { id: "pk_2", name: "iPhone", created_at: "2026-07-02T00:00:00Z" },
+        { id: "upk_01OLDER", name: "Work laptop", created_at: "2026-07-12T00:00:00Z" },
+        { id: "upk_01NEWER", name: "Security key", created_at: "2026-11-21T00:00:00Z" },
       ],
     });
-    await renderDetail();
+    const panel = await openAuthentication();
 
-    await userEvent.click(await screen.findByRole("tab", { name: "Authentication" }));
-    expect(
-      within(screen.getByRole("tabpanel")).getByText(
-        `2 registered, last verified ${formatDateTime("2026-07-02T00:00:00Z")}`,
-      ),
-    ).toBeInTheDocument();
+    const card = within(panel.getByRole("region", { name: "Passkeys" }));
+    const [, newest, oldest] = card.getAllByRole("row");
+    expect(within(newest!).getByText("Security key")).toBeInTheDocument();
+    expect(within(newest!).getByText("upk_01NEWER")).toBeInTheDocument();
+    expect(within(newest!).getByText(formatDate("2026-11-21T00:00:00Z"))).toBeInTheDocument();
+    expect(within(oldest!).getByText("Work laptop")).toBeInTheDocument();
+    expect(card.getByRole("button", { name: "Copy passkey ID upk_01NEWER" })).toBeInTheDocument();
   });
 
-  it("counts passkeys from every page", async () => {
+  it("lists passkeys from every page", async () => {
     stub();
     server.use(
       http.get(`${USERS_URL}/${USER_ID}/passkeys`, ({ request }) =>
@@ -1623,22 +1593,107 @@ describe("user detail", () => {
             }),
       ),
     );
-    await renderDetail();
+    const panel = await openAuthentication();
 
-    await userEvent.click(await screen.findByRole("tab", { name: "Authentication" }));
+    const card = within(panel.getByRole("region", { name: "Passkeys" }));
+    expect(card.getByText("MacBook")).toBeInTheDocument();
+    expect(card.getByText("iPhone")).toBeInTheDocument();
+  });
+
+  it("says when no passkey is registered", async () => {
+    stub({ passkeys: [] });
+    const panel = await openAuthentication();
+
+    const card = within(panel.getByRole("region", { name: "Passkeys" }));
+    expect(card.getByText("No passkeys registered.")).toBeInTheDocument();
+    expect(card.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("says when the passkeys could not be loaded, with no sign-in notice", async () => {
+    stub({ password: {}, passkeysStatus: 500, identityLinks: [] });
+    const panel = await openAuthentication();
+
+    const card = within(panel.getByRole("region", { name: "Passkeys" }));
+    expect(card.getByText("Could not be loaded")).toBeInTheDocument();
+    expect(panel.queryByText(/cannot sign in/)).not.toBeInTheDocument();
+  });
+
+  it("shows a set password as a badge with the date it was set", async () => {
+    stub();
+    const panel = await openAuthentication();
+
+    expect(panel.getByText("Password")).toBeInTheDocument();
+    expect(panel.getByText("Set")).toHaveAttribute("data-slot", "badge");
+    expect(panel.getByText(formatDateTime("2026-04-28T13:32:00Z"))).toBeInTheDocument();
+  });
+
+  it("says when the user has no password", async () => {
+    stub({ password: {} });
+    const panel = await openAuthentication();
+    expect(panel.getByText("Not set")).toHaveAttribute("data-slot", "badge");
+  });
+
+  it("keeps both cards when the password read fails", async () => {
+    stub({ passwordStatus: 500 });
+    const panel = await openAuthentication();
+    expect(panel.getByText("Could not be loaded")).toBeInTheDocument();
     expect(
-      within(screen.getByRole("tabpanel")).getByText(
-        `2 registered, last verified ${formatDateTime("2026-07-02T00:00:00Z")}`,
-      ),
+      within(panel.getByRole("region", { name: "Passkeys" })).getByText("MacBook"),
     ).toBeInTheDocument();
   });
 
-  it("says when no passkey is set up", async () => {
-    stub({ passkeys: [] });
-    await renderDetail();
+  describe("the no sign-in method notice", () => {
+    const NOTICE = "This user cannot sign in because no sign-in method is configured.";
 
-    await userEvent.click(await screen.findByRole("tab", { name: "Authentication" }));
-    expect(within(screen.getByRole("tabpanel")).getByText("Not set up")).toBeInTheDocument();
+    it("says so when the user holds no password, passkey or linked provider", async () => {
+      stub({ password: {}, passkeys: [], identityLinks: [] });
+      const panel = await openAuthentication();
+      expect(panel.getByText(NOTICE)).toBeInTheDocument();
+      // The account status is a separate fact and stays as it is.
+      expect(screen.getByText("Active")).toBeInTheDocument();
+    });
+
+    it.each([
+      [
+        "a password",
+        { password: { set_at: "2026-04-28T13:32:00Z" }, passkeys: [], identityLinks: [] },
+      ],
+      [
+        "a passkey",
+        {
+          password: {},
+          passkeys: [{ id: "pk_1", name: "MacBook", created_at: "2026-07-01T00:00:00Z" }],
+          identityLinks: [],
+        },
+      ],
+      [
+        "a linked provider",
+        {
+          password: {},
+          passkeys: [],
+          identityLinks: [
+            { id: "idplink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
+          ],
+        },
+      ],
+    ])("stays out once the user holds %s", async (_, credentials) => {
+      stub(credentials);
+      server.use(http.post(IDPS_QUERY_URL, () => HttpResponse.json({ idps: [] })));
+      const panel = await openAuthentication();
+      expect(panel.getByText("Password")).toBeInTheDocument();
+      expect(panel.queryByText(NOTICE)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["the password", { passwordStatus: 500 }],
+      ["the passkeys", { passkeysStatus: 500 }],
+      ["the linked providers", { identityLinksStatus: 500 }],
+    ])("makes no claim when %s could not be read", async (_, failure) => {
+      stub({ password: {}, passkeys: [], identityLinks: [], ...failure });
+      const panel = await openAuthentication();
+      expect(panel.getByText("Could not be loaded")).toBeInTheDocument();
+      expect(panel.queryByText(NOTICE)).not.toBeInTheDocument();
+    });
   });
 
   it("still renders the screen when the passkey list fails", async () => {
@@ -1677,9 +1732,9 @@ describe("user detail", () => {
 
     await userEvent.click(await screen.findByRole("tab", { name: "Authentication" }));
     const panel = within(screen.getByRole("tabpanel"));
-    // Passkeys stay their own row; each provider account is a row of its own
-    // after it, in the order the links are listed.
-    expect(panel.getByText("Passkey")).toBeInTheDocument();
+    // Each provider account is a row of its own after the password, in the
+    // order the links are listed.
+    expect(panel.getByText("Password")).toBeInTheDocument();
     const providers = panel.getAllByRole("link").map((link) => link.textContent);
     expect(providers).toEqual(["Google", "GitHub"]);
     expect(panel.getAllByText(/^Linked .*2026/)).toHaveLength(2);
@@ -1722,8 +1777,10 @@ describe("user detail", () => {
     await userEvent.click(await screen.findByRole("tab", { name: "Authentication" }));
     const panel = within(screen.getByRole("tabpanel"));
     expect(panel.getByText("Could not be loaded")).toBeInTheDocument();
-    // The passkey row is unaffected.
-    expect(panel.getByText(/^Verified /)).toBeInTheDocument();
+    // The passkeys are unaffected.
+    expect(
+      within(panel.getByRole("region", { name: "Passkeys" })).getByText("MacBook"),
+    ).toBeInTheDocument();
   });
 
   it("offers delete, and returns to the list once it succeeds", async () => {

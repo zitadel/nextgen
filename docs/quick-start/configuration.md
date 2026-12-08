@@ -17,16 +17,22 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | `server.console_path`    | `NEXTGEN_SERVER_CONSOLE_PATH`    | `/ui/console`                                                       | Console URL prefix                                                                                     |
 | `server.public_base`     | `NEXTGEN_SERVER_PUBLIC_BASE`     | `https://nextgen.zitadel.cloud`                                     | Public origin browsers reach this deployment at; feeds the claim and dashboard URLs. Set to `http://localhost:8080` when running the server locally by hand; the CLI runtime (`zitadel start`) sets it itself. With platform bootstrap on, it is the platform project's one primary origin, so servers sharing a database need the same value. |
 | `server.console_origins` | `NEXTGEN_SERVER_CONSOLE_ORIGINS` | — (none) | Other origins the console is reached at, beside the origin of `server.public_base`, such as another hostname in front of the deployment. Like that origin, they may open any project's flow to preview its login; signing in to the platform project works only at `server.public_base`. A comma-separated list in the environment. |
-| `server.request_id_header` | `NEXTGEN_SERVER_REQUEST_ID_HEADER` | — (unset)                                                      | A header a proxy in front of the server sets to its own ID for each request, such as Vercel's `x-vercel-id`. The server then uses that ID in its logs, `X-Request-Id`, audit events and error pages. Set it only behind a proxy that overwrites the header, or a client chooses its own ID. |
+| `server.request_id_header` | `NEXTGEN_SERVER_REQUEST_ID_HEADER` | — (unset)                                                      | A header a proxy in front of the server sets to its own ID for each request, such as Vercel's `x-vercel-id`. The server then uses `req_` and that ID in its logs, `X-Request-Id`, audit events and error pages. Set it only behind a proxy that overwrites the header, or a client chooses its own ID. |
 | `server.idle_timeout`    | `NEXTGEN_SERVER_IDLE_TIMEOUT`    | `60s`                                                               | How long the server keeps a connection open while it waits for the next request. Behind a proxy that reuses its connections, set it above the proxy's own idle timeout, or to `0` to never close one: a `POST` the proxy sends as the server closes the connection ends as the proxy's 502. |
+
+## Console
+
+| YAML key                    | Environment                          | Default | Description |
+| --------------------------- | ------------------------------------ | ------- | ----------- |
+| `console.analytics.enabled` | `NEXTGEN_CONSOLE_ANALYTICS_ENABLED`  | `true`  | Lets the console send its page views to Zitadel's product analytics. Off, the console sends nothing and stores no ID. [What it sends](../../apps/docs/content/docs/reference/cli/telemetry.mdx#the-console). |
 
 ## Platform
 
 | YAML key                     | Environment                          | Default | Description                                                                                                                                            |
 | ----------------------------- | ------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `platform.bootstrap_project` | `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT`  | `false` | Provisions the well-known platform project (encryption/signing keys, default user schema, default login flow) at startup. Needed for `zitadel claim` and self-registration to work on this deployment. `zitadel start` turns it on itself; set it to `false` to opt out of the platform project and the local admin.   |
-| `platform.operators`         | `NEXTGEN_PLATFORM_OPERATORS`          | (empty) | User ids, comma-separated in the environment, of the platform-project users who administer every project of the deployment ([ADR 075](../adrs/075-platform-operators.md)). Reconciled at every start: listed users that exist are granted, and those an earlier list granted are revoked. Needs a platform project (`bootstrap_project` or `project_id`). |
-| `platform.project_id`        | `NEXTGEN_PLATFORM_PROJECT_ID`         | (empty) | Pins an existing project as the standalone Console's sign-in target, overriding the first-created-project fallback. Does **not** provision the platform project or enable claiming, self-registration, or personal teams — only `bootstrap_project` does that. Mutually exclusive with `bootstrap_project` unless set to its built-in id. Transitional ([Console ADR 0004](../../apps/console/docs/adrs/0004-console-deployment-modes.md)); expect it to be removed once bootstrap always provisions the platform project. |
+| `platform.bootstrap_project` | `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT`  | `false` | Provisions the well-known platform project (encryption/signing keys, default user schema, default login flow) when the server seeds: at startup, or in the `seed` command. Needed for `zitadel claim` and self-registration to work on this deployment. `zitadel start` turns it on itself; set it to `false` to opt out of the platform project and the local admin.   |
+| `platform.operators`         | `NEXTGEN_PLATFORM_OPERATORS`          | (empty) | User ids, comma-separated in the environment, of the platform-project users who administer every project of the deployment ([ADR 075](../adrs/075-platform-operators.md)). Reconciled at every seeding (a start, or the `seed` command): listed users that exist are granted, and those an earlier list granted are revoked. Needs a platform project (`bootstrap_project`, or `project_id` set to `proj_platform`). |
+| `platform.project_id`        | `NEXTGEN_PLATFORM_PROJECT_ID`         | (empty) | Empty, or `proj_platform`, the built-in platform project. Any other value stops the start: an ordinary project can't be the platform project, because its editors would write the sign-in setup of accounts that can be granted any project. Set to `proj_platform` without `bootstrap_project`, it keeps a platform project that an older bootstrap created on that project without seeding it. Empty and without `bootstrap_project`, the deployment has no platform project, and the Console signs in to the first project created ([Console ADR 0004](../../apps/console/docs/adrs/0004-console-deployment-modes.md)). |
 
 On a server you start by hand (Docker Compose, or the Go binary), set both to
 make claiming work against that deployment:
@@ -39,6 +45,87 @@ export NEXTGEN_SERVER_PUBLIC_BASE=http://localhost:8080
 A runtime started by `zitadel start` needs neither: the CLI sets both values
 itself and creates a local admin you reach with `zitadel console`.
 
+The server seeds when it starts: it creates the platform project, deploys the
+configuration it ships for it, imports the `--user-file` users and reconciles
+`platform.operators`. A deployment with several replicas, or one whose
+instances start on demand, can seed once as it deploys instead, with the same
+configuration the servers read:
+
+```sh
+nextgen migrate
+nextgen seed --user-file admin.json
+nextgen server --seed=false
+```
+
+`seed` wraps the platform project's keys with the master key and never
+generates one: give it the key the servers are configured with
+([Encryption keys](#encryption-keys)). A server started with `--seed=false`
+writes nothing by starting and refuses to start on a database nothing seeded.
+It logs an error that starts `platform project:` when the console cannot sign
+anyone in at its public base, which the next `seed` repairs. Write the flag
+with `=`: `--seed false` is refused.
+
+## OAuth
+
+| YAML key             | Environment                  | Default | Description |
+| -------------------- | ---------------------------- | ------- | ----------- |
+| `oauth.enabled`      | `NEXTGEN_OAUTH_ENABLED`      | `false` | Serves the OAuth 2.0 authorization server: a project's [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414) metadata at `/.well-known/oauth-authorization-server/oauth/<project_id>` and its endpoints under `/oauth/<project_id>`. A project's issuer answers only once the release deployed to that origin carries `oauth: { "enabled": true }`, except the JWKS at `/oauth/<project_id>/jwks`, which every existing project serves so tokens stay verifiable after a release turns OAuth off; with the switch off, those paths answer like any other path nothing serves. |
+| `oauth.jwks_max_age` | `NEXTGEN_OAUTH_JWKS_MAX_AGE` | `5m`    | How long a verifier may cache a project's JWKS at `/oauth/<project_id>/jwks`, sent as its `Cache-Control` max-age in whole seconds. Must be `0` or at least `1s`; a number needs a unit, such as `300s`. |
+| `oauth.client_document_hosts` | `NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS` | empty | With `oauth.client_documents`, the hosts whose client documents the platform project's issuer admits, as a list in YAML and separated by commas in the environment: `claude.ai,chatgpt.com`. A host is spelled as its client IDs spell it, in lower case and with `:port` only when they name one, and is matched whole: `claude.ai` does not admit `sub.claude.ai`. At most 64 hosts of at most 64 characters. Empty admits a document from any host. A document on a host not listed is never fetched, and a client whose host leaves the list is refused its next refresh. The list is deployed at start as the platform project's `auth.client.admit` [policy](../design/policies/catalog.md#authclientadmit); a list no policy takes stops the start. |
+| `oauth.consent_skip` | `NEXTGEN_OAUTH_CONSENT_SKIP` | `true` | Whether a remembered consent skips the consent step for a client whose identity is assured: one with a secret, or one whose answer goes to an https host off the person's device ([ADR 082](../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent)). Off, every client is asked, with the person's last answer ticked. Turn it off while a deployment's people cannot reach revoking a consent; the hosted cloud runs with it off. |
+| `oauth.first_party_clients` | `NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS` | empty | The clients the platform project's issuer asks no consent, by client ID, as a list in YAML and separated by commas in the environment: the deployment's own, such as the Console's and the CLI's. On that issuer an application's `first_party` flag decides nothing, since an admin of the platform project may publish an application; every other project's issuer keeps the flag. Empty asks every client of the platform issuer for consent. A client with a metadata document is always asked for consent, so a URL here stops the start, as does a client named twice. |
+| `oauth.client_documents` | `NEXTGEN_OAUTH_CLIENT_DOCUMENTS` | `true` | With `oauth.enabled`, the platform project's issuer serves a client nobody registered: one that presents the URL of its [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/) as its `client_id`, as Claude, ChatGPT, Codex, VS Code and Zed do when they connect to the MCP endpoint. Such a client holds no secret, and the person is asked for consent on every sign-in. Set it to `false` and only the clients of the project's applications sign people in; the issuer's metadata then no longer lists `client_id_metadata_document_supported`. A customer project's issuer serves no such client either way. |
+
+## Personal access tokens
+
+A person of the platform project creates a personal access token for a CI
+job or an agent with no person at hand: a bearer that acts as them, held to
+the scopes it was given, for at most 90 days
+([ADR 095](../adrs/095-personal-access-tokens.md)).
+
+| YAML key                         | Environment                              | Default | Description |
+| -------------------------------- | ---------------------------------------- | ------- | ----------- |
+| `personal_access_tokens.enabled` | `NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED` | `false` | Lets a person create, list and revoke their personal access tokens (`/api/v1/users/me/personal_access_tokens`), and the API and the MCP endpoint take one as `Authorization: Bearer`. Off, those operations answer `501` `not_implemented`, and a `zpat_…` bearer is refused as an unknown one. A server without a platform project serves none either way. |
+
+## MCP
+
+Experimental: its tools may change. The endpoint serves the API's operations
+to an AI agent as [Model Context Protocol](https://modelcontextprotocol.io)
+tools, one tool per operation ([ADR 092](../adrs/092-mcp-server.md)).
+
+| YAML key           | Environment                | Default | Description |
+| ------------------ | -------------------------- | ------- | ----------- |
+| `mcp.enabled`      | `NEXTGEN_MCP_ENABLED`      | `true`  | Serves the MCP endpoint at `/api/v1/mcp`, over streamable HTTP without sessions. A client sends a project secret as `Authorization: Bearer`, the credential the API takes, and each tool call is that operation's own request with it, so the endpoint gives a caller nothing the API does not. Set it to `false` to answer the path as any unknown path of the API. |
+
+- A client is shown the tools its credential's scopes cover: each operation
+  names the scopes it needs in the API's OpenAPI document. No setting of the
+  server adds or hides a tool. A project secret covers every scope, so a
+  client that holds one is shown the tools that create, change and delete as
+  well.
+- An operation an application's backend calls while a user signs in is never
+  a tool. One whose response carries a credential is a tool whose description
+  says so: `publishApplication`, `createInvitation` and `createProjectClaim`.
+  `buildRelease` is no tool either: its input alone, the files of
+  `.zitadel/`, outweighs what a tool may cost every session. An agent
+  publishes each kind of config with its own tool and calls `createRelease`.
+- A tool that deletes, revokes, rolls back or deploys asks the person at the
+  client to confirm first. A client that speaks a protocol revision before
+  `2026-07-28` cannot be asked, and gets an error result that says nothing was
+  sent. `cancelInvitation` is the exception: it is sent without the question,
+  so that any client can end an invitation's link.
+- The tools are built on the first request that carries a credential the
+  server accepts, so a server no agent connects to pays nothing for them.
+- With `oauth.enabled` on a server with a platform project, the endpoint
+  also takes an access token that project's issuer signed for a person, held
+  to the scopes it was issued with, and names its metadata
+  (`/.well-known/oauth-protected-resource/api/v1/mcp`) in the challenge of a
+  `401`. The issuer sends a person to the Console's sign-in page, which asks
+  for their consent when the client is not the platform project's own. What a
+  client still needs to get that far is in
+  [ADR 092 §8](../adrs/092-mcp-server.md#8-a-persons-token-on-the-same-endpoint).
+- Connect a client that sends a header, for example
+  `claude mcp add --transport http zitadel http://localhost:8080/api/v1/mcp --header "Authorization: Bearer $ZITADEL_PROJECT_SECRET"`.
+
 ## Database
 
 Configure exactly one dialect under `database:`, or omit it for the local
@@ -48,7 +135,6 @@ default.
 | -------------- | ------------------------------------------------------------------ | ------------------------------------------------- |
 | **SQLite**     | Local development, CLI binary runtime, small single-node / homelab | `database.sqlite` / `NEXTGEN_DATABASE_SQLITE`     |
 | **PostgreSQL** | Production and Docker Compose                                      | `database.postgres` / `NEXTGEN_DATABASE_POSTGRES` |
-| **Spanner**    | Production on Google Cloud Spanner                                 | `database.spanner` / `NEXTGEN_DATABASE_SPANNER`   |
 
 When `database:` is omitted, the server uses **SQLite** at
 `<server.data_dir>/zitadel.db` (local / homelab default).
@@ -65,27 +151,18 @@ database:
   postgres: postgres://zitadel:zitadel@localhost:5432/nextgen?sslmode=disable
 ```
 
-```yaml
-database:
-  spanner: projects/PROJECT/instances/INSTANCE/databases/DATABASE
-```
-
 Or via environment:
 
 ```sh
 export NEXTGEN_DATABASE_SQLITE='./nextgen-data/zitadel.db'
 # or
 export NEXTGEN_DATABASE_POSTGRES='postgres://zitadel:zitadel@localhost:5432/nextgen?sslmode=disable'
-# or
-export NEXTGEN_DATABASE_SPANNER='projects/PROJECT/instances/INSTANCE/databases/DATABASE'
 ```
 
 SQLite is intended for local development and small single-node deployments
-(single-writer limits apply). Use PostgreSQL or Spanner for production.
+(single-writer limits apply). Use PostgreSQL for production.
 `IgnoreCase` string filters use SQLite's `LOWER()`, which only folds ASCII —
 non-ASCII case folding (for example `Ü`/`ü`) can diverge from Postgres.
-Spanner authentication uses Application Default Credentials (ADC); this guide
-does not cover IAM setup.
 
 Migrations run automatically when the server starts.
 
@@ -124,6 +201,19 @@ such as a Vercel function, may not get to that write before it is paused. Set
 written, or after that long when the database does not answer. Requests in
 flight together still share a write.
 
+## Policy decision events
+
+| YAML key                  | Environment                       | Default | Description                                  |
+| ------------------------- | --------------------------------- | ------- | -------------------------------------------- |
+| `events.policy.decisions` | `NEXTGEN_EVENTS_POLICY_DECISIONS` | `deny`  | Which policy decisions are written as events |
+
+A project's policy decides on an operation such as setting a password. `deny`
+writes a `policy.evaluate.denied` event for each refusal, `all` also writes
+`policy.evaluate.allowed` for each operation the policy admits, and `none`
+writes neither. An event is written when the policy decides, separately from
+the operation, so it can be missing when the database does not answer, and an
+admitted operation can still fail afterwards.
+
 ## Audit event retention
 
 | YAML key                          | Environment                               | Default          | Description                                                    |
@@ -153,6 +243,48 @@ curl -fsS -H "Authorization: Bearer $TRIGGER_SECRET" https://zitadel.example.com
 
 The hosted cloud calls it from a Vercel Cron Job
 ([runbook](../runbooks/cloud.md#operating)).
+
+## Telemetry identity
+
+| YAML key                          | Environment                               | Default             | Description                                     |
+| --------------------------------- | ----------------------------------------- | ------------------- | ----------------------------------------------- |
+| `instrumentation.service_name`    | `NEXTGEN_INSTRUMENTATION_SERVICE_NAME`    | `Zitadel`           | `service.name` of every span, metric and log    |
+| `instrumentation.service_version` | `NEXTGEN_INSTRUMENTATION_SERVICE_VERSION` | the release version | `service.version` of every span, metric and log |
+
+- `service_version` tells deployments apart where many deployments ship one
+  release, such as one per commit: a backend such as Datadog compares a
+  deployment with the one before it by this version.
+- A binary built with a commit stamped in also names it and the repository,
+  as `vcs.ref.head.revision` and `vcs.repository.url.full`: the attributes
+  Datadog links a span or an error to its source code by.
+
+## Telemetry on a paused host
+
+| YAML key                     | Environment                          | Default | Description                                                           |
+| ---------------------------- | ------------------------------------ | ------- | --------------------------------------------------------------------- |
+| `instrumentation.idle_flush` | `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH` | `0s`    | Bound of the export started by the request after the server went idle |
+
+- A host that pauses an instance once no request is in flight, such as a
+  Vercel function, pauses it in the middle of an export, and what that
+  export carried is lost. With `idle_flush` set, to `1m` for example, the
+  request that follows one that left the server idle starts an export of
+  the spans and metric points the server holds, in the background, so it
+  runs while that request holds the instance. No response waits for
+  telemetry.
+- `idle_flush` bounds that export. One that fails, or outlasts the
+  bound because the host paused it, logs `telemetry flush failed`, and
+  what it carried is lost. The spans of the request that left the server
+  idle wait for the next request, or for the flush on SIGTERM when the
+  host shuts the instance down. The OTLP exporters and the span batcher
+  bound each export on their own (`OTEL_EXPORTER_OTLP_TIMEOUT`, 10 s, and
+  `OTEL_BSP_EXPORT_TIMEOUT`, 30 s): raise them to `idle_flush` too, or a
+  shorter pause still drops the export.
+- What a handler still waits for after writing its response (the
+  request's audit write, `events.request.flush_wait`) still runs before
+  the response ends. A response with a declared `Content-Length` could
+  otherwise reach the client whole before that, so its last byte waits
+  until the handler has returned. Headers and the rest of the body stream
+  as usual.
 
 ## Logging
 
@@ -221,7 +353,21 @@ instrumentation:
   `OTEL_BSP_SCHEDULE_DELAY` in milliseconds, or 5 seconds. The SDK takes
   `OTEL_BSP_SCHEDULE_DELAY=0` as is, which keeps a CPU core busy.
 - A traced request keeps all of its spans, including one span per database
-  statement.
+  statement. On PostgreSQL each query on the wire has a `pgx.query` span of
+  its own, with the first word of the statement (`SELECT`, `INSERT`, `BEGIN`,
+  `COMMIT`) as `db.operation.name`, and a wait of a millisecond or more for a
+  pooled connection has a `pgx.acquire` span. No span carries SQL text,
+  arguments or error messages.
+- Every request has one server span, with `http.request.method` and
+  `http.response.status_code`. It starts before any middleware runs and ends
+  when the response is written. The span of an API operation is named after
+  the operation (`GetMyUser`) and carries `http.route`. The span of any other
+  request, such as a `404`, a `405`, the OpenAPI document or a console file,
+  is named after its method and has no `http.route`.
+- A request to the MCP endpoint also carries its JSON-RPC method as
+  `mcp.method.name` (`tools/list`, `tools/call`), or `_OTHER` for a method
+  the MCP specification does not name, so a tool call can be measured apart
+  from the lists that share its route.
 
 With `trust_remote_spans` off (the default), an incoming `traceparent`,
 `tracestate` or `baggage` header is ignored and every request starts a new
@@ -257,6 +403,7 @@ instrumentation:
 | `instrumentation.metric.exporter.insecure`          | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_INSECURE`          | `false` | Plain-text connection for `grpc` and `http`     |
 | `instrumentation.metric.exporter.batch_duration`    | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION`    | `60s`   | Interval between exports for push exporters     |
 | `instrumentation.metric.exporter.google_project_id` | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_GOOGLE_PROJECT_ID` | unset   | Google Cloud project for the `google` exporter  |
+| `instrumentation.metric.drop`                       | `NEXTGEN_INSTRUMENTATION_METRIC_DROP`                       | unset   | Instruments that record and export nothing      |
 
 - `exporter.type`: `none`, `stdout`, `stderr`, `grpc`, `http`, `google` (set
   `exporter.google_project_id`), `prometheus`, `auto`.
@@ -273,6 +420,14 @@ instrumentation:
   box, use `auto` with `OTEL_METRICS_EXPORTER=prometheus`: that serves
   `/metrics` on `localhost:9464`, or on the host and port
   `OTEL_EXPORTER_PROMETHEUS_HOST` and `OTEL_EXPORTER_PROMETHEUS_PORT` name.
+- `drop` lists instruments by name, comma-separated in the environment, for
+  a backend that bills per series. A dropped instrument records nothing; a
+  statement outside a traced request then also skips the stack walk that
+  names it. With tracing on, the spans cover what the two duration
+  histograms measure: every request and every storage statement is a span,
+  timed and named the same way, though only for the requests the trace
+  fraction samples. A name that is not one of the instruments below, or
+  one of the API's request instruments, stops the server from starting.
 - `exporter.batch_duration` is how often a push exporter (`stdout`, `stderr`,
   `grpc`, `http`, `google`) sends what it collected. Left unset, the
   OpenTelemetry default applies: `OTEL_METRIC_EXPORT_INTERVAL`, or 60 seconds.
@@ -318,20 +473,34 @@ is `zitadel_auth_attempt_outcomes_total`.
 
 | Instrument | Type | Unit | Attributes | What it measures |
 | --- | --- | --- | --- | --- |
-| `db.client.operation.duration` | histogram | `s` | `db.system.name`: `postgresql`, `sqlite`, `gcp.spanner`; `db.query.summary`: fixed in code | Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned; Spanner times a statement including the callback that reads its rows. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not. |
+| `db.client.operation.duration` | histogram | `s` | `db.system.name`: `postgresql`, `sqlite`; `db.query.summary`: fixed in code | Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not. |
 | `db.client.connection.count` | updowncounter | `{connection}` | `db.client.connection.pool.name`: `postgres`, `sqlite`; `db.client.connection.state`: `idle`, `used` | Connections of a database pool, by state. |
 | `db.client.connection.max` | updowncounter | `{connection}` | `db.client.connection.pool.name`: `postgres`, `sqlite` | The most connections a database pool will open. |
 | `zitadel.auth.credential.validation.duration` | histogram | `s` | `result`: `valid`, `revoked`, `invalid`, `error` | Duration of validating a bearer credential: decrypting it, checking its claims and, for a revocable one, reading its token record. |
 | `zitadel.auth.token.revocation_checks` | counter | `{check}` | `result`: `active`, `revoked`, `error` | Token record lookups made to see whether a credential was revoked. Credentials that cannot be revoked, or that carry no token id, are not checked and not counted. |
-| `zitadel.auth.password.verification.duration` | histogram | `s` | `purpose`: `login`, `history`; `result`: `match`, `updated`, `mismatch`, `error` | Duration of verifying a password against its stored hash. `updated` is a match on a hash outdated for the project's method, so the verify also computed (or attempted) a new hash: two hashes for one sign-in; it occurs for the `login` purpose only. |
-| `zitadel.auth.attempt.outcomes` | counter | `{proof}` | `check`: `user`, `password`, `passkey`, `passkey_registration`; `result`: `success`, `rejected`, `error` | Authentication proofs verified through auth attempts, by kind of proof and outcome. SSO sign-ins are not counted. |
+| `zitadel.auth.password.verification.duration` | histogram | `s` | `purpose`: `login`, `history`; `result`: `match`, `updated`, `mismatch`, `error`, `busy` | Duration of verifying a password against its stored hash. `updated` is a match on a hash outdated for the project's method, so the verify also computed (or attempted) a new hash: two hashes for one sign-in; it occurs for the `login` purpose only. |
+| `zitadel.auth.attempt.outcomes` | counter | `{proof}` | `check`: `user`, `password`, `passkey`, `passkey_registration`; `result`: `success`, `rejected`, `error`, `busy` | Authentication proofs verified through auth attempts, by kind of proof and outcome. SSO sign-ins are not counted. |
 | `zitadel.crypto.key_chain.resolution.duration` | histogram | `s` | `key.kind`: `master`, `project` | Duration of unwrapping an encryption key that was not in the crypter cache, including resolving any wrapping key that is not cached either. Only a resolution that produced a crypter is recorded; a failed unwrap is not. Reading the key row is a storage statement and is part of db.client.operation.duration. |
 | `zitadel.flow.step.transitions` | counter | `{transition}` | `operation`: `start`, `submit`, `render`; `result`: `step`, `complete`, `error` | Flow engine operations, by entry point and where they left the flow. Step names are defined per project and are deliberately not an attribute. |
 | `zitadel.audit.insert.duration` | histogram | `s` | `source`: `request`, `event` | Duration of one audit insert: a single event in its transaction, or one attempt to write a batch of buffered request events (a retried batch is timed per attempt). |
 | `zitadel.audit.events.written` | counter | `{event}` | `type`: fixed in code | Audit events handed to storage successfully, by event type. An event written inside a transaction that later rolls back is still counted. |
+| `zitadel.mcp.tool.calls` | counter | `{call}` | `result`: `success`, `failed`, `invalid`, `outside`, `held`; `mcp.revision`: `can_ask`, `cannot_ask` | Tool calls on the MCP endpoint, one per tools/call request for a tool the endpoint offers, by what became of them and whether the client's protocol revision can ask its user. A call that needs its user's yes counts twice: `held` when it is answered with the question, then again when the client sends it with the answer. A name no tool has is refused by the protocol library and not counted. The tool and the client's name are deliberately not attributes; the call's request.api event records them. |
+| `zitadel.mcp.confirmations` | counter | `{call}` | `result`: `asked`, `accepted`, `declined`, `cannot_ask`, `unasked` | MCP tool calls that need their user's yes, by what became of the question. One call usually counts twice: `asked`, then `accepted` or `declined` when the client sends it again. |
+| `zitadel.jobs.taken` | counter | `{job}` | `name`: fixed in code | Jobs leased for Perform by the Engine, by handler name. DeadOnTake expiries are not counted here. |
+| `zitadel.jobs.completed` | counter | `{job}` | `name`: fixed in code | Jobs whose Perform succeeded and Complete matched the lease token, by handler name. |
+| `zitadel.jobs.failed` | counter | `{job}` | `name`: fixed in code | Jobs whose Perform returned an error and Fail was applied, by handler name. |
+| `zitadel.jobs.dead` | counter | `{job}` | `name`: fixed in code | Queued jobs that Fail moved to dead (max_attempts reached), by handler name. |
+| `zitadel.jobs.expired` | counter | `{job}` | `name`: fixed in code | Queued jobs Take marked dead for past not_after without Perform (DeadOnTake), by handler name. |
+| `zitadel.jobs.perform.duration` | histogram | `s` | `name`: fixed in code | Duration of one handler Perform, by handler name. |
+| `zitadel.jobs.take.lag` | histogram | `s` | `name`: fixed in code | Wall time from the job's run_at until Take leased it for Perform, by handler name. |
 | `zitadel.cache.lookups` | counter | - | `cache`: fixed in code; `result`: `hit`, `miss` | Cache lookups, split into hits and misses. |
 | `zitadel.cache.evictions` | counter | - | `cache`: fixed in code | Entries dropped from a cache because it was full. |
 | `zitadel.cache.entries` | gauge | - | `cache`: fixed in code | Entries currently held in a cache. |
+| `zitadel.password_hashing.in_flight` | gauge | - |  | Password hashes currently running. |
+| `zitadel.password_hashing.waiting` | gauge | - |  | Password hashes waiting for a slot. |
+| `zitadel.password_hashing.memory_reserved` | gauge | `By` |  | Memory the running password hashes are budgeted to use. |
+| `zitadel.password_hashing.rejected` | counter | - |  | Password hashes refused because no slot freed up within the configured wait. |
+| `zitadel.password_hashing.wait_duration` | histogram | `s` |  | Time a password hash waited for a slot, whether it got one or not; 0 when one was free. |
 
 ## Config file search paths
 

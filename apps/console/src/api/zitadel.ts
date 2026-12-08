@@ -1,4 +1,7 @@
-import { configureZitadel, getApi } from "@zitadel/api/config";
+import { createZitadelApi } from "@zitadel/api/client";
+import { configureZitadel, getClient } from "@zitadel/api/config";
+
+import { SessionCsrf } from "@/auth/csrf";
 
 /**
  * Console SDK configuration (Console ADR 0002).
@@ -13,7 +16,7 @@ import { configureZitadel, getApi } from "@zitadel/api/config";
  *   #1300): the session cookie rides along, as in production.
  * - **Production** — the built console is embedded in the Go binary, which
  *   serves the API under `/api/v1` (`buildHTTPMux`, ADR 077). Requests go
- *   to `/api/v1/flow`, `/api/v1/sessions/me`, … on the same origin, carrying
+ *   to `/api/v1/flows`, `/api/v1/sessions/me`, … on the same origin, carrying
  *   the session cookie and (on public-plane calls) the
  *   runtime-discovered publishable key.
  *
@@ -33,7 +36,15 @@ import { configureZitadel, getApi } from "@zitadel/api/config";
  * names a path or an origin. An empty var counts as unset, as it does for the
  * dev proxy (`vite.config.ts`).
  */
-export const apiBase = import.meta.env.VITE_CONSOLE_API_BASE || "";
+export const apiBase = readApiBase(import.meta.env.VITE_CONSOLE_API_BASE);
+
+/**
+ * The API base for a raw `VITE_CONSOLE_API_BASE` value: the value itself, or
+ * `""` when it is unset or empty.
+ */
+export function readApiBase(raw: string | undefined): string {
+  return raw || "";
+}
 
 /**
  * The app-wide `ZitadelProject` handle — root ADR 016: configure once,
@@ -45,5 +56,21 @@ export const apiBase = import.meta.env.VITE_CONSOLE_API_BASE || "";
  */
 export const project = configureZitadel({ proxyPath: apiBase, projectId: "" });
 
-/** Typed Zitadel API client, base URL pre-bound, no client-held token. */
-export const api = getApi(project);
+/**
+ * The origin the console's API requests go to: the page's own, unless
+ * `VITE_CONSOLE_API_BASE` names another. The session's CSRF token is sent only
+ * there.
+ */
+const apiOrigin = new URL(apiBase || "/", window.location.href).origin;
+
+/**
+ * The session's CSRF token, which `src/auth/session.ts` loads and drops and
+ * every write to the API's origin carries.
+ */
+export const csrf = new SessionCsrf(apiOrigin);
+
+/**
+ * Typed Zitadel API client: the project's client (base URL, no client-held
+ * token), sending through {@link csrf}.
+ */
+export const api = createZitadelApi(getClient(project).with({ fetch: csrf.fetch }));

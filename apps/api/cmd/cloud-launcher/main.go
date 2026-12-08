@@ -17,7 +17,7 @@
 //     add the key the data is still wrapped with, marked for decryption only;
 //     the server re-wraps every project key to the current one at startup.
 //   - The optional bootstrap admin document, BOOTSTRAP_ADMIN_USER_JSON_B64,
-//     becomes a --user-file.
+//     becomes a --user-file of the seeding.
 //   - The audit event purge. A function runs only while it serves a request,
 //     so the server's own hourly purge cannot run here: a Vercel Cron Job
 //     (repo-root vercel.json) calls the server's retention trigger instead,
@@ -33,16 +33,26 @@
 //     JSON and the public base is the deployment's URL unless a NEXTGEN_*
 //     variable says otherwise. The URLs Vercel serves the deployment at are
 //     added to NEXTGEN_SERVER_CONSOLE_ORIGINS, whatever it already names.
+//   - The OAuth authorization server is on, so an MCP client signs a person
+//     in, and its platform issuer fetches client documents from the hosts of
+//     the MCP clients that publish one (clientDocumentHosts) and from no
+//     other, unless a NEXTGEN_OAUTH_* variable says otherwise.
 //
-// A deployment migrates at deploy time, never at startup: a turbo task runs
-// `launcher migrate` after compiling, which creates a preview's database when
-// it is missing and runs the server's migrate command against the direct
-// URL. The serving invocation refuses --migrate, so a function cannot change
-// a schema by starting. The build also parses everything the function needs
-// to start (parseServing), so a deployment whose function could not start
-// fails its build and never replaces the deployment that serves. A local run
-// without CLOUD_DATABASE_URL (`pnpm run cloud`, scripts/run-cloud.mjs) has no
-// build step, so it migrates its own database before serving.
+// A deployment migrates and seeds at deploy time, never at startup. A turbo
+// task runs `launcher migrate` after compiling, which creates a preview's
+// database when it is missing and runs the server's migrate command against
+// the direct URL. The next runs `launcher seed`: the server's seed command,
+// with the function's own configuration and through the pooled URL it serves
+// from, creates the platform project, deploys the configuration the server
+// ships for it, imports the bootstrap admin and reconciles the platform
+// operators. The serving invocation refuses --migrate and starts the server
+// with --seed=false, so a function writes nothing by starting, and a seeding
+// that fails fails the build instead of every cold start. The build also
+// parses everything the function needs to start (parseServing), so a
+// deployment whose function could not start fails its build and never
+// replaces the deployment that serves. A local run (`pnpm run cloud`,
+// scripts/run-cloud.mjs) has no build step, so it seeds when it starts, and
+// without CLOUD_DATABASE_URL migrates its own database first.
 //
 // `launcher drop-preview` removes preview databases from the preview cluster:
 // a merged branch's, or every one no deployment stamped for a while
@@ -56,20 +66,27 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/KimMachineGun/automemlimit/memlimit"
+	"github.com/ogen-go/ogen/otelogen"
 	"gopkg.in/yaml.v3"
 
 	"github.com/zitadel/nextgen/cmd/server"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
+	"github.com/zitadel/nextgen/internal/build"
 	"github.com/zitadel/nextgen/internal/crypto"
+	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 )
 
 const (
@@ -89,6 +106,12 @@ const (
 	requestEventFlushWait = "2s"
 )
 
+// clientDocumentHosts are the hosts of the client ID metadata documents the
+// MCP clients publish (ADR 092 §8), as their client IDs spell them: Claude
+// and Claude Code, ChatGPT and Codex, VS Code, Zed, goose and Antigravity. A
+// client whose document lives elsewhere is refused before anything is fetched.
+var clientDocumentHosts = []string{"claude.ai", "chatgpt.com", "vscode.dev", "zed.dev", "goose-docs.ai", "antigravity.google"}
+
 // servingParams size the pgx pool of one function instance and keep pgx off
 // named prepared statements, so nothing depends on the pooler tracking them
 // across its server connections. A parameter the URL already carries wins.
@@ -102,6 +125,16 @@ var keyIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "migrate" {
 		if err := runMigrate(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "launcher:", err)
+			if errors.Is(err, errPrepareFailed) {
+				os.Exit(64)
+			}
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "seed" {
+		if err := runSeed(); err != nil {
 			fmt.Fprintln(os.Stderr, "launcher:", err)
 			if errors.Is(err, errPrepareFailed) {
 				os.Exit(64)
@@ -128,8 +161,8 @@ func main() {
 	}
 }
 
-// errPrepareFailed marks a prepareMigration/prepareServer failure (exit 64)
-// rather than a migrate/server execution failure (exit 1).
+// errPrepareFailed marks a prepareMigration/prepareSeed/prepareServer failure
+// (exit 64) rather than a migrate/seed/server execution failure (exit 1).
 var errPrepareFailed = errors.New("prepare failed")
 
 // executeServer runs the nextgen server command with args. Tests replace it.
@@ -141,9 +174,10 @@ var executeServer = func(args []string) error {
 
 // runMigrate prepares and runs deploy-time migrations. On a preview, when the
 // sticky branch database cannot remigrate after a version renumber (goose
-// out-of-order, or ADD COLUMN colliding with columns left under the old
-// version number), drop the preview database once, recreate it, and remigrate
-// from empty. Production is never dropped.
+// out-of-order, ADD COLUMN colliding with columns left under the old version
+// number, or CREATE TABLE colliding with tables left under the old version
+// number), drop the preview database once, recreate it, and remigrate from
+// empty. Production is never dropped.
 func runMigrate(extra []string) error {
 	args, err := prepareMigration(extra)
 	if err != nil {
@@ -170,6 +204,94 @@ func runMigrate(extra []string) error {
 		return fmt.Errorf("%w: %v", errPrepareFailed, err)
 	}
 	return executeServer(args)
+}
+
+// runSeed is the deploy-time seeding, the build step after runMigrate. One
+// seeding runs per database at a time (withSeedLock): two builds of a branch
+// would otherwise each store the platform's schema and deploy a release of
+// their own. A local run has no build step and seeds when it starts.
+func runSeed() error {
+	env := os.Getenv("VERCEL_ENV")
+	if !deployed(env) {
+		fmt.Fprintln(os.Stderr, "launcher: not a deployment, nothing to seed here: a local run seeds its database when it starts")
+		return nil
+	}
+	lockDSN, _, err := deploymentDatabase(env)
+	if err != nil {
+		return fmt.Errorf("%w: %v", errPrepareFailed, err)
+	}
+	args, cleanup, err := prepareSeed()
+	if err != nil {
+		return fmt.Errorf("%w: %v", errPrepareFailed, err)
+	}
+	defer cleanup()
+	return withSeedLock(context.Background(), lockDSN, func() error { return executeServer(args) })
+}
+
+// deploymentDatabase is the direct URL of the database a deployment's build
+// migrates and seeds: the migrator URL, with a preview's own database swapped
+// in, whose name comes back too. Production is only ever changed from its
+// production branch, so a production build of any other branch (a promoted
+// preview, which Vercel rebuilds with production variables, or a CLI deploy)
+// fails instead.
+func deploymentDatabase(env string) (dsn, preview string, err error) {
+	ref := gitRef()
+	if env == "production" {
+		if branch := productionBranch(); ref != branch {
+			return "", "", fmt.Errorf("refusing to change production from %q: production deploys from %q (CLOUD_PRODUCTION_BRANCH)", ref, branch)
+		}
+	}
+	base := os.Getenv(migratorDatabaseURLVar)
+	if base == "" {
+		return "", "", fmt.Errorf("%s must be set for a %s deployment", migratorDatabaseURLVar, env)
+	}
+	if env != "preview" {
+		return base, "", nil
+	}
+	if preview, err = previewDatabaseName(ref); err != nil {
+		return "", "", err
+	}
+	if dsn, err = withDatabase(base, preview); err != nil {
+		return "", "", err
+	}
+	return dsn, preview, nil
+}
+
+// prepareSeed renders the function's configuration for the server's seed
+// command and returns its arguments, and what removes the files again: they
+// hold the master key and the admin's password hash, and the build machine
+// has no use for them once it has seeded. The seeding exports no telemetry:
+// it runs on a build machine, whose log has every line it prints, and like the
+// migration it sends a backend nothing under the server's name.
+func prepareSeed() (args []string, cleanup func(), err error) {
+	cleanup = func() {
+		dataDir := os.Getenv("NEXTGEN_SERVER_DATA_DIR")
+		if dataDir == "" {
+			return
+		}
+		_ = os.Remove(filepath.Join(dataDir, configFile))
+		_ = os.Remove(filepath.Join(dataDir, adminFile))
+	}
+	r, err := render()
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	admin, err := r.adminArgs()
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	// The seeding makes the public base the platform project's one primary
+	// origin, where the console signs operators in. Without the URL Vercel
+	// serves the deployment at, it would be the server's built-in default.
+	base := os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE")
+	if base == "" {
+		cleanup()
+		return nil, nil, errors.New("the build does not know the deployment's URL: set NEXTGEN_SERVER_PUBLIC_BASE, or enable access to System Environment Variables on the Vercel project (VERCEL_PROJECT_PRODUCTION_URL, VERCEL_BRANCH_URL, VERCEL_URL)")
+	}
+	fmt.Fprintf(os.Stderr, "launcher: seeding the %s database%s for %s\n", describeEnv(r.env), r.database, base)
+	return append([]string{"seed", "--config", r.configPath}, admin...), cleanup, nil
 }
 
 const dropPreviewUsage = "usage: launcher drop-preview [--dry-run] (--idle-days <n> | [--] <branch>...)"
@@ -263,15 +385,17 @@ func idlePreviewDatabases(databases []previewDatabase, cutoff time.Time) (idle [
 
 // shouldRecreatePreviewOnMigrateError reports migrate failures that a fresh
 // empty preview database would clear after a migration renumber on the branch:
-// goose out-of-order versions, or Postgres duplicate_column (42701) when the
-// sticky DB still has columns from the migration under its previous number.
+// goose out-of-order versions, Postgres duplicate_column (42701), or
+// duplicate_table (42P07) when the sticky DB still has objects from the
+// migration under its previous number.
 func shouldRecreatePreviewOnMigrateError(err error) bool {
 	if err == nil {
 		return false
 	}
 	msg := err.Error()
 	return strings.Contains(msg, "missing (out-of-order) migration") ||
-		strings.Contains(msg, "SQLSTATE 42701")
+		strings.Contains(msg, "SQLSTATE 42701") ||
+		strings.Contains(msg, "SQLSTATE 42P07")
 }
 
 // productionBranch is the branch production deploys from: main, unless
@@ -292,25 +416,47 @@ func deployed(env string) bool {
 	return env == "production" || env == "preview"
 }
 
+// systemMemory is the memory of the machine the server runs on; a variable,
+// so tests can stand in for it.
+var systemMemory = memlimit.FromSystem
+
+// vercelDefaults sets what a Vercel deployment's server runs with by default.
+// An explicit value keeps winning.
+//
+// A Vercel function runs in a VM sized to the function's memory, with no
+// cgroup memory controller the server could read a limit from: the server
+// would then run without a Go memory limit, fall back to a fixed password
+// hashing budget, and warn about both on every start. The VM's memory is the
+// function's, so the Go memory limit is the share of it the server takes of
+// a cgroup limit (automemlimit's default ratio, 0.9). The server runs in
+// this process, whose runtime read GOMEMLIMIT when it started, so the limit
+// is set on the runtime too; the variable tells the server's own detection
+// that the limit is already chosen.
+func vercelDefaults() error {
+	if os.Getenv("GOMEMLIMIT") != "" {
+		return nil
+	}
+	total, err := systemMemory()
+	if err != nil || total == 0 || total/10*9 > math.MaxInt64 {
+		return nil
+	}
+	limit := total / 10 * 9
+	debug.SetMemoryLimit(int64(limit))
+	return os.Setenv("GOMEMLIMIT", strconv.FormatUint(limit, 10))
+}
+
 // prepareMigration is the deploy-time mode: it creates a preview's database
 // when it is missing and points the server's migrate command at the direct
-// URL of the deployment's database. Production migrates only from its
-// production branch, so a production build of any other branch (a promoted
-// preview, which Vercel rebuilds with production variables, or a CLI deploy)
-// fails instead of changing the schema.
+// URL of the deployment's database (deploymentDatabase). A local run migrates
+// whatever the migrator URL, or else the server's own configuration, names.
 func prepareMigration(extra []string) ([]string, error) {
 	env := os.Getenv("VERCEL_ENV")
-	ref := gitRef()
-	if env == "production" {
-		if branch := productionBranch(); ref != branch {
-			return nil, fmt.Errorf("refusing to migrate production from %q: production deploys from %q (CLOUD_PRODUCTION_BRANCH)", ref, branch)
-		}
-	}
 	dsn := os.Getenv(migratorDatabaseURLVar)
-	if dsn == "" && deployed(env) {
-		return nil, fmt.Errorf("%s must be set for a %s deployment", migratorDatabaseURLVar, env)
-	}
 	if deployed(env) {
+		target, preview, err := deploymentDatabase(env)
+		if err != nil {
+			return nil, err
+		}
 		if err := checkServedThroughPooler(os.Getenv(databaseURLVar), dsn); err != nil {
 			return nil, err
 		}
@@ -321,18 +467,12 @@ func prepareMigration(extra []string) ([]string, error) {
 		if _, err := parseServing(env); err != nil {
 			return nil, fmt.Errorf("the serving function would refuse to start: %w", err)
 		}
-	}
-	if dsn != "" && env == "preview" {
-		name, err := previewDatabaseName(ref)
-		if err != nil {
-			return nil, err
+		if preview != "" {
+			if err := ensureDatabase(context.Background(), dsn, preview, gitRef(), time.Now()); err != nil {
+				return nil, err
+			}
 		}
-		if err := ensureDatabase(context.Background(), dsn, name, ref, time.Now()); err != nil {
-			return nil, err
-		}
-		if dsn, err = withDatabase(dsn, name); err != nil {
-			return nil, err
-		}
+		dsn = target
 	}
 	if dsn != "" {
 		if err := os.Setenv("NEXTGEN_DATABASE_POSTGRES", dsn); err != nil {
@@ -449,11 +589,11 @@ func parseServing(env string) (*serving, error) {
 		s.adminID = admin.Header.ID
 	}
 
-	// Without it a deployment would never purge: the cron job is the only
-	// caller of the purge, and the server refuses a call without the secret.
+	// Without it a deployment would never purge or drain jobs: the cron jobs
+	// are the only callers, and the server refuses a call without the secret.
 	s.cronSecret = os.Getenv("CRON_SECRET")
 	if s.cronSecret == "" && deployed(env) {
-		return nil, fmt.Errorf("CRON_SECRET must be set for a %s deployment: the cron job that purges expired audit events authenticates with it", env)
+		return nil, fmt.Errorf("CRON_SECRET must be set for a %s deployment: the cron jobs that purge expired audit events and drain due background jobs authenticate with it", env)
 	}
 	if s.cronSecret != "" {
 		if err := audit.CheckTriggerSecret(s.cronSecret); err != nil {
@@ -463,15 +603,28 @@ func parseServing(env string) (*serving, error) {
 	return s, nil
 }
 
-// prepareServer renders the config and bootstrap files from the environment
-// and returns the server arguments. Secrets leave the environment once they
-// are on disk, so the server process does not carry them.
-func prepareServer(extra []string) ([]string, error) {
-	for _, arg := range extra {
-		if arg == "--migrate" || strings.HasPrefix(arg, "--migrate=") {
-			return nil, errors.New("refusing --migrate; migrations run in the build step (launcher migrate), never in the serving function")
-		}
-	}
+// What render writes into the data dir.
+const (
+	configFile = "nextgen.yaml"
+	adminFile  = "admin-user.json"
+)
+
+// rendered is the function's configuration once it is in the config file and
+// in the environment the server's commands read.
+type rendered struct {
+	*serving
+	env        string
+	dataDir    string
+	configPath string
+	port       string
+}
+
+// render writes the config file and sets the environment the server reads,
+// from what parseServing finds. The server and the deploy-time seeding both
+// start from it, so the seeding seeds what the function serves. Secrets leave
+// the environment once they are on disk or parsed, so the server process does
+// not carry them.
+func render() (*rendered, error) {
 	env := os.Getenv("VERCEL_ENV")
 	s, err := parseServing(env)
 	if err != nil {
@@ -481,7 +634,6 @@ func prepareServer(extra []string) ([]string, error) {
 		if err := os.Setenv("NEXTGEN_DATABASE_POSTGRES", s.dsn); err != nil {
 			return nil, err
 		}
-		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s\n", describeEnv(env), s.database)
 	}
 
 	if err := setDefault("NEXTGEN_SERVER_DATA_DIR", defaultDataDir); err != nil {
@@ -492,7 +644,7 @@ func prepareServer(extra []string) ([]string, error) {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, err
 	}
-	configPath := filepath.Join(dataDir, "nextgen.yaml")
+	configPath := filepath.Join(dataDir, configFile)
 	config, err := renderConfig(s)
 	if err != nil {
 		return nil, err
@@ -500,28 +652,8 @@ func prepareServer(extra []string) ([]string, error) {
 	if err := os.WriteFile(configPath, config, 0o600); err != nil {
 		return nil, err
 	}
-	_ = os.Unsetenv("MASTER_KEY_PEM_B64")
-	_ = os.Unsetenv("MASTER_KEY_PREVIOUS_PEM_B64")
-	_ = os.Unsetenv("CRON_SECRET")
-	if s.previousID != "" {
-		fmt.Fprintf(os.Stderr, "launcher: master key %s, re-wrapping what %s wrapped; delete MASTER_KEY_PREVIOUS_PEM_B64 and MASTER_KEY_PREVIOUS_ID once this deployment has started\n", s.keyID, s.previousID)
-	}
-
-	args := []string{"server", "--config", configPath}
-	// A local run serves the server's own database (SQLite unless a
-	// NEXTGEN_DATABASE_* variable names another) and no build step migrated
-	// it, so the server migrates it before serving. A deployment never does.
-	if !deployed(env) && s.dsn == "" {
-		args = append(args, "--migrate")
-	}
-
-	if s.admin != nil {
-		adminPath := filepath.Join(dataDir, "admin-user.json")
-		if err := os.WriteFile(adminPath, s.admin, 0o600); err != nil {
-			return nil, err
-		}
-		_ = os.Unsetenv("BOOTSTRAP_ADMIN_USER_JSON_B64")
-		args = append(args, "--user-file", adminPath)
+	for _, secret := range []string{"MASTER_KEY_PEM_B64", "MASTER_KEY_PREVIOUS_PEM_B64", "CRON_SECRET", "BOOTSTRAP_ADMIN_USER_JSON_B64"} {
+		_ = os.Unsetenv(secret)
 	}
 
 	port := os.Getenv("PORT")
@@ -561,6 +693,20 @@ func prepareServer(extra []string) ([]string, error) {
 		// waits for its audit event to be written: a flush after the
 		// response may run minutes later, or never.
 		"NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT": requestEventFlushWait,
+		// The OAuth authorization server (ADR 082), whose paths vercel.json
+		// sends here: the platform project's issuer signs a person in for an
+		// MCP client (ADR 092), and a project's issuer answers once its
+		// release turns OAuth on. "false" turns it off again.
+		"NEXTGEN_OAUTH_ENABLED": "true",
+		// The only hosts the platform project's issuer fetches a client
+		// document from: an issuer that admits any host fetches whatever URL
+		// a caller names, on the cloud's own egress.
+		"NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS": strings.Join(clientDocumentHosts, ","),
+		// A remembered consent skips no step (ADR 082, amendment of
+		// 2026-12-02): a person reaches revoking a consent only through the
+		// API until the Console offers it. The step is still shown, with the
+		// person's last answer ticked.
+		"NEXTGEN_OAUTH_CONSENT_SKIP": "false",
 	} {
 		if err := setDefault(key, value); err != nil {
 			return nil, err
@@ -571,7 +717,265 @@ func prepareServer(extra []string) ([]string, error) {
 	if err := os.Setenv("NEXTGEN_SERVER_CONSOLE_ORIGINS", consoleOrigins(env, os.Getenv("NEXTGEN_SERVER_CONSOLE_ORIGINS"))); err != nil {
 		return nil, err
 	}
+	return &rendered{serving: s, env: env, dataDir: dataDir, configPath: configPath, port: port}, nil
+}
+
+// adminArgs writes the bootstrap admin document where a seeding reads it and
+// returns the arguments that name it: none without a document. Only what
+// seeds calls it, so a function that does not seed gets no copy on its disk.
+func (r *rendered) adminArgs() ([]string, error) {
+	if r.admin == nil {
+		return nil, nil
+	}
+	path := filepath.Join(r.dataDir, adminFile)
+	if err := os.WriteFile(path, r.admin, 0o600); err != nil {
+		return nil, err
+	}
+	return []string{"--user-file", path}, nil
+}
+
+// prepareServer renders the function's configuration and returns the
+// arguments the server serves with.
+func prepareServer(extra []string) ([]string, error) {
+	for _, arg := range extra {
+		if arg == "--migrate" || strings.HasPrefix(arg, "--migrate=") {
+			return nil, errors.New("refusing --migrate; migrations run in the build step (launcher migrate), never in the serving function")
+		}
+	}
+	r, err := render()
+	if err != nil {
+		return nil, err
+	}
+	if r.dsn != "" {
+		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s\n", describeEnv(r.env), r.database)
+	}
+	if r.previousID != "" {
+		fmt.Fprintf(os.Stderr, "launcher: master key %s, re-wrapping what %s wrapped; delete MASTER_KEY_PREVIOUS_PEM_B64 and MASTER_KEY_PREVIOUS_ID once this deployment has started\n", r.keyID, r.previousID)
+	}
+
+	args := []string{"server", "--config", r.configPath}
+	// A deployment's build migrated and seeded its database (runMigrate,
+	// runSeed), so its function does neither by starting. A local run has no
+	// build step: the server seeds when it starts, and migrates first when it
+	// serves its own database (SQLite unless a NEXTGEN_DATABASE_* variable
+	// names another).
+	if deployed(r.env) {
+		args = append(args, "--seed=false")
+		if err := vercelDefaults(); err != nil {
+			return nil, err
+		}
+	} else {
+		if r.dsn == "" {
+			args = append(args, "--migrate")
+		}
+		admin, err := r.adminArgs()
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, admin...)
+	}
+
+	// Datadog's Vercel Marketplace integration puts DD_API_KEY and DD_SITE on
+	// the project. A deployment that names no OTLP endpoint of its own, for
+	// any signal, exports to that site's Vercel OTLP intake with that key; the
+	// key never goes to another backend, and replaces any headers meant for
+	// one. Telemetry is not worth an outage: without DD_SITE the server runs
+	// and exports nothing. A local run never exports to Datadog.
+	if deployed(r.env) && !otlpEndpointSet() {
+		key := strings.TrimSpace(os.Getenv("DD_API_KEY"))
+		site := strings.TrimSpace(os.Getenv("DD_SITE"))
+		switch {
+		case key == "":
+		case site == "":
+			fmt.Fprintln(os.Stderr, "launcher: DD_API_KEY is set without DD_SITE, the Datadog site to export to; exporting no telemetry")
+		default:
+			for k, v := range map[string]string{
+				"OTEL_EXPORTER_OTLP_ENDPOINT": "https://vercel.integrations.otlp." + site,
+				"OTEL_EXPORTER_OTLP_HEADERS":  "dd-api-key=" + key,
+			} {
+				if err := os.Setenv(k, v); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+
+	// An OTLP endpoint on the environment makes that backend the telemetry
+	// sink, for spans, metrics and logs (Datadog:
+	// https://vercel.integrations.otlp.datadoghq.eu with
+	// OTEL_EXPORTER_OTLP_HEADERS=dd-api-key=<key>). The OTLP SDK reads it and
+	// OTEL_EXPORTER_OTLP_HEADERS, the backend's credentials, itself, so the
+	// exporters' own endpoint stays unset; an environment without it exports
+	// nothing rather than retry localhost:4318.
+	//
+	// The cadence is short because Vercel pauses an instance between
+	// requests: what an exporter still holds then waits for the instance's
+	// next request, and is lost if Vercel shuts the instance down instead.
+	// The server shuts its exporters down on SIGTERM, which flushes them if
+	// Vercel's grace period outlasts the shutdown.
+	// Metrics are deltas: Datadog's OTLP intake rejects cumulative ones, and a
+	// delta also loses only its own interval when an instance goes away.
+	// A signal exports when the generic endpoint or its own is set; one with
+	// neither stays off, and an exporter type set explicitly wins.
+	generic := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != ""
+	exporting := false
+	for _, signal := range []struct{ name, otel, batch string }{
+		{"TRACE", "TRACES", "1s"},
+		{"METRIC", "METRICS", "10s"},
+		{"LOG", "LOGS", "1s"},
+	} {
+		own := os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") != ""
+		if !generic && !own {
+			continue
+		}
+		// On Vercel the project's log drain already carries what the
+		// server writes to stderr, which is every log record, as JSON,
+		// together with the lines only Vercel sees (its request reports,
+		// the launcher's own errors) and without the loss of an export an
+		// instance pauses in. Exporting the records over OTLP as well would
+		// send each one twice, so there only a logs endpoint of its own
+		// turns the log exporter on.
+		if signal.name == "LOG" && deployed(r.env) && !own {
+			continue
+		}
+		exporting = true
+		prefix := "NEXTGEN_INSTRUMENTATION_" + signal.name + "_EXPORTER_"
+		if err := setDefault(prefix+"TYPE", "http"); err != nil {
+			return nil, err
+		}
+		if err := setDefault(prefix+"BATCH_DURATION", signal.batch); err != nil {
+			return nil, err
+		}
+	}
+	if exporting {
+		for key, value := range map[string]string{
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel.server",
+			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
+		} {
+			if err := setDefault(key, value); err != nil {
+				return nil, err
+			}
+		}
+		// A release spans many deployments, so the version telemetry carries
+		// is the commit each was built from: the backend tells deployments
+		// apart by it and compares one with the one before (Datadog's
+		// version). The resource names the full commit besides.
+		if commit := buildCommit(); build.Stamped(commit) {
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION", shortCommit(commit)); err != nil {
+				return nil, err
+			}
+		}
+		// The request and statement duration histograms are dropped while
+		// spans export: their tags are the route and the statement method,
+		// about 16 billed series each per tag set on a backend that bills per
+		// series, and the backend derives the same latency from the request
+		// and statement spans. Without spans there is nothing to replace
+		// them. The variable set, even empty, wins: empty keeps both.
+		if _, set := os.LookupEnv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"); !set && exportsSpans() {
+			if err := os.Setenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP", strings.Join(droppedWithSpans, ",")); err != nil {
+				return nil, err
+			}
+		}
+		// Preview and production share the service name; the environment
+		// tells them apart (Datadog's env).
+		if deployed(r.env) {
+			// Every request reaches the server through Vercel's edge, which
+			// hands the function the traceparent of the trace a Trace Drain
+			// forwards. Continuing it nests the server's spans under
+			// Vercel's (ADR 080). The edge itself continues a client's
+			// traceparent, so a client can choose the trace ID, as it can
+			// for Vercel's own spans; the sampled flag it could force costs
+			// nothing extra while the server samples every request
+			// (instrumentation.trace.fraction 1).
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "true"); err != nil {
+				return nil, err
+			}
+			// Vercel pauses an instance once no request is in flight, and
+			// an export it pauses in is lost. No response waits for
+			// telemetry: the request after the one that left the server
+			// idle starts the export, which then runs while that request
+			// holds the instance, bounded by a minute so an export paused
+			// for less still finishes. The OTLP exporters (10 s) and the
+			// span batcher (30 s) bound each export on their own, so they
+			// get the same minute, or a shorter pause still drops it.
+			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1m"); err != nil {
+				return nil, err
+			}
+			for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
+				// Milliseconds, as OpenTelemetry reads them.
+				if err := setDefault(key, "60000"); err != nil {
+					return nil, err
+				}
+			}
+			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
+			if !strings.Contains(attrs, "deployment.environment") {
+				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
+				if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	// An error line carries the stack where its error was raised, so the
+	// backend groups errors by code location and links each frame to the
+	// commit on GitHub (Datadog's Error Tracking and source code
+	// integration). On Vercel the log drain carries the lines whatever the
+	// server exports, so this holds without an exporter too. Only Error lines
+	// print it, a 5xx or a panic; the capture is one debug.Stack() per
+	// constructed error (ADR 030).
+	if deployed(r.env) {
+		if err := setDefault("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE", "true"); err != nil {
+			return nil, err
+		}
+	}
 	return append(args, extra...), nil
+}
+
+// buildCommit is the commit the launcher was built from; a variable, so tests
+// can stamp one.
+var buildCommit = build.Commit
+
+// shortCommit abbreviates a commit to the 12 characters the other builds of
+// the server put in their versions.
+func shortCommit(commit string) string {
+	if len(commit) > 12 {
+		return commit[:12]
+	}
+	return commit
+}
+
+// droppedWithSpans are the instruments a deployment that exports spans does
+// not record: the spans carry the same latency.
+var droppedWithSpans = []string{metrics.DBOperationDuration, otelogen.ServerDuration}
+
+// exportsSpans reports whether the server will export spans, as the exporter
+// type the environment ends up with says.
+func exportsSpans() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))) {
+	case "", "none", "unspecified":
+		return false
+	}
+	return true
+}
+
+// otlpEndpointSet reports whether the environment names an OTLP endpoint,
+// for every signal or for one, in OpenTelemetry's variables or the server's
+// own exporter configuration.
+func otlpEndpointSet() bool {
+	for _, key := range []string{
+		"OTEL_EXPORTER_OTLP_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_ENDPOINT",
+	} {
+		if os.Getenv(key) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // consoleOrigins is configured, comma separated, followed by every host
@@ -703,6 +1107,7 @@ func renderConfig(s *serving) ([]byte, error) {
 	}
 	if s.cronSecret != "" {
 		config["events"] = map[string]any{"retention": map[string]any{"trigger_secret": s.cronSecret}}
+		config["jobs"] = map[string]any{"trigger_secret": s.cronSecret}
 	}
 	return yaml.Marshal(config)
 }

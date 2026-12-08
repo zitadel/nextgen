@@ -16,6 +16,6 @@ export function withLfLineEnds(source: string, edit: (lf: string) => string): st
 }
 
 /** `source` with LF line ends and without a byte-order mark. */
-export function lfText(source: string): string {
+function lfText(source: string): string {
   return source.replace(/^﻿/, "").replace(/\r\n/g, "\n");
 }

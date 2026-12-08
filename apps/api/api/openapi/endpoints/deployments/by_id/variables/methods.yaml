@@ -1,7 +1,7 @@
 get:
-  operationId: getDeploymentVariables
+  operationId: listDeploymentVariables
   x-zitadel-cli: variable resolve
-  summary: Get a deployment's variables
+  summary: List a deployment's variables
   description: |
     Returns the variable values the deployment froze when it was made. Later
     changes to the project's variables do not affect them. A secret reads
@@ -25,4 +25,4 @@ get:
           schema:
             $ref: ../../../variables/variables.yaml
     default:
-      $ref: getDeploymentVariables-error-response.yaml
+      $ref: listDeploymentVariables-error-response.yaml

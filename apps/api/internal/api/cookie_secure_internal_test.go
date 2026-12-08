@@ -73,7 +73,7 @@ func TestFlowSetCookie_SecureFollowsScheme(t *testing.T) {
 	httpCtx := context.WithValue(context.Background(), requestHostKey{}, "http://localhost:3000")
 	httpsCtx := context.WithValue(context.Background(), requestHostKey{}, "https://app.example.com")
 
-	httpCookie, err := http.ParseSetCookie(flowSetCookie(httpCtx, "payload", false))
+	httpCookie, err := http.ParseSetCookie(flowSetCookie(httpCtx, "flow_1", "payload", false))
 	if err != nil {
 		t.Fatalf("parse http cookie: %v", err)
 	}
@@ -84,7 +84,7 @@ func TestFlowSetCookie_SecureFollowsScheme(t *testing.T) {
 		t.Fatalf("http cookie missing expected attrs: %+v", httpCookie)
 	}
 
-	httpsCookie, err := http.ParseSetCookie(flowSetCookie(httpsCtx, "payload", false))
+	httpsCookie, err := http.ParseSetCookie(flowSetCookie(httpsCtx, "flow_1", "payload", false))
 	if err != nil {
 		t.Fatalf("parse https cookie: %v", err)
 	}
@@ -261,7 +261,7 @@ func TestWithRequestHostMiddleware_DrivesCookieSecure(t *testing.T) {
 	handler := WithRequestHostMiddleware(inner)
 
 	t.Run("plain http localhost", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "http://localhost:8080/flow", nil)
+		req := httptest.NewRequest(http.MethodGet, "http://localhost:8080/flows", nil)
 		req.Host = "localhost:8080"
 		rr := httptest.NewRecorder()
 		handler.ServeHTTP(rr, req)
@@ -271,7 +271,7 @@ func TestWithRequestHostMiddleware_DrivesCookieSecure(t *testing.T) {
 	})
 
 	t.Run("plain http non-loopback keeps secure", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "http://app.example.com/flow", nil)
+		req := httptest.NewRequest(http.MethodGet, "http://app.example.com/flows", nil)
 		req.Host = "app.example.com"
 		rr := httptest.NewRecorder()
 		handler.ServeHTTP(rr, req)
@@ -281,7 +281,7 @@ func TestWithRequestHostMiddleware_DrivesCookieSecure(t *testing.T) {
 	})
 
 	t.Run("forwarded https", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "http://localhost:8080/flow", nil)
+		req := httptest.NewRequest(http.MethodGet, "http://localhost:8080/flows", nil)
 		req.Host = "localhost:8080"
 		req.Header.Set("X-Forwarded-Proto", "https")
 		req.Header.Set("X-Forwarded-Host", "app.example.com")
@@ -301,7 +301,7 @@ func TestWithRequestHostMiddleware_DrivesCookieSecure(t *testing.T) {
 func TestWithRequestHostMiddleware_ForwardedLists(t *testing.T) {
 	t.Parallel()
 
-	req := httptest.NewRequest(http.MethodGet, "http://backend:8080/flow", nil)
+	req := httptest.NewRequest(http.MethodGet, "http://backend:8080/flows", nil)
 	req.Header.Set("X-Forwarded-Proto", "https, http")
 	req.Header.Set("X-Forwarded-Host", "app.example.com, lb.internal")
 
@@ -318,8 +318,8 @@ func TestCookies_HaveNoComma(t *testing.T) {
 
 	ctx := context.WithValue(context.Background(), requestHostKey{}, "https://app.example.com")
 	for name, cookie := range map[string]string{
-		"flow":          flowSetCookie(ctx, "payload", false),
-		"flow cleared":  flowSetCookie(ctx, "", true),
+		"flow":          flowSetCookie(ctx, "flow_1", "payload", false),
+		"flow cleared":  flowSetCookie(ctx, "flow_1", "", true),
 		"sso binding":   ssoBindingSetCookie(ctx, "nonce"),
 		"session":       sessionCookie(ctx, "tok", 60),
 		"session clear": deleteSessionCookie(ctx),

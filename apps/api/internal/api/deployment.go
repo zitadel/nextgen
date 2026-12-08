@@ -57,8 +57,8 @@ func (h *Handler) CreateDeployment(ctx context.Context, req *api.CreateDeploymen
 	if conflict, ok := deploymentConflictResponse(ctx, err); ok {
 		return conflict, nil
 	}
-	if missing, ok := deploymentVariablesMissingResponse(ctx, err); ok {
-		return missing, nil
+	if refused, ok := deploymentVariablesResponse(ctx, err); ok {
+		return refused, nil
 	}
 	if err != nil {
 		return nil, err
@@ -108,7 +108,7 @@ func (h *Handler) RollbackDeployment(ctx context.Context, req api.OptRollbackDep
 	return &unchanged, nil
 }
 
-func (h *Handler) GetDeploymentById(ctx context.Context, params api.GetDeploymentByIdParams) (api.GetDeploymentByIdRes, error) {
+func (h *Handler) GetDeployment(ctx context.Context, params api.GetDeploymentParams) (api.GetDeploymentRes, error) {
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), deploymentAccess, opRead); err != nil {
 		return nil, err
 	}
@@ -120,7 +120,7 @@ func (h *Handler) GetDeploymentById(ctx context.Context, params api.GetDeploymen
 	return &resp, nil
 }
 
-func (h *Handler) GetDeploymentVariables(ctx context.Context, params api.GetDeploymentVariablesParams) (api.GetDeploymentVariablesRes, error) {
+func (h *Handler) ListDeploymentVariables(ctx context.Context, params api.ListDeploymentVariablesParams) (api.ListDeploymentVariablesRes, error) {
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), deploymentAccess, opRead); err != nil {
 		return nil, err
 	}
@@ -153,7 +153,9 @@ func (h *Handler) ListDeployments(ctx context.Context, params api.ListDeployment
 	// for its expands): a session that reads the project reads its releases.
 	scopeCtx, _ := GetScopeContext(ctx)
 	sessionReads := projectWide && scopeCtx.PrincipalType == domain.AuthzPrincipalTypeUser
-	if includeReleases && !sessionReads {
+	// A token issued for the person still needs the scope: its ceiling is
+	// not lifted by what they may read.
+	if includeReleases && (!sessionReads || !withinCeiling(ctx, "release.read")) {
 		if err := requireReleaseRead(ctx); err != nil {
 			return nil, err
 		}
@@ -168,6 +170,9 @@ func (h *Handler) ListDeployments(ctx context.Context, params api.ListDeployment
 	}
 	if origin, ok := params.Origin.Get(); ok {
 		input.Origin = new(string(origin))
+	}
+	if releaseID, ok := params.ReleaseID.Get(); ok {
+		input.ReleaseID = new(string(releaseID))
 	}
 	result, err := h.deploymentService.List(ctx, input)
 	if err != nil {
@@ -187,7 +192,7 @@ func (h *Handler) ListDeployments(ctx context.Context, params api.ListDeployment
 	return &resp, nil
 }
 
-func (h *Handler) ListPreviews(ctx context.Context, params api.ListPreviewsParams) (api.ListPreviewsRes, error) {
+func (h *Handler) ListProjectPreviews(ctx context.Context, params api.ListProjectPreviewsParams) (api.ListProjectPreviewsRes, error) {
 	// A preview has no id for a list filter to scope, so access is
 	// project-wide or nothing.
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), deploymentAccess, opRead); err != nil {
@@ -217,14 +222,14 @@ func (h *Handler) ListPreviews(ctx context.Context, params api.ListPreviewsParam
 	return &resp, nil
 }
 
-func (h *Handler) RemovePreview(ctx context.Context, req *api.RemovePreviewRequest, params api.RemovePreviewParams) (api.RemovePreviewRes, error) {
+func (h *Handler) RemoveProjectPreview(ctx context.Context, req *api.RemovePreviewRequest, params api.RemoveProjectPreviewParams) (api.RemoveProjectPreviewRes, error) {
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), deploymentAccess, opWrite); err != nil {
 		return nil, err
 	}
 	if err := h.deploymentService.RemovePreview(ctx, string(params.ProjectID), string(req.Origin)); err != nil {
 		return nil, err
 	}
-	return &api.RemovePreviewNoContent{}, nil
+	return &api.RemoveProjectPreviewNoContent{}, nil
 }
 
 // deploymentConflictResponse answers dep.conflict with the typed 409, whose
@@ -255,27 +260,37 @@ func deploymentConflictResponse(ctx context.Context, err error) (*api.Deployment
 	return &resp, true
 }
 
-// deploymentVariablesMissingResponse answers dep.variables_missing with the
-// typed 400, whose details.kind and details.names sit on the body. Through
-// NewError the details would nest under details.details.
-func deploymentVariablesMissingResponse(ctx context.Context, err error) (*api.CreateDeploymentBadRequest, bool) {
+// deploymentVariablesResponse answers dep.variables_missing and
+// dep.variables_not_secret with their typed 400s, whose details.kind and
+// details.names sit on the body. Through NewError the details would nest
+// under details.details.
+func deploymentVariablesResponse(ctx context.Context, err error) (*api.CreateDeploymentBadRequest, bool) {
 	de, ok := errors.AsType[domain.Error](err)
-	if !ok || de.Code != domain.ErrDeploymentVariablesMissing(domain.DeploymentOriginKindPrimary, nil).Code {
-		return nil, false
-	}
-	details, ok := de.Details.(domain.DeploymentVariablesMissingDetails)
 	if !ok {
 		return nil, false
 	}
+	details, ok := de.Details.(domain.DeploymentVariablesDetails)
+	if !ok {
+		return nil, false
+	}
+	var resp api.CreateDeploymentBadRequest
+	switch de.Code {
+	case domain.ErrDeploymentVariablesMissing(domain.DeploymentOriginKindPrimary, nil).Code:
+		resp = api.NewDeploymentVariablesMissingCreateDeploymentBadRequest(api.DeploymentVariablesMissing{
+			Code:    de.Code,
+			Message: de.Message,
+			Details: api.DeploymentVariablesMissingDetails{Kind: api.DeploymentKind(details.Kind), Names: details.Names},
+		})
+	case domain.ErrDeploymentVariablesNotSecret(domain.DeploymentOriginKindPrimary, nil).Code:
+		resp = api.NewDeploymentVariablesNotSecretCreateDeploymentBadRequest(api.DeploymentVariablesNotSecret{
+			Code:    de.Code,
+			Message: de.Message,
+			Details: api.DeploymentVariablesNotSecretDetails{Kind: api.DeploymentKind(details.Kind), Names: details.Names},
+		})
+	default:
+		return nil, false
+	}
 	errlog.Log(ctx, err)
-	resp := api.NewDeploymentVariablesMissingCreateDeploymentBadRequest(api.DeploymentVariablesMissing{
-		Code:    de.Code,
-		Message: de.Message,
-		Details: api.DeploymentVariablesMissingDetails{
-			Kind:  api.DeploymentKind(details.Kind),
-			Names: details.Names,
-		},
-	})
 	return &resp, true
 }
 
@@ -288,7 +303,8 @@ func deploymentErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrDeploymentConflict(domain.DeploymentConflictDetails{}).Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrDeploymentInvalid().Code, domain.ErrDeploymentVariablesMissing(domain.DeploymentOriginKindPrimary, nil).Code:
+	case domain.ErrDeploymentInvalid().Code, domain.ErrDeploymentVariablesMissing(domain.DeploymentOriginKindPrimary, nil).Code,
+		domain.ErrDeploymentVariablesNotSecret(domain.DeploymentOriginKindPrimary, nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrDeploymentPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)

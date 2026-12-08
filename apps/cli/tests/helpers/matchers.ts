@@ -1,9 +1,24 @@
-import { ListDeploymentsResponse } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { expect } from "vitest";
 import { z } from "zod";
 
 import { EXIT_CODE_FOR, type ErrorCode } from "./errors";
-import { parseJson, stripAnsi } from "./run-cli";
+import { asOneLine } from "./one-line";
+import { parseJson, stripAnsi } from "./output";
+
+/**
+ * Whether a run said `text`, wherever the layout happened to break it.
+ *
+ * An ending is laid out for a terminal 80 columns wide, so a sentence folds
+ * where its own length puts the fold and a step's command sits on a line
+ * under the sentence that introduces it. A spec asserts the words a command
+ * said; where they were broken is the layout's, and its unit tests'.
+ *
+ * Text that names a tab is matched exactly instead. A tab is not spacing in
+ * what a normal command prints — it is the separator `cut` and `awk` read the
+ * rows by — and flattening it would let a row that lost its tabs pass.
+ */
+const flows = (output: string, text: string): boolean =>
+  output.includes(text) || (!text.includes("\t") && asOneLine(output).includes(asOneLine(text)));
 
 /** Matchers that assert the CLI's behaviour in its own terms. */
 
@@ -48,44 +63,6 @@ const EnvelopeSchema = z.looseObject({
 /** A `--json` envelope, as far as these matchers read it. */
 type Envelope = Readonly<z.infer<typeof EnvelopeSchema>>;
 
-/**
- * The deployment record as the contract declares it, read from the generated
- * schema rather than written out again: a field the API gains is a field a
- * command must answer, and a list copied by hand would instead fail on it.
- * The optional ones are the contract's own (`release`, there only when a read
- * expanded it), so they are not required either.
- */
-const DEPLOYMENT_RECORD = Object.entries(
-  ListDeploymentsResponse.shape.deployments.element.shape,
-).map(([field, schema]) => {
-  return {
-    field,
-    // The schema's own kind, not whether it accepts `undefined`: a field the
-    // contract gives a default accepts it too, and a command still has to
-    // answer that one.
-    optional: schema.def.type === "optional",
-  };
-});
-
-/** The fields the contract requires of a deployment record. */
-const DEPLOYMENT_RECORD_KEYS: readonly string[] = DEPLOYMENT_RECORD.filter((entry) => {
-  return !entry.optional;
-}).map((entry) => {
-  return entry.field;
-});
-
-/** The fields it allows but does not require, such as an expanded `release`. */
-const DEPLOYMENT_RECORD_OPTIONAL: readonly string[] = DEPLOYMENT_RECORD.filter((entry) => {
-  return entry.optional;
-}).map((entry) => {
-  return entry.field;
-});
-
-/** Whether a value read out of an envelope is an object with fields to count. */
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** An error envelope carries these at the root; a successful one under `data`. */
 function suggestionsIn(envelope: Envelope): string[] {
   return envelope.next_commands ?? envelope.data?.next_commands ?? [];
@@ -105,6 +82,19 @@ function envelopeOf(result: CliResult): Envelope {
   } catch {
     return {};
   }
+}
+
+/**
+ * The commands a run suggested, each without the runner that spells it out
+ * (`npx @zitadel/cli@<version>`), which differs by how the CLI was invoked.
+ *
+ * @param received - The finished run.
+ * @returns The suggested commands, in the order they were suggested.
+ */
+function commandsAfterRunner(received: CliResult): string[] {
+  return suggestionsIn(envelopeOf(received)).map((candidate) => {
+    return candidate.replace(/^.*?(?:@zitadel\/cli(?:@\S+)?|zitadel) /, "");
+  });
 }
 
 function describeResult(result: CliResult): string {
@@ -221,28 +211,6 @@ expect.extend({
     };
   },
 
-  toCarryTheDeploymentRecord(received: unknown) {
-    const keys = isObject(received) ? Object.keys(received).sort() : [];
-    const missing = DEPLOYMENT_RECORD_KEYS.filter((key) => {
-      return !keys.includes(key);
-    });
-    const extra = keys.filter((key) => {
-      return !DEPLOYMENT_RECORD_KEYS.includes(key) && !DEPLOYMENT_RECORD_OPTIONAL.includes(key);
-    });
-    const pass = missing.length === 0 && extra.length === 0;
-    return {
-      pass,
-      message: () =>
-        pass
-          ? "expected the item not to carry the deployment record, but it did"
-          : `expected the item to carry the deployment record${
-              missing.length > 0 ? `, but it was missing ${missing.join(", ")}` : ""
-            }${extra.length > 0 ? `, but it also carried ${extra.join(", ")}` : ""} (it had ${
-              keys.join(", ") || "no fields"
-            })`,
-    };
-  },
-
   toExplain(received: CliResult, text: string) {
     const message = envelopeOf(received).message ?? "";
     const pass = message.includes(text);
@@ -252,6 +220,18 @@ expect.extend({
         pass
           ? `expected the message not to mention "${text}", but it was: ${message}`
           : `expected the message to mention "${text}", but it was: ${message || "(none)"}`,
+    };
+  },
+
+  toExplainExactly(received: CliResult, text: string) {
+    const message = envelopeOf(received).message ?? "";
+    const pass = message === text;
+    return {
+      pass,
+      message: () =>
+        pass
+          ? `expected the message not to be exactly "${text}", but it was`
+          : `expected the message to be exactly "${text}", but it was: ${message || "(none)"}`,
     };
   },
 
@@ -282,10 +262,7 @@ expect.extend({
   },
 
   toSuggestExactly(received: CliResult, command: string) {
-    // The command after the runner, which differs by how the CLI was invoked.
-    const suggested = suggestionsIn(envelopeOf(received)).map((candidate) =>
-      candidate.replace(/^.*?(?:@zitadel\/cli(?:@\S+)?|zitadel) /, ""),
-    );
+    const suggested = commandsAfterRunner(received);
     const pass = suggested.includes(command);
     return {
       pass,
@@ -298,14 +275,48 @@ expect.extend({
     };
   },
 
+  toSuggestOnly(received: CliResult, ...commands: string[]) {
+    const suggested = commandsAfterRunner(received);
+    const pass =
+      suggested.length === commands.length &&
+      suggested.every((command, index) => {
+        return command === commands[index];
+      });
+    const wanted = commands.join(", ") || "(none)";
+    const found = suggested.join(", ") || "(none)";
+    return {
+      pass,
+      message: () => {
+        if (pass) {
+          return `expected the suggestions not to be exactly: ${wanted}`;
+        }
+
+        return `expected the suggestions to be exactly: ${wanted}, but next_commands were: ${found}`;
+      },
+    };
+  },
+
   toPrint(received: CliResult, text: string) {
-    const pass = shown(received).includes(text);
+    const pass = flows(shown(received), text);
     return {
       pass,
       message: () =>
         pass
           ? `expected stdout not to contain "${text}", but it did`
           : `expected stdout to contain "${text}", but stdout was:\n\n${
+              shown(received).trim().slice(0, 600) || "(empty)"
+            }`,
+    };
+  },
+
+  toPrintExactly(received: CliResult, text: string) {
+    const pass = shown(received).includes(text);
+    return {
+      pass,
+      message: () =>
+        pass
+          ? `expected stdout not to contain exactly ${JSON.stringify(text)}, but it did`
+          : `expected stdout to contain exactly ${JSON.stringify(text)}, but stdout was:\n\n${
               shown(received).trim().slice(0, 600) || "(empty)"
             }`,
     };
@@ -374,9 +385,18 @@ expect.extend({
     };
   },
 
+  toSayOnce(received: CliResult, text: string) {
+    const count = asOneLine(said(received)).split(asOneLine(text)).length - 1;
+    return {
+      pass: count === 1,
+      message: () =>
+        `expected the output to say "${text}" exactly once, but it said it ${count} times:\n\n${said(received).trim().slice(0, 600)}`,
+    };
+  },
+
   toSay(received: CliResult, text: string) {
     const output = said(received);
-    const pass = output.includes(text);
+    const pass = flows(output, text);
     return {
       pass,
       message: () =>
@@ -406,25 +426,30 @@ declare module "vitest" {
      * `EXIT_CODE_FOR` says it maps to.
      */
     toFailWith(code: ErrorCode): T;
-    /**
-     * This item carries every field the API answers a deployment with — the
-     * entity it came from names fewer of them, so a command that emits the
-     * entity rather than the record is caught here.
-     */
-    toCarryTheDeploymentRecord(): T;
     /** The envelope's `message` mentions this text. */
     toExplain(text: string): T;
+    /** The envelope's `message` is exactly this text: no full stop or other wording added. */
+    toExplainExactly(text: string): T;
     /** The envelope's `hint` mentions this text. */
     toHintAt(text: string): T;
     /** One of the suggested `next_commands` contains this text. */
     toSuggest(command: string): T;
     /**
      * One of the suggested `next_commands` is exactly this, after the runner
-     * (`npx @zitadel/cli@<version>`): no flag missing, extra or repeated.
+     * (`npx @zitadel/cli@<version>`): no flag missing, extra or repeated. It
+     * checks one command; to check the whole list, use `toSuggestOnly`.
      */
     toSuggestExactly(command: string): T;
+    /**
+     * The suggested `next_commands` are exactly these, in this order, after the
+     * runner (`npx @zitadel/cli@<version>`): none missing and none extra. Unlike
+     * `toSuggestExactly`, which checks one command, it checks the whole list.
+     */
+    toSuggestOnly(...commands: string[]): T;
     /** stdout contains this text. Prefer it over `toSay` for rendered output. */
     toPrint(text: string): T;
+    /** stdout contains this text byte for byte, line breaks included, where `toPrint` lets them fold. */
+    toPrintExactly(text: string): T;
     /** One line of stdout holds these cells in this order, whatever the spacing between them. */
     toPrintRow(...cells: string[]): T;
     /** stdout is exactly these records, one per line, cells separated by tabs, with no header. */
@@ -433,6 +458,8 @@ declare module "vitest" {
     toPrintPlainRow(...cells: Cell[]): T;
     /** stdout carries rendered text, and is neither empty nor a JSON envelope. */
     toPrintNoJson(): T;
+    /** The output, stdout or stderr, contains this text, and only once. */
+    toSayOnce(text: string): T;
     /** The output, stdout or stderr, contains this text. */
     toSay(text: string): T;
   }

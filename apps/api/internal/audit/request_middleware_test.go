@@ -80,7 +80,7 @@ func TestRequestEventMiddleware_EmitsWhenProjectIDWithoutAuth(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 		w.WriteHeader(http.StatusCreated)
 	}))
-	req := httptest.NewRequest(http.MethodPost, "/flow", nil)
+	req := httptest.NewRequest(http.MethodPost, "/flows", nil)
 	req = req.WithContext(middleware.WithRequestIDContext(req.Context(), "req_flow"))
 	h.ServeHTTP(httptest.NewRecorder(), req)
 
@@ -141,7 +141,7 @@ func TestRequestEventMiddleware_OmitsOriginWhenHeaderMissing(t *testing.T) {
 func TestRequestEventMiddleware_TruncatesOversizedClientHeaders(t *testing.T) {
 	ins, buf := startPathA(t)
 	h := WithRequestEventMiddleware(buf, stampProject("proj_1"))
-	req := httptest.NewRequest(http.MethodGet, "/flow", nil)
+	req := httptest.NewRequest(http.MethodGet, "/flows", nil)
 	req.Header.Set("User-Agent", strings.Repeat("a", maxEventUserAgentBytes-1)+"☃"+strings.Repeat("x", 2048))
 	req.Header.Set("Origin", strings.Repeat("b", maxEventOriginBytes+2048))
 	h.ServeHTTP(httptest.NewRecorder(), req)
@@ -164,6 +164,100 @@ func TestRequestEventMiddleware_EmptyClientStaysEmptyObject(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/events", nil)
 	req.Header.Del("Origin")
 	req.Header.Del("User-Agent")
+	h.ServeHTTP(httptest.NewRecorder(), req)
+
+	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
+	ins.mu.Lock()
+	defer ins.mu.Unlock()
+	require.Len(t, ins.events, 1)
+	assert.JSONEq(t, `{}`, string(ins.events[0].Metadata))
+}
+
+// A call the MCP endpoint made carries its mark on the context, never in a
+// header, and its request.api event records it, so the same credential's
+// calls through an agent and straight to the API can be told apart.
+func TestRequestEventMiddleware_RecordsACallThroughTheMCPEndpoint(t *testing.T) {
+	ins, buf := startPathA(t)
+	h := WithRequestEventMiddleware(buf, stampProject("proj_1"))
+	req := httptest.NewRequest(http.MethodGet, "/events", nil)
+	req.Header.Del("User-Agent")
+	h.ServeHTTP(httptest.NewRecorder(), req.WithContext(middleware.WithInvokedBy(req.Context(), middleware.InvokedByMCP)))
+
+	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
+	ins.mu.Lock()
+	defer ins.mu.Unlock()
+	require.Len(t, ins.events, 1)
+	assert.JSONEq(t, `{"invoked_by":"mcp"}`, string(ins.events[0].Metadata))
+}
+
+// The MCP client behind a tool call is recorded with the mark, each field
+// the client chose cut to its bound.
+func TestRequestEventMiddleware_RecordsTheMCPClient(t *testing.T) {
+	ins, buf := startPathA(t)
+	h := WithRequestEventMiddleware(buf, stampProject("proj_1"))
+	req := httptest.NewRequest(http.MethodDelete, "/users/user_1", nil)
+	req.Header.Del("User-Agent")
+	ctx := middleware.WithInvokedBy(req.Context(), middleware.InvokedByMCP)
+	ctx = middleware.WithMCPCall(ctx, domain.EventMCPMetadata{
+		ClientName:      strings.Repeat("n", maxEventMCPClientBytes+10),
+		ClientVersion:   "2.1.0",
+		ProtocolVersion: "2026-07-28",
+		Confirmed:       true,
+	})
+	h.ServeHTTP(httptest.NewRecorder(), req.WithContext(ctx))
+
+	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
+	ins.mu.Lock()
+	defer ins.mu.Unlock()
+	require.Len(t, ins.events, 1)
+	assert.JSONEq(t, `{"invoked_by":"mcp","mcp":{"client_name":"`+strings.Repeat("n", maxEventMCPClientBytes)+`","client_version":"2.1.0","protocol_version":"2026-07-28","confirmed":true}}`, string(ins.events[0].Metadata))
+}
+
+// A client name holding control characters or invalid UTF-8 is stored
+// without them: a NUL would make Postgres refuse the whole batch of request
+// events, and a newline or escape sequence would reach whoever reads it.
+func TestRequestEventMiddleware_RecordsAPrintableMCPClient(t *testing.T) {
+	ins, buf := startPathA(t)
+	h := WithRequestEventMiddleware(buf, stampProject("proj_1"))
+	req := httptest.NewRequest(http.MethodGet, "/users/user_1", nil)
+	req.Header.Del("User-Agent")
+	ctx := middleware.WithInvokedBy(req.Context(), middleware.InvokedByMCP)
+	ctx = middleware.WithMCPCall(ctx, domain.EventMCPMetadata{
+		ClientName:    "a\x00b\nc\x1b[31m\u0085d\xffé",
+		ClientVersion: "\x00",
+	})
+	h.ServeHTTP(httptest.NewRecorder(), req.WithContext(ctx))
+
+	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
+	ins.mu.Lock()
+	defer ins.mu.Unlock()
+	require.Len(t, ins.events, 1)
+	assert.JSONEq(t, `{"invoked_by":"mcp","mcp":{"client_name":"abc[31md\uFFFDé"}}`, string(ins.events[0].Metadata))
+	assert.NotContains(t, string(ins.events[0].Metadata), `\u0000`)
+}
+
+func TestPrintable(t *testing.T) {
+	for in, want := range map[string]string{
+		"claude-code":        "claude-code",
+		"Café ☕":             "Café ☕",
+		"a\x00b":             "ab",
+		"line\r\nbreak\ttab": "linebreaktab",
+		"\x7f\u009b":         "",
+		"bad\xc3":            "bad\uFFFD",
+	} {
+		assert.Equal(t, want, printable(in), "%q", in)
+	}
+}
+
+// A header named like the mark sets nothing, the HTTP Via header included:
+// the request is the client's own.
+func TestRequestEventMiddleware_RecordsNoInvokerAClientNames(t *testing.T) {
+	ins, buf := startPathA(t)
+	h := WithRequestEventMiddleware(buf, stampProject("proj_1"))
+	req := httptest.NewRequest(http.MethodGet, "/events", nil)
+	req.Header.Del("User-Agent")
+	req.Header.Set("Via", "mcp")
+	req.Header.Set("X-Zitadel-Invoked-By", "mcp")
 	h.ServeHTTP(httptest.NewRecorder(), req)
 
 	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)

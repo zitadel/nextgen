@@ -2,6 +2,7 @@ import { defineConfig } from "tsdown";
 
 export default defineConfig({
   entry: {
+    "application-presets": "src/application-presets.ts",
     "branding-contrast": "src/branding-contrast.ts",
     "css-color": "src/css-color.ts",
     "branding-url": "src/branding-url.ts",
@@ -13,6 +14,7 @@ export default defineConfig({
     schemas: "src/schemas.ts",
     server: "src/server.ts",
     template: "src/template.ts",
+    "template-tags": "src/template-tags.ts",
     validate: "src/validation/index.ts",
   },
   outDir: "dist",

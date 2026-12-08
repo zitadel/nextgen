@@ -16,7 +16,7 @@ const (
 
 // ReleasePointerKind is the kind of resource a release pointer pins. The wire
 // value is flow_definition rather than flow: the API serves runtime flows at
-// /flow and their definitions at /flow_definitions, and a release pins the
+// /flows and their definitions at /flow_definitions, and a release pins the
 // latter (ADR 035, amended 2026-09-02).
 //
 //go:generate go tool enumer -type ReleasePointerKind -transform snake -trimprefix ReleasePointerKind -sql
@@ -28,6 +28,11 @@ const (
 	ReleasePointerKindBranding
 	ReleasePointerKindIDP
 	ReleasePointerKindPolicy
+	// ReleasePointerKindOauth pins a project's OAuth settings revision. It is
+	// spelled Oauth, not OAuth, so that enumer's snake transform gives the
+	// wire value oauth rather than o_auth.
+	ReleasePointerKindOauth
+	ReleasePointerKindApplication
 )
 
 // ReleaseBrandingHandle is the handle every branding pointer carries. Branding
@@ -67,10 +72,12 @@ func ErrReleaseRevisionUnpinnable(details any) Error {
 	return newError(PrefixRelease.ErrorCodePrefix("revision_unpinnable"), "release: pinned revision declares no handle", details, nil)
 }
 
-// ReleaseInUseOrigin is one origin whose newest deployment pins the release.
+// ReleaseInUseOrigin is one origin whose newest deployment pins the release,
+// and whether that deployment serves it as a primary origin or a preview.
 type ReleaseInUseOrigin struct {
-	Origin       string `json:"origin"`
-	DeploymentID string `json:"deployment_id"`
+	Origin       string               `json:"origin"`
+	DeploymentID string               `json:"deployment_id"`
+	Kind         DeploymentOriginKind `json:"kind"`
 }
 
 // ReleaseInUseDetails names every origin that still serves the release.
@@ -186,8 +193,10 @@ type ReleaseContent struct {
 	Schemas         []*JSONSchema
 	FlowDefinitions []*FlowDefinition
 	IDPConnections  []*IDPConnection
+	Applications    []*Application
 	Policies        []*Policy
 	Branding        *Branding
+	OAuth           *OAuthSettings
 }
 
 // Pointers returns one pointer per revision, under the handle it declares,
@@ -217,11 +226,17 @@ func (c ReleaseContent) pointers() ([]ReleasePointer, error) {
 	for _, idp := range c.IDPConnections {
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindIDP, Handle: idp.Slug, RevisionID: idp.RevisionID})
 	}
+	for _, application := range c.Applications {
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindApplication, Handle: application.Slug, RevisionID: application.RevisionID})
+	}
 	for _, policy := range c.Policies {
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindPolicy, Handle: policy.Operation, RevisionID: policy.RevisionID})
 	}
 	if c.Branding != nil {
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindBranding, Handle: ReleaseBrandingHandle, RevisionID: c.Branding.ID})
+	}
+	if c.OAuth != nil {
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindOauth, Handle: ReleaseOAuthHandle, RevisionID: c.OAuth.ID})
 	}
 
 	for _, pointer := range pointers {

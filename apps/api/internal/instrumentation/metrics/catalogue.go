@@ -49,6 +49,17 @@ const (
 
 	AuditInsertDuration = "zitadel.audit.insert.duration"
 	AuditEventsWritten  = "zitadel.audit.events.written"
+
+	MCPToolCalls     = "zitadel.mcp.tool.calls"
+	MCPConfirmations = "zitadel.mcp.confirmations"
+
+	JobsTaken           = "zitadel.jobs.taken"
+	JobsCompleted       = "zitadel.jobs.completed"
+	JobsFailed          = "zitadel.jobs.failed"
+	JobsDead            = "zitadel.jobs.dead"
+	JobsExpired         = "zitadel.jobs.expired"
+	JobsPerformDuration = "zitadel.jobs.perform.duration"
+	JobsTakeLag         = "zitadel.jobs.take.lag"
 )
 
 // Attribute keys. The database keys are the semantic convention's; CacheNameKey
@@ -66,6 +77,8 @@ const (
 	OperationKey = attribute.Key("operation")
 	SourceKey    = attribute.Key("source")
 	EventTypeKey = attribute.Key("type")
+	RevisionKey  = attribute.Key("mcp.revision")
+	JobNameKey   = attribute.Key("name")
 )
 
 // Kind is the OpenTelemetry instrument type of an instrument.
@@ -117,7 +130,6 @@ type DBSystem string
 const (
 	DBSystemPostgreSQL DBSystem = "postgresql"
 	DBSystemSQLite     DBSystem = "sqlite"
-	DBSystemSpanner    DBSystem = "gcp.spanner"
 )
 
 // PoolName names a connection pool. There is one per dialect that pools
@@ -189,6 +201,10 @@ const (
 	// PasswordError is a hash that could not be verified at all, such as one
 	// in an algorithm the server no longer carries.
 	PasswordError PasswordResult = "error"
+	// PasswordBusy is a verification that never ran: the server was hashing
+	// as much as it allows and no slot freed up within the wait. It says
+	// nothing about the password.
+	PasswordBusy PasswordResult = "busy"
 )
 
 // AuthCheck is the kind of proof that was verified.
@@ -214,6 +230,10 @@ const (
 	// verifying or persisting: the errors that give the response a 5xx. A
 	// storage failure that was wrapped as a rejection still counts here.
 	AuthError AuthResult = "error"
+	// AuthBusy is a proof the server did not check: its password hashing was
+	// at its limit, so the client was told to retry. Neither the client's
+	// doing nor a fault, and never a failed attempt.
+	AuthBusy AuthResult = "busy"
 )
 
 // KeyKind is the kind of key being resolved, with the values the
@@ -262,6 +282,58 @@ const (
 	AuditEvent AuditSource = "event"
 )
 
+// MCPCallResult is what became of one tool call on the MCP endpoint.
+type MCPCallResult string
+
+const (
+	// MCPCallSucceeded is a call sent to the API that it answered with 2xx.
+	MCPCallSucceeded MCPCallResult = "success"
+	// MCPCallFailed is a call sent to the API that it refused or failed: the
+	// agent got the API's error as the result.
+	MCPCallFailed MCPCallResult = "failed"
+	// MCPCallInvalid is a call whose arguments made no request, so nothing
+	// was sent.
+	MCPCallInvalid MCPCallResult = "invalid"
+	// MCPCallOutside is a call of a tool the URL the client connects to does
+	// not list, or a write on a URL that reads only, so nothing was sent.
+	MCPCallOutside MCPCallResult = "outside"
+	// MCPCallHeld is a call that needs its user's yes and was not sent: the
+	// client was asked, it declined, or it cannot ask
+	// (zitadel.mcp.confirmations says which).
+	MCPCallHeld MCPCallResult = "held"
+)
+
+// MCPConfirmation is what became of a call that needs its user's yes.
+type MCPConfirmation string
+
+const (
+	// MCPConfirmationAsked is a call answered with the question, for the
+	// client to put to its user and send again.
+	MCPConfirmationAsked MCPConfirmation = "asked"
+	// MCPConfirmationAccepted is a call sent again with its user's yes, and
+	// sent on to the API.
+	MCPConfirmationAccepted MCPConfirmation = "accepted"
+	// MCPConfirmationDeclined is a call sent again with an answer that is no
+	// yes, so it was not sent.
+	MCPConfirmationDeclined MCPConfirmation = "declined"
+	// MCPConfirmationCannotAsk is a call from a client on a revision that
+	// cannot ask its user, refused and not sent.
+	MCPConfirmationCannotAsk MCPConfirmation = "cannot_ask"
+	// MCPConfirmationUnasked is a call marked to be asked about where the
+	// client can ask, from a client that cannot, sent without asking: the
+	// scope the person consented to is its gate.
+	MCPConfirmationUnasked MCPConfirmation = "unasked"
+)
+
+// MCPRevision says whether the client's protocol revision can ask its user
+// before a call: 2026-07-28 and later can, earlier ones cannot.
+type MCPRevision string
+
+const (
+	MCPRevisionCanAsk    MCPRevision = "can_ask"
+	MCPRevisionCannotAsk MCPRevision = "cannot_ask"
+)
+
 func values[T ~string](vs ...T) []string {
 	out := make([]string, len(vs))
 	for i, v := range vs {
@@ -279,15 +351,15 @@ func Catalogue() []Instrument {
 	}
 	poolName := Attribute{
 		Key:         DBConnectionPoolKey,
-		Description: "The connection pool. Spanner has no pool and reports neither instrument.",
+		Description: "The connection pool.",
 		Values:      values(PoolPostgres, PoolSQLite),
 	}
 	return []Instrument{
 		{
 			Name: DBOperationDuration, Kind: KindHistogram, Unit: "s",
-			Description: "Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned; Spanner times a statement including the callback that reads its rows. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not.",
+			Description: "Duration of one storage statement call, including any wait for a pooled connection. PostgreSQL and SQLite time a query until it returns, before its rows are read, and PostgreSQL a single-row read until it is scanned. With a metric exporter configured, every statement pays for this: the stack walk that names it, a clock read and a histogram record, on every request, whether tracing samples it or not.",
 			Attributes: []Attribute{
-				{Key: DBSystemNameKey, Description: "Database product.", Values: values(DBSystemPostgreSQL, DBSystemSQLite, DBSystemSpanner)},
+				{Key: DBSystemNameKey, Description: "Database product.", Values: values(DBSystemPostgreSQL, DBSystemSQLite)},
 				{Key: DBQuerySummaryKey, Description: "The statement method that issued the call, as `type.Method` (for example `tokenStatements.GetTokenByID`). Fixed in code."},
 			},
 		},
@@ -323,7 +395,7 @@ func Catalogue() []Instrument {
 			Description: "Duration of verifying a password against its stored hash. `updated` is a match on a hash outdated for the project's method, so the verify also computed (or attempted) a new hash: two hashes for one sign-in; it occurs for the `login` purpose only.",
 			Attributes: []Attribute{
 				{Key: PurposeKey, Description: "Why the password was verified: `login` verifies a sign-in proof; `history` compares a new password against a remembered one on a password change, where `mismatch` is the normal outcome.", Values: values(PasswordLogin, PasswordHistory)},
-				{Key: ResultKey, Description: "Outcome.", Values: values(PasswordMatch, PasswordUpdated, PasswordMismatch, PasswordError)},
+				{Key: ResultKey, Description: "Outcome.", Values: values(PasswordMatch, PasswordUpdated, PasswordMismatch, PasswordError, PasswordBusy)},
 			},
 		},
 		{
@@ -331,7 +403,7 @@ func Catalogue() []Instrument {
 			Description: "Authentication proofs verified through auth attempts, by kind of proof and outcome. SSO sign-ins are not counted.",
 			Attributes: []Attribute{
 				{Key: CheckKey, Description: "Kind of proof.", Values: values(CheckUser, CheckPassword, CheckPasskey, CheckPasskeyRegistration)},
-				{Key: ResultKey, Description: "Outcome: `rejected` is refused by the client's doing, `error` is a failure of the server.", Values: values(AuthSuccess, AuthRejected, AuthError)},
+				{Key: ResultKey, Description: "Outcome: `rejected` is refused by the client's doing, `error` is a failure of the server, `busy` is a proof not checked because password hashing was at its limit.", Values: values(AuthSuccess, AuthRejected, AuthError, AuthBusy)},
 			},
 		},
 		{
@@ -364,6 +436,70 @@ func Catalogue() []Instrument {
 			},
 		},
 		{
+			Name: MCPToolCalls, Kind: KindCounter, Unit: "{call}",
+			Description: "Tool calls on the MCP endpoint, one per tools/call request for a tool the endpoint offers, by what became of them and whether the client's protocol revision can ask its user. A call that needs its user's yes counts twice: `held` when it is answered with the question, then again when the client sends it with the answer. A name no tool has is refused by the protocol library and not counted. The tool and the client's name are deliberately not attributes; the call's request.api event records them.",
+			Attributes: []Attribute{
+				{Key: ResultKey, Description: "What became of the call: `success` and `failed` were sent to the API, which answered 2xx or refused; `invalid`, `outside` and `held` were not sent (arguments that made no request, a tool the connection's URL does not list, a call that needs its user's yes and did not get it).", Values: values(MCPCallSucceeded, MCPCallFailed, MCPCallInvalid, MCPCallOutside, MCPCallHeld)},
+				{Key: RevisionKey, Description: "Whether the client's protocol revision can ask its user (2026-07-28 or later).", Values: values(MCPRevisionCanAsk, MCPRevisionCannotAsk)},
+			},
+		},
+		{
+			Name: MCPConfirmations, Kind: KindCounter, Unit: "{call}",
+			Description: "MCP tool calls that need their user's yes, by what became of the question. One call usually counts twice: `asked`, then `accepted` or `declined` when the client sends it again.",
+			Attributes: []Attribute{
+				{Key: ResultKey, Description: "`asked`: answered with the question; `accepted`: sent with a yes the client reports; `declined`: sent again with no yes, not sent on; `cannot_ask`: the client's revision cannot ask, refused; `unasked`: a call asked about only where the client can ask, sent from one that cannot.", Values: values(MCPConfirmationAsked, MCPConfirmationAccepted, MCPConfirmationDeclined, MCPConfirmationCannotAsk, MCPConfirmationUnasked)},
+			},
+		},
+		{
+			Name: JobsTaken, Kind: KindCounter, Unit: "{job}",
+			Description: "Jobs leased for Perform by the Engine, by handler name. DeadOnTake expiries are not counted here.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
+			Name: JobsCompleted, Kind: KindCounter, Unit: "{job}",
+			Description: "Jobs whose Perform succeeded and Complete matched the lease token, by handler name.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
+			Name: JobsFailed, Kind: KindCounter, Unit: "{job}",
+			Description: "Jobs whose Perform returned an error and Fail was applied, by handler name.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
+			Name: JobsDead, Kind: KindCounter, Unit: "{job}",
+			Description: "Queued jobs that Fail moved to dead (max_attempts reached), by handler name.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
+			Name: JobsExpired, Kind: KindCounter, Unit: "{job}",
+			Description: "Queued jobs Take marked dead for past not_after without Perform (DeadOnTake), by handler name.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
+			Name: JobsPerformDuration, Kind: KindHistogram, Unit: "s",
+			Description: "Duration of one handler Perform, by handler name.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
+			Name: JobsTakeLag, Kind: KindHistogram, Unit: "s",
+			Description: "Wall time from the job's run_at until Take leased it for Perform, by handler name.",
+			Attributes: []Attribute{
+				{Key: JobNameKey, Description: "Registered handler name, such as `sessions.gc`. Fixed in code."},
+			},
+		},
+		{
 			Name: CacheLookups, Kind: KindCounter,
 			Description: "Cache lookups, split into hits and misses.",
 			Attributes: []Attribute{
@@ -380,6 +516,26 @@ func Catalogue() []Instrument {
 			Name: CacheEntries, Kind: KindGauge,
 			Description: "Entries currently held in a cache.",
 			Attributes:  []Attribute{cacheName},
+		},
+		{
+			Name: PasswordHashingInFlight, Kind: KindGauge,
+			Description: "Password hashes currently running.",
+		},
+		{
+			Name: PasswordHashingWaiting, Kind: KindGauge,
+			Description: "Password hashes waiting for a slot.",
+		},
+		{
+			Name: PasswordHashingMemoryReserved, Kind: KindGauge, Unit: "By",
+			Description: "Memory the running password hashes are budgeted to use.",
+		},
+		{
+			Name: PasswordHashingRejected, Kind: KindCounter,
+			Description: "Password hashes refused because no slot freed up within the configured wait.",
+		},
+		{
+			Name: PasswordHashingWaitDuration, Kind: KindHistogram, Unit: "s",
+			Description: "Time a password hash waited for a slot, whether it got one or not; 0 when one was free.",
 		},
 	}
 }

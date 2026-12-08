@@ -71,7 +71,7 @@ beforeEach(() =>
       }),
     ),
     http.get("*/api/v1/deployments", () => HttpResponse.json({ deployments: [] })),
-    http.get("*/api/v1/events", () => HttpResponse.json({ data: [] })),
+    http.get("*/api/v1/events", () => HttpResponse.json({ events: [] })),
     http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })),
     http.get("*/api/v1/schemas", () => HttpResponse.json({ schemas: [] })),
     http.get("*/api/v1/users/me/projects", () =>
@@ -159,6 +159,18 @@ describe("authentication guard", () => {
 
     expect(await screen.findByRole("heading", { name: "User schemas" })).toBeInTheDocument();
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/schemas"));
+  });
+
+  it("shows the sign-in to a signed-in visitor an OAuth client sent, and keeps the request's handle", async () => {
+    fetchSession.mockResolvedValue(makeTestSession());
+    const router = await renderAt("/login?auth_request=authreq_1");
+
+    expect(await screen.findByTestId("zitadel-login")).toBeInTheDocument();
+    expect(router.state.resolvedLocation?.pathname).toBe("/login");
+    // The widget reads the handle from the page URL.
+    expect(router.state.resolvedLocation?.search).toEqual({ auth_request: "authreq_1" });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sign in to Zitadel");
+    expect(screen.getByText(/An app is asking to act for you in Zitadel/)).toBeInTheDocument();
   });
 
   it("keeps the requested path's query when it redirects a signed-in visitor", async () => {
@@ -257,12 +269,12 @@ describe("authentication guard", () => {
           );
         }),
       );
-      const router = await renderAt("/settings/profile");
+      const router = await renderAt("/account");
 
       expect(await screen.findByTestId("zitadel-login")).toBeInTheDocument();
       await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/login"));
       expect(router.state.resolvedLocation?.search).toMatchObject({
-        next: expect.stringMatching(/^\/settings\/profile/),
+        next: expect.stringMatching(/^\/account/),
       });
       expect(new URL(reads[0] ?? "").searchParams.get("project_id")).toBe("proj_test");
     } finally {

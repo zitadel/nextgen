@@ -14,60 +14,44 @@
  * the credentials ({@link CredentialPrompt}), and publishing them to the
  * project through a publisher the caller passes in ({@link CredentialDelivery}).
  *
- * **Dependency rule.** No upward imports (`commands/`, `sync/`), none of
+ * **Dependency rule.** No upward imports (`cli/commands/`, `sync/`), none of
  * `lib/oclif`, and none of `lib/backend`: nothing here calls the server. It
  * depends sideways only on `lib/zitadel` (the configuration a provider is
  * added to) and shared utilities under `apps/cli/src/lib/` — today
- * `lib/errors` (`ZitadelError`), `lib/input` (`Asker`), `lib/warnings`
- * (`reportWarning`) and `lib/suggestion` (the suggested follow-up commands).
+ * `lib/errors` (`ZitadelError`), `lib/ui` (`Questions` and `warnings.report`) and
+ * `lib/suggestion` (the type of a command a run suggests, which
+ * the running command renders and hands in).
  */
-export {
-  customFlagText,
-  selectionFromFlags,
-  type CustomFlagNames,
-  checkGivenCustomFlags,
-  customExample,
-  customFlagValues,
-  ENABLE_FLAG_KEYS,
-  flagText,
-  SETUP_FLAG_KEYS,
-  loopbackIssuerWarning,
-  type LoopbackReach,
-  ENABLE_FLAG_NAMES,
-  givenCustomFlags,
-  SETUP_FLAG_NAMES,
-  ssoEnableArgs,
-  type CustomFlagValues,
-} from "./custom";
 
 export { callbackUriFor } from "./callback";
-
-export { askConnectionEndpoints } from "./endpoints";
-
-export {
-  ProviderChoice,
-  type ProviderFlags,
-  type ProviderRun,
-  type ProviderTarget,
-  type StoredSettings,
-} from "./provider";
-
-export { CredentialPrompt, type PromptRun } from "./prompt";
-
-export { CredentialDelivery, type DeliveryRun } from "./delivery";
-
 export {
   type CredentialNames,
   type GivenCredentials,
   type PublishedCredentials,
-  publishClientId,
   type PublishState,
+  publishClientId,
   reportClientIdOutcome,
   reportSecretOutcome,
-  republishArgs,
-  republishCommand,
-  republishCommands,
   type SecretOutcome,
   type SecretPublisher,
   storeClientSecret,
+  unpublished,
 } from "./credentials";
+export {
+  type CustomFlagValues,
+  checkGivenCustomFlags,
+  customExample,
+  customFlagValues,
+  ENABLE_FLAG_KEYS,
+  ENABLE_FLAG_NAMES,
+  givenCustomFlags,
+  loopbackIssuerWarning,
+  SETUP_FLAG_KEYS,
+  SETUP_FLAG_NAMES,
+  selectionFromFlags,
+  ssoEnableFlags,
+} from "./custom";
+export { CredentialDelivery, type DeliveryRun } from "./delivery";
+export { askConnectionEndpoints } from "./endpoints";
+export { CredentialPrompt, type PromptRun } from "./prompt";
+export { ProviderChoice } from "./provider";

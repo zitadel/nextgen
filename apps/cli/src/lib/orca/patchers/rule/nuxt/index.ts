@@ -1,6 +1,5 @@
 import { join } from "node:path";
 
-import { sdkVersionForCli } from "@/lib/public-cli";
 import { configCandidates } from "@/lib/orca/patchers/rule/config-paths";
 import type { FileOp } from "@/lib/orca/patchers/rule/file-writer/types";
 import type { PatchContext, PatchView } from "@/lib/orca/patchers/types";
@@ -29,6 +28,12 @@ const RETIRED_COMPONENTS_PLUGIN = "plugins/zitadel-components.client.ts";
 const NUXT_CONFIG_PATHS = configCandidates("nuxt.config");
 
 /**
+ * The `app.vue` that `npm create nuxt` writes, without whitespace. It renders
+ * `<NuxtWelcome />` and no `<NuxtPage />`, so the pages setup writes never show.
+ */
+const NUXT_STARTER_APP_VUE = "<template><div><NuxtRouteAnnouncer/><NuxtWelcome/></div></template>";
+
+/**
  * Rule-based patcher for a Nuxt app. Like Next.js, Nuxt proxies the backend and
  * verifies the session through server middleware — here the `@zitadel/sdk-nuxt`
  * module, registered via a non-destructive `nuxt.config.*` edit. Contributes
@@ -46,19 +51,34 @@ export class NuxtPatcher extends AbstractRulePatcher {
   }
 
   protected routeOps(ctx: PatchContext): FileOp[] {
-    const src = (rel: string) => join(ctx.framework.appDir, rel);
+    const src = (rel: string) => {
+      return join(ctx.framework.appDir, rel);
+    };
     return [
       // app.vue/pages/plugins live under the Nuxt srcDir (`app/`, or the root for a root-layout app); nuxt.config,
       // env, and the dep stay at the project root.
       // The app shell and homepage redirect are written only when setup created
       // the skeleton itself — a pre-existing app keeps its own shell, theme,
-      // and landing page (ADR 044), same as the Next homepage.
+      // and landing page (ADR 044), same as the Next homepage. Only Nuxt's
+      // starter app.vue is replaced there, since it renders no pages.
       ...(ctx.scaffoldedFramework
         ? ([
             { kind: "write", path: src("app.vue"), contents: appVueTemplate() },
             { kind: "write", path: src("pages/index.vue"), contents: indexPageTemplate() },
           ] satisfies FileOp[])
-        : []),
+        : ([
+            {
+              kind: "edit",
+              path: src("app.vue"),
+              edit: (source) => {
+                return source === undefined || source.replace(/\s+/g, "") === NUXT_STARTER_APP_VUE
+                  ? appVueTemplate()
+                  : source;
+              },
+              // The missing-only repair path must not replay it over user content.
+              overwrites: true,
+            },
+          ] satisfies FileOp[])),
       { kind: "write", path: src("pages/login.vue"), contents: loginPageTemplate(ctx) },
       { kind: "write", path: src("pages/register.vue"), contents: registerPageTemplate(ctx) },
       { kind: "write", path: src("pages/profile.vue"), contents: profilePageTemplate(ctx) },
@@ -82,7 +102,7 @@ export class NuxtPatcher extends AbstractRulePatcher {
       {
         kind: "add-dep",
         name: SDK_DEPENDENCY,
-        version: sdkVersionForCli(ctx.cliVersion),
+        version: ctx.sdkVersion,
       },
       // `nuxt dev` takes its port from the command line only, so without this
       // the app can serve a port the project does not allow as an origin.
@@ -91,7 +111,9 @@ export class NuxtPatcher extends AbstractRulePatcher {
   }
 
   protected routeFiles(view: PatchView): ReadonlyArray<string> {
-    const src = (rel: string) => join(view.framework.appDir, rel);
+    const src = (rel: string) => {
+      return join(view.framework.appDir, rel);
+    };
     return [
       src("app.vue"),
       src("pages/index.vue"),
@@ -106,7 +128,9 @@ export class NuxtPatcher extends AbstractRulePatcher {
   protected override conditionallyScaffoldedFiles(view: PatchView): ReadonlyArray<string> {
     // Written only when setup created the app skeleton itself; on a
     // pre-existing app the shell and homepage stay user-owned (see routeOps).
-    const src = (rel: string) => join(view.framework.appDir, rel);
+    const src = (rel: string) => {
+      return join(view.framework.appDir, rel);
+    };
     // The retired plugins exist only in apps an older setup wrote.
     return [
       src("app.vue"),

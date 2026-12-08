@@ -8,7 +8,8 @@ import { unlistedInlineScripts } from "../support/policy";
  * path, and the old /ui/console links sent on. A wrong rule shows here by
  * name, where the browser test (console.browser.spec.ts) only times out on a
  * blank page. It also holds the API's prefix, the server's own root paths and
- * nothing else, the Mixpanel proxy the CLI's usage analytics and the server's
+ * nothing else, the OAuth server's paths an MCP client signs in through, the
+ * Mixpanel proxy the CLI's usage analytics and the server's
  * service ping go through, which no other suite reaches, what answers a path
  * no service serves, and the security headers each service's responses carry.
  */
@@ -72,6 +73,39 @@ test("/api/v1/* is the server's API, and its root paths say they are deprecated"
   }
 });
 
+// The launcher turns the OAuth server on, and vercel.json sends its paths to
+// the server: an MCP client reads the endpoint's metadata (RFC 9728), then the
+// issuer's (RFC 8414), then calls the issuer's endpoints (ADR 092). The
+// platform issuer answers only on the public base, which a deployment's own
+// URL is not, so these hold the route: the server's request ID, not the
+// website's 404.
+test("an MCP client finds the endpoint's metadata and reaches the OAuth server", async ({
+  request,
+}) => {
+  const metadata = await request.get("/.well-known/oauth-protected-resource/api/v1/mcp");
+  expect(metadata.status()).toBe(200);
+  expect(await metadata.json()).toMatchObject({
+    resource: expect.stringMatching(/\/api\/v1\/mcp$/),
+    authorization_servers: [expect.stringMatching(/\/oauth$/)],
+  });
+
+  const unauthenticated = await request.post("/api/v1/mcp", {
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+  });
+  expect(unauthenticated.status()).toBe(401);
+  expect(unauthenticated.headers()["www-authenticate"]).toContain('resource_metadata="');
+
+  const wrong: string[] = [];
+  for (const path of ["/.well-known/oauth-authorization-server/oauth", "/oauth/token"]) {
+    const response = await request.get(path);
+    if (!response.headers()["x-request-id"]) {
+      wrong.push(`${path}: ${response.status()} without the server's request ID`);
+    }
+  }
+  expect(wrong).toEqual([]);
+});
+
 test("/telemetry/mixpanel/* reaches Mixpanel's EU API", async ({ request }) => {
   // The CLI's usage analytics and the service ping go here
   // (apps/cli/src/lib/telemetry/config.ts, internal/serviceping).
@@ -91,7 +125,7 @@ test("/telemetry/mixpanel/* reaches Mixpanel's EU API", async ({ request }) => {
 // function (ADR 076, as amended).
 test("the server gets its own root paths, the website every other", async ({ request }) => {
   const server = ["/livez", "/readyz", "/api/v1/readyz"];
-  const website = ["/robots.txt", "/.env", "/wp-login.php", "/userss/me"];
+  const website = ["/xmlrpc.php", "/.env", "/wp-login.php", "/userss/me"];
   const wrong: string[] = [];
   for (const path of server) {
     const response = await request.get(path);
@@ -115,17 +149,18 @@ test("the server gets its own root paths, the website every other", async ({ req
 
 // A path under the API's prefix that no operation matches reaches the server:
 // a browser gets its error page and a program its envelope, and both quote
-// Vercel's ID for the request, the one Vercel's logs file it under (ADR 076).
-// The response's x-vercel-id is no match for it on a protected preview, which
-// answers through one more hop with an ID of its own that Vercel does not log,
-// so the check asks only that the server quotes one of Vercel's IDs, not a
-// req_ ID it minted.
+// req_ and Vercel's ID for the request, the one Vercel's logs file it under
+// (ADR 076). The response's x-vercel-id is no match for it on a protected
+// preview, which answers through one more hop with an ID of its own that
+// Vercel does not log, so the check asks only that the server quotes one of
+// Vercel's IDs, not a req_ ID it minted.
 test("an API path nothing serves: a page for a browser, the envelope for a program", async ({
   request,
 }) => {
   const path = "/api/v1/no-such-page-routes-spec";
-  // Five characters, the Unix time in milliseconds, twelve hex digits.
-  const vercelRequestID = /^[0-9a-z]{5}-\d{13}-[0-9a-f]{12}$/;
+  // req_ and Vercel's ID: five characters, the Unix time in milliseconds,
+  // twelve hex digits.
+  const vercelRequestID = /^req_[0-9a-z]{5}-\d{13}-[0-9a-f]{12}$/;
 
   const page = await request.get(path, { headers: { accept: "text/html" } });
   expect(page.status()).toBe(404);

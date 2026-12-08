@@ -1,5 +1,6 @@
 post:
   operationId: evaluatePolicy
+  x-zitadel-read-only: true
   summary: Evaluate a policy
   description: |
     Evaluates a policy config against one request, without side effects, and
@@ -61,6 +62,22 @@ post:
               facts:
                 self_service: true
                 history_matches: [false, true]
+          signup:
+            summary: A sign-up that solved the built-in proof of work
+            value:
+              operation: user.create
+              config:
+                challenge: zitadel_pow
+              input:
+                solved_challenge: zitadel_pow
+          clientAdmission:
+            summary: A client whose document a host the policy names serves
+            value:
+              operation: auth.client.admit
+              config:
+                document_hosts: [client.example.com]
+              input:
+                client_id: https://client.example.com/oauth/client-metadata.json
   responses:
     '200':
       description: The decision the operation would reach.

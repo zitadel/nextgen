@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	slogctx "github.com/veqryn/slog-context"
 	slogotel "github.com/veqryn/slog-context/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/zitadel/nextgen/internal/api/middleware"
@@ -73,18 +74,19 @@ func TestWithLogging_oneInfoLinePerRequest(t *testing.T) {
 			})
 
 			assert.Equal(t, slog.LevelInfo, record.Level)
-			assert.Equal(t, "request served", record.Message)
-			for _, key := range []string{"method", "path", "operation_id", "status", "response_size", "duration"} {
+			assert.Regexp(t, fmt.Sprintf(`^GET /users/1 %d \d+(\.\d+)?(µs|ms|s)$`, status), record.Message,
+				"the message reads like an access log line")
+			for _, key := range []string{"http.request.method", "url.path", "operation_id", "http.response.status_code", "http.response.body.size", "duration"} {
 				_, ok := attrString(t, record, key)
 				assert.True(t, ok, key)
 			}
-			method, _ := attrString(t, record, "method")
+			method, _ := attrString(t, record, "http.request.method")
 			assert.Equal(t, http.MethodGet, method)
-			path, _ := attrString(t, record, "path")
+			path, _ := attrString(t, record, "url.path")
 			assert.Equal(t, "/users/1", path)
 			operationID, _ := attrString(t, record, "operation_id")
 			assert.Empty(t, operationID)
-			got, _ := attrString(t, record, "status")
+			got, _ := attrString(t, record, "http.response.status_code")
 			assert.Equal(t, fmt.Sprint(status), got)
 		})
 	}
@@ -95,7 +97,7 @@ func TestWithLogging_logsThePathWithoutTheQuery(t *testing.T) {
 		w.WriteHeader(http.StatusSeeOther)
 	})
 
-	path, _ := attrString(t, record, "path")
+	path, _ := attrString(t, record, "url.path")
 	assert.Equal(t, "/__nextgen/idp/google/callback", path)
 	record.Attrs(func(attr slog.Attr) bool {
 		assert.NotContains(t, attr.Value.String(), "the-code", attr.Key)
@@ -110,18 +112,18 @@ func TestWithLogging_responseSizeCountsEveryWrite(t *testing.T) {
 		_, _ = w.Write([]byte(`true}`))
 	})
 
-	size, _ := attrString(t, record, "response_size")
+	size, _ := attrString(t, record, "http.response.body.size")
 	assert.Equal(t, fmt.Sprint(len(`{"ok":true}`)), size)
-	status, _ := attrString(t, record, "status")
+	status, _ := attrString(t, record, "http.response.status_code")
 	assert.Equal(t, "200", status)
 }
 
 func TestWithLogging_emptyResponseIs200(t *testing.T) {
 	record, _ := serve(t, "/ok", func(http.ResponseWriter, *http.Request) {})
 
-	status, _ := attrString(t, record, "status")
+	status, _ := attrString(t, record, "http.response.status_code")
 	assert.Equal(t, "200", status)
-	size, _ := attrString(t, record, "response_size")
+	size, _ := attrString(t, record, "http.response.body.size")
 	assert.Equal(t, "0", size)
 }
 
@@ -131,7 +133,7 @@ func TestWithLogging_flushBeforeWriteIs200(t *testing.T) {
 	})
 
 	assert.True(t, rec.Flushed, "the inner writer was flushed")
-	status, _ := attrString(t, record, "status")
+	status, _ := attrString(t, record, "http.response.status_code")
 	assert.Equal(t, "200", status)
 }
 
@@ -166,7 +168,7 @@ func TestWithLogging_carriesTheRequestID(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
 	require.Len(t, lines, 2)
 	assert.Contains(t, lines[0], "handler line")
-	assert.Contains(t, lines[1], "request served")
+	assert.Contains(t, lines[1], `msg="GET / 200 `)
 	for _, line := range lines {
 		assert.Equal(t, 1, strings.Count(line, "request_id=req_1"), line)
 	}
@@ -183,52 +185,47 @@ func TestWithLogging_logsTheOperationID(t *testing.T) {
 	assert.Equal(t, "getHealth", operationID)
 }
 
-// The server span ended before the line is written, so the line reads the span
-// context the tracer left in the holder. Only a sampled span gives IDs, and
-// they sit at the root of the line, not in the request group, as on every
-// other line.
+// The request line carries the IDs of the request's server span, which
+// WithServerSpan opened outside WithLogging and which is still open when the
+// line is written. Only a sampled span gives IDs, and they sit at the root of
+// the line, not in the request group, as on every other line.
 func TestWithLogging_logsTheTraceOfTheServerSpan(t *testing.T) {
-	sampled := trace.NewSpanContext(trace.SpanContextConfig{
-		TraceID:    trace.TraceID{1},
-		SpanID:     trace.SpanID{2},
-		TraceFlags: trace.FlagsSampled,
-	})
-	unsampled := trace.NewSpanContext(trace.SpanContextConfig{TraceID: trace.TraceID{3}, SpanID: trace.SpanID{4}})
 	for _, tt := range []struct {
 		name    string
-		set     *trace.SpanContext
+		sampler sdktrace.Sampler
 		wantIDs bool
 	}{
-		{name: "sampled", set: &sampled, wantIDs: true},
-		{name: "unsampled", set: &unsampled},
+		{name: "sampled", sampler: sdktrace.AlwaysSample(), wantIDs: true},
+		{name: "unsampled", sampler: sdktrace.NeverSample()},
 		{name: "no server span"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var logs bytes.Buffer
 			logger := slog.New(slogctx.NewHandler(slog.NewJSONHandler(&logs, nil), &slogctx.HandlerOptions{
-				Prependers: []slogctx.AttrExtractor{slogctx.ExtractPrepended},
+				Prependers: []slogctx.AttrExtractor{slogotel.ExtractTraceSpanID, slogctx.ExtractPrepended},
 			}))
+			var server trace.SpanContext
+			handler := middleware.WithLogging(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				server = trace.SpanContextFromContext(r.Context())
+			}))
+			if tt.sampler != nil {
+				handler = middleware.WithServerSpan(sdktrace.NewTracerProvider(sdktrace.WithSampler(tt.sampler)))(handler)
+			}
 			req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(zlog.WithLoggingContext(context.Background(), logger))
-			middleware.WithLogging(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-				if tt.set != nil {
-					middleware.SetServerSpanContext(r.Context(), *tt.set)
-				}
-			})).ServeHTTP(httptest.NewRecorder(), req)
+			handler.ServeHTTP(httptest.NewRecorder(), req)
 
 			var line map[string]any
 			require.NoError(t, json.Unmarshal(logs.Bytes(), &line))
-			require.Equal(t, "request served", line["msg"])
-			request, ok := line["request"].(map[string]any)
-			require.True(t, ok, "the request group")
-			assert.NotContains(t, request, slogotel.DefaultKeyTraceID)
-			assert.NotContains(t, request, slogotel.DefaultKeySpanID)
+			require.Regexp(t, `^GET / 200 `, line["msg"])
+			assert.EqualValues(t, http.StatusOK, line["http.response.status_code"], "the fields are not grouped")
 			if !tt.wantIDs {
 				assert.NotContains(t, line, slogotel.DefaultKeyTraceID)
 				assert.NotContains(t, line, slogotel.DefaultKeySpanID)
 				return
 			}
-			assert.Equal(t, sampled.TraceID().String(), line[slogotel.DefaultKeyTraceID])
-			assert.Equal(t, sampled.SpanID().String(), line[slogotel.DefaultKeySpanID])
+			require.True(t, server.IsValid())
+			assert.Equal(t, server.TraceID().String(), line[slogotel.DefaultKeyTraceID])
+			assert.Equal(t, server.SpanID().String(), line[slogotel.DefaultKeySpanID])
 		})
 	}
 }
@@ -246,7 +243,40 @@ func TestWithLogging_logsAPanickingRequest(t *testing.T) {
 
 	require.PanicsWithValue(t, http.ErrAbortHandler, func() { mw.ServeHTTP(httptest.NewRecorder(), req) })
 	require.Len(t, records.records, 1)
-	assert.Equal(t, "request served", records.records[0].Message)
-	status, _ := attrString(t, records.records[0], "status")
+	assert.Regexp(t, `^GET / 201 `, records.records[0].Message)
+	status, _ := attrString(t, records.records[0], "http.response.status_code")
 	assert.Equal(t, "201", status)
+}
+
+// The line names the route the mux matched, a template and never the
+// caller's path; a subtree mount names none.
+func TestWithLogging_namesTheMuxRoute(t *testing.T) {
+	for _, tt := range []struct{ pattern, target, want string }{
+		{pattern: "GET /users/{id}", target: "/users/1", want: "/users/{id}"},
+		{pattern: "/api/v1/", target: "/api/v1/projects", want: ""},
+	} {
+		t.Run(tt.pattern, func(t *testing.T) {
+			var records recordHandler
+			mux := http.NewServeMux()
+			mux.Handle(tt.pattern, middleware.WithLogging(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})))
+			ctx := zlog.WithLoggingContext(context.Background(), slog.New(&records))
+			mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, tt.target, nil).WithContext(ctx))
+
+			require.Len(t, records.records, 1)
+			route, found := attrString(t, records.records[0], "http.route")
+			assert.Equal(t, tt.want != "", found)
+			assert.Equal(t, tt.want, route)
+		})
+	}
+}
+
+// A path is the caller's text: its line breaks reach neither the message nor
+// the field, where a text log would show them as a line of their own.
+func TestWithLogging_keepsTheMessageOnOneLine(t *testing.T) {
+	record, _ := serve(t, "/a%0D%0Ab", func(http.ResponseWriter, *http.Request) {})
+	assert.NotContains(t, record.Message, "\n")
+	assert.NotContains(t, record.Message, "\r")
+	assert.Regexp(t, `^GET /ab 200 `, record.Message)
+	path, _ := attrString(t, record, "url.path")
+	assert.Equal(t, "/ab", path)
 }

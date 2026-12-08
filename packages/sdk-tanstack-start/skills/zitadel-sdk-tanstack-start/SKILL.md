@@ -11,12 +11,12 @@ description: >-
 
 # @zitadel/sdk-tanstack-start
 
-TanStack Start request middleware and helpers that add Zitadel (Nextgen) auth to
+TanStack Start request middleware and helpers that add Zitadel auth to
 a TanStack Start app. The middleware proxies auth traffic same-origin under
 `/__nextgen`, verifies the session JWT via JWKS on the server, places the result
-on the request context as `nextgenAuth`, and redirects unauthenticated requests
-on protected routes. Unlike the other meta-framework SDKs it also ships the
-widgets (a `/react` entry), so no other Zitadel package is needed.
+on the request context as `zitadelAuth`, and redirects unauthenticated requests
+on protected routes. It also ships the widgets (a `/components` entry), so one
+package is enough.
 
 ## When to use
 
@@ -42,14 +42,14 @@ CSRF protection for server functions, so list `createCsrfMiddleware` before auth
 
 ```ts
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
-import { createNextgenRequestMiddleware } from '@zitadel/sdk-tanstack-start/server';
+import { createZitadelRequestMiddleware } from '@zitadel/sdk-tanstack-start/server';
 
 const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === 'serverFn',
 });
 
 const authMiddleware = createMiddleware({ type: 'request' }).server(
-  createNextgenRequestMiddleware({
+  createZitadelRequestMiddleware({
     url: process.env.ZITADEL_URL,
     projectSecret: process.env.ZITADEL_PROJECT_SECRET,
     protectedRoutes: ['/admin', '/dashboard*'], // trailing * matches sub-paths
@@ -67,7 +67,7 @@ Sessions count only in the app's own project: `projectId`, else
 signed in.
 
 The same proxy/verify/protect decision is exported as the framework-agnostic
-`handleNextgenRequest(request, options)` for a custom server entry.
+`handleZitadelRequest(request, options)` for a custom server entry.
 
 **2. Read auth and guard routes through a server function.** Server functions
 receive the middleware's context; a route's `beforeLoad` does not, and on
@@ -89,19 +89,19 @@ const fetchAuth = createServerFn().handler(({ context }) => {
 });
 
 export const Route = createFileRoute('/admin')({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const auth = await fetchAuth();
-    if (!auth.isAuthenticated) throw redirect({ to: '/login' });
+    if (!auth.isAuthenticated) throw redirect({ to: '/login', search: { next: location.publicHref } });
     return { userId: auth.userId };
   },
 });
 ```
 
-**3. Render the widgets** from the `/react` entry, with `configureZitadel` from
+**3. Render the widgets** from the `/components` entry, with `configureZitadel` from
 `/client`:
 
 ```tsx
-import { ZitadelLogin } from '@zitadel/sdk-tanstack-start/react';
+import { ZitadelLogin } from '@zitadel/sdk-tanstack-start/components';
 import { configureZitadel } from '@zitadel/sdk-tanstack-start/client';
 
 const project = configureZitadel({
@@ -119,13 +119,13 @@ signed-in card with sign-out, and `<ZitadelLogout>` a sign-out control on its ow
 
 ## Widget props and events
 
-This SDK is not server-only: its `/react` entry wraps the widgets from `@zitadel/sdk-react`, so no other package is needed. Read the `@zitadel/sdk-react` skill for the widget props and events.
+Its `/components` entry wraps the widgets from `@zitadel/sdk-react`, so one package is enough and nothing else is installed. Read the `@zitadel/sdk-react` skill for the widget props and events.
 
 ## Read these, don't guess
 
 The package README at `node_modules/@zitadel/sdk-tanstack-start/README.md` and
 the bundled `.d.ts` types (`dist/server.d.ts`, `dist/client.d.ts`,
-`dist/react.d.ts`) are authoritative and versioned with the installed package —
+`dist/components.d.ts`) are authoritative and versioned with the installed package —
 read them before wiring anything, and let them override anything remembered.
 This skill teaches the pattern, not a full catalog of options, widget props, or
 the shared JWT-verification pipeline (that lives in `@zitadel/sdk-core`). Check
@@ -134,13 +134,13 @@ than assuming.
 
 ## Gotchas
 
-- **Import widgets from `/react`, not `/client`.** `/client` only configures the
+- **Import widgets from `/components`, not `/client`.** `/client` only configures the
   SDK and exports no components.
 - **The widgets render nothing on the server and during hydration.** They mount
   right after, with every prop in place; do not expect them in the SSR markup.
 - **Keep `createCsrfMiddleware` ahead of auth.** `src/start.ts` opts the app out
   of TanStack Start's automatic CSRF protection.
-- **`beforeLoad` has no `nextgenAuth`.** Read it with `getAuth(context)` inside a
+- **`beforeLoad` has no `zitadelAuth`.** Read it with `getAuth(context)` inside a
   server function, not from the route context.
 - **Never return `getAuth(context)` itself from a server function.** Its session
   carries the raw token, and a server function's result reaches browser scripts.
@@ -148,3 +148,24 @@ than assuming.
 - **`protectedRoutes` only guards full document requests.** Client-side `<Link>`
   navigation needs the `beforeLoad` server-function guard; without it only the
   `ZitadelSession` card sends a signed-out visitor away.
+
+- Reading who is signed in from components: `useSession` from
+  `@zitadel/sdk-tanstack-start/components` (it takes no arguments). It reads in
+  the browser only: on a server and during hydration it is `loading`, which is
+  unknown, not signed out, and its `error` status means no answer yet, so never
+  redirect to sign-in on `error` and keep no auth state of your own. A sign-out
+  in place updates every component by itself: the stock session and logout
+  components fire their sign-out event after the server cleared the session, and
+  the hook reads again on it. It does not read again on the flow-complete event,
+  which fires before the sign-in is exchanged for the session cookie; an app
+  that completes a sign-in in place and exchanges the handoff itself calls
+  `refresh` once its exchange is done. It reads the project that
+  `configureZitadel()` set up in this browser page. A mounted hook also reads
+  again when `configureZitadel()` stores a configuration for the first time. The
+  README has the result fields and the statuses.
+
+- Reading only the signed-in user from components: `useUser` from
+  `@zitadel/sdk-tanstack-start/components` (it takes no arguments). It is the
+  user view of the session: it shares the read of `useSession`, loads the same
+  way and never carries a token. The README has the result fields and the
+  statuses.

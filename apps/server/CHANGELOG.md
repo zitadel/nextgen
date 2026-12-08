@@ -1,5 +1,363 @@
 # @zitadel/server
 
+## 0.10.0
+
+### Minor Changes
+
+- [#3365](https://github.com/zitadel/nextgen/pull/3365) [`054624f`](https://github.com/zitadel/nextgen/commit/054624f867bccdabe5a284fb9fe95934e3ddac2f) - `POST /applications` now honors the `Idempotency-Key` header for 24 hours. A retry with the same key and body writes no revision. It replaces the secrets of the clients the first request created and returns the new ones, so a lost response no longer loses the secrets. The same key with another body is refused with `422 app.idempotency_key_reused`. See [`publishApplication`](https://preview.zitadel.com/docs/reference/api/applications/publishApplication).
+
+- [#3378](https://github.com/zitadel/nextgen/pull/3378) [`074a400`](https://github.com/zitadel/nextgen/commit/074a400c74c8929a5b3359fab0fb827c7ed2a8b6) - `zitadel settings oauth enable` turns the project's OAuth authorization server on: it writes `.zitadel/oauth/oauth.json`, the one settings file beside the branding descriptor, and `zitadel deploy` ships it as the release's `oauth` resource. A release without the file leaves the authorization server off. `@zitadel/config` exports the file's `oauthConfigSchema`, its `oauth-settings.json` meta-schema and `OAUTH_FILE_SCHEMA_REF`, and the OpenAPI description of the OAuth settings names the file.
+
+- [#3387](https://github.com/zitadel/nextgen/pull/3387) [`f97f7e6`](https://github.com/zitadel/nextgen/commit/f97f7e61e69855e5a1d1ea97db8ab96dfb680f06) - The console's application page says whether a release declares the application (Code) or the API registered it (Registered). Each client shows its secret: configured for a registered client, the variable holding it for a declared one. For a declared application, the page says to edit a client locally and deploy.
+
+- [#3257](https://github.com/zitadel/nextgen/pull/3257) [`44f8d9b`](https://github.com/zitadel/nextgen/commit/44f8d9b3a0583517eab198ddd8075e7f9ad12c61) - The console's login flow screen draws the flow as a canvas: a card per step sketching its fields and actions in the project's branding, and a named arrow per transition. It zooms by Ctrl or ⌘ and the wheel, a pinch or the keyboard, pans by drag, opens full screen, and isolates a step's transitions in and out on hover or focus.
+  
+  `@zitadel/components` exports `brandingDeclarations(branding, side)`, the `--zl-*` values a branding revision paints for one side, for hosts that set them on an element rather than adopting the stylesheet.
+
+- [#3223](https://github.com/zitadel/nextgen/pull/3223) [`1eb99e9`](https://github.com/zitadel/nextgen/commit/1eb99e90464e7a2a6691b804ce36588ad5a49af1) - In the console, the Members tab of a project's Settings lists one row per person and per team with a role on the project, with the role and when it ends. The team that owns the project is badged Owner. A team opens to the people who hold the project through it. A row's menu removes its access, or, where it holds more than one role, the weakest.
+
+- [#3201](https://github.com/zitadel/nextgen/pull/3201) [`1bae790`](https://github.com/zitadel/nextgen/commit/1bae7903716aa288e1985239190d870753a5b2e8) - A release can declare applications: `POST /releases/build` takes `applications`, served by the deployments of that release ([docs](https://preview.zitadel.com/docs/reference/api/releases/buildRelease)), and a deploy is refused while a declared client's `${{ NAME }}` secret variable has no value, holds a plain value, or holds a secret that is empty or not a string. `GET /applications/revisions/{revision_id}` reads what a release pins, and the console's release detail lists the applications and OAuth settings it pins.
+  
+  `zitadel deploy` sends the applications under `.zitadel/applications/<slug>.json` with the release, and `deploy --dry-run` shows an added, changed or removed application in its diff. Before anything is uploaded, a deploy refuses a file that breaks the application schema, a client without a `client_id`, a confidential client that does not name its secret as a `${{ NAME }}` variable, two files with one slug, two clients with one `client_id`, and a secret variable another client or a connection names, and it refuses a secret variable the project lacks or holds as a plain value. `setup` copies the schema to `.zitadel/meta/application.json`, so editors check the file's shape. `@zitadel/config` exports `applicationConfigSchema` and `declaredApplicationIssues`.
+
+- [#3371](https://github.com/zitadel/nextgen/pull/3371) [`9765b76`](https://github.com/zitadel/nextgen/commit/9765b76066bc46b9100bf87671d7e427a47f4d50) - Events carry a `correlation_id` that joins the requests of one sign-in, invitation or project claim. `GET /events` ([docs](https://preview.zitadel.com/docs/reference/api/events/listEvents)), `zitadel event list --filter correlation_id=…` and the console's Events search filter by it. A sign-in keeps one ID from its authorization request to its token. An invitation's `journey_id` is that ID. A traced request's event names its trace in `metadata.trace_id`.
+
+- [#3260](https://github.com/zitadel/nextgen/pull/3260) [`478000d`](https://github.com/zitadel/nextgen/commit/478000d0d112b17a98a3f97dec3b0f61a04b97ee) - The [events API](https://preview.zitadel.com/docs/reference/api/events) and its [webhooks](https://preview.zitadel.com/docs/reference/api/event-webhooks) have a new type, `auth.request.exchange.failed`: an app presented an authorization code and a check refused it. It carries the app's `client_id` and a `reason`, and the console's "Only failures" filter includes it. The login does not issue codes yet, so nothing writes it for now.
+
+- [#3261](https://github.com/zitadel/nextgen/pull/3261) [`59e66d2`](https://github.com/zitadel/nextgen/commit/59e66d27885df30d8f19cb29b275c799ae0dd43b) - With `oauth.enabled`, `/oauth/<project_id>/jwks`, the `jwks_uri` of a project's issuer, serves the public keys of the project's token signing keys as a JWK set, so a backend can verify the project's access tokens. The set does not depend on the project's release: a release that turns OAuth off leaves it up, so tokens issued before stay verifiable until they expire. A project that does not exist answers 404. A verifier may cache the set for `oauth.jwks_max_age`, 5 minutes by default.
+
+- [#3262](https://github.com/zitadel/nextgen/pull/3262) [`1d947b8`](https://github.com/zitadel/nextgen/commit/1d947b853aaf7ef8c227dff50f6e0a7bfa0b07b1) - The token endpoint `/oauth/<project_id>/token` exchanges an authorization code for an access token: a JWT signed with the project's key, valid for five minutes, or until the session ends if that is earlier. The application authenticates with its client secret, in the `Authorization` header or in the form. No refresh token or ID token is issued yet, and the login does not issue codes yet.
+
+- [#3300](https://github.com/zitadel/nextgen/pull/3300) [`938e678`](https://github.com/zitadel/nextgen/commit/938e6787b788e8a61dae7b88ffde01f6e7a57cc1) - `GET /projects/{project_id}/admins` is removed; list a project's admins with [`GET /projects/{project_id}/members?relation=admin`](https://preview.zitadel.com/docs/reference/api/projects/listProjectMembers).
+  
+  **Breaking:** calls to `/projects/{project_id}/admins` and the `listProjectAdmins` client method no longer exist. Call `listProjectMembers` with `relation=admin`: it returns the same people, under `members`, each with `relation` and `sources`.
+
+### Patch Changes
+
+- [#3292](https://github.com/zitadel/nextgen/pull/3292) [`d0ecae9`](https://github.com/zitadel/nextgen/commit/d0ecae9c6ac6b46f92ccf73f8009fb3190a6f871) - The console's flow canvas opens already fitted to its card, and Ctrl with a mouse wheel zooms at the wheel's pace in every browser. A step that has keyboard focus keeps its transitions isolated while the pointer moves over other steps.
+
+- [#3298](https://github.com/zitadel/nextgen/pull/3298) [`9a4c6f2`](https://github.com/zitadel/nextgen/commit/9a4c6f25ef523526661b5da02152a0c49e7e32c8) - The console's invitation page now shows which account is signed in and offers **Use another account**, so an invitation is not accepted with the wrong one. A link left open in a tab is no longer shown to a different account that signs in there later.
+
+- [#3403](https://github.com/zitadel/nextgen/pull/3403) [`2bb8ff3`](https://github.com/zitadel/nextgen/commit/2bb8ff38016ce390e2de7f11e5af1edeedc18a68) - The console's invitation page now tells someone who already has access to the project which role they have, and no longer offers **Join project** or **Decline invitation** to them. The invitation stays pending for the person it was meant for.
+
+- [#3339](https://github.com/zitadel/nextgen/pull/3339) [`b869030`](https://github.com/zitadel/nextgen/commit/b869030d12f39846ba1717ccbc0d985acadfdf20) - In the console's **Invite member** dialog no role is preselected any more, and **Create invitation** stays disabled until you pick one, so a link no longer grants Admin by default. People who are not admins of a project no longer see **Invite member**, and the Invitations tab tells them only admins can see invitations instead of showing an error.
+
+- [#3277](https://github.com/zitadel/nextgen/pull/3277) [`a944d25`](https://github.com/zitadel/nextgen/commit/a944d252289dd3ade13476187c4d48cef1f696be) - The console's project Settings → General page titles its first card "Project details", draws Add origin as an outlined button and each origin's menu with a vertical three-dot icon, and shows variable values in a monospace face. On a narrow screen, the Variables and Secrets table scrolls inside its card.
+
+- [#3358](https://github.com/zitadel/nextgen/pull/3358) [`d0b5f3f`](https://github.com/zitadel/nextgen/commit/d0b5f3ff053f2faa2f9799c63bd19d777050b1e8) - Building a release again with unchanged flow definitions reuses the stored flow revision when a step declares a gate without `config`. Before, every build stored a new revision of that flow and a new release.
+
+- [#3201](https://github.com/zitadel/nextgen/pull/3201) [`1bae790`](https://github.com/zitadel/nextgen/commit/1bae7903716aa288e1985239190d870753a5b2e8) - A deploy is refused with `dep.variables_not_secret` when an identity provider's `client_secret` names a variable stored as a plain value, or as a secret that is empty or not a string, instead of every sign-in through that provider failing.
+
+- [#3360](https://github.com/zitadel/nextgen/pull/3360) [`1b95cfd`](https://github.com/zitadel/nextgen/commit/1b95cfdfd270d3251ce6df8ed697947758ddea6d) - Accepting or declining a project invitation as someone who already has access to the project, through a grant, a team, the owning team or operating the deployment, now answers `409 inv.already_member` with their role and leaves the invitation pending for the person it was meant for, and `lookupInvitation` returns that role as `membership` before either is called.
+
+- [#3026](https://github.com/zitadel/nextgen/pull/3026) [`20d1a9f`](https://github.com/zitadel/nextgen/commit/20d1a9f8ffa09eaf630bbb8fcbeb75cff4ae57fb) - A passkey sign-up with an email that already has an account now shows that the account exists before the browser asks to save a passkey. Before, the browser saved the passkey first and the server refused it, which left an unusable entry in the password manager.
+
+- [#3435](https://github.com/zitadel/nextgen/pull/3435) [`0e71400`](https://github.com/zitadel/nextgen/commit/0e71400dc331fe759fec81bbcad35f96f5d9900a) - Request and correlation IDs now say what they are. A new correlation ID is `corr_` and 32 hex digits, and the console's Events search takes `corr_…` straight to its chain. A request ID taken from a proxy (`server.request_id_header`) is now `req_` and the proxy's ID, as a minted one is: on the hosted cloud, search Vercel's logs for the part after `req_`.
+
+## 0.9.0
+
+### Minor Changes
+
+- [#2978](https://github.com/zitadel/nextgen/pull/2978) [`a106883`](https://github.com/zitadel/nextgen/commit/a106883f23592c2715d74477bcfa0d9b0d5067db) - Add project invitations to the console: the project's Settings now has a Members page, where an Invitations tab creates, replaces and cancels invitation links beside the people who have access, and the page a link opens to accept or decline.
+
+- [#3066](https://github.com/zitadel/nextgen/pull/3066) [`15cfcc3`](https://github.com/zitadel/nextgen/commit/15cfcc3e861a584936aac54dd4735b856bf73027) - Remove Add admin from the console's Members page: a colleague is given access to a project with an invitation link, and the Members tab lists and revokes access.
+
+## 0.8.0
+
+### Minor Changes
+
+- [#3214](https://github.com/zitadel/nextgen/pull/3214) [`7642a50`](https://github.com/zitadel/nextgen/commit/7642a50a60e397af8a3782366b93eb36a2004b4b) - The console shows an application at `/applications/{application_id}`: each OAuth client with its client ID, type, grant types, redirect URIs and document as JSON or YAML. The page is read-only and opened by its URL; the console does not list applications yet. `GET /applications/{application_id}` now also accepts a console session with access to the project.
+
+- [#3073](https://github.com/zitadel/nextgen/pull/3073) [`f764fd6`](https://github.com/zitadel/nextgen/commit/f764fd69f3fff15a23d46746fc03c99730207f28) - Invitations record who accepted or declined them and when as `responded_by` and `responded_at`, replacing `accepted_by` and `accepted_at`; `status` says which. Declining keeps the invitation's `metadata`, so administrators still see who a declined link was for, and `DELETE /projects/{project_id}/invitations/{id}` now also removes a declined or expired invitation. `GET /projects/{project_id}/invitations` takes `status` more than once to match any of several statuses (for example `status=pending&status=expired&status=rejected`), and `expand=inviter` adds the creator to each invitation as `inviter`.
+
+- [#3073](https://github.com/zitadel/nextgen/pull/3073) [`f764fd6`](https://github.com/zitadel/nextgen/commit/f764fd69f3fff15a23d46746fc03c99730207f28) - A signed-in platform user redeems an invitation link: `POST /invitations/lookup` shows the project, role and expiry, and names the inviter in `inviter` so the invited user can see who invited them without access to the inviter's account. `POST /invitations/accept` grants the invitation's role and `POST /invitations/reject` declines it. The inviter can neither accept (`inv.self_accept`) nor decline (`inv.self_reject`) their own invitation, and accepting is refused with `inv.inviter_not_admin` when the user who created the invitation no longer administers the project. Every unknown or finished token answers the same `404`. Accepting sends `invitation.accepted`, with `authz.granted` when the role is new, and declining sends `invitation.rejected`.
+
+- [#3075](https://github.com/zitadel/nextgen/pull/3075) [`a72fa58`](https://github.com/zitadel/nextgen/commit/a72fa58b120b3bbc90f786d0bd9955ef5b7293ef) - Every issuer still answers 404 until a project can turn OAuth on. Once one can, the authorization endpoint `/oauth/<project_id>/authorize` accepts authorization code requests from registered applications and sends the browser to the login page. A request must send `state`, a code challenge must use `S256`, and OpenID Connect scopes are ignored for now. Each request records an `auth.request.created` event.
+
+- [#2885](https://github.com/zitadel/nextgen/pull/2885) [`727e952`](https://github.com/zitadel/nextgen/commit/727e952a78b789189552b2cb77a683711790737c) - A release bundle's `oauth: { "enabled": true }` now takes effect: the server stores it as an OAuth settings revision, `GET /oauth_settings/{oauth_settings_id}` reads that revision back instead of answering 501, and every new revision is recorded as an `oauth_settings.created` event. On a server started with `oauth.enabled`, each primary origin the release is deployed to serves the project's RFC 8414 metadata at `/.well-known/oauth-authorization-server/oauth/<project_id>`. The console's release detail lists the pinned OAuth settings. The platform project's issuer follows `oauth.enabled` itself: the server's own platform release carries the OAuth settings, so a restart keeps them.
+  
+  OAuth stays on only while the deployed release carries `oauth`. `zitadel deploy` cannot send it yet and a new release does not copy it from the previous one, so deploying with the CLI turns a project's OAuth off, with no warning.
+
+- [#2897](https://github.com/zitadel/nextgen/pull/2897) [`51050fc`](https://github.com/zitadel/nextgen/commit/51050fc1b8d164c0a532db5ced883c887780326d) - The API reference now describes `GET /projects/{project_id}/members`, which lists everyone with a role on a project, with each person's strongest role and how they hold it, and an optional `relation` filter. It answers `501` until the list itself ships.
+
+- [#2898](https://github.com/zitadel/nextgen/pull/2898) [`44bd34c`](https://github.com/zitadel/nextgen/commit/44bd34c0a460b658974566bc771af0ae15d041a1) - The API now lists everyone with a role on a project. `GET /projects/{project_id}/members` lists each person once, with their strongest role (`viewer`, `editor` or `admin`) and every way they hold it: as an active member of the team that owns the project, which gives `admin`, through a grant to them, or through a grant to a team they belong to. Pass `relation` to list only people with at least that role; `relation=admin` gives the same people as `GET /projects/{project_id}/admins`. Expired grants and people who left a team are left out, and the list is ordered by user id and paginated with `page_token`.
+  
+  Both lists now show every member to every caller who may read them, with each team named. Before, a person whose access came only through a team the caller was not in was left out, so an admin added by a direct grant did not see the project's owners, and a project secret saw only people with a grant of their own. Like the authorization check, a direct user grant is listed only while that user is active.
+
+### Patch Changes
+
+- [#3224](https://github.com/zitadel/nextgen/pull/3224) [`106a76d`](https://github.com/zitadel/nextgen/commit/106a76d6f6aa13fe6bd5846b0c80884c151f2dfc) - The console's User schemas list shows each schema's name as text, without the schema icon beside it.
+
+- [#3215](https://github.com/zitadel/nextgen/pull/3215) [`891ab88`](https://github.com/zitadel/nextgen/commit/891ab88b99c376f89a260a93b14e04aedac057ba) - The console calls a deactivated team inactive, in the Teams tabs, list and team detail, and titles the team's details card "Team details".
+
+- [#3213](https://github.com/zitadel/nextgen/pull/3213) [`8c8514f`](https://github.com/zitadel/nextgen/commit/8c8514f289a6d8b1aad2089a5e177feb50305b6a) - Timestamps the API returns are now always UTC. pgx scanned Postgres `timestamptz` into the process's local time zone, and a read path that did not convert the value itself passed that zone on: running with `TZ=Europe/Berlin`, `getProjectClaimStatus` returned `claimed_at` and the claim window's `expires_at` with a `+01:00` offset instead of `Z`. The pool now scans `timestamptz` in UTC, so every read returns UTC whatever zone the server runs in. `initProjectClaim` built its `expires_at` from the clock rather than a read, and now stamps it in UTC too.
+
+- [#3188](https://github.com/zitadel/nextgen/pull/3188) [`1ed5058`](https://github.com/zitadel/nextgen/commit/1ed50580301384f552a1ffdd7083f422883667c5) - The local server now starts on Windows, which it did not before because its SQLite location was not a valid URI for a drive path. `zitadel setup` scaffolds beside a running local server instead of renaming its `.zitadel` folder, which Windows refuses while the server holds files open, and `zitadel doctor` no longer reports a file mode Windows cannot hold.
+
+## 0.7.0
+
+### Minor Changes
+
+- [#3063](https://github.com/zitadel/nextgen/pull/3063) [`eedebf1`](https://github.com/zitadel/nextgen/commit/eedebf10695859770992487f65bdd73a1acb8ac4) - `submitFlowStep` (`POST /flows/{flow_id}/submit`) is now documented to answer `400` with an error (`req.invalid`, `flow.invalid_action`, `flow.unsupported`) when it refuses a request before the step runs, as well as with the step and its `error` field. The generated clients now decode both shapes.
+  
+  **Breaking:** in the Go client, a submit's `200` is now `*api.FlowResponseHeaders` instead of `*api.SubmitFlowStepOK`. Its `400` is `*api.SubmitFlowStepBadRequestHeaders`, whose `Response` holds either the step (`GetFlowResponse`) or the error (`GetErrorDetails`). In `@zitadel/api`, `SubmitFlowStep400` is now a union of the step and the error: check for `step` before reading it.
+
+- [#2901](https://github.com/zitadel/nextgen/pull/2901) [`faac989`](https://github.com/zitadel/nextgen/commit/faac989cf8b4a471d68bb0ee2b60314aa65b578a) - `POST /applications` creates or revises an application and returns each new client's secret once, and `GET /applications/{id}` returns the application at its newest revision. Each write records an `application.created` or `application.updated` event. The `Idempotency-Key` header is accepted but not used yet.
+
+- [#2900](https://github.com/zitadel/nextgen/pull/2900) [`39ebc7f`](https://github.com/zitadel/nextgen/commit/39ebc7f5e38762340a1e28294796026d7f4356bb) - The server stores registered applications, their revisions and the credentials of their OAuth clients.
+
+- [#3094](https://github.com/zitadel/nextgen/pull/3094) [`92df356`](https://github.com/zitadel/nextgen/commit/92df35690cce6e742689556a1b9cce8f02bf9259) - `GET /branding` now pages like every other list: it takes `limit` and
+  `page_token` and answers `{ branding: […], next_page_token }`, so a project's
+  whole branding history is readable rather than its newest 100 revisions
+  ([API reference](https://preview.zitadel.com/docs/reference/api/branding/listBranding)).
+  `zitadel branding list` takes `--limit`, `--page-token` and `--all` with it.
+  
+  **Breaking:** the response of `GET /branding` is an object, no longer a bare
+  array. Read the revisions from its `branding` field, and follow
+  `next_page_token` for more than one page: a page holds 20 revisions unless
+  `limit` asks for up to 100. In `@zitadel/api`, `listBranding` returns that
+  object; use `listBranding.all(…)` for every revision. In the Go client,
+  `ListBrandingResponse` is a struct with `Branding` and `NextPageToken`.
+  `zitadel branding list` prints one page; pass `--all` for every revision.
+
+- [#3050](https://github.com/zitadel/nextgen/pull/3050) [`c491222`](https://github.com/zitadel/nextgen/commit/c491222d48895057f74c82f365ef1f22492ae57b) - The console's Events screen has a Sign-ins view: one row per sign-in, with how it ended and whose account it was. Opening a sign-in shows its steps in order with the time each took, the rows of one login flow are marked together, and an unfinished sign-in reads Abandoned. Users are shown by name instead of by ID.
+
+- [#3008](https://github.com/zitadel/nextgen/pull/3008) [`abe0207`](https://github.com/zitadel/nextgen/commit/abe02078fe2d7679a0bf76f7121ee74059e076fb) - The console no longer offers the platform project it signs in to as a project to choose: it is the root, with the projects beneath it. For someone who can act on it, such as a platform operator, the root's sidebar lists its screens beside Projects (Teams, Users, User schemas, Login flows, Branding, Deployments, Authentication and Events), and its Settings pages, General and Admins, head the root's Settings list. Everyone else sees Projects and Settings as before, without a project's screens in that list; choose a project to reach them. Projects, the project switcher and search leave the platform project out. Your own profile moves to the account menu, at `/account`.
+  
+  Writing the platform project's configuration now asks for its admin role, where another project asks for editor: adding an origin, building, creating or revoking a release, creating or rolling back a deployment, ending a preview, registering an application, and writing a variable, a schema, a flow definition, a policy, branding or an identity provider on it answer `403` with the resource's `permission_denied` to anyone granted less. A platform operator holds that role. Every other project is unchanged, including a project a self-hosted server pins with `platform.project_id`. `GET /users/me/projects` takes `exclude_platform` to leave the platform project out ([List my projects](https://preview.zitadel.com/docs/reference/api/projects)).
+
+- [#3005](https://github.com/zitadel/nextgen/pull/3005) [`4b443a1`](https://github.com/zitadel/nextgen/commit/4b443a17c11297dcb17d613ccb70e744ff3d9009) - A project's Settings in the console now opens its own list, as Settings on Projects does: General (the project's name, origins, variables and policies) and Admins, under a heading that leads back to the project. Both Settings rows carry the same arrow. Search lists General and Admins among the project's pages.
+
+- [#2968](https://github.com/zitadel/nextgen/pull/2968) [`e40ac5a`](https://github.com/zitadel/nextgen/commit/e40ac5ac081267db7dacbbd5ed9d27cb7c525212) - The Console's search (⌘K) now shows the best matches of every kind in one list, the selected project's first, each saying beneath its name where it is: the project, a project's site or ID, Settings or Account. It opens on your recent projects, says "Searching…" until the server answers, and names the project it searched when nothing matches.
+
+- [#3084](https://github.com/zitadel/nextgen/pull/3084) [`050f361`](https://github.com/zitadel/nextgen/commit/050f361d28a0e6f900bc00e47a461b0938cd54e1) - A deployment's targets no longer declare `expires_at`. The server never returned it; a preview's expiry is on `GET /projects/{project_id}/previews`.
+  
+  `zitadel deployment rollback` and the diff and lockout checks of `zitadel deploy` now read a deployment's `kind`, so a preview deployment is no longer taken for a primary one. `zitadel preview` reports each URL's expiry from its live preview.
+  
+  **Breaking:** in the Go client, `api.DeploymentTarget` has no `ExpiresAt` field. In `@zitadel/api`, a deployment target has only `origin`.
+
+- [#3078](https://github.com/zitadel/nextgen/pull/3078) [`0860713`](https://github.com/zitadel/nextgen/commit/086071351ac81424f2b53e810d1173dd8389cd9e) - `GET /deployments` takes `release_id` to list the deployments of one release, in the history and in the live view. The console's release screen uses it instead of reading the project's whole deployment history.
+
+- [#3096](https://github.com/zitadel/nextgen/pull/3096) [`3d6fba7`](https://github.com/zitadel/nextgen/commit/3d6fba7485989700f730319527f494899df6ab1a) - `GET /events` names its list `events`, as every other list names its
+  resource: the page is `{ events: […], next_page_token }`
+  ([API reference](https://preview.zitadel.com/docs/reference/api/events/listEvents)).
+  
+  **Breaking:** the events of a page were under `data`. Read them from `events`
+  instead. In `@zitadel/api` the item type is `ListEvents200EventsItem`, and in
+  the Go client the field is `ListEventsResponse.Events`. `zitadel event list`
+  and the console read the new field, so use a CLI of this version or later
+  against a server that has it.
+
+- [#3027](https://github.com/zitadel/nextgen/pull/3027) [`f666929`](https://github.com/zitadel/nextgen/commit/f66692920e7d324dd74c33b7272de86b6424e4b7) - Events now carry `user_id`, the user they concern whoever acted, and `GET /events?user_id=…` lists what happened to one account from an index: sign-ins with rejected passwords, sessions, credentials and changes ([Events](https://preview.zitadel.com/docs/reference/api/events)). `zitadel event list --filter user_id=…` and the console's User filter read it. Events recorded before the upgrade have no `user_id`.
+
+- [#2943](https://github.com/zitadel/nextgen/pull/2943) [`6ec4c8b`](https://github.com/zitadel/nextgen/commit/6ec4c8b55bdc3a1a1f599eefa38fbb9708d0e3bd) - Flow definitions no longer take a `status`: every flow a release pins is served, and the release alone decides which flows are live.
+  
+  **Breaking:** a flow definition that still sends `status` is refused. Delete the `"status"` line from each file in `.zitadel/flows/` before the next `zitadel deploy`. A `draft` flow is served as soon as a release pins it, including a release deployed before the upgrade, so move a draft out of `.zitadel/flows/` and deploy before upgrading if it should stay off.
+
+- [#3107](https://github.com/zitadel/nextgen/pull/3107) [`adf0112`](https://github.com/zitadel/nextgen/commit/adf0112b58fab5c5fb6eba233680a74f9a566d32) - The flow operations now live under `/flows`, plural as every other collection:
+  `POST /flows`, `GET /flows/{flow_id}` and `POST /flows/{flow_id}/submit`
+  ([API reference](https://preview.zitadel.com/docs/reference/api/flows)).
+  `/flow` keeps answering until 1.0.0, with a `Deprecation` header and a `Link`
+  to that page.
+  
+  **Breaking:** `@zitadel/api`, the Go client, `<zitadel-login>`, the SDKs, the
+  CLI and `@zitadel/testing` of this version call `/flows`, which an earlier
+  server answers with `404`: upgrade a self-hosted server before the apps that
+  use them. If you call the HTTP API yourself, change `/flow` to `/flows` in the
+  three paths; nothing else in a request or a response changes. From 1.0.0 the
+  old paths answer `404` with `req.not_found`.
+
+- [#2983](https://github.com/zitadel/nextgen/pull/2983) [`02a415d`](https://github.com/zitadel/nextgen/commit/02a415d6dd4d53d731c6b6775d4f0c72ced7e90c) - `POST /invitations` creates a project invitation and returns its one-time link, or replaces an existing one with `replaces_invitation_id`. `GET /invitations` and `GET /invitations/{id}` read a project's invitations, and `DELETE /invitations/{id}` cancels a pending one. A project holds at most 100 pending invitations. Creating sends `invitation.created`, and cancelling or replacing sends `invitation.cancelled`. Redeeming a link (`/invitations/lookup`, `/accept`, `/reject`) still returns not implemented.
+
+- [#2883](https://github.com/zitadel/nextgen/pull/2883) [`f6eada4`](https://github.com/zitadel/nextgen/commit/f6eada4fb23fafe1d59301afbf76cde631f01c30) - The server gains an `oauth.enabled` setting (`NEXTGEN_OAUTH_ENABLED`, off by default) that serves the OAuth 2.0 authorization server: a project's RFC 8414 metadata at `/.well-known/oauth-authorization-server/oauth/<project_id>` and its endpoints under `/oauth/<project_id>`. A project's issuer answers only once the project has OAuth enabled, which a later release adds, so every issuer answers 404 for now.
+
+- [#2884](https://github.com/zitadel/nextgen/pull/2884) [`15afc63`](https://github.com/zitadel/nextgen/commit/15afc6395b3f0f07a0578a2235c32c371fdfd5ab) - The API contract declares a project's OAuth settings: a release bundle accepts `oauth: { "enabled": true }`, a release pointer can be of `kind: oauth`, and `GET /oauth_settings/{oauth_settings_id}` is declared with the scopes `oauth_settings.read` and `oauth_settings.write` ([docs](https://preview.zitadel.com/docs/reference/api/oauth-settings/getOAuthSettings)). The server does not store the settings yet: it refuses a bundle that carries `oauth` with `rel.invalid`, and the read operation answers `not_implemented`, until it does.
+
+- [#3007](https://github.com/zitadel/nextgen/pull/3007) [`b66b18f`](https://github.com/zitadel/nextgen/commit/b66b18f08de82f858fa5e3a8d4f703e4476e51e4) - API operation names now follow one scheme: a camelCase verb and the resource
+  they act on, with no `ById` suffix, and every path parameter names its
+  resource (`{schema_id}` instead of `{id}`). No URL or request changes on the
+  wire ([API reference](https://preview.zitadel.com/docs/reference/api)).
+  
+  **Breaking:** 34 operations are renamed, and with them the `@zitadel/api`
+  functions and types, the Go client's methods (`go.zitadel.com/zitadel/v5`),
+  the names `zitadel api` takes and the API reference page URLs (the old pages
+  redirect). `GetUserByID`, `PatchUserByID` and `DeleteUserByID` are `getUser`,
+  `updateUser` and `deleteUser`; the other `…ById` reads drop the suffix;
+  `getVariables` and `updateVariables` are `listVariables` and `setVariables`,
+  `getDeploymentVariables` is `listDeploymentVariables`; `deleteTeam` is
+  `deactivateTeam`; `patchMyUser` and `patchProject` are `updateMyUser` and
+  `updateProject`; passkey registration is `createUserPasskeyRegistration` and
+  `completeUserPasskeyRegistration`; the claim operations are
+  `createProjectClaim`, `getProjectClaimStatus`, `completeProjectClaim` and
+  `getProjectClaimWindow`; `addOrigin`, `removeOrigin`, `listPreviews` and
+  `removePreview` are `addProjectOrigin`, `removeProjectOrigin`,
+  `listProjectPreviews` and `removeProjectPreview`; `issueChallenge`,
+  `verifyChallengeProof` and `createHandoff` are `createAuthAttemptChallenge`,
+  `verifyAuthAttemptChallenge` and `createAuthAttemptHandoff`; and the writes
+  that publish a revision are `publishSchema`, `publishFlowDefinition`,
+  `publishBranding`, `publishIdp` and `publishApplication`. Rename the calls in
+  your code; `zitadel api ls` lists the current names.
+
+- [#2714](https://github.com/zitadel/nextgen/pull/2714) [`06d55b4`](https://github.com/zitadel/nextgen/commit/06d55b49e70b3193da5cc2bb668134772707488e) - Each server process limits concurrent password hashing, so a burst of sign-ins no longer exhausts memory or stalls other requests; by default the budget follows the container's memory limit. Tune it under `password_hasher.concurrency`. A request that finds no room within `max_wait` gets `429 Too Many Requests` with `Retry-After` and code `user.password_hashing_busy`: safe to retry, never a failed sign-in.
+
+- [#2626](https://github.com/zitadel/nextgen/pull/2626) [`d74c989`](https://github.com/zitadel/nextgen/commit/d74c989193ff87eca616365a0d5c66d1f5c3466c) - Protect Flow API password and passkey signup with built-in PBKDF2 proof of
+  work, a browser solver, single-use proofs and per-flow retry limits.
+  `<zitadel-login>` solves it, and `solveSignupPow` from `@zitadel/components`
+  solves it for a signup client of your own.
+  
+  **Breaking:** the server refuses a password signup, or a passkey registration
+  that creates the user, without a proof (`403 flow.proof_invalid`).
+  `<zitadel-login>` 0.5.0 and older sends none, so upgrade `@zitadel/components`,
+  or the SDK that pins it, together with the server. A custom or headless signup
+  client fetches the current step, solves `step.gates.signup_pow` and submits the
+  result as `gate_proofs.signup_pow`, with the password or with the passkey's
+  attestation.
+
+- [#3098](https://github.com/zitadel/nextgen/pull/3098) [`7d1dfa6`](https://github.com/zitadel/nextgen/commit/7d1dfa61b17b31c576eeb114eadd9bcb1662e696) - `POST /schemas` answers with the schema it stored, `{ id, schema, metadata }`,
+  as `GET /schemas/{schema_id}` returns it, so a caller no longer needs a second
+  read to see what was published
+  ([API reference](https://preview.zitadel.com/docs/reference/api/schemas/publishSchema)).
+  The answer was `{ id }` alone; `id` is unchanged.
+  
+  **Breaking:** in the Go client, `PublishSchema` returns `*Schema`, and
+  `CreateSchemaResponse` is gone: read `ID` from the `Schema`. In `@zitadel/api`,
+  `PublishSchema201` gains the required `schema` and `metadata`, so code that
+  builds one, such as a test double, must supply them.
+
+- [#2972](https://github.com/zitadel/nextgen/pull/2972) [`8bac5fd`](https://github.com/zitadel/nextgen/commit/8bac5fde36160591dbff98e8d79be4d030484469) - `POST /search` on a console session without `project_id` now searches the newest 10 projects the person can act on ([Search](https://preview.zitadel.com/docs/reference/api/search)), and the console's search (⌘K) does so from All projects, Projects and Settings. Teams and configuration now match from the start of a name or of a word in it, no longer inside a word.
+
+- [#3168](https://github.com/zitadel/nextgen/pull/3168) [`d2a7120`](https://github.com/zitadel/nextgen/commit/d2a7120caea4ee433f67d29616d645fc85741a42) - The server has a `seed` command, and `server --seed=false` starts without seeding. Run `migrate` and `seed` once as you deploy, and every replica starts without writing to the database. `seed` creates the platform project, imports `--user-file` users and reconciles `platform.operators`, with the master key the servers use. Without the flag, a start seeds as before.
+
+- [#3086](https://github.com/zitadel/nextgen/pull/3086) [`a041cf6`](https://github.com/zitadel/nextgen/commit/a041cf6c66518402d43981ee76092e51365e189f) - Every request now has one server span, covering all of its middleware: a `404`, a `405` and the paths outside the API were untraced before. Each PostgreSQL query span names its verb (`SELECT`, `BEGIN`, `COMMIT`) in `db.operation.name`, and a `pgx.acquire` span appears only for a wait of a millisecond or more for a pooled connection. See [Tracing](https://github.com/zitadel/nextgen/blob/main/docs/quick-start/configuration.md#tracing).
+
+- [#2839](https://github.com/zitadel/nextgen/pull/2839) [`6b7fd1e`](https://github.com/zitadel/nextgen/commit/6b7fd1e437a28654bfd92207ba3bd731852e8bce) - `zitadel setup` now writes the sign-up policy, `.zitadel/policies/user.create.json`, beside the password policy. It names the challenge every password or passkey sign-up solves, Zitadel's built-in proof of work, which applies with or without the file. Deploy it like any [policy](https://preview.zitadel.com/docs/guides/deploy#policies); `POST /policies` and `zitadel policy test` take `user.create` too.
+
+### Patch Changes
+
+- [#3049](https://github.com/zitadel/nextgen/pull/3049) [`7d82e59`](https://github.com/zitadel/nextgen/commit/7d82e595668f8b91378959bcd12f54ceb248f0d2) - The console now always names where you are: `Platform` on the platform's screens, Projects and Settings, and `Platform / <project>` inside a project, in the top bar and in search. The project switcher lists Platform apart and checks the current entry. Going up to Projects or Settings no longer keeps the project you came from selected.
+
+- [#2990](https://github.com/zitadel/nextgen/pull/2990) [`dfe9169`](https://github.com/zitadel/nextgen/commit/dfe9169e00c99e916c0cc60bf9cc62c892968bd8) - The console's Branding preview shows the login at a phone's width when switched to phone mode, narrower than on a desktop.
+
+- [#3151](https://github.com/zitadel/nextgen/pull/3151) [`4bd942e`](https://github.com/zitadel/nextgen/commit/4bd942e38cc6d2f7154279a4c197354037a4eda0) - The console's pickers (the project pill, the schema picker and the Events type filter) draw a highlighted option's second line, such as a project ID, in the option's own text colour, so it stays readable on the highlight in the dark theme.
+
+- [#2902](https://github.com/zitadel/nextgen/pull/2902) [`6cb0c1a`](https://github.com/zitadel/nextgen/commit/6cb0c1ab82432a54bf92475472bb839957d420ef) - Console detail screens share one layout: login flow, identity provider and release details now use the same header and cards as users, teams and project settings. Every header shows the screen's icon and title, with the id and created date on one line beneath it, and every card lines up its labels and values on the same column.
+
+- [#3108](https://github.com/zitadel/nextgen/pull/3108) [`2e61fba`](https://github.com/zitadel/nextgen/commit/2e61fba8250e1e2600d09b848d7b244b89d40941) - The console's Events view picker describes the All view as "Audit events and API requests". It read "Both, in the order they happened", which no longer said which two once Sign-ins had a view of its own.
+
+- [#3100](https://github.com/zitadel/nextgen/pull/3100) [`456d3d9`](https://github.com/zitadel/nextgen/commit/456d3d946af2083573d290ab9d6121fd504405b5) - The console's Events screen reads more like a log. Its filters are groups that fold away, and the categories, a request's status classes and how a sign-in ended are checkboxes, several at once. Each row leads with its time, as a day and a clock time to the millisecond, and the API requests view shows a request's method and operation, status and duration in columns of their own. An open event no longer covers the list: on a wide window the list ends where the event's drawer starts, so its search, Live, Refresh and Export stay in reach, and the suggestions under the search no longer open over the drawer. The drawer's sections are ruled off like the console's other drawers. A list that a user, operation or status filter leaves empty says that events recorded before the server had that filter are not matched.
+
+- [#3004](https://github.com/zitadel/nextgen/pull/3004) [`5b75eaa`](https://github.com/zitadel/nextgen/commit/5b75eaaed0f6b80514a13113f02a156d72230d54) - The console's Logs screen is now called Events, as `GET /events` and `zitadel event list` are. Its URL, views and filters are unchanged.
+
+- [#2989](https://github.com/zitadel/nextgen/pull/2989) [`4ecf004`](https://github.com/zitadel/nextgen/commit/4ecf00413e988557fce239821e85b2e931a6727b) - The row-menu column on the console's lists has an Actions header for screen readers.
+
+- [#3153](https://github.com/zitadel/nextgen/pull/3153) [`19261be`](https://github.com/zitadel/nextgen/commit/19261bebe79c6c7f29df0a62d5bbe5aab9cbde54) - The console's pickers (the project pill, the schema picker and the Events type filter) are named for screen readers, and the rule between their groups is drawn but not announced. The project pill's name now carries the project it shows, as "Switch project: <name>", and the sidebar's Search button is named by its label, "Search…". A highlighted option's badge, such as the Events filter's "Only failures", draws its text in the option's own colour, so it stays readable on the highlight in the dark theme. A reopened picker no longer fills its first row until it is pointed at or arrowed through.
+
+- [#3024](https://github.com/zitadel/nextgen/pull/3024) [`9b92c49`](https://github.com/zitadel/nextgen/commit/9b92c49f2d16ec61a5065230824f3ccb95622562) - Console: in Branding's theme menu, the hint beside a highlighted option is readable against the highlight.
+
+- [#3167](https://github.com/zitadel/nextgen/pull/3167) [`46eeae1`](https://github.com/zitadel/nextgen/commit/46eeae170a68aa7796eaa28960184b96bc39d399) - The console's Users list shows each user as their display name over their email, without a chip naming the identifier's property, and its row menu reads View user and Delete user. The Add user form's schema picker lists each schema by name alone, and the identity hover card no longer explains `x-identifier` and `x-display`.
+
+- [#3150](https://github.com/zitadel/nextgen/pull/3150) [`b816f9d`](https://github.com/zitadel/nextgen/commit/b816f9d19de143c9765d1fe375469731d7847dc0) - Update dependencies to their latest minor and patch releases.
+
+- [#3061](https://github.com/zitadel/nextgen/pull/3061) [`7c6fa14`](https://github.com/zitadel/nextgen/commit/7c6fa14003f4c43dcb6312f662afc3bb21b9a41c) - Events from the API (`GET /api/v1/events`) now carry `occurred_at` and `created_at` to the millisecond instead of whole seconds, so the console's sign-in timeline shows how long each step really took.
+
+- [#3044](https://github.com/zitadel/nextgen/pull/3044) [`c53fade`](https://github.com/zitadel/nextgen/commit/c53fadeb520321da33e3a71bc0415e1f29ee95fe) - Update the server's Go dependencies, among them go-webauthn 0.18. A passkey sign-in still reports whether that sign-in verified the user, and client extension outputs nobody asked for are still accepted.
+
+- [#3031](https://github.com/zitadel/nextgen/pull/3031) [`83b3cfb`](https://github.com/zitadel/nextgen/commit/83b3cfbfe6624a3ae0471b11293267b4388a88a8) - On Spanner, `POST /search` without `project_id` no longer fails with a 500 for a person who can act on more than five projects.
+
+- [#3006](https://github.com/zitadel/nextgen/pull/3006) [`dea482f`](https://github.com/zitadel/nextgen/commit/dea482fe7c6778d312015c264c31068043596f9c) - A sign-in's `session.established` and `auth.token.issued` events, and the `exchangeHandoff` request that wrote them, now carry the `flow_id` of the login flow, so `GET /events?flow_id=…` returns the whole sign-in. In the console, an event of a login flow lists that flow's events in its panel, where it listed only its own request's.
+
+- [#3052](https://github.com/zitadel/nextgen/pull/3052) [`4e5152b`](https://github.com/zitadel/nextgen/commit/4e5152be02f1cd2659aafaf3202770a7a93f5d76) - A sign-up no longer writes an `auth.check.failed` event when it checks that its email is free, so the console's Events stop showing a failed sign-in before every new account. A sign-in with an address that has no account still writes one.
+
+- [#3012](https://github.com/zitadel/nextgen/pull/3012) [`e81ee75`](https://github.com/zitadel/nextgen/commit/e81ee75a40bb9e91f2894266c64a3b8a24d6dc5e) - An SSO sign-in's callback events (`auth.sso.*` and the callback's `request.api`) now carry the login flow's `flow_id`, so `GET /events?flow_id=…` returns the provider's answer with the rest of the sign-in.
+
+- [#3012](https://github.com/zitadel/nextgen/pull/3012) [`e81ee75`](https://github.com/zitadel/nextgen/commit/e81ee75a40bb9e91f2894266c64a3b8a24d6dc5e) - On `auth.token.issued`, `token_id` is now the credential that made the request, as on every other event, and no longer the issued token; read the issued token from `entity_id`.
+
+## 0.6.0
+
+### Minor Changes
+
+- [#2888](https://github.com/zitadel/nextgen/pull/2888) [`8f2033e`](https://github.com/zitadel/nextgen/commit/8f2033e8404f2eddbf77fd4438fdb8a5421ca950) - `POST /applications` registers an application with its OAuth clients, or revises one by slug, and `GET /applications/{id}` reads it ([docs](https://preview.zitadel.com/docs/reference/api/applications)). Both return not implemented until the server implements them.
+
+- [#2926](https://github.com/zitadel/nextgen/pull/2926) [`2b16271`](https://github.com/zitadel/nextgen/commit/2b162714413297cfcf23108eaa7e887b50698f2c) - The console's account menu links to the documentation, opening it in a new tab. On a phone the menu opens above the account row.
+
+- [#2966](https://github.com/zitadel/nextgen/pull/2966) [`933369f`](https://github.com/zitadel/nextgen/commit/933369fa563f9547fc4ac85fb6b97068473a02ce) - The console's Logs opens an event in a drawer over the list instead of a page of its own, so the list keeps its rows, scroll and loaded pages: the arrows in the drawer, or ↑ and ↓ (k and j), step through the rows, and an API request lists the events it caused in the order they happened. **Live** adds events recorded after the list loaded every few seconds, and **My activity** narrows the list to what the signed-in person did. The time range offers 30 minutes to 14 days and a custom range with fixed ends, read as you change it, and a row's menu reads the minutes around it. The type is chosen from the event types, several at once; **Only failures**, at the head of that list, ticks the failure types in it. Application, Device and Resource type join the filters, and the API requests narrow by status class (**Only failed requests**, at the head of its list) and by operation, which the search also takes (`createUser`). Failed events are tinted, times show milliseconds where the server records them, and **Export** copies the loaded events, saying whether it could, or downloads them as JSON or CSV.
+
+- [#2974](https://github.com/zitadel/nextgen/pull/2974) [`1815568`](https://github.com/zitadel/nextgen/commit/18155680197e1defa78a1364166ba845ae29caad) - The console's Logs chooses its view (audit events, API requests, all) from a picker that says what each holds, and its sidebar keeps only the filters chosen from a list: time, category, and type or status. IDs, operations and the resource type go in the search, on a row of its own under the title, which shows each filter it set as a removable chip and takes a filter's name before a value (`actor:`, `resource:`, `resource_type:`, `app:`, `device:`); My activity moved from a toolbar icon into the empty search. Live shows a green dot while it reads, says under the toolbar when it last checked, and fades in the events it adds. A row's menu stays in reach while the table scrolls sideways. Rows are more compact, so more events fit on a screen.
+
+- [#2940](https://github.com/zitadel/nextgen/pull/2940) [`c2350c9`](https://github.com/zitadel/nextgen/commit/c2350c9a0c60482326c0c57ccee3296222e7d923) - The console has a Logs screen: a project's events, newest first. Opening it swaps the sidebar for Logs' own list of views (audit events, API requests, all) and filters (time range, category, type, actor, resource, request, session, login flow), and a search field takes an ID or an event type. `GET /events` and `GET /events/{id}` now accept the console's session cookie. `GET /events` answers its filters from indexes instead of reading every event, and matches a combination no index holds over a bounded number of events per request: such a page can hold fewer events than `limit`, or none, and still carry `next_page_token` ([Events](https://preview.zitadel.com/docs/reference/api/events)). `zitadel events list` names the next page under an empty one.
+  
+  **Upgrading:** the migration builds seven indexes on `events`. On Postgres it builds them without blocking writes, and takes longer the more events you keep. A client that stopped at the first short or empty page of `GET /events` must follow `next_page_token` until a response has none.
+
+- [#2906](https://github.com/zitadel/nextgen/pull/2906) [`ca9e0c6`](https://github.com/zitadel/nextgen/commit/ca9e0c68685d4860165f40b067668aa11a8dea8d) - The console keeps its sidebar and top bar on Projects and Settings. On Projects the sidebar lists Projects and Settings. The project you selected stays selected on both: the project switcher keeps naming it, and reads "All projects" only while none is selected. Settings opens its own list: Profile and, on the hosted cloud, Billing, Support and Email, under a heading that leads back to Projects. Search moves to the top of the sidebar.
+
+- [#2951](https://github.com/zitadel/nextgen/pull/2951) [`e9ba316`](https://github.com/zitadel/nextgen/commit/e9ba3165ea7d8e0afb48ab8e0b1fdf62ff416cf0) - A console project now opens on an Overview: its name, site and ID, what its primary origins serve right now, and its latest audit events, each linking to Deployments or Logs. Overview is the first row of the project's sidebar, and the project settings' first tab is now called General.
+
+- [#2941](https://github.com/zitadel/nextgen/pull/2941) [`52a431b`](https://github.com/zitadel/nextgen/commit/52a431b17cc3f18162623237e5467a74f5329aeb) - Opening a console screen that needs a project while none is selected now asks for the project alone: the screen's name, a search and your projects to choose from, instead of the full Projects list. Choosing one goes on to the screen you asked for.
+
+- [#2951](https://github.com/zitadel/nextgen/pull/2951) [`e9ba316`](https://github.com/zitadel/nextgen/commit/e9ba3165ea7d8e0afb48ab8e0b1fdf62ff416cf0) - On Projects, the console's sidebar now lists a project's screens (Teams, Users, Logs and the rest) between Projects and Settings. Choosing one opens it in the project you have selected, and asks which project to open it in when none is. Searching Projects no longer reloads the screen while you type.
+
+- [#2927](https://github.com/zitadel/nextgen/pull/2927) [`40e7bad`](https://github.com/zitadel/nextgen/commit/40e7bad45946311c3660c481b3b588e2a8349b8e) - A user's Authentication tab in the console says when the user cannot sign in because they hold no password, passkey or linked identity provider. The account's Active or Inactive status is unaffected.
+
+- [#2982](https://github.com/zitadel/nextgen/pull/2982) [`3822be1`](https://github.com/zitadel/nextgen/commit/3822be1c22d5c262187bbf38ee0f03b3c6f0fee9) - The console's Users list has one **Add filter** menu in place of its schema and revision selects: it lists what the users can be narrowed by, then the values of the property you choose. Besides a schema and its revisions, the list can now be narrowed by status and by when a user was created.
+  
+  A status's dot now says what the status means, on every list and detail page: green for one in force, amber for a suspended user, red for one pending purge, grey for one that is off.
+  
+  The Users and Teams lists' buttons say what they add, **Add user** and **Add team**, and a sidebar row that opens a list of its own (Logs, Settings) carries an arrow.
+
+- [#2965](https://github.com/zitadel/nextgen/pull/2965) [`180ff09`](https://github.com/zitadel/nextgen/commit/180ff090bda4c96ae14b867371082faf8843dda0) - `GET /events` filters API requests by `operation_id` and by `status_class` (`4xx` and `5xx` are the failed requests), and answers these and `entity_type` from an index, so their pages fill however many other events the project holds ([Events](https://preview.zitadel.com/docs/reference/api/events)). `zitadel events list` takes both as `--filter`. Requests recorded before the upgrade are not matched by the two new filters.
+  
+  **Upgrading:** the migration adds two columns and three indexes to `events`. On Postgres it builds the indexes without blocking writes, and takes longer the more events you keep.
+
+- [#2556](https://github.com/zitadel/nextgen/pull/2556) [`94691fb`](https://github.com/zitadel/nextgen/commit/94691fb75101efb5c2ee48130c216631aa3d20be) - `zitadel deployment rollback` and the console now name the origins a rollback stops or starts serving ([Roll back a deploy](https://preview.zitadel.com/docs/guides/deploy#roll-back-a-deploy)).
+  
+  **Breaking:** a rollback deploys to the origins of the deployment it goes back to, not to the project's current primary origins. An origin added since then refuses sign-in until the next `zitadel deploy`, and an origin that deployment named serves its release again. `--json` lists them in `data.dropped_origins` and `data.restored_origins`, and origins the project no longer lists in `data.unserved_origins`.
+
+- [#2930](https://github.com/zitadel/nextgen/pull/2930) [`2147c37`](https://github.com/zitadel/nextgen/commit/2147c378feade44bdaa1137e330646511dfe88a5) - The events API and webhooks describe `invitation.created`, `invitation.accepted`, `invitation.rejected` and `invitation.cancelled`. Nothing sends them until the server implements invitations.
+
+- [#2918](https://github.com/zitadel/nextgen/pull/2918) [`db2891b`](https://github.com/zitadel/nextgen/commit/db2891b3300477986e07e2bd89a9e67b750e6c73) - `/invitations` creates, lists, reads and cancels a project's invitations, and `/invitations/lookup`, `/accept` and `/reject` redeem one by its link ([docs](https://preview.zitadel.com/docs/reference/api/invitations)). The server now stores invitations; the endpoints return not implemented until it serves them.
+
+- [#2903](https://github.com/zitadel/nextgen/pull/2903) [`c52126e`](https://github.com/zitadel/nextgen/commit/c52126ed0bad6656dc97d582628479075a476bb1) - The console's Projects list now reads newest first, so a project you just created heads the list instead of waiting behind `Load more`. `GET /users/me/projects` takes `order` (`desc` or `asc`, by `created_at`), and `listMyProjects()` in `@zitadel/api` accepts it; without it the list stays ordered by project ID. Send the same `order` with every `page_token`: a token used under another order is refused with `400`.
+
+- [#2954](https://github.com/zitadel/nextgen/pull/2954) [`a35eecb`](https://github.com/zitadel/nextgen/commit/a35eecb65882caca3a9c0e2827193a04a5ac1c6b) - Platform operators (`platform.operators`) now see every project's events, including projects nobody has claimed yet: in the console's Logs, on a project's Overview, and through `GET /events` and `GET /events/{id}` ([Events](https://preview.zitadel.com/docs/reference/api/events)). The project's own secret and everyone else still see none until the claim. The Logs for the Platform project list its events too: the deployment's platform project (`platform.bootstrap_project` or `platform.project_id`) needs no claim. An enabled event export now ships every project's events, from the oldest one still retained.
+
+- [#2933](https://github.com/zitadel/nextgen/pull/2933) [`b665fe5`](https://github.com/zitadel/nextgen/commit/b665fe5229180cbc604b6e57085b73236160df94) - `POST /releases/{id}/revoke` now says, for each origin in a `rel.in_use` refusal, whether it serves the release as a primary origin or a preview (`details.origins[].kind`), so a client can tell a deploy or rollback from removing the preview as the step that frees it.
+
+- [#2936](https://github.com/zitadel/nextgen/pull/2936) [`81df24d`](https://github.com/zitadel/nextgen/commit/81df24d34accdf7a135d2930103a7812899b3401) - Find the users, teams and configuration of a project with one request. `POST /search` takes the text someone typed and the types to look for, and answers with references (`type`, `id`, `project_id`, `title`, `subtitle`), best match first. A user matches on the start of the value they carry as `identifier` or of a part of their display name, a team on part of its name, a user schema on its title or object type, a flow definition on its name, an identity provider on its slug or display name, and any of them by its `id`. `search()` in `@zitadel/api` calls it. The Console's search (⌘K) uses it: it now finds users, user schemas, login flows and identity providers of the selected project beside teams, and opens the Users list when there are more users than it shows. It also runs actions in the selected project (Add user, Add team, Copy project ID) and opens on what you last opened from it.
+
+- [#2687](https://github.com/zitadel/nextgen/pull/2687) [`71a0eea`](https://github.com/zitadel/nextgen/commit/71a0eeaaa47a72a6ef3f35e78cb3fcf2a688124b) - User attributes must now match their schema's `format`. Creating a user, patching one and signing up all refuse a value like `not-an-email` for a `format: email` property, with `attributes_invalid` naming the attribute, so `zitadel users create` and `users update` do too. This covers the standard JSON Schema formats, such as `email`, `uri`, `uuid`, `date` and `date-time`. Any other format, such as `phone`, stays a label.
+  
+  **Breaking:** values stored before this change get no exception. A patch to a user holding a value that fails its `format` is refused until the same request corrects it, and a stored identifier that fails its `format` no longer signs in or starts recovery. Correct such values through `PATCH /users/{id}` or `zitadel users update`.
+  
+  In a login flow, a blank optional field with a format counts as unset, and a `date-time` field gets a date and time input.
+  
+  A `--user-file` document that creates a user with a bad value now stops the server from starting.
+
+- [#2688](https://github.com/zitadel/nextgen/pull/2688) [`d4e7203`](https://github.com/zitadel/nextgen/commit/d4e720361e3428eb0454aafff9c0d37e89ad2824) - Find a user by the start of the value they carry as `identifier`: `POST /users/query` and `zitadel users list --filter` accept `identifier` with the new `starts_with` operation, and the Console's Users list has a search field that uses it across every page. The match ignores case, is answered from an index, and returns the users ordered by identifier. A filter value containing a NUL byte or invalid UTF-8 now answers 400 on any text filter.
+
+- [#2957](https://github.com/zitadel/nextgen/pull/2957) [`fbb6680`](https://github.com/zitadel/nextgen/commit/fbb66804cec65e2ee87ae43ae7693b9a57570f93) - `variable resolve` now takes an optional deployment id, so `zitadel variable resolve dep_...` shows the variables that deployment froze, live or not. Without it the command reads the live deployment as before. A deployment id together with `--origin` is refused, since the id already says which deployment to read.
+
+### Patch Changes
+
+- [#2905](https://github.com/zitadel/nextgen/pull/2905) [`e8b083b`](https://github.com/zitadel/nextgen/commit/e8b083b0c1f3ff832100daa1138cfb682cf3804e) - A value the API spec refuses by pattern (an ID, a slug, a URL, a colour or a font stack) is now refused in plain words that say what a valid value looks like, in place of a raw regex.
+
+- [#2917](https://github.com/zitadel/nextgen/pull/2917) [`a886e61`](https://github.com/zitadel/nextgen/commit/a886e611089d469bae832a6cc8186c31749ba8bc) - `deployment get`, `deployment rollback`, `deployment create --release`, `release revoke`, and the generated `users`, `sessions` and `release` commands that take an id, now refuse a value that is not the kind of id they take, such as a release id given to `deployment rollback`, before they ask for confirmation or call the server. Surrounding whitespace around an id is trimmed, including for `claim --challenge-id`, and a value that is not a valid id is refused with a message saying what one looks like.
+
+- [#2950](https://github.com/zitadel/nextgen/pull/2950) [`227a81f`](https://github.com/zitadel/nextgen/commit/227a81f80846da656c2efd8dd16bc69135903042) - The console's sidebar shows which way you went when its list changes: opening Settings or Logs slides their list in from the right, and going back slides the previous list in from the left. With reduced motion turned on, the list changes without moving.
+
+- [#2969](https://github.com/zitadel/nextgen/pull/2969) [`4dbe7cb`](https://github.com/zitadel/nextgen/commit/4dbe7cbc768b28ddc45df587a2c4293e2522d8b1) - The console's sidebar rows are 36px tall with more room around their icons and labels, so the list reads less cramped. The project switcher matches them, and the collapsed icon rail is 56px wide so nothing shifts when the sidebar collapses.
+
+- [#2910](https://github.com/zitadel/nextgen/pull/2910) [`e86a545`](https://github.com/zitadel/nextgen/commit/e86a54590828730f3bf5d66fc010e486cc8a0b8e) - The console tells the browser which theme it is drawn in (`color-scheme`, `theme-color` and the page's root background). A browser that draws around the page, such as Safari's toolbar or a pane that embeds the console, now matches the light or dark theme in use instead of showing white.
+
+- [#2962](https://github.com/zitadel/nextgen/pull/2962) [`540f2d3`](https://github.com/zitadel/nextgen/commit/540f2d3bbbf26e12ea5f24b44d673752d168ea52) - `POST /sessions` now creates a session only in the project of the secret that calls it. A `project_id` naming any other project is refused with `403 proj.mismatch`, and no session, session token or audit event is written. Before this, any project secret could create an anonymous session in another project, receive a session token for it and write `session.established` and `auth.token.issued` events into that project's audit log.
+
+- [#2959](https://github.com/zitadel/nextgen/pull/2959) [`c7219b7`](https://github.com/zitadel/nextgen/commit/c7219b7e95b0b7221df218e584853b7d52d4bbcb) - Deactivating a user now ends the access their direct grants give them on their next request, including through sessions they already hold, and `GET /projects/{project_id}/admins` stops listing them. Before, only the access they had through teams ended.
+
+- [#2952](https://github.com/zitadel/nextgen/pull/2952) [`f1f54c7`](https://github.com/zitadel/nextgen/commit/f1f54c74f185d1538dcbadff557e3a10b34470a6) - `server.idle_timeout` sets how long the server keeps an idle connection open (`0` never closes one), so a reverse proxy's `POST` no longer ends as a 502 on a connection the server just closed. A request audit event that a retry finds already stored is no longer logged as dropped, and `events.request.flush_wait` writes it before the response ends.
+
+- [#2395](https://github.com/zitadel/nextgen/pull/2395) [`f4cfc9e`](https://github.com/zitadel/nextgen/commit/f4cfc9ee0d4d7895ca43dca62e860456f7b918ad) - The login identifier step no longer slows down as a project gains users. On SQLite it took over 10 seconds with 10,000 users and did not finish above about 20,000; it now stays under a millisecond. Deleting a user in a large project is faster too. On Postgres the upgrade rebuilds the users and user attributes tables in one transaction, which blocks reads and writes of users while it runs.
+
+- [#2726](https://github.com/zitadel/nextgen/pull/2726) [`e741248`](https://github.com/zitadel/nextgen/commit/e741248d1f4447ecda85c05395d209a011946bed) - On a user schema's root or a property, a key JSON Schema does not define, such as a misspelt `minimumLength`, or an `x-` key Zitadel does not define, is now refused instead of silently constraining nothing. `zitadel deploy --dry-run` and `zitadel doctor` report it before upload, naming the schema, the property and the key.
+
 ## 0.5.0
 
 ### Minor Changes

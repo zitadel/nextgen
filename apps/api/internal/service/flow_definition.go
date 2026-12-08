@@ -27,7 +27,6 @@ type flowDefinitionValidatorFunc func(userSchema *jsonschema.Schema, flowDefinit
 type FlowDefinitionRequest struct {
 	ProjectID     string
 	Name          string
-	Status        string
 	SchemaVersion string // todo (grvijayan): currently empty as the request does not contain schema version
 	FlowSchemaURI string // todo (grvijayan): schema_version (semver) stored in the db vs schema_uri needed for validation
 	UserSchema    string
@@ -96,8 +95,8 @@ func (fd *flowDefinitionService) Create(ctx context.Context, req FlowDefinitionR
 
 // prepareFlowDefinition validates and builds a flow definition without writing.
 // userSchema is the schema the flow operates on — callers resolve the handle.
-// bundleFlows names other flows in the same Build bundle (active ones only)
-// so pivoting can target a sibling that is not yet persisted.
+// bundleFlows names the flows of a Build bundle, the only flows its release
+// pins; nil outside a Build.
 func (fd *flowDefinitionService) prepareFlowDefinition(
 	ctx context.Context,
 	stmts AllStatements,
@@ -105,13 +104,9 @@ func (fd *flowDefinitionService) prepareFlowDefinition(
 	userSchema *domain.JSONSchema,
 	bundleFlows map[string]bool,
 ) (*domain.FlowDefinition, error) {
-	purposes, err := mapPurposesToDomain(req.Purposes)
+	purposes, err := domain.FlowDefinitionPurposesFromStrings(req.Purposes)
 	if err != nil {
 		return nil, err
-	}
-	status, err := domain.FlowDefinitionStatusString(req.Status)
-	if err != nil {
-		return nil, domain.ErrFlowDefinitionInvalid(fmt.Sprintf("invalid status: %q", req.Status), err)
 	}
 	if userSchema.ObjectType == nil || *userSchema.ObjectType == "" {
 		return nil, domain.ErrFlowDefinitionInvalid(fmt.Sprintf("user schema %q declares no objectType", req.UserSchema), nil)
@@ -125,7 +120,6 @@ func (fd *flowDefinitionService) prepareFlowDefinition(
 		purposes,
 		req.Audience,
 		req.Steps,
-		status,
 	)
 	if err != nil {
 		return nil, err
@@ -241,7 +235,6 @@ func (fd *flowDefinitionService) validatePivotingTargets(
 			Filter: database.And(
 				database.Equal(database.Col(domain.FlowDefinitionFieldProjectID), projectID),
 				database.Equal(database.Col(domain.FlowDefinitionFieldName), target.Name),
-				database.Equal(database.Col(domain.FlowDefinitionFieldStatus), domain.FlowDefinitionStatusActive.String()),
 			),
 		}, FlowDefinitionQueryOptions{})
 		if err != nil {
@@ -249,7 +242,7 @@ func (fd *flowDefinitionService) validatePivotingTargets(
 		}
 		if len(defs.Items) == 0 {
 			return domain.ErrFlowDefinitionInvalid(fmt.Sprintf(
-				"step %q: transition %q targets unknown or inactive flow %q", target.Step, target.Transition, target.Name), nil)
+				"step %q: transition %q targets unknown flow %q", target.Step, target.Transition, target.Name), nil)
 		}
 	}
 	return nil
@@ -259,18 +252,6 @@ func (fd *flowDefinitionService) validatePivotingTargets(
 // reusing an older revision. Revisions accumulate forever; the cap covers
 // normal authoring without unbounded scans.
 const maxHistoricalRevisions = 100
-
-func mapPurposesToDomain(reqPurposes map[string]string) (map[domain.FlowDefinitionPurpose]string, error) {
-	purposes := make(map[domain.FlowDefinitionPurpose]string, len(reqPurposes))
-	for p, entryStep := range reqPurposes {
-		purpose, err := domain.FlowDefinitionPurposeString(p)
-		if err != nil {
-			return nil, domain.ErrFlowDefinitionInvalid("invalid purpose", nil)
-		}
-		purposes[purpose] = entryStep
-	}
-	return purposes, nil
-}
 
 func (fd *flowDefinitionService) Get(ctx context.Context, projectID, id string) (_ *domain.FlowDefinition, err error) {
 	ctx, end := startSpan(ctx, "FlowDefinitionService.Get")
@@ -297,6 +278,8 @@ type ListFlowDefinitionsRequest struct {
 	ProjectID string
 	Purpose   string
 	Name      string
+	// ID narrows the list to the revision with this id.
+	ID string
 	// LatestRevisionPerName keeps only the newest revision of each flow name.
 	LatestRevisionPerName bool
 	Limit                 int
@@ -328,6 +311,9 @@ func (fd *flowDefinitionService) List(ctx context.Context, req ListFlowDefinitio
 	}
 	if req.Name != "" {
 		filters = append(filters, database.Equal(database.Col(domain.FlowDefinitionFieldName), req.Name))
+	}
+	if req.ID != "" {
+		filters = append(filters, database.Equal(database.Col(domain.FlowDefinitionFieldID), req.ID))
 	}
 	cursor, err := revisionsCursor(req.PageToken, req.LatestRevisionPerName)
 	if err != nil {

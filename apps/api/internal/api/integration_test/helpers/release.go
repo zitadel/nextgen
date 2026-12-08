@@ -1,10 +1,11 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
 import (
 	"testing"
 
+	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -21,7 +22,9 @@ func (h *Harness) EnsureReleaseService(t testing.TB) service.ReleaseService {
 			service.NewFlowDefinitionService(db, h.EnsureSchemaValidator(t), nil, BuiltinSchemaBases()),
 			h.EnsureBrandingService(t),
 			service.NewIDPConnectionService(db, h.EnsureSchemaValidator(t)),
+			service.NewApplicationService(db, h.EnsureSchemaValidator(t), secrets.NewRandomSecretGenerator(), h.EnsureVariableService(t), h.EnsureKeyService(t)),
 			h.EnsurePolicyService(t),
+			h.EnsureOAuthSettingsService(t),
 			BuiltinSchemaBases(),
 		)
 	}

@@ -8,7 +8,8 @@
     // Builds into the server's embed directory, outside the package. The
     // hosted cloud's build bakes its base path, its add-on, and what the
     // add-on's plugin reads (the sample rate, the commit its events report,
-    // the Vercel environment; apps/cloud-console/vite.ts), so the variables
+    // the Vercel environment, Datadog RUM's ids and site;
+    // apps/cloud-console/vite.ts), so the variables
     // are part of the cache key and visible to the build. The
     // commit makes that build miss on every deployment, which costs its own
     // two-second `vite build`, never its dependencies'; it is also why the
@@ -30,24 +31,21 @@
       "env": [
         "CONSOLE_BASE_PATH",
         "CONSOLE_ADDON",
+        "CONSOLE_DATADOG_RUM_APPLICATION_ID",
         "CONSOLE_SPEED_INSIGHTS_SAMPLE_RATE",
+        "DD_SITE",
         "VERCEL_ENV",
         "VERCEL_GIT_COMMIT_SHA"
       ],
       "inputs": ["$TURBO_EXTENDS$", ".env*"],
       "outputs": ["$TURBO_ROOT$/apps/api/internal/staticui/console/dist/**"]
     },
-    // The release UI build consumes the package release output and runs after
-    // the public packages' release builds (tools/release/turbo.json). It
-    // bundles the dist of sdk-react and components; sdk-react's release build
-    // reaches components'.
-    "build-release": {
-      "dependsOn": ["@zitadel/sdk-react#build-release", "@zitadel/release#build-public-packages"],
-      "env": ["CONSOLE_BASE_PATH", "CONSOLE_ADDON", "CONSOLE_SPEED_INSIGHTS_SAMPLE_RATE"],
-      "outputs": ["$TURBO_ROOT$/apps/api/internal/staticui/console/dist/**"]
-    },
     "test": {
       "dependsOn": ["build"]
+    },
+    // The build's directory, outside the package; its committed .gitkeep stays.
+    "clean": {
+      "command": ["git", "clean", "-fdX", "--", "../api/internal/staticui/console/dist", ".vitest", "test-output"]
     },
     // The dev servers and the preview are not cached, and the console's own
     // CONSOLE_* variables pass through to them: strict mode would hide them,
@@ -61,10 +59,10 @@
     },
     // Real-data dev loop: boots a seeded ephemeral instance through the built
     // CLI, then the dev server against it. scripts/dev-real.mts builds the
-    // server itself, because in moon's project graph that dependency would
-    // cycle (the server embeds the console); turbo has no project graph, so
-    // here the server build is an explicit dependency too. Native Go commands
-    // run when selected; Go's own cache keeps a repeated build incremental.
+    // server itself, and the server build is an explicit dependency here
+    // too: turbo's edges join tasks, not packages, so it does not cycle
+    // although the server embeds the console. Native Go commands run when
+    // selected; Go's own cache keeps a repeated build incremental.
     "dev:real": {
       "cache": false,
       "persistent": true,

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"time"
 )
 
@@ -24,6 +25,67 @@ const (
 	AuthzTuplesetPlatform = "platform"
 )
 
+// The session object (ADR 094 §2), the catalog's first type below a project.
+// Its project and its user are read from the session's own row; reader and
+// revoker close from its user and from admin on its project.
+const (
+	AuthzObjectTypeSession = "session"
+	// AuthzTuplesetProject hangs a session off the project it lives in.
+	AuthzTuplesetProject = "project"
+	// AuthzRelationSessionUser is the session's own user.
+	AuthzRelationSessionUser = "user"
+	// AuthzRelationSessionReader reads a session.
+	AuthzRelationSessionReader = "reader"
+	// AuthzRelationSessionRevoker ends a session.
+	AuthzRelationSessionRevoker = "revoker"
+)
+
+// AuthzTypedRelation names one relation of one object type.
+type AuthzTypedRelation struct {
+	ObjectType string
+	Relation   string
+}
+
+// AuthzImpliedTuplesets are the relations no assignment holds (ADR 094 §2).
+// Each is a fact about its object, read from where the object is stored:
+// every project hangs off the deployment's one platform, and a session off
+// its project and its user. The resolver answers each; the compiler refuses
+// an implied tupleset outside this set, so a new one is a decision, and
+// ValidateAssignment refuses an assignment that would name one.
+var AuthzImpliedTuplesets = []AuthzTypedRelation{
+	{ObjectType: "project", Relation: AuthzTuplesetPlatform},
+	{ObjectType: AuthzObjectTypeSession, Relation: AuthzTuplesetProject},
+	{ObjectType: AuthzObjectTypeSession, Relation: AuthzRelationSessionUser},
+}
+
+// AuthzImpliedTupleset reports whether objectType.relation is one of
+// [AuthzImpliedTuplesets].
+func AuthzImpliedTupleset(objectType, relation string) bool {
+	return slices.Contains(AuthzImpliedTuplesets, AuthzTypedRelation{ObjectType: objectType, Relation: relation})
+}
+
+// AuthzRefusalDetails says why a write to a user or a team was refused after
+// its gate allowed (ADR 094 §4, §7), so an agent can say why. It never names
+// the project or the role the caller lacks. The wire nests it under
+// details.details.
+type AuthzRefusalDetails struct {
+	Reason string `json:"reason"`
+}
+
+// The reasons of [AuthzRefusalDetails].
+const (
+	// AuthzRefusalTargetHoldsMore: the target holds a role, or
+	// platform#operator, the caller does not.
+	AuthzRefusalTargetHoldsMore = "target_holds_more"
+	// AuthzRefusalOperatorsOnly: another user of the platform project is a
+	// customer account, whose credentials, identifiers and deletion are
+	// operators' only.
+	AuthzRefusalOperatorsOnly = "operators_only"
+	// AuthzRefusalOwningTeamMembersOnly: the team owns a project, so only its
+	// active members and operators add a member to it or deactivate it.
+	AuthzRefusalOwningTeamMembersOnly = "owning_team_members_only"
+)
+
 // AuthzGrantorTypeConfig marks an assignment the server's configuration
 // grants and revokes (platform.operators, ADR 075 §4).
 const AuthzGrantorTypeConfig = "config"
@@ -43,6 +105,8 @@ const (
 	ResourceKindIDPConnection  ResourceKind = "idp_connection"
 	ResourceKindDeployment     ResourceKind = "deployment"
 	ResourceKindPolicy         ResourceKind = "policy"
+	ResourceKindApplication    ResourceKind = "application"
+	ResourceKindOAuthSettings  ResourceKind = "oauth_settings"
 )
 
 func (k ResourceKind) String() string { return string(k) }
@@ -108,6 +172,15 @@ const (
 )
 
 func (k AuthzRelationKind) String() string { return string(k) }
+
+// PrincipalUserID is the user the assignment grants to; empty when its
+// principal is not a user.
+func (a *AuthzAssignment) PrincipalUserID() string {
+	if a.PrincipalType != AuthzPrincipalTypeUser {
+		return ""
+	}
+	return a.PrincipalID
+}
 
 // AuthzPrincipalType is authz_assignments.principal_type (no project principals; see D13).
 type AuthzPrincipalType string
@@ -323,7 +396,7 @@ func NewSKProjProjectSetupAssignment(projectID string) *AuthzAssignment {
 		PrincipalType: AuthzPrincipalTypeSKProj,
 		PrincipalID:   projectID,
 		ObjectType:    "project",
-		Relation:      "admin",
+		Relation:      ProjectRoleAdmin,
 	}
 	a.ApplyScope(NewProjectAssignmentScope())
 	return a
@@ -358,7 +431,7 @@ func NewPersonalTeamOwnerAssignment(projectID, teamID, userID string) *AuthzAssi
 		PrincipalType: AuthzPrincipalTypeUser,
 		PrincipalID:   userID,
 		ObjectType:    "project",
-		Relation:      "editor",
+		Relation:      ProjectRoleEditor,
 	}
 	a.ApplyScope(NewTeamAssignmentScope(teamID))
 	return a
@@ -395,36 +468,62 @@ type AuthzMembershipEdge struct {
 	CreatedAt  time.Time
 }
 
-// ProjectAdminRecord is one person who administers a project, with every way
-// they do.
-type ProjectAdminRecord struct {
+// The roles a grant gives on a project.
+const (
+	ProjectRoleViewer = "viewer"
+	ProjectRoleEditor = "editor"
+	ProjectRoleAdmin  = "admin"
+)
+
+// ProjectRoles are the roles a grant gives on a project, weakest first. A
+// stronger role includes the weaker ones.
+var ProjectRoles = []string{ProjectRoleViewer, ProjectRoleEditor, ProjectRoleAdmin}
+
+// ProjectRolesAtLeast returns the roles at least as strong as minRole, all of
+// them for "", and none for a role that is not a project role.
+func ProjectRolesAtLeast(minRole string) []string {
+	if minRole == "" {
+		return ProjectRoles
+	}
+	i := slices.Index(ProjectRoles, minRole)
+	if i < 0 {
+		return nil
+	}
+	return ProjectRoles[i:]
+}
+
+// ProjectMemberRecord is one person with a role on a project: their strongest
+// role, and every way they hold it.
+type ProjectMemberRecord struct {
 	UserID string
 	// HomeProjectID is the project the user lives in.
 	HomeProjectID string
-	// Sources come owning team first, then team grants, then grants to the
-	// user, each by grant id.
-	Sources []ProjectAdminSourceRecord
+	// Relation is the person's strongest role on the project.
+	Relation string
+	// Sources are the ways the person holds Relation: owning team first, then
+	// team grants, then grants to the user, each by grant id.
+	Sources []ProjectMemberSourceRecord
 }
 
-// ProjectAdminField enumerates the fields a project admins list orders and
+// ProjectMemberField enumerates the fields a project members list orders and
 // pages by.
-type ProjectAdminField uint8
+type ProjectMemberField uint8
 
 const (
-	ProjectAdminFieldUnspecified ProjectAdminField = iota
-	ProjectAdminFieldUserID
+	ProjectMemberFieldUnspecified ProjectMemberField = iota
+	ProjectMemberFieldUserID
 )
 
-// ProjectAdminSourceRecord is one way a person administers a project: through
-// the owning team, an admin grant to a team they are an active member of, or
-// an admin grant to them.
-type ProjectAdminSourceRecord struct {
+// ProjectMemberSourceRecord is one way a person holds a role on a project:
+// through the owning team, which gives admin, a grant to a team they are an
+// active member of, or a grant to them.
+type ProjectMemberSourceRecord struct {
 	OwningTeam bool
-	// GrantID is the admin grant, empty for the owning team.
+	// GrantID is the grant, empty for the owning team.
 	GrantID string
 	// TeamID names the team, empty for a grant to the user.
 	TeamID string
-	// TeamName is set for a team the viewer is a member of.
+	// TeamName is the team's name, empty for a grant to the user.
 	TeamName string
 }
 
@@ -476,6 +575,14 @@ const (
 // ConstraintTeamID, when set (sk_team_ tokens), requires the checked or listed
 // object to belong to that team: users via authz_membership_edges, teams by id,
 // other kinds via resource_scope_index.team_id (Check binds ResourceTeamID).
+// AuthzCheckResult is one project's answer to a check asked of several
+// projects at once: whether the principal holds the relation there, and
+// whether a denial is a foothold (403) rather than a miss (404).
+type AuthzCheckResult struct {
+	Allowed  bool
+	Foothold bool
+}
+
 // ResourceID is the object being checked (empty for permission-level Check /
 // list materialization). ResourceTeamID is RSI.team_id for by-id Check.
 type AuthzCheckParams struct {
@@ -526,6 +633,24 @@ type AuthzPlatformCheckParams struct {
 	UserID            string
 	ObjectType        string
 	Relation          string
+}
+
+// AuthzSessionUserParams is the storage input for a session's implied user
+// tuple (ADR 094 §2): is UserID, active in ProjectID, the user of session
+// SessionID there? A session's user is always homed in the session's project,
+// so the question names one project.
+type AuthzSessionUserParams struct {
+	ProjectID string
+	SessionID string
+	UserID    string
+}
+
+// SessionAdminParams is the admin half of a session Check (ADR 094 §2): the
+// same principal and target, asking admin on the session's project.
+func (p AuthzCheckParams) SessionAdminParams() AuthzCheckParams {
+	p.ObjectType = "project"
+	p.Relation = ProjectRoleAdmin
+	return p
 }
 
 // AuthzHomeProjectID returns home when set, otherwise projectID.

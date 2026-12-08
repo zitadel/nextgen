@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 
@@ -41,13 +42,13 @@ type runtimeRow struct {
 var runtimePlaneOperations = []runtimeRow{
 	{op: "CreateAuthAttempt", carriesProject: true, emptyAccepted: true},
 	{op: "GetAuthAttempt"},
-	{op: "IssueChallenge", adjust: func(t *testing.T, a opArgs) {
+	{op: "CreateAuthAttemptChallenge", adjust: func(t *testing.T, a opArgs) {
 		argOf[api.IssueChallengeRequest](t, a).Method = api.ChallengeMethodIdentifier
 	}},
-	{op: "VerifyChallengeProof", adjust: func(t *testing.T, a opArgs) {
+	{op: "VerifyAuthAttemptChallenge", adjust: func(t *testing.T, a opArgs) {
 		argOf[api.VerifyChallengeRequest](t, a).OneOf = api.NewIdentifierProofVerifyChallengeRequestSum(api.IdentifierProof{LoginName: "alice"})
 	}},
-	{op: "CreateHandoff"},
+	{op: "CreateAuthAttemptHandoff"},
 	{op: "CreateSession", carriesProject: true, serve: func(f *gateFixture, asked *[]string) {
 		f.sessions.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, in service.CreateSessionInput) (*domain.Session, error) {
 			*asked = append(*asked, in.ProjectID)
@@ -65,8 +66,10 @@ var runtimePlaneOperations = []runtimeRow{
 }
 
 // selfServiceOperations are the session cookie acting on itself or its own
-// user (requireSelf), with no grant asked. Each takes project_id, and a
-// session of another project is refused before anything is looked up.
+// user (requireSelf), with no grant asked. A person's own reads
+// (personOwnOperations) take a token issued for the person as well. Each takes
+// project_id, and a session or a token of another project is refused before
+// anything is looked up.
 //
 // Open decision, without a test: after DeactivateUser, the user's session
 // still answers 200 on GET and PATCH /users/me, GET /sessions/me and
@@ -78,12 +81,16 @@ var selfServiceOperations = []string{
 	"GetMySessionCsrfToken",
 	"RevokeMySession",
 	"GetMyUser",
-	"PatchMyUser",
+	"UpdateMyUser",
 	"GetMyUserSchema",
 	"GetMyPasswordState",
 	"ListMyIdentityLinks",
 	"ListMyPasskeys",
+	"ListMyConsents",
+	"RevokeMyConsent",
+	"RevokeMyConsents",
 	"ListMyTeams",
+	"ListMySessions",
 	// Also asks the platform operator question, pinned with its exact params
 	// by TestListMyProjects_PlatformOperator; a "no" still lists the caller's
 	// own projects.
@@ -92,29 +99,37 @@ var selfServiceOperations = []string{
 
 // The classes that keep a reason only.
 const (
-	classPublic          = "public"
+	classPublic = "public"
+	// classPublicOrPerson takes no credential or a person's token, which
+	// decides what the operation does for them (personOrNobodyOperations).
+	classPublicOrPerson  = "public or a person's"
 	classTokenCredential = "token credential"
 	classNotImplemented  = "not implemented"
+	classOwnCredentials  = "own credentials"
 )
 
 type reasonOnly struct{ class, reason string }
 
 var reasonOnlyOperations = map[string]reasonOnly{
-	"GetLive":        {classPublic, "health probe"},
-	"GetReady":       {classPublic, "health probe"},
-	"CreateFlow":     {classPublic, "the login flow engine a browser drives before anyone signs in"},
-	"GetFlowStep":    {classPublic, "the login flow engine a browser drives before anyone signs in"},
-	"SubmitFlowStep": {classPublic, "the login flow engine a browser drives before anyone signs in"},
-	"CreateProject":  {classPublic, "anonymous bootstrap; the claim flow attaches an owner"},
-	"GetClaimWindow": {classPublic, "tells a claim link's holder whether it expired"},
+	"GetLive":               {classPublic, "health probe"},
+	"GetReady":              {classPublic, "health probe"},
+	"CreateFlow":            {classPublic, "the login flow engine a browser drives before anyone signs in"},
+	"GetFlowStep":           {classPublic, "the login flow engine a browser drives before anyone signs in"},
+	"SubmitFlowStep":        {classPublic, "the login flow engine a browser drives before anyone signs in"},
+	"CreateProject":         {classPublicOrPerson, "anonymous bootstrap, which the claim flow gives an owner; a person's token makes their personal team the owner at once (ADR 094 §5)"},
+	"GetProjectClaimWindow": {classPublic, "tells a claim link's holder whether it expired"},
 
-	"AcceptInvitation": {classTokenCredential, "the invitation token is the credential"},
-	"LookupInvitation": {classTokenCredential, "the invitation token is the credential"},
-	"RejectInvitation": {classTokenCredential, "the invitation token is the credential"},
-	"CompleteClaim":    {classTokenCredential, "the claim challenge and the platform session are the credential (verifyClaimSession)"},
+	"AcceptInvitation":     {classTokenCredential, "the invitation token is the credential"},
+	"LookupInvitation":     {classTokenCredential, "the invitation token is the credential"},
+	"RejectInvitation":     {classTokenCredential, "the invitation token is the credential"},
+	"CompleteProjectClaim": {classTokenCredential, "the claim challenge and the platform session are the credential (verifyClaimSession)"},
 
-	"CreateApplication":  {classNotImplemented, "answers 501"},
-	"GetApplicationById": {classNotImplemented, "answers 501"},
+	"CreateMyPersonalAccessToken": {classOwnCredentials, "a Console session creates a PAT for its own person; the session is the authorization (ADR 095 §5)"},
+	"ListMyPersonalAccessTokens":  {classOwnCredentials, "a person lists their own PATs with any credential of theirs (ADR 095 §5)"},
+	"RevokeMyPersonalAccessToken": {classOwnCredentials, "a person revokes their own PATs with any credential of theirs (ADR 095 §5)"},
+
+	"PublishApplication": {classNotImplemented, "answers 501"},
+	"GetApplication":     {classNotImplemented, "answers 501"},
 }
 
 // ungatedClasses maps each ungated operation to the classes it is listed in.
@@ -220,7 +235,8 @@ func TestRuntimePlaneStaysInTheSecretsProject(t *testing.T) {
 
 // TestSelfServiceHoldsTheSessionToItsProject: a self-service operation that
 // names a project refuses a session of another one (requireSelf,
-// holdSessionToProject) before it asks anything.
+// holdSessionToProject) before it asks anything, and a person's own read
+// refuses a token issued in such a session the same way.
 func TestSelfServiceHoldsTheSessionToItsProject(t *testing.T) {
 	t.Parallel()
 	ops := bundledOperations(t)
@@ -235,21 +251,100 @@ func TestSelfServiceHoldsTheSessionToItsProject(t *testing.T) {
 	for _, op := range selfServiceOperations {
 		spec, ok := ops[op]
 		require.True(t, ok, "%s is not in the spec", op)
-		assert.Equal(t, map[string]bool{"sessionCookie": true}, spec.schemes, "%s: self-service takes the session cookie only", op)
+		callers := []gatePrincipal{sessionPrincipal}
+		if personOwnOperations[api.OperationName(op)] {
+			assert.Equal(t, map[string]bool{"sessionCookie": true, "oauth2": true}, spec.schemes, "%s: a person's own read takes the session cookie or a person's token", op)
+			assert.True(t, userBoundSessionOperations[api.OperationName(op)], "%s: a person's token is taken on it", op)
+			person := sessionPrincipal
+			person.name, person.scheme = "person's token", "oauth2"
+			person.scope.Ceiling, person.scope.Limited = spec.scopes, true
+			callers = append(callers, person)
+		} else {
+			assert.Equal(t, map[string]bool{"sessionCookie": true}, spec.schemes, "%s: self-service takes the session cookie only", op)
+		}
 
-		t.Run(op, func(t *testing.T) {
-			t.Parallel()
-			f := newGateFixture(t, false)
-			args := buildOpArgs(t, op, "", gateCall{project: contractTarget})
-			require.True(t, args.namedProject, "%s takes no project_id: nothing holds its session to a project", op)
+		for _, caller := range callers {
+			t.Run(op+"/"+caller.name, func(t *testing.T) {
+				t.Parallel()
+				f := newGateFixture(t, false)
+				args := buildOpArgs(t, op, "", gateCall{project: contractTarget})
+				require.True(t, args.namedProject, "%s takes no project_id: nothing holds its session to a project", op)
 
-			err := callOperation(t, f.handler, op, args, sessionPrincipal.scope, token)
+				err := callOperation(t, f.handler, op, args, caller.scope, token)
 
-			assertDomainCode(t, err, domain.ErrSessionProjectMismatch().Code)
-			assert.Empty(t, f.stmts.recordedChecks(), "self-service asks no Check")
-			assert.Empty(t, f.stmts.operators, "a refused session is not asked the operator question")
-			f.assertNoFakeReached(t)
-		})
+				assertDomainCode(t, err, domain.ErrSessionProjectMismatch().Code)
+				assert.Empty(t, f.stmts.recordedChecks(), "self-service asks no Check")
+				assert.Empty(t, f.stmts.operators, "a refused session is not asked the operator question")
+				f.assertNoFakeReached(t)
+			})
+		}
+	}
+}
+
+// The spec marks a person's own operations x-zitadel-self, which the CLI and
+// the docs read: the self-service class is exactly those, and the ones of them
+// a bearer may call are exactly a person's own reads, which a project secret
+// is never taken on. The ones that act on the browser's session, and the
+// updates, stay with the cookie.
+func TestPersonOwnOperationsAreSelfService(t *testing.T) {
+	t.Parallel()
+	var marked []string
+	bearer := map[api.OperationName]bool{}
+	for name, spec := range bundledOperations(t) {
+		if !spec.self {
+			continue
+		}
+		marked = append(marked, name)
+		if spec.schemes["oauth2"] {
+			bearer[api.OperationName(name)] = true
+		}
+	}
+	// A person's own personal access tokens are marked too. They are a class
+	// of their own (classOwnCredentials): they name no project, since only the
+	// platform project's people hold one (ADR 095 §5).
+	// So are the answers to an invitation, which name no project either: the
+	// link's token names the invitation (invitationRedeemer).
+	own, takeABearer := slices.Clone(selfServiceOperations), maps.Clone(personOwnOperations)
+	for _, class := range []map[api.OperationName]bool{personalAccessTokenOperations, invitationAnswerOperations} {
+		for operation := range class {
+			own = append(own, string(operation))
+			takeABearer[operation] = true
+		}
+	}
+	assert.ElementsMatch(t, own, marked, "the spec marks x-zitadel-self the self-service class, a person's own personal access tokens and the answers to an invitation")
+	assert.Equal(t, bearer, takeABearer, "a bearer reaches a marked operation only as a person's token")
+}
+
+// An operation classed public or a person's takes a request without a
+// credential and a person's token, and nothing else: a secret is taken as no
+// credential (takesNoSecret), and a person's token reaches it. Every
+// operation the spec lets through without a credential beside a scheme is
+// classed so.
+func TestPublicOrPersonOperationsTakeNoCredentialOrAPersonsToken(t *testing.T) {
+	t.Parallel()
+	ops := bundledOperations(t)
+	classed := map[string]bool{}
+	for op, entry := range reasonOnlyOperations {
+		if entry.class != classPublicOrPerson {
+			continue
+		}
+		classed[op] = true
+		spec, ok := ops[op]
+		if !assert.True(t, ok, "%s is not in the spec", op) {
+			continue
+		}
+		assert.True(t, spec.anonymous, "%s %s takes no request without a credential", spec.method, spec.path)
+		assert.Equal(t, map[string]bool{"oauth2": true}, spec.schemes, "%s %s takes a scheme other than a bearer", spec.method, spec.path)
+		assert.True(t, personOrNobodyOperations[api.OperationName(op)], "%s takes a secret as a credential", op)
+		assert.True(t, userBoundSessionOperations[api.OperationName(op)], "%s takes no person's token", op)
+	}
+	for op, spec := range ops {
+		if spec.anonymous && len(spec.schemes) > 0 {
+			assert.True(t, classed[op], "%s %s takes no credential or a credential, and is not classed %q", spec.method, spec.path, classPublicOrPerson)
+		}
+	}
+	for op := range personOrNobodyOperations {
+		assert.True(t, classed[string(op)], "%s is a person's or nobody's, and is not classed so", op)
 	}
 }
 

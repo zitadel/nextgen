@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { responseFailure } from "@/lib/backend";
-import { ForbiddenError, UnauthorizedError, UnavailableError } from "@/lib/backend/errors";
+import { ForbiddenError, UnauthorizedError, UnavailableError } from "@/lib/backend";
 import {
   EXIT_CODES,
   ZitadelError,
   errorMessage,
+  failureText,
   isCancellation,
-  isErrno,
   toZitadelError,
 } from "@/lib/errors";
-import { ConfigError, ConflictError, NotFoundError } from "@/lib/zitadel";
-import { unscopedCommand } from "@/lib/suggestion";
+import { BrokenFlowsError, ConfigError, ConflictError, NotFoundError } from "@/lib/zitadel";
 
 describe("EXIT_CODES", () => {
   it("maps every error code to its documented exit number", () => {
@@ -38,7 +37,7 @@ describe("ZitadelError", () => {
   it("carries the code, message, and optional extras", () => {
     const err = new ZitadelError("E_CONFLICT", "boom", {
       hint: "try again",
-      nextCommands: [unscopedCommand("doctor"), unscopedCommand("init")],
+      nextCommands: [{ id: "doctor" }, { id: "setup" }],
       details: { field: "x" },
     });
     expect(err).toBeInstanceOf(Error);
@@ -46,7 +45,7 @@ describe("ZitadelError", () => {
     expect(err.message).toBe("boom");
     expect(err.code).toBe("E_CONFLICT");
     expect(err.hint).toBe("try again");
-    expect(err.nextCommands).toEqual(["zitadel doctor", "zitadel init"]);
+    expect(err.nextCommands).toEqual([{ id: "doctor" }, { id: "setup" }]);
     expect(err.details).toEqual({ field: "x" });
   });
 
@@ -134,6 +133,35 @@ describe("toZitadelError", () => {
       "do this",
       { file: "a.json" },
     ]);
+  });
+
+  it.each([
+    [
+      "a method still in use",
+      { kind: "method-in-use", uses: [], hint: "`zitadel deploy --dry-run` checks the edit." },
+      [{ id: "deploy", flags: { dryRun: true } }],
+    ],
+    [
+      "flows already broken on disk",
+      { kind: "broken", hint: "Fix those errors first (`zitadel deploy --dry-run` reports them)." },
+      [{ id: "deploy", flags: { dryRun: true } }],
+    ],
+    [
+      "an edit that would break a flow, which is never saved",
+      { kind: "broken", hint: "Fix the steps named above, then run the command again." },
+      undefined,
+    ],
+  ] as const)("gives %s its follow-up", (_name, report, next) => {
+    const result = toZitadelError(
+      new BrokenFlowsError({
+        ...report,
+        file: "default-human-user.json",
+        heading: "A login flow would break:",
+        issues: [],
+      }),
+    );
+
+    expect(result.nextCommands).toEqual(next);
   });
 
   it("leaves out the hint and details a ConfigError has none of", () => {
@@ -293,15 +321,15 @@ describe("toZitadelError", () => {
   it("flags a non-enveloped 404 as a likely wrong server", () => {
     const err = responseFailure(
       404,
-      "https://api.zitadel.cloud/projects",
+      "https://preview.zitadel.com/projects",
       { message: "not found" },
-      "POST https://api.zitadel.cloud/projects returned 404",
+      "POST https://preview.zitadel.com/projects returned 404",
     );
     const result = toZitadelError(err);
     expect(result.code).toBe("E_NOT_FOUND");
     expect(result.exitCode).toBe(4);
     expect(result.message).toBe(
-      "not found — https://api.zitadel.cloud/projects has no such endpoint; is this a Zitadel platform API?",
+      "not found — https://preview.zitadel.com/projects has no such endpoint; is this a Zitadel platform API?",
     );
   });
 
@@ -562,19 +590,6 @@ describe("resources the platform rejected", () => {
   });
 });
 
-describe("isErrno", () => {
-  it("matches an error carrying the given code", () => {
-    expect(isErrno(Object.assign(new Error("gone"), { code: "ENOENT" }), "ENOENT")).toBe(true);
-  });
-
-  it("does not match another code, a missing code or a non-object", () => {
-    expect(isErrno(Object.assign(new Error("gone"), { code: "EACCES" }), "ENOENT")).toBe(false);
-    expect(isErrno(new Error("no code"), "ENOENT")).toBe(false);
-    expect(isErrno(undefined, "ENOENT")).toBe(false);
-    expect(isErrno("ENOENT", "ENOENT")).toBe(false);
-  });
-});
-
 describe("errorMessage", () => {
   it("reads an Error's message, a string as it is, and anything else as text", () => {
     expect(errorMessage(new Error("boom"))).toBe("boom");
@@ -593,5 +608,70 @@ describe("isCancellation", () => {
     expect(isCancellation(new ZitadelError("E_NETWORK", "Unreachable."))).toBe(false);
     expect(isCancellation(new Error("Cancelled."))).toBe(false);
     expect(isCancellation(undefined)).toBe(false);
+  });
+});
+
+// Every failure the CLI reports is one grammar: `Error: <sentence> (E_CODE)`,
+// said once, with the sentence the envelope's `message` carries.
+describe("a failure as a person is shown it", () => {
+  describe("an ordinary message", () => {
+    it.each([
+      ["variable not found"],
+      ["release: still served by an origin"],
+      ["npm install failed"],
+      ["http://localhost:9/users/query got no response"],
+      ["usr_1 was not found on the project"],
+      [".zitadel/state.json could not be read"],
+      ["--client-id was given an empty value"],
+      ["POST http://localhost:9/users/query got no response"],
+    ])("leaves %j exactly as it was thrown", (message) => {
+      expect(failureText(message).sentence).toBe(message);
+    });
+  });
+
+  describe("oclif's own rendering of a refused command line", () => {
+    const refused =
+      "The following error occurred:\n  Missing required flag kind\nSee more help with --help";
+
+    it("states the reason as the one sentence, without oclif's heading", () => {
+      expect(failureText(refused).sentence).toBe("Missing required flag kind");
+    });
+
+    it("says a flag typed twice was a refused command line too", () => {
+      expect(failureText("Flag --input can only be specified once")).toEqual({
+        sentence: "Flag --input can only be specified once",
+        misuse: true,
+      });
+    });
+
+    it("says the command line was refused, so --help can be offered under Next:", () => {
+      expect(failureText(refused).misuse).toBe(true);
+    });
+
+    it("drops oclif's own help footer, which nothing else writes", () => {
+      expect(failureText(refused).sentence).not.toContain("--help");
+    });
+
+    it("joins the reasons when the command line was wrong in more than one way", () => {
+      const both =
+        "The following errors occurred:\n  Missing required flag kind\n  Missing required flag pattern\nSee more help with --help";
+
+      expect(failureText(both).sentence).toBe(
+        "Missing required flag kind; Missing required flag pattern",
+      );
+    });
+
+    it("names what a heading introduces on the heading's own line", () => {
+      const missing = "Missing 1 required arg:\nurl  the origin to add\nSee more help with --help";
+
+      expect(failureText(missing).sentence).toBe("Missing 1 required arg: url");
+    });
+
+    it("leaves an ordinary failure's own lines alone", () => {
+      expect(failureText("Bad port\nUse 1 to 65535.")).toEqual({
+        sentence: "Bad port\nUse 1 to 65535.",
+        misuse: false,
+      });
+    });
   });
 });

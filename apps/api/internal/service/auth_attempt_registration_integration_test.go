@@ -3,6 +3,7 @@
 package service_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -111,8 +113,8 @@ func TestAuthAttemptService_PasskeyRegistration_integration(t *testing.T) {
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
 				Name:                "Work laptop",
-				CreateUser: func(userID string) []service.UserAction {
-					return []service.UserAction{newRegistrationCreateUserAction(t, projectID, userID, "alice@example.com")}
+				CreateUser: func(_ context.Context, userID string) ([]service.UserAction, error) {
+					return []service.UserAction{newRegistrationCreateUserAction(t, projectID, userID, "alice@example.com")}, nil
 				},
 			},
 		})
@@ -157,8 +159,8 @@ func TestAuthAttemptService_PasskeyRegistration_integration(t *testing.T) {
 			ChallengeID: registration.GetID(),
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
-				CreateUser: func(userID string) []service.UserAction {
-					return []service.UserAction{newRegistrationCreateUserAction(t, projectID, userID, "taken@example.com")}
+				CreateUser: func(_ context.Context, userID string) ([]service.UserAction, error) {
+					return []service.UserAction{newRegistrationCreateUserAction(t, projectID, userID, "taken@example.com")}, nil
 				},
 			},
 		})
@@ -191,8 +193,8 @@ func TestAuthAttemptService_PasskeyRegistration_integration(t *testing.T) {
 			ChallengeID: registration.GetID(),
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
-				CreateUser: func(userID string) []service.UserAction {
-					return []service.UserAction{newRegistrationCreateUserAction(t, projectID, userID, "signup@example.com")}
+				CreateUser: func(_ context.Context, userID string) ([]service.UserAction, error) {
+					return []service.UserAction{newRegistrationCreateUserAction(t, projectID, userID, "signup@example.com")}, nil
 				},
 			},
 		})
@@ -233,28 +235,28 @@ func TestAuthAttemptService_PasskeyRegistration_integration(t *testing.T) {
 
 		ctrl := gomock.NewController(t)
 		hasher := cryptomock.NewMockPasswordHasher(ctrl)
-		hasher.EXPECT().Hash(gomock.Any()).Return("hashed:pw", nil)
+		hasher.EXPECT().Hash(gomock.Any(), gomock.Any()).Return("hashed:pw", nil)
 		handler := service.NewFlowCreateUserHandler(
 			service.FixedProjectHasherResolver{Hasher: hasher},
 			noPolicyGate(t),
 			service.NewUserService(pool, pool.Statements(), service.FixedProjectHasherResolver{Hasher: hasher}, noPolicyGate(t), service.StatementsUserRefResolver{Pool: pool}, domain.BuiltinSchemaBases{}),
 			pool.Statements(),
 			pool,
-		)
+			stubSignupProtection{})
 
 		attempt, err := svc.Create(t.Context(), service.CreateAuthAttemptInput{ProjectID: projectID})
 		require.NoError(t, err)
 
-		out, err := handler.Handle(t.Context(), domain.FlowOnSuccessInput{
+		out, err := handler.Handle(t.Context(), flowengine.OnSuccessInput{
 			ProjectID:     projectID,
 			UserSchemaURL: registrationTestSchemaURL,
-			State: &domain.FlowState{
+			State: &flowengine.State{
 				ProjectID:     projectID,
 				AuthAttemptID: attempt.ID,
-				FlowProgress: domain.FlowProgress{
-					CollectedData: domain.CollectedFlowData{
+				Progress: flowengine.Progress{
+					CollectedData: flowengine.CollectedData{
 						UserData:    map[string]any{"email": "pw-signup@example.com"},
-						AuthMethods: domain.CollectedAuthMethodData{Password: "s3cret"},
+						AuthMethods: map[string]string{domain.AuthMethodPassword: "s3cret"},
 					},
 				},
 			},
@@ -309,8 +311,8 @@ func TestAuthAttemptService_PasskeyRegistration_integration(t *testing.T) {
 			ChallengeID: registration.GetID(),
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
-				CreateUser: func(userID string) []service.UserAction {
-					return []service.UserAction{newRegistrationCreateUserAction(t, projectID, userID, "retry@example.com")}
+				CreateUser: func(_ context.Context, userID string) ([]service.UserAction, error) {
+					return []service.UserAction{newRegistrationCreateUserAction(t, projectID, userID, "retry@example.com")}, nil
 				},
 			},
 		})

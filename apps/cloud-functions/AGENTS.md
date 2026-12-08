@@ -5,6 +5,16 @@ a Next.js app of route handlers, no pages, served under `/cloud/` on the
 cloud's origin (repo-root [`vercel.json`](../../vercel.json)). It answers the
 console add-on's RPC, checks BotID in front of the sign-in widget's calls,
 takes Stripe's webhooks and runs the workflows that talk to Stripe and HubSpot.
+Two routes sit outside `/cloud/`. `/telemetry/mixpanel/*` is the product
+analytics relay (`src/telemetry.ts`), at the path released CLIs and
+self-hosted consoles already post to. It forwards to Mixpanel unchanged and,
+while `DATADOG_PRODUCT_ANALYTICS_APPLICATION_ID` and
+`DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS` are set, copies the tracked events
+of those projects to Datadog Product Analytics. `/telemetry/datadog/*` takes
+the cloud console's Datadog RUM batches (`src/rum-relay.ts`) and forwards only
+`api/v2/rum` to `DD_SITE`'s browser intake, signed with the RUM client token
+in `DATADOG_RUM_CLIENT_TOKEN` (the intake refuses API keys) and without the
+visitor's address.
 
 - Keep vendor SDKs behind the ports in `src/ports.ts`; a route or a workflow
   names a port, never Stripe or HubSpot.
@@ -24,13 +34,14 @@ takes Stripe's webhooks and runs the workflows that talk to Stripe and HubSpot.
 - Local loop:
 
   ```sh
-  moon run cloud-functions:dev      # http://localhost:5180, runs kept in .next/workflow-data
-  npx workflow inspect runs --web   # in apps/cloud-functions: runs, steps, payloads
-  moon run cloud-functions:typecheck cloud-functions:test cloud-functions:build
+  turbo run dev --filter=@zitadel/cloud-functions   # http://localhost:5180, runs kept in .next/workflow-data
+  npx workflow inspect runs --web                   # in apps/cloud-functions: runs, steps, payloads
+  turbo run typecheck test build --filter=@zitadel/cloud-functions
   ```
 
-- Start the dev server through moon, whose task points the sign-in calls at
-  `console:dev-real`'s instance; bare `next dev` sends them back to itself.
+- Start the dev server with the `dev` script, which points the sign-in calls
+  (`CLOUD_ZITADEL_URL`) at the console's `dev:real` instance unless the shell
+  sets it; bare `next dev` sends them back to itself.
 
 - Secrets (Stripe, HubSpot, `CRON_SECRET`, the bypass secret) live in the
   `cloud` project's environment; the [runbook](../../docs/runbooks/cloud.md)

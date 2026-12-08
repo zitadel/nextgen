@@ -30,8 +30,8 @@ beforeEach(() =>
       }),
     ),
     http.post("http://localhost/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
-    http.get("http://localhost/api/v1/projects/:id/admins", () =>
-      HttpResponse.json({ admins: [] }),
+    http.get("http://localhost/api/v1/projects/:id/members", () =>
+      HttpResponse.json({ members: [] }),
     ),
     http.get("http://localhost/api/v1/variables", () => HttpResponse.json({})),
     http.get("http://localhost/api/v1/users/me/projects", () =>
@@ -42,39 +42,46 @@ beforeEach(() =>
 
 const API = "http://localhost/api/v1";
 
-/** A primary deployment of `rel_1`, as `GET /deployments?live=true` lists it. */
-const PRIMARY_DEPLOYMENT = {
-  id: "dep_1",
-  project_id: PROJECT_ID,
-  release_id: "rel_1",
-  kind: "primary",
-  targets: [{ origin: "https://app.acme.com" }],
-  status: "live",
-  deployed_at: "2026-10-20T10:30:00Z",
-  metadata: { reason: "deploy", message: null, rollback_to: null, deployed_by: null },
-};
-
 /**
  * The primary origins serving `rel_1`, which pins the password policy at
  * `config` or none at all, and the queries its policy revision was read with.
+ * `GET /deployments?live=true&expand=release` carries the release.
  */
 function stubDeployedPolicy(config: Record<string, unknown> | undefined) {
   const queries: URLSearchParams[] = [];
   server.use(
     http.get(`${API}/deployments`, () =>
-      HttpResponse.json({ deployments: [PRIMARY_DEPLOYMENT], next_page_token: null }),
-    ),
-    http.get(`${API}/releases/rel_1`, () =>
       HttpResponse.json({
-        id: "rel_1",
-        project_id: PROJECT_ID,
-        content_hash: `sha256:${"0".repeat(64)}`,
-        metadata: { created_at: "2026-10-20T10:00:00Z" },
-        revoked_at: null,
-        pointers:
-          config === undefined
-            ? []
-            : [{ kind: "policy", handle: "auth.factor.password.set", revision_id: "polrev_1" }],
+        deployments: [
+          {
+            id: "dep_1",
+            project_id: PROJECT_ID,
+            release_id: "rel_1",
+            kind: "primary",
+            targets: [{ origin: "https://app.acme.com" }],
+            status: "live",
+            deployed_at: "2026-10-20T10:30:00Z",
+            metadata: { reason: "deploy", message: null, rollback_to: null, deployed_by: null },
+            release: {
+              id: "rel_1",
+              project_id: PROJECT_ID,
+              content_hash: `sha256:${"0".repeat(64)}`,
+              metadata: { created_at: "2026-10-20T10:00:00Z" },
+              revoked_at: null,
+              pointers:
+                config === undefined
+                  ? []
+                  : [
+                      {
+                        kind: "policy",
+                        handle: "auth.factor.password.set",
+                        revision_id: "polrev_1",
+                      },
+                    ],
+            },
+          },
+        ],
+        next_page_token: null,
       }),
     ),
     http.get(`${API}/policies/revisions/polrev_1`, ({ request }) => {
@@ -186,7 +193,7 @@ describe("project policies", () => {
 
     expect(screen.getByRole("heading", { name: "River" })).toBeInTheDocument();
     expect(policies.getByText("Password policy")).toBeInTheDocument();
-    expect(policies.getByText("policy store unavailable")).toBeInTheDocument();
+    expect(policies.getByText("Policy store unavailable")).toBeInTheDocument();
     expect(policies.queryByText("Warning")).not.toBeInTheDocument();
   });
 });

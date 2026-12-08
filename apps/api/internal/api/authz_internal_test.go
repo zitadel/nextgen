@@ -36,6 +36,8 @@ type stubAuthzStmts struct {
 	operator bool
 	// operatorAsked, when set, records each CheckPlatformOperator question.
 	operatorAsked *[]domain.AuthzPlatformCheckParams
+	// sessionUsers maps session_id → its user, for CheckSessionUser.
+	sessionUsers map[string]string
 }
 
 func (stubAuthzStmts) IsStatements() {}
@@ -49,6 +51,20 @@ func (s stubAuthzStmts) HasAuthzProjectFoothold(_ context.Context, projectID, _ 
 		return *s.foothold, nil
 	}
 	return slices.Contains(s.granted, projectID), nil
+}
+
+func (s stubAuthzStmts) CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error) {
+	results := make([]domain.AuthzCheckResult, len(projectIDs))
+	for i, projectID := range projectIDs {
+		p := params
+		p.ProjectID = projectID
+		allowed, foothold, err := s.CheckAuthz(ctx, p)
+		if err != nil {
+			return nil, err
+		}
+		results[i] = domain.AuthzCheckResult{Allowed: allowed, Foothold: foothold}
+	}
+	return results, nil
 }
 
 func (s stubAuthzStmts) CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (bool, bool, error) {
@@ -67,6 +83,11 @@ func (s stubAuthzStmts) CheckPlatformOperator(_ context.Context, params domain.A
 		*s.operatorAsked = append(*s.operatorAsked, params)
 	}
 	return s.operator, nil
+}
+
+func (s stubAuthzStmts) CheckSessionUser(_ context.Context, params domain.AuthzSessionUserParams) (bool, error) {
+	user, ok := s.sessionUsers[params.SessionID]
+	return ok && user == params.UserID, nil
 }
 
 func (s stubAuthzStmts) ListAuthzObjectIDs(context.Context, domain.AuthzListObjectsParams) ([]string, error) {

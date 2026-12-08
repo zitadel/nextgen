@@ -345,14 +345,54 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
    * a provider's claims.
    *
    * @remarks
-   * Only the schema's own `required` lists, through the nested `required` of
-   * each required object. The identifier a password asks for is not among
-   * them: the server does not require it of a sign-up that has none.
+   * The schema's own `required` lists, through the nested `required` of each
+   * required object, and those an `allOf` adds, which hold unconditionally.
+   * The identifier a password asks for is not among them: the server does not
+   * require it of a sign-up that has none.
    *
    * @returns The dotted paths, each once.
    */
   get requiredByServer(): readonly PropertyPath[] {
-    return [...new Set(UserSchema.findRequiredWithin(this.body, undefined))];
+    const parts = Array.isArray(this.body.allOf) ? this.body.allOf.filter(isJsonObject) : [];
+    const composed = parts.flatMap((part) => {
+      return UserSchema.findRequiredWithin(part, undefined);
+    });
+    return [...new Set([...UserSchema.findRequiredWithin(this.body, undefined), ...composed])];
+  }
+
+  /**
+   * The properties the server requires of a created user that must also be
+   * unique, which automatic creation only fills when they arrive verified.
+   *
+   * @remarks
+   * A required path counts when the property at it carries a non-empty
+   * `x-unique` scope. The contract keeps no `x-unique` for a nested property,
+   * so it is read from the body as written. A nested path is named by the
+   * top-level property that holds it. A path is resolved in the body and in
+   * each `allOf` branch, the same places {@link requiredByServer} reads the
+   * names from, so a property required through `allOf` is found where that
+   * branch defines it.
+   *
+   * @returns The top-level property names, each once, in the order required.
+   */
+  get requiredUniqueByServer(): readonly PropertyName[] {
+    const parts = Array.isArray(this.body.allOf) ? this.body.allOf.filter(isJsonObject) : [];
+    const roots = [this.body, ...parts];
+    const unique = this.requiredByServer.filter((path) => {
+      return roots.some((root) => {
+        const definition = path.split(".").reduce<JsonObject>((node, name) => {
+          return objectAt(objectAt(node, "properties"), name);
+        }, root);
+        return typeof definition["x-unique"] === "string" && definition["x-unique"] !== "";
+      });
+    });
+    return [
+      ...new Set(
+        unique.map((path) => {
+          return propertyName(path.split(".")[0] ?? path);
+        }),
+      ),
+    ];
   }
 
   /**

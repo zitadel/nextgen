@@ -106,9 +106,10 @@ ends their access on their next request, even though their session survives
 
 Project secrets, team principals and users homed in any other project never
 reach the operator path. The platform project is configuration: the
-bootstrapped one (`platform.bootstrap_project`), or the `platform.project_id`
-pin that ADR 053 §2 lets stand in as the platform home for a standalone
-deployment. A deployment with neither has no operators.
+bootstrapped one (`platform.bootstrap_project`), or the same built-in project
+named by `platform.project_id` (since 2026-12-04 it names no other: Console
+ADR 0004, amendment of that date). A deployment with neither has no
+operators.
 
 An operator's `Check` on a project is a project-wide `Allow`, so management
 lists skip the list predicate. The predicate's constant arms include the same
@@ -118,13 +119,14 @@ The path that allowed is reported with the decision, for §5.
 ### 4. Issuance is deployment configuration
 
 `platform.operators` lists the user ids that hold the relation. The server
-reconciles it at startup:
+reconciles it when it seeds: at startup, or in the `seed` command of a
+deployment that starts its servers with `--seed=false`:
 
 - It grants every listed user who exists in the platform project, and warns
   about listed ids that do not.
 - It revokes the operator assignments it granted earlier
   (`grantor_type = config`) for users no longer listed. Removing a name is
-  how operator access is withdrawn, at the next start.
+  how operator access is withdrawn, at the next seeding.
 - Both write the ordinary `authz.granted` and `authz.revoked` events in the
   platform project.
 

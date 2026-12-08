@@ -30,7 +30,7 @@ one-off cleanup.
 routes/, addon/         route definitions and screens; the add-on seam
   app-shell/            the chrome: sidebar, top bar, search, boundaries
     features/<name>/    one resource's reads, logic, hooks and components
-      components/ hooks/ lib/ api/ auth/ runtime/
+      components/ hooks/ lib/ api/ auth/ runtime/ analytics/
 ```
 
 A layer may import from layers below it, never above.
@@ -49,6 +49,8 @@ A layer may import from layers below it, never above.
   features and the shell draw them.
 - `api/`, `auth/` and `runtime/` are the console's connection to its server:
   the client, the session and the deployment document.
+- `analytics/` sends the page views every build reports (ADR 0008). It reads
+  the router and the deployment document, and knows no screen.
 - `addon/` mounts add-on screens on the route tree and exports the component kit,
   so it reaches across the layers. Features may report through
   `addon/analytics.ts`. Its contract is ADR 0006's.
@@ -116,8 +118,8 @@ not a line limit.
 
 ### 6. Biome enforces the layers
 
-`style/noRestrictedImports` overrides in the root `biome.json` fail `moon run
-console:lint` when a file imports upward, by `@/` alias or by relative path.
+`style/noRestrictedImports` overrides in the root `biome.json` fail `turbo run
+lint --filter=@zitadel/console` when a file imports upward, by `@/` alias or by relative path.
 Keep that table and §1's in step.
 
 ## Considered and left

@@ -31,6 +31,23 @@
 > read from an index too. See
 > [the amendment](#amendment-2026-11-10-the-resource-type-and-api-requests-by-operation-and-status).
 >
+> **Amendment (2026-11-11):** `events` gains a `user_id` column, the user an
+> event concerns whoever acted, and an index for it, and `GET /events`
+> filters on it. See
+> [the amendment](#amendment-2026-11-11-the-user-an-event-concerns).
+>
+> **Amendment (2026-11-26):** `events` gains a `correlation_id` column, the
+> chain of requests an event belongs to, and an index and a `GET /events`
+> filter for it. A request inherits the ID from the stored thing that brought
+> it: an authorization request, a login flow, an auth attempt, an invitation
+> or a claim challenge. See
+> [the amendment](#amendment-2026-11-26-a-correlation-id-that-requests-inherit).
+>
+> **Amendment (2026-11-27):** a new correlation ID is `corr_` and 32 hex
+> digits, so it says what it is and is not mistaken for the request's trace
+> ID in `metadata.trace_id`, which has the shape of its digits. See
+> [the ID](#amendment-2026-11-26-a-correlation-id-that-requests-inherit).
+>
 > **Proposed amendment — [ADR 053 §8](053-cross-project-principals.md#8-audit-events-are-written-in-the-protected-project):**
 > if ADR 053 is accepted, the emit-time rule for `team_id` changes. Today the
 > column captures the resolved credential's `ScopeContext` team, which for a
@@ -156,7 +173,7 @@ Events are **not** registered in `resource_scope_index`. That table stays a
 small map for durable globally-addressable resources
 ([ADR 033](033-internal-permission-management.md),
 [url-architecture.md](../design/api/url-architecture.md)); high-volume TTL audit
-rows do not belong there. `GET /events/{id}` is **project-scoped** (see ADR 049).
+rows do not belong there. `GET /events/{event_id}` is **project-scoped** (see ADR 049).
 
 Per-sink export delivery is tracked with per-(sink, project) watermark cursors;
 see [ADR 049 §3](049-events-api-retention-export.md).
@@ -196,6 +213,7 @@ tenancy. Primary correlation columns are **server-authoritative** (see §4).
 | **Device** | `fingerprint` | All events from a device |
 | **App** | `client_id` | All events from an application or AI agent |
 | **User** | `actor_id` | All events by a user |
+| **Account** | `user_id` | All events that concern a user, whoever acted (amendment of 2026-11-11) |
 
 Admin and forensic queries use these scopes directly:
 
@@ -633,7 +651,7 @@ When exporting to OTEL, the projector maps: `request_id → trace_id`,
 ## Amendment (2026-11-10): indexes for the reads the console makes
 
 §1 kept one secondary index, `(project_id, created_at, id)`, and deferred the
-rest until a query path was measured. The console's Logs screen is that path:
+rest until a query path was measured. The console's Events screen is that path:
 it opens on a project's audit events, every category but `request`, narrows
 them by type, actor or resource, and follows one request, session or login
 flow from an event. The one index serves none of those. A filtered
@@ -785,7 +803,7 @@ met the batch's own rows and logged it as dropped.
 
 ## Amendment (2026-11-10): the resource type, and API requests by operation and status
 
-The console's Logs screen also narrows its list to one type of resource, and
+The console's Events screen also narrows its list to one type of resource, and
 the API requests to one operation or to the failed ones. The first amendment
 left the resource type matched over a budget, and a request's operation and
 status were only in its payload, which no index holds.
@@ -864,3 +882,300 @@ calls, with Postgres logging each statement's plan:
 resource type one. On the measured data, after the burst (1,000,161 events,
 400,067 of them requests), the three indexes were 99 MB (resource type),
 38 MB (operation) and 61 MB (status class) beside the 224 MB table.
+
+## Amendment (2026-11-11): the user an event concerns
+
+An event named the user it concerns wherever its type happened to: the
+resource for a change to the user, the payload for a credential or an identity
+link, the actor for the token a sign-in minted, and nowhere for a sign-in
+check, a deleted session or a revoked token. No filter of `GET /events` reads
+a payload, so what happened to one user's account, a rejected password
+included, was not one read.
+
+**Column.** `user_id` is the user an event is about, whoever acted: the user
+a session, a token, a sign-in check or a credential belongs to, and the user
+a change or a grant was made to. The emitter sets it (`EmitSpec.UserID`). The
+[catalog](../design/api/events-catalog.md#the-user-an-event-concerns) lists
+the types that do, and `TestUserEventsSetUserID` holds every emitter to that
+list. Every other event leaves it NULL, and so does an event of a listed type
+that concerns no user: an anonymous session, a check before the identifier
+resolved, a grant to a team or a key. The actor is unchanged: `actor_id`
+answers what a principal did, `user_id` what happened to an account.
+
+**Index.**
+
+| Index | Serves |
+| --- | --- |
+| `(project_id, user_id, category, created_at, id)` | what happened to one user, in one category |
+
+- The category comes before the time for the reason the actor's does: a
+  user's sign-ins are a range apart from the changes made to the user.
+- On Postgres and SQLite it leaves out the rows that name no user; on Spanner
+  it indexes every row and keeps the time descending, as in the first
+  amendment.
+
+**How a list is read.** `planEventRead` puts the user after the resource and
+before the actor: it reads, by category, when no request, login flow, session
+or resource does, and is matched beside one. An actor beside it is matched.
+
+**No backfill.** The events stored before the migration keep no `user_id`,
+and the API reference says they are not matched. They age out within the
+retention period, as in the amendment before.
+
+**Measured** through the API on Postgres 18 with 600,048 events in one
+project: 300,000 sign-in checks of one user, 300,000 API requests newer than
+those, which concern no user, and, older than all of them, 12 changes to that
+user, 12 of its sessions, 12 of its checks made by an administrator and 12
+failed checks of another user. 11 filters (the user alone, in one and in two
+categories, another user, an unknown one, and the user beside an actor, a
+resource, a type and a session), each in both orders, 412 calls and 1,336
+statements on `events`, with Postgres logging each statement's plan:
+
+- Every statement a page read ran on the index its range names, read at most
+  26 rows for a page of 25, and sorted nothing; no residual filter, no
+  sequential scan. Every statement a budget read stopped at 1,000 rows.
+- Each list that ended returned exactly the events one unbounded read under
+  the whole filter finds, in order. The others, stopped after 40 calls,
+  matched it as far as they were read.
+- An actor beside the user is matched over the user's range: newest first,
+  with the actor's 12 events behind the user's 300,000, 40 calls read 40,000
+  rows and had returned none yet.
+
+Spanner was not measured: no local Spanner shows a plan.
+
+**Cost.** One more index entry for an event that names a user. On the
+measured data the index was 54 MB beside the 160 MB table, with 300,055 of
+600,074 events naming a user.
+
+## Amendment (2026-11-26): a correlation id that requests inherit
+
+§2's scopes each name one thing: a request, a session, a login flow. Work
+that takes several requests had no scope of its own, and each feature that
+needed one built it by hand:
+
+| Chain | How its requests were joined |
+| --- | --- |
+| A login flow, its SSO callback and its handoff exchange | `flow_id`, sealed in the `_zflow` cookie and stored on `auth_attempts` for the two requests that arrive without the cookie. Three emitters passed it through `EmitSpec.FlowID`. |
+| An invitation and its replacements | `journey_id`, stored on `invitations` and written to each event's payload, which no filter of `GET /events` reads. |
+| An authorization request, the sign-in it asks for and the token its code buys | Nothing. The flow state kept the request's ID and no event recorded it. `auth.request.created` named no session or flow, and the token a code bought named only the session. |
+| A project claim: the CLI's init, its polls and the browser's completion | Nothing. |
+
+Two more things followed from how the scopes reached an event:
+
+- **Path A and Path B read different context.** The request event read the
+  mutable actor slot; a domain event preferred the actor the security handler
+  stamped, a copy (`actorFromContext`). A flow bound on an authenticated
+  request reached its `request.api` and not its domain events. The exchange
+  and the SSO callback worked around that with `EmitSpec.FlowID`, and bound
+  the flow for Path A after their transaction.
+- **Nothing outside the API's middleware chain had a slot.** The OAuth
+  endpoints are mounted with the request ID and no more.
+
+**Column.** `correlation_id` is the chain an event belongs to: the requests
+that one piece of work took, whoever sent them. It is NULL on an event whose
+request is the whole of it, and `request_id` joins those.
+
+**Carriers.** A chain crosses requests through something the server stored or
+sealed, a carrier. The carrier holds the chain's ID:
+
+| Carrier | Holds the ID in | Read by |
+| --- | --- | --- |
+| Authorization request | `auth_requests.correlation_id` | the flow created for it, the issue of its code and the code's redemption |
+| Login flow | the sealed flow state (`FlowState.CorrelationID`) | every request of the flow |
+| Auth attempt | `auth_attempts.correlation_id` | every request that acts on the attempt: the SSO callback, through its state, the handoff exchange, and the calls of the auth attempts API |
+| Invitation | `invitations.journey_id`, as before | a read, a replace, a cancel, a look at the link, an accept and a decline |
+| Claim challenge | `claim_challenges.correlation_id` | the claim page's read, the status polls and the completion |
+
+**The rule.** Two calls apply it, and no emitter passes an ID:
+
+1. A request starts without a correlation ID.
+2. A request that reads a carrier it acts on takes the carrier's ID
+   (`audit.JoinCorrelation`). The first carrier read decides; a request never
+   changes chain. A list reads many carriers and joins none.
+3. A request that creates a carrier stores its ID on it, and mints one first
+   when it has none (`audit.EnsureCorrelation`). So a flow created for an
+   authorization request is in that request's chain, and its attempt with it.
+4. Every event the request writes from then on carries the ID, on both paths.
+   An event written before the carrier was read does not, so a handler reads
+   its carrier first.
+
+- `createFlow` kept the `auth_request_id` it was given without reading the
+  request. It reads it now, to join. A request the project does not hold
+  starts no chain and fails nothing: the flow gets a chain of its own.
+- A replacement invitation joins the original's chain inside the
+  transaction, so it does not start one before.
+- The status poll joins after its proof of possession, as it tells a caller
+  without the initiating secret nothing else either.
+
+**Where a chain ends.** A session and a token are not carriers. A chain ends
+with the events that create them, `session.established` and
+`auth.token.issued`, and the requests they authenticate afterwards each stand
+alone. If they inherited, every request of a session would be one chain,
+which `session_id` already is. A step-up flow on a session starts a chain of
+its own.
+
+**One holder a request.** The correlation ID and the flow ID live in one
+mutable holder, `middleware.Correlation`, planted with the request ID by the
+middleware every mount passes (`WithRequestContextMiddleware`), the OAuth
+endpoints and the IdP callback included. `FromContext` reads it on both
+paths, so the two cannot disagree.
+
+- `ActorContext.FlowID` and `EmitSpec.FlowID` are gone. The exchange and the
+  SSO callback bind the attempt's flow and join its chain before they emit.
+- `Session.FlowID` stays, with `Session.CorrelationID` beside it: the
+  exchange reads its attempt inside the storage statement, and the session
+  it returns is how the service learns both. Neither is stored.
+- `middleware.RequestContext` declared `SessionID`, `FlowID` and
+  `Fingerprint` and nothing wrote them. They are gone, with the security
+  handler's reads of them.
+- A server assembled without that middleware still gets a holder where the
+  actor slot or the actor is stamped, so a test harness need not mount it.
+
+**The ID.** The server mints it and reads it back only from a carrier, never
+from a request header, so §2's rule holds: a client cannot name a chain. What
+a client can do is present a carrier: the flow cookie, a handoff token, an
+authorization code, an invitation link, a claim challenge, each a secret, or
+the `auth_request_id` a login page was opened with, which is a handle. A
+flow created with someone else's handle joins that sign-in's chain. It names
+no resource, so it is not a managed ID of
+[ADR 047](047-dialect-id-generation.md), but it says what it is, as a request
+ID's `req_` does (ADR 047 §5). A new ID is `corr_` and 16 random bytes as 32
+hex digits (`domain.NewCorrelationID`). The digits have the shape of a W3C
+trace ID; the prefix tells the ID from the request's own trace ID in
+`metadata.trace_id`, which has that shape too. A stored ID of another shape,
+an invitation's older `journey_id` or one minted before the prefix, keeps its
+value; a new one has this shape.
+
+**OpenTelemetry.** The model is a trace's: the chain is the trace, a request
+a span in it, and a carrier is trace context kept at rest. The ID is still
+not the live trace ID of [ADR 080](080-incoming-trace-context.md):
+
+- A request learns its chain inside the handler, from a cookie or a row,
+  after its server span has started. A started span cannot change its trace.
+- With `trust_remote_spans` on, the caller chooses the trace ID.
+- With tracing off there is none, and the audit trail does not depend on it.
+
+What the two share:
+
+- A request that joins a chain sets the ID as the attribute
+  `zitadel.correlation_id` of its server span. Not a span link: the chain is
+  no recorded trace to link to.
+- A request whose server span is sampled writes that span's trace ID to
+  `metadata.trace_id`, so an event leads to its trace in the operator's
+  backend. It is observed context, as `metadata.client` is: not indexed, not
+  a filter, and on Path A only.
+- §9's export is to take the digits of `correlation_id` after `corr_` for the
+  trace ID of an event that has one, and `request_id` as before of one that
+  has none; an ID of another shape is mapped to one, as a `request_id` is. Nothing projects
+  events to OTEL yet, so this is not built.
+
+**Index.**
+
+| Index | Serves |
+| --- | --- |
+| `(project_id, correlation_id, created_at, id)` | the events of one chain |
+
+- It holds the time and no category, as the request's and the login flow's
+  do: a chain holds few events.
+- On Postgres and SQLite it leaves out the rows without the value; on Spanner
+  it indexes every row and keeps the time descending, as in the first
+  amendment of 2026-11-10.
+
+**How a list is read.** `GET /events` takes `correlation_id`
+([ADR 049 §1](049-events-api-retention-export.md)). `planEventRead` puts it
+after the request and the login flow and before the session: it reads, as one
+range, when neither of those is named, and is matched beside one. The plan is
+pinned in `TestListEvents_FilterPlans`.
+
+**What stays.**
+
+- `flow_id` stays a scope of its own. One chain can hold several flows, a
+  sign-up that was restarted or an invitation link opened twice, and the ID
+  must match the path of `/flows/{flow_id}`.
+- `payload.journey_id` stays on the invitation events, equal to their
+  `correlation_id`. Retiring it changes their contract, as retiring
+  `payload.user_id` would have.
+- There is no parent pointer. A chain is flat and read as one range; a tree
+  needs a read per level. `request_id` already groups the events of one
+  request inside a chain.
+
+**Why NULL outside a chain.** Setting it on every event, to the request ID
+when nothing else, would let a reader group by one column. It would also add
+an index entry for every API request on Postgres and SQLite, where the
+partial index otherwise holds only the chains.
+
+**No backfill.** The events stored before the migration keep no
+`correlation_id`, and neither does a carrier stored or a flow in flight
+before it: a request that reads one joins no chain. They age out, as in the
+amendments before.
+
+**Not part of this.**
+
+- An ID a client supplies: a CLI run that takes several requests, an app's
+  own request ID. Those stay §2's `metadata.client_hints`, untrusted and
+  unbuilt.
+- The OAuth endpoints' request events. Their domain events carry the chain,
+  and their `request_id` still names a request with no `request.api` event,
+  so no `metadata.client`.
+- A background job. One that acts on a carrier, an invitation it expires,
+  is to join the carrier's chain; any other job event has none.
+  [ADR 065](065-background-jobs.md) has no emitter yet.
+
+**Measured** on Postgres 16 with 1,000,000 events in one project: 960,000 API
+requests in no chain, and 4,000 sign-ins, each a chain of ten events, four of
+them requests, that also share a `flow_id`:
+
+- The index is 5.6 MB, beside the 354 MB table and the login flow's index of
+  5.6 MB on the same 40,000 rows. The nine indexes that take every request
+  row are 101 to 143 MB each.
+- The events of one chain, newest first, are an index-only scan of that
+  index: ten rows, 13 buffers, 0.06 ms. A chain no event has is 3 buffers,
+  0.02 ms.
+- Three inserts of 200,000 request rows took 8.8 to 9.6 s with the index and
+  10.1 to 11.0 s without it, into a table that grew between the runs; three
+  of 200,000 chain rows took 6.8 to 8.6 s with it and 7.1 to 7.3 s without.
+  The index costs nothing that shows beside the spread of the runs.
+
+Spanner was not measured: no local Spanner shows a plan. Its statements and
+migrations pass the Spanner lane. There the index takes an entry for every
+event, as each index of the first amendment does.
+
+## Amendment (2026-12-01): a category for policy decisions
+
+`category` gains a seventh value, `policy`, for the decision a policy gate
+makes on an operation ([ADR 093](093-policy-decision-events.md)).
+
+| `category` | When emitted | Emission path → durability | Sampling |
+|------------|--------------|----------------------------|----------|
+| `policy` | A policy gate allowed or denied an operation | Path B, on its own, outside any transaction → best-effort; a failed write loses the event | None |
+
+It is the one Path B category that is not transactional audit. Compliance
+readers hold it to Path A's bar, not to the other Path B categories'.
+
+## Amendment (2026-12-02): what invoked a request
+
+A tool call on the MCP endpoint is the operation's own request, served
+in-process behind the API's whole chain
+([ADR 092 §2](092-mcp-server.md#2-a-tool-call-is-the-operations-own-request)).
+A project secret works there and on the API directly, and both calls were
+the same `request.api` event.
+
+- Path A records `metadata.invoked_by` on a request the server made for its
+  caller: `mcp` for a call the MCP endpoint made. A request a client sent the
+  API itself has none.
+- It is an open string, not an enum: a later surface adds a value, and a
+  reader built from today's spec keeps a value it does not know instead of
+  refusing the event.
+- The name follows CloudTrail's `userIdentity.invokedBy`, which names the
+  service that made a call on someone's behalf, so a SIEM reads it as it
+  reads that. Not `via`: beside `metadata.client`, which records headers a
+  client sent, it would read as the HTTP `Via` header, which anyone sets.
+  Not a flag that the actor is an agent: the endpoint cannot know that.
+- It is read from a context value the endpoint sets
+  (`middleware.WithInvokedBy`), the same mark that admits a token issued for
+  the endpoint. No header sets it.
+- It is observed context, as `metadata.client` and `metadata.trace_id` are:
+  on `request.api` only, not indexed, not a filter. Path B metadata stays
+  free of it (§4), so a domain event of the same call is joined to it by
+  `request_id`.
+

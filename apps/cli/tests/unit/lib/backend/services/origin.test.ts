@@ -1,13 +1,17 @@
-import type { AddOriginBody } from "@zitadel/api/generated/model";
 import { HttpResponse, http } from "msw";
-import { describe, expect, vi } from "vitest";
+import type { SetupServer } from "msw/node";
+import { describe, expect } from "vitest";
 
-import { it } from "@tests/helpers/fixtures";
+import { it } from "@tests/fixtures";
+
+import { ConflictError, ForbiddenError, UnavailableError } from "@/lib/backend/errors";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 import { Origin, Origins, OriginService } from "@/lib/backend/services/origin";
-import { allowDestructive, createZitadelClient } from "@/lib/backend";
+import { createZitadelClient, type ZitadelClient } from "@/lib/backend";
 import { ZitadelError } from "@/lib/errors";
-import { fakeClient } from "@tests/helpers/fake-client";
+import { answering, refusal } from "@tests/helpers/api-answers";
+import { PRIMARY_ORIGIN, PREVIEW_PATTERN } from "@tests/helpers/records";
 
 /** A server a cancelled run is pointed at. */
 const CANCEL_SERVER = "http://localhost:8080";
@@ -19,16 +23,17 @@ function stored(pattern: string, kind: "primary" | "preview") {
   return { pattern, kind };
 }
 
-/** A service whose project holds `origins`, plus anything else a test stubs. */
+/** The project every test's service is bound to. */
+const PROJECT = "proj_1";
+
+/** A service on `client` whose project answers `origins`. */
 function serviceHolding(
+  server: SetupServer,
+  client: ZitadelClient,
   origins: readonly { pattern: string; kind: "primary" | "preview" }[],
 ): OriginService {
-  return new OriginService(
-    fakeClient({
-      getProject: async () => ({ origins }),
-    }),
-    "proj_1",
-  );
+  answering(server, "getProject", { origins });
+  return new OriginService(client, PROJECT);
 }
 
 describe("Origin.isPrimary", () => {
@@ -68,19 +73,17 @@ describe("Origin.matches", () => {
 
   it("matches a pattern with no wildcard only exactly", () => {
     expect(
-      Origin.of({ pattern: "https://app.acme.com", kind: "primary" }).matches(
-        "https://app.acme.com:8443",
-      ),
+      Origin.of({ pattern: PRIMARY_ORIGIN, kind: "primary" }).matches(`${PRIMARY_ORIGIN}:8443`),
     ).toBe(false);
   });
 });
 
 describe("Origin.toJSON", () => {
   it("carries the pattern and the kind, and not the form it compares in", () => {
-    const origin = Origin.of({ pattern: "https://app.acme.com", kind: "primary" });
+    const origin = Origin.of({ pattern: PRIMARY_ORIGIN, kind: "primary" });
 
     expect(JSON.parse(JSON.stringify(origin))).toEqual({
-      pattern: "https://app.acme.com",
+      pattern: PRIMARY_ORIGIN,
       kind: "primary",
     });
   });
@@ -90,10 +93,10 @@ describe("Origins.primary", () => {
   it("names the patterns a deploy lands on", () => {
     expect(
       Origins.wrap([
-        { pattern: "https://app.acme.com", kind: "primary" },
+        { pattern: PRIMARY_ORIGIN, kind: "primary" },
         { pattern: "https://*.preview.acme.com", kind: "preview" },
       ]).primary,
-    ).toEqual(["https://app.acme.com"]);
+    ).toEqual([PRIMARY_ORIGIN]);
   });
 });
 
@@ -101,7 +104,7 @@ describe("Origins.preview", () => {
   it("names the patterns only a pull-request build may match", () => {
     expect(
       Origins.wrap([
-        { pattern: "https://app.acme.com", kind: "primary" },
+        { pattern: PRIMARY_ORIGIN, kind: "primary" },
         { pattern: "https://*.preview.acme.com", kind: "preview" },
       ]).preview,
     ).toEqual(["https://*.preview.acme.com"]);
@@ -120,12 +123,12 @@ describe("Origins.isEmpty", () => {
 
 describe("Origins.kindOf", () => {
   const origins = Origins.wrap([
-    { pattern: "https://app.acme.com", kind: "primary" },
+    { pattern: PRIMARY_ORIGIN, kind: "primary" },
     { pattern: "https://*.preview.acme.com", kind: "preview" },
   ]);
 
   it("calls an exact primary pattern primary", () => {
-    expect(origins.kindOf("https://app.acme.com")).toBe("primary");
+    expect(origins.kindOf(PRIMARY_ORIGIN)).toBe("primary");
   });
 
   it("calls a URL a preview pattern covers preview", () => {
@@ -137,7 +140,7 @@ describe("Origins.kindOf", () => {
   });
 
   it("names the same origin however the URL was written, so a trailing slash is not a miss", () => {
-    expect(origins.kindOf("https://app.acme.com/")).toBe("primary");
+    expect(origins.kindOf(`${PRIMARY_ORIGIN}/`)).toBe("primary");
     expect(origins.kindOf("https://pr-7.preview.acme.com/")).toBe("preview");
   });
 });
@@ -145,7 +148,7 @@ describe("Origins.kindOf", () => {
 describe("Origins.all", () => {
   it("answers the origins in the order the project stores them, for a caller that lists them", () => {
     const origins = Origins.wrap([
-      { pattern: "https://app.acme.com", kind: "primary" },
+      { pattern: PRIMARY_ORIGIN, kind: "primary" },
       { pattern: "https://*.preview.acme.com", kind: "preview" },
     ]);
 
@@ -153,7 +156,7 @@ describe("Origins.all", () => {
       origins.all.map((origin) => {
         return origin.pattern;
       }),
-    ).toEqual(["https://app.acme.com", "https://*.preview.acme.com"]);
+    ).toEqual([PRIMARY_ORIGIN, "https://*.preview.acme.com"]);
   });
 });
 
@@ -166,16 +169,14 @@ describe("Origins.heldAsPreview", () => {
     expect(
       Origins.wrap([
         { pattern: ISSUER, kind: "preview" },
-        { pattern: "https://app.acme.com", kind: "primary" },
+        { pattern: PRIMARY_ORIGIN, kind: "primary" },
       ]).heldAsPreview(ISSUER),
     ).toBeUndefined();
   });
 
   it("returns nothing when the project does not hold the issuer", () => {
     expect(
-      Origins.wrap([{ pattern: "https://*-acme.vercel.app", kind: "preview" }]).heldAsPreview(
-        ISSUER,
-      ),
+      Origins.wrap([{ pattern: PREVIEW_PATTERN, kind: "preview" }]).heldAsPreview(ISSUER),
     ).toBeUndefined();
   });
 
@@ -197,29 +198,27 @@ describe("Origins.originOf", () => {
 });
 
 describe("OriginService.list", () => {
-  it("answers the patterns the project stores", async () => {
-    const originService = serviceHolding([{ pattern: ISSUER, kind: "primary" }]);
+  it("answers the patterns the project stores", async ({ server, client }) => {
+    const originService = serviceHolding(server, client, [{ pattern: ISSUER, kind: "primary" }]);
 
     const origins = await originService.list();
 
     expect(origins.primary).toEqual([ISSUER]);
   });
 
-  it("answers an empty collection for a project that holds none", async () => {
-    const originService = new OriginService(
-      fakeClient({
-        getProject: async () => ({}),
-      }),
-      "proj_1",
-    );
+  it("answers an empty collection for a project that holds none", async ({ server, client }) => {
+    answering(server, "getProject", {});
 
-    await expect(originService.list()).resolves.toMatchObject({ isEmpty: true });
+    await expect(new OriginService(client, PROJECT).list()).resolves.toEqual(Origins.wrap([]));
   });
 });
 
 describe("OriginService.primaryAmong", () => {
-  it("picks out the URLs a deploy would land on, in the order given", async () => {
-    const originService = serviceHolding([
+  it("picks out the URLs a deploy would land on, in the order given", async ({
+    server,
+    client,
+  }) => {
+    const originService = serviceHolding(server, client, [
       { pattern: "https://b.acme.com", kind: "primary" },
       { pattern: "https://a.acme.com", kind: "primary" },
       { pattern: "https://*.preview.acme.com", kind: "preview" },
@@ -234,8 +233,8 @@ describe("OriginService.primaryAmong", () => {
     ).resolves.toEqual(["https://a.acme.com", "https://b.acme.com"]);
   });
 
-  it("picks out none when the project holds no primary origin", async () => {
-    const originService = serviceHolding([
+  it("picks out none when the project holds no primary origin", async ({ server, client }) => {
+    const originService = serviceHolding(server, client, [
       { pattern: "https://*.preview.acme.com", kind: "preview" },
     ]);
 
@@ -246,120 +245,113 @@ describe("OriginService.primaryAmong", () => {
 });
 
 describe("OriginService.add", () => {
-  it("adds the pattern to the project it is bound to", async () => {
-    const addOrigin = vi.fn(async () => stored(ISSUER, "primary"));
-    const originService = new OriginService(fakeClient({ addOrigin }), "proj_1");
+  it("adds the pattern to the project it is bound to", async ({ server, client }) => {
+    const added = answering(server, "addProjectOrigin", stored(ISSUER, "primary"));
 
-    const added = await originService.add(ISSUER, "primary");
+    const origin = await new OriginService(client, PROJECT).add(ISSUER, "primary");
 
-    expect(addOrigin).toHaveBeenCalledWith("proj_1", { pattern: ISSUER, kind: "primary" });
-    expect(added.isPrimary).toBe(true);
+    expect(added.map(({ params, body }) => [params.project_id, body])).toEqual([
+      ["proj_1", { pattern: ISSUER, kind: "primary" }],
+    ]);
+    expect(origin.isPrimary).toBe(true);
   });
 });
 
 describe("OriginService.promote", () => {
-  it("removes the preview pattern and adds it back as primary", async () => {
-    const removeOrigin = vi.fn(async () => undefined);
-    const addOrigin = vi.fn(async () => stored(ISSUER, "primary"));
-    const originService = new OriginService(fakeClient({ removeOrigin, addOrigin }), "proj_1");
+  it("removes the preview pattern and adds it back as primary", async ({ server, client }) => {
+    const removed = answering(server, "removeProjectOrigin", undefined);
+    const added = answering(server, "addProjectOrigin", stored(ISSUER, "primary"));
 
-    await originService.promote(ISSUER);
+    await new OriginService(client, PROJECT).promote(ISSUER);
 
-    expect(removeOrigin).toHaveBeenCalledWith("proj_1", { pattern: ISSUER });
-    expect(addOrigin).toHaveBeenCalledWith("proj_1", { pattern: ISSUER, kind: "primary" });
+    expect(removed.map(({ params, body }) => [params.project_id, body])).toEqual([
+      ["proj_1", { pattern: ISSUER }],
+    ]);
+    expect(added.map(({ body }) => body)).toEqual([{ pattern: ISSUER, kind: "primary" }]);
   });
 
-  it("puts the pattern back as a preview one when the add fails, and raises the failure", async () => {
-    const addOrigin = vi.fn(async (_projectId: string, body: AddOriginBody) => {
-      if (body.kind === "primary") {
-        throw new Error("refused");
-      }
-      return stored(ISSUER, "preview");
+  it("puts the pattern back as a preview one when the add fails, and raises the failure", async ({
+    server,
+    client,
+  }) => {
+    answering(server, "removeProjectOrigin", undefined);
+    const added = answering(server, "addProjectOrigin", ({ body }) => {
+      return body.kind === "primary"
+        ? refusal(409, "proj.origin_conflict")
+        : stored(ISSUER, "preview");
     });
-    const originService = new OriginService(
-      fakeClient({ removeOrigin: async () => undefined, addOrigin }),
-      "proj_1",
-    );
 
-    await expect(originService.promote(ISSUER)).rejects.toThrow("refused");
-    expect(addOrigin).toHaveBeenLastCalledWith("proj_1", { pattern: ISSUER, kind: "preview" });
+    const error = await rejectionOf(() => new OriginService(client, PROJECT).promote(ISSUER));
+
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error).toMatchObject({ status: 409 });
+    expect(added.map(({ body }) => body)).toEqual([
+      { pattern: ISSUER, kind: "primary" },
+      { pattern: ISSUER, kind: "preview" },
+    ]);
   });
 
-  it("raises the add's failure even when putting the pattern back fails too", async () => {
-    const originService = new OriginService(
-      fakeClient({
-        removeOrigin: async () => undefined,
-        addOrigin: async () => {
-          throw new Error("refused");
-        },
-      }),
-      "proj_1",
-    );
+  it("raises the add's failure even when putting the pattern back fails too", async ({
+    server,
+    client,
+  }) => {
+    answering(server, "removeProjectOrigin", undefined);
+    answering(server, "addProjectOrigin", refusal(409, "proj.origin_conflict"));
 
-    await expect(originService.promote(ISSUER)).rejects.toThrow("refused");
+    const error = await rejectionOf(() => new OriginService(client, PROJECT).promote(ISSUER));
+
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error).toMatchObject({ status: 409 });
   });
 });
 
 describe("OriginService.remove", () => {
-  it("reports a removal that left the project holding others", async () => {
-    const originService = new OriginService(
-      fakeClient({
-        removeOrigin: async () => undefined,
-        getProject: async () => ({ origins: [{ pattern: ISSUER, kind: "primary" }] }),
-      }),
-      "proj_1",
-    );
+  it("reports a removal that left the project holding others", async ({ server, client }) => {
+    answering(server, "removeProjectOrigin", undefined);
+    answering(server, "getProject", { origins: [{ pattern: ISSUER, kind: "primary" }] });
 
-    await expect(originService.remove("https://gone.acme.com")).resolves.toEqual({
+    await expect(
+      new OriginService(client, PROJECT).remove("https://gone.acme.com"),
+    ).resolves.toEqual({
       pattern: "https://gone.acme.com",
       outcome: "removed",
     });
   });
 
-  it("reports a removal that left the project admitting every origin", async () => {
-    const originService = new OriginService(
-      fakeClient({
-        removeOrigin: async () => undefined,
-        getProject: async () => ({ origins: [] }),
-      }),
-      "proj_1",
-    );
+  it("reports a removal that left the project admitting every origin", async ({
+    server,
+    client,
+  }) => {
+    answering(server, "removeProjectOrigin", undefined);
+    answering(server, "getProject", { origins: [] });
 
-    await expect(originService.remove(ISSUER)).resolves.toEqual({
+    await expect(new OriginService(client, PROJECT).remove(ISSUER)).resolves.toEqual({
       pattern: ISSUER,
       outcome: "emptied",
     });
   });
 
-  it("reports the pattern gone but unverified when what is left could not be read", async () => {
-    const originService = new OriginService(
-      fakeClient({
-        removeOrigin: async () => undefined,
-        getProject: async () => {
-          throw new Error("unreadable");
-        },
-      }),
-      "proj_1",
-    );
+  it("reports the pattern gone but unverified when what is left could not be read", async ({
+    server,
+    client,
+  }) => {
+    answering(server, "removeProjectOrigin", undefined);
+    answering(server, "getProject", refusal(503, "unavailable"));
 
-    await expect(originService.remove(ISSUER)).resolves.toMatchObject({
+    await expect(new OriginService(client, PROJECT).remove(ISSUER)).resolves.toEqual({
       pattern: ISSUER,
       outcome: "unverified",
-      cause: expect.any(Error),
+      cause: expect.any(UnavailableError),
     });
   });
 
-  it("raises a removal the server refused, which removed nothing", async () => {
-    const originService = new OriginService(
-      fakeClient({
-        removeOrigin: async () => {
-          throw new Error("refused");
-        },
-      }),
-      "proj_1",
-    );
+  it("raises a removal the server refused, which removed nothing", async ({ server, client }) => {
+    answering(server, "removeProjectOrigin", refusal(403, "proj.permission_denied"));
 
-    await expect(originService.remove(ISSUER)).rejects.toThrow("refused");
+    const error = await rejectionOf(() => new OriginService(client, PROJECT).remove(ISSUER));
+
+    expect(error).toBeInstanceOf(ForbiddenError);
+    expect(error).toMatchObject({ status: 403 });
   });
 });
 
@@ -367,7 +359,7 @@ describe("Origins.toJSON", () => {
   it("serialises as the list of patterns, not as the field they are kept in", () => {
     const origins = Origins.wrap([
       {
-        pattern: "https://app.acme.com",
+        pattern: PRIMARY_ORIGIN,
         kind: "primary",
       },
       {
@@ -381,7 +373,7 @@ describe("Origins.toJSON", () => {
     expect(JSON.parse(JSON.stringify({ origins }))).toEqual({
       origins: [
         {
-          pattern: "https://app.acme.com",
+          pattern: PRIMARY_ORIGIN,
           kind: "primary",
         },
         {
@@ -409,18 +401,11 @@ describe("OriginService.remove when the run is cancelled", () => {
         return HttpResponse.error();
       }),
     );
-    // Removing is destructive, so the service is built on a client that may
-    // reach it, exactly as the command builds one inside `confirmed`.
     const originService = new OriginService(
-      allowDestructive(
-        createZitadelClient({
-          baseUrl: CANCEL_SERVER,
-          signal: controller.signal,
-        }),
-      ),
-      "proj_1",
+      createZitadelClient({ baseUrl: CANCEL_SERVER, signal: controller.signal }),
+      PROJECT,
     );
 
-    await expect(originService.remove("https://app.acme.com")).rejects.toBeDefined();
+    expect(await rejectionOf(() => originService.remove(PRIMARY_ORIGIN))).toBe(cancelled);
   });
 });

@@ -1,5 +1,6 @@
-import { setProxyPath } from "./base-url";
-import { createZitadelClient, type ZitadelApi } from "./api-factory";
+import { createZitadelApi, type ZitadelApi } from "./api-factory";
+import { DEFAULT_PROXY_PATH } from "./base-url";
+import { ZitadelClient } from "./client";
 
 /**
  * Input options for {@link configureZitadel}.
@@ -31,8 +32,8 @@ export interface ZitadelConfig {
 }
 
 /**
- * The initialized project handle returned by {@link configureZitadel}.
- * Pure data — use factory functions like {@link getApi} to derive services.
+ * The initialized project handle returned by `configureZitadel`.
+ * Pure data — use factory functions like `getApi` to derive services.
  */
 export interface ZitadelProject {
   /** Proxy path for API requests. */
@@ -83,6 +84,21 @@ function writeSlot(value: ZitadelProject | null): void {
  */
 const apiCache = new WeakMap<ZitadelProject, ZitadelApi>();
 
+/** Per-project client cache, for the same reason as {@link apiCache}. */
+const clientCache = new WeakMap<ZitadelProject, ZitadelClient>();
+
+export { DEFAULT_PROXY_PATH };
+
+/**
+ * The event {@link configureZitadel} dispatches on `document` the first time it stores a
+ * configuration.
+ *
+ * @remarks
+ * A browser read that ran before the app configured itself listens for it, so it can read again
+ * instead of keeping its missing-project answer.
+ */
+export const ZITADEL_CONFIGURED_EVENT = "zitadel-configured";
+
 /**
  * Initializes app-wide SDK configuration and returns the frozen
  * {@link ZitadelProject} handle.
@@ -93,7 +109,7 @@ const apiCache = new WeakMap<ZitadelProject, ZitadelApi>();
  * for HMR and framework double-mounts.
  */
 export function configureZitadel(config: ZitadelConfig): ZitadelProject {
-  const resolvedProxyPath = config.proxyPath ?? "/__nextgen";
+  const resolvedProxyPath = config.proxyPath ?? DEFAULT_PROXY_PATH;
   const existing = readSlot();
 
   if (existing !== null) {
@@ -103,14 +119,12 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
       existing.url === config.url &&
       existing.publishableKey === config.publishableKey
     ) {
-      setProxyPath(resolvedProxyPath);
       return existing;
     }
     console.warn(
       `[zitadel] configureZitadel() already called with different values. ` +
         `Ignoring: ${JSON.stringify(config)}`,
     );
-    setProxyPath(existing.proxyPath);
     return existing;
   }
 
@@ -121,13 +135,45 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
     publishableKey: config.publishableKey,
   });
   writeSlot(project);
-  setProxyPath(resolvedProxyPath);
+  if (typeof document !== "undefined") {
+    // Dispatched after this call returns, so a listener that updates the page never runs inside the
+    // caller, which may be a component that is rendering.
+    queueMicrotask(() => {
+      document.dispatchEvent(new Event(ZITADEL_CONFIGURED_EVENT));
+    });
+  }
   return project;
 }
 
 /**
- * Returns a typed API client for the given project, with the base URL
- * pre-bound. Cached per project handle — safe to call multiple times.
+ * Returns the {@link ZitadelClient} for the given project: its proxy path as
+ * the base URL and its publishable key (when the handle carries one) as the
+ * bearer, the ADR 036 public-plane credential. Cached per project handle —
+ * safe to call multiple times.
+ *
+ * Call the generated operations with it to bundle only those you use:
+ *
+ * ```ts
+ * import { getMySession } from "@zitadel/api/generated/endpoints/zitadelNextGen";
+ * const session = await getMySession(getClient(project));
+ * ```
+ */
+export function getClient(project: ZitadelProject): ZitadelClient {
+  let client = clientCache.get(project);
+  if (!client) {
+    client = new ZitadelClient({
+      baseUrl: project.proxyPath,
+      token: project.publishableKey,
+    });
+    clientCache.set(project, client);
+  }
+  return client;
+}
+
+/**
+ * Returns every operation bound to the project's {@link getClient} client.
+ * It imports every operation; code that calls a few should call them with
+ * {@link getClient} instead. Cached per project handle — safe to call multiple times.
  *
  * ```ts
  * const project = configureZitadel({ ... });
@@ -137,10 +183,7 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
 export function getApi(project: ZitadelProject): ZitadelApi {
   let api = apiCache.get(project);
   if (!api) {
-    // The publishable key (when the handle carries one) rides as the bearer
-    // on every call from this client — the ADR 036 public-plane credential.
-    // Handles without a key produce a token-less client, exactly as before.
-    api = createZitadelClient({ baseUrl: project.proxyPath, token: project.publishableKey });
+    api = createZitadelApi(getClient(project));
     apiCache.set(project, api);
   }
   return api;
@@ -164,5 +207,4 @@ export function getZitadelConfig(): ZitadelProject | null {
  */
 export function _resetConfigForTesting(): void {
   writeSlot(null);
-  setProxyPath("");
 }

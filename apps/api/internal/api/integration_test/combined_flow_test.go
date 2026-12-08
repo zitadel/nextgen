@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -10,6 +10,7 @@ import (
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/flowengine"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -33,7 +34,7 @@ func TestCombinedFlowLoginFlipToRegister(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	defResp, err := client.CreateFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
+	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		ProjectID:      api.ProjectID(project.ID),
 		FlowDefinition: combinedPasswordFlowDefinition(schemaURL),
 	})
@@ -58,54 +59,52 @@ func TestCombinedFlowLoginFlipToRegister(t *testing.T) {
 	)
 
 	// Submit unknown identifier → server flips to register-identifier.
-	flipResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	flipResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + newEmail + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		ID:    flowID,
-		Zflow: zflow,
+		FlowID: flowID,
 	})
 	require.NoError(t, err)
-	require.IsType(t, &api.SubmitFlowStepOK{}, flipResp, helpers.MustMarshal(t, flipResp))
-	flipOK := flipResp.(*api.SubmitFlowStepOK)
+	require.IsType(t, &api.FlowResponseHeaders{}, flipResp, helpers.MustMarshal(t, flipResp))
+	flipOK := flipResp.(*api.FlowResponseHeaders)
 	require.Equal(t, "register-identifier", flipOK.Response.Step.Name, "user_not_found must flip to register-identifier")
 	require.Equal(t, api.NewOptFlowStepPurpose(api.FlowStepPurposeRegister), flipOK.Response.Step.Purpose)
-	require.Equal(t, api.NewOptNilString(domain.FlowStepNoticeUserNotFound), flipOK.Response.Step.Notice,
+	require.Equal(t, api.NewOptNilString(flowengine.StepNoticeUserNotFound), flipOK.Response.Step.Notice,
 		"the user asked to sign in, so the sign-up says why")
 	zflow = mustExtractZflow(t, flipOK.SetCookie)
 
 	// Complete the register-identifier step. The default schema collects only
 	// email (the minimal use case), so that is all the register step carries.
-	idResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	idResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + newEmail + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		ID:    flowID,
-		Zflow: zflow,
+		FlowID: flowID,
 	})
 	require.NoError(t, err)
-	require.IsType(t, &api.SubmitFlowStepOK{}, idResp, helpers.MustMarshal(t, idResp))
-	idOK := idResp.(*api.SubmitFlowStepOK)
+	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
+	idOK := idResp.(*api.FlowResponseHeaders)
 	require.Equal(t, "register-password", idOK.Response.Step.Name)
 	zflow = mustExtractZflow(t, idOK.SetCookie)
 
 	// Submit the password → create_user fires → done + handoff token.
-	pwResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
-		Action: "submit",
+	pwResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
+		GateProofs: currentSignupProofs(t, client, flowID, mustExtractZflow(t, idOK.SetCookie)),
+		Action:     "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + newPass + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		ID:    flowID,
-		Zflow: zflow,
+		FlowID: flowID,
 	})
 	require.NoError(t, err)
-	require.IsType(t, &api.SubmitFlowStepOK{}, pwResp, helpers.MustMarshal(t, pwResp))
-	pwOK := pwResp.(*api.SubmitFlowStepOK)
+	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
+	pwOK := pwResp.(*api.FlowResponseHeaders)
 	require.Equal(t, "done", pwOK.Response.Step.Name)
 	require.True(t, pwOK.Response.Step.Complete.Set, "expected terminal step")
 
@@ -125,7 +124,6 @@ func combinedPasswordFlowDefinition(userSchema string) api.FlowDefinition {
 	createUser := api.FlowDefinitionStepOnSuccessCreateUser
 	return api.FlowDefinition{
 		Name:       "combined-password",
-		Status:     "active",
 		UserSchema: userSchema,
 		Purposes: api.FlowDefinitionPurposes{
 			"login":    "identifier",
@@ -207,7 +205,7 @@ func TestPurposeNavRotatesAuthAttempt(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	defResp, err := client.CreateFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
+	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		ProjectID:      api.ProjectID(project.ID),
 		FlowDefinition: purposeNavFlowDefinition(schemaURL),
 	})
@@ -331,7 +329,7 @@ func TestBackToIdentifierRotatesAuthAttempt(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	defResp, err := client.CreateFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
+	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		ProjectID:      api.ProjectID(project.ID),
 		FlowDefinition: purposeNavFlowDefinition(schemaURL),
 	})
@@ -407,19 +405,21 @@ func TestBackToIdentifierRotatesAuthAttempt(t *testing.T) {
 }
 
 // mustSubmitOK submits a flow action and requires a non-error step response.
-func mustSubmitOK(t *testing.T, client *helpers.ApiClient, flowID, zflow, action string, fields api.FlowSubmitRequestFields) *api.SubmitFlowStepOK {
+func mustSubmitOK(t *testing.T, client *helpers.ApiClient, flowID, zflow, action string, fields api.FlowSubmitRequestFields) *api.FlowResponseHeaders {
 	t.Helper()
 	req := &api.FlowSubmitRequest{Action: action}
+	if action == "submit" && fields["x-auth-methods#password"] != nil {
+		req.GateProofs = currentSignupProofs(t, client, flowID, zflow)
+	}
 	if fields != nil {
 		req.Fields = api.NewOptFlowSubmitRequestFields(fields)
 	}
-	resp, err := client.SubmitFlowStep(t.Context(), req, api.SubmitFlowStepParams{
-		ID:    flowID,
-		Zflow: zflow,
+	resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), req, api.SubmitFlowStepParams{
+		FlowID: flowID,
 	})
 	require.NoError(t, err)
-	require.IsType(t, &api.SubmitFlowStepOK{}, resp, helpers.MustMarshal(t, resp))
-	ok := resp.(*api.SubmitFlowStepOK)
+	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
+	ok := resp.(*api.FlowResponseHeaders)
 	require.False(t, ok.Response.Step.Error.Set, "step error: %s", helpers.MustMarshal(t, resp))
 	return ok
 }
@@ -433,7 +433,6 @@ func purposeNavFlowDefinition(userSchema string) api.FlowDefinition {
 	loginPurpose := api.NewOptNilFlowDefinitionStepTransitionsItemPurpose(api.FlowDefinitionStepTransitionsItemPurposeLogin)
 	return api.FlowDefinition{
 		Name:       "purpose-nav-password",
-		Status:     "active",
 		UserSchema: userSchema,
 		Purposes: api.FlowDefinitionPurposes{
 			"login":    "identifier",

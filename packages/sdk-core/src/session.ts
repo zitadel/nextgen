@@ -1,0 +1,34 @@
+/**
+ * The browser's view of the current session.
+ *
+ * It holds {@link getSession}, one read of `GET /sessions/me`, {@link sessionStore}, the shared
+ * and subscribable read that the single-page-application SDKs bind their hooks and composables to,
+ * and {@link userStore}, the same read viewed as the signed-in user.
+ *
+ * @packageDocumentation
+ */
+export * from "./session-read.js";
+export {
+  createSessionStore,
+  sessionStore,
+  type ZitadelSessionError,
+  type ZitadelSessionErrorCode,
+  type ZitadelSessionSnapshot,
+  type ZitadelSessionStatus,
+  type ZitadelSessionStore,
+  type ZitadelSessionStoreSource,
+  type ZitadelUserSnapshot,
+} from "./hooks/session-store.js";
+export * from "./hooks/user-store.js";
+export { requireHookContext } from "./hooks/guard.js";
+export {
+  createResourceBinding,
+  resourceStore,
+  type ZitadelBindableStore,
+  type ZitadelHookLifecycle,
+  type ZitadelResourceBinding,
+  type ZitadelResourceKind,
+  type ZitadelResourceRefresh,
+  type ZitadelResourceResult,
+  type ZitadelResourceSnapshots,
+} from "./hooks/resource-binding.js";

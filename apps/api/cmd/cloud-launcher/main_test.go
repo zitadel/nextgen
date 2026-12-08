@@ -5,10 +5,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,8 +22,14 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/zitadel/nextgen/api/client"
+	"github.com/zitadel/nextgen/cmd/server"
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/build"
+	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/jobs"
+	"github.com/zitadel/nextgen/internal/mcp"
+	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
 )
 
@@ -96,16 +104,48 @@ const (
 // the launcher sets itself.
 func setLauncherEnv(t *testing.T, dataDir string) {
 	t.Helper()
+	// A deployment's run sets the Go memory limit on this process's runtime
+	// (vercelDefaults); the next test starts from the limit before it.
+	runtimeLimit := debug.SetMemoryLimit(-1)
+	t.Cleanup(func() { debug.SetMemoryLimit(runtimeLimit) })
 	for _, key := range []string{
 		"BOOTSTRAP_ADMIN_USER_JSON_B64",
 		"CLOUD_DATABASE_URL",
 		"CLOUD_MIGRATOR_DATABASE_URL",
 		"CLOUD_PRODUCTION_BRANCH",
+		"GOMEMLIMIT",
+		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE",
+		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_INSECURE",
+		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION",
+		"NEXTGEN_INSTRUMENTATION_TRACE_FRACTION",
+		"NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS",
+		"NEXTGEN_INSTRUMENTATION_IDLE_FLUSH",
+		"NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE",
+		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_INSECURE",
+		"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE",
+		"OTEL_EXPORTER_OTLP_TIMEOUT",
+		"OTEL_BSP_EXPORT_TIMEOUT",
+		"OTEL_METRIC_EXPORT_TIMEOUT",
 		"MASTER_KEY_PREVIOUS_ID",
 		"MASTER_KEY_PREVIOUS_PEM_B64",
 		"NEXTGEN_DATABASE_POSTGRES",
 		"NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT",
+		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_BATCH_DURATION",
+		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE",
 		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT",
+		"NEXTGEN_INSTRUMENTATION_METRIC_DROP",
+		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION",
+		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE",
+		"NEXTGEN_INSTRUMENTATION_SERVICE_NAME",
+		"NEXTGEN_INSTRUMENTATION_SERVICE_VERSION",
+		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION",
+		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE",
+		"NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS",
+		"NEXTGEN_OAUTH_CONSENT_SKIP",
+		"NEXTGEN_OAUTH_ENABLED",
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT",
 		"NEXTGEN_PLATFORM_OPERATORS",
 		"NEXTGEN_SERVER_ADDRESS",
@@ -115,6 +155,14 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_SERVER_IDLE_TIMEOUT",
 		"NEXTGEN_SERVER_PUBLIC_BASE",
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER",
+		"DD_API_KEY",
+		"DD_SITE",
+		"OTEL_EXPORTER_OTLP_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_HEADERS",
+		"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+		"OTEL_RESOURCE_ATTRIBUTES",
 		"PORT",
 		"VERCEL_BRANCH_URL",
 		"VERCEL_ENV",
@@ -122,7 +170,10 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"VERCEL_PROJECT_PRODUCTION_URL",
 		"VERCEL_URL",
 	} {
+		// Unset, not empty: an empty NEXTGEN_INSTRUMENTATION_METRIC_DROP is
+		// an operator's choice. t.Setenv restores the value afterwards.
 		t.Setenv(key, "")
+		require.NoError(t, os.Unsetenv(key))
 	}
 	t.Setenv("NEXTGEN_SERVER_DATA_DIR", dataDir)
 	t.Setenv("MASTER_KEY_PEM_B64", base64.StdEncoding.EncodeToString([]byte(testPEM)))
@@ -181,7 +232,7 @@ func TestPrepareServerRendersTheMasterKeyIntoTheConfig(t *testing.T) {
 		"      private_key: "+strconv.Quote(testPEM), string(config))
 	info, err := os.Stat(configPath)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	assertOwnerOnly(t, info)
 
 	assert.Equal(t, ":9090", os.Getenv("NEXTGEN_SERVER_ADDRESS"), "the listen address follows Vercel's PORT")
 	assert.Empty(t, os.Getenv("MASTER_KEY_PEM_B64"), "the secret leaves the environment once it is on disk")
@@ -280,9 +331,13 @@ func TestPrepareServerLeavesThePurgeToTheCronJob(t *testing.T) {
 				TriggerSecret string `yaml:"trigger_secret"`
 			} `yaml:"retention"`
 		} `yaml:"events"`
+		Jobs struct {
+			TriggerSecret string `yaml:"trigger_secret"`
+		} `yaml:"jobs"`
 	}
 	require.NoError(t, yaml.Unmarshal(raw, &config))
 	assert.Equal(t, secret, config.Events.Retention.TriggerSecret)
+	assert.Equal(t, secret, config.Jobs.TriggerSecret)
 	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret leaves the environment once it is on disk")
 }
 
@@ -369,6 +424,16 @@ func TestPrepareServerPinsTheDeploymentShape(t *testing.T) {
 	assert.Equal(t, "json", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_FORMAT"))
 	assert.Equal(t, "https://nextgen-preview-cloud.vercel.app", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"))
 	assert.Equal(t, "https://nextgen-preview-cloud.vercel.app", os.Getenv("NEXTGEN_SERVER_CONSOLE_ORIGINS"))
+	assert.Equal(t, "true", os.Getenv("NEXTGEN_OAUTH_ENABLED"), "an MCP client signs a person in")
+	assert.Equal(t, "false", os.Getenv("NEXTGEN_OAUTH_CONSENT_SKIP"), "a person revokes a consent only through the API until the Console offers it")
+	assert.Equal(t, "claude.ai,chatgpt.com,vscode.dev,zed.dev,goose-docs.ai,antigravity.google", os.Getenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS"),
+		"the platform issuer fetches no client document from any other host")
+}
+
+// The server starts only with a host list the auth.client.admit policy takes:
+// a list it refuses would fail the build's seeding.
+func TestClientDocumentHostsAreAListTheServerTakes(t *testing.T) {
+	require.NoError(t, server.OAuthConfig{ClientDocumentHosts: clientDocumentHosts}.Validate())
 }
 
 // vercel.json mounts the console service, and builds it, at the path the
@@ -533,37 +598,45 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	require.Len(t, config.Crons, 1)
+	require.Len(t, config.Crons, 2)
 	assert.Equal(t, audit.RetentionTriggerPath, config.Crons[0].Path)
 	assert.Equal(t, "17 * * * *", config.Crons[0].Schedule, "hourly, as a self-hosted server purges")
+	assert.Equal(t, jobs.TriggerPath, config.Crons[1].Path)
+	assert.Equal(t, "*/1 * * * *", config.Crons[1].Schedule, "every minute for sessions.gc")
 
-	for _, redirect := range config.Redirects {
-		assert.False(t, routeMatches(redirect.Source, audit.RetentionTriggerPath), "redirected by %s", redirect.Source)
-	}
-	var service string
-	for _, rewrite := range config.Rewrites {
-		// The cron job calls the cloud's own host, so go.zitadel.com's rule
-		// does not apply; every other rule still does.
-		if forGoImportHost(rewrite.Has) {
-			continue
+	for _, path := range []string{audit.RetentionTriggerPath, jobs.TriggerPath} {
+		for _, redirect := range config.Redirects {
+			assert.False(t, routeMatches(redirect.Source, path), "%s redirected by %s", path, redirect.Source)
 		}
-		if routeMatches(rewrite.Source, audit.RetentionTriggerPath) {
-			var destination struct{ Service string }
-			require.NoError(t, json.Unmarshal(rewrite.Destination, &destination))
-			service = destination.Service
-			break
+		var service string
+		for _, rewrite := range config.Rewrites {
+			// The cron job calls the cloud's own host, so go.zitadel.com's rule
+			// does not apply; every other rule still does.
+			if forGoImportHost(rewrite.Has) {
+				continue
+			}
+			if routeMatches(rewrite.Source, path) {
+				var destination struct{ Service string }
+				require.NoError(t, json.Unmarshal(rewrite.Destination, &destination))
+				service = destination.Service
+				break
+			}
 		}
+		assert.Equal(t, "server", service, "the first rewrite that matches %s", path)
 	}
-	assert.Equal(t, "server", service, "the first rewrite that matches the trigger's path")
 }
 
 // The cloud gives the server its own paths and nothing else: the API under
 // its prefix, the few paths the server answers at the root and, until 1.0.0,
 // the root paths of the API's resources, which clients released before the
 // prefix call (ADR 077 §4). Their names are fixed: a client can only call an
-// operation it knows, so a resource added since needs no root rule. Every
-// other path is the website's, whose 404 answers what nothing serves
-// (ADR 076, as amended). A missed rule shows here, not in production.
+// operation it knows, so a resource added since needs no root rule, and
+// neither does `/flows`, which no client calls without the prefix. The OAuth
+// server's paths are the server's too, and of `/.well-known/` the two
+// metadata documents an MCP client reads (ADR 092), not the website's
+// `security.txt`. Every other path is the website's, whose 404 answers what
+// nothing serves (ADR 076, as amended). A missed rule shows here, not in
+// production.
 func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vercel.json"))
 	require.NoError(t, err)
@@ -599,8 +672,18 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/readyz",
 		securityheaders.ReportPath,
 		audit.RetentionTriggerPath,
+		jobs.TriggerPath,
+		mcp.Path,
+		mcp.MetadataPath,
 		api.IDPCallbackUpstreamPath("github"),
 		api.IDPCallbackPath("github"),
+		// The platform project's issuer and a project's.
+		oauth.Prefix + "/authorize",
+		oauth.Prefix + "/token",
+		oauth.Prefix + "/proj_1/token",
+		oauth.Prefix + "/proj_1/jwks",
+		"/.well-known/oauth-authorization-server" + oauth.Prefix,
+		"/.well-known/oauth-authorization-server" + oauth.Prefix + "/proj_1",
 	}
 	for _, name := range []string{
 		"auth_attempts", "branding", "deployments", "events", "flow", "flow_definitions",
@@ -614,20 +697,25 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	}
 
 	others := map[string]string{
-		"/":                            "website",
-		"/changelog":                   "website",
-		"/robots.txt":                  "website",
-		"/.env":                        "website",
-		"/api":                         "website",
-		"/flows":                       "website",
-		"/userss/x":                    "website",
-		"/idp/github":                  "website",
-		"/oauth/proj_1/token":          "website",
-		"/schemas/v1/user-schema.json": "schemas",
-		"/console/users":               "console",
-		"/docs/reference/api":          "docs",
-		"/cloud/zitadel/flow":          "cloud-functions",
-		"/telemetry/mixpanel/track":    "(external)",
+		"/":                                 "website",
+		"/changelog":                        "website",
+		"/robots.txt":                       "website",
+		"/.env":                             "website",
+		"/api":                              "website",
+		"/flows":                            "website",
+		"/userss/x":                         "website",
+		"/idp/github":                       "website",
+		"/oauth":                            "website",
+		"/oauthx/token":                     "website",
+		"/.well-known/security.txt":         "website",
+		"/.well-known/openid-configuration": "website",
+		"/mcp":                              "website",
+		"/schemas/v1/user-schema.json":      "schemas",
+		"/console/users":                    "console",
+		"/docs/reference/api":               "docs",
+		"/cloud/zitadel/api/v1/flows":       "cloud-functions",
+		"/telemetry/mixpanel/track":         "cloud-functions",
+		"/telemetry/datadog/api/v2/rum":     "cloud-functions",
 	}
 	for path, want := range others {
 		assert.Equal(t, want, serviceFor(path), path)
@@ -712,12 +800,234 @@ func TestPrepareServerKeepsExplicitDefaults(t *testing.T) {
 	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "nextgen-preview-cloud.vercel.app")
 	t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://cloud.example.com")
 	t.Setenv("NEXTGEN_INSTRUMENTATION_LOG_FORMAT", "text")
+	// The switch an operator turns the OAuth server off with, and a narrower
+	// host list.
+	t.Setenv("NEXTGEN_OAUTH_ENABLED", "false")
+	t.Setenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS", "claude.ai")
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
 
 	assert.Equal(t, "https://cloud.example.com", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"))
 	assert.Equal(t, "text", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_FORMAT"))
+	assert.Equal(t, "false", os.Getenv("NEXTGEN_OAUTH_ENABLED"))
+	assert.Equal(t, "claude.ai", os.Getenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS"))
+}
+
+// A Vercel function has no cgroup memory limit the server could read, so the
+// launcher derives the Go memory limit from the VM's memory, which is the
+// function's.
+func TestPrepareServerSetsTheGoMemoryLimitOnVercel(t *testing.T) {
+	prepare := func(t *testing.T, env ...string) {
+		t.Helper()
+		setLauncherEnv(t, t.TempDir())
+		t.Setenv("VERCEL_ENV", "production")
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		for i := 0; i+1 < len(env); i += 2 {
+			t.Setenv(env[i], env[i+1])
+		}
+		_, err := prepareServer(nil)
+		require.NoError(t, err)
+	}
+	original := systemMemory
+	runtimeLimit := debug.SetMemoryLimit(-1)
+	t.Cleanup(func() {
+		systemMemory = original
+		debug.SetMemoryLimit(runtimeLimit)
+	})
+	systemMemory = func() (uint64, error) { return 2 << 30, nil }
+
+	t.Run("from the function's memory", func(t *testing.T) {
+		debug.SetMemoryLimit(math.MaxInt64)
+		prepare(t)
+		assert.Equal(t, "1932735276", os.Getenv("GOMEMLIMIT"), "90% of 2 GiB")
+		assert.EqualValues(t, 1932735276, debug.SetMemoryLimit(-1), "the server runs in this process, whose runtime read GOMEMLIMIT at its start")
+	})
+	t.Run("a limit of its own wins", func(t *testing.T) {
+		debug.SetMemoryLimit(math.MaxInt64)
+		prepare(t, "GOMEMLIMIT", "1GiB")
+		assert.Equal(t, "1GiB", os.Getenv("GOMEMLIMIT"))
+		assert.EqualValues(t, int64(math.MaxInt64), debug.SetMemoryLimit(-1))
+	})
+	t.Run("a local run keeps the server's own detection", func(t *testing.T) {
+		debug.SetMemoryLimit(math.MaxInt64)
+		prepare(t, "VERCEL_ENV", "", "CLOUD_DATABASE_URL", "")
+		assert.Empty(t, os.Getenv("GOMEMLIMIT"))
+		assert.EqualValues(t, int64(math.MaxInt64), debug.SetMemoryLimit(-1))
+	})
+}
+
+func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
+	prepare := func(t *testing.T, endpoint string, env ...string) {
+		t.Helper()
+		setLauncherEnv(t, t.TempDir())
+		t.Setenv("VERCEL_ENV", "production")
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		t.Setenv("PORT", "34567")
+		t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint)
+		t.Setenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "stderr")
+		for i := 0; i+1 < len(env); i += 2 {
+			t.Setenv(env[i], env[i+1])
+		}
+		_, err := prepareServer(nil)
+		require.NoError(t, err)
+	}
+
+	t.Run("without", func(t *testing.T) {
+		prepare(t, "")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"), "no exporter would retry localhost:4318")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION"))
+	})
+	t.Run("a drop of its own wins", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_METRIC_DROP", "ogen.server.duration")
+		assert.Equal(t, "ogen.server.duration", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"))
+	})
+	t.Run("an empty drop keeps every instrument", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_METRIC_DROP", "")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"))
+	})
+	t.Run("without spans nothing replaces the histograms", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE", "none")
+		_, set := os.LookupEnv("NEXTGEN_INSTRUMENTATION_METRIC_DROP")
+		assert.False(t, set)
+	})
+	t.Run("the commit is the version", func(t *testing.T) {
+		buildCommit = func() string { return "0123456789abcdef0123456789abcdef01234567" }
+		t.Cleanup(func() { buildCommit = build.Commit })
+		prepare(t, "https://otlp.example.com/otlp")
+		assert.Equal(t, "0123456789ab", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION"))
+	})
+	t.Run("a version of its own wins", func(t *testing.T) {
+		buildCommit = func() string { return "0123456789abcdef0123456789abcdef01234567" }
+		t.Cleanup(func() { buildCommit = build.Commit })
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_SERVICE_VERSION", "canary")
+		assert.Equal(t, "canary", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION"))
+	})
+	t.Run("an unstamped build keeps the release", func(t *testing.T) {
+		buildCommit = func() string { return "unknown" }
+		t.Cleanup(func() { buildCommit = build.Commit })
+		prepare(t, "https://otlp.example.com/otlp")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION"))
+	})
+	t.Run("with", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp")
+		for _, signal := range []string{"TRACE", "METRIC"} {
+			prefix := "NEXTGEN_INSTRUMENTATION_" + signal + "_EXPORTER_"
+			assert.Equal(t, "http", os.Getenv(prefix+"TYPE"), signal)
+			assert.NotEmpty(t, os.Getenv(prefix+"BATCH_DURATION"), "the cloud names its export cadence")
+		}
+		assert.Equal(t, "stderr", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "a configured exporter wins")
+		assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "Datadog rejects cumulative metrics")
+		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"), "an instance pauses between requests")
+		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
+		assert.Equal(t, "db.client.operation.duration,ogen.server.duration", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), "spans carry the same latency")
+		for _, name := range strings.Split(os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), ",") {
+			assert.Contains(t, zotel.DroppableInstruments(), name, "an unknown name would stop every cold start")
+		}
+		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
+		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "server spans continue Vercel's trace")
+		assert.Equal(t, "1m", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "Vercel pauses an idle instance mid-export")
+		for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
+			assert.Equal(t, "60000", os.Getenv(key), "%s: an export outlives a pause shorter than the idle flush", key)
+		}
+		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "error lines link to their code")
+	})
+	t.Run("on Vercel the log drain carries the logs", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "each record would arrive twice")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+	})
+	t.Run("a logs endpoint of its own exports the logs", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "", "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "https://otlp.example.com/v1/logs")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
+		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_BATCH_DURATION"))
+	})
+	t.Run("a local run exports the logs", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE", "", "VERCEL_ENV", "", "CLOUD_DATABASE_URL", "")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
+	})
+	t.Run("trust of its own wins", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "false")
+		assert.Equal(t, "false", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"))
+	})
+	t.Run("a local run trusts no traceparent", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "VERCEL_ENV", "", "CLOUD_DATABASE_URL", "")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "no edge stands in front of it")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "nothing pauses a local run")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "a local run keeps the server's default")
+	})
+	t.Run("an idle flush of its own wins", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "0s")
+		assert.Equal(t, "0s", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"))
+	})
+	t.Run("an export timeout of its own wins", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "OTEL_EXPORTER_OTLP_TIMEOUT", "5000")
+		assert.Equal(t, "5000", os.Getenv("OTEL_EXPORTER_OTLP_TIMEOUT"))
+	})
+}
+
+func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
+	prepare := func(t *testing.T, env map[string]string) {
+		t.Helper()
+		setLauncherEnv(t, t.TempDir())
+		t.Setenv("VERCEL_ENV", "production")
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		t.Setenv("PORT", "34567")
+		for k, v := range env {
+			t.Setenv(k, v)
+		}
+		_, err := prepareServer(nil)
+		require.NoError(t, err)
+	}
+
+	t.Run("integration", func(t *testing.T) {
+		prepare(t, map[string]string{
+			"DD_API_KEY": " key123 ", "DD_SITE": "datadoghq.eu",
+			"OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Basic%20stale",
+		})
+		assert.Equal(t, "https://vercel.integrations.otlp.datadoghq.eu", os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+		assert.Equal(t, "dd-api-key=key123", os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "headers for another backend are replaced")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "the log drain carries the logs")
+		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
+	})
+	for name, key := range map[string]string{
+		"an endpoint of its own wins":             "OTEL_EXPORTER_OTLP_ENDPOINT",
+		"a signal's own endpoint wins too":        "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+		"the server's exporter endpoint wins too": "NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
+	} {
+		t.Run(name, func(t *testing.T) {
+			prepare(t, map[string]string{"DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu", key: "https://otlp.example.com/otlp"})
+			assert.Equal(t, "https://otlp.example.com/otlp", os.Getenv(key))
+			assert.NotContains(t, os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "key123", "the key goes only to Datadog")
+		})
+	}
+	t.Run("a signal's own endpoint turns on only that signal", func(t *testing.T) {
+		prepare(t, map[string]string{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "https://otlp.example.com/v1/traces"})
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
+		assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
+	})
+	t.Run("no site exports nothing and still serves", func(t *testing.T) {
+		prepare(t, map[string]string{"DD_API_KEY": "key123"})
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
+		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "the log drain carries error lines without an exporter")
+	})
+	t.Run("a blank key exports nothing", func(t *testing.T) {
+		prepare(t, map[string]string{"DD_API_KEY": "  ", "DD_SITE": "datadoghq.eu"})
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+	})
+	t.Run("a local run never exports to Datadog", func(t *testing.T) {
+		prepare(t, map[string]string{"VERCEL_ENV": "", "CLOUD_DATABASE_URL": "", "DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu"})
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+	})
 }
 
 func TestConsoleOrigins(t *testing.T) {
@@ -948,6 +1258,233 @@ func TestPrepareServerRefusesBadInput(t *testing.T) {
 	}
 }
 
+// A deployment's build seeded its database, so its function starts with
+// --seed=false and gets no copy of the admin document. A local run has no
+// build step and seeds when it starts.
+func TestPrepareServerSeedsOnlyALocalRun(t *testing.T) {
+	for _, tc := range []struct {
+		name, env, databaseURL string
+		seeds                  bool
+	}{
+		{name: "by hand", env: "", seeds: true},
+		{name: "vercel dev", env: "development", seeds: true},
+		{name: "local against a cloud database", env: "", databaseURL: pooledURL, seeds: true},
+		{name: "preview", env: "preview", databaseURL: pooledURL},
+		{name: "production", env: "production", databaseURL: pooledURL},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			setLauncherEnv(t, dataDir)
+			t.Setenv("VERCEL_ENV", tc.env)
+			t.Setenv("VERCEL_GIT_COMMIT_REF", branch)
+			t.Setenv("CLOUD_DATABASE_URL", tc.databaseURL)
+			t.Setenv("BOOTSTRAP_ADMIN_USER_JSON_B64", base64.StdEncoding.EncodeToString([]byte(testAdminDocument)))
+
+			args, err := prepareServer(nil)
+			require.NoError(t, err)
+
+			assert.Equal(t, !tc.seeds, slices.Contains(args, "--seed=false"), "args: %q", args)
+			assert.Equal(t, tc.seeds, slices.Contains(args, "--user-file"), "args: %q", args)
+			adminPath := filepath.Join(dataDir, adminFile)
+			if tc.seeds {
+				assert.FileExists(t, adminPath)
+			} else {
+				assert.NoFileExists(t, adminPath)
+			}
+			assert.Empty(t, os.Getenv("BOOTSTRAP_ADMIN_USER_JSON_B64"), "the server process never carries the document")
+			assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+		})
+	}
+}
+
+const testAdminDocument = `{"header":{"version":1,"id":"user_platformadmin"},"authenticators":{}}`
+
+// stubSeedLock records the databases the launcher locks to seed and runs the
+// seeding without connecting anywhere.
+func stubSeedLock(t *testing.T) *[]string {
+	t.Helper()
+	locked := &[]string{}
+	previous := withSeedLock
+	withSeedLock = func(_ context.Context, dsn string, seed func() error) error {
+		*locked = append(*locked, dsn)
+		return seed()
+	}
+	t.Cleanup(func() { withSeedLock = previous })
+	return locked
+}
+
+// stubExecuteServer records the server commands the launcher runs.
+func stubExecuteServer(t *testing.T, run func(args []string) error) *[][]string {
+	t.Helper()
+	executed := &[][]string{}
+	previous := executeServer
+	executeServer = func(args []string) error {
+		*executed = append(*executed, args)
+		if run == nil {
+			return nil
+		}
+		return run(args)
+	}
+	t.Cleanup(func() { executeServer = previous })
+	return executed
+}
+
+// The build seeds with the function's own configuration: the same master key,
+// admin and public base, through the pooled URL the function serves from, so
+// what it seeds is what the function then serves. Only the lock needs the
+// direct URL.
+func TestRunSeedSeedsAPreviewWithTheFunctionsConfiguration(t *testing.T) {
+	dataDir := t.TempDir()
+	configPath, adminPath := filepath.Join(dataDir, configFile), filepath.Join(dataDir, adminFile)
+	locked := stubSeedLock(t)
+	var seeded string
+	executed := stubExecuteServer(t, func([]string) error {
+		seeded = os.Getenv("NEXTGEN_DATABASE_POSTGRES")
+		assert.FileExists(t, configPath, "the seeding reads the master key from the config file")
+		assert.FileExists(t, adminPath)
+		return nil
+	})
+	setLauncherEnv(t, dataDir)
+	t.Setenv("VERCEL_ENV", "preview")
+	t.Setenv("VERCEL_GIT_COMMIT_REF", branch)
+	t.Setenv("VERCEL_BRANCH_URL", "cloud-git-feature-zitadel.vercel.app")
+	t.Setenv("VERCEL_URL", "cloud-abc1234de-zitadel.vercel.app")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+	t.Setenv("BOOTSTRAP_ADMIN_USER_JSON_B64", base64.StdEncoding.EncodeToString([]byte(testAdminDocument)))
+
+	require.NoError(t, runSeed())
+
+	assert.Equal(t, [][]string{{"seed", "--config", configPath, "--user-file", adminPath}}, *executed)
+	require.Len(t, *locked, 1)
+	lockedURL, err := url.Parse((*locked)[0])
+	require.NoError(t, err)
+	assert.Equal(t, "eu-central.pg.psdb.cloud:5432", lockedURL.Host, "the lock is a session's, which the pooler cannot hold")
+	assert.Equal(t, "/"+previewName(t), lockedURL.Path)
+	seededURL, err := url.Parse(seeded)
+	require.NoError(t, err)
+	assert.Equal(t, "eu-central.pg.psdb.cloud:6432", seededURL.Host, "seeded the way the function serves")
+	assert.Equal(t, "/"+previewName(t), seededURL.Path)
+	assert.Equal(t, "https://cloud-git-feature-zitadel.vercel.app", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"),
+		"the platform project's primary origin is where the function will be reached")
+	assert.Equal(t, "true", os.Getenv("NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT"))
+	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.NoFileExists(t, configPath, "the build machine keeps no copy of the master key")
+	assert.NoFileExists(t, adminPath)
+}
+
+func TestRunSeedSeedsProductionInPlace(t *testing.T) {
+	dataDir := t.TempDir()
+	locked := stubSeedLock(t)
+	executed := stubExecuteServer(t, nil)
+	setLauncherEnv(t, dataDir)
+	t.Setenv("VERCEL_ENV", "production")
+	t.Setenv("VERCEL_GIT_COMMIT_REF", "main")
+	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "zitadel.example")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+
+	require.NoError(t, runSeed())
+
+	assert.Equal(t, [][]string{{"seed", "--config", filepath.Join(dataDir, configFile)}}, *executed)
+	assert.Equal(t, []string{migratorURL}, *locked)
+	assert.Equal(t, "https://zitadel.example", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"))
+}
+
+// The seeding runs on a build machine. With an OTLP backend named, the server
+// exports to it; the seeding, like the migration, sends it nothing, and so
+// cannot fail or stall a build on a backend that does not answer.
+func TestRunSeedExportsNoTelemetry(t *testing.T) {
+	stubSeedLock(t)
+	stubExecuteServer(t, nil)
+	setLauncherEnv(t, t.TempDir())
+	t.Setenv("VERCEL_ENV", "production")
+	t.Setenv("VERCEL_GIT_COMMIT_REF", "main")
+	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "zitadel.example")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://otlp.example/otlp")
+
+	require.NoError(t, runSeed())
+
+	for _, key := range []string{
+		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE",
+		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE",
+		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE",
+	} {
+		assert.Empty(t, os.Getenv(key), key)
+	}
+}
+
+// A failed seeding fails the build, so the deployment that serves keeps
+// serving; the files are removed all the same.
+func TestRunSeedFailsTheBuildWhenTheSeedingFails(t *testing.T) {
+	dataDir := t.TempDir()
+	stubSeedLock(t)
+	stubExecuteServer(t, func([]string) error { return fmt.Errorf("failed to deploy the platform project") })
+	setLauncherEnv(t, dataDir)
+	t.Setenv("VERCEL_ENV", "production")
+	t.Setenv("VERCEL_GIT_COMMIT_REF", "main")
+	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "zitadel.example")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+
+	err := runSeed()
+	require.ErrorContains(t, err, "failed to deploy the platform project")
+	assert.NotErrorIs(t, err, errPrepareFailed)
+	assert.NoFileExists(t, filepath.Join(dataDir, configFile))
+}
+
+// The seeding makes the public base the platform project's primary origin. A
+// build that cannot tell where the deployment is served would seed the
+// server's built-in default, and the console could not sign anyone in.
+func TestRunSeedRefusesABuildThatDoesNotKnowItsURL(t *testing.T) {
+	dataDir := t.TempDir()
+	locked := stubSeedLock(t)
+	executed := stubExecuteServer(t, nil)
+	setLauncherEnv(t, dataDir)
+	t.Setenv("VERCEL_ENV", "production")
+	t.Setenv("VERCEL_GIT_COMMIT_REF", "main")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+
+	err := runSeed()
+	require.ErrorIs(t, err, errPrepareFailed)
+	assert.ErrorContains(t, err, "does not know the deployment's URL")
+	assert.Empty(t, *executed)
+	assert.Empty(t, *locked)
+	assert.NoFileExists(t, filepath.Join(dataDir, configFile))
+}
+
+func TestRunSeedSeedsProductionOnlyFromItsBranch(t *testing.T) {
+	locked := stubSeedLock(t)
+	executed := stubExecuteServer(t, nil)
+	setLauncherEnv(t, t.TempDir())
+	t.Setenv("VERCEL_ENV", "production")
+	t.Setenv("VERCEL_GIT_COMMIT_REF", branch)
+	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "zitadel.example")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+
+	err := runSeed()
+	require.ErrorIs(t, err, errPrepareFailed)
+	assert.ErrorContains(t, err, "refusing to change production")
+	assert.Empty(t, *executed)
+	assert.Empty(t, *locked)
+}
+
+// A local run has no build step: its server seeds when it starts
+// (TestPrepareServerSeedsOnlyALocalRun).
+func TestRunSeedLeavesALocalRunToItsStart(t *testing.T) {
+	locked := stubSeedLock(t)
+	executed := stubExecuteServer(t, nil)
+	setLauncherEnv(t, t.TempDir())
+
+	require.NoError(t, runSeed())
+	assert.Empty(t, *executed)
+	assert.Empty(t, *locked)
+}
+
 func TestPrepareMigrationCreatesAndMigratesAPreviewDatabase(t *testing.T) {
 	calls := stubEnsureDatabase(t)
 	setLauncherEnv(t, "")
@@ -978,6 +1515,8 @@ func TestShouldRecreatePreviewOnMigrateError(t *testing.T) {
 		"detected 1 missing (out-of-order) migration lower than database version (3): version 2")))
 	assert.True(t, shouldRecreatePreviewOnMigrateError(fmt.Errorf(
 		`launcher: unknown database error: ERROR: column "deployment_id" of relation "auth_attempts" already exists (SQLSTATE 42701)`)))
+	assert.True(t, shouldRecreatePreviewOnMigrateError(fmt.Errorf(
+		`launcher: unknown database error: ERROR: relation "jobs" already exists (SQLSTATE 42P07)`)))
 }
 
 func TestRunMigrateRecreatesPreviewOnOutOfOrder(t *testing.T) {
@@ -1253,11 +1792,11 @@ func TestPrepareMigrationMigratesProductionOnlyFromItsBranch(t *testing.T) {
 
 	t.Setenv("VERCEL_GIT_COMMIT_REF", "feature")
 	_, err := prepareMigration(nil)
-	assert.ErrorContains(t, err, `refusing to migrate production from "feature": production deploys from "main"`)
+	assert.ErrorContains(t, err, `refusing to change production from "feature": production deploys from "main"`)
 
 	t.Setenv("VERCEL_GIT_COMMIT_REF", "")
 	_, err = prepareMigration(nil)
-	assert.ErrorContains(t, err, "refusing to migrate production", "a CLI deploy carries no branch")
+	assert.ErrorContains(t, err, "refusing to change production", "a CLI deploy carries no branch")
 
 	t.Setenv("VERCEL_GIT_COMMIT_REF", "main")
 	_, err = prepareMigration(nil)

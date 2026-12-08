@@ -45,12 +45,12 @@ export type ClaimRow<Claim extends string | boolean = string | boolean> = {
 /**
  * The blocks of a connection that name a claim, in the order they are read.
  */
-export const CLAIM_FIELDS = ["claim_mapping", "verified_claims", "subject_claim"] as const;
+const CLAIM_FIELDS = ["claim_mapping", "verified_claims", "subject_claim"] as const;
 
 /**
  * A block of a connection that names a claim.
  */
-export type ClaimField = (typeof CLAIM_FIELDS)[number];
+type ClaimField = (typeof CLAIM_FIELDS)[number];
 
 /**
  * A claim a connection reads by name, and the block it is read in.
@@ -71,7 +71,7 @@ export type ClaimRead = {
  * The fields of the `oidc` block that hold a credential, in the order they are
  * reported.
  */
-export const CREDENTIAL_FIELDS = ["client_id", "client_secret"] as const;
+const CREDENTIAL_FIELDS = ["client_id", "client_secret"] as const;
 
 /**
  * A field of the `oidc` block that holds a credential.
@@ -192,7 +192,7 @@ export const CONNECTION_CONTRACT: JsonObject =
  * The settings a developer can give for a connection, which an existing file
  * may not have.
  */
-export const CONNECTION_SETTINGS = ["display name", "scopes"] as const;
+const CONNECTION_SETTINGS = ["display name", "scopes"] as const;
 
 /**
  * A setting the developer gave for a connection, which an existing file may
@@ -226,6 +226,62 @@ export type SsoOptions = LookupOptions & {
    * said as what would happen.
    */
   readonly dryRun?: boolean | undefined;
+};
+
+/**
+ * A property no claim fills, of a schema that signs in through a connection.
+ */
+type UnmappedProperty = {
+  /**
+   * The property.
+   */
+  readonly property: PropertyName;
+
+  /**
+   * Whether the schema requires it, so a sign-up through the connection has to
+   * collect it in a step of its own.
+   */
+  readonly required: boolean;
+};
+
+/**
+ * What a connection fills a user with, and who signs in through it, read from
+ * the files as they are.
+ */
+export type ConnectionSummary = {
+  /**
+   * Each property `claim_mapping` fills, and the claim that fills it.
+   */
+  readonly mappings: readonly ClaimRow<string>[];
+
+  /**
+   * Each property `verified_claims` verifies, and what verifies it.
+   */
+  readonly verifications: readonly ClaimRow[];
+
+  /**
+   * The scopes `oidc.scopes` asks for; none when the file names none.
+   */
+  readonly scopes: readonly string[];
+
+  /**
+   * Whether a sign-up through the connection can create a user, so a property
+   * no claim fills has to be collected by a step. False when its
+   * `provisioning.creation` is `disabled`.
+   */
+  readonly createsUsers: boolean;
+
+  /**
+   * The top-level properties of the schemas that sign in through it that no
+   * claim fills, sorted by name, each once.
+   */
+  readonly unmapped: readonly UnmappedProperty[];
+
+  /**
+   * The names of the schemas that list the connection with SSO enabled, in
+   * file order.
+   */
+  readonly usedBy: readonly string[];
 };
 
 /**

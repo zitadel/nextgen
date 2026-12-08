@@ -18,6 +18,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
+	"github.com/zitadel/nextgen/internal/serviceping"
 	"go.uber.org/mock/gomock"
 )
 
@@ -39,12 +40,13 @@ func TestConsoleRuntimeHandlerServesPublicMetadata(t *testing.T) {
 	assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
 	assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
 
-	var payload map[string]string
+	var payload map[string]any
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
-	assert.Equal(t, map[string]string{
+	assert.Equal(t, map[string]any{
 		"mode":               "standalone",
 		"console_project_id": "proj_first",
 		"publishable_key":    "pk_test",
+		"oauth_enabled":      false,
 	}, payload)
 }
 
@@ -57,7 +59,7 @@ func TestConsoleRuntimeHandlerOmitsAbsentProject(t *testing.T) {
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, consoleRuntimePath, nil))
 
 	require.Equal(t, http.StatusOK, rec.Code)
-	assert.JSONEq(t, `{"mode":"standalone"}`, rec.Body.String())
+	assert.JSONEq(t, `{"mode":"standalone","oauth_enabled":false}`, rec.Body.String())
 }
 
 // The 500 body is deliberately opaque, so the underlying cause has to reach
@@ -126,19 +128,19 @@ func TestConsoleRuntimeHandlerRejectsNonReadMethods(t *testing.T) {
 	assert.Equal(t, "GET, HEAD", rec.Header().Get("Allow"))
 }
 
-// TestLoadConfigReadsPlatformProjectIDEnv locks in the Console ADR 0004 §2
-// config surface: NEXTGEN_PLATFORM_PROJECT_ID pins the default project,
-// and the empty default means "first-created project wins".
+// TestLoadConfigReadsPlatformProjectIDEnv locks in the config surface:
+// NEXTGEN_PLATFORM_PROJECT_ID names the built-in platform project, and the
+// empty default means "first-created project wins" (Console ADR 0004 §2).
 func TestLoadConfigReadsPlatformProjectIDEnv(t *testing.T) {
 	t.Setenv("NEXTGEN_SERVER_ENCRYPTION_KEY", "4D61737465726B65794E65656473546F48617665333243686172616374657273")
-	t.Setenv("NEXTGEN_PLATFORM_PROJECT_ID", "proj_custom")
+	t.Setenv("NEXTGEN_PLATFORM_PROJECT_ID", "proj_platform")
 
 	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
 	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
 
 	cfg, err := loadConfig(configPath)
 	require.NoError(t, err)
-	assert.Equal(t, "proj_custom", cfg.Platform.ProjectID)
+	assert.Equal(t, "proj_platform", cfg.Platform.ProjectID)
 }
 
 func TestLoadConfigPlatformProjectIDDefaultsToEmpty(t *testing.T) {
@@ -166,6 +168,10 @@ func (f *fakeProjectService) Create(context.Context, string, []domain.Origin, bo
 }
 
 func (f *fakeProjectService) CreateWithID(context.Context, string, string, []domain.Origin, bool) (*domain.Project, error) {
+	panic("unused")
+}
+
+func (f *fakeProjectService) CreateOwned(context.Context, string, []domain.Origin, bool, string, string) (*domain.Project, error) {
 	panic("unused")
 }
 
@@ -211,7 +217,7 @@ func TestStandaloneRuntimeResolverWithoutProject(t *testing.T) {
 	tokens.EXPECT().GetActivePreviewToken(gomock.Any(), gomock.Any()).Times(0)
 	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Times(0)
 
-	resolve := standaloneRuntimeResolver(&fakeProjectService{}, tokens, servicemocks.NewMockKeyService(ctrl), "")
+	resolve := standaloneRuntimeResolver(&fakeProjectService{}, tokens, servicemocks.NewMockKeyService(ctrl), "", false)
 	meta, err := resolve(context.Background())
 
 	require.NoError(t, err)
@@ -243,7 +249,7 @@ func TestStandaloneRuntimeResolverReusesPreviewToken(t *testing.T) {
 		GetProjectCrypter(gomock.Any(), project.ID, domain.EncryptionKeyPurposeToken).
 		Return(crypter, nil)
 
-	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, keys, "")
+	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, keys, "", false)
 	meta, err := resolve(context.Background())
 
 	require.NoError(t, err)
@@ -271,11 +277,50 @@ func TestStandaloneRuntimeResolverMintsWhenPreviewTokenIsGone(t *testing.T) {
 			return "pk_minted", nil
 		})
 
-	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, servicemocks.NewMockKeyService(ctrl), "")
+	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, servicemocks.NewMockKeyService(ctrl), "", false)
 	meta, err := resolve(context.Background())
 
 	require.NoError(t, err)
 	assert.Equal(t, "pk_minted", meta.PublishableKey)
+}
+
+// The bootstrapped platform project is marked as reserved, so the console
+// draws it at its root (D42). An ordinary, first-created project is never
+// marked: TestStandaloneRuntimeResolverReusesPreviewToken's document
+// carries no platform_project_id.
+func TestStandaloneRuntimeResolverMarksReservedPlatformProject(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	project := &domain.Project{ID: domain.PlatformProjectID}
+
+	tokens := servicemocks.NewMockTokenService(ctrl)
+	tokens.EXPECT().GetActivePreviewToken(gomock.Any(), project.ID).Return(nil, domain.TokenNotFound())
+	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Return("pk_platform", nil)
+
+	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, servicemocks.NewMockKeyService(ctrl), domain.PlatformProjectID, false)
+	meta, err := resolve(context.Background())
+
+	require.NoError(t, err)
+	assert.Equal(t, consoleRuntime{
+		Mode:              ConsoleModeStandalone,
+		ConsoleProjectID:  domain.PlatformProjectID,
+		PublishableKey:    "pk_platform",
+		PlatformProjectID: domain.PlatformProjectID,
+	}, meta)
+}
+
+// The server's oauth.enabled reaches the console with or without a project:
+// while it is off no issuer answers, so the console must not show one.
+func TestStandaloneRuntimeResolverCarriesOAuthEnabled(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		ctrl := gomock.NewController(t)
+		tokens := servicemocks.NewMockTokenService(ctrl)
+
+		resolve := standaloneRuntimeResolver(&fakeProjectService{}, tokens, servicemocks.NewMockKeyService(ctrl), "", enabled)
+		meta, err := resolve(context.Background())
+
+		require.NoError(t, err)
+		assert.Equal(t, consoleRuntime{Mode: ConsoleModeStandalone, OAuthEnabled: enabled}, meta)
+	}
 }
 
 // A lookup that fails for any other reason must not fall through to minting:
@@ -290,7 +335,7 @@ func TestStandaloneRuntimeResolverPropagatesPreviewTokenError(t *testing.T) {
 		Return(nil, domain.ErrInternal(errors.New("db down")))
 	tokens.EXPECT().GenerateJWE(gomock.Any(), gomock.Any()).Times(0)
 
-	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, servicemocks.NewMockKeyService(ctrl), "")
+	resolve := standaloneRuntimeResolver(&fakeProjectService{project: project}, tokens, servicemocks.NewMockKeyService(ctrl), "", false)
 	_, err := resolve(context.Background())
 
 	assert.Error(t, err)
@@ -300,8 +345,72 @@ func TestStandaloneRuntimeResolverPropagatesProjectError(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	tokens := servicemocks.NewMockTokenService(ctrl)
 
-	resolve := standaloneRuntimeResolver(&fakeProjectService{err: errors.New("db down")}, tokens, servicemocks.NewMockKeyService(ctrl), "")
+	resolve := standaloneRuntimeResolver(&fakeProjectService{err: errors.New("db down")}, tokens, servicemocks.NewMockKeyService(ctrl), "", false)
 	_, err := resolve(context.Background())
 
 	assert.Error(t, err)
+}
+
+// Console ADR 0008: the document carries analytics only while the operator
+// leaves console.analytics.enabled on, so the console reads an absent field,
+// from this server or an older one, as off.
+func TestConsoleAnalyticsForFollowsTheSwitch(t *testing.T) {
+	facts := serviceping.Facts{Version: "1.2.3", PublicBase: "http://localhost:8080"}
+
+	assert.Nil(t, consoleAnalyticsFor(ConsoleAnalyticsConfig{Enabled: false}, facts, ""))
+	assert.Equal(t,
+		&consoleAnalytics{ServerKind: "local", Environment: "production"},
+		consoleAnalyticsFor(ConsoleAnalyticsConfig{Enabled: true}, facts, ""),
+	)
+}
+
+// Only the cloud's production deployment and a released server count as
+// production: in the cloud every deployment reports a commit, so the version
+// cannot tell a pull request's preview from production.
+func TestConsoleAnalyticsEnvironment(t *testing.T) {
+	cloud := serviceping.Facts{Version: "1.2.3+cloud", Commit: "76055f332a66", OnVercel: true}
+	for name, tc := range map[string]struct {
+		facts     serviceping.Facts
+		vercelEnv string
+		want      string
+	}{
+		"released server":          {serviceping.Facts{Version: "1.2.3"}, "", "production"},
+		"unstamped build":          {serviceping.Facts{Version: "dev"}, "", "development"},
+		"build from a checkout":    {serviceping.Facts{Version: "dev+ebe0e1a1fbc7"}, "", "development"},
+		"cloud production":         {cloud, "production", "production"},
+		"cloud preview":            {cloud, "preview", "development"},
+		"cloud without VERCEL_ENV": {cloud, "", "development"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := consoleAnalyticsFor(ConsoleAnalyticsConfig{Enabled: true}, tc.facts, tc.vercelEnv)
+			assert.Equal(t, tc.want, got.Environment)
+		})
+	}
+}
+
+func TestWithConsoleAnalyticsAddsItToTheDocument(t *testing.T) {
+	base := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil)
+	handler := newConsoleRuntimeHandler(withConsoleAnalytics(base, &consoleAnalytics{
+		ServerKind:  "self_hosted",
+		Environment: "production",
+	}))
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, consoleRuntimePath, nil))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.JSONEq(t,
+		`{"mode":"standalone","oauth_enabled":false,"analytics":{"server_kind":"self_hosted","environment":"production"}}`,
+		rec.Body.String(),
+	)
+}
+
+func TestWithConsoleAnalyticsOffLeavesTheDocument(t *testing.T) {
+	base := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil)
+	handler := newConsoleRuntimeHandler(withConsoleAnalytics(base, nil))
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, consoleRuntimePath, nil))
+
+	assert.JSONEq(t, `{"mode":"standalone","oauth_enabled":false}`, rec.Body.String())
 }

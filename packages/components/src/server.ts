@@ -29,14 +29,12 @@ export {
 export { TEMPLATE_NAMES } from "./orchestrator/template-names.js";
 export {
   en,
-  de,
-  it,
-  builtinLocales,
   businessLocales,
   type Locale,
 } from "./orchestrator/locales/index.js";
 export { patchMandatoryGates } from "./orchestrator/mandatory-gates.js";
 export { startFlow, submitStep, getCurrentStep } from "./orchestrator/api-client.js";
+export { solveSignupPow } from "./orchestrator/signup-pow.js";
 export {
   validateBranding,
   type BrandingValidationResult,

@@ -1,9 +1,9 @@
 #!/bin/sh
 # The `deploy` task of @zitadel/cloud (apps/cloud/turbo.json), the last of
 # the `server` service's build (repo-root vercel.json, Go preset), after
-# `migrate`: hand the launcher to Vercel's Go builder, which takes the
-# function from $VERCEL_OUTPUT_FILE, a path outside the repository. Outside
-# a Vercel build there is nothing to hand over.
+# `migrate` and `seed`: hand the launcher to Vercel's Go builder, which takes
+# the function from $VERCEL_OUTPUT_FILE, a path outside the repository.
+# Outside a Vercel build there is nothing to hand over.
 set -eu
 cd "$(dirname "$0")"
 

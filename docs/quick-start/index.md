@@ -40,7 +40,7 @@ register a user -> log out -> log in with the same user -> profile shows Signed 
 ```
 
 For deterministic automated proof from this repository, run
-`moon run e2e:journey`; it exercises fresh-app setup plus registration,
+`turbo run journey --filter=@zitadel/e2e`; it exercises fresh-app setup plus registration,
 logout, and login across the supported frameworks.
 
 The managed local Zitadel server listens on http://localhost:8080 for the first directory you start. Each directory runs its own server, so the next one gets 8081 and so on, and `start` prints the URLs.
@@ -92,5 +92,5 @@ Use Docker Compose when you want to inspect the operator-style stack directly
 or run Zitadel with a separate PostgreSQL container:
 
 - [docker-compose.md](./docker-compose.md) — image tags, volumes, bootstrap users
-- [configuration.md](./configuration.md) — `nextgen.yaml`, dialects (SQLite / PostgreSQL / Spanner), and environment variables
+- [configuration.md](./configuration.md) — `nextgen.yaml`, dialects (SQLite / PostgreSQL), and environment variables
 - [../../CONTRIBUTING.md](../../CONTRIBUTING.md) — build the binary and image locally

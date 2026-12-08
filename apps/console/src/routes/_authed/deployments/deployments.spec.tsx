@@ -1,10 +1,11 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ALREADY_LIVE_MESSAGE } from "@/features/deployments/components/deploy-sheet";
 import { formatDateTime } from "@/lib/date";
+import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
@@ -91,6 +92,18 @@ function serveProject(origins: { pattern: string; kind: string }[]) {
   );
 }
 
+/**
+ * `GET /releases/{id}` for a release a test does not stub: it pins nothing, so
+ * its OAuth authorization server is off. The drawers read it to say so.
+ */
+beforeEach(() =>
+  server.use(
+    http.get(`${RELEASES_URL}/:releaseId`, ({ params }) =>
+      HttpResponse.json({ ...releaseSummary(String(params.releaseId)), pointers: [] }),
+    ),
+  ),
+);
+
 async function renderAt(path: string) {
   const router = createAppRouter({
     history: createMemoryHistory({ initialEntries: [scopedPath(path)] }),
@@ -112,7 +125,7 @@ describe("deployments list", () => {
     const preview = deployment("dep_2", {
       release_id: "rel_2",
       kind: "preview",
-      targets: [{ origin: "https://acme-k3x9v2.vercel.app", expires_at: "2026-10-09T14:52:00Z" }],
+      targets: [{ origin: "https://acme-k3x9v2.vercel.app" }],
       deployed_at: "2026-10-03T09:00:00Z",
     });
     serveDeployments([preview, deployment("dep_1", { status: "inactive" })]);
@@ -132,12 +145,12 @@ describe("deployments list", () => {
     // The origins are counted, with the kind under the count.
     expect(first.getByRole("button", { name: "1 origin" })).toBeInTheDocument();
     expect(first.getByText("Preview")).toBeInTheDocument();
-    expect(first.getByText("live")).toBeInTheDocument();
+    expect(first.getByText("Live")).toBeInTheDocument();
 
     const second = within(secondRow);
     expect(second.getByRole("link", { name: "rel_1" })).toBeInTheDocument();
     expect(second.getByText("Primary")).toBeInTheDocument();
-    expect(second.getByText("inactive")).toBeInTheDocument();
+    expect(second.getByText("Inactive")).toBeInTheDocument();
     // Older than a day: the calendar date, not "ago".
     expect(second.getByText(formatDateTime(DEPLOYED_AT))).toBeInTheDocument();
   });
@@ -389,7 +402,7 @@ describe("rollback from a row", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_same" }));
     expect(await screen.findByRole("menuitem", { name: "View release" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Rollback" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Roll back" })).not.toBeInTheDocument();
   });
 
   it("rolls back to a superseded deployment, naming the live one", async () => {
@@ -404,8 +417,8 @@ describe("rollback from a row", () => {
     server.use(
       http.get(DEPLOYMENTS_URL, ({ request }) => {
         const params = new URL(request.url).searchParams;
-        // The page carries each release; the live read needs only the ids.
-        if (params.get("live") !== "true") expect(params.getAll("expand")).toEqual(["release"]);
+        // The page and the live read both carry each release.
+        expect(params.getAll("expand")).toEqual(["release"]);
         return HttpResponse.json(liveOrAll(request, history));
       }),
       http.post(DEPLOYMENTS_URL.replace(/$/, "/:id/rollback"), async ({ request, params }) => {
@@ -422,11 +435,11 @@ describe("rollback from a row", () => {
     // The live release's own earlier deployment offers no rollback.
     await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_same" }));
     expect(await screen.findByRole("menuitem", { name: "View release" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Rollback" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Roll back" })).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
 
-    await pick("dep_old", "Rollback");
-    const drawer = await screen.findByRole("dialog", { name: "Rollback deployment" });
+    await pick("dep_old", "Roll back");
+    const drawer = await screen.findByRole("dialog", { name: "Roll back deployment" });
     const inDrawer = within(drawer);
     expect(
       await inDrawer.findByRole("radio", {
@@ -434,7 +447,7 @@ describe("rollback from a row", () => {
       }),
     ).toBeChecked();
     expect(inDrawer.queryByRole("radio", { name: /rel_2/ })).not.toBeInTheDocument();
-    await userEvent.click(inDrawer.getByRole("button", { name: "Rollback deployment" }));
+    await userEvent.click(inDrawer.getByRole("button", { name: "Roll back deployment" }));
 
     expect(await screen.findByText("Deployment rolled back")).toBeInTheDocument();
     expect(posted).toEqual({
@@ -464,8 +477,8 @@ describe("rollback from a row", () => {
     ]);
     await renderAt("/deployments");
 
-    await pick("dep_narrow", "Rollback");
-    const drawer = await screen.findByRole("dialog", { name: "Rollback deployment" });
+    await pick("dep_narrow", "Roll back");
+    const drawer = await screen.findByRole("dialog", { name: "Roll back deployment" });
 
     expect(
       await within(drawer).findByRole("radio", {
@@ -488,12 +501,12 @@ describe("rollback from a row", () => {
     ]);
     await renderAt("/deployments");
 
-    await pick("dep_old", "Rollback");
-    const drawer = await screen.findByRole("dialog", { name: "Rollback deployment" });
+    await pick("dep_old", "Roll back");
+    const drawer = await screen.findByRole("dialog", { name: "Roll back deployment" });
 
     expect(
       await within(drawer).findByText(
-        "https://new.acme.com will refuse sign-in until the next deploy.",
+        "https://new.acme.com is not part of the restored deployment and will refuse sign-in until the next deploy.",
       ),
     ).toBeInTheDocument();
   });
@@ -515,8 +528,8 @@ describe("rollback from a row", () => {
     ]);
     await renderAt("/deployments");
 
-    await pick("dep_old", "Rollback");
-    const drawer = await screen.findByRole("dialog", { name: "Rollback deployment" });
+    await pick("dep_old", "Roll back");
+    const drawer = await screen.findByRole("dialog", { name: "Roll back deployment" });
 
     expect(
       await within(drawer).findByText("https://new.acme.com will serve this release again."),
@@ -531,15 +544,15 @@ describe("rollback from a row", () => {
     ]);
     await renderAt("/deployments");
 
-    await pick("dep_live", "Rollback");
-    const drawer = await screen.findByRole("dialog", { name: "Rollback deployment" });
+    await pick("dep_live", "Roll back");
+    const drawer = await screen.findByRole("dialog", { name: "Roll back deployment" });
     const inDrawer = within(drawer);
     expect(
       await inDrawer.findByRole("radio", {
         name: `rel_1, deployed ${formatDateTime(DEPLOYED_AT)}`,
       }),
     ).not.toBeChecked();
-    expect(inDrawer.getByRole("button", { name: "Rollback deployment" })).toBeDisabled();
+    expect(inDrawer.getByRole("button", { name: "Roll back deployment" })).toBeDisabled();
   });
 
   it("offers no rollback on a preview or on a revoked release", async () => {
@@ -555,7 +568,7 @@ describe("rollback from a row", () => {
     for (const id of ["dep_preview", "dep_revoked"]) {
       await userEvent.click(await screen.findByRole("button", { name: `Actions for ${id}` }));
       expect(await screen.findByRole("menuitem", { name: "View release" })).toBeInTheDocument();
-      expect(screen.queryByRole("menuitem", { name: "Rollback" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: "Roll back" })).not.toBeInTheDocument();
       await userEvent.keyboard("{Escape}");
     }
   });
@@ -594,5 +607,489 @@ describe("redeploy from a row", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_preview" }));
     expect(await screen.findByRole("menuitem", { name: "View release" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Redeploy" })).not.toBeInTheDocument();
+  });
+});
+
+describe("OAuth in the drawers", () => {
+  const OAUTH_ON = "oauth_on";
+  const OAUTH_OFF = "oauth_off";
+  const SERVER_NOTE =
+    "OAuth is disabled on this server. The release setting will take effect when OAuth is enabled on the server.";
+
+  // The server runs its OAuth authorization server unless a test says otherwise.
+  beforeEach(() => _setRuntimeForTesting({ mode: "standalone", oauth_enabled: true }));
+
+  /**
+   * A release as `GET /releases/{id}` and `expand=release` carry it: `rel_on`
+   * pins OAuth settings that turn the server on, `rel_off` ones that turn it
+   * off; any other release pins none.
+   */
+  function oauthRelease(id: string) {
+    const revision = ({ rel_on: OAUTH_ON, rel_off: OAUTH_OFF } as Record<string, string>)[id];
+    return {
+      ...releaseSummary(id),
+      pointers: revision ? [{ kind: "oauth", handle: "default", revision_id: revision }] : [],
+    };
+  }
+
+  /** A deployment of `release_id`, with the release embedded as the reads ask for it. */
+  function oauthDeployment(
+    id: string,
+    overrides: Record<string, unknown> & { release_id: string },
+  ) {
+    return deployment(id, { ...overrides, release: oauthRelease(overrides.release_id) });
+  }
+
+  function serveOAuthReleases() {
+    server.use(
+      http.get(`${RELEASES_URL}/:releaseId`, ({ params }) =>
+        HttpResponse.json(oauthRelease(String(params.releaseId))),
+      ),
+      http.get(`${API}/oauth_settings/:id`, ({ params }) =>
+        HttpResponse.json({
+          id: params.id,
+          created_at: DEPLOYED_AT,
+          oauth: { enabled: params.id === OAUTH_ON },
+        }),
+      ),
+    );
+  }
+
+  async function openDeploy(releaseId: string) {
+    await userEvent.click(await screen.findByRole("button", { name: "New deployment" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Deploy release" }));
+    await userEvent.click(await drawer.findByRole("combobox", { name: "Release" }));
+    await userEvent.click(
+      within(await screen.findByRole("listbox")).getByRole("option", { name: releaseId }),
+    );
+    return drawer;
+  }
+
+  it("says the picked release turns OAuth off and names the origins that stop being issuers", async () => {
+    serveOAuthReleases();
+    serveProject([
+      { pattern: "https://app.acme.com", kind: "primary" },
+      { pattern: "https://www.acme.com", kind: "primary" },
+    ]);
+    serveDeployments([oauthDeployment("dep_live", { release_id: "rel_on" })]);
+    server.use(
+      http.get(RELEASES_URL, () =>
+        HttpResponse.json({ releases: [releaseSummary("rel_on"), releaseSummary("rel_off")] }),
+      ),
+    );
+    await renderAt("/deployments");
+
+    const drawer = await openDeploy("rel_off");
+    expect(await drawer.findByText("Disabled")).toBeInTheDocument();
+    const alert = within(await drawer.findByRole("alert"));
+    expect(alert.getByText("OAuth sign-in will stop")).toBeInTheDocument();
+    expect(alert.getByText("https://app.acme.com")).toBeInTheDocument();
+    expect(alert.getByText("https://www.acme.com")).toBeInTheDocument();
+    expect(
+      alert.getByText(
+        "This release has OAuth disabled. Applications will no longer be able to start new OAuth sign-ins on these origins:",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("holds the deploy until both the chosen and the live release's OAuth are read", async () => {
+    serveOAuthReleases();
+    serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
+    serveDeployments([
+      oauthDeployment("dep_live", {
+        release_id: "rel_on",
+        targets: [{ origin: "https://app.acme.com" }],
+      }),
+    ]);
+    const answer: Record<string, () => void> = {};
+    server.use(
+      http.get(RELEASES_URL, () => HttpResponse.json({ releases: [releaseSummary("rel_off")] })),
+      http.get(`${API}/oauth_settings/:id`, async ({ params }) => {
+        const id = String(params.id);
+        await new Promise<void>((resolve) => {
+          answer[id] = resolve;
+        });
+        return HttpResponse.json({
+          id,
+          created_at: DEPLOYED_AT,
+          oauth: { enabled: id === OAUTH_ON },
+        });
+      }),
+    );
+    await renderAt("/deployments");
+
+    const drawer = await openDeploy("rel_off");
+    const submit = drawer.getByRole("button", { name: "Deploy release" });
+    expect(await drawer.findByText("Checking status…")).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+
+    // The chosen release alone does not say which issuers the deploy ends.
+    await waitFor(() => expect(answer[OAUTH_OFF]).toBeDefined());
+    answer[OAUTH_OFF]?.();
+    await waitFor(() => expect(answer[OAUTH_ON]).toBeDefined());
+    expect(drawer.getByText("Checking status…")).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+
+    answer[OAUTH_ON]?.();
+    expect(await drawer.findByText("OAuth sign-in will stop")).toBeInTheDocument();
+    expect(drawer.getByText("Disabled")).toBeInTheDocument();
+    expect(submit).toBeEnabled();
+  });
+
+  it("keeps checking a pinned release while the live deployment is unread", async () => {
+    serveOAuthReleases();
+    serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
+    const live = oauthDeployment("dep_live", {
+      release_id: "rel_on",
+      targets: [{ origin: "https://app.acme.com" }],
+    });
+    serveDeployments([live]);
+    await renderAt("/deployments");
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_live" }));
+    let answer: (() => void) | undefined;
+    let releaseRead = false;
+    server.use(
+      http.get(DEPLOYMENTS_URL, async ({ request }) => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json(liveOrAll(request, [live]));
+      }),
+      http.get(`${API}/oauth_settings/:id`, ({ params }) => {
+        releaseRead = true;
+        return HttpResponse.json({
+          id: params.id,
+          created_at: DEPLOYED_AT,
+          oauth: { enabled: true },
+        });
+      }),
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Redeploy" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Redeploy release" }));
+
+    await waitFor(() => expect(releaseRead && answer !== undefined).toBe(true));
+    expect(await drawer.findByText("Checking status…")).toBeInTheDocument();
+    await expect(drawer.findByText("Enabled", undefined, { timeout: 200 })).rejects.toThrow();
+
+    answer?.();
+    expect(await drawer.findByText("Enabled")).toBeInTheDocument();
+  });
+
+  it("checks again when another release is picked", async () => {
+    serveOAuthReleases();
+    serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
+    serveDeployments([]);
+    server.use(
+      http.get(RELEASES_URL, () =>
+        HttpResponse.json({ releases: [releaseSummary("rel_on"), releaseSummary("rel_off")] }),
+      ),
+    );
+    await renderAt("/deployments");
+    const drawer = await openDeploy("rel_on");
+    expect(await drawer.findByText("Enabled")).toBeInTheDocument();
+
+    let answer: (() => void) | undefined;
+    server.use(
+      http.get(`${API}/oauth_settings/:id`, async ({ params }) => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json({
+          id: params.id,
+          created_at: DEPLOYED_AT,
+          oauth: { enabled: false },
+        });
+      }),
+    );
+    await userEvent.click(drawer.getByRole("combobox", { name: "Release" }));
+    await userEvent.click(await screen.findByRole("option", { name: "rel_off" }));
+    const submit = drawer.getByRole("button", { name: "Deploy release" });
+    expect(await drawer.findByText("Checking status…")).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+
+    await waitFor(() => expect(answer).toBeDefined());
+    answer?.();
+    expect(await drawer.findByText("Disabled")).toBeInTheDocument();
+    expect(submit).toBeEnabled();
+  });
+
+  it("says Unknown, warns about nothing and deploys when the settings cannot be read", async () => {
+    serveOAuthReleases();
+    serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
+    serveDeployments([
+      oauthDeployment("dep_live", {
+        release_id: "rel_on",
+        targets: [{ origin: "https://app.acme.com" }],
+      }),
+    ]);
+    server.use(
+      http.get(RELEASES_URL, () => HttpResponse.json({ releases: [releaseSummary("rel_off")] })),
+      http.get(`${API}/oauth_settings/:id`, () =>
+        HttpResponse.json({ code: "internal", message: "down" }, { status: 500 }),
+      ),
+    );
+    await renderAt("/deployments");
+
+    const drawer = await openDeploy("rel_off");
+    expect(await drawer.findByText("Unknown")).toBeInTheDocument();
+    expect(drawer.queryByRole("alert")).not.toBeInTheDocument();
+    expect(drawer.getByRole("button", { name: "Deploy release" })).toBeEnabled();
+  });
+
+  it("holds the rollback until both the restored and the live release's OAuth are read", async () => {
+    serveOAuthReleases();
+    serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
+    serveDeployments([
+      oauthDeployment("dep_live", {
+        release_id: "rel_on",
+        targets: [{ origin: "https://app.acme.com" }],
+      }),
+      oauthDeployment("dep_old", { release_id: "rel_off", status: "inactive" }),
+    ]);
+    const answer: Record<string, () => void> = {};
+    server.use(
+      http.get(`${API}/oauth_settings/:id`, async ({ params }) => {
+        const id = String(params.id);
+        await new Promise<void>((resolve) => {
+          answer[id] = resolve;
+        });
+        return HttpResponse.json({
+          id,
+          created_at: DEPLOYED_AT,
+          oauth: { enabled: id === OAUTH_ON },
+        });
+      }),
+    );
+    await renderAt("/deployments");
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Roll back deployment" }));
+    const submit = drawer.getByRole("button", { name: "Roll back deployment" });
+    await waitFor(() => expect(answer[OAUTH_OFF] && answer[OAUTH_ON]).toBeDefined());
+    answer[OAUTH_OFF]?.();
+    expect(await drawer.findByText("Checking status…")).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+
+    answer[OAUTH_ON]?.();
+    expect(await drawer.findByText("OAuth sign-in will stop")).toBeInTheDocument();
+    expect(submit).toBeEnabled();
+  });
+
+  it("says the picked release keeps OAuth on, with no warning", async () => {
+    serveOAuthReleases();
+    serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
+    serveDeployments([
+      oauthDeployment("dep_live", {
+        release_id: "rel_on",
+        targets: [{ origin: "https://app.acme.com" }],
+      }),
+    ]);
+    server.use(
+      http.get(RELEASES_URL, () => HttpResponse.json({ releases: [releaseSummary("rel_on")] })),
+    );
+    await renderAt("/deployments");
+
+    const drawer = await openDeploy("rel_on");
+    expect(await drawer.findByText("Enabled")).toBeInTheDocument();
+    expect(drawer.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says the restored release has OAuth off and why each issuer stops", async () => {
+    serveOAuthReleases();
+    serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
+    serveDeployments([
+      oauthDeployment("dep_live", {
+        release_id: "rel_on",
+        targets: [{ origin: "https://app.acme.com" }],
+      }),
+      oauthDeployment("dep_old", { release_id: "rel_off", status: "inactive" }),
+    ]);
+    await renderAt("/deployments");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Roll back deployment" }));
+    expect(await drawer.findByText("Disabled")).toBeInTheDocument();
+    const alert = within(await drawer.findByRole("alert"));
+    expect(
+      alert.getByText(
+        "The restored release has OAuth disabled. Applications will no longer be able to start new OAuth sign-ins on this origin:",
+      ),
+    ).toBeInTheDocument();
+    expect(alert.getByText("https://app.acme.com")).toBeInTheDocument();
+  });
+
+  it("names an issuer the earlier deployment did not include", async () => {
+    serveOAuthReleases();
+    serveProject([
+      { pattern: "https://app.acme.com", kind: "primary" },
+      { pattern: "https://new.acme.com", kind: "primary" },
+    ]);
+    serveDeployments([
+      oauthDeployment("dep_live", {
+        release_id: "rel_on",
+        targets: [{ origin: "https://app.acme.com" }, { origin: "https://new.acme.com" }],
+      }),
+      oauthDeployment("dep_old", {
+        release_id: "rel_on",
+        status: "inactive",
+        targets: [{ origin: "https://app.acme.com" }],
+      }),
+    ]);
+    await renderAt("/deployments");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Roll back deployment" }));
+    const alert = within(await drawer.findByRole("alert"));
+    expect(
+      alert.getByText(
+        "This origin is not part of the restored deployment and will refuse sign-in until the next deploy. Applications will no longer be able to start new OAuth sign-ins on it:",
+      ),
+    ).toBeInTheDocument();
+    expect(alert.getByText("https://new.acme.com")).toBeInTheDocument();
+    expect(alert.queryByText("https://app.acme.com")).not.toBeInTheDocument();
+    // The warning carries the origin, so the note does not repeat it.
+    expect(drawer.getAllByText(/not part of the restored deployment/)).toHaveLength(1);
+  });
+
+  it("gives each reason its own origins when the restored release also has OAuth disabled", async () => {
+    serveOAuthReleases();
+    serveProject([
+      { pattern: "https://app.acme.com", kind: "primary" },
+      { pattern: "https://new.acme.com", kind: "primary" },
+    ]);
+    serveDeployments([
+      oauthDeployment("dep_live", {
+        release_id: "rel_on",
+        targets: [{ origin: "https://app.acme.com" }, { origin: "https://new.acme.com" }],
+      }),
+      oauthDeployment("dep_old", {
+        release_id: "rel_off",
+        status: "inactive",
+        targets: [{ origin: "https://app.acme.com" }],
+      }),
+    ]);
+    await renderAt("/deployments");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Roll back deployment" }));
+    const alert = within(await drawer.findByRole("alert"));
+    const [off, dropped] = alert.getAllByRole("list");
+    expect(off).toHaveTextContent(/^https:\/\/app\.acme\.com$/);
+    expect(dropped).toHaveTextContent(/^https:\/\/new\.acme\.com$/);
+  });
+
+  it("names several issuers the earlier deployment did not include", async () => {
+    serveOAuthReleases();
+    const origins = ["https://app.acme.com", "https://new.acme.com", "https://next.acme.com"];
+    serveProject(origins.map((pattern) => ({ pattern, kind: "primary" })));
+    serveDeployments([
+      oauthDeployment("dep_live", {
+        release_id: "rel_on",
+        targets: origins.map((origin) => ({ origin })),
+      }),
+      oauthDeployment("dep_old", {
+        release_id: "rel_on",
+        status: "inactive",
+        targets: [{ origin: "https://app.acme.com" }],
+      }),
+    ]);
+    await renderAt("/deployments");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
+    const alert = within(await screen.findByRole("alert"));
+    expect(
+      alert.getByText(
+        "These origins are not part of the restored deployment and will refuse sign-in until the next deploy. Applications will no longer be able to start new OAuth sign-ins on them:",
+      ),
+    ).toBeInTheDocument();
+    expect(alert.getAllByRole("listitem").map((item) => item.textContent)).toEqual(
+      origins.slice(1),
+    );
+  });
+
+  it("offers a superseded deployment to a rollback under that name", async () => {
+    serveOAuthReleases();
+    serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
+    serveDeployments([
+      oauthDeployment("dep_live", { release_id: "rel_on" }),
+      oauthDeployment("dep_old", { release_id: "rel_off", status: "inactive" }),
+    ]);
+    await renderAt("/deployments");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Roll back deployment" }));
+    const choice = (await drawer.findByRole("radio", { name: /rel_off/ })).closest("label");
+    expect(choice).toHaveTextContent("Superseded");
+  });
+
+  it("leaves out an origin the live deployment froze that is no longer primary", async () => {
+    serveOAuthReleases();
+    serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
+    serveDeployments([
+      oauthDeployment("dep_live", {
+        release_id: "rel_on",
+        targets: [{ origin: "https://app.acme.com" }, { origin: "https://old.acme.com" }],
+      }),
+      oauthDeployment("dep_old", { release_id: "rel_off", status: "inactive" }),
+    ]);
+    await renderAt("/deployments");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for dep_old" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Roll back" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Roll back deployment" }));
+    const alert = within(await drawer.findByRole("alert"));
+    expect(alert.getByText("https://app.acme.com")).toBeInTheDocument();
+    expect(alert.queryByText("https://old.acme.com")).not.toBeInTheDocument();
+  });
+
+  it("says a release with OAuth on is off on a server without OAuth, and warns about nothing", async () => {
+    _setRuntimeForTesting({ mode: "standalone", oauth_enabled: false });
+    serveOAuthReleases();
+    serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
+    serveDeployments([oauthDeployment("dep_live", { release_id: "rel_on" })]);
+    server.use(
+      http.get(RELEASES_URL, () =>
+        HttpResponse.json({ releases: [releaseSummary("rel_on"), releaseSummary("rel_off")] }),
+      ),
+    );
+    await renderAt("/deployments");
+
+    const drawer = await openDeploy("rel_on");
+    expect(await drawer.findByText("Enabled")).toBeInTheDocument();
+    expect(drawer.getByText(SERVER_NOTE)).toBeInTheDocument();
+
+    // Turning it off loses no issuer: none answers on this server now.
+    await userEvent.click(await drawer.findByRole("combobox", { name: "Release" }));
+    await userEvent.click(
+      within(await screen.findByRole("listbox")).getByRole("option", { name: "rel_off" }),
+    );
+    expect(await drawer.findByText("Disabled")).toBeInTheDocument();
+    expect(drawer.queryByText(SERVER_NOTE)).not.toBeInTheDocument();
+    expect(drawer.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("names no origin on the platform project, whose issuer is the server's own", async () => {
+    _setRuntimeForTesting({
+      mode: "standalone",
+      console_project_id: "proj_test",
+      platform_project_id: "proj_test",
+      oauth_enabled: true,
+    });
+    serveOAuthReleases();
+    serveProject([{ pattern: "https://app.acme.com", kind: "primary" }]);
+    serveDeployments([oauthDeployment("dep_live", { release_id: "rel_on" })]);
+    server.use(
+      http.get(RELEASES_URL, () => HttpResponse.json({ releases: [releaseSummary("rel_off")] })),
+    );
+    await renderAt("/deployments");
+
+    const drawer = await openDeploy("rel_off");
+    expect(await drawer.findByText("Disabled")).toBeInTheDocument();
+    expect(drawer.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

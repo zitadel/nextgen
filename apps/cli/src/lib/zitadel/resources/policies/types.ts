@@ -37,9 +37,19 @@ export type PolicyTestFileName<Operation extends string> =
   `${Operation}${typeof POLICY_TEST_SUFFIX}`;
 
 /**
+ * The operation the client admission policy guards, which names its file.
+ */
+export const CLIENT_ADMIT_POLICY_OPERATION = "auth.client.admit" satisfies PolicyOperation;
+
+/**
  * The operation the password policy guards, which names its file.
  */
 export const PASSWORD_POLICY_OPERATION = "auth.factor.password.set" satisfies PolicyOperation;
+
+/**
+ * The operation the sign-up policy guards, which names its file.
+ */
+export const USER_CREATE_POLICY_OPERATION = "user.create" satisfies PolicyOperation;
 
 /**
  * What a policy holds once the policy contract took its body.

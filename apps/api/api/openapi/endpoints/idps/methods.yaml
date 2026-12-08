@@ -1,7 +1,7 @@
 post:
-  operationId: createIdp
-  x-zitadel-cli: idps create
-  summary: Create or revise an identity provider
+  operationId: publishIdp
+  x-zitadel-cli: idp create
+  summary: Publish an identity provider
   description: |
     Creates or revises an identity provider, an external sign-in such as
     Google, from its connection document. If the slug does not already exist,
@@ -234,4 +234,4 @@ post:
           schema:
             $ref: ../../components/error-details.yaml
     default:
-      $ref: createIdp-error-response.yaml
+      $ref: publishIdp-error-response.yaml

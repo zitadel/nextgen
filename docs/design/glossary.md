@@ -65,7 +65,8 @@ Core nouns used across the API. Full endpoint map in [`api/resource-map.md`](api
 |---|---|
 | **project** | See §1. Top-level tenant. |
 | **team** | See §1. Tenant-grouping inside a project. |
-| **app** | An OIDC client / SAML SP registered to consume Zitadel; lives in a project. |
+| **application** | Anything that uses Zitadel, agents included: the software, which holds its clients, SAML and SCIM configs and the APIs it serves; lives in a project. Replaces *app*. See the [identity model](api/identity-model.md#applications). |
+| **client** | A technical integration of an application: its credentials and at most one OAuth config. A confidential client can be a principal, acting as itself or for a user. |
 | **app_group** | A bundle of related apps that share a role/grant container. **LOCKED rename** from today's "project" (the authz container — not the tenant). |
 | **idp** | External identity provider the project federates **to**. Zitadel acts as OIDC/SAML client downstream. |
 | **user** | See §1. Identity inside a project. |
@@ -96,10 +97,10 @@ How a permission check is framed and resolved. Long-form in [ADR 032](../adrs/03
 
 | Term | Meaning |
 |---|---|
-| **principal** | Whatever presents a credential to be checked in a permission decision: a user token, an agent, a service token (`sk_proj_…`, `sk_team_…`), or an origin-bound browser nonce. |
+| **principal** | Whatever presents a credential to be checked in a permission decision: a user token, a client (an agent acts through its application's client), a service token (`sk_proj_…`, `sk_team_…`), or an origin-bound browser nonce. |
 | **scope** | The resolved project/team/resource boundary a permission check runs against, produced by `resource_scope_index` before authorization runs. |
 | **`resource_scope_index`** | A global lookup table mapping a globally-addressable resource id to its project/team scope, consulted by middleware before authorization runs. See [`api/url-architecture.md`](api/url-architecture.md). |
-| **delegation** | An explicit, audited transfer of authority from one principal to another (e.g. a person to an agent), distinct from an agent silently inheriting everything its grantor could do. |
+| **delegation** | Authority to act for a user: the user's consent to a client, a token exchange, or an operator's act-as that the user did not grant. It has one `delegation_id` that the consent, the tokens and every event share, and no token hides who acts. Distinct from silently inheriting everything the user could do; there is no impersonation. See [ADR 082 §7](../adrs/082-oauth-and-oidc-server.md#7-tokens) for the rule, and [ADR 033 §3](../adrs/033-internal-permission-management.md#3-delegation) for what the management API does with a delegated call. |
 
 ---
 
@@ -209,10 +210,10 @@ From the spike in [#1427](https://github.com/zitadel/nextgen/pull/1427) and its 
 
 **RECOMMENDED** — amends [ADR 064 §2](../adrs/064-cli-resource-commands.md) (plural) and settles its §3 (`env`).
 
-- `zitadel <noun> <verb> [id] [flags]`, noun **singular**, like `gh pr create`: `user`, `team`, `session`, `grant`, `idp`, `project`, `schema`, `release`, `deployment`, `origin`, `preview`, `variable`, `env`. Four of the five standard verbs take one object; only `list` reads better plural, and `gh pr list` shows nobody minds. Singular also lets a loop verb and its resource share a word (`preview` / `preview rm`, `deploy` / `deployment list`), and `env` needs no exception.
-- **Three top-level verbs**, because a pipeline runs them: `deploy`, `preview`, `rollback`, the release loop. The shipped top-level commands (`setup`, `apply`, `plan`, `claim`, `doctor`, `start`, `stop`, `status`, `logs`, `eject`, `reset`, `console`) stay.
+- `zitadel <noun> <verb> [id] [flags]`, noun **singular**, like `gh pr create`: `user`, `team`, `session`, `grant`, `idp`, `project`, `schema`, `policy`, `flow-definition`, `event`, `release`, `deployment`, `origin`, `preview`, `variable`, `env`; `branding`, a mass noun, has no other form. Four of the five standard verbs take one object; only `list` reads better plural, and `gh pr list` shows nobody minds. Singular also lets a loop verb and its resource share a word (`preview` / `preview rm`, `deploy` / `deployment list`), and `env` needs no exception.
+- **Two top-level verbs**, because a pipeline runs them: `deploy` and `preview`, the release loop. A rollback is deliberate, not a pipeline step, so it sits under its resource: `deployment rollback`. The shipped top-level commands (`setup`, `apply`, `plan`, `claim`, `doctor`, `start`, `stop`, `status`, `logs`, `eject`, `reset`, `console`) stay.
 - **Verbs:** `list`, `get`, `create`, `update`, `delete` on every resource; `add` / `rm` for membership in a list (`origin add`, `env add`, `preview rm`); `set` for key/value (`variable set`); a state verb where `delete` would lie (`session revoke`, `team deactivate`, `release revoke`).
-- Alpha with no broad adoption: the eleven shipped plural commands are renamed without a deprecation window.
+- The singular is the one documented form. The plural of every noun stays accepted and is never shown: `zitadel users list` runs `zitadel user list`, and help, completion, the reference and every output name the singular. Only a `<noun> <verb>` command answers to its plural; a plural alone runs nothing, so `previews` never deploys a preview.
 
 ---
 

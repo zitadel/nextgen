@@ -1,8 +1,10 @@
+import { SIGN_IN_PREFIX } from "@zitadel/cloud-functions/contract";
 import type { ConsoleAddon } from "@zitadel/console/addon";
 
 import { track } from "./analytics";
 import { startBotCheck } from "./bot-check";
 import { CloudRoot } from "./cloud-root";
+import { startDatadogRum } from "./datadog-rum";
 import { billingScreen } from "./screens/billing";
 import { emailScreen } from "./screens/email";
 import { signUpScreen } from "./screens/sign-up";
@@ -22,14 +24,26 @@ const unreleased = import.meta.env.CLOUD_STAGE !== "production";
 
 // BotID's client loads its challenge from paths only a Vercel deployment
 // serves, so it starts in a preview's build alone. A local production build
-// (`workspace:cloud`) would fail every flow write without the challenge,
+// (`pnpm run cloud`) would fail every flow write without the challenge,
 // while the functions' check answers human outside Vercel anyway.
 if (import.meta.env.CLOUD_STAGE === "preview") startBotCheck();
+
+// Datadog RUM on the cloud's deployments, production and previews, each its
+// own `env`; a local build (`pnpm run cloud`) reports nothing.
+const stage = import.meta.env.CLOUD_STAGE;
+if (stage === "production" || stage === "preview") {
+  startDatadogRum({
+    applicationId: import.meta.env.CONSOLE_DATADOG_RUM_APPLICATION_ID,
+    site: import.meta.env.CONSOLE_DATADOG_SITE,
+    env: stage,
+    version: import.meta.env.CONSOLE_VERSION,
+  });
+}
 
 /**
  * The hosted cloud's add-on to the console (Console ADR 0006): what only the
  * cloud's console build carries, through the slots of the console's contract.
- * Vercel's insights and the account provisioning on every page; Billing,
+ * Vercel's insights, Datadog RUM and the account provisioning on every page; Billing,
  * Support and Email in Settings; the sign-up page; and the sign-in widget's
  * calls through the functions' bot check. All backed by `apps/cloud-functions`.
  */
@@ -39,7 +53,7 @@ export const addon: ConsoleAddon = unreleased
       track,
       screens: [billingScreen, supportScreen, emailScreen],
       signedOutScreens: [signUpScreen],
-      signInApiBase: "/cloud/zitadel",
+      signInApiBase: SIGN_IN_PREFIX,
     }
   : {
       Root: CloudRoot,

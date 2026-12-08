@@ -67,7 +67,7 @@ export function sdkSample(
   const lines = [
     ...setup(auth, csrf),
     "",
-    `${callExpression(`${result}await client.${method}`, args)};`,
+    `${callExpression(`${result}await api.${method}`, args)};`,
   ];
   return lines.join("\n");
 }
@@ -102,11 +102,14 @@ export function clientMethod(operationId: string): string {
   return camel.charAt(0).toLowerCase() + camel.slice(1);
 }
 
-export type Authentication = "none" | "secret" | "session";
+export type Authentication = "none" | "secret" | "person" | "session";
 
 // A project secret is the server-side credential: the bearer the oauth2 scheme
 // accepts. An operation that accepts only the session cookie is called from
 // the browser, through the framework SDK's proxy, which carries the cookie.
+// A person's own operation (x-zitadel-self) takes no project secret, which is
+// no person: its bearer is a token issued for the person, and its sample is
+// the browser's unless a bearer is chosen.
 export function authentication(operation: OperationObject, request?: RequestData): Authentication {
   const requirements = operation.security ?? [];
   if (requirements.length === 0 || requirements.some((item) => Object.keys(item).length === 0)) {
@@ -124,36 +127,60 @@ export function authentication(operation: OperationObject, request?: RequestData
   ) {
     return "session";
   }
-  return requirements.some((item) => "oauth2" in item) ? "secret" : "session";
+  if (!requirements.some((item) => "oauth2" in item)) {
+    return "session";
+  }
+  if ((operation as { "x-zitadel-self"?: unknown })["x-zitadel-self"] !== true) {
+    return "secret";
+  }
+  return !request && requirements.some((item) => "sessionCookie" in item) ? "session" : "person";
 }
 
 function setup(auth: Authentication, csrf: boolean): string[] {
   if (auth === "session") {
+    const project = `configureZitadel({ projectId: ${JSON.stringify(exampleProjectId)} })`;
+    if (!csrf) {
+      return [
+        'import { configureZitadel, getApi } from "@zitadel/api/config";',
+        "",
+        "// In the browser, through the SDK proxy: the session cookie authenticates the call.",
+        `const api = getApi(${project});`,
+      ];
+    }
     return [
+      'import { createZitadelApi } from "@zitadel/api/client";',
       'import { configureZitadel, getApi } from "@zitadel/api/config";',
-      ...(csrf ? ['import { setApiCsrfToken } from "@zitadel/api/runtime/auth";'] : []),
       "",
       "// In the browser, through the SDK proxy: the session cookie authenticates the call.",
-      `const client = getApi(configureZitadel({ projectId: ${JSON.stringify(exampleProjectId)} }));`,
-      ...(csrf
-        ? [
-            "",
-            "// A write the session cookie authenticates carries the session's CSRF token.",
-            "setApiCsrfToken((await client.getMySessionCsrfToken()).csrf_token);",
-          ]
-        : []),
+      `const session = getApi(${project});`,
+      "",
+      "// A write the session cookie authenticates carries the session's CSRF token.",
+      "const { csrf_token } = await session.getMySessionCsrfToken();",
+      "const api = createZitadelApi(",
+      "  session.client.with({",
+      "    fetch: (input, init) => {",
+      "      const headers = new Headers(init?.headers);",
+      '      headers.set("X-Zitadel-CSRF", csrf_token);',
+      "      return fetch(input, { ...init, headers });",
+      "    },",
+      "  }),",
+      ");",
     ];
   }
 
   return [
-    'import { createZitadelClient } from "@zitadel/api/client";',
+    'import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";',
     "",
-    "const client = createZitadelClient({",
-    `  baseUrl: ${baseUrl},`,
+    "const api = createZitadelApi(",
+    "  new ZitadelClient({",
+    `    baseUrl: ${baseUrl},`,
     ...(auth === "secret"
-      ? ["  token: process.env.ZITADEL_PROJECT_SECRET!, // server-side only"]
-      : []),
-    "});",
+      ? ["    token: process.env.ZITADEL_PROJECT_SECRET!, // server-side only"]
+      : auth === "person"
+        ? ["    token: process.env.ZITADEL_ACCESS_TOKEN!, // a token issued for the person"]
+        : []),
+    "  }),",
+    ");",
   ];
 }
 
@@ -267,14 +294,17 @@ function returnsContent(operation: OperationObject): boolean {
 }
 
 const verbs =
-  /^(?:add|begin|build|complete|create|delete|exchange|finish|get|init|issue|list|patch|query|remove|revoke|rollback|set|submit|update|verify)(?=[A-Z])/;
+  /^(?:accept|add|build|cancel|complete|create|deactivate|delete|exchange|get|list|lookup|publish|query|reject|remove|revoke|rollback|set|submit|update|verify)(?=[A-Z])/;
 
-// What the call returns, named after the operation: getUserByID's is `user`.
+/**
+ * What the call returns, named after the operation: getUser's is `user`, and
+ * `result` where that would take the sample's own `api` or `session`.
+ */
 function resultName(method: string): string {
   const noun = method.replace(verbs, "").replace(/By[A-Z][A-Za-z]*$/, "");
   if (noun === method || noun === "") return "result";
   const name = noun.charAt(0).toLowerCase() + noun.slice(1);
-  return name === "client" ? "result" : name;
+  return name === "api" || name === "session" ? "result" : name;
 }
 
 /** The call, laid out as a formatter lays it out in 80 columns. */

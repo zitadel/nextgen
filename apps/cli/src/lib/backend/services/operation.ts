@@ -171,6 +171,9 @@ export class Operation {
   readonly paging: ApiOperation["paging"];
   readonly cli: string | null;
   readonly destructive: boolean;
+  readonly readOnly: boolean;
+  readonly plane: ApiOperation["plane"];
+  readonly returnsSecret: boolean;
   private readonly record: ApiOperation;
 
   /**
@@ -190,6 +193,9 @@ export class Operation {
     this.paging = record.paging;
     this.cli = record.cli;
     this.destructive = record.destructive;
+    this.readOnly = record.readOnly;
+    this.plane = record.plane;
+    this.returnsSecret = record.returnsSecret;
     this.record = record;
   }
 
@@ -276,8 +282,8 @@ export class Operation {
   /**
    * Why the CLI cannot call this operation, or `undefined` when it can. It holds
    * a project secret and nothing else: an operation only an end user's session
-   * cookie authenticates is theirs, and a cookie parameter (the login flow's
-   * `_zflow`) is state only a browser carries.
+   * cookie authenticates is theirs, and a cookie the operation reads (the login
+   * flow's `_zflow_{flow_id}`) is state only a browser carries.
    *
    * @returns The reason, or undefined when it can be called.
    */
@@ -285,13 +291,13 @@ export class Operation {
     if (this.auth === "session") {
       return `${this.id} is authenticated by an end user's session cookie, and the CLI holds a project secret`;
     }
-    const cookie = this.parameters.find((parameter) => {
-      return parameter.in === "cookie";
-    });
-    if (cookie === undefined) {
+    if (this.auth === "person") {
+      return `${this.id} reads the person who calls it, authenticated by their session cookie or a token issued for them, and the CLI holds a project secret, which is no person`;
+    }
+    if (this.record.cookie === null) {
       return undefined;
     }
-    return `${this.id} reads the ${cookie.name} cookie, which only a browser carries`;
+    return `${this.id} reads the ${this.record.cookie} cookie, which only a browser carries`;
   }
 
   /**
@@ -448,8 +454,8 @@ export class Operation {
  * @remarks
  * A Service Layer (Fowler, PoEAA) over the generated API client, which plays
  * the Gateway: it sends a request for an operation the way the client sends its
- * own, with the same server, credential, signal and timeout. A destructive
- * operation is sent only through a client that may reach them. Which operation
+ * own, with the same server, credential, signal and timeout. It asks no
+ * consent: the `api` command does, from `operation.destructive`. Which operation
  * to send is {@link Operation}'s to answer, and needs no client.
  */
 export class OperationService extends ApiService {
@@ -461,7 +467,6 @@ export class OperationService extends ApiService {
    * @param request - The request.
    * @returns The status and the body, as the server sent it.
    * @throws BackendError for any failure the server or the transport answered.
-   * @throws Error for a destructive request through a client that may not reach them.
    */
   async call(request: ApiRequest): Promise<ApiResponse> {
     const response = await this.send(request);
@@ -523,22 +528,14 @@ export class OperationService extends ApiService {
   }
 
   /**
-   * Send one request and answer it as it came off the wire. Every request goes
-   * out here, so a destructive one through a client that may not reach them is
-   * refused here, whichever call sent it.
+   * Send one request and answer it as it came off the wire.
    *
    * @param request - The request.
    * @returns The status and the body, not yet escaped.
    * @throws BackendError for any failure the server or the transport answered.
-   * @throws Error for a destructive request on a client that may not reach
-   * them, which is a caller that did not ask for consent rather than anything
-   * that went wrong at run time — as reaching one on the client itself is.
    */
   private async send(request: ApiRequest): Promise<RawResponse> {
     const connection = connectionOf(this.client);
-    if (request.operation.destructive && !connection.destructive) {
-      throw new Error(`${request.operation.id} is destructive: reach it through allowDestructive`);
-    }
     const url = request.operation.urlOn(connection.baseUrl, request);
     const headers = new Headers({
       accept: "application/json",

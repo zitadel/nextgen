@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
@@ -82,10 +82,28 @@ func (h *Harness) EnsurePasswordPolicy(t testing.TB) *service.PasswordPolicy {
 	if h.passwordPolicy.value == nil {
 		engine, err := policy.New()
 		require.NoError(t, err)
-		h.passwordPolicy.value, err = service.NewPasswordPolicy(engine, policies, hasherFactory.Default(), db)
+		h.passwordPolicy.value, err = service.NewPasswordPolicy(service.NewPolicyGates(engine, policies, policyDecisions(db)), hasherFactory.Default(), db)
 		require.NoError(t, err)
 	}
 	return h.passwordPolicy.value
+}
+
+// EnsureUserCreatePolicy is the sign-up gate the server wires: the embedded
+// policy catalog and the project's user.create instance, resolved through the
+// policy service.
+func (h *Harness) EnsureUserCreatePolicy(t testing.TB) *service.UserCreatePolicy {
+	t.Helper()
+	policies := h.EnsurePolicyService(t)
+	h.userCreatePolicy.mutex.Lock()
+	defer h.userCreatePolicy.mutex.Unlock()
+
+	if h.userCreatePolicy.value == nil {
+		engine, err := policy.New()
+		require.NoError(t, err)
+		h.userCreatePolicy.value, err = service.NewUserCreatePolicy(service.NewPolicyGates(engine, policies, policyDecisions(h.EnsureServiceDB(t))))
+		require.NoError(t, err)
+	}
+	return h.userCreatePolicy.value
 }
 
 func (h *Harness) EnsureHasherFactory(t testing.TB) *crypto.HasherFactory {
@@ -143,4 +161,10 @@ func (h *Harness) EnsureMasterKey(t testing.TB) *domain.MasterKeys {
 		require.NoError(t, err)
 	}
 	return h.masterKeys.value
+}
+
+// policyDecisions records the gates' decisions as the server does by default:
+// denials only.
+func policyDecisions(db service.StatementPool) *service.PolicyDecisionRecorder {
+	return service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: service.PolicyDecisionsDeny}, db)
 }

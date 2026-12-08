@@ -89,6 +89,7 @@ see [§ Drift notes](#drift-notes).
 | `billing` | read-write-only | Tier/subscription/payment — no `billing.create`. |
 | `branding` | manage | Immutable revisions: `write` publishes a revision; no update or delete. Already matches OpenAPI. |
 | `policy` | manage | Operation policies (ADR 066), immutable revisions: `write` publishes a revision; no update or delete. |
+| `oauth_settings` | manage | A project's OAuth settings, immutable revisions: `write` publishes a revision through a release (the only writer); no update or delete. |
 | `domain`, `origin`, `webhook` | manage | Project-scoped collections; `write` = create + update; `delete` separate. Class covers the full set; grant `write` and/or `delete`, never a `manage` permission. |
 | `feature` | read-write-only | Project feature configuration has no independent create/delete lifecycle. |
 | `import` | job-lifecycle | Start job (`create`); poll status (`read`). |
@@ -125,10 +126,12 @@ the target catalog for the planned paths in
 
 | Permission | Endpoints / intended operations | Notes |
 |---|---|---|
-| `branding.read` | `GET /branding`, `GET /branding/{id}` | Read/list immutable branding revisions. |
+| `branding.read` | `GET /branding`, `GET /branding/{branding_id}` | Read/list immutable branding revisions. |
 | `branding.write` | `POST /branding` | Publish a new immutable revision; no separate create/delete permission. |
 | `policy.read` | `GET /policies/revisions/{revision_id}` | Read operation policy revisions. |
 | `policy.write` | `POST /policies` | Publish a new immutable policy revision. |
+| `oauth_settings.read` | `GET /oauth_settings/{oauth_settings_id}` | Read an OAuth settings revision. |
+| `oauth_settings.write` | `POST /releases/build` with `oauth` in the bundle | Publish a new immutable OAuth settings revision; a release is the only writer. |
 | `domain.read` | Read/list `/projects/{id}/domains` | Domain context known to Zitadel; does not imply DNS/TLS infrastructure management. |
 | `domain.write` | Add/update a domain | Create + manage. |
 | `domain.delete` | Remove a domain | |
@@ -157,7 +160,7 @@ the corresponding resource permission.
 | `team.create` | `POST /teams` | |
 | `team.read` | `POST /teams/query`, `GET /teams/{id}`, `POST /users/query` with `expand: ["lifecycle_owner_team"]` | Team resource only. Does **not** imply `team_membership.*` or `user.*`. Required on top of `user.read` to resolve `metadata.lifecycle_owner_team_id` into the team itself — the id alone is served unconditionally. **Drift ([ADR 036](../../adrs/036-api-credential-planes.md)):** granular scopes are not minted yet, so an operator project secret satisfies this interim — preview secrets do not. Tighten when #420 lands. **Sessions ([#1300](https://github.com/zitadel/nextgen/issues/1300)):** a Console session carries no scopes, so on `POST /users/query` alone the resolver answers instead: the session needs `viewer` on the target project, the finest read role the system catalog has ([ADR 054](../../adrs/054-customer-collaboration-grants.md) §5). A partial foothold still lists, but gets 403 on the expansion. The other endpoints in this row keep requiring the scope. |
 | `team.write` | `PATCH /teams/{id}` | Team attributes only. Does **not** imply `team_membership.*`, invitations, or billing. **Personal team:** the platform user a personal team is created for holds `editor` scoped to that team, so they can read and rename it and nothing else; it stands in for [ADR 054](../../adrs/054-customer-collaboration-grants.md) §2's `team.owner` until that relation is seeded. Other users and teams there are outside the grant's scope and answer 404 like unknown ids ([#2112](https://github.com/zitadel/nextgen/issues/2112)); lists answer with a partial view. |
-| `team.delete` | `DELETE /teams/{id}` | Deactivates and tombstones the team, cascading to memberships and lifecycle-owned users (ADR 024). |
+| `team.delete` | `DELETE /teams/{id}` | Deactivates and tombstones the team, cascading to memberships and lifecycle-owned users (ADR 024). Deactivating a team that holds a role on another project through a team grant also needs the caller to hold at least that role there; one that owns a project is refused with `team.owns_project`, one whose cascade would leave a team that owns a project without an active member with `proj.last_owner`, and on the platform project one that owns an active account's lifecycle is an operator's ([ADR 094](../../adrs/094-project-permission-model.md) §7). |
 
 ### Users
 
@@ -169,11 +172,11 @@ the corresponding resource permission.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `user.create` | `POST /users` | |
+| `user.create` | `POST /users` | With `team_id`, the new membership confers the team's roles, so the caller must also pass `team_membership.create`'s rule on that team ([ADR 094](../../adrs/094-project-permission-model.md) §7). |
 | `user.read` | `POST /users/query`, `GET /users/{id}`, `GET /users/{id}/identity_links`, `GET /users/{id}/passkeys`, `GET /users/{id}/password` | Get + list; full representation for now. Listing is `POST /users/query` — there is no `GET /users`. `project_id` is optional and defaults to the credential's project; a session may name another project it holds a grant on (#1300), a project secret only its own. |
-| `user.write` | `PATCH /users/{id}`, non-credential action verbs (e.g. `verify_email`) | Profile / attribute edits. Does **not** include setting another user's password — see `user.set_password`. `PATCH /users/{id}` takes the full project secret (`project.write`; the `user.write` scope is not checked) or a Console session, and needs editor access on the user's project. An editor can change any user's attributes there, identifiers and its own included, and move a user to another schema of the project. That is safe only while no sign-in method trusts the email alone: `magic_link` or `otp` must revisit this level (`internal/domain/schema_designation.go:68`). |
-| `user.set_password` | `PUT /users/{id}/password` | **Credential-tier, account-takeover-grade.** Admin sets/resets *another* user's password. Held separately so a profile-editor / help-desk role can hold `user.write` without it. OpenAPI tags this endpoint `user.write` today (see [Drift notes](#drift-notes)). Reserve `user.reset_mfa` / similar for future admin factor-reset endpoints. |
-| `user.delete` | `DELETE /users/{id}` | Takes the full project secret (`project.write`; the `user.delete` scope is not checked) or a Console session, and needs admin access on the user's project. |
+| `user.write` | `PATCH /users/{id}`, non-credential action verbs (e.g. `verify_email`) | Profile / attribute edits. Does **not** include setting another user's password — see `user.set_password`. `PATCH /users/{id}` takes the full project secret (`project.write`; the `user.write` scope is not checked) or a Console session, and needs editor access on the user's project. An editor can change any user's other attributes there and move a user to another schema of the project. A change to the attribute the schema designates with `x-identifier`, or a move to a schema that designates another, asks `admin`, and for a user of the platform project the cover check: the caller holds, on every project, at least each role the user holds there, and `platform#operator` when the user does. On the platform project only an operator changes another user's identifier ([ADR 094](../../adrs/094-project-permission-model.md) §4). |
+| `user.set_password` | `PUT /users/{id}/password`, `POST /users/{id}/passkeys/registrations`, `POST /users/{id}/passkeys/registrations/{registration_id}` | **Credential-tier, account-takeover-grade.** Admin sets/resets *another* user's password. Asks `admin` on the user's project, the cover check for a user of the platform project, and on the reserved platform project an operator (its admins where the deployment names none); the Console cookie does not call these yet ([ADR 094](../../adrs/094-project-permission-model.md) §4, §5). Held separately so a profile-editor / help-desk role can hold `user.write` without it. OpenAPI tags this endpoint `user.write` today (see [Drift notes](#drift-notes)). Reserve `user.reset_mfa` / similar for future admin factor-reset endpoints. |
+| `user.delete` | `DELETE /users/{id}` | Takes the full project secret (`project.write`; the `user.delete` scope is not checked) or a Console session, and needs admin access on the user's project, and the cover check for a user of the platform project, where another user's deletion is an operator's (its admins' where the deployment names none). On the platform project only an operator deletes another user ([ADR 094](../../adrs/094-project-permission-model.md) §4). |
 
 `/me` and `/me/memberships` are self-access and do not require system
 permissions — they are gated by the session/credential itself. That includes
@@ -181,6 +184,16 @@ permissions — they are gated by the session/credential itself. That includes
 against) and `GET /users/me/teams` (the caller's own roster). A user changing
 their **own** password/factors is self-service (`/me`-gated), **not**
 `user.set_password`.
+
+A token issued for a person reads their own as their session does, capped by
+the scope of what each read returns: `user.read` for `GET /users/me`, its
+`passkeys`, `identity_links` and `password`; `project.read` for
+`GET /users/me/projects`; `team.read` for `/teams`; `schema.read` for
+`/schema`; `session.read` for `/sessions`, which lists their own sessions
+([ADR 094 §6](../../adrs/094-project-permission-model.md#6-a-persons-own-reads-take-their-token)).
+The scope is a ceiling, not a permission: no Check is asked. A project secret
+is no person and reads none of them. `PATCH /users/me` and the `/sessions/me`
+operations stay with the session cookie.
 
 **Factor lifecycle** (passkey / OTP / recovery-code enroll, verify, remove) is
 **not** a `user.*` permission — factor mutations flow through `auth_attempts`
@@ -194,10 +207,10 @@ their **own** password/factors is self-service (`/me`-gated), **not**
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `team_membership.create` | `POST /teams/{id}/memberships`, `POST /team_memberships` | Prefer nested create; flat create with `team_id` in body is legacy. |
+| `team_membership.create` | `POST /teams/{team_id}/memberships` | Adds an existing user of the team's project. The handler asks `admin` on the project: a membership can carry admin. For a team of the platform project, the membership confers every role the team holds, so the caller must also hold at least each of them; to a team that owns a project, only an active member of that team or an operator adds one, and the gate asks that membership instead of `admin` on the team's project, except that where the deployment names no operator an admin of the platform project may add one to such a team without an active member (ADR 054 §8, `owning_team_recovery`) ([ADR 094](../../adrs/094-project-permission-model.md) §7). |
 | `team_membership.read` | `GET /teams/{id}/memberships`, `GET /team_memberships/{id}`, `GET /users/{id}/teams`, `GET /users/{id}` with `team_id`, `POST /users/query` with `expand: ["teams"]` or a `team_id` filter | Required on top of `user.read` for the user-side membership reads: reading users is not reading memberships. The `team_id` filter is gated with the expansion — it answers "who is in this team" a page at a time, which is the same read. **Drift ([ADR 036](../../adrs/036-api-credential-planes.md)):** granular scopes are not minted yet and memberships have no RSI kind, so an operator project secret satisfies this interim — preview secrets do not. Tighten when #420 lands. **Sessions ([#1300](https://github.com/zitadel/nextgen/issues/1300)):** a Console session carries no scopes, so on `POST /users/query`, `GET /users/{id}` with `team_id` and `GET /users/{id}/teams` the resolver answers instead: the session needs `viewer` on the target project, the finest read role the system catalog has ([ADR 054](../../adrs/054-customer-collaboration-grants.md) §5). A partial foothold still lists, but gets 403 on the expansion. The other endpoints in this row keep requiring the scope. |
 | `team_membership.write` | `PATCH /team_memberships/{id}` | Role changes within a membership (replaces old `team.roles.assign`). |
-| `team_membership.delete` | `DELETE /team_memberships/{id}` | |
+| `team_membership.delete` | `DELETE /teams/{team_id}/memberships/{user_id}` | The handler asks `admin` on the project, and holds removal to `team_membership.create`'s rule, since it ends the roles the team gave ([ADR 094](../../adrs/094-project-permission-model.md) §7). Refused with `proj.last_owner` for the last active member of a team that owns a project. |
 
 ### Team invitations (MVP: folded)
 
@@ -248,9 +261,9 @@ grant them via `team.write`.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `application.read` | `GET /applications/{id}`; `POST /applications/query` (#2789), `GET /applications/{id}/revisions` and `GET /applications/revisions/{revision_id}` **not yet exposed** | Never returns a client secret. ADR 063 §4 requires the revision reads before a release can pin an application (#2790); they carry the same scope as the get. |
-| `application.write` | `POST /applications` | Create + revise: the `slug` in the submitted document decides whether it creates a registered application or appends a revision to an existing one in the project. A new client's secret is returned once. |
-| `application.delete` | `DELETE /applications/{id}` | **Not yet exposed** — target shape. |
+| `application.read` | `GET /applications/{application_id}`, `GET /applications/revisions/{revision_id}`; `POST /applications/query` (#2789) and `GET /applications/{application_id}/revisions` **not yet exposed** | Never returns a client secret. A release pins an application revision, which the revision get reads (ADR 063 §4); they carry the same scope as the get. |
+| `application.write` | `POST /applications`, `POST /applications/{application_id}/client_secret/rotate` | Create + revise: the `slug` in the submitted document decides whether it creates a registered application or appends a revision to an existing one in the project. A new client's secret is returned once. Replacing a client's secret is an update of the application, as a retry with the same `Idempotency-Key` already was: it asks the editor relation on the project, as a publish does, and returns the new secret once. Its `revoke` ends the previous secrets, a removal under `.write` for the same reason. |
+| `application.delete` | `DELETE /applications/{application_id}` | **Not yet exposed** — target shape. |
 
 ### Identity providers
 
@@ -258,9 +271,9 @@ grant them via `team.write`.
 
 | Permission | Endpoints | Notes                                                                                                                                                         |
 |---|---|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `idp.read` | `POST /idps/query`, `GET /idps/{id}`, `GET /idps/{id}/revisions`, `GET /idps/revisions/{revision_id}` | Get + list; list is project-scoped. Config files reference a connection by `slug`; the query resolves one with `equals` on `slug`, as teams resolve a name. Revision reads carry the same scope as the get. |
+| `idp.read` | `POST /idps/query`, `GET /idps/{idp_id}`, `GET /idps/{idp_id}/revisions`, `GET /idps/revisions/{revision_id}` | Get + list; list is project-scoped. Config files reference a connection by `slug`; the query resolves one with `equals` on `slug`, as teams resolve a name. Revision reads carry the same scope as the get. |
 | `idp.write` | `POST /idps` | Create + revise: the `slug` in the submitted document decides whether it creates a connection or appends a revision to an existing connection in the project. |
-| `idp.delete` | `DELETE /idps/{id}` | **Not yet exposed** — target shape.                                                                                                                           |
+| `idp.delete` | `DELETE /idps/{idp_id}` | **Not yet exposed** — target shape.                                                                                                                           |
 
 ### App groups
 
@@ -284,9 +297,9 @@ assignment). This is the `/grants` management resource — **not** OAuth
 | Permission | Endpoints | Notes |
 |---|---|---|
 | `grant.create` | `POST /grants` | Bind a principal to an application, role, or permission at a scope. |
-| `grant.read` | `GET /grants/{id}` | |
-| `grant.write` | `PATCH /grants/{id}` | Update an existing binding (e.g. role change on an application grant). |
-| `grant.delete` | `DELETE /grants/{id}` | Revoke access. |
+| `grant.read` | `GET /grants/{grant_id}` | |
+| `grant.write` | `PATCH /grants/{grant_id}` | Update an existing binding (e.g. role change on an application grant). |
+| `grant.delete` | `DELETE /grants/{grant_id}` | Revoke access. |
 
 ### Schemas (user schemas)
 
@@ -296,14 +309,14 @@ User profile / directory schema definitions. URL stays `/schemas`; permission
 prefix is `schema.*` for now. Rename to `user_schema.*` is optional if another
 schema type appears — same compound-type rule as `team_membership`. Endpoints
 are in [`resource-map.md`](resource-map.md#user-schemas); create, list, and get
-exist today (`schema.write` covers create) — `PATCH`/`DELETE /schemas/{id}` are
+exist today (`schema.write` covers create) — `PATCH`/`DELETE /schemas/{schema_id}` are
 not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `schema.read` | `GET /schemas`, `GET /schemas/{id}` | Get + list; list is project-scoped. |
-| `schema.write` | `POST /schemas`, `PATCH /schemas/{id}` | Create + manage. `POST /schemas` exists (OpenAPI `schema.write`); `PATCH` **not yet exposed**. |
-| `schema.delete` | `DELETE /schemas/{id}` | **Not yet exposed** — target shape. |
+| `schema.read` | `GET /schemas`, `GET /schemas/{schema_id}` | Get + list; list is project-scoped. |
+| `schema.write` | `POST /schemas`, `PATCH /schemas/{schema_id}` | Create + manage. `POST /schemas` exists (OpenAPI `schema.write`); `PATCH` **not yet exposed**. |
+| `schema.delete` | `DELETE /schemas/{schema_id}` | **Not yet exposed** — target shape. |
 
 ### Flow definitions
 
@@ -311,9 +324,9 @@ not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `flow_definition.read` | `GET /flow_definitions`, `GET /flow_definitions/{id}` | Get + list. Validate / simulate read-only probes are **planned**, not yet exposed. |
+| `flow_definition.read` | `GET /flow_definitions`, `GET /flow_definitions/{flow_definition_id}` | Get + list. Validate / simulate read-only probes are **planned**, not yet exposed. |
 | `flow_definition.write` | `POST /flow_definitions` | Publishes a new revision. A revision's status is fixed at creation, so there are no lifecycle verbs. |
-| `flow_definition.delete` | — | `DELETE /flow_definitions/{id}` was removed in [#530](https://github.com/zitadel/nextgen/issues/530); the scope stays until retirement is decided ([#536](https://github.com/zitadel/nextgen/issues/536)). |
+| `flow_definition.delete` | — | `DELETE /flow_definitions/{flow_definition_id}` was removed in [#530](https://github.com/zitadel/nextgen/issues/530); the scope stays until retirement is decided ([#536](https://github.com/zitadel/nextgen/issues/536)). |
 
 ### Sessions
 
@@ -324,13 +337,22 @@ not yet exposed.
 >
 > **Held by:** runtime-plane `session.write` belongs to the first-party app /
 > flow-engine backend (`sk_proj_`), **not** admin bundles, `sk_team_`, or browser
-> nonces. Operator `session.read` / `session.delete` are the admin/bundle grants.
+> nonces. `session.read` / `session.delete` are admin grants: each session records
+> the IP and user agent its user signed in from, so no viewer bundle holds them.
+>
+> **Relations of its own ([ADR 094](../../adrs/094-project-permission-model.md) §2–§3):**
+> `session` is the catalog's first type below a project.
+> `define reader: user or admin from project` and
+> `define revoker: user or admin from project`, where `project` and `user` are
+> implied by the session's own row and never assigned. A session is read and
+> ended by its own user, by an admin of its project (an owning team's member
+> included) and by operators; a viewer or an editor is refused.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `session.read` | `POST /sessions/query`, `GET /sessions/{id}` | Operator list + get. |
+| `session.read` | `POST /sessions/query`, `GET /sessions/{id}`, `GET /users/me/sessions` | List: `admin` on the project. Get: `session#reader`. `GET /users/me/sessions` is self-access: a person's own sessions, the scope capping their token. |
 | `session.write` | `POST /sessions`, `POST /sessions/exchange` | App plane: optional anonymous shell; handoff exchange (create or upgrade authenticated session). |
-| `session.delete` | `DELETE /sessions/{id}` | Operator revoke. |
+| `session.delete` | `DELETE /sessions/{id}` | Revoke: `session#revoker`. |
 
 ### Auth attempts
 
@@ -354,7 +376,7 @@ not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `events.read` | `GET /events/{id}`, `GET /events` | All audit categories (`request`, `auth`, `session`, `admin`, `entity`, `signal`). Filter with `category` / `event_type`. |
+| `events.read` | `GET /events/{event_id}`, `GET /events` | All audit categories (`request`, `auth`, `session`, `admin`, `entity`, `signal`). Filter with `category` / `event_type`. The IP and user agent a request came from (`metadata.client.ip`, `metadata.client.user_agent`) are answered only to an admin of the project, as a session's are ([ADR 094](../../adrs/094-project-permission-model.md), escalation path 6). |
 
 ### Imports
 
@@ -399,6 +421,7 @@ Full control over a project and its project-scoped resources.
 project.create, project.read, project.write, project.delete,
 branding.read, branding.write,
 policy.read, policy.write,
+oauth_settings.read, oauth_settings.write,
 domain.read, domain.write, domain.delete,
 feature.read, feature.write,
 origin.read, origin.write, origin.delete,
@@ -433,6 +456,7 @@ Read-only access to all project resources.
 project.read,
 branding.read,
 policy.read,
+oauth_settings.read,
 domain.read,
 feature.read,
 origin.read,
@@ -447,11 +471,13 @@ app_group.read,
 grant.read,
 schema.read,
 flow_definition.read,
-session.read,
 auth_attempt.read,
 events.read,
 import.read
 ```
+
+`session.read` is not in this bundle: a viewer reads no session, its own
+excepted ([ADR 094](../../adrs/094-project-permission-model.md) §3).
 
 ### `team_admin`
 
@@ -586,8 +612,38 @@ not define that implication. This PR declares `domain.*`, `feature.*`,
 request the final names. Their resource-specific endpoints and enforcement
 remain planned; declaring a scope does not make an absent endpoint available.
 
+**Grants.** OpenAPI names `grant.create`, `grant.read` and `grant.delete` on
+the grant operations, which used the project's scopes before. `grant.write`
+waits for `PATCH /grants/{grant_id}`.
+
+**Removals that stay on a `.write` scope.** An operation that removes names
+its resource's own `.delete` scope, and `check-openapi-rules` holds that.
+Three do not, each where its gate asks `editor` (the `open` rows of
+`authz_contract_internal_test.go`):
+
+- `deleteVariable` stays on `variable.write`. A `null` in `setVariables`
+  removes a variable under the same scope, and whoever may overwrite a value
+  can already destroy it, so a second scope would protect nothing.
+- `removeProjectPreview` and `revokeRelease` stay on `deployment.write` and
+  `release.write`. One ends a preview early and keeps its deployments; the
+  other marks a release revoked and keeps it.
+
+**Project invitations take the grant scopes.** An invitation to a project
+([ADR 086](../../adrs/086-invitations.md)) ends in a grant, and its gate asks
+what creating a grant asks. So `createInvitation` names `grant.create`,
+`listInvitations` and `getInvitation` name `grant.read`, and
+`cancelInvitation` names `grant.delete`. They named `project.write` until a
+person's token reached them: a client allowed to change a project could
+then have created an `admin` invitation. Unlike `deleteVariable` above, the
+write does not stand in for the removal: `createInvitation` with
+`replaces_invitation_id` deletes the original, so of a person's token it
+asks `grant.delete` too, and `grant.read` when it sends no `metadata` and so
+answers with the original's. Team invitations stay open question 8.
+
+`variable`, `deployment` and `release` have no rows in this catalog yet.
+
 **Undeclared resource types.** Many other catalog resources have no OpenAPI scope
-entries yet (e.g. `grant`, `team_membership`, `billing`). `/schemas`
+entries yet (e.g. `billing`; of `team_membership`, `.write` is not declared). `/schemas`
 now appears in [`resource-map.md`](resource-map.md#user-schemas) but exposes only
 create/list/get — `schema.write` covers create today, while update and
 `schema.delete` remain target behavior without `PATCH`/`DELETE` endpoints.
@@ -602,11 +658,18 @@ create/list/get — `schema.write` covers create today, while update and
 | Session and auth-attempt endpoint scopes were undeclared | `session.*`, `auth_attempt.*` declared | Endpoint references and OAuth declarations now agree. Exchange remains `session.write`, not `auth_attempt.write`. |
 | Planned project configuration scopes were undeclared | `domain.*`, `feature.*`, `origin.*`, `signing_key.*`, `webhook.*` declared | Final names are requestable; endpoint implementation remains separate work. |
 
-**Declared ≠ enforced.** Naming a scope in `oauth2.yaml` and on an operation's
-`security` block records the contract; it does not by itself gate the request.
-`SecurityHandler.HandleOAuth2` (`internal/api/security.go`) verifies the bearer and
-stores the token's scopes in the request context, but ignores the generated
-per-operation requirement list (`oauth2ScopesOAuth2`). Enforcement happens only where
+**Declared ≠ enforced, for a secret.** Naming a scope in `oauth2.yaml` and on
+an operation's `security` block records the contract; for a project secret or a
+preview secret it does not by itself gate the request. A token issued for a
+person is the exception: `SecurityHandler.HandleOAuth2` refuses it with `403
+auth.scope_insufficient` on an operation that names a scope it was not issued
+with, by the generated per-operation requirement list (`oauth2ScopesOAuth2`), and
+its scopes are a ceiling on the person's grants, never a grant
+([ADR 092 §8](../../adrs/092-mcp-server.md#8-a-persons-token-on-the-same-endpoint)).
+For such a token `project.read` covers the project reads that name
+`project.write` (see "`project.read` vs preview secrets" above).
+For a secret, `SecurityHandler.HandleOAuth2` (`internal/api/security.go`) verifies the bearer and
+stores the token's scopes in the request context, but ignores that list. Enforcement happens only where
 a handler calls `requireProjectAccess` — currently schemas, flow definitions, users,
 teams, branding, and project management. Session and auth-attempt handlers do **not**
 check `session.*` / `auth_attempt.*` today, so those names are declarations awaiting
@@ -645,8 +708,10 @@ enforcement. Two related consequences:
    `/schemas`. Rename permission prefix if a second schema kind appears.
 7. **Billing** — `billing.read` / `billing.write` reserved for platform-project
    teams; endpoints not specified yet (see [Billing](#billing-platform-project--explicit-not-folded)).
-8. **Invitations** — folded into `team_membership.create` / `.delete` for MVP;
-   promote to `invitation.*` if invite-without-membership-admin is needed.
+8. **Team invitations** — folded into `team_membership.create` / `.delete` for
+   MVP; promote to `invitation.*` if invite-without-membership-admin is
+   needed. Project invitations are decided: they take the grant scopes (see
+   [Drift notes](#drift-notes)).
 9. **Project creation gating across deployments** — `POST /projects` is
    anonymous bootstrap + claim in cloud (self-service signup, `security: []`),
    but authenticated `project.create` with no claim on-prem / when an admin

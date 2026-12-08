@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
@@ -29,7 +29,7 @@ type dialectOpener struct {
 	liveNullability        func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error)
 }
 
-// dialectOpeners is filled by build-tagged register files (postgres, spanner, and/or sqlite).
+// dialectOpeners is filled by build-tagged register files (postgres and/or sqlite).
 var dialectOpeners []dialectOpener
 
 func registerDialect(
@@ -90,7 +90,7 @@ func TestMain(m *testing.M) {
 func run(m *testing.M) int {
 	ctx := context.Background()
 	if len(dialectOpeners) == 0 {
-		slog.Error("no dialects registered; build with postgres_integration, spanner_integration, and/or sqlite_integration")
+		slog.Error("no dialects registered; build with postgres_integration and/or sqlite_integration")
 		return 1
 	}
 
@@ -160,8 +160,27 @@ func unfilteredListCtx(t *testing.T) context.Context {
 	return service.WithAuthzListUnrestricted(t.Context())
 }
 
-// forEachDialect runs fn once per brought-up dialect as a subtest named after the dialect.
+// oneAtATime makes every test run alone. A dialect sets it when its database
+// cannot take the tests side by side.
+var oneAtATime bool
+
+// forEachDialect runs fn once per brought-up dialect as a subtest named after
+// the dialect, beside the other tests: every test in the package shares one
+// database, so fn reads and writes only rows of its own project. A test that
+// reaches further (a statement with no project in its key, a count over a
+// whole table) calls [forEachDialectAlone].
 func forEachDialect(t *testing.T, fn func(t *testing.T, d dialect)) {
+	t.Helper()
+	if !oneAtATime {
+		t.Parallel()
+	}
+	forEachDialectAlone(t, fn)
+}
+
+// forEachDialectAlone is [forEachDialect] for a test no other test may run
+// beside. Go runs these one after another before it resumes the tests that
+// asked to run in parallel.
+func forEachDialectAlone(t *testing.T, fn func(t *testing.T, d dialect)) {
 	t.Helper()
 	require.NotEmpty(t, dialects)
 	for _, d := range dialects {

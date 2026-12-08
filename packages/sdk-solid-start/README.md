@@ -24,10 +24,10 @@ Create `src/middleware.ts` and register it via the `solidStart()` plugin in
 ```ts
 // src/middleware.ts
 import { createMiddleware } from '@solidjs/start/middleware';
-import { createNextgenMiddleware } from '@zitadel/sdk-solid-start/server';
+import { createZitadelMiddleware } from '@zitadel/sdk-solid-start/server';
 
 export default createMiddleware(
-  createNextgenMiddleware({
+  createZitadelMiddleware({
     protectedRoutes: ['/admin', '/dashboard*'],
     loginPath: '/login',
   }),
@@ -40,7 +40,7 @@ them only to override.
 
 SolidStart 2 registers this module's default export as an array of h3
 middleware, so the config must be wrapped in SolidStart's `createMiddleware`.
-Exporting the bare `createNextgenMiddleware(...)` object registers nothing and
+Exporting the bare `createZitadelMiddleware(...)` object registers nothing and
 `/__nextgen/*` 404s.
 
 ```ts
@@ -60,17 +60,17 @@ The middleware runs on every request and does three things in one pass:
    is attached as the bearer only on the `POST /sessions/exchange` handoff, and
    never reaches the browser.
 2. **Verifies** the session JWT via JWKS using the Web Crypto API and writes the
-   result to `event.locals.nextgenAuth`.
+   result to `event.locals.zitadelAuth`.
 3. **Redirects** unauthenticated requests to `loginPath` for protected routes, with the requested path and query string in `?next=`, where `<zitadel-login>` returns after sign-in.
 
 To compose with your own handlers, spread the config's `onRequest`:
 
 ```ts
 import { createMiddleware } from '@solidjs/start/middleware';
-import { createNextgenMiddleware } from '@zitadel/sdk-solid-start/server';
+import { createZitadelMiddleware } from '@zitadel/sdk-solid-start/server';
 
 export default createMiddleware({
-  onRequest: [...createNextgenMiddleware({ /* … */ }).onRequest, myOnRequest],
+  onRequest: [...createZitadelMiddleware({ /* … */ }).onRequest, myOnRequest],
 });
 ```
 
@@ -91,9 +91,9 @@ export function requireUser() {
 `protectedRoutes` guards full page loads (a direct visit or a reload): the
 middleware redirects before anything renders. Client-side navigation, such as
 following an `<A>` link to `/profile`, does not request the page from the
-server, so the middleware does not run. There the `ZitadelSession` card is the
-guard: when it finds no session it navigates to its `postSignOutUrl`, so a
-signed-out visitor still ends at `/login`.
+server, so the middleware does not run, and nothing else redirects: the
+`ZitadelSession` card shows no one signed in and stays on the page, and it goes
+to its `postSignOutUrl` only after its sign-out button is pressed.
 
 To keep a route from rendering at all without a session, check the session in a
 server query and preload it. The query runs on the server on client-side
@@ -125,24 +125,20 @@ export default function Profile() {
 
 ### 3. Render the login widget
 
-Install the Solid component library and render its `ZitadelLogin` component.
-`@zitadel/sdk-solid-start` is server-only; the widget comes from `@zitadel/sdk-solid`:
-
-```bash
-pnpm add @zitadel/sdk-solid@latest
-```
+Render `ZitadelLogin` from `@zitadel/sdk-solid-start/components`. It re-exports the widgets of
+`@zitadel/sdk-solid`, so this one package is all the app installs.
 
 Load it with SolidStart's `clientOnly`, so the widget is created in the browser
 with its config in place: its config is set as element properties, which
 server-rendered markup cannot carry. `clientOnly` also keeps
-`@zitadel/sdk-solid`, which registers the custom elements when its module is
+`@zitadel/sdk-solid-start/components`, which registers the custom elements when its module is
 imported, out of the server render:
 
 ```tsx
 import { clientOnly } from '@solidjs/start';
 
 const ZitadelLogin = clientOnly(() =>
-  import('@zitadel/sdk-solid').then((m) => ({ default: m.ZitadelLogin })),
+  import('@zitadel/sdk-solid-start/components').then((m) => ({ default: m.ZitadelLogin })),
 );
 
 export default function Login() {
@@ -158,8 +154,8 @@ export default function Login() {
 ```
 
 Pass `projectId` / `proxyPath` as props rather than a `configureZitadel`
-handle: building the handle means importing `@zitadel/sdk-solid` at module
-scope, outside the client-only boundary.
+handle: building the handle means importing `@zitadel/sdk-solid-start/components` at
+module scope, outside the client-only boundary.
 
 `ZitadelSession` renders the signed-in "signed in as" card with a sign-out
 button, and `ZitadelLogout` a sign-out control on its own. Load them the same
@@ -167,7 +163,7 @@ way:
 
 ```tsx
 const ZitadelSession = clientOnly(() =>
-  import('@zitadel/sdk-solid').then((m) => ({ default: m.ZitadelSession })),
+  import('@zitadel/sdk-solid-start/components').then((m) => ({ default: m.ZitadelSession })),
 );
 
 export default function Profile() {
@@ -185,11 +181,11 @@ The widgets' events surface as optional callbacks: `onFlowStep`, `onFlowInput`,
 `onFlowComplete`, `onFlowRedirect` and `onFlowError` on `ZitadelLogin`, and
 `onSignout` on `ZitadelLogout` and `ZitadelSession`. To show work-email copy for
 a business audience, pass `locales={businessLocales}`; both come from
-`@zitadel/sdk-solid`, so wrap the widget inside the `clientOnly` loader:
+`@zitadel/sdk-solid-start/components`, so wrap the widget inside the `clientOnly` loader:
 
 ```tsx
 const ZitadelLogin = clientOnly(() =>
-  import('@zitadel/sdk-solid').then(({ ZitadelLogin: Login, businessLocales }) => ({
+  import('@zitadel/sdk-solid-start/components').then(({ ZitadelLogin: Login, businessLocales }) => ({
     default: (props: ComponentProps<typeof Login>) => (
       <Login {...props} locales={businessLocales} />
     ),
@@ -198,6 +194,8 @@ const ZitadelLogin = clientOnly(() =>
 ```
 
 ## Middleware options
+
+An empty `url` or `projectSecret`, whether in the options or in the environment, counts as unset and falls back to the next source and then to the default (`http://localhost:8080` for `url`). `projectSecret` is a plain option of every server SDK. A route in `protectedRoutes` matches the raw path and the percent-decoded path, so `/%61dmin` is protected like `/admin`.
 
 | Option              | Type                 | Default                      | Description                                                          |
 | ------------------- | -------------------- | ---------------------------- | -------------------------------------------------------------------- |
@@ -214,3 +212,90 @@ const ZitadelLogin = clientOnly(() =>
 | `jwksTimeoutMs`     | `number`             | `5000`                       | Timeout in ms for JWKS endpoint requests                            |
 | `proxyTimeoutMs`    | `number`             | `5000`                       | Timeout in ms for upstream proxy requests                           |
 | `audience`          | `string \| string[]` | not validated                | Expected `aud` claim value(s)                                       |
+
+A signed-out request for a protected route is redirected with an absolute URL on the origin of the request, such as `https://app.example.com/login?next=%2Fadmin`. The proxy forwards a client's `x-forwarded-host` and `x-forwarded-proto` unchanged and sets them from the request only when the client sent none. It cannot tell a trusted CDN or load balancer from a client, and the server builds the OAuth issuer and the `Secure` decision for session cookies from those headers, so strip them at the edge when clients can reach the app directly.
+
+## Testing
+
+To test an app that uses this SDK end to end, against a real local Zitadel server, use [`@zitadel/testing`](https://github.com/zitadel/nextgen/tree/main/packages/testing#readme) ([guide](https://preview.zitadel.com/docs/guides/test-your-app)).
+
+## Reading the session in components
+
+`useSession` from `@zitadel/sdk-solid-start/components` is the hook that `sdk-solid` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
+
+The session hooks read the project only from `configureZitadel()`, and the widget routes above never call it, because they pass `projectId` and `proxyPath` as props. Call it once at the top of `src/entry-client.tsx`, which every page runs in the browser:
+
+```tsx
+import { configureZitadel } from '@zitadel/sdk-solid-start/client';
+
+configureZitadel({
+  projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID ?? '',
+  proxyPath: '/__nextgen',
+});
+```
+
+Load a component that calls `useSession()` or `useUser()` with `clientOnly`, as the widgets are loaded, because `@zitadel/sdk-solid-start/components` registers custom elements when it is imported:
+
+```tsx
+import { clientOnly } from '@solidjs/start';
+
+const AccountMenu = clientOnly(() => import('./AccountMenu'));
+```
+
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
+
+```tsx
+import { useSession } from '@zitadel/sdk-solid-start/components';
+import { Show } from 'solid-js';
+
+export default function AccountMenu() {
+  const session = useSession();
+  return (
+    <Show when={session.status !== 'loading'}>
+      <Show when={session.status !== 'error'} fallback={<span role="alert">Session unavailable</span>}>
+        <Show when={session.status === 'authenticated'} fallback={<a href="/login">Sign in</a>}>
+          <a href="/profile">{session.session?.display ?? session.session?.identifier ?? 'Account'}</a>
+        </Show>
+      </Show>
+    </Show>
+  );
+}
+```
+
+Read the result by property access, so that `session.status` stays reactive in JSX; do not destructure it, because that reads it once.
+
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
+
+| Field | Meaning |
+| --- | --- |
+| `status` | `loading`, `authenticated`, `unauthenticated` or `error`. The server may add values, so handle an unknown one with a default branch. |
+| `session` | The signed-in user: `userId`, `identifier`, `identifierProperty` and `display`. It is `null` unless `status` is `authenticated`, and it never carries a token, because the token is an `HttpOnly` cookie that client code cannot read. |
+| `error` | `null`, or `{ code, message }` for the latest failed read. `session.no_project` means no project id is known; `session.read_failed` means the server answered something other than a session or a signed-out answer, for example through a misrouted proxy. |
+| `isRefreshing` | Whether a read is running while the last answer stays visible. |
+| `refresh()` | Reads the session again and updates every component that uses the hook. It resolves with the snapshot of the newest read, which can be a read that started after this call, and it never rejects. A failed read resolves with a snapshot whose `error` is set, and the earlier answer stays visible. |
+
+On a server, and during hydration, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
+
+Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
+
+Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with `getAuth()` instead.
+
+## Reading the signed-in user in components
+
+`useUser` from `@zitadel/sdk-solid-start/components` is the hook that `sdk-solid` exports, re-exported here by name.
+
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. Read the result by property access, as in `user.status`, so it stays reactive in JSX; do not destructure it. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+
+```tsx
+import { useUser } from '@zitadel/sdk-solid-start/components';
+import { Show } from 'solid-js';
+
+export function Greeting() {
+  const user = useUser();
+  return (
+    <Show when={user.status === 'authenticated'}>
+      <p>Hello, {user.user?.display ?? user.user?.identifier}</p>
+    </Show>
+  );
+}
+```

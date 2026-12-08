@@ -14,6 +14,7 @@ import {
   PasswordPolicy,
   Policy,
   PolicyTest,
+  SignupPolicy,
   type ConfigKind,
   type ScaffoldOptions,
   type StoredFile,
@@ -28,11 +29,13 @@ import {
   aFile,
   aGoogleConnection,
   aLoginFlow,
+  anOAuthSettings,
   anOidcConnection,
   aPasswordPolicy,
   aStore,
   aStoreHolding,
   aUserSchema,
+  anApplication,
   bodyAt,
   type ConfigDocuments,
   type DocumentsByName,
@@ -110,6 +113,18 @@ const WITH_PROVIDERS: ScaffoldOptions = {
  */
 const KEPT_POLICY: ConfigDocuments = {
   policies: { [PASSWORD_POLICY_FILE]: aPasswordPolicy({ max_length: 64, min_length: 9 }) },
+};
+
+/**
+ * The name the sign-up policy's file must have under `.zitadel/policies/`.
+ */
+const SIGNUP_POLICY_FILE = Policy.fileName(SignupPolicy.OPERATION);
+
+/**
+ * A sign-up policy the project already has, naming no challenge.
+ */
+const KEPT_SIGNUP_POLICY: ConfigDocuments = {
+  policies: { [SIGNUP_POLICY_FILE]: { operation: SignupPolicy.OPERATION, config: {} } },
 };
 
 /**
@@ -352,6 +367,7 @@ describe("ZitadelConfig.loadUnchecked", () => {
     ["connections", "connection"],
     ["policies", "policy"],
     ["branding", "branding"],
+    ["oauth", "oauth"],
   ] as const)("keeps an unparsed file of %s as a broken %s", async (directory, kind) => {
     const path = `${CONFIG_DIRECTORIES[directory]}/half-written.json`;
     const store = aStoreWithUnparsed(path);
@@ -560,13 +576,14 @@ describe("ZitadelConfig.changedDocuments", () => {
 
 describe("ZitadelConfig.scaffold", () => {
   describe("with no provider", () => {
-    it("writes the default schema, the default flow and the password policy", () => {
+    it("writes the default schema, the default flow and the two policies", () => {
       const scaffold = ZitadelConfig.empty().scaffold(MINIMAL);
 
       expect(scaffold.change.changedPaths).toEqual([
         DEFAULT_SCHEMA_CONFIG_PATH,
         DEFAULT_FLOW_CONFIG_PATH,
         PasswordPolicy.PATH,
+        SignupPolicy.PATH,
       ]);
     });
 
@@ -667,19 +684,21 @@ describe("ZitadelConfig.scaffold", () => {
   });
 
   describe("when a default file is already there", () => {
-    it.each([DEFAULT_SCHEMA_CONFIG_PATH, DEFAULT_FLOW_CONFIG_PATH, PasswordPolicy.PATH])(
-      "refuses %s without force",
-      async (path) => {
-        const config = await ZitadelConfig.loadUnchecked(aStoreHolding([{ path, body: {} }]));
+    it.each([
+      DEFAULT_SCHEMA_CONFIG_PATH,
+      DEFAULT_FLOW_CONFIG_PATH,
+      PasswordPolicy.PATH,
+      SignupPolicy.PATH,
+    ])("refuses %s without force", async (path) => {
+      const config = await ZitadelConfig.loadUnchecked(aStoreHolding([{ path, body: {} }]));
 
-        const error = thrownBy(() => {
-          return config.scaffold(MINIMAL);
-        });
+      const error = thrownBy(() => {
+        return config.scaffold(MINIMAL);
+      });
 
-        expect(error).toBeInstanceOf(FileExistsError);
-        expect(error).toMatchObject({ path });
-      },
-    );
+      expect(error).toBeInstanceOf(FileExistsError);
+      expect(error).toMatchObject({ path });
+    });
 
     it("replaces the default schema and flow under force", async () => {
       const store = aStoreHolding([
@@ -732,6 +751,47 @@ describe("ZitadelConfig.scaffold", () => {
 
       expect(error).toBeInstanceOf(ConfigError);
       expect(error).toMatchObject({ details: { file: PasswordPolicy.PATH } });
+    });
+  });
+
+  describe("the sign-up policy", () => {
+    it("is the default, which restates the server's own protection", () => {
+      const { signupPolicy } = ZitadelConfig.empty().scaffold(MINIMAL);
+
+      expect(signupPolicy?.operation).toBe(SignupPolicy.OPERATION);
+      expect(signupPolicy?.config).toEqual({ challenge: "zitadel_pow" });
+    });
+
+    it("is left out for a server that does not take it", () => {
+      const scaffold = ZitadelConfig.empty().scaffold({ ...MINIMAL, signupPolicy: false });
+
+      expect(scaffold.signupPolicy).toBeUndefined();
+      expect(scaffold.change.changedPaths).not.toContain(SignupPolicy.PATH);
+    });
+
+    it.each([true, false])(
+      "is the file force keeps, unwritten, when the server taking it is %s",
+      (taken) => {
+        const config = aConfig(KEPT_SIGNUP_POLICY);
+
+        const scaffold = config.scaffold({ ...MINIMAL, signupPolicy: taken, force: true });
+
+        expect(scaffold.signupPolicy?.config).toEqual({});
+        expect(scaffold.change.changedPaths).not.toContain(SignupPolicy.PATH);
+      },
+    );
+
+    it("refuses one force keeps that is not a valid sign-up policy", () => {
+      const config = aConfig({
+        policies: { [SIGNUP_POLICY_FILE]: { operation: SignupPolicy.OPERATION } },
+      });
+
+      const error = thrownBy(() => {
+        return config.scaffold({ ...MINIMAL, force: true });
+      });
+
+      expect(error).toBeInstanceOf(ConfigError);
+      expect(error).toMatchObject({ details: { file: SignupPolicy.PATH } });
     });
   });
 
@@ -852,6 +912,7 @@ describe("ZitadelConfig.bundle", () => {
   it.each([
     ["a schema, a flow and a connection", ONE_OF_EACH, 3],
     ["a schema and the branding", SCHEMA_AND_BRANDING, 2],
+    ["the OAuth settings", { oauth: { "oauth.json": anOAuthSettings() } }, 1],
     ["a policy file", POLICY_WITH_POINTER, 1],
     ["a policy file but not its test file", POLICY_AND_BROKEN_TEST, 1],
     ["exactly fifty resources", { schemas: schemas(50) }, 50],
@@ -861,6 +922,39 @@ describe("ZitadelConfig.bundle", () => {
     const { resourceCount } = config.bundle(new MemoryStore());
 
     expect(resourceCount).toBe(count);
+  });
+
+  it("sends the OAuth settings as one object under `oauth`, without their $schema pointer", () => {
+    const config = aConfig({
+      oauth: { "oauth.json": { $schema: "../meta/oauth-settings.json", ...anOAuthSettings() } },
+    });
+
+    const { bundle } = config.bundle(new MemoryStore());
+
+    expect(bundle.oauth).toEqual(anOAuthSettings());
+  });
+
+  it("leaves `oauth` out of a bundle without the settings", () => {
+    const config = aConfig(SCHEMA_AND_BRANDING);
+
+    const { bundle } = config.bundle(new MemoryStore());
+
+    expect(bundle).not.toHaveProperty("oauth");
+  });
+
+  it("refuses more than one OAuth settings file", () => {
+    const config = aConfig({
+      oauth: { "one.json": anOAuthSettings(), "two.json": {} },
+    });
+
+    const error = thrownBy(() => {
+      return config.bundle(new MemoryStore());
+    });
+
+    expect(error).toBeInstanceOf(ConfigError);
+    expect(error).toMatchObject({
+      message: "A release carries at most one OAuth settings file, but .zitadel/oauth/ holds 2",
+    });
   });
 
   it("sends the branding as one object under `branding`, never a `brandings` list", () => {
@@ -910,6 +1004,23 @@ describe("ZitadelConfig.bundle", () => {
     const { bundle } = config.bundle(new MemoryStore());
 
     expect(bundle).not.toHaveProperty("policies");
+  });
+
+  it("carries application files under `applications` and counts each", () => {
+    const config = aConfig({ applications: { "shop.json": anApplication() } });
+
+    const { bundle, resourceCount } = config.bundle(new MemoryStore());
+
+    expect(bundle.applications).toEqual([anApplication()]);
+    expect(resourceCount).toBe(1);
+  });
+
+  it("leaves `applications` out when there are none, so a server without the kind takes it", () => {
+    const config = aConfig({ schemas: { "human-user.json": aUserSchema() } });
+
+    const { bundle } = config.bundle(new MemoryStore());
+
+    expect(bundle).not.toHaveProperty("applications");
   });
 
   it("refuses an empty configuration", () => {

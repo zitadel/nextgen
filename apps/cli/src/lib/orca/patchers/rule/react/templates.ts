@@ -1,4 +1,4 @@
-import { MANAGED_MARKER } from "@/lib/paths";
+import { ManagedFile } from "@/lib/orca/managed-file";
 
 import type { PatchContext } from "@/lib/orca/patchers/types";
 import { PROXY_PATH } from "@/lib/orca/patchers/rule/proxy";
@@ -34,12 +34,13 @@ export function appTemplate(ctx: PatchContext): string {
 // fall back to the neutral wording.`
     : "";
   const localesAttr = business ? " locales={businessLocales}" : "";
-  return `${MANAGED_MARKER}
+  return `${ManagedFile.MARKER}
 import { useEffect } from "react";
 import { ${importNames} } from "@zitadel/sdk-react";${localesComment}
 
 const project = configureZitadel({
   projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+  publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
   proxyPath: "${PROXY_PATH}",
 });
 
@@ -57,20 +58,20 @@ export default function App() {
   }
   if (path.startsWith("/profile")) {
     return (
-      <div style={{ position: "fixed", inset: 0, overflow: "auto", background: "#0f0f11", colorScheme: "dark" }}>
+      <div style={{ position: "fixed", inset: 0, overflow: "auto", display: "flex", alignItems: "center", justifyContent: "center", padding: "48px", boxSizing: "border-box", background: "#0f0f11", colorScheme: "dark" }}>
         <ZitadelSession project={project} postSignOutUrl="/login" />
       </div>
     );
   }
   if (path.startsWith("/register")) {
     return (
-      <div style={{ position: "fixed", inset: 0, overflow: "auto", background: "#0f0f11", colorScheme: "dark" }}>
+      <div style={{ position: "fixed", inset: 0, overflow: "auto", display: "flex", alignItems: "center", justifyContent: "center", padding: "48px", boxSizing: "border-box", background: "#0f0f11", colorScheme: "dark" }}>
         <ZitadelLogin project={project}${localesAttr} purpose="register" postSignInUrl="/profile" />
       </div>
     );
   }
   return (
-    <div style={{ position: "fixed", inset: 0, overflow: "auto", background: "#0f0f11", colorScheme: "dark" }}>
+    <div style={{ position: "fixed", inset: 0, overflow: "auto", display: "flex", alignItems: "center", justifyContent: "center", padding: "48px", boxSizing: "border-box", background: "#0f0f11", colorScheme: "dark" }}>
       <ZitadelLogin project={project}${localesAttr} purpose="login" postSignInUrl="/profile" />
     </div>
   );

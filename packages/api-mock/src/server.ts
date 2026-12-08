@@ -1,7 +1,7 @@
 /**
  * Standalone HTTP server for the api-mock.
  *
- * Flow routes (POST /flow, GET /flow/:id, POST /flow/:id/submit) and the
+ * Flow routes (POST /flows, GET /flows/:flow_id, POST /flows/:flow_id/submit) and the
  * platform CRUD routes (projects, schemas, flow_definitions) are served by
  * reusing the existing MSW handlers via @mswjs/http-middleware — zero
  * duplication of routing logic.
@@ -29,21 +29,21 @@
  *   GET    /projects/:id/claim/status — poll a claim challenge
  *   POST   /schemas                   — create user schema
  *   GET    /schemas                   — list user schemas
- *   GET    /schemas/:id               — fetch user schema
- *   DELETE /schemas/:id               — delete user schema
+ *   GET    /schemas/:schema_id               — fetch user schema
  *   POST   /flow_definitions          — create flow definition
  *   GET    /flow_definitions          — list flow definitions
- *   GET    /flow_definitions/:id      — get flow definition
+ *   GET    /flow_definitions/:flow_definition_id      — get flow definition
  */
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 
 import { createMiddleware } from "@mswjs/http-middleware";
-import { CompleteClaimBody } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
+import { CompleteProjectClaimBody } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import type { ExchangeHandoff200, GetMySession200 } from "@zitadel/api/generated/model";
 import { API_PREFIX } from "@zitadel/api/runtime/base-url";
 import cookieParser from "cookie-parser";
 import express from "express";
+import type { RequestHandler } from "msw";
 
 import { applyBranding } from "./branding.js";
 import { JWK, verifyHandoffToken } from "./crypto.js";
@@ -259,7 +259,7 @@ export function createMockApp(options: { issuer: string }): express.Express {
   const jsonBodyParser: express.RequestHandler = (req, res, next) => {
     express.json()(req, res, (err) => {
       if (err) {
-        res.status(400).json(errorBody("invalid_json", "request body must be valid JSON"));
+        res.status(400).json(errorBody("req.invalid", "request body must be valid JSON"));
         return;
       }
       next();
@@ -275,7 +275,7 @@ export function createMockApp(options: { issuer: string }): express.Express {
           .status(400)
           .json(
             errorBody(
-              "sess.project_id_missing",
+              "req.invalid",
               "The session API currently requires the project_id query parameter to fulfill requests.",
             ),
           );
@@ -296,9 +296,7 @@ export function createMockApp(options: { issuer: string }): express.Express {
       if (!handoff_token || typeof handoff_token !== "string") {
         res
           .status(400)
-          .json(
-            errorBody("missing_handoff_token", "handoff_token is required and must be a string"),
-          );
+          .json(errorBody("req.invalid", "handoff_token is required and must be a string"));
         return;
       }
       // The server answers every token it will not exchange alike: it deletes
@@ -372,7 +370,6 @@ export function createMockApp(options: { issuer: string }): express.Express {
 
       const setCookie = [
         `${LOOPBACK_SESSION_COOKIE}=${opaqueToken}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}`,
-        `_zflow=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
       ];
       res.setHeader("Set-Cookie", setCookie);
       const body: ExchangeHandoff200 = {
@@ -405,9 +402,10 @@ export function createMockApp(options: { issuer: string }): express.Express {
   // platform project, as a deployment that bootstraps one does: the console's
   // session then belongs to it, which is the only session `claim/complete`
   // below accepts. No `publishable_key`: the mock's session exchange asks for
-  // no bearer.
+  // no bearer. `oauth_enabled`, so the console shows the issuers a release
+  // with OAuth on would serve.
   app.get("/console/runtime.json", (_req: express.Request, res: express.Response) => {
-    res.json({ mode: "standalone", console_project_id: PLATFORM_PROJECT_ID });
+    res.json({ mode: "standalone", console_project_id: PLATFORM_PROJECT_ID, oauth_enabled: true });
   });
 
   // GET /sessions/me — validate opaque session cookie and return session data.
@@ -416,13 +414,13 @@ export function createMockApp(options: { issuer: string }): express.Express {
     const found = lookupSession(req);
     switch (found.status) {
       case "missing":
-        res.status(401).json(errorBody("unauthenticated", "no session cookie"));
+        res.status(401).json(errorBody("auth.unauthorized", "no session cookie"));
         return;
       case "unknown":
-        res.status(401).json(errorBody("unauthenticated", "invalid or expired session"));
+        res.status(401).json(errorBody("auth.unauthorized", "invalid or expired session"));
         return;
       case "expired":
-        res.status(401).json(errorBody("unauthenticated", "session expired"));
+        res.status(401).json(errorBody("auth.unauthorized", "session expired"));
         return;
       case "active": {
         if (refuseForProject(req, res, found.session)) return;
@@ -477,7 +475,6 @@ export function createMockApp(options: { issuer: string }): express.Express {
     res.setHeader("Set-Cookie", [
       `${LOOPBACK_SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
       `__nextgen_display=; Path=/; SameSite=Lax; Max-Age=0`,
-      `_zflow=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
     ]);
     res.status(204).end();
   });
@@ -523,10 +520,10 @@ export function createMockApp(options: { issuer: string }): express.Express {
           .json(errorBody("auth.unauthorized", "session is not eligible to claim a project"));
         return;
       }
-      const parsed = CompleteClaimBody.safeParse(req.body);
+      const parsed = CompleteProjectClaimBody.safeParse(req.body);
       if (!parsed.success) {
         res.status(400).json(
-          errorBody("invalid_request", "request does not conform to spec", {
+          errorBody("req.invalid", "request does not conform to spec", {
             issues: parsed.error.issues,
           }),
         );
@@ -546,14 +543,22 @@ export function createMockApp(options: { issuer: string }): express.Express {
     res.setHeader("Set-Cookie", [
       `${LOOPBACK_SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
       `__nextgen_display=; Path=/; SameSite=Lax; Max-Age=0`,
-      `_zflow=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
     ]);
     res.status(204).end();
   });
 
-  app.use(createMiddleware(...setupMockHandlers({ iss }).handlers, ...setupPlatformHandlers()));
+  app.use(createMiddleware(...mountedHandlers({ iss })));
 
   return app;
+}
+
+/**
+ * The MSW handlers the app mounts behind its own routes: the flow and session
+ * handlers, then the platform handlers. The conformance spec reads its routes
+ * from this list, so a handler set mounted anywhere else goes unchecked.
+ */
+export function mountedHandlers(options: { iss: string }): RequestHandler[] {
+  return [...setupMockHandlers({ iss: options.iss }).handlers, ...setupPlatformHandlers()];
 }
 
 /**

@@ -38,9 +38,9 @@ Then create (or extend) `src/hooks.server.ts`:
 
 ```ts
 import { ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET, ZITADEL_URL } from '$app/env/private';
-import { createNextgenHandle } from '@zitadel/sdk-sveltekit/server';
+import { createZitadelHandle } from '@zitadel/sdk-sveltekit/server';
 
-export const handle = createNextgenHandle({
+export const handle = createZitadelHandle({
   url: ZITADEL_URL,
   projectSecret: ZITADEL_PROJECT_SECRET,
   projectId: ZITADEL_PROJECT_ID,
@@ -58,27 +58,27 @@ The hook runs on every request and does three things in one pass:
    is attached as the bearer only on the `POST /sessions/exchange` handoff, and
    never reaches the browser.
 2. **Verifies** the session JWT via JWKS using the Web Crypto API and writes the
-   result to `event.locals.nextgenAuth`.
+   result to `event.locals.zitadelAuth`.
 3. **Redirects** unauthenticated requests to `loginPath` for protected routes, with the requested path and query string in `?next=`, where `<zitadel-login>` returns after sign-in.
 
 Compose it with your existing hooks via `sequence()`:
 
 ```ts
 import { sequence } from '@sveltejs/kit/hooks';
-import { createNextgenHandle } from '@zitadel/sdk-sveltekit/server';
+import { createZitadelHandle } from '@zitadel/sdk-sveltekit/server';
 
-export const handle = sequence(createNextgenHandle({ /* … */ }), myOtherHandle);
+export const handle = sequence(createZitadelHandle({ /* … */ }), myOtherHandle);
 ```
 
 ### 2. Type the auth locals
 
-`@zitadel/sdk-sveltekit/server` augments `App.Locals` with `nextgenAuth`
+`@zitadel/sdk-sveltekit/server` augments `App.Locals` with `zitadelAuth`
 automatically. Make sure your `src/app.d.ts` keeps the `App` namespace:
 
 ```ts
 declare global {
   namespace App {
-    // nextgenAuth is merged in by @zitadel/sdk-sveltekit
+    // zitadelAuth is merged in by @zitadel/sdk-sveltekit
     interface Locals {}
   }
 }
@@ -103,9 +103,9 @@ export const load = (event) => {
 `protectedRoutes` guards full page loads (a direct visit or a reload): the hook
 redirects before anything renders. Client-side navigation, such as following a
 link to `/profile`, does not request the page from the server, so the hook does
-not run. There the `ZitadelSession` card is the guard: when it finds no session
-it navigates to its `postSignOutUrl`, so a signed-out visitor still ends at
-`/login`.
+not run, and nothing else redirects: the `ZitadelSession` card shows no one
+signed in and stays on the page, and it goes to its `postSignOutUrl` only after
+its sign-out button is pressed.
 
 To keep a page from rendering at all without a session, guard it on the server
 with a load like the one above in its `+page.server.ts`. SvelteKit fetches that
@@ -128,17 +128,13 @@ client-side navigation, where the hook's `locals` are not available.
 
 ### 4. Render the login widget
 
-Install the Svelte component library and render its `ZitadelLogin` component.
-`@zitadel/sdk-sveltekit` is server-only; the widget comes from `@zitadel/sdk-svelte`:
-
-```bash
-pnpm add @zitadel/sdk-svelte@latest
-```
+Render `ZitadelLogin` from `@zitadel/sdk-sveltekit/components`. It re-exports the widgets of
+`@zitadel/sdk-svelte`, so this one package is all the app installs.
 
 ```svelte
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-svelte';
+  import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-sveltekit/components';
 
   const project = configureZitadel({ projectId: 'demo', proxyPath: '/__nextgen' });
 
@@ -175,10 +171,12 @@ way:
 The widgets' events surface as optional callbacks: `onFlowStep`, `onFlowInput`,
 `onFlowComplete`, `onFlowRedirect` and `onFlowError` on `ZitadelLogin`, and
 `onSignout` on `ZitadelLogout` and `ZitadelSession`. Pass
-`locales={businessLocales}` (exported from `@zitadel/sdk-svelte`) to show
+`locales={businessLocales}` (exported from `@zitadel/sdk-sveltekit/components`) to show
 work-email copy for a business audience.
 
 ## Middleware options
+
+An empty `url` or `projectSecret`, whether in the options or in the environment, counts as unset and falls back to the next source and then to the default (`http://localhost:8080` for `url`). `projectSecret` is a plain option of every server SDK. A route in `protectedRoutes` matches the raw path and the percent-decoded path, so `/%61dmin` is protected like `/admin`.
 
 | Option              | Type                 | Default              | Description                                                                                    |
 | ------------------- | -------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
@@ -196,6 +194,8 @@ work-email copy for a business audience.
 | `proxyTimeoutMs`    | `number`             | `5000`               | Timeout in ms for upstream proxy requests                                                       |
 | `audience`          | `string \| string[]` | not validated        | Expected `aud` claim value(s). When omitted, audience is not checked                           |
 
+A signed-out request for a protected route is redirected with an absolute URL on the origin of the request, such as `https://app.example.com/login?next=%2Fadmin`. The proxy forwards a client's `x-forwarded-host` and `x-forwarded-proto` unchanged and sets them from the request only when the client sent none. It cannot tell a trusted CDN or load balancer from a client, and the server builds the OAuth issuer and the `Secure` decision for session cookies from those headers, so strip them at the edge when clients can reach the app directly.
+
 ## How JWT verification works
 
 1. Bearer token from `Authorization` header is checked first; the app's session cookie, `__Host-zitadel_session_<projectId>` (`zitadel_session_<projectId>` over plain http to a loopback host), is the fallback
@@ -206,3 +206,67 @@ work-email copy for a business audience.
 6. `iss` must be present and must equal `url`
 7. `exp` must be present and in the future (with `clockSkewMs` tolerance); `nbf` and `iat` are validated when present
 8. Opaque (non-JWT) tokens fall back to validation via `GET /sessions/me`
+
+## Testing
+
+To test an app that uses this SDK end to end, against a real local Zitadel server, use [`@zitadel/testing`](https://github.com/zitadel/nextgen/tree/main/packages/testing#readme) ([guide](https://preview.zitadel.com/docs/guides/test-your-app)).
+
+## Reading the session in components
+
+`useSession` from `@zitadel/sdk-sveltekit/components` is the hook that `sdk-svelte` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
+
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
+
+```svelte
+<script lang="ts">
+  import { useSession } from '@zitadel/sdk-sveltekit/components';
+
+  const session = useSession();
+</script>
+
+{#if $session.status === 'loading'}
+  <span></span>
+{:else if $session.status === 'error'}
+  <span role="alert">Session unavailable</span>
+{:else if $session.status === 'authenticated'}
+  <a href="/profile">{$session.session?.display ?? $session.session?.identifier ?? 'Account'}</a>
+{:else}
+  <a href="/login">Sign in</a>
+{/if}
+```
+
+The hook returns a readable Svelte store of the result, so read it as `$session`; `refresh` is also on the store itself, as `session.refresh()`.
+
+The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
+
+| Field | Meaning |
+| --- | --- |
+| `status` | `loading`, `authenticated`, `unauthenticated` or `error`. The server may add values, so handle an unknown one with a default branch. |
+| `session` | The signed-in user: `userId`, `identifier`, `identifierProperty` and `display`. It is `null` unless `status` is `authenticated`, and it never carries a token, because the token is an `HttpOnly` cookie that client code cannot read. |
+| `error` | `null`, or `{ code, message }` for the latest failed read. `session.no_project` means no project id is known; `session.read_failed` means the server answered something other than a session or a signed-out answer, for example through a misrouted proxy. |
+| `isRefreshing` | Whether a read is running while the last answer stays visible. |
+| `refresh()` | Reads the session again and updates every component that uses the hook. It resolves with the snapshot of the newest read, which can be a read that started after this call, and it never rejects. A failed read resolves with a snapshot whose `error` is set, and the earlier answer stays visible. |
+
+On a server, and during hydration, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
+
+Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
+
+Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with `getAuth()` instead.
+
+## Reading the signed-in user in components
+
+`useUser` from `@zitadel/sdk-sveltekit/components` is the hook that `sdk-svelte` exports, re-exported here by name.
+
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. It returns a readable Svelte store of the result, so read it as `$user`; `refresh` is also on the store itself, as `user.refresh()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+
+```svelte
+<script lang="ts">
+  import { useUser } from '@zitadel/sdk-sveltekit/components';
+
+  const user = useUser();
+</script>
+
+{#if $user.status === 'authenticated'}
+  <p>Hello, {$user.user?.display ?? $user.user?.identifier}</p>
+{/if}
+```

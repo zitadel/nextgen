@@ -8,7 +8,8 @@
       "DOM.Iterable"
     ],
     "types": [
-      "node"
+      "node",
+      "next"
     ],
     "experimentalDecorators": true,
     "jsx": "react-jsx",

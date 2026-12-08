@@ -1,4 +1,3 @@
-import { sdkVersionForCli } from "@/lib/public-cli";
 import type { FileOp } from "@/lib/orca/patchers/rule/file-writer/types";
 import type { PatchContext, PatchView } from "@/lib/orca/patchers/types";
 import { AbstractRulePatcher } from "@/lib/orca/patchers/rule/base";
@@ -10,9 +9,9 @@ import {
 } from "@/lib/orca/patchers/rule/root-component";
 import {
   type ViteSupport,
-  buildViteApiPrefixOp,
   buildViteProxyOp,
-  buildViteSessionCookieOp,
+  keepLegacyEntry,
+  viteConfigPaths,
 } from "@/lib/orca/patchers/rule/vite-support";
 import { appTemplate } from "./templates";
 
@@ -40,23 +39,28 @@ const ROOT: RootMount = {
  * Next.js — whose middleware runs the proxy server-side — a SPA has no server,
  * so the dev proxy provides the same-origin `/__nextgen` path locally. In
  * production that path comes from a platform rewrite or minimal worker
- * (ADR 036); CLI scaffolding for it is tracked in issue #560.
+ * (ADR 036).
  */
 export class QwikPatcher extends AbstractRulePatcher implements ViteSupport {
   canPatch(framework: string): boolean {
     return framework === "qwik";
   }
 
+  /** The root component passes the publishable key, so a repair migrates the proxy only once it does. */
+  protected override publishableKeyClient(): string {
+    return ROOT.path;
+  }
+
+  protected override proxyWiringPaths(): ReadonlyArray<string> {
+    return viteConfigPaths();
+  }
+
+  protected override keepLegacyProxy(source: string, out: string): string {
+    return keepLegacyEntry(source, out);
+  }
+
   viteProxyOp(devPort: number, server: string, previousPort?: number): FileOp {
     return buildViteProxyOp(devPort, server, previousPort);
-  }
-
-  viteSessionCookieOp(): FileOp {
-    return buildViteSessionCookieOp();
-  }
-
-  viteApiPrefixOp(): FileOp {
-    return buildViteApiPrefixOp();
   }
 
   protected override async preflight(_ctx: PatchContext, cwd: string): Promise<void> {
@@ -71,23 +75,24 @@ export class QwikPatcher extends AbstractRulePatcher implements ViteSupport {
     return [
       { kind: "write", path: ROOT.path, contents: appTemplate(ctx) },
       this.viteProxyOp(ctx.framework.devPort, ctx.server),
-      this.viteSessionCookieOp(),
-      this.viteApiPrefixOp(),
       // Vite only exposes VITE_-prefixed vars to client code (import.meta.env).
       {
         kind: "merge-env",
         path: ".env.example",
-        entries: { [PUBLIC_PROJECT_ID_VARIABLE.qwik]: "" },
+        entries: { [PUBLIC_PROJECT_ID_VARIABLE.qwik]: "", VITE_ZITADEL_PUBLISHABLE_KEY: "" },
       },
       {
         kind: "merge-env",
         path: ".env.local",
-        entries: { [PUBLIC_PROJECT_ID_VARIABLE.qwik]: ctx.project.id },
+        entries: {
+          [PUBLIC_PROJECT_ID_VARIABLE.qwik]: ctx.project.id,
+          VITE_ZITADEL_PUBLISHABLE_KEY: ctx.project.preview_secret,
+        },
       },
       {
         kind: "add-dep",
         name: SDK_DEPENDENCY,
-        version: sdkVersionForCli(ctx.cliVersion),
+        version: ctx.sdkVersion,
       },
     ];
   }

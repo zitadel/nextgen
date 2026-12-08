@@ -24,6 +24,10 @@
 > **Amended 2026-11-03** (§4): a direct user grant and a team grant to a
 > foreign principal both need a claimed protected project
 > (zitadel/nextgen#2653).
+>
+> **Amended 2026-12-01** (§8): adding a member to an owning team is not yet
+> restricted to a team with no active owner; zitadel/nextgen#3470 decides who
+> may add one.
 
 ## Context
 
@@ -439,6 +443,17 @@ zitadel/nextgen#1261 decides whether the rejection is kept once recovery
 exists: team deactivation is an administrative action, not an identity-level
 security action, so keeping it is consistent with the ordinary-owner-removal
 rule above.
+
+### Amendment (2026-12-01): adding a member to an owning team is not restricted yet
+
+`createTeamMembership` (zitadel/nextgen#3411) asks for the `admin` role on the
+team's project. Every owning team is homed in the platform project, so an
+administrator of the platform project can add a member to an owning team that
+already has an active owner. The restriction above, that this path "applies
+only while the team has no active owner", is not enforced yet. In the other
+direction, the owner of a personal team holds only `editor` limited to that
+team and cannot add a second owner alone. zitadel/nextgen#3470 decides who may
+add a member to an owning team and brings the API in line with this section.
 
 ### 9. Project listing returns effective access and its source
 

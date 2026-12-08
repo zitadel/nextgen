@@ -16,6 +16,16 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
+// Only the built-in row is reserved (D42): a pin naming an ordinary project,
+// and no platform project at all, mark nothing.
+func TestReservedPlatformProjectID(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, domain.PlatformProjectID, domain.ReservedPlatformProjectID(domain.PlatformProjectID))
+	assert.Empty(t, domain.ReservedPlatformProjectID("proj_customer"))
+	assert.Empty(t, domain.ReservedPlatformProjectID(""))
+}
+
 func TestNewProject(t *testing.T) {
 	t.Parallel()
 	type args struct {
@@ -244,7 +254,7 @@ func TestProject_GenerateNewKeySet(t *testing.T) {
 		}
 
 		// The signing key hangs off the same KEK, and its seed is usable.
-		signer, err := keySet.TokenSigningKey.Signer(kekCrypter)
+		signer, err := keySet.TokenSigningKey.Signer(kekCrypter, nil)
 		require.NoError(t, err)
 		_, err = signer.Sign([]byte(`{"sub":"user-1"}`))
 		require.NoError(t, err)

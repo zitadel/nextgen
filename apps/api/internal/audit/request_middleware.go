@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"go.opentelemetry.io/otel/trace"
@@ -19,6 +20,9 @@ import (
 const (
 	maxEventUserAgentBytes = 1024
 	maxEventOriginBytes    = 512
+	// maxEventMCPClientBytes bounds each of the clientInfo fields and the
+	// revision an MCP client sends, which it chooses.
+	maxEventMCPClientBytes = 256
 )
 
 type statusCapturingWriter struct {
@@ -69,13 +73,15 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		if !ok || ac == nil || ac.ProjectID == "" {
 			return
 		}
-		// This middleware runs outside the server span, so the enqueue span
-		// starts as its child from the span context the ogen tracer or the IdP
-		// callback handler stored in the holder WithLogging planted, after the
-		// server span has ended.
-		if server := middleware.GetServerSpanContext(ctx); server.IsSampled() {
+		// The request's server span is on ctx and still open: the middleware
+		// that starts it runs outside this one. A request the sampler dropped
+		// starts no span here either, and its event names no trace: there is
+		// none to find.
+		var traceID string
+		if server := trace.SpanContextFromContext(ctx); server.IsSampled() {
+			traceID = server.TraceID().String()
 			var span trace.Span
-			ctx, span = tracer.Start(trace.ContextWithSpanContext(ctx, server), "audit.EnqueueRequestEvent")
+			ctx, span = tracer.Start(ctx, "audit.EnqueueRequestEvent")
 			defer span.End()
 		}
 		status := sw.status
@@ -108,8 +114,10 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		ev.ProjectID = ac.ProjectID
 		ev.Payload = payload
 		ev.OperationID, ev.StatusClass = request.Indexed()
-		if c := clientFromRequest(r); c != nil {
-			if meta, err := withClient(ev.Metadata, c); err == nil {
+		invokedBy := middleware.InvokedByFromContext(r.Context())
+		mcp := mcpFromRequest(r)
+		if c := clientFromRequest(r); c != nil || traceID != "" || invokedBy != "" || mcp != nil {
+			if meta, err := withObserved(ev.Metadata, c, traceID, invokedBy, mcp); err == nil {
 				ev.Metadata = meta
 			}
 		}
@@ -126,15 +134,36 @@ func isAPIMount(pattern string) bool {
 	return pattern == "/" || pattern == client.PathPrefix || pattern == client.PathPrefix+"/"
 }
 
-// withClient merges the requestor context into the metadata FromContext wrote,
-// so every metadata field has one writer.
-func withClient(raw json.RawMessage, client *domain.EventClientMetadata) (json.RawMessage, error) {
+// withObserved merges what the middleware observed of the request, its
+// requestor context, its trace and what invoked it, into the
+// metadata FromContext wrote, so every metadata field has one writer.
+func withObserved(raw json.RawMessage, client *domain.EventClientMetadata, traceID, invokedBy string, mcp *domain.EventMCPMetadata) (json.RawMessage, error) {
 	var meta domain.EventMetadata
 	if err := json.Unmarshal(raw, &meta); err != nil {
 		return nil, err
 	}
 	meta.Client = client
+	meta.TraceID = traceID
+	meta.InvokedBy = invokedBy
+	meta.MCP = mcp
 	return events.MarshalPayload(meta)
+}
+
+// mcpFromRequest is the MCP client the endpoint recorded for a tool call,
+// each field the client chose made printable and cut to
+// maxEventMCPClientBytes.
+func mcpFromRequest(r *http.Request) *domain.EventMCPMetadata {
+	call, ok := middleware.MCPCallFromContext(r.Context())
+	if !ok {
+		return nil
+	}
+	call.ClientName = boundHeader(printable(call.ClientName), maxEventMCPClientBytes)
+	call.ClientVersion = boundHeader(printable(call.ClientVersion), maxEventMCPClientBytes)
+	call.ProtocolVersion = boundHeader(printable(call.ProtocolVersion), maxEventMCPClientBytes)
+	if call == (domain.EventMCPMetadata{}) {
+		return nil
+	}
+	return &call
 }
 
 func clientFromRequest(r *http.Request) *domain.EventClientMetadata {
@@ -148,6 +177,25 @@ func clientFromRequest(r *http.Request) *domain.EventClientMetadata {
 		return nil
 	}
 	return &c
+}
+
+// printable is s without control characters and with invalid UTF-8
+// replaced. The MCP client's name and version come from a JSON body, where a
+// string may hold anything, unlike a header value, which the HTTP server has
+// already refused control characters in. A NUL would make Postgres refuse
+// the metadata (jsonb cannot hold \u0000) and with it the whole batch of
+// request events it is flushed in; a newline or an escape sequence would
+// reach whoever reads the event in a terminal.
+func printable(s string) string {
+	if utf8.ValidString(s) && !strings.ContainsFunc(s, unicode.IsControl) {
+		return s
+	}
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(s, "\uFFFD"))
 }
 
 func boundHeader(s string, max int) string {

@@ -13,7 +13,7 @@ import open from "open";
  *   most dev servers for "never open anything".
  * - `spawn-failed` — the opener could not be started.
  */
-export type OpenFailure = "headless" | "disabled" | "spawn-failed";
+type OpenFailure = "headless" | "disabled" | "spawn-failed";
 
 /** Outcome of {@link openInBrowser}. `opened` is best effort: see the note there. */
 export type OpenResult = { opened: boolean; reason?: OpenFailure };
@@ -95,6 +95,8 @@ async function launch(url: string, app?: string): Promise<void> {
   const child = await open(url, app ? { app: { name: app } } : {});
   // A spawn error surfaces asynchronously; swallow it so an opener that
   // vanishes cannot crash the CLI with an unhandled 'error' event.
-  child.on("error", () => undefined);
+  child.on("error", () => {
+    return undefined;
+  });
   child.unref();
 }

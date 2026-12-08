@@ -1,12 +1,14 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
 import (
 	"encoding/base64"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,12 +43,11 @@ func TestPasskeyFlowLogin(t *testing.T) {
 	userSchemaURL := "https://raw.githubusercontent.com/zitadel/nextgen/refs/heads/main/api/openapi/endpoints/schemas/examples/user-schema-example.yaml"
 
 	// --- Virtual authenticator ------------------------------------------------
-	// The RP origin / id are derived from the test-server URL exactly as the
+	// The RP origin / id are derived from the Origin header exactly as the
 	// handler does: RPID = Hostname(), RPOrigins = [Origin.String()].
-	rpOriginStr := testServer.URL // e.g. "http://127.0.0.1:PORT"
-	rpOriginURL, err := url.Parse(rpOriginStr)
-	require.NoError(t, err)
-	rpIDStr := rpOriginURL.Hostname() // "127.0.0.1"
+	rpOriginURL := passkeyOrigin(t, testServer.URL) // "http://localhost:PORT"
+	rpOriginStr := rpOriginURL.String()
+	rpIDStr := rpOriginURL.Hostname() // "localhost"
 
 	// Suffix user and credential IDs per run so the test stays re-runnable
 	// against a persistent database (ZITADEL_TEST_POSTGRES_URL): earlier runs
@@ -134,11 +135,10 @@ func TestPasskeyFlowLogin(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	defResp, err := client.CreateFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
+	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		ProjectID: api.ProjectID(project.ID),
 		FlowDefinition: api.FlowDefinition{
 			Name:       "passkey-login",
-			Status:     "active",
 			UserSchema: userSchemaURL,
 			Purposes:   api.FlowDefinitionPurposes{"login": "passkey-step"},
 			Steps: []api.FlowDefinitionStep{
@@ -176,16 +176,15 @@ func TestPasskeyFlowLogin(t *testing.T) {
 	zflow := mustExtractZflow(t, flowHeaders.SetCookie)
 
 	// --- Issue phase: action=passkey ------------------------------------------
-	issueResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	issueResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey",
 	}, api.SubmitFlowStepParams{
-		ID:     flowID,
-		Zflow:  zflow,
+		FlowID: flowID,
 		Origin: api.NewOptURI(*rpOriginURL),
 	})
 	require.NoError(t, err)
-	require.IsType(t, &api.SubmitFlowStepOK{}, issueResp, helpers.MustMarshal(t, issueResp))
-	issueOK := issueResp.(*api.SubmitFlowStepOK)
+	require.IsType(t, &api.FlowResponseHeaders{}, issueResp, helpers.MustMarshal(t, issueResp))
+	issueOK := issueResp.(*api.FlowResponseHeaders)
 	zflow = mustExtractZflow(t, issueOK.SetCookie)
 
 	require.True(t, issueOK.Response.Step.Challenge.Set, "expected step.challenge after passkey issue")
@@ -205,7 +204,7 @@ func TestPasskeyFlowLogin(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(assertionJSON), &proof))
 
 	// --- Verify phase: submit challenge response ------------------------------
-	verifyResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	verifyResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey",
 		ChallengeResponse: api.NewOptFlowSubmitRequestChallengeResponse(
 			api.FlowSubmitRequestChallengeResponse{
@@ -215,12 +214,11 @@ func TestPasskeyFlowLogin(t *testing.T) {
 			},
 		),
 	}, api.SubmitFlowStepParams{
-		ID:    flowID,
-		Zflow: zflow,
+		FlowID: flowID,
 	})
 	require.NoError(t, err)
-	require.IsType(t, &api.SubmitFlowStepOK{}, verifyResp, helpers.MustMarshal(t, verifyResp))
-	verifyOK := verifyResp.(*api.SubmitFlowStepOK)
+	require.IsType(t, &api.FlowResponseHeaders{}, verifyResp, helpers.MustMarshal(t, verifyResp))
+	verifyOK := verifyResp.(*api.FlowResponseHeaders)
 
 	handoffToken, hasToken := verifyOK.Response.HandoffToken.Get()
 	require.True(t, hasToken, "expected handoff token after successful passkey login")
@@ -228,16 +226,27 @@ func TestPasskeyFlowLogin(t *testing.T) {
 }
 
 // mustExtractZflow parses the response's Set-Cookie lines and returns the
-// _zflow cookie value to pass as SubmitFlowStepParams.Zflow on the next
-// request.
+// sealed state of the flow cookie, the first one, to send with
+// helpers.WithFlowCookie on the flow's next request.
 func mustExtractZflow(t *testing.T, setCookie []string) string {
 	t.Helper()
 	h := http.Header{"Set-Cookie": setCookie}
 	for _, c := range (&http.Response{Header: h}).Cookies() {
-		if c.Name == "_zflow" {
+		if strings.HasPrefix(c.Name, "_zflow_") {
 			return c.Value
 		}
 	}
-	t.Fatalf("_zflow cookie not found in Set-Cookie header: %q", setCookie)
+	t.Fatalf("flow cookie not found in Set-Cookie header: %q", setCookie)
 	return ""
+}
+
+// passkeyOrigin is the Origin a browser sends for the test server when it is
+// opened at localhost. WebAuthn takes no IP address as a relying-party id, so
+// a passkey test sends this rather than the server's 127.0.0.1 address.
+func passkeyOrigin(t *testing.T, serverURL string) *url.URL {
+	t.Helper()
+	u, err := url.Parse(serverURL)
+	require.NoError(t, err)
+	u.Host = net.JoinHostPort("localhost", u.Port())
+	return u
 }

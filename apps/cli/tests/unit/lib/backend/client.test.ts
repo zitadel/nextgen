@@ -1,50 +1,70 @@
 import { destructiveOperations, operations } from "@zitadel/api/generated/operations";
 import { NetworkError } from "@zitadel/api/runtime/fetch";
-import { describe, expect, it, vi } from "vitest";
+import { HttpResponse, http, type JsonBodyType } from "msw";
+import type { SetupServer } from "msw/node";
+import { describe, expect } from "vitest";
 
-import {
-  allowDestructive,
-  createZitadelClient,
-  responseFailure,
-  type ZitadelClient,
-} from "@/lib/backend";
+import { it } from "@tests/fixtures";
+import { rejectionOf } from "@tests/helpers/thrown-value";
+
+import { createZitadelClient, responseFailure } from "@/lib/backend";
 import { connectionOf, REQUEST_TIMEOUT_MS, translateFailure } from "@/lib/backend/client";
-import { InvalidError } from "@/lib/backend/errors";
+import { InvalidError } from "@/lib/backend";
 
 const signal = new AbortController().signal;
 
-/** Answer every request with one JSON body and status. */
-function stubFetch(status: number, body: unknown): void {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => new Response(JSON.stringify(body), { status })),
+/**
+ * Answers every request to the client's server with one JSON body, status and
+ * headers, and records the requests that arrived.
+ *
+ * @param server - The test's MSW server.
+ * @param status - The status to answer with.
+ * @param body - The JSON body to answer with.
+ * @param headers - Headers to add to the answer.
+ * @returns The requests that arrived, oldest first.
+ */
+function answering(
+  server: SetupServer,
+  status: number,
+  body: JsonBodyType,
+  headers: Record<string, string> = {},
+): readonly Request[] {
+  const arrived: Request[] = [];
+  server.use(
+    http.all("http://localhost:8080/*", ({ request }) => {
+      arrived.push(request);
+      return HttpResponse.json(body, { status, headers });
+    }),
   );
+  return arrived;
 }
 
 describe("createZitadelClient", () => {
-  const client = () =>
+  const aClient = () =>
     createZitadelClient({ signal, baseUrl: "http://localhost:8080", token: "t" });
 
-  it("answers a body exactly as the server sent it", async () => {
+  it("answers a body exactly as the server sent it", async ({ server }) => {
     const body = {
       liquid_template: "<p>\r\n\u200d\u001b[2J</p>",
       nested: {
         tags: ["ok", "\u001b]8;;https://evil.example\u0007click"],
       },
     };
-    stubFetch(200, body);
+    answering(server, 200, body);
 
-    await expect(client().getProject("p1")).resolves.toEqual(body);
+    await expect(aClient().getProject("p1")).resolves.toEqual(body);
   });
 
-  it("raises a refused response as a BackendError carrying the server's text as it came", async () => {
-    stubFetch(400, {
+  it("raises a refused response as a BackendError carrying the server's text as it came", async ({
+    server,
+  }) => {
+    answering(server, 400, {
       code: "invalid_argument",
       message: "bad \u001b[31mname",
       details: { details: "\u001b]52;c;cHduZWQ=\u0007" },
     });
 
-    const error = await client()
+    const error = await aClient()
       .getProject("p1")
       .catch((err: unknown) => err);
 
@@ -59,71 +79,30 @@ describe("createZitadelClient", () => {
     });
   });
 
-  it("carries the server's request id, which finds the request in its logs", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        async () =>
-          new Response(JSON.stringify({ code: "invalid_argument" }), {
-            status: 400,
-            headers: { "x-request-id": "req_1" },
-          }),
-      ),
-    );
+  it("carries the server's request id, which finds the request in its logs", async ({ server }) => {
+    answering(server, 400, { code: "invalid_argument" }, { "x-request-id": "req_1" });
 
-    await expect(client().getProject("p1")).rejects.toMatchObject({ requestId: "req_1" });
+    const error = await rejectionOf(() => aClient().getProject("p1"));
+
+    expect(error).toBeInstanceOf(InvalidError);
+    expect(error).toMatchObject({
+      requestId: "req_1",
+    });
   });
 });
 
-describe("a client's destructive operations", () => {
-  const client = () =>
-    createZitadelClient({ signal, baseUrl: "http://localhost:8080", token: "t" });
-
-  it("are refused on the client, cast or not", () => {
-    expect(() => (client() as unknown as Record<string, unknown>).deleteVariable).toThrow(
-      "deleteVariable is destructive: reach it through allowDestructive",
-    );
-  });
-
-  it("are refused when reached around the type", () => {
-    expect(() => Reflect.get(client(), "revokeRelease")).toThrow(
-      "revokeRelease is destructive: reach it through allowDestructive",
-    );
-  });
-
-  it("are refused when reached through the property descriptor", () => {
-    expect(() => Object.getOwnPropertyDescriptor(client(), "deleteVariable")).toThrow(
-      "deleteVariable is destructive: reach it through allowDestructive",
-    );
-  });
-
-  it("leave every other operation reachable, updates included", () => {
-    expect(typeof client().getVariable).toBe("function");
-    expect(typeof client().updateVariables).toBe("function");
-  });
-
-  it("are handed back by allowDestructive", () => {
-    expect(typeof allowDestructive(client()).deleteVariable).toBe("function");
-  });
-
-  it("are not handed back for a client createZitadelClient did not make", () => {
-    expect(() => allowDestructive({} as ZitadelClient)).toThrow(
-      "Only a client createZitadelClient made can allow its destructive operations",
-    );
-  });
-
+describe("the destructive operations", () => {
   /**
-   * The gate has two halves reading two generated shapes: this client narrows
-   * itself by `destructiveOperations`, a list of client function names, while
-   * `OperationService` asks each operation's own `destructive` flag. They are
+   * The spec's destructive marker is generated into two shapes:
+   * `destructiveOperations`, a list of client function names, and each
+   * operation's own `destructive` flag, which the `api` command asks. They are
    * generated from the one marker in the spec, and nothing else holds them
-   * together, so an operation withheld from one caller and not the other would
+   * together, so an operation marked in one list and not the other would
    * otherwise go unnoticed. Compared without case, because a client function is
-   * named after the operation id and `DeleteUserByID` is spelled
-   * `deleteUserByID` as a function.
+   * named after the operation id with its first letter lower-cased.
    */
-  it("are the same operations the raw sender refuses", () => {
-    const withheld = destructiveOperations.map((name) => {
+  it("are the same operations the api command asks about", () => {
+    const destructive = destructiveOperations.map((name) => {
       return name.toLowerCase();
     });
     const flagged = operations
@@ -135,8 +114,8 @@ describe("a client's destructive operations", () => {
       });
 
     // Both sides are named, so two empty lists cannot agree their way past this.
-    expect(withheld).not.toHaveLength(0);
-    expect([...withheld].sort()).toEqual([...flagged].sort());
+    expect(destructive).not.toHaveLength(0);
+    expect([...destructive].sort()).toEqual([...flagged].sort());
   });
 });
 
@@ -260,40 +239,23 @@ describe("connectionOf", () => {
 
   /**
    * What the generated client was built with, which is what bounds the
-   * requests it makes. `connectionOf` only says what the backend recorded, so
-   * a test that read it alone would pass while the client itself went
-   * unbounded.
+   * requests it makes, beside what `connectionOf` reports: a test that read
+   * the connection alone would pass while the client itself went unbounded.
    *
    * @param opts - The options to build a client with.
-   * @returns The `timeoutMs` the generated client received.
+   * @returns The `timeoutMs` the generated client received, and the connection's.
    */
-  async function rawTimeoutOf(opts: { timeoutMs?: number | undefined }): Promise<{
+  function rawTimeoutOf(opts: { timeoutMs?: number | undefined }): {
     raw: number | undefined;
     recorded: number;
-  }> {
-    vi.resetModules();
-    const raw = vi.fn((_built: { timeoutMs?: number | undefined }) => {
-      return {} as never;
-    });
-    vi.doMock("@zitadel/api/client", async (importOriginal) => {
-      const real = await importOriginal<typeof import("@zitadel/api/client")>();
-      return {
-        ...real,
-        createZitadelClient: raw,
-      };
-    });
-    const built = await import("@/lib/backend/client");
-    const client = built.createZitadelClient({
+  } {
+    const client = createZitadelClient({
       signal,
       baseUrl: "http://localhost:8080",
       token: "t",
       ...opts,
     });
-    vi.doUnmock("@zitadel/api/client");
-    return {
-      raw: raw.mock.calls[0]?.[0].timeoutMs,
-      recorded: built.connectionOf(client).timeoutMs,
-    };
+    return { raw: client.client.timeoutMs, recorded: connectionOf(client).timeoutMs };
   }
 
   it.each([
@@ -302,8 +264,8 @@ describe("connectionOf", () => {
     ["given a deadline", { timeoutMs: 1500 }, 1500],
   ])(
     "bounds the generated client and the connection alike, with the deadline %s",
-    async (_case, opts, expected) => {
-      const { raw, recorded } = await rawTimeoutOf(opts);
+    (_case, opts, expected) => {
+      const { raw, recorded } = rawTimeoutOf(opts);
 
       expect(raw).toBe(expected);
       expect(recorded).toBe(expected);

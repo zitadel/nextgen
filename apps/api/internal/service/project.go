@@ -40,6 +40,15 @@ type ProjectService interface {
 	// Create when the id is taken.
 	CreateWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
 
+	// CreateOwned is Create for a person (ADR 094 §5, ADR 054 §7): the
+	// project is owned from the start by the personal team userID has in
+	// platformProjectID, attached as a claim attaches it and in the same
+	// transaction, so no project of theirs is ever unowned. The returned
+	// project's OwningTeamID names that team.
+	// Returns domain.ErrClaimNoPersonalTeam or domain.ErrPersonalTeamNotActive
+	// when the person has no active personal team there, and creates nothing.
+	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error)
+
 	// Get retrieves a project by ID, with what opts asks for besides.
 	// Returns [database.NoRowFoundError] when no project with the given ID exists.
 	Get(ctx context.Context, id string, opts ProjectQueryOptions) (*domain.Project, error)
@@ -133,7 +142,42 @@ func (s *projectService) Create(ctx context.Context, name string, origins []doma
 	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
 	}
-	return s.create(ctx, project, seedDefaults)
+	return s.create(ctx, project, seedDefaults, nil)
+}
+
+func (s *projectService) CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (_ *domain.Project, err error) {
+	ctx, end := startSpan(ctx, "ProjectService.CreateOwned")
+	defer end(&err)
+
+	project, err := domain.NewProject(name, origins)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
+		return nil, err
+	}
+	// Without a platform project nobody has a personal team to own it.
+	if platformProjectID == "" || userID == "" {
+		return nil, domain.ErrClaimNoPersonalTeam()
+	}
+	return s.create(ctx, project, seedDefaults, func(ctx context.Context, stmts AllStatements, project *domain.Project) error {
+		team, err := stmts.GetPersonalTeamForUser(ctx, platformProjectID, userID)
+		if err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return personalTeamRefusal(ctx, stmts, platformProjectID, userID)
+			}
+			return err
+		}
+		asgn := domain.NewClaimTeamAssignment(project.ID, team.ID)
+		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to attach the project to its owning team")
+		}
+		if err := emitAuthzGranted(ctx, stmts, asgn); err != nil {
+			return err
+		}
+		project.OwningTeamID = team.ID
+		return nil
+	})
 }
 
 // CreateWithID creates a project under a caller-supplied id rather than a
@@ -153,10 +197,14 @@ func (s *projectService) CreateWithID(ctx context.Context, id, name string, orig
 		return nil, err
 	}
 	project.ID = id
-	return s.create(ctx, project, seedDefaults)
+	return s.create(ctx, project, seedDefaults, nil)
 }
 
-func (s *projectService) create(ctx context.Context, project *domain.Project, seedDefaults bool) (_ *domain.Project, err error) {
+// create stores a new project with its keys, the project secret's assignment
+// and, unless seedDefaults is false, the default schema and flows, in one
+// transaction. own, when set, runs in that transaction after the project
+// exists and attaches it to its owner; its error rolls the project back.
+func (s *projectService) create(ctx context.Context, project *domain.Project, seedDefaults bool, own func(context.Context, AllStatements, *domain.Project) error) (_ *domain.Project, err error) {
 	masterKey, err := s.keyService.GetMasterKeyCrypter(ctx)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to get master key")
@@ -198,6 +246,11 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 		}
 		if err := emitAuthzGranted(ctx, tx.Statements(), asgn); err != nil {
 			return err
+		}
+		if own != nil {
+			if err := own(ctx, tx.Statements(), project); err != nil {
+				return err
+			}
 		}
 
 		if !seedDefaults {
@@ -292,6 +345,7 @@ func emitAuthzGranted(ctx context.Context, stmts EventStatements, a *domain.Auth
 		ProjectID:  a.ProjectID,
 		EntityType: "authz_assignment",
 		EntityID:   a.ID,
+		UserID:     a.PrincipalUserID(),
 		Payload: domain.AuthzGrantedPayload{
 			PrincipalType: a.PrincipalType.String(),
 			PrincipalID:   a.PrincipalID,
@@ -326,7 +380,7 @@ func (s *projectService) Get(ctx context.Context, id string, opts ProjectQueryOp
 	ctx, end := startSpan(ctx, "ProjectService.Get")
 	defer end(&err)
 	logger := getLoggingContext(ctx, "project")
-	logger.Info("getting project", slog.String("project_id", id))
+	logger.Debug("getting project", slog.String("project_id", id))
 	project, err := s.v2Pool.Statements().GetProject(ctx, id, opts)
 	return project, mapStorageError(err)
 }
@@ -340,7 +394,7 @@ func (s *projectService) DefaultProject(ctx context.Context, cfgProjectID string
 		if err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return nil, domain.ErrProjectNotFound().
-					WithMessage("configured platform.project_id does not exist").
+					WithMessage("the platform project platform.project_id names does not exist").
 					WithDetails(cfgProjectID)
 			}
 			return nil, err
@@ -591,6 +645,11 @@ type ListAuthorizedProjectsRequest struct {
 	Order     string
 	Limit     int
 	PageToken string
+	// ExcludeProjectID leaves one project out of the listing: the reserved
+	// platform project when the caller asked for `exclude_platform` (D42).
+	// Applied with the authorization and the name search, so paging stays
+	// whole. Empty excludes nothing.
+	ExcludeProjectID string
 }
 
 func (s *projectService) ListAuthorized(ctx context.Context, req ListAuthorizedProjectsRequest) (_ *ListProjectsResponse, err error) {
@@ -640,8 +699,19 @@ func (s *projectService) listForSessionUser(ctx context.Context, req ListAuthori
 			Cursor:  []byte(req.PageToken),
 		},
 	}
+	var filters []database.Filter[domain.ProjectField]
 	if req.NameContains != "" {
-		opts.Filter = database.StringContainsFold(database.Col(domain.ProjectFieldName), req.NameContains)
+		filters = append(filters, database.StringContainsFold(database.Col(domain.ProjectFieldName), req.NameContains))
+	}
+	if req.ExcludeProjectID != "" {
+		filters = append(filters, database.Not(database.Equal(database.Col(domain.ProjectFieldID), req.ExcludeProjectID)))
+	}
+	switch len(filters) {
+	case 0:
+	case 1:
+		opts.Filter = filters[0]
+	default:
+		opts.Filter = database.And(filters...)
 	}
 	result, err := list(opts)
 	if err != nil {

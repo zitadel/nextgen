@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -91,9 +91,9 @@ func (f *identifierScopeFixture) createUser(t *testing.T, schemaURL, email strin
 
 // submitIdentifier starts a login flow on definition and submits email on its
 // identifier step. It returns the flow id and the response.
-func (f *identifierScopeFixture) submitIdentifier(t *testing.T, definition api.FlowDefinition, email string) (string, *api.SubmitFlowStepOK) {
+func (f *identifierScopeFixture) submitIdentifier(t *testing.T, definition api.FlowDefinition, email string) (string, *api.FlowResponseHeaders) {
 	t.Helper()
-	defResp, err := f.client.CreateFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
+	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		ProjectID:      api.ProjectID(f.project.ID),
 		FlowDefinition: definition,
 	})
@@ -109,15 +109,15 @@ func (f *identifierScopeFixture) submitIdentifier(t *testing.T, definition api.F
 	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 	created := createResp.(*api.FlowResponseHeaders)
 
-	resp, err := f.client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, created.SetCookie)), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + email + `"`),
 		}),
-	}, api.SubmitFlowStepParams{ID: created.Response.ID, Zflow: mustExtractZflow(t, created.SetCookie)})
+	}, api.SubmitFlowStepParams{FlowID: created.Response.ID})
 	require.NoError(t, err)
-	require.IsType(t, &api.SubmitFlowStepOK{}, resp, helpers.MustMarshal(t, resp))
-	return created.Response.ID, resp.(*api.SubmitFlowStepOK)
+	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
+	return created.Response.ID, resp.(*api.FlowResponseHeaders)
 }
 
 // signIn runs definition's login with email and the test password and
@@ -127,15 +127,15 @@ func (f *identifierScopeFixture) signIn(t *testing.T, definition api.FlowDefinit
 	flowID, idOK := f.submitIdentifier(t, definition, email)
 	require.Equal(t, "password", idOK.Response.Step.Name, helpers.MustMarshal(t, idOK))
 
-	resp, err := f.client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+	resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, idOK.SetCookie)), &api.FlowSubmitRequest{
 		Action: "submit",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + identifierScopePassword + `"`),
 		}),
-	}, api.SubmitFlowStepParams{ID: flowID, Zflow: mustExtractZflow(t, idOK.SetCookie)})
+	}, api.SubmitFlowStepParams{FlowID: flowID})
 	require.NoError(t, err)
-	require.IsType(t, &api.SubmitFlowStepOK{}, resp, helpers.MustMarshal(t, resp))
-	pwOK := resp.(*api.SubmitFlowStepOK)
+	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
+	pwOK := resp.(*api.FlowResponseHeaders)
 	require.Equal(t, "done", pwOK.Response.Step.Name)
 	token, ok := pwOK.Response.HandoffToken.Get()
 	require.True(t, ok, "expected a handoff token")

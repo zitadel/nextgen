@@ -16,7 +16,8 @@ import (
 //   - checkbox field: non-bool value → [FlowFieldValidationRuleFormat]
 //   - non-string value (non-checkbox) → [FlowFieldValidationRuleFormat]
 //   - empty string + [FlowField.Required] → [FlowFieldValidationRuleRequired]
-//   - value differs from a pinned [FlowFieldValidation.Const] → [FlowFieldValidationRuleFormat]
+//   - value differs from a pinned [FlowFieldValidation.Const] → [FlowFieldValidationRuleFormat],
+//     or [FlowFieldValidationRuleRequired] for an unticked must-accept checkbox
 //   - rules in [FlowField.Validation] (MinLength, MaxLength, Format)
 //
 // Validate only visits submitted fields; an omitted required field is
@@ -46,9 +47,14 @@ func (r *SchemaFieldResolver) Validate(fields FlowResolvedFields, values map[str
 				errs = append(errs, FlowFieldValidationError{Field: name, Rule: FlowFieldValidationRuleFormat})
 				continue
 			}
-			// A must-accept checkbox pins `const: true`.
+			// A must-accept checkbox pins `const: true`; unticked, it is
+			// missing an answer, as the login reports it.
 			if violatesConst(value, field.Validation) {
-				errs = append(errs, FlowFieldValidationError{Field: name, Rule: FlowFieldValidationRuleFormat})
+				rule := FlowFieldValidationRuleFormat
+				if field.Validation.Const == true {
+					rule = FlowFieldValidationRuleRequired
+				}
+				errs = append(errs, FlowFieldValidationError{Field: name, Rule: rule})
 			}
 			continue
 		}
@@ -74,7 +80,7 @@ func (r *SchemaFieldResolver) Validate(fields FlowResolvedFields, values map[str
 		errs = append(errs, applyValidationRules(name, str, field.Validation)...)
 	}
 	if len(errs) > 0 {
-		sortFlowFieldValidationErrors(errs)
+		SortFlowFieldValidationErrors(errs)
 		return errs
 	}
 	return nil
@@ -97,15 +103,15 @@ func (r *SchemaFieldResolver) MissingRequired(fields FlowResolvedFields, values 
 		}
 	}
 	if len(errs) > 0 {
-		sortFlowFieldValidationErrors(errs)
+		SortFlowFieldValidationErrors(errs)
 	}
 	return errs
 }
 
-// sortFlowFieldValidationErrors orders violations by (field, rule).
+// SortFlowFieldValidationErrors orders violations by (field, rule).
 // values is iterated as a map, so without this the wire (StepError) and
 // log (Error) output would differ per run.
-func sortFlowFieldValidationErrors(errs FlowFieldValidationErrors) {
+func SortFlowFieldValidationErrors(errs FlowFieldValidationErrors) {
 	slices.SortFunc(errs, func(a, b FlowFieldValidationError) int {
 		return cmp.Or(cmp.Compare(a.Field, b.Field), cmp.Compare(a.Rule, b.Rule))
 	})

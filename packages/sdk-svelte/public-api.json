@@ -1,0 +1,17 @@
+{
+  "entries": {
+    ".": {
+      "source": "src/lib/index.ts",
+      "kind": "ui",
+      "session": {
+        "name": "useSession",
+        "why": "Svelte libraries name a hook that reads shared state use* (useSonner, useClerkContext), and useSession is a function that returns a readable store, read in a component as $session."
+      },
+      "user": {
+        "name": "useUser",
+        "why": "Svelte libraries name a hook that reads shared state use* (useSonner, useClerkContext), and useUser is a function that returns a readable store of the signed-in user, read in a component as $user."
+      },
+      "extras": []
+    }
+  }
+}

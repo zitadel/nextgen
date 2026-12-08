@@ -101,6 +101,17 @@ type AuthAttempt struct {
 	// attempt ops; empty when create did not resolve a deployment.
 	DeploymentID string
 	ReleaseID    string
+
+	// FlowID is the login flow that created the attempt, so the handoff
+	// exchange can stamp it on the events it writes; empty outside a flow.
+	FlowID string
+
+	// CorrelationID is the chain of requests the attempt belongs to: the one
+	// of the request that created it. A request that acts on the attempt
+	// joins it, the provider's callback and the handoff exchange included
+	// (ADR 048, amendment of 2026-11-26). Empty for an attempt stored before
+	// chains.
+	CorrelationID string
 }
 
 const AuthAttemptTTL = 15 * time.Minute
@@ -221,6 +232,16 @@ func (a *AuthAttempt) IsHandedOff() bool {
 	return a.HandoffToken != nil
 }
 
+// ResolvedUserID is the user the attempt has identified, from its verified
+// user factor; empty until an identifier resolved to one.
+func (a *AuthAttempt) ResolvedUserID() string {
+	userCheck, ok := CheckAs[*AuthFactorUser](a, AuthCheckTypeUser)
+	if !ok {
+		return ""
+	}
+	return userCheck.UserID
+}
+
 // FactorByClass returns a verified factor whose type competes in typ's class
 // (see [AuthCheckType.Class]), if one exists on the attempt.
 func (a *AuthAttempt) FactorByClass(typ AuthCheckType) (AuthFactor, bool) {
@@ -337,7 +358,8 @@ func (a *AuthAttempt) PreparePasskeyChallenge() (string, error) {
 // user comes to exist in the first place.
 //
 // With a pinned user factor the enrollment targets that user (requestedUserID
-// must match when set) and the ceremony is not provisional. Without one the
+// must match when set) and the ceremony is not provisional, which takes a
+// proven user ([AuthAttempt.requireProvenUserForEnrollment]). Without one the
 // ceremony is provisional: every authenticated path persists a user factor —
 // including discoverable passkey login — so an unpinned attempt has no user.
 // A non-empty requestedUserID is kept by the caller only when
@@ -354,9 +376,27 @@ func (a *AuthAttempt) PreparePasskeyRegistrationChallenge(requestedUserID string
 		if requestedUserID != "" && requestedUserID != userCheck.UserID {
 			return "", false, ErrAuthAttemptInvalidRequest().WithMessage("The registration user must match the authenticated user.")
 		}
+		if err := a.requireProvenUserForEnrollment(); err != nil {
+			return "", false, err
+		}
 		return userCheck.UserID, false, nil
 	}
 	return requestedUserID, true, nil
+}
+
+// requireProvenUserForEnrollment refuses to enrol a passkey on an existing
+// user the attempt has only identified. An identifier names an account
+// without proving anything, and the enrolled passkey would itself count as
+// the credential that completes the sign-in: whoever typed someone's login
+// name could add their own passkey to that account and be signed in as its
+// owner. So a non-provisional enrollment takes a verified credential on the
+// attempt (password, passkey or SSO), or an internal attempt, whose
+// management caller vouched for the target user.
+func (a *AuthAttempt) requireProvenUserForEnrollment() error {
+	if a.Internal || a.hasVerifiedCredential() {
+		return nil
+	}
+	return ErrAuthAttemptInvalidRequest().WithMessage("A passkey can be added to an existing user only after the user signed in.")
 }
 
 // HasProvisionalRegistrationHandle reports whether the attempt's current
@@ -504,6 +544,11 @@ func (a *AuthAttempt) PreparePasskeyRegistrationVerification(challengeID string)
 	}
 	if !registrationChallenge.Provisional && hasUserFactor && userCheck.UserID != registrationChallenge.UserID {
 		return nil, ErrAuthAttemptStaleChallenge()
+	}
+	if !registrationChallenge.Provisional {
+		if err := a.requireProvenUserForEnrollment(); err != nil {
+			return nil, err
+		}
 	}
 	return registrationChallenge, nil
 }

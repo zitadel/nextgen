@@ -74,6 +74,12 @@ var Schema = database.NewSchema(map[domain.EventField]database.FieldBinding[doma
 		Coerce:   database.CoerceString,
 		Nullable: true,
 	},
+	domain.EventFieldUserID: {
+		SQLName:  "user_id",
+		Accessor: func(e *domain.Event) any { return database.NullableValue(e.UserID) },
+		Coerce:   database.CoerceString,
+		Nullable: true,
+	},
 	domain.EventFieldClientID: {
 		SQLName:  "client_id",
 		Accessor: func(e *domain.Event) any { return e.ClientID },
@@ -104,6 +110,12 @@ var Schema = database.NewSchema(map[domain.EventField]database.FieldBinding[doma
 	domain.EventFieldFlowID: {
 		SQLName:  "flow_id",
 		Accessor: func(e *domain.Event) any { return database.NullableValue(e.FlowID) },
+		Coerce:   database.CoerceString,
+		Nullable: true,
+	},
+	domain.EventFieldCorrelationID: {
+		SQLName:  "correlation_id",
+		Accessor: func(e *domain.Event) any { return database.NullableValue(e.CorrelationID) },
 		Coerce:   database.CoerceString,
 		Nullable: true,
 	},

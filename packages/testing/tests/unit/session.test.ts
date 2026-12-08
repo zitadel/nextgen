@@ -55,20 +55,22 @@ const userHandlers = [
 
 const server = setupServer(
   ...userHandlers,
-  http.post(`${BASE}/api/v1/flow`, async ({ request }) => {
+  http.post(`${BASE}/api/v1/flows`, async ({ request }) => {
     captured.flowStart = (await request.json()) as Record<string, unknown>;
     captured.flowStartOrigin = request.headers.get("origin");
     return HttpResponse.json(identifierStep, {
       status: 201,
-      headers: { "set-cookie": "_zflow=state-1; HttpOnly; Path=/" },
+      headers: { "set-cookie": "_zflow_flow_1=state-1; HttpOnly; Path=/" },
     });
   }),
-  http.post(`${BASE}/api/v1/flow/:id/submit`, async ({ request }) => {
+  http.post(`${BASE}/api/v1/flows/:id/submit`, async ({ request }) => {
     const body = (await request.json()) as Record<string, unknown>;
     captured.submits.push(body);
     captured.submitCookies.push(request.headers.get("cookie"));
     return HttpResponse.json(captured.submits.length === 1 ? passwordStep : terminalStep, {
-      headers: { "set-cookie": `_zflow=state-${captured.submits.length + 1}; HttpOnly; Path=/` },
+      headers: {
+        "set-cookie": `_zflow_flow_1=state-${captured.submits.length + 1}; HttpOnly; Path=/`,
+      },
     });
   }),
   http.post(`${BASE}/api/v1/sessions/exchange`, async ({ request }) => {
@@ -117,9 +119,9 @@ describe("seedSession", () => {
     // (msw's node interceptor appends its own virtual cookie store to the
     // header, so assert containment, not equality — the real path has no
     // auto-jar, which is why the kit carries its own.)
-    expect(captured.submitCookies[0]).toContain("_zflow=state-1");
-    expect(captured.submitCookies[1]).toContain("_zflow=state-2");
-    expect(captured.submitCookies[1]).not.toContain("_zflow=state-1");
+    expect(captured.submitCookies[0]).toContain("_zflow_flow_1=state-1");
+    expect(captured.submitCookies[1]).toContain("_zflow_flow_1=state-2");
+    expect(captured.submitCookies[1]).not.toContain("_zflow_flow_1=state-1");
     // The project's origin allowlist applies to flow calls; the handle's
     // registered app origin is the default.
     expect(captured.flowStartOrigin).toBe("http://app.invalid:3002");
@@ -162,7 +164,7 @@ describe("seedSession", () => {
 
   it("fails loudly on a step declaring fields it cannot fill", async () => {
     server.use(
-      http.post(`${BASE}/api/v1/flow`, () =>
+      http.post(`${BASE}/api/v1/flows`, () =>
         HttpResponse.json(
           {
             id: "flow_1",
@@ -181,7 +183,7 @@ describe("seedSession", () => {
 
   it("explains a missing Origin when the allowlist rejects the call", async () => {
     server.use(
-      http.post(`${BASE}/api/v1/flow`, () =>
+      http.post(`${BASE}/api/v1/flows`, () =>
         HttpResponse.json(
           { code: "req.invalid", message: 'origin "x" is not allowed for this project' },
           { status: 400 },
@@ -194,7 +196,7 @@ describe("seedSession", () => {
 
   it("caps the number of flow steps instead of looping", async () => {
     server.use(
-      http.post(`${BASE}/api/v1/flow/:id/submit`, () => HttpResponse.json(identifierStep)),
+      http.post(`${BASE}/api/v1/flows/:id/submit`, () => HttpResponse.json(identifierStep)),
     );
     const zitadel = connectZitadel(handle);
     await expect(zitadel.seedSession()).rejects.toThrow(/did not complete within 6 steps/);

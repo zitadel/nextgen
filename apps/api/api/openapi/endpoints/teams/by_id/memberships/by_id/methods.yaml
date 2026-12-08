@@ -1,0 +1,71 @@
+delete:
+  operationId: deleteTeamMembership
+  summary: Delete a team membership
+  description: |
+    Removes a user from a team, and revokes the user's grants that are limited to that team.
+
+    The caller needs the `admin` role on the team's project. The user keeps
+    their sessions and tokens, but they no longer carry the team's roles.
+
+    The request is idempotent. Removing a user who is not a member, or who was
+    already removed, answers `204` and changes nothing. A change sends a
+    `team.membership.updated` event, and an `authz.revoked` event for each
+    revoked grant.
+
+    Removing the last active member of a team that owns a project is refused
+    with `409 proj.last_owner`, which names those projects: add another member
+    to the team with `createTeamMembership` (`POST /teams/{team_id}/memberships`),
+    then try again.
+
+    Removing a member ends the roles the team gave them, so it is held to the
+    rule of `createTeamMembership`
+    ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):
+    for a team of the deployment's platform project, the caller must hold, on
+    every project the team owns or holds a grant on, at least the role it
+    gives (reason `target_holds_more`), and from a team that owns a project
+    only one of its active members or an operator removes a member (reason
+    `owning_team_members_only`), both answering `403 team.permission_denied`.
+  tags:
+    - Teams
+  parameters:
+    - $ref: ../../../../../components/parameters/team-id-path.yaml
+    - $ref: ../../../../../components/parameters/user-id.yaml
+  security:
+    - oauth2:
+        - team_membership.delete
+    - sessionCookie: []
+  responses:
+    '204':
+      description: The user is not a member of the team.
+    '400':
+      description: The provided input was not valid.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '403':
+      description: Insufficient permissions.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '404':
+      description: The team is unknown, or the user is unknown or belongs to another project.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '409':
+      description: The user is the last active member of a team that owns a project.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    default:
+      $ref: deleteTeamMembership-error-response.yaml

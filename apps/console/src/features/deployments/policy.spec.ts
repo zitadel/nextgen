@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  clientAdmitPolicySettings,
   passwordPolicySettings,
   policyDisplayName,
   policyDocument,
   policySettings,
+  userCreatePolicySettings,
 } from "./policy";
 
 const revision = {
@@ -20,6 +22,34 @@ const revision = {
 describe("policy display", () => {
   it("names the password policy by its operation", () => {
     expect(policyDisplayName("auth.factor.password.set")).toBe("Password policy");
+  });
+
+  it("names the sign-up policy and its challenge", () => {
+    expect(policyDisplayName("user.create")).toBe("Sign-up policy");
+    expect(
+      policySettings({
+        ...revision,
+        operation: "user.create",
+        config: { challenge: "zitadel_pow" },
+      }),
+    ).toEqual([{ label: "Challenge", value: "Built-in proof of work" }]);
+    expect(userCreatePolicySettings({})).toEqual([]);
+  });
+
+  it("names the client admission policy and the hosts it admits", () => {
+    expect(policyDisplayName("auth.client.admit")).toBe("Client admission policy");
+    expect(
+      policySettings({
+        ...revision,
+        operation: "auth.client.admit",
+        config: { document_hosts: ["client.example.com", "agent.example.org"] },
+      }),
+    ).toEqual([{ label: "Admitted hosts", value: "client.example.com, agent.example.org" }]);
+    // No host named admits none, which is a rule; no list is no rule.
+    expect(clientAdmitPolicySettings({ document_hosts: [] })).toEqual([
+      { label: "Admitted hosts", value: "None" },
+    ]);
+    expect(clientAdmitPolicySettings({})).toEqual([]);
   });
 
   it("names an operation it does not know by the operation as written, with no rows", () => {

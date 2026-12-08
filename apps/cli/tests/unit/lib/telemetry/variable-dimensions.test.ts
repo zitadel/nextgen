@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
  * is *called*, which is the part that reaches the analytics tools and cannot be
  * renamed later without breaking saved reports.
  */
-const commandsDir = join(import.meta.dirname, "../../../../src/commands/variable");
+const commandsDir = join(import.meta.dirname, "../../../../src/cli/commands/variable");
 
 /** What a command's own directory holds beside its body, and never a command. */
 /**
@@ -43,12 +43,12 @@ async function commandBodies(): Promise<Map<string, string>> {
   return bodies;
 }
 
-/** The dimension names each command passes to `recordTelemetry`. */
+/** The dimension names each command passes to `annotate`. */
 async function recordedDimensions(): Promise<Map<string, string[]>> {
   const entries = await Promise.all(
     [...(await commandBodies())].map(async ([command, body]) => {
       const source = await readFile(body, "utf8");
-      const calls = [...source.matchAll(/recordTelemetry\(\{([^}]*)\}/gs)];
+      const calls = [...source.matchAll(/annotate\(\{([^}]*)\}/gs)];
       const keys = calls.flatMap((call) => {
         return [...(call[1] ?? "").matchAll(/(\w+)\s*:/g)].map((key) => {
           return key[1] as string;

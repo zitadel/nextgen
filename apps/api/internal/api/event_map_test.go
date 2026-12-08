@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
@@ -76,6 +77,83 @@ func TestEventToAPI_UserUpdated(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "evt_upd", v.ID)
 	assert.Equal(t, []string{"givenName"}, v.Payload.AttributeKeys)
+}
+
+// The invitation payload structs must decode into their generated schemas,
+// and a payload missing what its discriminator requires must not.
+func TestEventToAPI_InvitationPayloads(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	for _, tc := range []struct {
+		name      string
+		eventType domain.EventType
+		payload   any
+		want      api.EventType
+		wantErr   bool
+	}{
+		{"created", domain.EventTypeInvitationCreated, domain.InvitationCreatedPayload{
+			Type:                 "project_member",
+			ProjectMember:        &domain.InvitationProjectMemberPayload{Relation: "admin"},
+			JourneyID:            "journey_1",
+			ReplacesInvitationID: "inv_0",
+			ExpiresAt:            now.Add(72 * time.Hour),
+		}, api.InvitationCreatedEventEvent, false},
+		{"accepted", domain.EventTypeInvitationAccepted, domain.InvitationAcceptedPayload{
+			Type:       "team_member",
+			TeamMember: &domain.InvitationTeamMemberPayload{TeamID: "team_01JD6N8Q0S2U4W6Y8A0C2E4G6J", Role: "member"},
+			JourneyID:  "journey_1",
+			UserID:     "user_1",
+		}, api.InvitationAcceptedEventEvent, false},
+		{"accepted without its type's object", domain.EventTypeInvitationAccepted, domain.InvitationAcceptedPayload{
+			Type:       "project_member",
+			TeamMember: &domain.InvitationTeamMemberPayload{TeamID: "team_01JD6N8Q0S2U4W6Y8A0C2E4G6J", Role: "member"},
+			JourneyID:  "journey_1",
+			UserID:     "user_1",
+		}, "", true},
+		{"rejected", domain.EventTypeInvitationRejected, domain.InvitationRejectedPayload{
+			JourneyID: "journey_1",
+			UserID:    "user_1",
+		}, api.InvitationRejectedEventEvent, false},
+		{"cancelled", domain.EventTypeInvitationCancelled, domain.InvitationCancelledPayload{
+			JourneyID: "journey_1",
+			Reason:    domain.InvitationCancelReasonCancelled,
+		}, api.InvitationCancelledEventEvent, false},
+		{"replaced", domain.EventTypeInvitationCancelled, domain.InvitationCancelledPayload{
+			JourneyID:              "journey_1",
+			Reason:                 domain.InvitationCancelReasonReplaced,
+			ReplacedByInvitationID: "inv_2",
+		}, api.InvitationCancelledEventEvent, false},
+		{"replaced without the replacement", domain.EventTypeInvitationCancelled, domain.InvitationCancelledPayload{
+			JourneyID: "journey_1",
+			Reason:    domain.InvitationCancelReasonReplaced,
+		}, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			payload, err := json.Marshal(tc.payload)
+			require.NoError(t, err)
+			entityType := "invitation"
+			entityID := "inv_1"
+			got, err := eventToAPI(&domain.Event{
+				ID:         "evt_inv",
+				ProjectID:  "proj_1",
+				EventType:  tc.eventType,
+				Category:   domain.EventCategoryAdmin,
+				OccurredAt: now,
+				CreatedAt:  now,
+				EntityType: &entityType,
+				EntityID:   &entityID,
+				ClientID:   "app_1",
+				Payload:    payload,
+			})
+			if tc.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got.Type)
+		})
+	}
 }
 
 func TestEventToAPI_EmptyPayload(t *testing.T) {
@@ -199,4 +277,108 @@ func TestEventToAPI_RequestAPIMetadataKeepsUnknownKeys(t *testing.T) {
 	span, ok := md.AdditionalProps["parent_span_id"]
 	require.True(t, ok)
 	assert.Equal(t, `"abc"`, string(span))
+}
+
+// The API writes event times to the millisecond, truncated so a
+// `created_after` taken from an event still holds it, and the decode from the
+// storage wire takes any fraction.
+func TestEventToAPI_TimesToTheMillisecond(t *testing.T) {
+	t.Parallel()
+	payload, err := json.Marshal(domain.UserCreatedPayload{SchemaID: "sch_default"})
+	require.NoError(t, err)
+	for name, tc := range map[string]struct {
+		occurred, created time.Time
+		wantOccurred      string
+		wantCreated       string
+	}{
+		"fraction": {
+			occurred:     time.Date(2026, 11, 12, 23, 33, 50, 892_999_999, time.UTC),
+			created:      time.Date(2026, 11, 13, 0, 33, 50, 921_345_000, time.FixedZone("CET", 3600)),
+			wantOccurred: "2026-11-12T23:33:50.892Z",
+			wantCreated:  "2026-11-12T23:33:50.921Z",
+		},
+		"whole second": {
+			occurred:     time.Date(2026, 11, 12, 23, 33, 51, 0, time.UTC),
+			created:      time.Date(2026, 11, 12, 23, 33, 51, 400_000_000, time.UTC),
+			wantOccurred: "2026-11-12T23:33:51Z",
+			wantCreated:  "2026-11-12T23:33:51.4Z",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, err := eventToAPI(&domain.Event{
+				ID:         "evt_ms",
+				ProjectID:  "proj_1",
+				EventType:  domain.EventTypeUserCreated,
+				Category:   domain.EventCategoryEntity,
+				OccurredAt: tc.occurred,
+				CreatedAt:  tc.created,
+				ClientID:   "app_1",
+				Payload:    payload,
+			})
+			require.NoError(t, err)
+			raw, err := got.MarshalJSON()
+			require.NoError(t, err)
+			var wire struct {
+				OccurredAt string `json:"occurred_at"`
+				CreatedAt  string `json:"created_at"`
+			}
+			require.NoError(t, json.Unmarshal(raw, &wire))
+			assert.Equal(t, tc.wantOccurred, wire.OccurredAt)
+			assert.Equal(t, tc.wantCreated, wire.CreatedAt)
+		})
+	}
+}
+
+func TestEventToAPI_RequestAPIInvokedByMCP(t *testing.T) {
+	t.Parallel()
+	meta, err := json.Marshal(domain.EventMetadata{InvokedBy: middleware.InvokedByMCP})
+	require.NoError(t, err)
+	got, err := eventToAPI(requestAPIEvent(t, meta))
+	require.NoError(t, err)
+	v, ok := got.GetRequestAPIEvent()
+	require.True(t, ok)
+	md, ok := v.Metadata.Get()
+	require.True(t, ok)
+	invokedBy, ok := md.InvokedBy.Get()
+	require.True(t, ok)
+	assert.Equal(t, middleware.InvokedByMCP, invokedBy)
+}
+
+// invoked_by is an open string: a value this server does not record today
+// still maps, so a later surface does not break a reader built from this spec.
+func TestEventToAPI_RequestAPIInvokedByKeepsAnUnknownValue(t *testing.T) {
+	t.Parallel()
+	meta, err := json.Marshal(domain.EventMetadata{InvokedBy: "a2a"})
+	require.NoError(t, err)
+	got, err := eventToAPI(requestAPIEvent(t, meta))
+	require.NoError(t, err)
+	v, ok := got.GetRequestAPIEvent()
+	require.True(t, ok)
+	md, ok := v.Metadata.Get()
+	require.True(t, ok)
+	invokedBy, ok := md.InvokedBy.Get()
+	require.True(t, ok)
+	assert.Equal(t, "a2a", invokedBy)
+}
+
+// The MCP client behind a tool call maps to the event's metadata.mcp.
+func TestEventToAPI_RequestAPIMCPClient(t *testing.T) {
+	t.Parallel()
+	meta, err := json.Marshal(domain.EventMetadata{InvokedBy: middleware.InvokedByMCP, MCP: &domain.EventMCPMetadata{
+		ClientName: "claude-code", ClientVersion: "2.1.0", ProtocolVersion: "2026-07-28", Confirmed: true,
+	}})
+	require.NoError(t, err)
+	got, err := eventToAPI(requestAPIEvent(t, meta))
+	require.NoError(t, err)
+	v, ok := got.GetRequestAPIEvent()
+	require.True(t, ok)
+	md, ok := v.Metadata.Get()
+	require.True(t, ok)
+	mcp, ok := md.Mcp.Get()
+	require.True(t, ok)
+	assert.Equal(t, "claude-code", mcp.ClientName.Or(""))
+	assert.Equal(t, "2.1.0", mcp.ClientVersion.Or(""))
+	assert.Equal(t, "2026-07-28", mcp.ProtocolVersion.Or(""))
+	assert.True(t, mcp.Confirmed.Or(false))
 }

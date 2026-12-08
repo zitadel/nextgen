@@ -7,12 +7,11 @@ import type { SetupPreset, SetupUseCase } from "@zitadel/config/defaults";
 import type { ConnectionEndpoints, ProviderSelection } from "@zitadel/config/idp";
 import type { JsonPrimitive } from "type-fest";
 
-export type { JsonPrimitive } from "type-fest";
-
 import type { Change } from "@/lib/zitadel/change";
 import type { Connection } from "@/lib/zitadel/resources/connections/connection";
 import type { Flow } from "@/lib/zitadel/resources/flows/flow";
 import type { PasswordPolicy } from "@/lib/zitadel/resources/policies/password";
+import type { SignupPolicy } from "@/lib/zitadel/resources/policies/signup";
 import {
   type PasswordMinLength,
   POLICY_FILE_SUFFIX,
@@ -51,7 +50,15 @@ export type JsonObject = { readonly [key: string]: JsonValue | undefined };
 /**
  * The directories the configuration is made of, one per kind of file.
  */
-export const CONFIG_KINDS = ["schemas", "flows", "connections", "policies", "branding"] as const;
+export const CONFIG_KINDS = [
+  "schemas",
+  "flows",
+  "connections",
+  "policies",
+  "branding",
+  "applications",
+  "oauth",
+] as const;
 
 /**
  * One directory of the configuration.
@@ -67,6 +74,8 @@ export const CONFIG_DIRECTORIES = {
   connections: ".zitadel/idps",
   policies: ".zitadel/policies",
   branding: ".zitadel/branding",
+  applications: ".zitadel/applications",
+  oauth: ".zitadel/oauth",
 } as const satisfies Record<ConfigKind, `.zitadel/${string}`>;
 
 /**
@@ -81,7 +90,7 @@ export type ConfigDirectory = (typeof CONFIG_DIRECTORIES)[ConfigKind];
  * @remarks
  * The files the bundle reads: the `*.json` files at the top of the policies
  * directory, never its `README.md` or a subdirectory, and never the test
- * files beside the policies, which `zitadel policies test` runs.
+ * files beside the policies, which `zitadel policy test` runs.
  */
 export const RELEASE_POLICY_GLOBS = {
   /**
@@ -187,8 +196,19 @@ export type ScaffoldOptions<P extends ScaffoldedProvider = ScaffoldedProvider> =
   readonly passwordMinLength?: PasswordMinLength | undefined;
 
   /**
+   * Whether a project without a sign-up policy gets the default one; left
+   * out, it does.
+   *
+   * @remarks
+   * False for a server that does not take the policy yet. A sign-up policy
+   * kept by `force` stays either way: the file is the developer's.
+   */
+  readonly signupPolicy?: boolean | undefined;
+
+  /**
    * Whether the default schema and flow may replace the files at their
-   * paths, and an existing password policy is kept instead of refused.
+   * paths, and an existing password or sign-up policy is kept instead of
+   * refused.
    */
   readonly force: boolean;
 };
@@ -226,6 +246,12 @@ export type Scaffold<P extends ScaffoldedProvider = ScaffoldedProvider> = {
    * kept, with the minimum it was given.
    */
   readonly policy: PasswordPolicy;
+
+  /**
+   * The sign-up policy the project holds afterwards: new, or the one it kept
+   * as it is. `undefined` when it has none.
+   */
+  readonly signupPolicy: SignupPolicy | undefined;
 };
 
 /**
@@ -256,6 +282,15 @@ export type ConfigurationBundle = {
    * The branding descriptor's wire body; absent when there is none.
    */
   readonly branding?: JsonObject;
+  /**
+   * Every declared application's wire body; absent when there are none.
+   */
+  readonly applications?: readonly JsonObject[];
+  /**
+   * The OAuth settings' wire body; absent when there are none, which leaves
+   * the project's authorization server off.
+   */
+  readonly oauth?: JsonObject;
 };
 
 /**
