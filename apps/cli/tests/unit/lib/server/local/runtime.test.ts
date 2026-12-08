@@ -6,6 +6,8 @@ import { describe, expect } from "vitest";
 
 import { it, type Serve } from "@tests/fixtures";
 import { aBinaryRecord, aDockerRecord } from "@tests/helpers/runtime-record";
+import { rejectionOf } from "@tests/helpers/thrown-value";
+import { LocalServerError } from "@/lib/server";
 
 import {
   LOCAL_RUNTIME_FILE,
@@ -104,7 +106,7 @@ describe("local server runtime metadata", () => {
     expect(read).toEqual({ ...metadata, log_path: paths.logFile });
   });
 
-  it("reads a record's data directory as the directory's own, whatever path the record holds", async ({
+  it("reads a record's data directory as the directory's own when the record holds no project's local data", async ({
     dir: cwd,
   }) => {
     await writeRuntimeMetadata(cwd, aBinaryRecord({ data_dir: "/elsewhere/nextgen-data" }));
@@ -114,14 +116,39 @@ describe("local server runtime metadata", () => {
     expect(read?.data_dir).toBe(localRuntimePaths(cwd).dataDir);
   });
 
-  it("reads a Docker record's container as the directory's own, whatever name the record holds", async ({
+  it("reads a Docker record's container as the directory's own when the record names no local server", async ({
     dir: cwd,
   }) => {
     await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: "someone-elses-database" }));
 
     const read = await readRuntimeMetadata(cwd);
 
-    expect(read).toMatchObject({ container_name: localContainerName(cwd) });
+    expect(read).toEqual(aDockerRecord({ container_name: localContainerName(cwd) }));
+  });
+
+  it("keeps a recorded data directory that is a project's local data, as after a move", async ({
+    dir: cwd,
+    other,
+  }) => {
+    const moved = localRuntimePaths(other).dataDir;
+    await writeRuntimeMetadata(cwd, aBinaryRecord({ data_dir: moved }));
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read?.data_dir).toBe(moved);
+  });
+
+  it("keeps a recorded container that is a local server's, as one an older CLI named", async ({
+    dir: cwd,
+  }) => {
+    await writeRuntimeMetadata(
+      cwd,
+      aDockerRecord({ container_name: "zitadel-server-7ea08c3c335e" }),
+    );
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read).toEqual(aDockerRecord({ container_name: "zitadel-server-7ea08c3c335e" }));
   });
 
   it("reads a record's address as localhost on its port, whatever host the record names", async ({
@@ -137,7 +164,12 @@ describe("local server runtime metadata", () => {
   it.for([0, 1])("refuses a binary record whose pid is %i", async (pid, { dir: cwd }) => {
     await writeRuntimeMetadata(cwd, aBinaryRecord({ pid }));
 
-    await expect(readRuntimeMetadata(cwd)).rejects.toMatchObject({ kind: "record-malformed" });
+    const error = await rejectionOf(() => {
+      return readRuntimeMetadata(cwd);
+    });
+
+    expect(error).toBeInstanceOf(LocalServerError);
+    expect(error).toMatchObject({ kind: "record-malformed" });
   });
 
   it("treats legacy runtime metadata without backend as Docker metadata", async ({ dir: cwd }) => {
@@ -201,9 +233,12 @@ describe("local server runtime metadata", () => {
   it("refuses to check a folder that cannot be written", async ({ dir: cwd }) => {
     await chmod(cwd, 0o500);
 
-    await expect(assertLocalStateWritable(cwd)).rejects.toThrow("permission denied");
+    const error = await rejectionOf(() => {
+      return assertLocalStateWritable(cwd);
+    });
 
-    await chmod(cwd, 0o700);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toMatchObject({ code: "EACCES" });
   });
 
   it("deletes only local data when reset removes the data directory", async ({ dir: cwd }) => {

@@ -180,7 +180,7 @@ export async function ensureLocalAdmin(
     `${JSON.stringify(bootstrapUserDocument({ ...admin, project_id: PLATFORM_PROJECT_ID, schema_url: schemaUrl }), null, 2)}\n`,
     { mode: 0o644, atomic: true, credential: true },
   );
-  await SecretFile.enforceMode(userFile, 0o644);
+  await SecretFile.enforceMode(userFile, 0o644, { credential: true });
 
   return { admin, userFile };
 }
@@ -231,6 +231,6 @@ async function writePrivateIfAbsent(cwd: string, content: string): Promise<boole
     }
     throw error;
   }
-  await SecretFile.enforceMode(join(cwd, LOCAL_ADMIN_FILE), 0o600);
+  await SecretFile.enforceMode(join(cwd, LOCAL_ADMIN_FILE), 0o600, { credential: true });
   return true;
 }

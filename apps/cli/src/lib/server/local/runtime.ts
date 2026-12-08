@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 
 import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "./local-server-error";
@@ -188,29 +188,21 @@ export function localRuntimePaths(cwd: string): LocalRuntimePaths {
  * @returns The container name.
  */
 export function localContainerName(cwd: string): string {
-  const hash = createHash("sha256")
-    .update(realPathOf(resolve(cwd)))
-    .digest("hex")
-    .slice(0, 12);
+  const path = resolve(cwd);
+  const realPath =
+    ancestors(path)
+      .map((current) => {
+        try {
+          return join(realpathSync.native(current), relative(current, path));
+        } catch {
+          return undefined;
+        }
+      })
+      .find((resolved) => {
+        return resolved !== undefined;
+      }) ?? path;
+  const hash = createHash("sha256").update(realPath).digest("hex").slice(0, 12);
   return `zitadel-server-${hash}`;
-}
-
-/**
- * The real path of a folder, or of its nearest existing ancestor with the rest of the path
- * joined on, when the folder does not exist yet.
- *
- * @param path - The absolute path.
- * @returns The path with every link and alias resolved.
- */
-function realPathOf(path: string): string {
-  for (const current of ancestors(path)) {
-    try {
-      return join(realpathSync.native(current), relative(current, path));
-    } catch {
-      // Not there yet: try the folder above it.
-    }
-  }
-  return path;
 }
 
 export function localServerUrl(port: number): string {
@@ -345,7 +337,9 @@ async function isOwnFile(path: string): Promise<boolean> {
   }
 }
 
-/** The names a local server answers on: `start` records `localhost`, which is one of these. */
+/**
+ * The names a local server answers on: `start` records `localhost`, which is one of these.
+ */
 const LOCAL_SERVER_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /**
@@ -557,12 +551,15 @@ async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
 
 /**
  * A runtime record as the CLI uses it, checked field by field. A binary server's log is
- * the directory's own `.zitadel/local/server.log`, and its data directory the directory's own
- * `.zitadel/local/nextgen-data`, never the paths the record holds: the data directory is what a
- * server's identity is checked against before it is stopped, so a planted record must not choose
- * it. A pid of 1 or less is malformed: signalling the group of pid 1 reaches every process. A
- * container is the one named for the directory, never the name the record holds, as `stop` and
- * `reset` stop and remove it. The server's address is `localhost` on the recorded port, as
+ * the directory's own `.zitadel/local/server.log`, never the path the record holds. Its data
+ * directory is the one the record holds when that is some project's `.zitadel/local/nextgen-data`,
+ * so a project that was moved still finds the server started before the move, and else the
+ * directory's own: the data directory is what a server's identity is checked against before it
+ * is stopped, so a planted record can name no other folder. A pid of 1 or less is malformed:
+ * signalling the group of pid 1 reaches every process. A container is the one the record names
+ * when that is a local server's name, so a project that was moved or started by an older CLI
+ * still finds its container, and else the one named for the directory: `stop` and `reset` stop
+ * and remove it, so a planted record can name no other container. The server's address is `localhost` on the recorded port, as
  * `start` records it, never the host the record names: the console and `setup` send the local
  * admin's password there.
  *
@@ -582,7 +579,7 @@ function normalizeRuntimeMetadata(
     !isValidPort(input.port) ||
     typeof input.server_url !== "string" ||
     !isValidServerUrl(input.server_url, input.port) ||
-    typeof input.data_dir !== "string" ||
+    (input.data_dir !== undefined && typeof input.data_dir !== "string") ||
     typeof input.created_at !== "string" ||
     typeof input.cli_version !== "string"
   ) {
@@ -597,7 +594,12 @@ function normalizeRuntimeMetadata(
     schema_version: 1 as const,
     port: input.port,
     server_url: localServerUrl(input.port),
-    data_dir: localRuntimePaths(directory).dataDir,
+    data_dir:
+      typeof input.data_dir === "string" &&
+      isAbsolute(input.data_dir) &&
+      normalize(input.data_dir).endsWith(`${sep}${normalize(LOCAL_DATA_DIR)}`)
+        ? input.data_dir
+        : localRuntimePaths(directory).dataDir,
     created_at: input.created_at,
     cli_version: input.cli_version,
     env,
@@ -628,7 +630,7 @@ function normalizeRuntimeMetadata(
 
   if (
     backend !== "docker" ||
-    typeof input.container_name !== "string" ||
+    (input.container_name !== undefined && typeof input.container_name !== "string") ||
     typeof input.container_id !== "string" ||
     typeof input.image !== "string"
   ) {
@@ -637,7 +639,11 @@ function normalizeRuntimeMetadata(
   return {
     ...base,
     backend: "docker",
-    container_name: localContainerName(directory),
+    container_name:
+      typeof input.container_name === "string" &&
+      /^zitadel-server-[0-9a-f]{12}$/.test(input.container_name)
+        ? input.container_name
+        : localContainerName(directory),
     container_id: input.container_id,
     image: input.image,
   };

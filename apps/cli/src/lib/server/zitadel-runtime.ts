@@ -680,8 +680,10 @@ export class LocalRuntime extends ZitadelRuntime {
 
   /**
    * The nearest admin, from a directory upward, of the server at an address. The admin's own
-   * record must name that address and its server must be running, checked for identity: a
+   * record must name that address and its server must be running and known to be it: a
    * listener that took a stopped server's port, or another loopback address, gets no password.
+   * Where the machine cannot list its processes the server's identity is unknown, and it gets
+   * no password either. On Windows the pid alone is trusted, as the launchers say.
    *
    * @param cwd - Where to start looking.
    * @param serverUrl - The server.
@@ -689,7 +691,21 @@ export class LocalRuntime extends ZitadelRuntime {
    * @throws {LocalServerError} When the admin found cannot be read.
    */
   static findAdminFor(cwd: string, serverUrl: string): Promise<LocalAdmin | undefined> {
-    return findLocalAdminFor(cwd, serverUrl, LocalRuntime.isRecordedServerRunning);
+    return findLocalAdminFor(cwd, serverUrl, LocalRuntime.isRecordedServerOurs);
+  }
+
+  /**
+   * Whether a record's own server is running and known to be it: its process, whose identity
+   * must be confirmed rather than merely not refuted, or its container.
+   *
+   * @param runtime - The record.
+   * @returns Whether that server runs and is known to be it.
+   */
+  private static async isRecordedServerOurs(runtime: RuntimeMetadata): Promise<boolean> {
+    if (runtime.backend === "binary") {
+      return BinaryLauncher.isRecordOurs(runtime);
+    }
+    return LocalRuntime.isRecordedServerRunning(runtime);
   }
 
   /**

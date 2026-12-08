@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -53,6 +53,13 @@ describe("dev-runtime env", () => {
       ONLY_BASE: "yes",
     });
     await expect(loadEnvFiles(other)).resolves.toEqual({});
+  });
+
+  it("reads an env file linked out of the project", async ({ dir: cwd, other }) => {
+    await projectWith(other, { ".env": "LINKED=yes\n" });
+    await symlink(join(other, ".env"), join(cwd, ".env"));
+
+    await expect(loadEnvFiles(cwd)).resolves.toEqual({ LINKED: "yes" });
   });
 
   it("forwards only NEXTGEN_* names, sorted, and never the rest of the files", async ({

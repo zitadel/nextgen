@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { constants, readFileSync, readdirSync } from "node:fs";
-import { type FileHandle, open, realpath } from "node:fs/promises";
+import { open, realpath } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname } from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -98,6 +98,16 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    * invocation, and its output goes to the log file, which is how `zitadel logs`
    * reads a server that is no longer running. Project variables reach it through
    * its environment, never its arguments, so they do not show up in `ps`.
+   *
+   * The child writes to the log's descriptor itself, so the log is opened here and
+   * not through a Folder, and a link at its name is never followed: a project that
+   * commits `server.log` as a link would have the server's output appended to the
+   * linked file.
+   *
+   * @param target - The port to bind and the URL the server is reached at.
+   * @returns The record of the launched server.
+   * @throws `ELINK` when the log is a link, and a {@link LocalServerError} when the
+   *   server binary cannot be found or started.
    */
   async launch(target: {
     port: number;
@@ -109,7 +119,21 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
     });
     const env = spec.env ?? EMPTY_ENV;
     await Folder.create(dirname(spec.logPath), { private: true });
-    const log = await BinaryLauncher.openLog(spec.logPath);
+    const log = await open(
+      spec.logPath,
+      constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0),
+      0o600,
+    ).catch((error: unknown) => {
+      if (isErrno(error, "ELOOP")) {
+        throw Object.assign(
+          new Error(
+            `${spec.logPath} is a link, and the CLI does not write the server's log through a link. Remove the link`,
+          ),
+          { code: "ELINK" },
+        );
+      }
+      throw error;
+    });
     try {
       const userFileArgs: string[] = [];
       const bootstrapEnv: NodeJS.ProcessEnv = {};
@@ -188,6 +212,18 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    */
   terminate(record: BinaryRuntimeMetadata): Promise<StopBinaryRuntimeResult> {
     return BinaryLauncher.stopRecord(record);
+  }
+
+  /**
+   * Stops a server this run just spawned. Its pid is ours by construction, so it
+   * is signalled without asking `ps`, which cannot tell on a machine with no
+   * usable `ps` and would otherwise leave a failed start's server running.
+   *
+   * @param server - The server `launch` returned.
+   * @returns What stopping it did.
+   */
+  terminateLaunched(server: Launched<BinaryRuntimeMetadata>): Promise<StopBinaryRuntimeResult> {
+    return BinaryLauncher.stopPid(server.pid);
   }
 
   /**
@@ -275,6 +311,19 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
   }
 
   /**
+   * Whether the server a record names is alive and known to be it. Unlike
+   * {@link BinaryLauncher.isRecordRunning}, a pid whose owner cannot be told,
+   * because the machine cannot list its processes, does not count: this gates
+   * handing out a credential, which must not go to a program that took the port.
+   *
+   * @param record - The record of the server that was started.
+   * @returns Whether the pid is alive and is that server.
+   */
+  static async isRecordOurs(record: BinaryRuntimeMetadata): Promise<boolean> {
+    return BinaryLauncher.isRunning(record.pid) && (await ownsProcess(record)) === "ours";
+  }
+
+  /**
    * Stops the server a record names, and leaves alone a pid that has become something else.
    *
    * @param record - The record of the server that was started.
@@ -357,37 +406,12 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
   /**
    * A server's whole log file, or an empty string if it has none yet. Read from
    * the file, not the process, so a stopped server's log is still there.
-   */
-  /**
-   * Opens the server's log for appending. The child writes to the descriptor itself, so it is
-   * opened here and not through a Folder, and a link at the log's name is never followed: a
-   * project that commits `server.log` as a link to another file would have the server's output
-   * appended to that file.
    *
    * @param logPath - The log file.
-   * @returns The open log.
-   * @throws `ELINK` when the log is a link, and any other error opening it.
+   * @returns The log's text, or an empty string when there is no log yet.
+   * @throws `ELINK` when the log, or a folder above it, is a link out of its folder, and any
+   *   other error reading it.
    */
-  private static async openLog(logPath: string): Promise<FileHandle> {
-    try {
-      return await open(
-        logPath,
-        constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0),
-        0o600,
-      );
-    } catch (error) {
-      if (isErrno(error, "ELOOP")) {
-        throw Object.assign(
-          new Error(
-            `${logPath} is a link, and the CLI does not write the server's log through a link. Remove the link`,
-          ),
-          { code: "ELINK" },
-        );
-      }
-      throw error;
-    }
-  }
-
   static async readLog(logPath: string): Promise<string> {
     return (await new Folder(dirname(logPath)).readIfExists(basename(logPath))) ?? "";
   }
@@ -449,14 +473,22 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
  * this is the CLI's own log in its data folder, which it only reads.
  */
 export class AppendedLog {
-  /** The log file's path. */
+  /**
+   * The log file's path.
+   */
   private readonly path: string;
-  /** Turns bytes into text, keeping a character cut in two until its rest arrives. */
+  /**
+   * Turns bytes into text, keeping a character cut in two until its rest arrives.
+   */
   private readonly decoder = new StringDecoder("utf8");
-  /** How many bytes of the file have been read. */
+  /**
+   * How many bytes of the file have been read.
+   */
   private offset = 0;
 
   /**
+   * Follows a log file from its start.
+   *
    * @param path - The log file. It need not exist yet.
    */
   constructor(path: string) {
@@ -464,7 +496,9 @@ export class AppendedLog {
   }
 
   /**
-   * Reads what was appended since the last call.
+   * Reads what was appended since the last call. The log is opened without following a link
+   * at its name, as the server's log is never written through one, and without waiting on a
+   * named pipe.
    *
    * @returns The new text, or an empty string when there is none or the file is missing. A file
    *   shorter than what was read of it is another one, as after it was deleted, and is read
@@ -473,8 +507,25 @@ export class AppendedLog {
    *   a named pipe or a device, and any other error reading it.
    */
   async next(): Promise<string> {
-    const handle = await AppendedLog.opened(this.path);
+    const handle = await open(
+      this.path,
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+    ).catch((error: unknown) => {
+      if (isErrno(error, "ENOENT")) {
+        return undefined;
+      }
+      if (isErrno(error, "ELOOP")) {
+        throw Object.assign(
+          new Error(
+            `${this.path} is a link, and the CLI does not read the server's log through a link`,
+          ),
+          { code: "ELINK" },
+        );
+      }
+      throw error;
+    });
     if (handle === undefined) {
+      this.offset = 0;
       return "";
     }
     try {
@@ -498,34 +549,6 @@ export class AppendedLog {
       return this.decoder.write(bytes);
     } finally {
       await handle.close();
-    }
-  }
-
-  /**
-   * Opens the log for reading without following a link at its name, as the server's log is
-   * never written through one, and without waiting on a named pipe.
-   *
-   * @param path - The log file.
-   * @returns The open log, or `undefined` when it does not exist.
-   * @throws `ELINK` when the log is a link, and any other error opening it.
-   */
-  private static async opened(path: string): Promise<FileHandle | undefined> {
-    try {
-      return await open(
-        path,
-        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
-      );
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        return undefined;
-      }
-      if (isErrno(error, "ELOOP")) {
-        throw Object.assign(
-          new Error(`${path} is a link, and the CLI does not read the server's log through a link`),
-          { code: "ELINK" },
-        );
-      }
-      throw error;
     }
   }
 }
@@ -590,7 +613,9 @@ async function ownsProcess(record: BinaryRuntimeMetadata): Promise<Ownership> {
   return served.includes("unknown") ? "unknown" : "not-ours";
 }
 
-/** Whether a process is the recorded server: yes, no, or not known because `ps` failed. */
+/**
+ * Whether a process is the recorded server: yes, no, or not known because `ps` failed.
+ */
 type Ownership = "ours" | "not-ours" | "unknown";
 
 const DATA_DIR_VARIABLE = "NEXTGEN_SERVER_DATA_DIR=";

@@ -98,12 +98,14 @@ const readEnvFile = async (
   file: string,
 ): Promise<Readonly<Record<string, string>>> => {
   const path = join(cwd, file);
-  const contents = await new Folder(cwd).readIfExists(file).catch((error: unknown) => {
-    throw new LocalServerError("env-unreadable", "E_VALIDATION", `Cannot read ${path}`, {
-      path,
-      message: errorMessage(error),
+  const contents = await Folder.file(path)
+    .readIfExists()
+    .catch((error: unknown) => {
+      throw new LocalServerError("env-unreadable", "E_VALIDATION", `Cannot read ${path}`, {
+        path,
+        message: errorMessage(error),
+      });
     });
-  });
   if (contents === undefined) {
     return {};
   }

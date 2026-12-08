@@ -507,7 +507,11 @@ describe("status command", () => {
 
   it("switches to customize/publish guidance once users exist", async ({ server, dir: cwd }) => {
     await configuredProject(cwd);
-    server.use(http.post("*/users/query", () => HttpResponse.json({ users: [{ id: "usr_1" }] })));
+    server.use(
+      http.post("*/users/query", () => {
+        return HttpResponse.json({ users: [{ id: "usr_1" }] });
+      }),
+    );
 
     const res = await status(cwd);
 
@@ -535,9 +539,40 @@ describe("status command", () => {
     dir: cwd,
   }) => {
     await configuredProject(cwd);
-    server.use(http.post("*/users/query", () => HttpResponse.json({ users: [{ id: "usr_1" }] })));
+    server.use(
+      http.post("*/users/query", () => {
+        return HttpResponse.json({ users: [{ id: "usr_1" }] });
+      }),
+    );
 
     const res = await runCliForTest(["status", "--cwd", cwd, "--json", "--server", "local"]);
+
+    expect(
+      (parseJson(res.stdout) as { data: { next_actions: string[] } }).data.next_actions.join("\n"),
+    ).not.toContain("Customize what you ask for and how people sign in");
+  });
+
+  it("sends the project's secret to no listener on the recorded local address while its server is stopped", async ({
+    server,
+    dir: cwd,
+    other: binDir,
+  }) => {
+    await configuredProject(cwd);
+    await LocalRuntime.write(cwd, runtimeFor(cwd, "http://localhost:9"));
+    await writeFile(join(binDir, "docker"), "#!/usr/bin/env node\nprocess.exit(1);\n");
+    await chmod(join(binDir, "docker"), 0o755);
+    server.use(
+      http.post("*/users/query", () => {
+        return HttpResponse.json({ users: [{ id: "usr_1" }] });
+      }),
+    );
+
+    const res = await runCliForTest(
+      ["status", "--cwd", cwd, "--json", "--server", "http://localhost:9"],
+      {
+        PATH: `${binDir}:${process.env.PATH ?? ""}`,
+      },
+    );
 
     expect(
       (parseJson(res.stdout) as { data: { next_actions: string[] } }).data.next_actions.join("\n"),

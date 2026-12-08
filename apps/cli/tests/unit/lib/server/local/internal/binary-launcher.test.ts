@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { once } from "node:events";
-import { appendFile, mkdir, symlink, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, vi } from "vitest";
@@ -55,16 +55,12 @@ describe("local server binary helpers", () => {
       logPath: join(dir, "logs", "server.log"),
     }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
 
-    const [command, args, options] = vi.mocked(spawn).mock.calls[0] as unknown as [
-      string,
-      string[],
-      { env: NodeJS.ProcessEnv },
-    ];
+    const [command, args, options] = vi.mocked(spawn).mock.calls[0] ?? [];
     expect(command).toBe("/tmp/fake-nextgen-server");
     expect(args).toEqual(["--migrate"]);
     expect(runtime.command).toBe("/tmp/fake-nextgen-server --migrate");
-    expect(options.env.NEXTGEN_SERVER_ADDRESS).toBe("127.0.0.1:8091");
-    expect(options.env.NEXTGEN_SERVER_PUBLIC_BASE).toBe("http://localhost:8091");
+    expect(options?.env?.NEXTGEN_SERVER_ADDRESS).toBe("127.0.0.1:8091");
+    expect(options?.env?.NEXTGEN_SERVER_PUBLIC_BASE).toBe("http://localhost:8091");
     expect(runtime.env).toEqual({ injected: [] });
   });
 
@@ -77,12 +73,8 @@ describe("local server binary helpers", () => {
       logPath: join(dir, "logs", "server.log"),
     }).launch({ port: 8092, serverUrl: "http://localhost:8092" });
 
-    const [, , options] = vi.mocked(spawn).mock.calls[0] as unknown as [
-      string,
-      string[],
-      { env: NodeJS.ProcessEnv },
-    ];
-    expect(options.env.NEXTGEN_SERVER_ADDRESS).toBe("127.0.0.1:8092");
+    const [, , options] = vi.mocked(spawn).mock.calls[0] ?? [];
+    expect(options?.env?.NEXTGEN_SERVER_ADDRESS).toBe("127.0.0.1:8092");
   });
 
   it("passes resolved project variables through the child environment, never argv", async ({
@@ -100,13 +92,9 @@ describe("local server binary helpers", () => {
       },
     }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
 
-    const [command, args, options] = vi.mocked(spawn).mock.calls[0] as unknown as [
-      string,
-      string[],
-      { env: NodeJS.ProcessEnv },
-    ];
-    expect(options.env.GOOGLE_CLIENT_SECRET).toBe("canary-secret");
-    expect([command, ...args].join(" ")).not.toContain("canary-secret");
+    const [command, args, options] = vi.mocked(spawn).mock.calls[0] ?? [];
+    expect(options?.env?.GOOGLE_CLIENT_SECRET).toBe("canary-secret");
+    expect([command, ...(args ?? [])].join(" ")).not.toContain("canary-secret");
     expect(runtime.command).not.toContain("canary-secret");
     expect(runtime.env).toEqual({
       injected: ["GOOGLE_CLIENT_SECRET"],
@@ -143,7 +131,7 @@ describe("local server binary helpers", () => {
       logPath: join(dir, "logs", "server.log"),
     }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
 
-    const [command, args] = vi.mocked(spawn).mock.calls[0] as unknown as [string, string[]];
+    const [command, args] = vi.mocked(spawn).mock.calls[0] ?? [];
     expect(command).toBe("/resolved/by/server-package/nextgen");
     expect(args).toEqual(["--migrate"]);
   });
@@ -157,13 +145,16 @@ describe("local server binary helpers", () => {
     await writeFile(join(other, "id_rsa"), "outside");
     await symlink(join(other, "id_rsa"), join(dir, "logs", "server.log"));
 
-    const launching = new BinaryLauncher({
-      cliVersion: "0.0.0-test",
-      dataDir: join(dir, "data"),
-      logPath: join(dir, "logs", "server.log"),
-    }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
+    const error = await rejectionOf(() => {
+      return new BinaryLauncher({
+        cliVersion: "0.0.0-test",
+        dataDir: join(dir, "data"),
+        logPath: join(dir, "logs", "server.log"),
+      }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
+    });
 
-    await expect(launching).rejects.toMatchObject({ code: "ELINK" });
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toMatchObject({ code: "ELINK" });
     expect(readFileSync(join(other, "id_rsa"), "utf8")).toBe("outside");
   });
 
@@ -275,6 +266,9 @@ describe("local server binary helpers", () => {
 
     /**
      * A process that is no server: it names no data directory in its environment.
+     *
+     * @param daemon - The fixture that owns the process.
+     * @returns The running process.
      */
     async function anUnrelatedProcess(daemon: Daemons) {
       const child = (await real()).spawn(
@@ -292,7 +286,11 @@ describe("local server binary helpers", () => {
       const child = await anUnrelatedProcess(daemon);
       const record = aBinaryRecord({ pid: child.pid ?? 0, command: "" });
 
-      await expect(BinaryLauncher.stopRecord(record)).resolves.toMatchObject({ status: "stale" });
+      await expect(BinaryLauncher.stopRecord(record)).resolves.toEqual({
+        pid: record.pid,
+        status: "stale",
+        target: "process",
+      });
       expect(BinaryLauncher.isPidRunning(child.pid ?? 0)).toBe(true);
     });
 
@@ -302,7 +300,11 @@ describe("local server binary helpers", () => {
       const child = await anUnrelatedProcess(daemon);
       const record = aBinaryRecord({ pid: child.pid ?? 0, command: process.execPath });
 
-      await expect(BinaryLauncher.stopRecord(record)).resolves.toMatchObject({ status: "stale" });
+      await expect(BinaryLauncher.stopRecord(record)).resolves.toEqual({
+        pid: record.pid,
+        status: "stale",
+        target: "process",
+      });
       expect(BinaryLauncher.isPidRunning(child.pid ?? 0)).toBe(true);
     });
 
@@ -333,6 +335,34 @@ describe("local server binary helpers", () => {
       await expect(
         launcher.isAlive(recordFor(child.pid ?? 0, "/projects/a/.zitadel/local/nextgen-data")),
       ).resolves.toBe(true);
+    });
+
+    it("does not count a live process as known to be ours when the machine's processes cannot be listed", async ({
+      daemon,
+      dir,
+    }) => {
+      const child = await aServerOf("/projects/a/.zitadel/local/nextgen-data", daemon);
+      vi.stubEnv("PATH", dir);
+
+      await expect(
+        BinaryLauncher.isRecordOurs(
+          recordFor(child.pid ?? 0, "/projects/a/.zitadel/local/nextgen-data"),
+        ),
+      ).resolves.toBe(false);
+    });
+
+    it("stops a process it just launched when the machine's processes cannot be listed", async ({
+      daemon,
+      dir,
+    }) => {
+      const child = await aServerOf("/projects/a/.zitadel/local/nextgen-data", daemon);
+      vi.stubEnv("PATH", dir);
+
+      await launcher.terminateLaunched(
+        launched(recordFor(child.pid ?? 0, "/projects/a/.zitadel/local/nextgen-data")),
+      );
+
+      expect(BinaryLauncher.isPidRunning(child.pid ?? 0)).toBe(false);
     });
 
     it("does not take a data directory that only starts like the record's for the same one", async ({
@@ -586,6 +616,20 @@ describe("reading a server's log file", () => {
     await writeFile(path, "level=INFO msg=b\n");
 
     await expect(log.next()).resolves.toBe("level=INFO msg=b\n");
+  });
+
+  it("reads a log made again after it was deleted from the top, even when it is longer", async ({
+    dir,
+  }) => {
+    const path = await aLogFile(dir, "level=INFO msg=a\n");
+    const log = new AppendedLog(path);
+    await log.next();
+    await rm(path);
+    await log.next();
+
+    await writeFile(path, "level=INFO msg=a much longer line\n");
+
+    await expect(log.next()).resolves.toBe("level=INFO msg=a much longer line\n");
   });
 
   it.skipIf(process.platform === "win32")(

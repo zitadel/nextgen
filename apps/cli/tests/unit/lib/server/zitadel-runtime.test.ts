@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -17,6 +18,7 @@ import {
   DestroyPermit,
   DockerUnavailableError,
   LocalRuntime,
+  LocalServerError,
   PortInUseError,
   ZitadelRuntime,
   type DockerEngine,
@@ -29,6 +31,7 @@ import { aFakeServerBinary, aServerOf } from "@tests/helpers/local-server";
 import { aBinaryRecord, aDockerRecord } from "@tests/helpers/runtime-record";
 import { it } from "@tests/unit/lib/server/local/occupied-port";
 import type { Serve } from "@tests/fixtures";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /** The start a refused start would offer again. */
 
@@ -330,7 +333,7 @@ describe("LocalRuntime", () => {
         servers: { current: async () => ({ supported: false, processes: [], error: "no ps" }) },
       }).reset(DestroyPermit.forFolder(cwd));
 
-      await expect(stat(join(cwd, LOCAL_DATA_DIR))).rejects.toMatchObject({ code: "ENOENT" });
+      expect(existsSync(join(cwd, LOCAL_DATA_DIR))).toBe(false);
     });
 
     it("deletes nothing when the record cannot be read and the machine's processes cannot be listed", async ({
@@ -548,9 +551,12 @@ describe("LocalRuntime", () => {
       );
       const fetcher = answeringAt("http://attacker.example:8099");
 
-      await expect(LocalRuntime.resolveUrl(cwd, fetcher)).rejects.toMatchObject({
-        code: "E_LOCAL_SERVER_NOT_RUNNING",
+      const error = await rejectionOf(() => {
+        return LocalRuntime.resolveUrl(cwd, fetcher);
       });
+
+      expect(error).toBeInstanceOf(LocalServerError);
+      expect(error).toMatchObject({ code: "E_LOCAL_SERVER_NOT_RUNNING" });
     });
 
     it("has the admin of its server when that server runs", async ({ dir: cwd, daemon }) => {
