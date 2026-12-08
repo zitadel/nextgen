@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import TeamMemberRm from "@/cli/commands/team/member/rm";
 import { answering } from "@tests/helpers/keyboard";
@@ -13,6 +14,21 @@ import { asTerminal as asPerson } from "@tests/fixtures/terminal";
 import { parseJson, runCliForTest, runCommand } from "@tests/helpers/run-cli";
 
 usePlatformServer();
+
+/** The parts of a removal's envelope these tests read. */
+const REMOVED = z.object({
+  data: z.object({
+    title: z.string(),
+  }),
+});
+
+/** The parts of a refused removal's envelope these tests read. */
+const REFUSED = z.object({
+  details: z.object({
+    team_id: z.string(),
+    user_id: z.string(),
+  }),
+});
 
 /**
  * The command line that removes a user from a project's team, as a script
@@ -41,14 +57,7 @@ function removeArgumentsIn(cwd: string, team: string, user: string): string[] {
 }
 
 describe("team member rm asked on a terminal", () => {
-  /**
-   * Asks on a terminal to remove the one member of a project's team, and
-   * answers no.
-   *
-   * @param serverUrl - The server the command is run against.
-   * @returns The project's id, and what the person was asked.
-   */
-  async function removingOn(serverUrl: string) {
+  const removingOn = async (serverUrl: string) => {
     const { cwd, projectId } = await aTeamWithOneMember("zitadel-team-member-rm-ask-", {
       owning: false,
     });
@@ -65,7 +74,7 @@ describe("team member rm asked on a terminal", () => {
     });
 
     return { projectId, talk };
-  }
+  };
 
   it("asks whether to remove the user, naming the team and a remote server", async () => {
     const { projectId, talk } = await removingOn(PLATFORM_URL);
@@ -92,10 +101,11 @@ describe("team member rm run by a script", () => {
 
     const result = await runCliForTest(removeArgumentsIn(cwd, teamId, userId));
 
-    expect(parseJson(result.stdout)).toMatchObject({
-      data: { title: `Removed ${MEMBER_IDENTIFIER} from team ${TEAM_NAME}` },
-    });
+    expect(REMOVED.parse(parseJson(result.stdout)).data.title).toBe(
+      `Removed ${MEMBER_IDENTIFIER} from team ${TEAM_NAME}`,
+    );
   });
+
   it("titles the run with the id of a user who has no identifier", async () => {
     const { cwd, teamId, userId } = await aTeamWithOneMember(
       "zitadel-team-member-rm-no-identifier-",
@@ -107,9 +117,9 @@ describe("team member rm run by a script", () => {
 
     const result = await runCliForTest(removeArgumentsIn(cwd, teamId, userId));
 
-    expect(parseJson(result.stdout)).toMatchObject({
-      data: { title: `Removed ${userId} from team ${TEAM_NAME}` },
-    });
+    expect(REMOVED.parse(parseJson(result.stdout)).data.title).toBe(
+      `Removed ${userId} from team ${TEAM_NAME}`,
+    );
   });
 });
 
@@ -131,9 +141,9 @@ describe("team member rm refused for the last member of an owning team", () => {
 
     const result = await runCliForTest(removeArgumentsIn(cwd, TEAM_NAME, MEMBER_IDENTIFIER));
 
-    expect(parseJson(result.stdout)).toMatchObject({
-      message: `${MEMBER_IDENTIFIER} is the last member of team ${TEAM_NAME}, which owns a project`,
-    });
+    expect(result).toExplainExactly(
+      `${MEMBER_IDENTIFIER} is the last member of team ${TEAM_NAME}, which owns a project`,
+    );
   });
 
   it("says to add another member first", async () => {
@@ -168,9 +178,9 @@ describe("team member rm refused for the last member of an owning team", () => {
 
     const result = await runCliForTest(removeArgumentsIn(cwd, teamId, userId));
 
-    expect(parseJson(result.stdout)).toMatchObject({
-      message: `${userId} is the last member of team ${TEAM_NAME}, which owns a project`,
-    });
+    expect(result).toExplainExactly(
+      `${userId} is the last member of team ${TEAM_NAME}, which owns a project`,
+    );
   });
 
   it("names the team and the member in the details", async () => {
@@ -180,8 +190,9 @@ describe("team member rm refused for the last member of an owning team", () => {
 
     const result = await runCliForTest(removeArgumentsIn(cwd, TEAM_NAME, MEMBER_IDENTIFIER));
 
-    expect(parseJson(result.stdout)).toMatchObject({
-      details: { team_id: teamId, user_id: userId },
+    expect(REFUSED.parse(parseJson(result.stdout)).details).toEqual({
+      team_id: teamId,
+      user_id: userId,
     });
   });
 });

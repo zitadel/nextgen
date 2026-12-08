@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import {
   aTeamWithOneMember,
@@ -10,6 +11,13 @@ import {
 import { parseJson, runCliForTest } from "@tests/helpers/run-cli";
 
 usePlatformServer();
+
+/** The parts of an addition's envelope these tests read. */
+const ADDED = z.object({
+  data: z.object({
+    title: z.string(),
+  }),
+});
 
 /**
  * The command line that adds a user to a team, as a script would.
@@ -36,7 +44,7 @@ function addArgumentsIn(cwd: string, team: string, user: string, ...extra: strin
   ];
 }
 
-describe("team member add", () => {
+describe("team member add run by a script", () => {
   it("titles the run with the identifier and the name the server holds", async () => {
     const { cwd, teamId, userId } = await aTeamWithOneMember("zitadel-team-member-add-title-", {
       owning: false,
@@ -44,9 +52,9 @@ describe("team member add", () => {
 
     const result = await runCliForTest(addArgumentsIn(cwd, teamId, userId));
 
-    expect(parseJson(result.stdout)).toMatchObject({
-      data: { title: `Added ${MEMBER_IDENTIFIER} to team ${TEAM_NAME}` },
-    });
+    expect(ADDED.parse(parseJson(result.stdout)).data.title).toBe(
+      `Added ${MEMBER_IDENTIFIER} to team ${TEAM_NAME}`,
+    );
   });
 
   it("titles the run with the id of a user who has no identifier", async () => {
@@ -60,9 +68,9 @@ describe("team member add", () => {
 
     const result = await runCliForTest(addArgumentsIn(cwd, teamId, userId));
 
-    expect(parseJson(result.stdout)).toMatchObject({
-      data: { title: `Added ${userId} to team ${TEAM_NAME}` },
-    });
+    expect(ADDED.parse(parseJson(result.stdout)).data.title).toBe(
+      `Added ${userId} to team ${TEAM_NAME}`,
+    );
   });
 
   it("titles a dry run with the user it would add and the team", async () => {
@@ -74,8 +82,8 @@ describe("team member add", () => {
       addArgumentsIn(cwd, TEAM_NAME, MEMBER_IDENTIFIER, "--dry-run"),
     );
 
-    expect(parseJson(result.stdout)).toMatchObject({
-      data: { title: `Would add user ${MEMBER_IDENTIFIER} to team ${TEAM_NAME} (dry run)` },
-    });
+    expect(ADDED.parse(parseJson(result.stdout)).data.title).toBe(
+      `Would add user ${MEMBER_IDENTIFIER} to team ${TEAM_NAME} (dry run)`,
+    );
   });
 });
