@@ -4,28 +4,65 @@ import { IdText } from "@/components/id-text";
 import { MONO_VALUE, SECONDARY_LINK } from "@/components/typography";
 import { DETAIL_VALUE, DetailRow, DetailRows } from "@/components/detail-page";
 import { Badge } from "@/components/ui/badge";
-import { formatDate, formatDateTime } from "@/lib/date";
 import type { IdpConnection, UserIdentityLink } from "@/features/authentication/model";
+import type { Invitation } from "@/features/invitations/model";
+import { formatDate, formatDateTime } from "@/lib/date";
+import { hasNoSignInMethod } from "../model";
+import { UserActivationInvite } from "./user-activation-invite";
 
 /**
  * How the user signs in besides their passkeys, which have a card of their
- * own: their password and each linked provider account.
+ * own: their password and each linked provider account. When they have no
+ * durable sign-in method yet, an activation invite can be minted here.
  */
 export function UserAuthentication({
+  projectId,
+  projectName,
+  invitationLoginUrl,
+  userId,
   passwordSetAt,
+  passkeys,
   identityLinks,
   idps,
+  pendingActivation,
+  onActivationChanged,
 }: {
+  projectId: string;
+  projectName: string;
+  invitationLoginUrl: string | null | undefined;
+  userId: string;
   /** `null`: the user has no password; `undefined`: it could not be read. */
   passwordSetAt: string | null | undefined;
+  passkeys: unknown[] | undefined;
   identityLinks: UserIdentityLink[] | undefined;
   idps: IdpConnection[] | null;
+  pendingActivation: Invitation | undefined;
+  onActivationChanged: () => void | Promise<void>;
 }) {
+  const offerActivation = hasNoSignInMethod({ passwordSetAt, passkeys, identityLinks });
   return (
     <AuthenticationRows
       rows={[
         { key: "password", label: "Password", value: <PasswordState setAt={passwordSetAt} /> },
         ...identityLinkRows(identityLinks, idps),
+        ...(offerActivation
+          ? [
+              {
+                key: "activation-invite",
+                label: "Activation invite",
+                value: (
+                  <UserActivationInvite
+                    projectId={projectId}
+                    projectName={projectName}
+                    invitationLoginUrl={invitationLoginUrl}
+                    userId={userId}
+                    pending={pendingActivation}
+                    onChanged={onActivationChanged}
+                  />
+                ),
+              },
+            ]
+          : []),
       ]}
     />
   );

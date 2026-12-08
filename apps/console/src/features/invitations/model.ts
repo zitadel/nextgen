@@ -152,9 +152,15 @@ export function invitationMessage(projectName: string, invitation: Grants, link:
 }
 
 /** What a create or a replace returned that the console shows: the link, once. */
-export interface CreatedInvitation {
-  relation: ProjectRelation;
-  link: string;
+export type CreatedInvitation =
+  | { type: "project_member"; relation: ProjectRelation; link: string }
+  | { type: "user_activation"; link: string };
+
+/** The grants shape a created invitation carries into the copy message. */
+export function createdGrants(created: CreatedInvitation): Grants {
+  return created.type === "project_member"
+    ? { type: "project_member", project_member: { relation: created.relation } }
+    : { type: "user_activation", user_activation: { user_id: "" } };
 }
 
 /** What the invitation page found for the link it was opened with. */

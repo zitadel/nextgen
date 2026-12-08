@@ -6,7 +6,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@/components/ui/input-group";
 
-import { type CreatedInvitation, invitationMessage } from "../model";
+import { type CreatedInvitation, createdGrants, invitationMessage } from "../model";
 
 export const CREATED_TITLE = "Invitation created";
 export const CREATED_DESCRIPTION = "This link is shown only once. Copy the invitation message now.";
@@ -17,8 +17,9 @@ export const CREATED_DESCRIPTION = "This link is shown only once. Copy the invit
  * wrapped in the message an administrator sends, since the link alone says
  * neither what it grants nor that it runs out.
  *
- * The link is a bearer credential for the role, addressed to nobody: the line
- * under the field says so, as the CLI does when it prints one.
+ * A project-member link is a bearer credential for the role, addressed to
+ * nobody; a user-activation link is addressed to one existing user. The line
+ * under the field says which, as the CLI does when it prints one.
  */
 export function InvitationCreated({
   projectName,
@@ -29,11 +30,11 @@ export function InvitationCreated({
 }) {
   const fieldId = useId();
   const hintId = `${fieldId}-hint`;
-  const message = invitationMessage(
-    projectName,
-    { type: "project_member", project_member: { relation: created.relation } },
-    created.link,
-  );
+  const message = invitationMessage(projectName, createdGrants(created), created.link);
+  const hint =
+    created.type === "user_activation"
+      ? "Whoever opens the link can set a password or passkey for this user."
+      : "Whoever opens the link gets this role.";
 
   return (
     <div className={FORM_DIALOG_BODY}>
@@ -61,7 +62,7 @@ export function InvitationCreated({
           </InputGroupAddon>
         </InputGroup>
         <FieldDescription id={hintId} className="text-xs leading-4">
-          Whoever opens the link gets this role.
+          {hint}
         </FieldDescription>
       </Field>
     </div>

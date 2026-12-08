@@ -6,6 +6,7 @@ import { DETAIL_STACK } from "@/components/detail-page";
 import { RenameCard } from "@/components/rename-card";
 import { livePrimaryDeployment } from "@/features/deployments/deployment";
 import { readDeployedPasswordPolicy, readOriginIssuers } from "@/features/project-settings/api";
+import { InvitationLoginUrlCard } from "@/features/project-settings/components/invitation-login-url-card";
 import { ProjectOrigins } from "@/features/project-settings/components/project-origins";
 import {
   type PasswordPolicyRead,
@@ -74,6 +75,11 @@ function ProjectGeneral() {
           await router.invalidate();
         }}
         errorFallback="Could not save the project."
+      />
+      <InvitationLoginUrlCard
+        projectId={project.id}
+        value={project.invitation_login_url}
+        onSaved={reload}
       />
       <ProjectOrigins
         projectId={project.id}
