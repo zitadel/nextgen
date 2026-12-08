@@ -31,7 +31,7 @@ describe("deployment get", () => {
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/deployments\//,
+            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\//,
           ),
           details: {
             status: 404,

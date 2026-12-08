@@ -46,12 +46,12 @@ describe("claim", () => {
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]{12}\/claim\/init returned 404 — .* has no such endpoint; is this a Zitadel platform API\?$/,
+            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/platform\/projects\/proj-[0-9a-f]{12}\/claim\/init returned 404 — .* has no such endpoint; is this a Zitadel platform API\?$/,
           ),
           details: {
             status: 404,
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]{12}\/claim\/init$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/platform\/projects\/proj-[0-9a-f]{12}\/claim\/init$/,
             ),
             body: { raw: "<html>not here</html>" },
           },
@@ -76,7 +76,7 @@ describe("claim", () => {
           details: {
             status: 503,
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]{12}\/claim\/init$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/platform\/projects\/proj-[0-9a-f]{12}\/claim\/init$/,
             ),
             body: { code: "unavailable", message: "down" },
           },
@@ -98,12 +98,12 @@ describe("claim", () => {
           source: MOCK_SERVER_URL,
           code: "E_NETWORK",
           message: expect.stringMatching(
-            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]{12}\/claim\/init got no response$/,
+            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/platform\/projects\/proj-[0-9a-f]{12}\/claim\/init got no response$/,
           ),
           hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
           details: {
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]{12}\/claim\/init$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/platform\/projects\/proj-[0-9a-f]{12}\/claim\/init$/,
             ),
             reason: "unreachable",
           },

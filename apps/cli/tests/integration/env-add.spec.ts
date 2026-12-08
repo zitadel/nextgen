@@ -49,7 +49,7 @@ describe("env add", () => {
           source: "",
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/projects returned 404 — .* is this a Zitadel platform API\?$/,
+            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/platform\/projects returned 404 — .* is this a Zitadel platform API\?$/,
           ),
           details: {
             status: 404,
@@ -107,7 +107,7 @@ describe("env add", () => {
           command: "env:add",
           source: "",
           code: "E_NETWORK",
-          message: "GET http://mock.zitadel.test/api/v1/residencies got no response",
+          message: "GET http://mock.zitadel.test/api/v1/platform/residencies got no response",
           hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
           details: {
             url: "http://mock.zitadel.test/api/v1/platform/residencies",

@@ -451,7 +451,7 @@ describe("setup", () => {
           command: "setup",
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
-          message: `POST ${MOCK_SERVER_URL}/api/v1/projects returned 404 — ${MOCK_SERVER_URL}/api/v1/projects has no such endpoint; is this a Zitadel platform API?`,
+          message: `POST ${MOCK_SERVER_URL}/api/v1/platform/projects returned 404 — ${MOCK_SERVER_URL}/api/v1/platform/projects has no such endpoint; is this a Zitadel platform API?`,
           hint: `If you meant to use a local Zitadel server, start it first and retry setup with the commands below.`,
           next_commands: [
             expectedPublicCliCommand(`start --cwd ${app.path}`),
@@ -556,7 +556,7 @@ describe("setup", () => {
           command: "setup",
           source: MOCK_SERVER_URL,
           code: "E_NETWORK",
-          message: `GET ${MOCK_SERVER_URL}/api/v1/residencies got no response`,
+          message: `GET ${MOCK_SERVER_URL}/api/v1/platform/residencies got no response`,
           hint: `Check your connection and the server URL (ZITADEL_URL or --server). If you meant to use a local Zitadel server, start it first and retry setup with the commands below.`,
           next_commands: [
             expectedPublicCliCommand(`start --cwd ${app.path}`),
@@ -2204,7 +2204,7 @@ describe("setup", () => {
               project: { project_id: "proj-\u001b[2Jwiped", issuer: "http://localhost:3000" },
               framework: "next",
               server: MOCK_SERVER_URL,
-              files_written: FILES_WRITTEN_WITHOUT_SIGNUP_POLICY,
+              files_written: FILES_WRITTEN,
               files: FILES,
               files_skipped: [],
               install: INSTALL_SKIPPED,
@@ -2233,14 +2233,11 @@ describe("setup", () => {
                 ),
               ],
             },
-            // This pins a misleading warning. The server refuses the minted id
-            // in the probe's query as req.invalid, and the probe
-            // (serverTakesSignupPolicy in src/cli/commands/setup/index.ts) reads any
-            // req.invalid as a server without the sign-up policy, so setup
-            // drops user.create.json for a server that takes it.
+            // The mock does not keep a project it mints this way, so the first
+            // deploy finds none. The id travels in the path, escaped, and the
+            // sign-up policy probe no longer mistakes it for an old server.
             warnings: [
-              `The server does not take a sign-up policy yet, so setup wrote none. Upgrade the server, then add .zitadel/policies/user.create.json and run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))}.`,
-              `The project was set up but its first deploy failed: request does not conform to spec. Run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))} to publish .zitadel/.`,
+              `The project was set up but its first deploy failed: release: project not found. Run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))} to publish .zitadel/.`,
             ],
           });
         });
