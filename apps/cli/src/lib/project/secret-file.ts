@@ -15,7 +15,9 @@ export class SecretFile {
   /** Where it is. */
   readonly path: string;
 
-  /** The folder it is written in, which a link below it may not leave. */
+  /**
+   * The folder it is written in, which a link below it may not leave.
+   */
   readonly root: string;
 
   /**
@@ -41,10 +43,16 @@ export class SecretFile {
    *
    * @param path - The file.
    * @param mode - The mode it must have.
+   * @param options - Whether the file is a credential, whose mode is never set through a link:
+   *   a credential that is a link is warned about and left as it is.
    */
-  static async enforceMode(path: string, mode: number): Promise<void> {
+  static async enforceMode(
+    path: string,
+    mode: number,
+    options: { credential?: boolean } = {},
+  ): Promise<void> {
     try {
-      await Folder.file(path).chmod(mode);
+      await Folder.file(path).chmod(mode, options);
     } catch (error) {
       warnings.report(
         `Wrote ${path} but could not set it to ${mode.toString(8).padStart(4, "0")} (${(error as NodeJS.ErrnoException).code ?? "unknown"}); its permissions may be broader than intended.`,
@@ -74,7 +82,7 @@ export class SecretFile {
    * @param path - The file.
    */
   static secure(path: string): Promise<void> {
-    return SecretFile.enforceMode(path, SECRET_MODE);
+    return SecretFile.enforceMode(path, SECRET_MODE, { credential: true });
   }
 
   /**
@@ -119,7 +127,8 @@ export class SecretFile {
     await new Folder(this.root).writeText(relative(this.root, this.path), contents, {
       mode: SECRET_MODE,
       credential: true,
+      atomic: true,
     });
-    await SecretFile.enforceMode(this.path, SECRET_MODE);
+    await SecretFile.enforceMode(this.path, SECRET_MODE, { credential: true });
   }
 }

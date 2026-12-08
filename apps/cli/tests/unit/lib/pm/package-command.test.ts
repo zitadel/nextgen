@@ -41,7 +41,9 @@ describe("PackageCommand.inDirectory", () => {
   });
 });
 
-/** A package name a project's `package.json` can declare that holds shell syntax. */
+/**
+ * A package name a project's `package.json` can declare that holds shell syntax.
+ */
 const HOSTILE_PACKAGE = "@zitadel/nextgen; touch /tmp/marker #@0.10.0";
 
 describe("PackageCommand.display", () => {

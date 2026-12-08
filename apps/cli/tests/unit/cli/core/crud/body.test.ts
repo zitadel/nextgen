@@ -8,6 +8,7 @@ import { describe, expect } from "vitest";
 
 import { readRawBody } from "@/cli/core/crud/body";
 import { it } from "@tests/fixtures";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /** What a refusal suggests: the run again. */
 const RETRY = { id: "setup" } as const;
@@ -45,9 +46,11 @@ describe("readRawBody", () => {
   });
 
   it("says a --file that is not there does not exist", async ({ dir }) => {
-    await expect(readRawBody({ file: join(dir, "missing.json") }, RETRY)).rejects.toMatchObject({
-      code: "ENOENT",
+    const error = await rejectionOf(() => {
+      return readRawBody({ file: join(dir, "missing.json") }, RETRY);
     });
+
+    expect(error).toMatchObject({ code: "ENOENT" });
   });
 
   it("rejects a non-object body", async () => {

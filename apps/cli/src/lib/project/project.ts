@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { parseEnv } from "node:util";
 
 import { SERVER } from "@/constants";
@@ -182,7 +183,7 @@ export class Project {
   async server(): Promise<string> {
     const configured = (await this.config()).server ?? SERVER;
     const file = EnvFile.nameFor("development");
-    const text = await new Folder(this.cwd).readIfExists(file);
+    const text = await Folder.file(join(this.cwd, file)).readIfExists();
     const recorded = text === undefined ? undefined : parseEnv(text).ZITADEL_URL || undefined;
     if (recorded !== undefined && URL.parse(recorded)?.origin !== URL.parse(configured)?.origin) {
       throw new ZitadelError(

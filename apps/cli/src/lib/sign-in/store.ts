@@ -182,6 +182,7 @@ export class SignInStore {
     await Folder.file(this.path).writeText(`${JSON.stringify(file, null, 2)}\n`, {
       mode: 0o600,
       atomic: true,
+      credential: true,
     });
   }
 }

@@ -79,6 +79,10 @@ type Ejection = {
  * but the scaffold-created header (or whitespace) would remain, that is, when
  * eject created it and nobody added anything since.
  *
+ * A path eject may not look at, because it is unreadable or behind a link out of the project,
+ * counts as absent, and a file it may not read as one the user owns, so an ejection never stops
+ * halfway through its removals.
+ *
  * @param cwd - The project directory.
  * @param permit - `"plan"` to only report, or the consent to remove.
  * @returns What was removed, preserved and backed up.
@@ -90,16 +94,21 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
   }
   const [actions, packageManager] = await Promise.all([resolveEjectActions(cwd), PM.detect(cwd)]);
   const folder = new Folder(cwd);
+  const present = async (rel: string) => {
+    return folder.stat(rel).catch(() => {
+      return undefined;
+    });
+  };
   const removed: string[] = [];
   const preserved: string[] = [];
   const backedUp: string[] = [];
 
   for (const rel of actions.markedFiles) {
-    const entry = await folder.stat(rel);
+    const entry = await present(rel);
     if (entry === undefined) {
       continue;
     }
-    const contents = entry.isFile ? ((await folder.readIfExists(rel)) ?? "") : "";
+    const contents = entry.isFile ? ((await folder.readIfReadable(rel)) ?? "") : "";
     if (!Orca.isManaged(contents)) {
       preserved.push(rel);
       continue;
@@ -111,7 +120,7 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
   }
 
   for (const rel of actions.rootConfigFiles) {
-    if ((await folder.stat(rel)) === undefined) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     if (!dryRun) {
@@ -121,7 +130,7 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
   }
 
   for (const rel of actions.envBackups) {
-    if ((await folder.stat(rel)) === undefined) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     if (dryRun) {
@@ -135,7 +144,7 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
   }
 
   for (const rel of actions.directories) {
-    if ((await folder.stat(rel)) === undefined) {
+    if ((await present(rel)) === undefined) {
       continue;
     }
     if (!dryRun) {
@@ -148,11 +157,11 @@ async function ejectProject(cwd: string, permit: "plan" | Consent): Promise<Ejec
   }
 
   for (const rel of actions.guidanceFiles) {
-    const entry = await folder.stat(rel);
+    const entry = await present(rel);
     if (entry === undefined) {
       continue;
     }
-    const contents = entry.isFile ? ((await folder.readIfExists(rel)) ?? "") : "";
+    const contents = entry.isFile ? ((await folder.readIfReadable(rel)) ?? "") : "";
     const stripped = removeGuidanceSection(contents);
     if (stripped === contents) {
       continue;

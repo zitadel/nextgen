@@ -143,11 +143,9 @@ export class Repository {
       await new Git(real).run(["init", "--quiet"]);
     } catch (error) {
       if (!hadOne) {
-        try {
-          await folder.remove(".git", { recursive: true, force: true });
-        } catch {
-          // The removal failed too: git's own error names the real cause, so it is the one thrown.
-        }
+        await folder.remove(".git", { recursive: true, force: true }).catch(() => {
+          return undefined;
+        });
       }
       throw error;
     }

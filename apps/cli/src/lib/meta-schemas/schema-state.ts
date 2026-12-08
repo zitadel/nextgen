@@ -1,3 +1,5 @@
+import { lstat } from "node:fs/promises";
+import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { Folder } from "@/lib/folder";
@@ -98,7 +100,8 @@ export class SchemaState {
    *
    * @remarks
    * Checked without following links, and up to the first segment that does not
-   * exist, since nothing below it can be a link.
+   * exist, since nothing below it can be a link. A link that points nowhere is
+   * still a link: a write would create the file it names.
    *
    * @param path - The project-relative path.
    * @returns The linked segment, or `undefined` when none is a link.
@@ -109,13 +112,21 @@ export class SchemaState {
     const prefixes = segments.map((_segment, index) => {
       return segments.slice(0, index + 1).join("/");
     });
-    const folder = new Folder(this.cwd);
     for (const prefix of prefixes) {
-      const entry = await folder.stat(prefix);
+      const entry = await lstat(join(this.cwd, prefix)).catch((error: unknown) => {
+        if (
+          error instanceof Error &&
+          "code" in error &&
+          (error.code === "ENOENT" || error.code === "ENOTDIR")
+        ) {
+          return undefined;
+        }
+        throw error;
+      });
       if (entry === undefined) {
         return undefined;
       }
-      if (entry.isLink) {
+      if (entry.isSymbolicLink()) {
         return prefix;
       }
     }

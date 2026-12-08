@@ -21,7 +21,9 @@ export interface NodeEnginesCase {
   /** Builds the scaffolder for a Node version and platform. */
   readonly make: (node: string, platform?: NodeJS.Platform) => AbstractCLIScaffolder;
   readonly framework: string;
-  /** What the framework CLI leaves in the folder for the scaffolder to adjust, by relative path. */
+  /**
+   * What the framework CLI leaves in the folder for the scaffolder to adjust, by relative path.
+   */
   readonly files?: Readonly<Record<string, string>>;
   /** How the framework CLI is named in messages, as the scaffolder declares it. */
   readonly label: string;

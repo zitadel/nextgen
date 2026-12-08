@@ -7,6 +7,7 @@ import { describe, expect } from "vitest";
 import { Input, inputFlag } from "@/cli/core/input";
 import { test as it } from "@tests/fixtures";
 import { asTerminal } from "@tests/fixtures/terminal";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /**
  * A command declaring one of each kind of flag and two arguments, to read documents against.
@@ -497,7 +498,11 @@ describe("Input", () => {
     });
 
     it("refuses a folder as a file that is not a small one", async ({ dir }) => {
-      await expect(new Input(Declaring).verify(dir)).rejects.toMatchObject({
+      const error = await rejectionOf(() => {
+        return new Input(Declaring).verify(dir);
+      });
+
+      expect(error).toMatchObject({
         code: "E_VALIDATION",
         message: expect.stringContaining(dir),
       });

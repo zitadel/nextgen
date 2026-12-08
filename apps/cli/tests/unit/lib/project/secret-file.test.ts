@@ -1,4 +1,4 @@
-import { chmod, mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -49,6 +49,24 @@ describe("SecretFile.isSecure", () => {
 
     expect(await SecretFile.isSecure(file)).toBe(true);
   });
+});
+
+describe("SecretFile.secure", () => {
+  it.skipIf(process.platform === "win32")(
+    "leaves the mode of the file a linked secret points at alone",
+    async () => {
+      const dir = await scratchDir("zitadel-secret-file-");
+      const away = join(dir, "elsewhere");
+      await writeFile(away, "x");
+      await chmod(away, 0o644);
+      await symlink(away, join(dir, "secret"));
+      warnings.take();
+
+      await SecretFile.secure(join(dir, "secret"));
+
+      expect((await stat(away)).mode & 0o777).toBe(0o644);
+    },
+  );
 });
 
 describe("SecretFile.write", () => {

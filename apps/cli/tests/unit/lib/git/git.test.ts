@@ -158,6 +158,20 @@ describe("Git", () => {
     expect(await new Git(root).exists("link/a.txt")).toBe(true);
   });
 
+  it("takes a link that loops onto itself not to exist", async () => {
+    const root = await scratch.committed({ "a.txt": "a\n" });
+    await symlink(join(root, "loop"), join(root, "loop"));
+
+    expect(await new Git(root).exists("loop")).toBe(false);
+  });
+
+  it("takes a link that points nowhere not to exist", async () => {
+    const root = await scratch.committed({ "a.txt": "a\n" });
+    await symlink(join(root, "gone"), join(root, "dangling"));
+
+    expect(await new Git(root).exists("dangling")).toBe(false);
+  });
+
   it("names git's message in its error", async () => {
     vi.stubEnv("LC_ALL", "C");
 

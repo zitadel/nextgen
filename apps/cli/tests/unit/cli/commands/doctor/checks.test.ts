@@ -1,5 +1,15 @@
 import { existsSync } from "node:fs";
-import { chmod, lstat, mkdir, readdir, readFile, rm, stat, symlink } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { LocalRuntime } from "@/lib/server";
 import { join } from "node:path";
 
@@ -16,7 +26,6 @@ import {
   GitignoreCheck,
   ManagedFilesCheck,
   MetaSchemasCheck,
-  outcomeOf,
   ProjectMatchCheck,
   SecretCheck,
   SecretPermissionsCheck,
@@ -28,6 +37,7 @@ import { proxyConfTemplate } from "@/lib/orca/patchers/rule/angular/templates";
 import { aCheckContext, CHECK_CLI_VERSION } from "@tests/helpers/check-context";
 import { aUserSchema } from "@tests/helpers/config";
 import { it } from "@tests/fixtures";
+import { scratchDir } from "@tests/fixtures/scratch";
 import { git, ignoredByGit, isolateGit, write } from "@tests/helpers/git-repo";
 import { asAnOlderSetupLeft, SVELTEKIT_GITIGNORE } from "@tests/helpers/gitignore";
 import { readJson } from "@tests/helpers/local-project";
@@ -512,9 +522,11 @@ describe("SecretCheck.fix", () => {
       ".env.development.local": `ZITADEL_URL=${CLOUD}\nZITADEL_PROJECT_ID=${PROJECT_ID}\nZITADEL_PROJECT_SECRET=sk\nZITADEL_PUBLISHABLE_KEY=pk\n`,
     });
 
-    await expect(new SecretCheck().fix(aCheckContext(dir))).rejects.toThrow(
-      "credential is not sent",
-    );
+    const error = await rejectionOf(() => {
+      return new SecretCheck().fix(aCheckContext(dir));
+    });
+
+    expect(error).toMatchObject({ message: expect.stringContaining("credential is not sent") });
   });
 
   it("writes nothing on a dry run", async ({ dir }) => {
@@ -546,6 +558,19 @@ describe("SecretPermissionsCheck", () => {
     const outcome = await new SecretPermissionsCheck().run(aCheckContext(dir));
 
     expect(outcome.status).toBe("fail");
+  });
+
+  it("names the mode of the file a linked secret points at", async ({ dir }) => {
+    await aNextProject(dir);
+    const away = join(await scratchDir("zitadel-secret-"), "secret");
+    await writeFile(away, "{}\n");
+    await chmod(away, 0o644);
+    await rm(join(dir, SECRET_FILE));
+    await symlink(away, join(dir, SECRET_FILE));
+
+    const outcome = await new SecretPermissionsCheck().run(aCheckContext(dir));
+
+    expect(outcome.message).toContain("got 644");
   });
 
   it("names the secret by its project path when it is missing", async ({ dir }) => {
@@ -678,7 +703,7 @@ describe("GitignoreCheck", () => {
     });
 
     it.skipIf(process.platform === "win32")(
-      "does not follow a .gitignore that links outside the project, and writes nothing through it",
+      "refuses to follow a .gitignore that links outside the project",
       async ({ dir, other }) => {
         await aNextProject(dir);
         await rm(join(dir, ".gitignore"));
@@ -690,6 +715,21 @@ describe("GitignoreCheck", () => {
         });
 
         expect(error).toMatchObject({ code: "ELINK" });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "writes nothing through a .gitignore that links outside the project",
+      async ({ dir, other }) => {
+        await aNextProject(dir);
+        await rm(join(dir, ".gitignore"));
+        await write(other, { "elsewhere.txt": `${SECRET_FILE}\n` });
+        await symlink(join(other, "elsewhere.txt"), join(dir, ".gitignore"));
+
+        await rejectionOf(() => {
+          return new GitignoreCheck().fix(aCheckContext(dir));
+        });
+
         expect(await readFile(join(other, "elsewhere.txt"), "utf8")).toBe(`${SECRET_FILE}\n`);
       },
     );
@@ -926,12 +966,17 @@ describe("MetaSchemasCheck", () => {
 
       const outcome = await new MetaSchemasCheck().run(aCheckContext(dir));
 
-      expect(outcome).toEqual(
-        expect.objectContaining({
-          status: "warn",
-          details: { missing: [], outdated: [], linked: [".zitadel/meta"] },
-        }),
-      );
+      expect(outcome.status).toBe("warn");
+    });
+
+    it("names the link even when its target holds this CLI's schemas", async ({ dir, other }) => {
+      await aNextProject(dir);
+      await writeTheMetaSchemas(other);
+      await symlink(join(other, ".zitadel/meta"), join(dir, ".zitadel/meta"));
+
+      const outcome = await new MetaSchemasCheck().run(aCheckContext(dir));
+
+      expect(outcome.details).toEqual({ missing: [], outdated: [], linked: [".zitadel/meta"] });
     });
 
     it("fix writes nothing through it", async ({ dir, other }) => {
@@ -955,12 +1000,17 @@ describe("MetaSchemasCheck", () => {
 
       const outcome = await new MetaSchemasCheck().run(aCheckContext(dir));
 
-      expect(outcome).toEqual(
-        expect.objectContaining({
-          status: "warn",
-          details: { missing: [], outdated: [], linked: [".zitadel/meta"] },
-        }),
-      );
+      expect(outcome.status).toBe("warn");
+    });
+
+    it("names the link even when its target holds this CLI's schemas", async ({ dir, other }) => {
+      await aNextProject(dir);
+      await writeTheMetaSchemas(other);
+      await symlink(join(other, ".zitadel/meta"), join(dir, ".zitadel/meta"));
+
+      const outcome = await new MetaSchemasCheck().run(aCheckContext(dir));
+
+      expect(outcome.details).toEqual({ missing: [], outdated: [], linked: [".zitadel/meta"] });
     });
   });
 
@@ -1402,16 +1452,29 @@ describe("ManagedFilesCheck", () => {
       });
     });
 
-    it("fails on its own row, rather than stopping doctor, when a managed file is a folder", async ({
-      dir,
-    }) => {
+    it("counts a managed file that is a folder as missing", async ({ dir }) => {
       await aNextProject(dir);
       await rm(join(dir, LOGIN_PAGE));
       await mkdir(join(dir, LOGIN_PAGE));
 
-      const outcome = await outcomeOf(new ManagedFilesCheck(), aCheckContext(dir));
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
 
-      expect(outcome).toMatchObject({ name: "managed-files", status: "fail" });
+      expect(outcome).toMatchObject({
+        status: "warn",
+        message: expect.stringContaining(LOGIN_PAGE),
+      });
+    });
+
+    it("counts a managed file it may not read as missing", async ({ dir }) => {
+      await aNextProject(dir);
+      await chmod(join(dir, LOGIN_PAGE), 0o000);
+
+      const outcome = await new ManagedFilesCheck().run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "warn",
+        message: expect.stringContaining(LOGIN_PAGE),
+      });
     });
 
     it("passes a page the user adopted by removing its marker", async ({ dir }) => {
@@ -1488,6 +1551,22 @@ describe("ManagedFilesCheck", () => {
   });
 
   describe("with a manifest", () => {
+    it("restores a recorded file when another recorded file may not be read", async ({ dir }) => {
+      await aNextProject(dir);
+      await writeScaffold(dir, {
+        files: {
+          [MIDDLEWARE]: { hash: Orca.scaffoldHash(MANAGED_MIDDLEWARE), class: "infrastructure" },
+          [LOGIN_PAGE]: { hash: EDITED_HASH, class: "presentation" },
+        },
+      });
+      await chmod(join(dir, LOGIN_PAGE), 0o000);
+      await rm(join(dir, MIDDLEWARE));
+
+      await new ManagedFilesCheck().fix(aCheckContext(dir));
+
+      expect(existsSync(join(dir, MIDDLEWARE))).toBe(true);
+    });
+
     it("passes, checking only the files the manifest records", async ({ dir }) => {
       await aNextProject(dir);
       await writeScaffold(dir, {

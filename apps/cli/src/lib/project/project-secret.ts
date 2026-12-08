@@ -128,6 +128,7 @@ export class ProjectSecret {
    * it, so a claim does not churn the file's formatting or loosen the
    * permissions `doctor` asserts.
    *
+   * @throws `ELINK` when `.zitadel/secret` or a folder on its path is a link.
    */
   async write(): Promise<void> {
     await new Folder(this.cwd).mkdir(dirname(PATH), { private: true });

@@ -33,7 +33,13 @@ describe("Skills.bundled", () => {
   });
 
   it("refuses a package that carries no bundle", async ({ other: packageRoot }) => {
-    await expect(Skills.bundled(packageRoot)).rejects.toThrow("The skills bundle was not found");
+    const error = await rejectionOf(() => {
+      return Skills.bundled(packageRoot);
+    });
+
+    expect(error).toMatchObject({
+      message: expect.stringContaining("The skills bundle was not found"),
+    });
   });
 });
 
@@ -134,22 +140,22 @@ describe("Skills.add", () => {
   );
 
   it.skipIf(process.platform === "win32")(
-    "refuses a .claude link that leads out of the project, naming it",
+    "adds through an .agents link that leads out of the project, into the folder it names",
     async ({ dir: packageRoot, other: project }) => {
       const outside = join(packageRoot, "outside");
       await mkdir(outside);
-      await symlink(outside, join(project, ".claude"));
+      await symlink(outside, join(project, ".agents"));
 
-      const error = await rejectionOf(() => {
-        return Skills.add({
-          packageRoot,
-          projectDir: project,
-          skills: ["zitadel-cli"],
-          dirs: [".claude/skills"],
-        });
+      await Skills.add({
+        packageRoot,
+        projectDir: project,
+        skills: ["zitadel-cli"],
+        dirs: [".agents/skills"],
       });
 
-      expect(error).toMatchObject({ code: "ELINK", message: expect.stringContaining(".claude") });
+      expect(await readFile(join(outside, "skills/zitadel-cli/SKILL.md"), "utf8")).toBe(
+        "this version\n",
+      );
     },
   );
 });

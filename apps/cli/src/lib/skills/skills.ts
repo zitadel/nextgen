@@ -93,12 +93,16 @@ export class Skills {
    * replacing whatever was there: an older version's copy, or the link
    * `npx skills add` leaves, which is removed rather than followed.
    *
+   * A skills folder is the user's own, so a link on the way to it, such as an
+   * `.agents` folder linked to a shared one out of the project, is followed, as
+   * `npx skills add` follows it. Inside the skills folder nothing leaves it.
+   *
    * @param options - What to add and where.
    * @param options.packageRoot - The CLI package's directory.
    * @param options.projectDir - The project's directory.
    * @param options.skills - The skills to add.
    * @param options.dirs - The folders, relative to the project, to add them to.
-   * @throws When a folder on the way is a link that leads out of the project.
+   * @throws When a file is in the way of a skills folder.
    */
   static async add(options: {
     packageRoot: string;
@@ -106,11 +110,11 @@ export class Skills {
     skills: readonly string[];
     dirs: readonly string[];
   }): Promise<void> {
-    const project = new Folder(options.projectDir);
     const bundle = new Folder(Skills.bundleDir(options.packageRoot));
     for (const dir of options.dirs) {
+      const skills = await Folder.create(join(options.projectDir, dir));
       for (const skill of options.skills) {
-        await project.copyTreeFrom(bundle, skill, join(dir, skill));
+        await skills.copyTreeFrom(bundle, skill, skill);
       }
     }
   }

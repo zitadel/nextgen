@@ -51,7 +51,9 @@ export class ManagedFilesCheck implements SanityCheck {
    *
    * @param ctx - The project to inspect.
    * @returns Whether the files are all there, with the per-file classification.
-   * @throws When a managed path passes a link, or is a folder where a file belongs.
+   * @remarks A managed path that cannot be read, because it passes a link out of the
+   *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
+   *   stop the rest.
    */
   async run(ctx: CheckContext): Promise<CheckOutcome> {
     const manifest = await Orca.readManifest(ctx.cwd);
@@ -218,7 +220,9 @@ export class ManagedFilesCheck implements SanityCheck {
    *
    * @param ctx - The project to repair.
    * @returns Once the files are restored, or once the preview is made on a dry run.
-   * @throws When a managed path passes a link, or is a folder where a file belongs.
+   * @remarks A managed path that cannot be read, because it passes a link out of the
+   *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
+   *   stop the rest.
    */
   async fix(ctx: CheckContext): Promise<void> {
     const manifest = await Orca.readManifest(ctx.cwd);
@@ -249,7 +253,7 @@ export class ManagedFilesCheck implements SanityCheck {
     const conditional = new Set(actions.conditionalFiles ?? []);
     const conditionalAbsent: string[] = [];
     for (const path of conditional) {
-      if ((await new Folder(ctx.cwd).readIfExists(path)) === undefined) {
+      if ((await new Folder(ctx.cwd).readIfReadable(path)) === undefined) {
         conditionalAbsent.push(path);
       }
     }
@@ -269,7 +273,7 @@ export class ManagedFilesCheck implements SanityCheck {
     }
     const conditionalWritten = new Set<string>();
     for (const path of conditionalAbsent) {
-      if ((await new Folder(ctx.cwd).readIfExists(path)) !== undefined) {
+      if ((await new Folder(ctx.cwd).readIfReadable(path)) !== undefined) {
         conditionalWritten.add(path);
       }
     }
@@ -279,7 +283,7 @@ export class ManagedFilesCheck implements SanityCheck {
     const current = new Set(actions.markedFiles);
     const files: Record<string, ScaffoldFileEntry> = {};
     for (const [path, entry] of Object.entries(manifest.files)) {
-      const contents = await new Folder(ctx.cwd).readIfExists(path);
+      const contents = await new Folder(ctx.cwd).readIfReadable(path);
       const retiredAndGone =
         contents === undefined && (!current.has(path) || conditional.has(path));
       if (retiredAndGone) {
@@ -297,7 +301,7 @@ export class ManagedFilesCheck implements SanityCheck {
       if (files[path] || (conditional.has(path) && !conditionalWritten.has(path))) {
         continue;
       }
-      const contents = await new Folder(ctx.cwd).readIfExists(path);
+      const contents = await new Folder(ctx.cwd).readIfReadable(path);
       if (contents !== undefined && Orca.isManaged(contents)) {
         files[path] = {
           hash: Orca.scaffoldHash(contents),
@@ -333,7 +337,9 @@ type BoundaryConflict = {
  * @param cwd - The project folder.
  * @param manifest - The scaffold manifest, or `undefined` for an app that has none.
  * @returns Each retired file found, with whether `--fix` may delete it.
- * @throws When a retired path passes a link, or is a folder where a file belongs.
+ * @remarks A retired path that cannot be read, because it passes a link out of the
+ *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
+ *   stop the rest.
  */
 async function detectBoundaryConflicts(
   actions: EjectActions,
@@ -343,7 +349,7 @@ async function detectBoundaryConflicts(
   const conflicts: BoundaryConflict[] = [];
   for (const [current, retiredPaths] of Object.entries(actions.retiredAlternates ?? {})) {
     for (const retired of retiredPaths) {
-      const contents = await new Folder(cwd).readIfExists(retired);
+      const contents = await new Folder(cwd).readIfReadable(retired);
       if (contents === undefined) {
         continue;
       }
@@ -413,7 +419,7 @@ async function materializeManifest(
       if (conditional.has(path)) {
         continue;
       }
-      const contents = await new Folder(ctx.cwd).readIfExists(path);
+      const contents = await new Folder(ctx.cwd).readIfReadable(path);
       if (contents !== undefined && Orca.isManaged(contents)) {
         marked.push(path);
       }
@@ -444,7 +450,9 @@ async function materializeManifest(
  * @param cwd - The project folder.
  * @param manifest - The scaffold manifest.
  * @returns One row per recorded file, in manifest mode.
- * @throws When a recorded path passes a link, or is a folder where a file belongs.
+ * @remarks A recorded path that cannot be read, because it passes a link out of the
+ *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
+ *   stop the rest.
  */
 async function evaluateManifest(
   cwd: string,
@@ -452,7 +460,7 @@ async function evaluateManifest(
 ): Promise<{ mode: "manifest"; rows: ScaffoldFileRow[] }> {
   const rows: ScaffoldFileRow[] = [];
   for (const [path, entry] of Object.entries(manifest.files)) {
-    const contents = await new Folder(cwd).readIfExists(path);
+    const contents = await new Folder(cwd).readIfReadable(path);
     rows.push({
       path,
       class: entry.class,
@@ -475,7 +483,9 @@ async function evaluateManifest(
  * @param ctx - The project to inspect.
  * @returns One row per expected file, in template mode, or `undefined` when the framework or
  *   renderer cannot be resolved.
- * @throws When an expected path passes a link, or is a folder where a file belongs.
+ * @remarks A expected path that cannot be read, because it passes a link out of the
+ *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
+ *   stop the rest.
  */
 async function evaluateTemplates(
   ctx: CheckContext,
@@ -490,7 +500,7 @@ async function evaluateTemplates(
     if (conditional.has(path)) {
       continue;
     }
-    const contents = await new Folder(ctx.cwd).readIfExists(path);
+    const contents = await new Folder(ctx.cwd).readIfReadable(path);
     rows.push({
       path,
       class: actions.fileClasses?.[path] ?? "presentation",
@@ -544,12 +554,14 @@ function stateFor(contents: string | undefined, hash: string | undefined): Scaff
  * @param cwd - The project folder.
  * @param manifest - The scaffold manifest.
  * @returns The recorded paths with no file.
- * @throws When a recorded path passes a link, or is a folder where a file belongs.
+ * @remarks A recorded path that cannot be read, because it passes a link out of the
+ *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
+ *   stop the rest.
  */
 async function missingManifestPaths(cwd: string, manifest: ScaffoldManifest): Promise<string[]> {
   const missing: string[] = [];
   for (const path of Object.keys(manifest.files)) {
-    if ((await new Folder(cwd).readIfExists(path)) === undefined) {
+    if ((await new Folder(cwd).readIfReadable(path)) === undefined) {
       missing.push(path);
     }
   }

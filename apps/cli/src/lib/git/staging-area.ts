@@ -49,11 +49,9 @@ export class StagingArea {
     try {
       return await work(new StagingArea(git, join(temporaries.rootDir, scratch, "index")));
     } finally {
-      try {
-        await temporaries.remove(scratch, { recursive: true, force: true });
-      } catch {
-        // Dropped on purpose, as the method's doc says: the work is done by now.
-      }
+      await temporaries.remove(scratch, { recursive: true, force: true }).catch(() => {
+        return undefined;
+      });
     }
   }
 
