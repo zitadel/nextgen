@@ -87,10 +87,10 @@ export class PatchApp extends WizardStep<
   async run(needs: Needs): Promise<Fact<"patched" | "envFilesBefore" | "patching">> {
     const { framework, patchContext, patcher, project } = needs;
     const folder = new Folder(this.deps.cwd);
-    const envFilesBefore: ReadonlyMap<string, string | undefined> = new Map(
+    const envFilesBefore: ReadonlyMap<string, Buffer | undefined> = new Map(
       await Promise.all(
-        CREDENTIAL_ENV_FILES.map(async (file): Promise<readonly [string, string | undefined]> => {
-          return [file, await folder.readIfExists(file)];
+        CREDENTIAL_ENV_FILES.map(async (file): Promise<readonly [string, Buffer | undefined]> => {
+          return [file, await folder.readBytesIfExists(file)];
         }),
       ),
     );
@@ -171,7 +171,7 @@ export class PatchApp extends WizardStep<
    * @param envFilesBefore - What each credential env file held before the patch.
    * @returns Once they are removed.
    */
-  private async rollBack(envFilesBefore: ReadonlyMap<string, string | undefined>): Promise<void> {
+  private async rollBack(envFilesBefore: ReadonlyMap<string, Buffer | undefined>): Promise<void> {
     if (!this.deps.dryRun) {
       const folder = new Folder(this.deps.cwd);
       for (const marker of SETUP_MARKERS) {

@@ -22,11 +22,30 @@ describe("PatchApp undo", () => {
         filesSkipped: [],
         depsAdded: [],
       },
-      envFilesBefore: new Map([[".env.local", "EXISTING=1\n"]]),
+      envFilesBefore: new Map([[".env.local", Buffer.from("EXISTING=1\n")]]),
       patching: undefined,
     });
 
     expect(await readFile(join(dir, ".env.local"), "utf8")).toBe("EXISTING=1\n");
     expect(warnings.take().join("\n")).toContain("Could not remove zitadel.json");
+  });
+
+  it("puts a credential file back byte for byte", async ({ dir }) => {
+    const before = Buffer.from([0x41, 0x3d, 0xe9, 0x0a]);
+    await writeFile(join(dir, ".env.local"), "ZITADEL_PROJECT_ID=abandoned\n");
+
+    await new PatchApp({ ...aPromptDeps(dir), force: false }).undo({
+      patched: {
+        dryRun: false,
+        files: [],
+        filesWritten: [],
+        filesSkipped: [],
+        depsAdded: [],
+      },
+      envFilesBefore: new Map([[".env.local", before]]),
+      patching: undefined,
+    });
+
+    expect(await readFile(join(dir, ".env.local"))).toEqual(before);
   });
 });

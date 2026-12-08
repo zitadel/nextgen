@@ -108,6 +108,18 @@ export class Folder {
    *   a device, which could be read from without end.
    */
   async readIfExists(path: string): Promise<string | undefined> {
+    return (await this.readBytesIfExists(path))?.toString("utf8");
+  }
+
+  /**
+   * Reads a file's bytes as they are, for a caller that must put them back unchanged.
+   *
+   * @param path - A path relative to the folder.
+   * @returns The file's bytes, or `undefined` when it does not exist.
+   * @throws A refusal when the path leaves the folder, `EISDIR` when it is a folder, and
+   *   `ENOTFILE` when it is anything else that is not a regular file.
+   */
+  async readBytesIfExists(path: string): Promise<Buffer | undefined> {
     try {
       const handle = await open(await this.resolved(path, true), READ_NOW);
       try {
@@ -121,7 +133,7 @@ export class Folder {
             { code: "ENOTFILE" },
           );
         }
-        return await handle.readFile("utf8");
+        return await handle.readFile();
       } finally {
         await handle.close();
       }
@@ -134,14 +146,14 @@ export class Folder {
   }
 
   /**
-   * Writes a UTF-8 text file, creating its folders and the folder itself when they are missing.
+   * Writes a UTF-8 text file, or bytes as they are, creating its folders and the folder itself when they are missing.
    *
    * @remarks The file is written in place unless `atomic` is set. With `atomic`, it is written to a
    *   sibling temporary file and moved into place, so a reader never sees half of it. A `mode` is
    *   given to a file this creates, less the umask, and never set on one that is already there:
    *   a caller that needs an exact mode sets it with {@link Folder.chmod} afterwards.
    * @param path - A path relative to the folder.
-   * @param text - What to write.
+   * @param text - What to write: text, written as UTF-8, or bytes, written unchanged.
    * @param options - The mode of a file this creates, whether an existing file is refused,
    *   whether the file is replaced through a temporary file, and whether it is a credential,
    *   which is never written through a link, not even one that stays inside the folder.
@@ -150,7 +162,7 @@ export class Folder {
    */
   async writeText(
     path: string,
-    text: string,
+    text: string | Uint8Array,
     options: { mode?: number; exclusive?: boolean; atomic?: boolean; credential?: boolean } = {},
   ): Promise<void> {
     await mkdir(this.rootDir, { recursive: true });
@@ -416,7 +428,7 @@ export class Folder {
   private static async publishExclusive(
     temporary: string,
     target: string,
-    text: string,
+    text: string | Uint8Array,
     mode: number,
   ): Promise<void> {
     try {

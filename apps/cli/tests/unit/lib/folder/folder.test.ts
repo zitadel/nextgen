@@ -95,7 +95,27 @@ describe("Folder", () => {
     );
   });
 
+  describe("readBytesIfExists", () => {
+    it("reads bytes that are not UTF-8 unchanged", async ({ dir }) => {
+      await writeFile(join(dir, ".env"), Buffer.from([0x41, 0x3d, 0xe9, 0x0a]));
+
+      const bytes = await new Folder(dir).readBytesIfExists(".env");
+
+      expect(bytes).toEqual(Buffer.from([0x41, 0x3d, 0xe9, 0x0a]));
+    });
+
+    it("answers undefined for a missing file", async ({ dir }) => {
+      expect(await new Folder(dir).readBytesIfExists("missing")).toBeUndefined();
+    });
+  });
+
   describe("writeText", () => {
+    it("writes bytes that are not UTF-8 unchanged", async ({ dir }) => {
+      await new Folder(dir).writeText(".env", Buffer.from([0x41, 0x3d, 0xe9, 0x0a]));
+
+      expect(await readFile(join(dir, ".env"))).toEqual(Buffer.from([0x41, 0x3d, 0xe9, 0x0a]));
+    });
+
     it("writes a file, creating the folders above it", async ({ dir }) => {
       await new Folder(dir).writeText("a/b/c.txt", "deep");
 
