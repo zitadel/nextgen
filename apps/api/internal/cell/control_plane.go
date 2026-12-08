@@ -22,6 +22,20 @@ func controlPlaneServes(method, rest string) bool {
 	return false
 }
 
+// readOnlyWrite reports whether method and rest (a path under /api/v1) are
+// one of the operations that read although their method is not GET: a query
+// that takes its filter in a body (the spec's x-zitadel-read-only,
+// control_plane_gen.go).
+func readOnlyWrite(method, rest string) bool {
+	segs := strings.Split(strings.Trim(rest, "/"), "/")
+	for _, op := range readOnlyWrites {
+		if op.Method == method && templateMatches(op.Path, segs) {
+			return true
+		}
+	}
+	return false
+}
+
 // templateMatches reports whether segs fill template, a `{name}` taking any
 // one non-empty segment.
 func templateMatches(template string, segs []string) bool {

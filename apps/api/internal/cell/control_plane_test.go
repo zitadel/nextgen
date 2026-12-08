@@ -70,3 +70,41 @@ func TestControlPlaneServesAProjectsLifecycle(t *testing.T) {
 		assert.Equal(t, tc.want, controlPlaneServes(tc.method, tc.rest), "%s %s", tc.method, tc.rest)
 	}
 }
+
+// TestReadOnlyWritesMatchTheSpec: the router's list of queries that take a
+// POST body is the spec's x-zitadel-read-only operations whose method is not
+// GET or HEAD (run `go generate ./api` after changing the marker).
+func TestReadOnlyWritesMatchTheSpec(t *testing.T) {
+	src, err := io.ReadAll(bundled.Reader())
+	require.NoError(t, err)
+	var doc struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	require.NoError(t, json.Unmarshal(src, &doc))
+	var want []string
+	for path, item := range doc.Paths {
+		for method, raw := range item {
+			var op struct {
+				OperationID string `json:"operationId"`
+				ReadOnly    bool   `json:"x-zitadel-read-only"`
+			}
+			m := strings.ToUpper(method)
+			if json.Unmarshal(raw, &op) != nil || !op.ReadOnly || m == http.MethodGet || m == http.MethodHead {
+				continue
+			}
+			want = append(want, m+" "+path+" "+op.OperationID)
+		}
+	}
+	got := make([]string, 0, len(readOnlyWrites))
+	for _, op := range readOnlyWrites {
+		got = append(got, op.Method+" "+op.Path+" "+op.Operation)
+	}
+	sort.Strings(want)
+	sort.Strings(got)
+	require.NotEmpty(t, want)
+	assert.Equal(t, want, got, "control_plane_gen.go is stale: run go generate ./api")
+
+	assert.True(t, readOnlyWrite(http.MethodPost, "/projects/proj_1/users/query"))
+	assert.False(t, readOnlyWrite(http.MethodPost, "/projects/proj_1/users"), "a create")
+	assert.False(t, readOnlyWrite(http.MethodDelete, "/projects/proj_1/users/query"), "another method")
+}

@@ -23,3 +23,22 @@ var controlPlaneOperations = []operationRoute{
 	{Method: "GET", Path: "/projects/{project_id}/invitations/{invitation_id}", Operation: "getInvitation"},
 	{Method: "GET", Path: "/projects/{project_id}/members", Operation: "listProjectMembers"},
 }
+
+// readOnlyWrites are the operations the spec marks x-zitadel-read-only
+// although their method is not GET or HEAD (a query that takes its filter
+// in a body): a region's copy may answer them.
+var readOnlyWrites = []operationRoute{
+	{Method: "POST", Path: "/platform/invitations/lookup", Operation: "lookupInvitation"},
+	{Method: "POST", Path: "/platform/search", Operation: "search"},
+	{Method: "POST", Path: "/platform/sessions/query", Operation: "queryPlatformSessions"},
+	{Method: "POST", Path: "/platform/teams/query", Operation: "queryPlatformTeams"},
+	{Method: "POST", Path: "/platform/users/query", Operation: "queryPlatformUsers"},
+	{Method: "POST", Path: "/projects/query", Operation: "queryProjects"},
+	{Method: "POST", Path: "/projects/{project_id}/applications/query", Operation: "queryApplications"},
+	{Method: "POST", Path: "/projects/{project_id}/grants/query", Operation: "queryGrants"},
+	{Method: "POST", Path: "/projects/{project_id}/idps/query", Operation: "queryIdps"},
+	{Method: "POST", Path: "/projects/{project_id}/policies/evaluate", Operation: "evaluatePolicy"},
+	{Method: "POST", Path: "/projects/{project_id}/sessions/query", Operation: "querySessions"},
+	{Method: "POST", Path: "/projects/{project_id}/teams/query", Operation: "queryTeams"},
+	{Method: "POST", Path: "/projects/{project_id}/users/query", Operation: "queryUsers"},
+}

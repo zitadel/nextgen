@@ -766,13 +766,14 @@ func bufferBody(w http.ResponseWriter, r *http.Request) (*http.Request, []byte, 
 // sent it, for the other cell to authenticate.
 func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authorization string, asCame bool, attrs ...attribute.KeyValue) {
 	var body io.Reader
+	var raw []byte
 	if r.Body != nil && r.Method != http.MethodGet && r.Method != http.MethodHead {
 		b, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
 		if err != nil || len(b) > maxBody {
 			writeError(w, http.StatusRequestEntityTooLarge, "cell.body_too_large", "the request body is too large to forward")
 			return
 		}
-		body = bytes.NewReader(b)
+		body, raw = bytes.NewReader(b), b
 	}
 	target := cfg.CellBase(cellID) + r.URL.EscapedPath()
 	if r.URL.RawQuery != "" {
@@ -895,7 +896,12 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		// The copy said no, or could not say: only the lead's word counts.
 		span.SetAttributes(attribute.String("zitadel.cell.platform_read", "lead"), attribute.Int("zitadel.cell.platform_read.copy_status", read.status))
 		span.End()
-		relay(w, r.WithContext(context.WithValue(r.Context(), leadOnlyKey{}, true)), cfg, cellID, authorization, asCame, attrs...)
+		lead := r.WithContext(context.WithValue(r.Context(), leadOnlyKey{}, true))
+		if raw != nil {
+			// A POST query's body was read above: the lead gets it whole.
+			lead.Body, lead.ContentLength = io.NopCloser(bytes.NewReader(raw)), int64(len(raw))
+		}
+		relay(w, lead, cfg, cellID, authorization, asCame, attrs...)
 		return
 	}
 	resp, err := relayClient.Do(out)

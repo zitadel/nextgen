@@ -297,7 +297,7 @@ before it says no.**
 
 | Request for the control plane | Answered by |
 | --- | --- |
-| `GET`/`HEAD` with a browser's session cookie, or with no credential | the region, from its copy (`X-Zitadel-Platform-Read: <cell>` on the answer) |
+| `GET`/`HEAD`, or a query that takes its filter in a `POST` body (the operations the spec marks `x-zitadel-read-only`, such as `queryApplications`), with a browser's session cookie or with no credential | the region, from its copy (`X-Zitadel-Platform-Read: <cell>` on the answer). A query is no write: it sets no `zitadel_fresh` |
 | the same, when the copy answers 401, 403, 404 or 5xx, or more than 4 MiB | the lead; nothing of the copy's answer reaches the caller. A 401 for a request with no credential at all is the region's |
 | the same, for 5 s after that browser wrote something (cookie `zitadel_fresh`) | the lead, so a browser reads its own write |
 | any write, any request with an `Authorization` header, MCP and other streams | the lead, as before |
@@ -313,6 +313,11 @@ before it says no.**
   queue that grows means the lead is unreachable or refuses the hand-over
   (the cell logs `cell: queued events were not handed to the control plane`); events are kept until
   they are taken.
+- **The platform project.** No cell holds the control plane's own project
+  (`proj_platform`) and no directory names it, so a cell sends its requests
+  to the control plane without looking it up on either database. Other
+  projects a copy does not know yet are looked up once more on the primary,
+  at most every 10 s per instance.
 - **Programs.** A CLI, an infrastructure tool or an agent reads back what
   it just wrote and keeps no cookie, so a request with a token is never
   answered from a copy.
