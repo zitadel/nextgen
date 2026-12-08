@@ -442,6 +442,11 @@ methods before completion:
   ([#3202](https://github.com/zitadel/nextgen/issues/3202)). Missing checks, or
   checks older than `max_age_seconds` or `recent_check_seconds`, are completed
   in the same session without signing the user out.
+- A session answers an authorization request without a sign-in
+  ([ADR 081 §8](081-customer-hosted-login-and-oidc-provider.md#8-how-an-authorization-request-reaches-the-login-page))
+  only when the session meets the `authentication` policy. Otherwise the login
+  page starts a flow for the session, and the user completes the missing checks
+  in its attempt.
 - A proof is valid for as long as its session exists. When the session expires,
   the proof ends with it, and the user completes every required check at the
   next sign-in. Extending a session does not refresh a check, because a check
@@ -475,6 +480,9 @@ methods before completion:
   limits at a sign-in and at a session reuse. An app that needs a limit for a
   sensitive action sends `max_age` in its request
   ([§4.2](#42-step-up-and-reauthentication-sensitive-actions)).
+
+The sequence diagrams for a sign-in, a session reuse and a token refresh are
+in the [appendix](#appendix-sequence-diagrams).
 
 #### 4.2 Step-Up and Reauthentication (Sensitive Actions)
 
@@ -616,6 +624,9 @@ recommends for access tokens. With `prompt=none`, insufficient proof returns
 - **User-facing message:** The login page or the app tells the user why a check
   is needed or why it cannot be completed. The server returns `required_factors`
   for the first case and an error code for the second.
+
+The sequence diagram for a sensitive action is in the
+[appendix](#appendix-sequence-diagrams).
 
 #### 4.3 First Enrollment
 
@@ -1243,3 +1254,307 @@ result for the user.
    rejects the check before it computes a hash when the user has no password,
    and after the hash when the password is wrong
    (`internal/service/auth_attempt.go`).
+
+## Appendix: Sequence Diagrams
+
+The diagrams show four of the situations of
+[§1](#evaluation-triggers-and-timing) for an app that sends an authorization
+request, with the login page of
+[ADR 081](081-customer-hosted-login-and-oidc-provider.md) (§8 and §9).
+
+An app that uses the session API makes the calls of the login page itself.
+[A.5](#a5-session-api) shows them.
+
+On the login page, the flow shows a step for each method that
+`required_factors` lists. This ADR does not decide how a flow definition
+provides the steps for a list.
+
+### A.1 Sign-In
+
+The following diagram shows a sign-in with methods in Zitadel under a policy
+with `mfa_enabled: true`. Every sign-in starts with the same steps, and the
+result of the first evaluation decides which of the four cases follows.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant App as App
+    participant UI as Login page
+    participant API as Server
+    participant Rel as Serving release<br/>(policies, user schema)
+    participant Sess as Session<br/>(proof)
+
+    User->>App: Start sign-in
+    App->>API: Authorization request
+    API-->>UI: Redirect to the login page
+    UI->>API: Start the flow (POST /flows with auth_request_id)
+    API->>API: Create the flow and its attempt, pinned to the serving release
+    API-->>UI: Steps for the identifier and the methods in required_factors<br/>(password, passkey)
+    User->>UI: Identifier, and a password or a passkey
+    UI->>API: Submit the steps
+    API->>Rel: Evaluate the authentication policy (auth.attempt.hand_off)
+    Rel-->>API: Failed rules, or none
+
+    alt Case 1: no rule fails (passkey with user verification)
+        Note over API: No further step
+    else Case 2: mfa fails, and the user has TOTP
+        API-->>UI: Step for the method in required_factors (totp)
+        User->>UI: TOTP code
+        UI->>API: Submit the step
+    else Case 3: mfa fails, no second method, first_enrollment is none
+        API->>Rel: Evaluate the factor_enrollment policy (auth.factor.enroll)
+        Rel-->>API: allow
+        API-->>UI: Step for the passkey enrollment
+        User->>UI: Enroll a passkey
+        UI->>API: Submit the step. The enrollment counts as a check.
+    else Case 4: mfa fails, no second method, first_enrollment is admin
+        API->>Rel: Evaluate the factor_enrollment policy (auth.factor.enroll)
+        Rel-->>API: deny
+        API-->>UI: Redirect step with the error
+        UI-->>App: Redirect with unmet_authentication_requirements
+        Note over User,App: The sign-in stops here. An administrator issues<br/>an enrollment link for a new attempt.
+    end
+
+    opt Cases 1 to 3
+        API->>Rel: Evaluate the authentication policy (auth.attempt.hand_off)
+        Rel-->>API: No rule fails
+        API-->>UI: Redirect step with the handoff and the code
+        UI->>API: Exchange the handoff (POST /sessions/exchange)
+        API->>Sess: Create the session with the completed checks
+        UI-->>App: Redirect with the code
+        App->>API: Token request with the code
+        API-->>App: Tokens with amr and auth_time
+    end
+```
+
+The table shows the user and the result of each case.
+
+| Case | The user has                     | `first_enrollment` | Result                                                                                                                 |
+| ---- | -------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| 1    | A passkey with user verification | Not evaluated      | The passkey meets `mfa_enabled` alone ([§1](#1-model)).                                                                |
+| 2    | A password and TOTP              | Not evaluated      | The user enters the password and a TOTP code.                                                                          |
+| 3    | A password                       | `none`             | The user enters the password and enrolls a passkey during the sign-in ([§4.3](#43-first-enrollment)).                  |
+| 4    | A password                       | `admin`            | The server refuses the sign-in, and the user needs admin-authorized enrollment ([§4.3](#43-first-enrollment), rule 4). |
+
+### A.2 Session Reuse
+
+The following diagram shows a session reuse for a user who has a password and
+TOTP. The policy is the `authentication` policy of [§6](#6-examples), with
+`mfa_enabled`, an age limit of 12 hours and a recent check of 1 hour. The age
+of the checks in the session decides which of the three cases follows.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant App as App
+    participant UI as Login page
+    participant API as Server
+    participant Rel as Serving release<br/>(policies, user schema)
+    participant Sess as Session<br/>(proof)
+
+    User->>App: Open another app in the project
+    App->>API: Authorization request
+    API-->>UI: Redirect to the login page
+    UI->>API: Start the flow (POST /flows with auth_request_id<br/>and the session cookie)
+    API->>Sess: Read the completed checks
+    API->>Rel: Evaluate the authentication policy<br/>(mfa, max_age_seconds, recent_check_seconds)
+    Rel-->>API: Failed rules, or none
+
+    alt Case 1: no rule fails (checks 30 minutes old)
+        API-->>UI: Redirect step with the code for the existing session
+        Note over User,API: The session answers the request.<br/>No prompt, no attempt and no handoff.
+    else Case 2: recent_check_seconds fails (checks 2 hours old)
+        API->>API: Create the flow and its attempt for the session
+        API-->>UI: Step for the method in required_factors (totp)
+        User->>UI: TOTP code
+        UI->>API: Submit the step
+    else Case 3: max_age_seconds and recent_check_seconds fail (checks 13 hours old)
+        API->>API: Create the flow and its attempt for the session
+        API-->>UI: Steps for the methods in required_factors (password, totp)
+        User->>UI: Password and TOTP code
+        UI->>API: Submit the steps
+    end
+
+    opt Cases 2 and 3
+        API->>Rel: Evaluate the authentication policy (auth.attempt.hand_off)
+        Rel-->>API: No rule fails
+        API-->>UI: Redirect step with the handoff and the code
+        UI->>API: Exchange the handoff (POST /sessions/exchange)
+        API->>Sess: Add the new checks to the same session
+    end
+
+    UI-->>App: Redirect with the code
+    App->>API: Token request with the code
+    API-->>App: Tokens with amr and auth_time
+```
+
+The table shows the result of each case.
+
+| Case | Age of the password and TOTP checks | Failed rules                                 | Result                                                                |
+| ---- | ----------------------------------- | -------------------------------------------- | --------------------------------------------------------------------- |
+| 1    | 30 minutes                          | None                                         | The user is not prompted.                                             |
+| 2    | 2 hours                             | `recent_check_seconds`                       | The user enters a new TOTP code, and the password check still counts. |
+| 3    | 13 hours                            | `max_age_seconds` and `recent_check_seconds` | The user enters the password and a new TOTP code.                     |
+
+In every case the user stays signed in, and the session keeps its earlier
+checks.
+
+### A.3 Token Refresh
+
+The following diagram shows a token refresh for the same user. A token refresh
+has no attempt, so the server cannot prompt the user. The server either issues
+the tokens or refuses the refresh.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App as App
+    participant API as Server<br/>(token endpoint)
+    participant Rel as Serving release<br/>(policy)
+    participant Sess as Session<br/>(proof)
+
+    App->>API: Token request with the refresh token
+    API->>Sess: Read the completed checks
+    API->>Rel: Evaluate the authentication policy (token.refresh)
+    Rel-->>API: Failed rules, or none
+
+    alt Case 1: no rule fails
+        API-->>App: New tokens, with acr, amr and auth_time unchanged
+    else Case 2: a rule fails after a policy update
+        API-->>App: invalid_grant
+        App->>API: New authorization request (session reuse)
+        Note over App,Sess: The user is not signed out. In the session reuse, the user<br/>completes the missing checks or enrolls the missing method.
+    end
+```
+
+The table shows the result of each case.
+
+| Case | Policy of the serving release                           | Age of the password and TOTP checks | Result                                                                                                                                                                                                                                                                                                 |
+| ---- | ------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | The policy of [§6](#6-examples)                         | 13 hours                            | The session satisfies `mfa_enabled`, and the app gets new tokens. The age of the checks has no effect.                                                                                                                                                                                                 |
+| 2    | A release has added `phishing_resistance_enabled: true` | 30 minutes                          | The session does not satisfy `phishing_resistance_enabled`. The server refuses with `invalid_grant`, and an access token issued earlier stays valid until it expires. In the session reuse, the user enters the password and a TOTP code and enrolls a passkey ([§4.3](#43-first-enrollment), rule 1). |
+
+### A.4 Sensitive Action
+
+The following diagram shows a sensitive action for a user who has a password
+and TOTP and whose checks in the session are 30 minutes old. The policies are
+the policies of [§6](#6-examples). The request of the app decides which of the
+three cases follows.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant App as App
+    participant UI as Login page
+    participant API as Server
+    participant Rel as Serving release<br/>(policies, user schema)
+    participant Sess as Session<br/>(proof)
+
+    User->>App: Start a sensitive action
+    App->>API: Authorization request (acr_values, max_age, or both)
+    API-->>UI: Redirect to the login page
+    UI->>API: Start the flow (POST /flows with auth_request_id<br/>and the session cookie)
+    API->>Sess: Read the completed checks
+    API->>Rel: Evaluate the authentication policy<br/>(mfa, max_age_seconds, recent_check_seconds)
+    Rel-->>API: Failed rules, or none
+    API->>API: Compare acr_values and max_age with the proof.<br/>The stricter of the policy and the request applies.
+
+    alt Case 1: the proof meets the policy and the request
+        API-->>UI: Redirect step with the code for the existing session
+        Note over User,API: The session answers the request.<br/>No prompt, no attempt and no handoff.
+    else Case 2: reauthentication, max_age=300
+        API->>API: Create the flow and its attempt for the session
+        API-->>UI: Steps for the methods in required_factors (password, totp)
+        User->>UI: Password and TOTP code
+        UI->>API: Submit the steps
+    else Case 3: step-up, urn:zitadel:loa:1fa:phr
+        API->>API: Create the flow and its attempt for the session
+        API-->>UI: Steps for the methods in required_factors (password, totp)
+        User->>UI: Password and TOTP code
+        UI->>API: Submit the steps
+        API->>Rel: Evaluate the factor_enrollment policy (auth.factor.enroll)
+        Rel-->>API: allow
+        API-->>UI: Step for the passkey enrollment
+        User->>UI: Enroll a passkey
+        UI->>API: Submit the step. The enrollment counts as a check.
+    end
+
+    opt Cases 2 and 3
+        API->>Rel: Evaluate the authentication policy (auth.attempt.hand_off)
+        Rel-->>API: No rule fails
+        API->>API: Compare acr_values and max_age with the proof
+        API-->>UI: Redirect step with the handoff and the code
+        UI->>API: Exchange the handoff (POST /sessions/exchange)
+        API->>Sess: Add the new checks to the same session
+    end
+
+    UI-->>App: Redirect with the code
+    App->>API: Token request with the code
+    API-->>App: Tokens with acr, amr and auth_time
+    App->>App: Verify acr, and compare auth_time with its own max_age
+```
+
+The table shows the request and the result of each case.
+
+| Case | Request of the app                   | Result                                                                                                                                                                                         |
+| ---- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | A value that the proof already meets | The user is not prompted.                                                                                                                                                                      |
+| 2    | `max_age=300`                        | The checks are older than `max_age`, so the user enters the password and a new TOTP code.                                                                                                      |
+| 3    | `acr_values=urn:zitadel:loa:1fa:phr` | The user has no passkey. The user enters the password and a TOTP code in the same attempt ([§4.3](#43-first-enrollment), rule 1) and enrolls a passkey, which `first_enrollment: none` allows. |
+
+A token has an `acr` claim only when the app sent `acr_values`, so the token of
+case 2 has none.
+
+### A.5 Session API
+
+The following diagram shows the calls of an app that uses the session API in
+place of an authorization request. The app shows its own login and makes every
+call with its project secret. The checks, the evaluations and the cases are the
+same as in A.1, A.2 and A.4.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant App as App<br/>(own login)
+    participant API as Server
+    participant Rel as Serving release<br/>(policies, user schema)
+    participant Sess as Session<br/>(proof)
+
+    User->>App: Start sign-in, or return with a session
+    App->>API: Create the attempt (POST /auth_attempts)
+    API->>API: Create the attempt, pinned to the serving release
+    opt The attempt is for an existing session
+        API->>Sess: Read the completed checks
+        API->>Rel: Evaluate the authentication policy (auth.attempt.hand_off)
+    end
+    API-->>App: state and required_factors
+
+    loop Until the state is completed
+        User->>App: A method from required_factors
+        App->>API: Create a challenge and verify it<br/>(POST /auth_attempts/{attempt_id}/challenges, then /verify)
+        API->>Rel: Evaluate the authentication policy (auth.attempt.hand_off)
+        API-->>App: state and required_factors
+    end
+
+    App->>API: Hand off the attempt (POST /auth_attempts/{attempt_id}/handoff)
+    API-->>App: handoff_token
+    App->>API: Exchange the handoff (POST /sessions/exchange)
+    API->>Sess: Create the session, or add the new checks to the session of the attempt
+    API-->>App: Session, session_token and auth_time
+```
+
+The session API differs from an authorization request in four points.
+
+- **Existing session:** For a session reuse or a sensitive action, the app sends
+  the `session_id` and the `session_token` of the session when it creates the
+  attempt. The attempt starts with the checks of the session.
+- **No new check:** An attempt that needs no new check is `completed` when it is
+  created. The app still hands the attempt off and exchanges the handoff.
+- **Result:** The app gets the session with `auth_time` and no tokens
+  ([§4.2](#42-step-up-and-reauthentication-sensitive-actions)).
+- **Refusal:** A refused request has the code
+  `att.unmet_authentication_requirements`.
