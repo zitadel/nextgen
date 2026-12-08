@@ -12587,6 +12587,7 @@
     "/platform/users": {
       "post": {
         "operationId": "createPlatformUser",
+        "x-zitadel-cli": "platform user create",
         "summary": "Platform: Create a user",
         "description": "The platform's own `createUser`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nCreates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /projects/{project_id}/schemas`) returns it or `listSchemas` (`GET /projects/{project_id}/schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n",
         "tags": [
@@ -12693,6 +12694,7 @@
     "/platform/users/query": {
       "post": {
         "operationId": "queryPlatformUsers",
+        "x-zitadel-cli": "platform user list",
         "x-zitadel-read-only": true,
         "summary": "Platform: Query users",
         "description": "The platform's own `queryUsers`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nReturns the users of a project, paginated with a cursor.\n\n`project_id` names the project to list; without it, the credential's own\nproject is listed.\n\nAccepts either a project secret (`oauth2`) or a user-bound console\nsession cookie (`sessionCookie`). Cookie-authenticated requests\nfollow the scheme's CSRF rules (`sessionCookie`).\n\nWith a project secret, embedding `teams` with `expand`, or filtering by\n`team_id`, also needs `team_membership.read`. Embedding\n`lifecycle_owner_team` needs `team.read`. A console session carries no\nscopes: it may do both when it may read the whole project, and gets\n`403 user.permission_denied` otherwise.\n",
@@ -12771,6 +12773,7 @@
     "/platform/users/{user_id}": {
       "get": {
         "operationId": "getPlatformUser",
+        "x-zitadel-cli": "platform user get",
         "summary": "Platform: Get a user by ID",
         "description": "The platform's own `getUser`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nReturns a user by ID, with the attributes its schema defines.\n\nWith `team_id`, the user is returned only while they are an active member\nof that team.\n",
         "tags": [
@@ -12838,6 +12841,7 @@
       },
       "patch": {
         "operationId": "updatePlatformUser",
+        "x-zitadel-cli": "platform user update",
         "summary": "Platform: Update a user by ID",
         "description": "The platform's own `updateUser`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nPartially updates a user's schema-defined attributes, and optionally\nmoves the user to another registered schema. The merged result is\nvalidated against the schema before commit. Concurrent writes are\nlast-write-wins.\n\nTo move the user, send `schema` with the `id` of a registered schema, as\n`publishSchema` (`POST /projects/{project_id}/schemas`) returns it or `listSchemas` (`GET /projects/{project_id}/schemas`) lists it.\n\nTo ask whether a patch would succeed, send it with `\"dry_run\": true`. It takes\nthe same permission and answers the same status and `details` as the real\nrequest, and it changes nothing and emits no `user.updated`. The request\nitself is still recorded as `request.api`, like any other API call. A `200`\nholds for the moment of the check: a unique value that is free then can be\ntaken before the real request, which then answers `409`.\n\n`dry_run` is a body field so that a server from before it refuses the\nrequest as malformed (`400 req.invalid`) instead of applying the patch.\n\nA change to the attribute a sign-in identifies the user by (the one the\nschema designates with `x-identifier`, such as `email`), or a move to a\nschema that designates another, asks more than the editor role\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is\none. A caller who does not answers `403 user.permission_denied`, with\n`details.details.reason` `target_holds_more` when the user holds more. On\nthe reserved platform project only an operator changes another user's\nidentifier (reason `operators_only`), or, on a deployment that names no\noperator, its admins under the same check. A dry run answers the same.\n",
         "tags": [
@@ -12938,6 +12942,7 @@
       },
       "delete": {
         "operationId": "deletePlatformUser",
+        "x-zitadel-cli": "platform user delete",
         "summary": "Platform: Delete a user by ID",
         "description": "The platform's own `deleteUser`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nDeletes a user, removes them from every team they belong to, and revokes\nevery grant they hold, on any project.\n\nThe user is removed, not deactivated, and the deletion emits `user.deleted`,\nplus `authz.revoked` for each grant on that grant's project.\nWith a project secret the request is idempotent: deleting a user that exists\nin no project succeeds without changing anything. Deleting the last active\nmember of a project's owning team returns 409 `proj.last_owner` and changes\nnothing.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only an operator may call it there (reason `operators_only`); on a\ndeployment that names no operator, its admins may, under the same check. A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n",
         "tags": [
@@ -14621,6 +14626,7 @@
     "/platform/sessions/query": {
       "post": {
         "operationId": "queryPlatformSessions",
+        "x-zitadel-cli": "platform session list",
         "x-zitadel-read-only": true,
         "summary": "Platform: Query sessions",
         "description": "The platform's own `querySessions`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nReturns a page of a project's sessions.\n\nSessions of every lifecycle state are returned; each carries its `state`.\nRequires the `session.read` scope and the admin role on the project: each\nsession records the IP and user agent its user signed in from, so a viewer\nor an editor is refused.\n",
@@ -14817,6 +14823,7 @@
     "/platform/sessions/{session_id}": {
       "get": {
         "operationId": "getPlatformSession",
+        "x-zitadel-cli": "platform session get",
         "summary": "Platform: Get a session by ID",
         "description": "The platform's own `getSession`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nReturns the current state of a session, including its factors and all currently satisfied assurance levels.\n\nAn assurance level is a profile, such as `urn:nist:aal:2`, that the\nsession's verified factors satisfy. `assurance_levels[]` may shrink over time\nas factor freshness windows expire, without the session itself expiring.\nTo restore a dropped level, use step-up authentication: create an\nauthentication attempt with the same `session_id`.\n\nA session is read by its own user, by an admin of its project and by the\ndeployment's operators. A viewer or an editor of the project is refused.\n",
         "tags": [
@@ -14883,6 +14890,7 @@
       },
       "delete": {
         "operationId": "revokePlatformSession",
+        "x-zitadel-cli": "platform session revoke",
         "summary": "Platform: Revoke a session",
         "description": "The platform's own `revokeSession`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nRevokes a session by deleting it, immediately and for good. A later\n`getSession` (`GET /projects/{project_id}/sessions/{session_id}`) for it answers `404`.\n\nIt requires the `session.delete` scope, and is allowed to the session's own\nuser, to an admin of its project and to the deployment's operators.\nEnd-user sign-out with the session cookie is `DELETE /projects/{project_id}/sessions/me`\n(`sessionCookie` scheme).\n\nIdempotent: revoking a session that does not exist, or was already revoked,\nstill returns `204`. After revocation, any tokens derived from the session are\ninvalidated.\n",
         "tags": [
@@ -15131,6 +15139,7 @@
     "/platform/teams": {
       "post": {
         "operationId": "createPlatformTeam",
+        "x-zitadel-cli": "platform team create",
         "summary": "Platform: Create a team",
         "description": "The platform's own `createTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nCreates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet.\n",
         "tags": [
@@ -15237,6 +15246,7 @@
     "/platform/teams/query": {
       "post": {
         "operationId": "queryPlatformTeams",
+        "x-zitadel-cli": "platform team list",
         "x-zitadel-read-only": true,
         "summary": "Platform: Query teams",
         "description": "The platform's own `queryTeams`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nReturns a page of a project's teams.\n\nPass the response's `next_page_token` as `page_token` to fetch the next\npage. `project_id` names the project to list; without it, the credential's\nown project is listed.\n",
@@ -15335,6 +15345,7 @@
     "/platform/teams/{team_id}": {
       "get": {
         "operationId": "getPlatformTeam",
+        "x-zitadel-cli": "platform team get",
         "summary": "Platform: Get a team by ID",
         "description": "The platform's own `getTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nReturns a team, a group of users inside a project, by ID.\n\nA deactivated team is still returned, with status `deactivated`.\n",
         "tags": [
@@ -15394,6 +15405,7 @@
       },
       "delete": {
         "operationId": "deactivatePlatformTeam",
+        "x-zitadel-cli": "platform team deactivate",
         "summary": "Platform: Deactivate a team",
         "description": "The platform's own `deactivateTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nDeactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /projects/{project_id}/teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active member of a team that owns\na project is refused with `409 proj.last_owner`, which names those\nprojects: add another member to that team first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by an operator (`403 team.permission_denied`, reason\n`operators_only`).\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a grant on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n",
         "tags": [
@@ -15463,6 +15475,7 @@
       },
       "patch": {
         "operationId": "updatePlatformTeam",
+        "x-zitadel-cli": "platform team update",
         "summary": "Platform: Update a team",
         "description": "The platform's own `updateTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nRenames an active team.\n\nOnly active teams can be updated. A deactivated team answers `404`. The new\nname must be unique within the project, and a taken name answers `409`:\nchoose another name.\n",
         "tags": [

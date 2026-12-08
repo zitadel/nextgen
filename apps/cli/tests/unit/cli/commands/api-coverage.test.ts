@@ -393,7 +393,11 @@ const verbOperations = async (): Promise<ReadonlyMap<string, ReadonlySet<string>
         await spec.call(context, ref as never).catch(() => undefined);
       }
       // A delete may be named after what it does instead (`deactivate`).
-      operations.set(`${topic} ${verb === "delete" ? (spec.verb ?? verb) : verb}`, called);
+      // A scoped topic is typed in words: `platform user list`.
+      operations.set(
+        `${topic.replaceAll(":", " ")} ${verb === "delete" ? (spec.verb ?? verb) : verb}`,
+        called,
+      );
     }
   }
   return operations;

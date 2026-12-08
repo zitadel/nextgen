@@ -263,7 +263,7 @@ describe("resource registry", () => {
     }
     // Guard against this check quietly covering nothing, which is what it did
     // when the registry shape changed underneath it.
-    expect(checked.length).toBe(7);
+    expect(checked.length).toBe(10);
   });
 });
 
@@ -1035,11 +1035,14 @@ const CANARY = "s3cr3t-canary-7f3a";
 
 /** What an id may look like, tried in turn until the resource's own check takes one. */
 const SAMPLE_IDS = (topic: string): string[] => [
-  `${topic}_1`,
-  `${topic.slice(0, 3)}_1`,
+  `${noun(topic)}_1`,
+  `${noun(topic).slice(0, 3)}_1`,
   "01JTESTAAAAAAAAAAAAAAAAAAA",
   "given_1",
 ];
+
+/** A topic's noun, without the scope it lives in: `user` for `platform:user`. */
+const noun = (topic: string): string => topic.split(":").at(-1) ?? topic;
 
 /** An id the resource accepts, so a write reaches its body instead of refusing the id. */
 const idFor = (topic: string, resource: ResourceDescriptor<Platform>): string => {
@@ -1096,12 +1099,14 @@ describe("--file - on every write, at a terminal", () => {
     async ({ topic, verb, given }, { dir: cwd, terminal: _terminal }) => {
       await makeProject(cwd);
 
-      const res = await run(cwd, [topic, verb, ...given, "--file", "-"]);
+      const res = await run(cwd, [...topic.split(":"), verb, ...given, "--file", "-"]);
 
       expect(res.exitCode).toBe(3);
       expect(parseJson(res.stdout)).toMatchObject({
         next_commands: [
-          expect.stringContaining([topic, verb, ...given, "--file '<path>'"].join(" ")),
+          expect.stringContaining(
+            [...topic.split(":"), verb, ...given, "--file '<path>'"].join(" "),
+          ),
         ],
       });
     },
@@ -1136,7 +1141,7 @@ describe("a secret typed twice to a repeatable flag of a write", () => {
       await makeProject(cwd);
 
       const res = await run(cwd, [
-        topic,
+        ...topic.split(":"),
         verb,
         ...given,
         "--file",
@@ -2511,7 +2516,7 @@ describe("the query resources' filters", () => {
         .map((filter) => `${topic}.${filter.field}`),
     );
 
-    expect(fields).toEqual(["user.identifier"]);
+    expect(fields).toEqual(["user.identifier", "platform:user.identifier"]);
   });
 });
 

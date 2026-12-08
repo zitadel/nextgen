@@ -1842,6 +1842,342 @@
       ]
     },
     {
+      "id": "platform user create",
+      "group": "Users and access",
+      "description": "Create a platform user.",
+      "args": [],
+      "flags": [
+        {
+          "name": "schema",
+          "description": "(required) The ID of the schema that defines the content of `attributes`: the `id` that `publishSchema` (`POST…",
+          "type": "option",
+          "helpGroup": "REQUIRED FIELD"
+        },
+        {
+          "name": "attributes",
+          "description": "(required) Repeatable attributes entry: key=value for a string, key:=value for JSON. The user's schema-defined content.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "REQUIRED FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user create --schema <schema> --attributes <key>=<value> --json"
+        },
+        {
+          "command": "platform user create --data '{...}' --json"
+        },
+        {
+          "command": "platform user create --file ./platform-user.json"
+        }
+      ]
+    },
+    {
+      "id": "platform user delete",
+      "group": "Users and access",
+      "description": "Delete a platform user by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform user id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Delete the platform user without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user delete <id> --force --json"
+        }
+      ]
+    },
+    {
+      "id": "platform user get",
+      "group": "Users and access",
+      "description": "Get one platform user by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform user id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user get <id>"
+        },
+        {
+          "command": "platform user get <id> --json"
+        }
+      ]
+    },
+    {
+      "id": "platform user list",
+      "group": "Users and access",
+      "description": "List platform users.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "filter",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), identifier (starts_with), schema (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), schema_object_type (equals|not_equals|contains), status (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), lifecycle_owner_team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "sort",
+          "description": "Sort as field:direction (asc|desc). Fields: created_at, id, schema, status, lifecycle_owner_team_id.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user list --json"
+        },
+        {
+          "command": "platform user list --all --json"
+        },
+        {
+          "command": "platform user list --filter created_at=equals:<value> --sort created_at:desc"
+        }
+      ]
+    },
+    {
+      "id": "platform user update",
+      "group": "Users and access",
+      "description": "Update a platform user by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform user id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "schema",
+          "description": "The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST…",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "attributes",
+          "description": "Repeatable attributes entry: key=value for a string, key:=value for JSON. The changed attributes only.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user update <id> --data '{...}' --json"
+        },
+        {
+          "command": "platform user update <id> --file ./platform-user.json"
+        }
+      ]
+    },
+    {
       "id": "invitation list",
       "group": "Users and access",
       "description": "List the project's invitations, newest first.",
@@ -1933,6 +2269,328 @@
       ]
     },
     {
+      "id": "platform team create",
+      "group": "Users and access",
+      "description": "Create a platform team.",
+      "args": [],
+      "flags": [
+        {
+          "name": "name",
+          "description": "(required) The name of the team.",
+          "type": "option",
+          "helpGroup": "REQUIRED FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team create --name <name> --json"
+        },
+        {
+          "command": "platform team create --data '{...}' --json"
+        },
+        {
+          "command": "platform team create --file ./platform-team.json"
+        }
+      ]
+    },
+    {
+      "id": "platform team deactivate",
+      "group": "Users and access",
+      "description": "Deactivate a platform team by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform team id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Deactivate the platform team without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team deactivate <id> --force --json"
+        }
+      ]
+    },
+    {
+      "id": "platform team get",
+      "group": "Users and access",
+      "description": "Get one platform team by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform team id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team get <id>"
+        },
+        {
+          "command": "platform team get <id> --json"
+        }
+      ]
+    },
+    {
+      "id": "platform team list",
+      "group": "Users and access",
+      "description": "List platform teams.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "filter",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), name (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), status (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "sort",
+          "description": "Sort as field:direction (asc|desc). Fields: created_at, name, status.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team list --json"
+        },
+        {
+          "command": "platform team list --all --json"
+        },
+        {
+          "command": "platform team list --filter created_at=equals:<value> --sort created_at:desc"
+        }
+      ]
+    },
+    {
+      "id": "platform team update",
+      "group": "Users and access",
+      "description": "Update a platform team by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform team id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "name",
+          "description": "The new name of the team.",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team update <id> --data '{...}' --json"
+        },
+        {
+          "command": "platform team update <id> --file ./platform-team.json"
+        }
+      ]
+    },
+    {
       "id": "invitation get",
       "group": "Users and access",
       "description": "Read one invitation by id.",
@@ -1970,6 +2628,175 @@
       "examples": [
         {
           "command": "invitation get inv_01JCQK5R7T9V1X3Z5B7D9F1H3J"
+        }
+      ]
+    },
+    {
+      "id": "platform session get",
+      "group": "Users and access",
+      "description": "Get one platform session by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform session id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform session get <id>"
+        },
+        {
+          "command": "platform session get <id> --json"
+        }
+      ]
+    },
+    {
+      "id": "platform session list",
+      "group": "Users and access",
+      "description": "List platform sessions.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "filter",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), user_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), state (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), lifecycle_owner_team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "sort",
+          "description": "Sort as field:direction (asc|desc). Fields: created_at, user_id.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform session list --json"
+        },
+        {
+          "command": "platform session list --all --json"
+        },
+        {
+          "command": "platform session list --filter created_at=equals:<value> --sort created_at:desc"
+        }
+      ]
+    },
+    {
+      "id": "platform session revoke",
+      "group": "Users and access",
+      "description": "Revoke a platform session by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform session id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Revoke the platform session without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform session revoke <id> --force --json"
         }
       ]
     },

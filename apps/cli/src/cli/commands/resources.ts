@@ -502,7 +502,7 @@ const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
  * else names no policy: sending it as the filter would be refused as a
  * malformed query rather than reported as not found.
  */
-export const RESOURCES = {
+const PROJECT_RESOURCES = {
   user: resource({
     group: CommandGroups.usersAndAccess,
     groupOrder: 1,
@@ -1208,6 +1208,118 @@ export const RESOURCES = {
       },
     }),
   }),
+} satisfies CheckedRegistry;
+
+/**
+ * The project operations the platform's own accounts take, each with its twin
+ * on the platform's paths: the same request and answer, without the project.
+ */
+const PLATFORM_TWINS = {
+  queryUsers: "queryPlatformUsers",
+  getUser: "getPlatformUser",
+  createUser: "createPlatformUser",
+  updateUser: "updatePlatformUser",
+  deleteUser: "deletePlatformUser",
+  queryTeams: "queryPlatformTeams",
+  getTeam: "getPlatformTeam",
+  createTeam: "createPlatformTeam",
+  updateTeam: "updatePlatformTeam",
+  deactivateTeam: "deactivatePlatformTeam",
+  querySessions: "queryPlatformSessions",
+  getSession: "getPlatformSession",
+  revokeSession: "revokePlatformSession",
+} as const satisfies Partial<Record<OperationName, OperationName>>;
+
+/**
+ * The connection with each account operation sent to its platform twin, which
+ * takes everything the project operation takes but the project.
+ *
+ * @param platform - The connection a command opened.
+ * @returns The same connection, calling the platform's paths for accounts.
+ */
+const onThePlatform = (platform: Platform): Platform => {
+  const { client } = platform;
+  const twins = Object.fromEntries(
+    Object.entries(PLATFORM_TWINS).map(([name, twin]) => {
+      return [
+        name,
+        (_project: string, ...rest: readonly unknown[]) => {
+          const call = client[twin] as (...args: readonly unknown[]) => unknown;
+          return call.apply(client, [...rest]);
+        },
+      ];
+    }),
+  );
+  return { ...platform, client: Object.assign(Object.create(client) as ZitadelClient, twins) };
+};
+
+/** A verb's spec, run on the platform's paths. */
+const platformSpec = <S extends Readonly<{ call: unknown; check?: unknown }>>(
+  spec: S | undefined,
+): S | undefined => {
+  if (spec === undefined) {
+    return undefined;
+  }
+  const lift = (fn: unknown) => {
+    return (ctx: Platform, ...rest: readonly unknown[]) => {
+      return (fn as (ctx: Platform, ...rest: readonly unknown[]) => unknown)(
+        onThePlatform(ctx),
+        ...rest,
+      );
+    };
+  };
+  return {
+    ...spec,
+    call: lift(spec.call),
+    ...(spec.check === undefined ? {} : { check: lift(spec.check) }),
+  };
+};
+
+/**
+ * A project resource's commands for the platform's own accounts: the same
+ * columns, filters and bodies, sent to the platform's paths.
+ */
+const platformResource = <D extends Checked>(
+  base: D,
+  shape: Readonly<{ singular: string; groupOrder: number }>,
+): D => {
+  return {
+    ...base,
+    ...shape,
+    list: platformSpec(base.list),
+    get: platformSpec(base.get),
+    create: platformSpec(base.create),
+    update: platformSpec(base.update),
+    delete: platformSpec(base.delete),
+  };
+};
+
+/**
+ * The platform's own accounts: the people who sign in to the console and the
+ * CLI, with their teams and sessions. Adding a person to the platform makes a
+ * Zitadel account, which is not adding an end user to a project, so these have
+ * their own commands (`zitadel platform user list`) and their own paths
+ * (`/api/v1/platform/users`).
+ */
+const PLATFORM_ACCOUNTS = {
+  "platform:user": platformResource(PROJECT_RESOURCES.user, {
+    singular: "platform user",
+    groupOrder: 5,
+  }),
+  "platform:team": platformResource(PROJECT_RESOURCES.team, {
+    singular: "platform team",
+    groupOrder: 6,
+  }),
+  "platform:session": platformResource(PROJECT_RESOURCES.session, {
+    singular: "platform session",
+    groupOrder: 7,
+  }),
+} satisfies CheckedRegistry;
+
+/** Every resource the CLI has commands for: a project's, then the platform's own accounts. */
+export const RESOURCES = {
+  ...PROJECT_RESOURCES,
+  ...PLATFORM_ACCOUNTS,
 } satisfies CheckedRegistry;
 
 /**

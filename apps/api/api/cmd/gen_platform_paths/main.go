@@ -129,8 +129,8 @@ func twin(src, dst string) error {
 }
 
 // platformOperation turns a project operation into the platform's: its own
-// operationId and tag, no project_id parameter, no CLI command (the platform
-// commands name their own), and a description that says what it is.
+// operationId and tag, no project_id parameter, its CLI command under
+// `platform`, and a description that says what it is.
 func platformOperation(op *yaml.Node) error {
 	var id string
 	out := op.Content[:0]
@@ -141,7 +141,9 @@ func platformOperation(op *yaml.Node) error {
 			id = v.Value
 			v.Value = platformID(v.Value)
 		case "x-zitadel-cli":
-			continue
+			// The platform's account commands are the project's, under
+			// `platform`: `zitadel platform user list`.
+			v.Value = "platform " + v.Value
 		case "tags":
 			v.Content = []*yaml.Node{{Kind: yaml.ScalarNode, Tag: "!!str", Value: tag}}
 		case "summary":
