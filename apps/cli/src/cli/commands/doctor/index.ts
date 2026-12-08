@@ -823,18 +823,18 @@ export default class Doctor extends Telemetered(
     const warnings = checks.filter((check) => {
       return check.status === "warn";
     });
-    const projectId = (await Project.at(this.cwd).hasSecret())
-      ? await Project.at(this.cwd)
-          .secret()
-          .then(
-            (secret) => {
-              return secret.data.project_id;
-            },
-            () => {
-              return undefined;
-            },
-          )
-      : undefined;
+    // A secret that is missing or refused (a link out of the project) names no project here:
+    // the secret check above already reports why.
+    const projectId = await Project.at(this.cwd)
+      .secret()
+      .then(
+        (secret) => {
+          return secret.data.project_id;
+        },
+        () => {
+          return undefined;
+        },
+      );
     const projectServer = hasConfig
       ? await Project.at(this.cwd)
           .config()
