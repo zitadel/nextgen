@@ -347,7 +347,11 @@ nothing; `data.skills` and `data.directories` say what it added where.
   to another place in the project, such as `AGENTS.md` linked to `CLAUDE.md`.
   It refuses to read or write through a link that points outside the project,
   as `E_VALIDATION` with `details.original.code` `ELINK`: replace the link with a real file or
-  folder. `--file` follows a link the user typed, and reads a pipe, such as
+  folder. It never writes a credential through any link, even one inside the
+  project: a linked `.env*` file, `.zitadel` folder or `.zitadel/secret` is
+  refused the same way, as is a local server log `.zitadel/local/server.log` that is a link.
+  `.env.local` and the other secret `.env*` files are written owner-only
+  (`0600`). `--file` follows a link the user typed, and reads a pipe, such as
   `--file <(cmd)` or `--file /dev/stdin`, as a stream.
 - **Streams.** Capture stdout and stderr separately when scripting, into files
   outside the app directory: `setup` scaffolds a new app only into an empty
@@ -1183,9 +1187,9 @@ endpoints), even a file the command
 does not change (`E_VALIDATION`, with each file and finding in
 `details.problems`), changing nothing; fix the files named, then run the command
 again. A schema whose `x-auth-methods` is not the shape the contract expects is
-such a file. They refuse to write or remove a file under `.zitadel/` whose path,
-through a symlink, resolves outside `.zitadel/`; reading still follows
-symlinks. They refuse
+such a file. They refuse to read, write or remove a file under `.zitadel/` whose
+path, through a symlink, resolves outside `.zitadel/`, and a `.zitadel` folder
+that is a link to a place outside the project. They refuse
 to disable a method a login flow still asks for, to change a method
 while a login flow has errors that prevent checking it, to enable password on a
 schema without `x-identifier`, to edit a value that is not the shape they edit,
