@@ -67,6 +67,7 @@ Known limits of every resource hook, from
 - The session store reads again on `zitadel-signout`, `zitadel-session-changed`, and `zitadel-configured` while
   it holds `session.no_project`, and account stores follow it. It never reads on `zitadel-flow-complete`.
 - A host that does its own handoff exchange calls `refresh()` after it. Other tabs do not hear that sign-in.
+- A sign-out through the middleware's sign-out route reaches no other tab; only the components announce one.
 
 ## The contract spec and its cache
 

@@ -29,6 +29,20 @@ function isNoSession(error: unknown): boolean {
 }
 
 /**
+ * Whether a tab reloads once another tab changed the session: it showed a user, and the session
+ * now names nobody or someone else. The reload hands the page to the app's own route guard, so a
+ * signed-out visitor leaves a protected page and nobody sees a page rendered for another user. A
+ * tab that showed nobody has nothing to hide and stays.
+ *
+ * @param shown - The id of the user this tab showed, or an empty string for nobody.
+ * @param now - The id of the user the session names now, or an empty string for nobody.
+ * @returns Whether the tab reloads.
+ */
+export function shownUserLeft(shown: string, now: string): boolean {
+  return shown !== "" && now !== shown;
+}
+
+/**
  * The fixed message each failed phase shows. The request's own text (its method, URL and project)
  * stays out of the UI and the event, so a server error reads the same whatever the request was.
  */
@@ -220,14 +234,13 @@ export class SessionController implements ReactiveController {
       if (this.errorMessage === FAILURE_MESSAGE.load) {
         this.errorMessage = "";
       }
+      if (fromOtherTab && shownUserLeft(this.userId, session?.user_id ?? "")) {
+        window.location.reload();
+        return;
+      }
       // No session, or a live session of another project: nobody to show here.
-      // A tab that showed a user reloads, so the app's own route guard decides where it goes.
       if (session === null) {
-        const wasSignedIn = this.label !== "";
         this.clearIdentity();
-        if (fromOtherTab && wasSignedIn) {
-          window.location.reload();
-        }
         return;
       }
       this.display = session.user?.display ?? "";

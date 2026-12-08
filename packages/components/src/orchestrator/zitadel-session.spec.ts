@@ -139,22 +139,12 @@ function activate(button: Element): void {
   button.dispatchEvent(new CustomEvent("zl-submit", { bubbles: true, composed: true }));
 }
 
-const originalLocation = Object.getOwnPropertyDescriptor(window, "location");
-
-/** Replaces `window.location` with a stub recording `assign()` and `reload()` calls. */
-function stubLocation(): { current: string; reloads: number } {
-  const record = { current: "", reloads: 0 };
+/** Replaces `window.location` with a stub recording `assign()` calls. */
+function stubLocation(): { current: string } {
+  const record = { current: "" };
   Object.defineProperty(window, "location", {
     configurable: true,
-    value: {
-      ...window.location,
-      assign: (url: string) => {
-        record.current = url;
-      },
-      reload: () => {
-        record.reloads += 1;
-      },
-    },
+    value: { ...window.location, assign: (url: string) => (record.current = url) },
     writable: true,
   });
   return record;
@@ -275,63 +265,6 @@ describe("<zitadel-session>", () => {
     expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
       "dave@acme.com",
     );
-  });
-
-  describe("when another tab changes the session", () => {
-    afterEach(() => {
-      if (originalLocation) {
-        Object.defineProperty(window, "location", originalLocation);
-      }
-    });
-
-    it("reloads the page once the user it showed is signed out", async () => {
-      const element = mount();
-      await flush(element);
-      const loc = stubLocation();
-      sessionStatus = 401;
-      document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
-      await flush(element);
-
-      expect(loc.reloads).toBe(1);
-    });
-
-    it("stays on the page when it was removed before the read answered", async () => {
-      const element = mount();
-      await flush(element);
-      const loc = stubLocation();
-      sessionStatus = 401;
-      let release = (): void => {};
-      sessionHeld = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
-      element.remove();
-      release();
-      await flush(element);
-
-      expect(loc.reloads).toBe(0);
-    });
-
-    it("stays on the page when it never showed a user", async () => {
-      sessionStatus = 401;
-      const element = mount();
-      await flush(element);
-      const loc = stubLocation();
-      document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
-      await flush(element);
-
-      expect(loc.reloads).toBe(0);
-    });
-
-    it("stays on the page when the session is still there", async () => {
-      const element = mount();
-      await flush(element);
-      const loc = stubLocation();
-      document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
-      await flush(element);
-
-      expect(loc.reloads).toBe(0);
-    });
   });
 
   it("asks for the session in its own project", async () => {

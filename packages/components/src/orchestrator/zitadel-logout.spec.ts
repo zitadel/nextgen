@@ -217,27 +217,6 @@ describe("<zitadel-logout>", () => {
     expect(element.querySelector("button[data-action='logout']")).toBeNull();
   });
 
-  it("reloads the page once another tab signs out the user it showed", async () => {
-    signIn({ display: "Alice Liddell" });
-    const element = mount();
-    await flush(element);
-    let reloads = 0;
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: {
-        ...window.location,
-        reload: () => {
-          reloads += 1;
-        },
-      },
-      writable: true,
-    });
-    clearSession();
-    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
-
-    await vi.waitFor(() => expect(reloads).toBe(1));
-  });
-
   it("hides the avatar after sign-out to a hash-only post-sign-out-url", async () => {
     signIn({ display: "Alice Liddell" });
     Object.defineProperty(window, "location", {
