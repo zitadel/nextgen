@@ -39,6 +39,7 @@ import {
   expireInvitation,
   expireClaimChallenge,
   expireClaimWindow,
+  ownProject,
   snapshotPlatformStore,
 } from "./platform-handlers.js";
 import { PLATFORM_PROJECT_ID, createMockApp, csrfTokenFor, startMockServer } from "./server.js";
@@ -5016,6 +5017,293 @@ describe("api-mock teams, users and grants", () => {
         return grant.team;
       }),
     ).toEqual([{ team_id: teamId, name: "Support" }]);
+  });
+
+  /**
+   * Add a user to a team.
+   *
+   * @param project - The project whose secret authenticates the add.
+   * @param teamId - The team.
+   * @param userId - The user.
+   * @returns The answer's status.
+   */
+  async function added(project: Project, teamId: string, userId: string): Promise<number> {
+    const res = await fetch(`${API}/teams/${teamId}/memberships`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...project.auth },
+      body: JSON.stringify({ user_id: userId }),
+    });
+    return res.status;
+  }
+
+  /**
+   * Remove a user from a team.
+   *
+   * @param project - The project whose secret authenticates the removal.
+   * @param teamId - The team.
+   * @param userId - The user.
+   * @returns The answer's status.
+   */
+  async function removed(project: Project, teamId: string, userId: string): Promise<number> {
+    const res = await fetch(`${API}/teams/${teamId}/memberships/${userId}`, {
+      method: "DELETE",
+      headers: project.auth,
+    });
+    return res.status;
+  }
+
+  /**
+   * The ids of the users who are active members of a team.
+   *
+   * @param project - The project whose secret authenticates the query.
+   * @param teamId - The team.
+   * @returns The members' ids.
+   */
+  async function membersOf(project: Project, teamId: string): Promise<string[]> {
+    const res = await listed<{ users: { id: string }[] }>(project, "/users/query", {
+      filter: [{ field: "team_id", operation: "equals", value: teamId }],
+    });
+    return res.body.users.map((user) => {
+      return user.id;
+    });
+  }
+
+  test("finds a team by its name, whatever its case", async () => {
+    const project = await newProject("teams-by-name");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await created(project, `/teams?project_id=${project.id}`, { name: "Billing" });
+
+    const res = await listed<{ teams: { id: string }[] }>(
+      project,
+      `/teams/query?project_id=${project.id}`,
+      { filter: [{ field: "name", operation: "equals", value: "support" }] },
+    );
+
+    expect(
+      res.body.teams.map((team) => {
+        return team.id;
+      }),
+    ).toEqual([teamId]);
+  });
+
+  test("lists a user added to a team among its members", async () => {
+    const { project, ada } = await twoUsers("memberships-add");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+
+    const status = await added(project, teamId, ada);
+
+    expect({ status, members: await membersOf(project, teamId) }).toEqual({
+      status: 201,
+      members: [ada],
+    });
+  });
+
+  test("leaves a removed member out of the team", async () => {
+    const { project, ada } = await twoUsers("memberships-remove");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await added(project, teamId, ada);
+
+    const status = await removed(project, teamId, ada);
+
+    expect({ status, members: await membersOf(project, teamId) }).toEqual({
+      status: 204,
+      members: [],
+    });
+  });
+
+  test("keeps one membership for a user added twice", async () => {
+    const { project, ada } = await twoUsers("memberships-add-twice");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await added(project, teamId, ada);
+
+    const status = await added(project, teamId, ada);
+
+    expect({ status, members: await membersOf(project, teamId) }).toEqual({
+      status: 201,
+      members: [ada],
+    });
+  });
+
+  test("makes a removed member a member again", async () => {
+    const { project, ada } = await twoUsers("memberships-re-add");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await added(project, teamId, ada);
+    await removed(project, teamId, ada);
+
+    const status = await added(project, teamId, ada);
+
+    expect({ status, members: await membersOf(project, teamId) }).toEqual({
+      status: 201,
+      members: [ada],
+    });
+  });
+
+  test("answers 204 for a user who is not a member, changing nothing", async () => {
+    const { project, ada, bob } = await twoUsers("memberships-remove-non-member");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await added(project, teamId, bob);
+
+    const status = await removed(project, teamId, ada);
+
+    expect({ status, members: await membersOf(project, teamId) }).toEqual({
+      status: 204,
+      members: [bob],
+    });
+  });
+
+  test("refuses to remove the last member of a team that owns a project", async () => {
+    const { project, ada } = await twoUsers("memberships-last-owner");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await added(project, teamId, ada);
+    ownProject(teamId);
+
+    const res = await fetch(`${API}/teams/${teamId}/memberships/${ada}`, {
+      method: "DELETE",
+      headers: project.auth,
+    });
+
+    expect({ status: res.status, code: ((await res.json()) as { code: string }).code }).toEqual({
+      status: 409,
+      code: "proj.last_owner",
+    });
+  });
+
+  test("removes a member of an owning team that keeps another", async () => {
+    const { project, ada, bob } = await twoUsers("memberships-owner-keeps-one");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await added(project, teamId, ada);
+    await added(project, teamId, bob);
+    ownProject(teamId);
+
+    const status = await removed(project, teamId, ada);
+
+    expect({ status, members: await membersOf(project, teamId) }).toEqual({
+      status: 204,
+      members: [bob],
+    });
+  });
+
+  test("answers 404 for a user another project holds", async () => {
+    const owner = await newProject("memberships-scoped-owner");
+    const { ada } = await twoUsers("memberships-scoped-other");
+    const teamId = await created(owner, `/teams?project_id=${owner.id}`, { name: "Support" });
+
+    const status = await added(owner, teamId, ada);
+
+    expect(status).toBe(404);
+  });
+
+  test.each([
+    {
+      refused: "a team query by the start of a name",
+      status: 400,
+      send: (project: Project) => {
+        return fetch(`${API}/teams/query?project_id=${project.id}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...project.auth },
+          body: JSON.stringify({
+            filter: [{ field: "name", operation: "starts_with", value: "Sup" }],
+          }),
+        });
+      },
+    },
+    {
+      refused: "a team query by a status range",
+      status: 400,
+      send: (project: Project) => {
+        return fetch(`${API}/teams/query?project_id=${project.id}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...project.auth },
+          body: JSON.stringify({
+            filter: [{ field: "status", operation: "less_than", value: "active" }],
+          }),
+        });
+      },
+    },
+    {
+      refused: "a team query without a credential",
+      status: 401,
+      send: () => {
+        return fetch(`${API}/teams/query`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({}),
+        });
+      },
+    },
+    {
+      refused: "an add to an unknown team",
+      status: 404,
+      send: (project: Project, _teamId: string, userId: string) => {
+        return fetch(`${API}/teams/team_unknown/memberships`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...project.auth },
+          body: JSON.stringify({ user_id: userId }),
+        });
+      },
+    },
+    {
+      refused: "an add to a deactivated team",
+      status: 404,
+      send: async (project: Project, teamId: string, userId: string) => {
+        await fetch(`${API}/teams/${teamId}`, {
+          method: "DELETE",
+          headers: project.auth,
+        });
+        return fetch(`${API}/teams/${teamId}/memberships`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...project.auth },
+          body: JSON.stringify({ user_id: userId }),
+        });
+      },
+    },
+    {
+      refused: "an add without a credential",
+      status: 401,
+      send: (_project: Project, teamId: string, userId: string) => {
+        return fetch(`${API}/teams/${teamId}/memberships`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ user_id: userId }),
+        });
+      },
+    },
+    {
+      refused: "a removal from an unknown team",
+      status: 404,
+      send: (project: Project, _teamId: string, userId: string) => {
+        return fetch(`${API}/teams/team_unknown/memberships/${userId}`, {
+          method: "DELETE",
+          headers: project.auth,
+        });
+      },
+    },
+    {
+      refused: "a removal of an unknown user",
+      status: 404,
+      send: (project: Project, teamId: string) => {
+        return fetch(`${API}/teams/${teamId}/memberships/user_unknown`, {
+          method: "DELETE",
+          headers: project.auth,
+        });
+      },
+    },
+    {
+      refused: "a removal without a credential",
+      status: 401,
+      send: (_project: Project, teamId: string, userId: string) => {
+        return fetch(`${API}/teams/${teamId}/memberships/${userId}`, {
+          method: "DELETE",
+        });
+      },
+    },
+  ])("refuses $refused with $status", async ({ status, send }) => {
+    const { project, ada } = await twoUsers("memberships-refused");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+
+    const res = await send(project, teamId, ada);
+
+    expect(res.status).toBe(status);
   });
 });
 

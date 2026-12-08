@@ -60,10 +60,14 @@ import {
   CreateTeamBody,
   CreateTeamQueryParams,
   CreateTeamResponse,
+  CreateTeamMembershipBody,
+  CreateTeamMembershipParams,
+  CreateTeamMembershipResponse,
   CreateUserBody,
   CreateUserQueryParams,
   CreateUserResponse,
   DeactivateTeamParams,
+  DeleteTeamMembershipParams,
   DeleteGrantParams,
   DeleteGrantQueryParams,
   DeleteUserParams,
@@ -74,6 +78,9 @@ import {
   GetUserResponse,
   QueryUsersResponse,
   QueryGrantsBody,
+  QueryTeamsBody,
+  QueryTeamsQueryParams,
+  QueryTeamsResponse,
   QueryGrantsQueryParams,
   QueryGrantsResponse,
   CreateInvitationBody,
@@ -574,6 +581,19 @@ type TeamRecord = {
   updatedAt: string;
 };
 
+/**
+ * A user's membership of a team. The server marks a removed membership
+ * removed, which the wire's status has no value for, so the mock keeps it as
+ * `inactive`; adding the user again makes it active and keeps its `createdAt`.
+ */
+type MembershipRecord = {
+  teamId: string;
+  userId: string;
+  status: "active" | "inactive";
+  createdAt: string;
+  updatedAt: string;
+};
+
 /** A user as the server keeps it; deleting removes it. */
 type UserRecord = {
   id: string;
@@ -629,6 +649,8 @@ type Store = {
   invitations: Map<string, InvitationRecord>;
   personalAccessTokens: Map<string, PersonalAccessTokenRecord>;
   teams: Map<string, TeamRecord>;
+  /** Memberships, keyed by {@link membershipKey}. */
+  memberships: Map<string, MembershipRecord>;
   users: Map<string, UserRecord>;
   grants: Map<string, GrantRecord>;
   sessions: Map<string, SessionRecord>;
@@ -662,6 +684,7 @@ function makeStore(): Store {
     invitations: new Map(),
     personalAccessTokens: new Map(),
     teams: new Map(),
+    memberships: new Map(),
     users: new Map(),
     grants: new Map(),
     sessions: new Map(),
@@ -1322,6 +1345,23 @@ export function expireInvitation(invitationId: string): void {
   const invitation = store.invitations.get(invitationId);
   if (invitation) {
     invitation.expiresAt = new Date(Date.now() - 1000).toISOString();
+  }
+}
+
+/**
+ * Makes a team own its own project, as claiming the project would. Its last
+ * active member can then not be removed (`proj.last_owner`).
+ *
+ * @param teamId - The team to make the project's owner.
+ */
+export function ownProject(teamId: string): void {
+  const team = store.teams.get(teamId);
+  if (team) {
+    store.claims.set(team.projectId, {
+      teamId: team.id,
+      claimedAt: nowIso(),
+      dashboardUrl: `https://dashboard.example.com/teams/${team.id}`,
+    });
   }
 }
 
@@ -2403,9 +2443,10 @@ type QueryFilter = {
  *
  * @param actual - The stored value, or null when the record has none.
  * @param filter - The criterion, already checked by `filterRefusal`; a null value matches a missing one.
+ * @param rule - The field's rule, when it says `equals` folds case too.
  * @returns Whether the record passes.
  */
-function passesFilter(actual: string | null, filter: QueryFilter): boolean {
+function passesFilter(actual: string | null, filter: QueryFilter, rule?: FilterRule): boolean {
   if (filter.value === null) {
     return actual === null;
   }
@@ -2420,7 +2461,7 @@ function passesFilter(actual: string | null, filter: QueryFilter): boolean {
   const wanted = expected.toLowerCase();
   switch (filter.operation) {
     case "equals":
-      return actual === expected;
+      return rule?.foldsCase === true ? folded === wanted : actual === expected;
     case "contains":
       return folded.includes(wanted);
     case "not_contains":
@@ -2445,6 +2486,8 @@ type FilterRule = {
   once?: boolean;
   nullable?: boolean;
   values?: readonly string[];
+  /** Whether `equals` folds case, as the contract states of a team's `name`. */
+  foldsCase?: boolean;
 };
 
 /** Every operation, for a field the server answers them all on. */
@@ -2459,6 +2502,20 @@ const ALL_OPERATIONS = [
   "greater_than",
   "greater_than_or_equal",
 ] as const;
+
+/**
+ * What the team list accepts, as `internal/service/team.go` builds its filters:
+ * every operation but `starts_with` on `created_at` and `name`, and only
+ * `equals` on `status`.
+ */
+const TEAM_FILTER_RULES: Readonly<Record<string, FilterRule>> = {
+  created_at: { allowed: ALL_OPERATIONS.filter((operation) => operation !== "starts_with") },
+  name: {
+    allowed: ALL_OPERATIONS.filter((operation) => operation !== "starts_with"),
+    foldsCase: true,
+  },
+  status: { allowed: ["equals"] },
+};
 
 /**
  * What the user list accepts: `identifier` only `starts_with` and `team_id`
@@ -2548,8 +2605,8 @@ function filterRefusal(
 
 /**
  * A user's value for a filter or sort field, as the server reads it. The mock
- * keeps no team memberships and no lifecycle owners, so `team_id` and
- * `lifecycle_owner_team_id` read as null and match no `equals`.
+ * keeps no lifecycle owners, so `lifecycle_owner_team_id` reads as null and
+ * matches no `equals`; `team_id` is read where users are queried.
  *
  * @param user - The user.
  * @param field - The filter or sort field.
@@ -2572,6 +2629,51 @@ function userField(user: UserRecord, field: string): string | null {
     default:
       return null;
   }
+}
+
+/**
+ * A team's value for a filter or sort field.
+ *
+ * @param team - The team.
+ * @param field - The filter or sort field.
+ * @returns The value.
+ */
+function teamField(team: TeamRecord, field: string): string {
+  switch (field) {
+    case "name":
+      return team.name;
+    case "status":
+      return team.status;
+    default:
+      return team.createdAt;
+  }
+}
+
+/**
+ * The key a membership is kept under: its team and its user.
+ *
+ * @param teamId - The team.
+ * @param userId - The user.
+ * @returns The key.
+ */
+function membershipKey(teamId: string, userId: string): string {
+  return `${teamId}/${userId}`;
+}
+
+/**
+ * A membership as every write answers it.
+ *
+ * @param membership - The stored membership.
+ * @returns The membership's wire shape.
+ */
+function membershipResponse(membership: MembershipRecord): Record<string, unknown> {
+  return {
+    team_id: membership.teamId,
+    user_id: membership.userId,
+    status: membership.status,
+    created_at: membership.createdAt,
+    updated_at: membership.updatedAt,
+  };
 }
 
 /**
@@ -3707,7 +3809,11 @@ export function setupPlatformHandlers() {
         })
         .filter((user) => {
           return (body.data.filter ?? []).every((filter) => {
-            return passesFilter(userField(user, filter.field), filter);
+            if (filter.field !== "team_id") {
+              return passesFilter(userField(user, filter.field), filter);
+            }
+            const membership = store.memberships.get(membershipKey(String(filter.value), user.id));
+            return passesFilter(membership?.status === "active" ? membership.teamId : null, filter);
           });
         })
         .sort((a, b) => {
@@ -4727,6 +4833,145 @@ export function setupPlatformHandlers() {
         return out.response;
       }
       return HttpResponse.json(out.data, { status: 201 });
+    }),
+
+    http.post("*/teams/query", async ({ request }) => {
+      const query = parse(QueryTeamsQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const projectId = query.data.project_id ?? bearerProjectId(request);
+      if (projectId === undefined) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const auth = projectRefusal(request, projectId);
+      if (auth !== undefined) {
+        return auth;
+      }
+      const body = parse(QueryTeamsBody, (await readJson(request)) ?? {});
+      if (!body.ok) {
+        return body.response;
+      }
+      const refusal = filterRefusal(body.data.filter, TEAM_FILTER_RULES);
+      if (refusal !== undefined) {
+        return refusal;
+      }
+      const sortField = body.data.sorting?.field ?? "created_at";
+      const direction = body.data.sorting?.direction === "desc" ? -1 : 1;
+      const teams = [...store.teams.values()]
+        .filter((team) => {
+          return team.projectId === projectId;
+        })
+        .filter((team) => {
+          return (body.data.filter ?? []).every((filter) => {
+            return passesFilter(
+              teamField(team, filter.field),
+              filter,
+              TEAM_FILTER_RULES[filter.field],
+            );
+          });
+        })
+        .sort((a, b) => {
+          const order =
+            teamField(a, sortField).localeCompare(teamField(b, sortField)) ||
+            a.id.localeCompare(b.id);
+          return direction * order;
+        });
+      const paged = pageOf(teams, body.data.limit, body.data.page_token ?? undefined);
+      if (!paged.ok) {
+        return paged.response;
+      }
+      const out = parseOut(QueryTeamsResponse, {
+        teams: paged.page.map(teamResponse),
+        next_page_token: paged.next ?? null,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.post("*/teams/:team_id/memberships", async ({ params, request }) => {
+      const path = parse(CreateTeamMembershipParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const projectId = bearerProjectId(request);
+      if (projectId === undefined) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const team = store.teams.get(path.data.team_id);
+      if (team === undefined || team.projectId !== projectId || team.status !== "active") {
+        return HttpResponse.json(TEAM_NOT_FOUND, { status: 404 });
+      }
+      const body = parse(CreateTeamMembershipBody, await readJson(request));
+      if (!body.ok) {
+        return body.response;
+      }
+      const user = store.users.get(body.data.user_id);
+      if (user === undefined || user.projectId !== projectId) {
+        return HttpResponse.json(USER_NOT_FOUND, { status: 404 });
+      }
+      const key = membershipKey(team.id, user.id);
+      const existing = store.memberships.get(key);
+      const now = nowIso();
+      const membership: MembershipRecord =
+        existing?.status === "active"
+          ? existing
+          : {
+              teamId: team.id,
+              userId: user.id,
+              status: "active",
+              createdAt: existing?.createdAt ?? now,
+              updatedAt: now,
+            };
+      store.memberships.set(key, membership);
+      const out = parseOut(CreateTeamMembershipResponse, membershipResponse(membership));
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data, { status: 201 });
+    }),
+
+    http.delete("*/teams/:team_id/memberships/:user_id", ({ params, request }) => {
+      const path = parse(DeleteTeamMembershipParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      const projectId = bearerProjectId(request);
+      if (projectId === undefined) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const team = store.teams.get(path.data.team_id);
+      if (team === undefined || team.projectId !== projectId) {
+        return HttpResponse.json(TEAM_NOT_FOUND, { status: 404 });
+      }
+      const user = store.users.get(path.data.user_id);
+      if (user === undefined || user.projectId !== projectId) {
+        return HttpResponse.json(USER_NOT_FOUND, { status: 404 });
+      }
+      const key = membershipKey(team.id, user.id);
+      const membership = store.memberships.get(key);
+      if (membership === undefined || membership.status !== "active") {
+        return new HttpResponse(null, { status: 204 });
+      }
+      const active = [...store.memberships.values()].filter((candidate) => {
+        return candidate.teamId === team.id && candidate.status === "active";
+      });
+      const owns = [...store.claims.values()].some((claim) => {
+        return claim.teamId === team.id;
+      });
+      if (owns && active.length === 1) {
+        return HttpResponse.json(
+          errorBody(
+            "proj.last_owner",
+            "This user is the last active member of the team that owns a project. Add another member to that team, then try again.",
+          ),
+          { status: 409 },
+        );
+      }
+      store.memberships.set(key, { ...membership, status: "inactive", updatedAt: nowIso() });
+      return new HttpResponse(null, { status: 204 });
     }),
 
     http.get("*/teams/:team_id", ({ params, request }) => {
