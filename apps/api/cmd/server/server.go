@@ -88,7 +88,11 @@ const flagSeed = "seed"
 // handful; the bound is for the URLs anyone can make it fetch.
 const clientDocumentCacheSize = 1024
 
-func NewCommand() *cobra.Command {
+func NewCommand(opts ...Option) *cobra.Command {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
 	var configPath string
 	var userFiles []string
 	var applyMigrations bool
@@ -106,7 +110,15 @@ func NewCommand() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		return run(cmd.Context(), cfg, userFiles, phases{migrate: applyMigrations, seed: seedAtStart, serve: true})
+		do := phases{migrate: applyMigrations, seed: seedAtStart, serve: true}
+		if o.beside != nil {
+			cp, err := loadBeside(*o.beside, overrides...)
+			if err != nil {
+				return fmt.Errorf("the control plane beside this cell: %w", err)
+			}
+			do.platform = &cp
+		}
+		return run(cmd.Context(), cfg, userFiles, do)
 	}
 
 	root := &cobra.Command{
@@ -186,6 +198,12 @@ type phases struct {
 	seed bool
 	// serve listens for requests; without it the run ends once it has seeded.
 	serve bool
+	// platform is the control plane's configuration when this server is the
+	// lead's cell and runs the control plane beside it, in this process.
+	platform *Config
+	// beside marks the control plane's own app beside a cell: it reports
+	// nothing of its own (the process reports once).
+	beside bool
 }
 
 // run is the server's lifetime. Its result is named so that the deferred report
@@ -219,6 +237,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}()
 
 	slog.Info("building server")
+	// One cell layer for the whole server: the handlers, the forwarding and
+	// the migrations below all read this one.
+	cfg.Cell = cfg.cellRuntime()
+	cellRT := cfg.Cell
 
 	telemetry, err := zotel.NewOtelMetrics(ctx, zotel.MetricsConfig{
 		ServiceName:     cfg.Instrumentation.ServiceName,
@@ -237,26 +259,136 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	setUpLogging(cfg.Instrumentation, telemetry.LoggerProvider())
 	setMemoryLimit()
 
-	pool, err := startDatabase(ctx, cfg, do.migrate)
-	if err != nil {
-		return err
-	}
-	sfs.Add(func(ctx context.Context) error {
-		if err := pool.Close(ctx); err != nil {
-			return fmt.Errorf("failed to close database pool: %w", err)
-		}
-		return nil
-	})
-
-	masterKey, err := buildMasterKey(cfg.Server.MasterKeys)
-	if err != nil {
-		return fmt.Errorf("failed to create Crypter: %w", err)
-	}
-
 	hasherFactory, err := cfg.PasswordHasher.NewHasherFactory(metrics.WithMeterProvider(telemetry.MeterProvider()))
 	if err != nil {
 		return fmt.Errorf("failed to build password hasher: %w", err)
 	}
+	proc := &process{telemetry: telemetry, hashers: hasherFactory}
+
+	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	a, err := buildApp(ctx, proc, cfg, userFiles, do)
+	if err != nil {
+		return err
+	}
+	defer a.close()
+	if !do.serve {
+		slog.Info("database seeded")
+		return nil
+	}
+	// The lead's function: the control plane runs beside the cell in this
+	// process, and the cell hands it its requests in memory.
+	if do.platform != nil {
+		cp := startBeside(ctx, proc, *do.platform)
+		defer cp.close()
+		cellRT.SetLocalPlatform(cp)
+	}
+	handler := a.handler
+	keyService := a.keys
+
+	httpServer := &http.Server{
+		Addr:              cfg.Server.Address,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       idleTimeout(cfg.Server.IdleTimeout),
+	}
+
+	serverErr := make(chan error, 1)
+
+	go func() {
+		slog.Info("server listening for requests", slog.String("address", httpServer.Addr))
+		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serverErr <- err
+		}
+		slog.Debug("stopped listening")
+		close(serverErr)
+	}()
+
+	// Re-wraps what a master key that is being rotated out still wraps. With
+	// one master key configured it has nothing to look for and returns at once.
+	//
+	// TODO: on a multi-replica deployment, the migration can happen multiple
+	//       times. This is not a problem since the migration will not remove
+	//       any keys. So nothing breaks. But there is no need to recompute the
+	//       same thing multiple times.
+	go func() {
+		if err := keyService.MigrateToLatestMasterKey(ctx); err != nil {
+			slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
+		}
+	}()
+
+	select {
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := httpServer.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("shutdown server: %w", err)
+		}
+		slog.Info("server shut down")
+		return nil
+	case err := <-serverErr:
+		return err
+	}
+}
+
+// process is what a server process sets up once, for every app it serves:
+// telemetry and the password hashers (which claim a share of the memory
+// limit, so two would claim it twice).
+type process struct {
+	telemetry *zotel.OtelMetrics
+	hashers   *crypto.HasherFactory
+}
+
+// app is one server's part of a process: its database, services, workers
+// and handler. The lead's function serves two, a cell's and, beside it, the
+// control plane's; every other process one.
+type app struct {
+	handler http.Handler
+	// keys re-wraps what a master key that is being rotated out still wraps.
+	keys    service.KeyService
+	closers []func()
+}
+
+func (a *app) onClose(f func()) { a.closers = append(a.closers, f) }
+
+// close stops the app's workers and closes its database, last opened first.
+func (a *app) close() {
+	for i := len(a.closers) - 1; i >= 0; i-- {
+		a.closers[i]()
+	}
+	a.closers = nil
+}
+
+// buildApp builds one app from cfg: migrates and seeds what do asks, and,
+// when do.serve, everything that serves requests. On a failure it closes
+// what it opened.
+func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string, do phases) (_ *app, err error) {
+	a := &app{}
+	defer func() {
+		if err != nil {
+			a.close()
+		}
+	}()
+	cellRT := cfg.Cell
+	hasherFactory := proc.hashers
+	pool, err := startDatabase(ctx, cfg, do.migrate)
+	if err != nil {
+		return nil, err
+	}
+	a.onClose(func() {
+		if err := pool.Close(context.Background()); err != nil {
+			slog.Error("failed to close database pool", slogctx.Err(err))
+		}
+	})
+
+	masterKey, err := buildMasterKey(cfg.Server.MasterKeys)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create Crypter: %w", err)
+	}
+
 	passwordHasher := hasherFactory.Default()
 
 	// ── Repositories ─────────────────
@@ -266,14 +398,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// ── Schema Stuff ─────────────────
 	schemaCache, err := lru.New2Q[string, *jsonschema.Schema](cfg.Schema.LRUCacheSize)
 	if err != nil {
-		return fmt.Errorf("failed to build schema cache: %w", err)
+		return nil, fmt.Errorf("failed to build schema cache: %w", err)
 	}
 
 	var builtinPublicBase *url.URL
 	if cfg.Schema.BuiltinPublicBase != "" {
 		builtinPublicBase, err = url.Parse(cfg.Schema.BuiltinPublicBase)
 		if err != nil {
-			return fmt.Errorf("failed to parse builtin public base: %w", err)
+			return nil, fmt.Errorf("failed to parse builtin public base: %w", err)
 		}
 	}
 
@@ -282,7 +414,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// MaxBodySize; the resolve timeout bounds one whole $ref chain.
 	egressClient, err := cfg.HTTPClient.NewClient()
 	if err != nil {
-		return fmt.Errorf("failed to build egress http client: %w", err)
+		return nil, fmt.Errorf("failed to build egress http client: %w", err)
 	}
 	// A client span for every fetch, so a trace shows the time another host
 	// took (an identity provider, a schema's host).
@@ -294,7 +426,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// validator's error to report, not a nil dereference here.
 	schemaValidator, err := domain.NewSchemaValidator(cfg.Schema.BuiltinPublicBase)
 	if err != nil {
-		return fmt.Errorf("failed to build schema validator: %w", err)
+		return nil, fmt.Errorf("failed to build schema validator: %w", err)
 	}
 	// The built-in schema namespace, built once and handed to everything that
 	// reads a schema by URL: users, flows, releases and bootstrap documents
@@ -310,21 +442,21 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// Whether anything is exported stays the existing instrumentation.metric
 	// config's decision: with no exporter the provider is a no-op and the
 	// instruments cost nothing.
-	cacheMeter := metrics.WithMeterProvider(telemetry.MeterProvider())
+	cacheMeter := metrics.WithMeterProvider(proc.telemetry.MeterProvider())
 	crypterCache, err := cache.NewMeteredLRU[service.CrypterCacheKey, op.Crypto](cache.NameCrypter, cfg.Keys.CrypterLRUCacheSize, cacheMeter)
 	if err != nil {
-		return fmt.Errorf("failed to build crypter cache: %w", err)
+		return nil, fmt.Errorf("failed to build crypter cache: %w", err)
 	}
 	signingKeyCache, err := cache.NewMeteredLRU[service.SigningKeyCacheKey, domain.SigningKey](cache.NameSigningKey, cfg.Keys.SigningKeyLRUCacheSize, cacheMeter)
 	if err != nil {
-		return fmt.Errorf("failed to build signing key cache: %w", err)
+		return nil, fmt.Errorf("failed to build signing key cache: %w", err)
 	}
 	var publicSigningKeyCache cache.Cache[service.SigningKeyCacheKey, []jose.JSONWebKey] = cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{}
 	if cfg.OAuth.JWKSMaxAge > 0 {
 		publicSigningKeyCache, err = cache.NewMeteredExpirableLRU[service.SigningKeyCacheKey, []jose.JSONWebKey](
 			cache.NamePublicSigningKey, cfg.Keys.PublicSigningKeyLRUCacheSize, cfg.OAuth.JWKSMaxAge, cacheMeter)
 		if err != nil {
-			return fmt.Errorf("failed to build public signing key cache: %w", err)
+			return nil, fmt.Errorf("failed to build public signing key cache: %w", err)
 		}
 	}
 	keyService := service.NewKeyService(serviceDBPool, *masterKey, crypterCache, signingKeyCache, publicSigningKeyCache)
@@ -360,24 +492,24 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// identifier namespace and must not follow the deployment address).
 	consoleBase, err := consoleBaseURL(cfg.Server.PublicBase, cfg.Server.ConsolePath)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// The console previews a project's login from these origins, so opening a
 	// flow admits them for every project; no later step does.
 	consoleHosts, err := consoleOrigins(cfg.Server.PublicBase, cfg.Server.ConsoleOrigins)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// The same origins are the ones whose X-Forwarded-Host the server believes
 	// without a project's say: past a load balancer any caller sends one.
 	httputil.SetKnownOrigins(consoleHosts)
 	var claimService service.ClaimService = service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
-	if cell.Load().IsControlPlane() {
+	if cellRT.Config().IsControlPlane() {
 		// A cell checks a claim's project secret, then asks the control
 		// plane, which keeps the claim next to the project's stub.
-		cell.SetClaimAnswerer(api.CellClaimAnswerer(claimService))
-	} else if cell.Load().IsCell() {
-		claimService = api.RemoteClaims(claimService)
+		cellRT.SetClaimAnswerer(api.CellClaimAnswerer(claimService))
+	} else if cellRT.Config().IsCell() {
+		claimService = api.RemoteClaims(claimService, cellRT)
 	}
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
@@ -396,7 +528,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// the server's length cap only.
 	policyEngine, err := policy.New()
 	if err != nil {
-		return fmt.Errorf("failed to compile the policy catalog: %w", err)
+		return nil, fmt.Errorf("failed to compile the policy catalog: %w", err)
 	}
 	policyService := service.NewPolicyService(serviceDBPool, policyEngine)
 	// A release build publishes the policies its bundle carries.
@@ -425,12 +557,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			consoleOrigin: consoleHosts[0],
 		}
 		if err := seeding.seed(ctx, cfg, userFiles); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if !do.serve {
-		slog.Info("database seeded")
-		return nil
+		return a, nil
 	}
 	if cfg.Platform.BootstrapProject {
 		for _, origin := range consoleHosts[1:] {
@@ -441,7 +572,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	policyGates := service.NewPolicyGates(policyEngine, policyService, policyDecisions)
 	passwordPolicy, err := service.NewPasswordPolicy(policyGates, passwordHasher, serviceDBPool)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// Personal access tokens belong to the people of the reserved platform
 	// project (ADR 095 §1), so a password set there ends them, whether or
@@ -479,7 +610,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// to issue; without one, it issues its built-in proof of work.
 	userCreatePolicy, err := service.NewUserCreatePolicy(policyGates)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	signupProtection := service.NewSignupProtection(serviceDBPool, keyService, userCreatePolicy)
 	// A client of an OAuth request is an application's, or one that presents
@@ -496,13 +627,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	clientDocumentClient, err := clientDocumentConfig.NewClient()
 	if err != nil {
-		return fmt.Errorf("failed to build the client document http client: %w", err)
+		return nil, fmt.Errorf("failed to build the client document http client: %w", err)
 	}
 	clientDocumentClient.Transport = zotel.ClientSpans(clientDocumentClient.Transport)
 	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
 		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
 	if err != nil {
-		return fmt.Errorf("failed to build client document cache: %w", err)
+		return nil, fmt.Errorf("failed to build client document cache: %w", err)
 	}
 	// Without a public base no issuer answers, so no document is asked for.
 	ownOrigin, _ := publicOrigin(cfg.Server.PublicBase)
@@ -513,7 +644,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
 	clientAdmission, err := service.NewClientAdmissionPolicy(policyEngine, policyService, runtimeResolver)
 	if err != nil {
-		return fmt.Errorf("failed to build the client admission policy: %w", err)
+		return nil, fmt.Errorf("failed to build the client admission policy: %w", err)
 	}
 	clientDirectory := service.NewClientDirectory(applicationService,
 		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
@@ -521,7 +652,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		WithPlatformFirstPartyClients(cfg.OAuth.FirstPartyClients)
 	secretScopes, err := platformSecretScopes(cfg.Server.PublicBase)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
 		SecretScopes:   secretScopes,
@@ -543,7 +674,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
-	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection, clientDirectory)
+	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection, clientDirectory, service.WithFlowCell(cellRT.Config()))
 	tokenService := service.NewTokenService(keyService, serviceDBPool)
 
 	// ── Default project resolution ──
@@ -561,9 +692,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		// other failure, an unreachable database among them, is not about
 		// seeding.
 		if !do.seed && cfg.Platform.BootstrapProject && errors.Is(err, domain.ErrProjectNotFound()) {
-			return fmt.Errorf("the platform project does not exist: the seed command creates it, and a server started with --%s=false does not: %w", flagSeed, err)
+			return nil, fmt.Errorf("the platform project does not exist: the seed command creates it, and a server started with --%s=false does not: %w", flagSeed, err)
 		}
-		return fmt.Errorf("failed to resolve the default project: %w", err)
+		return nil, fmt.Errorf("failed to resolve the default project: %w", err)
 	}
 	// A start that does not seed cannot repair what differs from its
 	// seeding, and nothing else would say so before the next deployment.
@@ -578,34 +709,31 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	// ── HTTP Server ─────────────────
 
-	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-
 	exportAdapter := service.EventExportAdapter{Pool: serviceDBPool}
 	requestEventCfg := audit.DefaultRequestBufferConfig()
 	requestEventCfg.FlushWait = cfg.Events.Request.FlushWait
 	requestEventBuf := audit.NewRequestBuffer(exportAdapter, requestEventCfg)
-	defer requestEventBuf.Close()
+	a.onClose(requestEventBuf.Close)
 
 	retentionJob := audit.NewRetentionJob(exportAdapter, cfg.Events.Retention)
 	retentionJob.Start()
-	defer retentionJob.Close()
+	a.onClose(retentionJob.Close)
 
 	jobsEngine, err := startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC)
 	if err != nil {
-		return fmt.Errorf("start jobs engine: %w", err)
+		return nil, fmt.Errorf("start jobs engine: %w", err)
 	}
-	defer func() {
+	a.onClose(func() {
 		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = jobsEngine.Close(closeCtx)
-	}()
+	})
 
 	shipper := audit.NewShipper(exportAdapter, cfg.Events.Export)
 	if err := shipper.Start(ctx); err != nil {
-		return fmt.Errorf("start event shipper: %w", err)
+		return nil, fmt.Errorf("start event shipper: %w", err)
 	}
-	defer shipper.Close()
+	a.onClose(shipper.Close)
 
 	facts := serviceping.Facts{
 		Version:    build.Version(),
@@ -614,13 +742,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		OnVercel:   os.Getenv("VERCEL") == "1",
 		PublicBase: cfg.Server.PublicBase,
 	}
-	pinger := serviceping.New(cfg.ServicePing, facts)
-	pinger.Start()
-	defer pinger.Close()
+	// One process reports once: the control plane beside a cell does not.
+	if !do.beside {
+		pinger := serviceping.New(cfg.ServicePing, facts)
+		pinger.Start()
+		a.onClose(pinger.Close)
+	}
 
 	// The same platform project the handler resolves: sessions homed there
 	// can reach the platform operator path (ADR 075).
-	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
+	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID()).WithCell(cellRT)
 	// Personal access tokens belong to the people of the reserved platform
 	// project, and live there (ADR 095 §1). A deployment without it serves
 	// none, as it signs no access token for a person either, and neither
@@ -664,22 +795,23 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithInvitationService(invitationService).
 			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
 			WithPersonalAccessTokenService(personalAccessTokens).
-			WithReadinessCheck(pool),
+			WithReadinessCheck(pool).
+			WithCell(cellRT),
 		securityHandler,
-		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),
+		apiServerOptions(proc.telemetry.TracerProvider(), proc.telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),
 			// A refused hash waited max_wait for a slot; the next try waits as long.
 			cmp.Or(cfg.PasswordHasher.Concurrency.MaxWait, crypto.DefaultHashMaxWait))...)
 	if err != nil {
-		return fmt.Errorf("failed to build api servers: %w", err)
+		return nil, fmt.Errorf("failed to build api servers: %w", err)
 	}
 	// Which of the control plane's databases this server reads, in the
 	// start's logs.
-	cell.LogPlatformMode()
-	if cell.Load().IsControlPlane() {
+	cellRT.LogPlatformMode()
+	if cellRT.Config().IsControlPlane() {
 		// The hop names the person the control plane authenticated.
-		cell.SetPersonOf(securityHandler.CellPerson)
+		cellRT.SetPersonOf(securityHandler.CellPerson)
 		// Cells measure their copy's lag by this heartbeat.
-		cell.StartHeartbeat(ctx)
+		cellRT.StartHeartbeat(ctx)
 	}
 
 	// The OAuth authorization server (ADR 081), behind oauth.enabled. A
@@ -694,13 +826,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if cfg.OAuth.Enabled {
 		publicBase, err := url.Parse(cfg.Server.PublicBase)
 		if err != nil {
-			return fmt.Errorf("failed to parse server public base: %w", err)
+			return nil, fmt.Errorf("failed to parse server public base: %w", err)
 		}
 		// Endpoint URLs and the platform issuer keep the public base's path,
 		// but spell its origin as a browser does, without a default port.
 		origin, err := publicOrigin(cfg.Server.PublicBase)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		publicBase.Scheme, publicBase.Host, _ = strings.Cut(origin, "://")
 		// The CLI signs in to the platform issuer as the client whose
@@ -708,7 +840,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		// (ADR 095 §5).
 		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
 			if err := clientDirectory.ServeCLIClient(oauth.CLIClientID(publicBase)); err != nil {
-				return err
+				return nil, err
 			}
 		}
 		oauthHandlers = oauth.New(oauth.Config{
@@ -762,15 +894,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// control plane's database.
 	cellPlatformHandler, closeCellPlatform, err := cellPlatform(ctx, cfg, masterKey, keyService, platformIssuer)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer closeCellPlatform()
+	a.onClose(closeCellPlatform)
 	securityHandler.WithCellPlatform(cellPlatformHandler)
 
 	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off.
 	var mounts []muxMount
 	if cfg.MCP.Enabled {
-		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
+		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery, cellRT))
 	}
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
@@ -785,57 +917,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		oauthHandlers,
 		mounts...)
 	if err != nil {
-		return fmt.Errorf("failed to build http mux: %w", err)
+		return nil, fmt.Errorf("failed to build http mux: %w", err)
 	}
 
 	// The idle flush wraps the server span, so the span it flushes has ended.
-	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
-		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), cell.Wrap(mux)))
-	httpServer := &http.Server{
-		Addr:              cfg.Server.Address,
-		Handler:           handler,
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       idleTimeout(cfg.Server.IdleTimeout),
-	}
-
-	serverErr := make(chan error, 1)
-
-	go func() {
-		slog.Info("server listening for requests", slog.String("address", httpServer.Addr))
-		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			serverErr <- err
-		}
-		slog.Debug("stopped listening")
-		close(serverErr)
-	}()
-
-	// Re-wraps what a master key that is being rotated out still wraps. With
-	// one master key configured it has nothing to look for and returns at once.
-	//
-	// TODO: on a multi-replica deployment, the migration can happen multiple
-	//       times. This is not a problem since the migration will not remove
-	//       any keys. So nothing breaks. But there is no need to recompute the
-	//       same thing multiple times.
-	go func() {
-		if err := keyService.MigrateToLatestMasterKey(ctx); err != nil {
-			slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
-		}
-	}()
-
-	select {
-	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		if err := httpServer.Shutdown(shutdownCtx); err != nil {
-			return fmt.Errorf("shutdown server: %w", err)
-		}
-		slog.Info("server shut down")
-		return nil
-	case err := <-serverErr:
-		return err
-	}
+	a.handler = middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, proc.telemetry.ForceFlush)(
+		withTracing(cfg.Instrumentation.Trace, proc.telemetry.TextMapPropagator(), proc.telemetry.TracerProvider(), cellRT.Wrap(mux)))
+	a.keys = keyService
+	return a, nil
 }
 
 // startJobsEngine builds the shared jobs.Engine, optionally registers
@@ -1580,7 +1669,7 @@ type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Ha
 // token nor a session cookie. Each tool call is the operation's own request
 // to the API behind the whole chain, with the caller's credential, so it is
 // authorized, limited and recorded as that request is over HTTP.
-func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount {
+func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery, rt *cell.Runtime) muxMount {
 	return func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
 		handler, err := mcp.New(mcp.Config{
 			Version:    build.Version(),
@@ -1591,7 +1680,7 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 			// endpoint is taken on these calls and on no other. On the
 			// control plane a person's call about a cell project goes on to
 			// that cell as them, not to the control plane's stub.
-			API: api.ThroughEndpoint(cell.ForwardPersons(chain(servers.API))),
+			API: api.ThroughEndpoint(rt.ForwardPersons(chain(servers.API))),
 			// The API says what the bearer is and which scopes it carries,
 			// by the rule it checks a scope with, so the endpoint holds no
 			// rule of its own.
@@ -1661,9 +1750,10 @@ func startDatabase(ctx context.Context, cfg Config, applyMigrations bool) (datab
 	if !applyMigrations {
 		return pool, nil
 	}
+	rt := cfg.cellRuntime()
 	// The control plane's read views would hold on to the columns a migration
 	// changes; Migrate below makes them again.
-	if err := cell.BeforeMigrate(ctx); err != nil {
+	if err := rt.BeforeMigrate(ctx); err != nil {
 		_ = pool.Close(ctx)
 		return nil, err
 	}
@@ -1673,7 +1763,7 @@ func startDatabase(ctx context.Context, cfg Config, applyMigrations bool) (datab
 	}
 	// The control plane's cell tables, in the database its cell
 	// configuration names (nothing outside a control plane).
-	if err := cell.Migrate(ctx); err != nil {
+	if err := rt.Migrate(ctx); err != nil {
 		_ = pool.Close(ctx)
 		return nil, err
 	}

@@ -43,6 +43,9 @@ type SecurityHandler struct {
 	// cellPlatform authenticates platform people on a cell in the global
 	// control plane mode ([SecurityHandler.WithCellPlatform]); nil elsewhere.
 	cellPlatform *CellPlatform
+	// cell is this server's cell layer (see WithCell); nil is a server
+	// without cells.
+	cell *cell.Runtime
 }
 
 // PersonalAccessTokenVerifier verifies a personal access token: the
@@ -57,6 +60,14 @@ func NewSecurityHandler(
 	return &SecurityHandler{
 		tokenService: tokenService,
 	}
+}
+
+// WithCell gives the handler its server's cell layer: a cell takes the
+// control plane's hop tokens and answers platform people's Checks from its
+// copy of the control plane's grants.
+func (s *SecurityHandler) WithCell(rt *cell.Runtime) *SecurityHandler {
+	s.cell = rt
+	return s
 }
 
 // WithPlatformProject names the deployment's platform project (ADR 075). A
@@ -92,7 +103,7 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	if strings.HasPrefix(t.Token, domain.PersonalAccessTokenPrefix) {
 		return s.handlePersonalAccessToken(ctx, operationName, t)
 	}
-	if strings.HasPrefix(t.Token, cell.HopPrefix) && cell.Load().IsCell() {
+	if strings.HasPrefix(t.Token, cell.HopPrefix) && s.cell.Config().IsCell() {
 		return s.handleCellHop(ctx, operationName, t)
 	}
 	if isAccessToken(t.Token) {
@@ -143,7 +154,7 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 // token's scopes stay its ceiling, held to the operation here as the control
 // plane would have.
 func (s SecurityHandler) handleCellHop(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
-	hop, err := cell.Load().VerifyHop(t.Token)
+	hop, err := s.cell.Config().VerifyHop(t.Token)
 	if err != nil {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
@@ -174,7 +185,7 @@ func admitCellPerson(operationName api.OperationName, needed []string, person ce
 // scope, the control plane's grants (from the cell's copy) for every grant
 // question, and events that name them.
 func (s SecurityHandler) asCellPerson(ctx context.Context, person cell.Person) (context.Context, error) {
-	remote := cell.DefaultPlatformRemote()
+	remote := s.cell.PlatformRemote()
 	if remote == nil {
 		return nil, domain.ErrUnavailable().WithMessage("this cell cannot read platform data to authorize a person")
 	}

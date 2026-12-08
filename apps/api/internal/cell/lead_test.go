@@ -21,9 +21,9 @@ func TestTheLeadsFunctionRunsTheControlPlane(t *testing.T) {
 	assert.Equal(t, "https://edge.example/eu1/cp", other.ControlPlaneBase())
 	assert.Equal(t, "https://edge.example/us1", other.CellBase("us1"), "cells keep their own paths")
 
-	lead := Config{Self: "eu1", Lead: "eu1", Base: "https://edge.example", LocalPlatform: "http://127.0.0.1:4000"}
-	assert.Equal(t, "http://127.0.0.1:4000/cp", lead.CellBase(ControlPlanePath))
-	assert.Equal(t, "http://127.0.0.1:4000/cp", lead.ControlPlaneBase())
+	lead := withLocal(Config{Self: "eu1", Lead: "eu1", Base: "https://edge.example"}, http.NotFoundHandler())
+	assert.Equal(t, "https://edge.example/eu1/cp", lead.CellBase(ControlPlanePath))
+	assert.Equal(t, "https://edge.example/eu1/cp", lead.ControlPlaneBase())
 
 	// A direct base still wins, and without a lead nothing changes.
 	direct := Config{Self: "us1", Lead: "eu1", Base: "https://edge.example", Bases: map[string]string{ControlPlanePath: "https://cp.run.app"}}
@@ -37,17 +37,16 @@ func TestTheLeadsFunctionRunsTheControlPlane(t *testing.T) {
 func TestTheLeadsCellHandsTheControlPlaneItsPath(t *testing.T) {
 	var got *http.Request
 	var body string
-	cp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	cp := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = r
 		b, _ := io.ReadAll(r.Body)
 		body = string(b)
 		w.Header().Set("X-From", "cp")
 		w.WriteHeader(http.StatusCreated)
 		_, _ = io.WriteString(w, "answer")
-	}))
-	defer cp.Close()
+	})
 	called := false
-	h := wrap(Config{Self: "eu1", Lead: "eu1", Base: "https://edge.example", LocalPlatform: cp.URL, Secret: []byte("hop-secret")},
+	h := wrap(withLocal(Config{Self: "eu1", Lead: "eu1", Base: "https://edge.example", Secret: []byte("hop-secret")}, cp),
 		http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
 
 	for _, path := range []string{"/cp/api/v1/users/me?x=1", "/eu1/cp/api/v1/users/me?x=1"} {
@@ -166,12 +165,11 @@ func TestACellSendsWhatWasTheServersToTheLead(t *testing.T) {
 // the lead gets the caller's back, when its signature holds.
 func TestTheLeadsCellGivesTheControlPlaneTheCallersHost(t *testing.T) {
 	var got *http.Request
-	cp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	cp := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = r
 		w.WriteHeader(http.StatusNoContent)
-	}))
-	defer cp.Close()
-	cfg := Config{Self: "eu1", Lead: "eu1", Base: "https://edge.example", LocalPlatform: cp.URL, Secret: []byte("hop-secret")}
+	})
+	cfg := withLocal(Config{Self: "eu1", Lead: "eu1", Base: "https://edge.example", Secret: []byte("hop-secret")}, cp)
 	h := wrap(cfg, http.NotFoundHandler())
 
 	r := httptest.NewRequest(http.MethodGet, "https://lead.example/eu1/cp/api/v1/users/me", nil)

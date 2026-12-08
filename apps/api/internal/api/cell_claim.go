@@ -59,32 +59,33 @@ func CellClaimAnswerer(claims service.ClaimService) cell.ClaimAnswerer {
 // secret, then the control plane starts and reads the claim. Completing a
 // claim (a platform session) and its window (public) are the control
 // plane's own requests and never reach a cell's claim service remotely.
-func RemoteClaims(local service.ClaimService) service.ClaimService {
-	return remoteClaims{ClaimService: local}
+func RemoteClaims(local service.ClaimService, rt *cell.Runtime) service.ClaimService {
+	return remoteClaims{ClaimService: local, cell: rt}
 }
 
 type remoteClaims struct {
 	service.ClaimService
+	cell *cell.Runtime
 }
 
-func (remoteClaims) Init(ctx context.Context, projectID, secretHash string) (*service.ClaimInitResult, error) {
-	reply, err := askClaim(ctx, cell.ClaimQuestion{Op: "init", ProjectID: projectID, SecretHash: secretHash})
+func (c remoteClaims) Init(ctx context.Context, projectID, secretHash string) (*service.ClaimInitResult, error) {
+	reply, err := askClaim(ctx, c.cell, cell.ClaimQuestion{Op: "init", ProjectID: projectID, SecretHash: secretHash})
 	if err != nil {
 		return nil, err
 	}
 	return reply.Init, nil
 }
 
-func (remoteClaims) Status(ctx context.Context, projectID, challengeID, secretHash string) (*service.ClaimStatusResult, error) {
-	reply, err := askClaim(ctx, cell.ClaimQuestion{Op: "status", ProjectID: projectID, ChallengeID: challengeID, SecretHash: secretHash})
+func (c remoteClaims) Status(ctx context.Context, projectID, challengeID, secretHash string) (*service.ClaimStatusResult, error) {
+	reply, err := askClaim(ctx, c.cell, cell.ClaimQuestion{Op: "status", ProjectID: projectID, ChallengeID: challengeID, SecretHash: secretHash})
 	if err != nil {
 		return nil, err
 	}
 	return reply.Status, nil
 }
 
-func askClaim(ctx context.Context, q cell.ClaimQuestion) (cellClaimReply, error) {
-	status, body, err := cell.AskClaim(ctx, q)
+func askClaim(ctx context.Context, rt *cell.Runtime, q cell.ClaimQuestion) (cellClaimReply, error) {
+	status, body, err := rt.AskClaim(ctx, q)
 	if err != nil {
 		return cellClaimReply{}, domain.ErrInternal(err).WithMessage("the control plane did not answer the claim")
 	}

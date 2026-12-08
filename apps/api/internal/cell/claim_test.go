@@ -20,11 +20,10 @@ func TestControlPlaneAnswersClaimsOnlyForACellsOwnProjects(t *testing.T) {
 	dir.cache.Store("proj_us", dirEntry{cell: "us1", until: far})
 	cp := &controlPlane{cfg: Config{Secret: []byte("hop-secret"), Cells: []string{"eu1", "us1"}}, dir: dir}
 	var asked []ClaimQuestion
-	SetClaimAnswerer(func(_ context.Context, q ClaimQuestion) (int, []byte) {
+	cp.cfg = withClaims(cp.cfg, func(_ context.Context, q ClaimQuestion) (int, []byte) {
 		asked = append(asked, q)
 		return http.StatusOK, []byte(`{"init":{}}`)
 	})
-	t.Cleanup(func() { SetClaimAnswerer(nil) })
 	eu := Config{Self: "eu1", Secret: []byte("hop-secret")}
 
 	ask := func(q ClaimQuestion, sign func([]byte) (string, error)) int {

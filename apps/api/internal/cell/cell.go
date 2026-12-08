@@ -63,7 +63,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -107,11 +106,11 @@ type Config struct {
 	// what is the control plane's to the lead, by its cell path. Empty where
 	// the control plane is a server of its own (Base + "/cp").
 	Lead string
-	// LocalPlatform is the control plane running beside this cell, in the
-	// same function (NEXTGEN_PLATFORM_LOCAL_URL, a loopback URL the launcher
-	// of the lead sets): the lead's cell reaches it there, not through the
-	// edge.
-	LocalPlatform string
+
+	// s is what New gave this configuration's runtime: shared by every copy
+	// of it, nil on a Config built by hand (tests), which then reads no
+	// platform data, has no directory and runs no control plane beside it.
+	s *shared
 }
 
 // DefaultPlatformFailClosedAfter is PlatformFailClosedAfter's default: above
@@ -141,8 +140,10 @@ func (c Config) CellBase(id string) string {
 		return b
 	}
 	if id == ControlPlanePath {
-		if c.LocalPlatform != "" {
-			return c.LocalPlatform + "/" + ControlPlanePath
+		// The control plane in this process is handed requests in memory
+		// (localPlatform); its address is still the lead's path.
+		if c.localPlatform() != nil {
+			return c.CellBase(c.Self) + "/" + ControlPlanePath
 		}
 		// The lead's function runs the control plane: its cell path,
 		// which passes "/cp" on to it (wrap).
@@ -162,68 +163,64 @@ func (c Config) ControlPlaneBase() string {
 	}
 	// A control plane that runs beside a cell is reached on its explicit
 	// path, which it strips.
-	if c.LocalPlatform != "" || c.Lead != "" && c.Lead != c.Self {
+	if c.localPlatform() != nil || c.Lead != "" && c.Lead != c.Self {
 		return c.CellBase(ControlPlanePath)
 	}
 	return c.Base
 }
 
-var (
-	loadOnce sync.Once
-	loaded   Config
-)
+// FromEnv reads the configuration from the environment.
+func FromEnv() Config {
+	return fromEnv(os.Getenv)
+}
 
-// Load reads the configuration once.
-func Load() Config {
-	loadOnce.Do(func() {
-		loaded = Config{
-			Self:      strings.TrimSpace(os.Getenv("NEXTGEN_CELL_ID")),
-			Secret:    []byte(os.Getenv("NEXTGEN_CELL_HOP_SECRET")),
-			HopKey:    []byte(os.Getenv("NEXTGEN_CELL_HOP_KEY")),
-			Bypass:    strings.TrimSpace(os.Getenv("NEXTGEN_CELL_BYPASS")),
-			Base:      strings.TrimRight(strings.TrimSpace(os.Getenv("NEXTGEN_CELL_BASE")), "/"),
-			Directory: os.Getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
+func fromEnv(getenv func(string) string) Config {
+	loaded := Config{
+		Self:      strings.TrimSpace(getenv("NEXTGEN_CELL_ID")),
+		Secret:    []byte(getenv("NEXTGEN_CELL_HOP_SECRET")),
+		HopKey:    []byte(getenv("NEXTGEN_CELL_HOP_KEY")),
+		Bypass:    strings.TrimSpace(getenv("NEXTGEN_CELL_BYPASS")),
+		Base:      strings.TrimRight(strings.TrimSpace(getenv("NEXTGEN_CELL_BASE")), "/"),
+		Directory: getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
 
-			PlatformDSN:        strings.TrimSpace(os.Getenv("NEXTGEN_CELL_PLATFORM_DSN")),
-			PlatformPrimaryDSN: strings.TrimSpace(os.Getenv("NEXTGEN_CELL_PLATFORM_PRIMARY_DSN")),
+		PlatformDSN:        strings.TrimSpace(getenv("NEXTGEN_CELL_PLATFORM_DSN")),
+		PlatformPrimaryDSN: strings.TrimSpace(getenv("NEXTGEN_CELL_PLATFORM_PRIMARY_DSN")),
 
-			PlatformFailClosedAfter: platformFailClosedAfter(os.Getenv("NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER")),
+		PlatformFailClosedAfter: platformFailClosedAfter(getenv("NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER")),
 
-			Lead:          strings.TrimSpace(os.Getenv("NEXTGEN_PLATFORM_LEAD")),
-			LocalPlatform: strings.TrimRight(strings.TrimSpace(os.Getenv("NEXTGEN_PLATFORM_LOCAL_URL")), "/"),
-		}
-		for entry := range strings.SplitSeq(os.Getenv("NEXTGEN_CELL_BASES"), ",") {
-			id, base, ok := strings.Cut(strings.TrimSpace(entry), "=")
-			if id, base = strings.TrimSpace(id), strings.TrimRight(strings.TrimSpace(base), "/"); ok && id != "" && base != "" {
-				if loaded.Bases == nil {
-					loaded.Bases = map[string]string{}
-				}
-				loaded.Bases[id] = base
+		Lead: strings.TrimSpace(getenv("NEXTGEN_PLATFORM_LEAD")),
+	}
+	for entry := range strings.SplitSeq(getenv("NEXTGEN_CELL_BASES"), ",") {
+		id, base, ok := strings.Cut(strings.TrimSpace(entry), "=")
+		if id, base = strings.TrimSpace(id), strings.TrimRight(strings.TrimSpace(base), "/"); ok && id != "" && base != "" {
+			if loaded.Bases == nil {
+				loaded.Bases = map[string]string{}
 			}
+			loaded.Bases[id] = base
 		}
-		for c := range strings.SplitSeq(os.Getenv("NEXTGEN_CELLS"), ",") {
-			if c = strings.TrimSpace(c); c != "" {
-				loaded.Cells = append(loaded.Cells, c)
-			}
+	}
+	for c := range strings.SplitSeq(getenv("NEXTGEN_CELLS"), ",") {
+		if c = strings.TrimSpace(c); c != "" {
+			loaded.Cells = append(loaded.Cells, c)
 		}
-		if loaded.Bypass == "" {
-			// Vercel sets this on every deployment of a project that has a
-			// "Protection Bypass for Automation" secret.
-			loaded.Bypass = strings.TrimSpace(os.Getenv("VERCEL_AUTOMATION_BYPASS_SECRET"))
+	}
+	if loaded.Bypass == "" {
+		// Vercel sets this on every deployment of a project that has a
+		// "Protection Bypass for Automation" secret.
+		loaded.Bypass = strings.TrimSpace(getenv("VERCEL_AUTOMATION_BYPASS_SECRET"))
+	}
+	if loaded.Base == "" {
+		if host := getenv("VERCEL_URL"); host != "" {
+			loaded.Base = "https://" + host
 		}
-		if loaded.Base == "" {
-			if host := os.Getenv("VERCEL_URL"); host != "" {
-				loaded.Base = "https://" + host
-			}
-		}
-	})
+	}
 	return loaded
 }
 
 // Regional reports whether the control plane runs in a cell's function (the
 // lead's) rather than as a server of its own.
 func (c Config) Regional() bool {
-	return c.IsCell() && (c.Lead != "" || c.LocalPlatform != "")
+	return c.IsCell() && (c.Lead != "" || c.localPlatform() != nil)
 }
 
 // ReadsPlatform reports whether this cell can read platform data: both of

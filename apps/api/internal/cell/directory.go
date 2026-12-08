@@ -55,22 +55,6 @@ ALTER TABLE zitadel_nextgen.cell_directory
 	ADD COLUMN IF NOT EXISTS jurisdiction TEXT NOT NULL DEFAULT '',
 	ADD COLUMN IF NOT EXISTS edge_cache TEXT NOT NULL DEFAULT 'jurisdiction'`
 
-var (
-	dirOnce sync.Once
-	dir     *Directory
-)
-
-// DefaultDirectory is the control plane's directory, nil elsewhere.
-func DefaultDirectory() *Directory {
-	dirOnce.Do(func() {
-		cfg := Load()
-		if cfg.IsControlPlane() && cfg.Directory != "" {
-			dir = &Directory{dsn: cfg.Directory}
-		}
-	})
-	return dir
-}
-
 func (d *Directory) open(ctx context.Context) (*pgxpool.Pool, error) {
 	return d.db.get(ctx, func(ctx context.Context) (*pgxpool.Pool, error) {
 		pool, err := openPool(ctx, d.dsn)

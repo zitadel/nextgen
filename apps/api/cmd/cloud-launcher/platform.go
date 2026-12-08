@@ -3,18 +3,18 @@ package main
 import (
 	"errors"
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"regexp"
-	"strconv"
+	"slices"
 	"strings"
-	"time"
+
+	"github.com/zitadel/nextgen/cmd/server"
 )
 
 // One function per region (vercel.json): each cell's function serves its
 // cell, and the lead's (NEXTGEN_PLATFORM_LEAD) also runs the control plane,
-// beside the cell, as a second process of the same launcher. The lead is a
+// beside the cell, in the same process (cmd/server's Beside). The lead is a
 // setting, not a build: moving it to another region (after the control
 // plane's database moved its writer there) is a change of the variable and
 // a redeploy.
@@ -31,9 +31,6 @@ const (
 	// set the lead's cell up runs the control plane alone, as the server
 	// did before cells.
 	platformAloneRole = "platform-alone"
-	// platformLocalURLVar is where the lead's cell reaches the control plane
-	// beside it (cell.Config.LocalPlatform).
-	platformLocalURLVar = "NEXTGEN_PLATFORM_LOCAL_URL"
 )
 
 // isPlatformProcess reports whether this launcher is the control plane a
@@ -108,7 +105,7 @@ func leadsPlatform() bool {
 // deployment's own, as the launcher found it (before applyCell pointed it
 // at the cell's databases), with the role and extra set.
 func platformEnv(base []string, extra ...string) []string {
-	drop := map[string]bool{launcherRoleVar: true, platformLocalURLVar: true, platformLeadVar: true}
+	drop := map[string]bool{launcherRoleVar: true, platformLeadVar: true}
 	for _, kv := range extra {
 		k, _, _ := strings.Cut(kv, "=")
 		drop[k] = true
@@ -139,45 +136,42 @@ var runPlatformStep = func(base []string, args []string) error {
 	return nil
 }
 
-// startPlatform starts the control plane beside the lead's cell, on a
-// loopback port, and tells the cell where it is. A control plane that does
-// not start, or stops, is started again on the same port, waiting longer each
-// time; the cell keeps serving its own traffic meanwhile and answers the
-// control plane's with 502 until it is back.
-var startPlatform = func(base []string) error {
-	port, err := freeLoopbackPort()
-	if err != nil {
-		return err
-	}
-	self, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	env := platformEnv(base, "PORT="+port, "NEXTGEN_SERVER_DATA_DIR="+platformDataDir(base))
-	go keepPlatform(func() (func() error, error) { return spawn(self, env) })
-	fmt.Fprintf(os.Stderr, "launcher: cell %s leads: the control plane runs beside it on 127.0.0.1:%s\n", cellID(), port)
-	return os.Setenv(platformLocalURLVar, "http://127.0.0.1:"+port)
+// platformBeside is the control plane the lead's function runs beside its
+// cell, nil in every other function.
+var platformBeside *server.Beside
+
+// servingArgs reports whether the launcher was asked to serve, not to run a
+// build step.
+func servingArgs(args []string) bool {
+	return len(args) == 0 || !slices.Contains([]string{"migrate", "seed", "drop-preview"}, args[0])
 }
 
-// keepPlatform starts the control plane and starts it again whenever it
-// stops: after 1 s, doubling up to 30 s while it keeps failing to start or
-// stopping within a minute of its start.
-func keepPlatform(start func() (func() error, error)) {
-	backoff := time.Second
-	for {
-		wait, err := start()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "launcher: start the control plane: %v; trying again in %s\n", err, backoff)
-		} else {
-			started := time.Now()
-			err = wait()
-			if time.Since(started) > time.Minute {
-				backoff = time.Second
-			}
-			fmt.Fprintf(os.Stderr, "launcher: the control plane beside this cell stopped (%v); starting it again in %s\n", err, backoff)
+// prepareBeside renders the control plane's configuration as a server of
+// its own would get it (the deployment's environment as it came, with the
+// control plane's role and data directory), then puts the environment back
+// for the cell's.
+func prepareBeside(start []string) (*server.Beside, error) {
+	defer setEnviron(start)
+	setEnviron(platformEnv(start, "NEXTGEN_SERVER_DATA_DIR="+platformDataDir(start)))
+	args, err := prepareServer(nil)
+	if err != nil {
+		return nil, err
+	}
+	i := slices.Index(args, "--config")
+	if i < 0 || i+1 >= len(args) {
+		return nil, fmt.Errorf("no configuration rendered for the control plane: %v", args)
+	}
+	fmt.Fprintf(os.Stderr, "launcher: cell %s leads: the control plane runs beside it in this process\n", cellID())
+	return &server.Beside{ConfigPath: args[i+1], Env: os.Environ()}, nil
+}
+
+// setEnviron makes env the process's environment.
+func setEnviron(env []string) {
+	os.Clearenv()
+	for _, kv := range env {
+		if k, v, ok := strings.Cut(kv, "="); ok && k != "" {
+			_ = os.Setenv(k, v)
 		}
-		time.Sleep(backoff)
-		backoff = min(backoff*2, 30*time.Second)
 	}
 }
 
@@ -191,14 +185,4 @@ func platformDataDir(base []string) string {
 		}
 	}
 	return dir + "-platform"
-}
-
-// freeLoopbackPort is a loopback port nothing listens on now.
-func freeLoopbackPort() (string, error) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return "", err
-	}
-	defer l.Close()
-	return strconv.Itoa(l.Addr().(*net.TCPAddr).Port), nil
 }

@@ -54,8 +54,8 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 	return &api.CreateProjectResponse{
 		ID:            project.ID,
 		Name:          project.Name,
-		ProjectSecret: cell.Load().MintSecret(project.ID, projectSecret),
-		PreviewSecret: cell.Load().MintSecret(project.ID, previewSecret),
+		ProjectSecret: h.cell.Config().MintSecret(project.ID, projectSecret),
+		PreviewSecret: h.cell.Config().MintSecret(project.ID, previewSecret),
 		Origins:       domainOriginsToAPI(project.Origins),
 		CreatedAt:     project.CreatedAt,
 		TeamID:        optTeamID(project.OwningTeamID),
@@ -96,7 +96,7 @@ func (h *Handler) GetProject(ctx context.Context, params api.GetProjectParams) (
 		}
 		return nil, err
 	}
-	return projectDetailResponse(ctx, project), nil
+	return h.projectDetailResponse(ctx, project), nil
 }
 
 func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectRequest, params api.UpdateProjectParams) (api.UpdateProjectRes, error) {
@@ -121,7 +121,7 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 	if err != nil {
 		return nil, err
 	}
-	return projectDetailResponse(ctx, project), nil
+	return h.projectDetailResponse(ctx, project), nil
 }
 
 // QueryProjects has no project parameter: results are restricted to the
@@ -140,7 +140,7 @@ func (h *Handler) QueryProjects(ctx context.Context, req *api.QueryProjectsReque
 
 	projects := make([]api.ProjectResponse, 0, len(listed.Projects))
 	for _, project := range listed.Projects {
-		projects = append(projects, *projectResponse(ctx, project))
+		projects = append(projects, *h.projectResponse(ctx, project))
 	}
 	resp := &api.QueryProjectsResponse{Projects: projects}
 	if listed.NextPageToken != "" {
@@ -198,7 +198,7 @@ func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsP
 
 	projects := make([]api.ProjectResponse, 0, len(listed.Projects))
 	for _, project := range listed.Projects {
-		projects = append(projects, *projectResponse(ctx, project))
+		projects = append(projects, *h.projectResponse(ctx, project))
 	}
 	resp := api.ListMyProjectsResponse{Projects: projects}
 	if listed.NextPageToken != "" {
@@ -366,13 +366,13 @@ func mapQueryProjectsToService(projectID string, req *api.QueryProjectsRequest) 
 // projectResponse is the project body every item in queryProjects and
 // listMyProjects answers with. getProject and updateProject answer with
 // projectDetailResponse, which carries the same fields.
-func projectResponse(ctx context.Context, project *domain.Project) *api.ProjectResponse {
+func (h *Handler) projectResponse(ctx context.Context, project *domain.Project) *api.ProjectResponse {
 	return &api.ProjectResponse{
 		ID:           project.ID,
 		Name:         project.Name,
 		Origins:      domainOriginsToAPI(project.Origins),
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
-		Residency:    projectResidency(ctx, project.ID),
+		Residency:    h.projectResidency(ctx, project.ID),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
 	}
@@ -381,13 +381,13 @@ func projectResponse(ctx context.Context, project *domain.Project) *api.ProjectR
 // projectDetailResponse is projectResponse plus the owning team, which only the
 // single-project reads carry: a listing would need one owning-team read per
 // row. TestProjectDetailResponseCarriesProjectResponse keeps the two in step.
-func projectDetailResponse(ctx context.Context, project *domain.Project) *api.ProjectDetailResponse {
+func (h *Handler) projectDetailResponse(ctx context.Context, project *domain.Project) *api.ProjectDetailResponse {
 	resp := &api.ProjectDetailResponse{
 		ID:           project.ID,
 		Name:         project.Name,
 		Origins:      domainOriginsToAPI(project.Origins),
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
-		Residency:    projectResidency(ctx, project.ID),
+		Residency:    h.projectResidency(ctx, project.ID),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
 	}
@@ -464,11 +464,11 @@ func (h *Handler) createProjectInCell(ctx context.Context, cellID string, req *a
 		person = cell.Creator(ctx)
 	}
 	stubs, ok := h.projectService.(cellStubCreator)
-	dir := cell.DefaultDirectory()
+	dir := h.cell.Directory()
 	if !ok || dir == nil {
 		return nil, domain.ErrInternal(errors.New("cell: control plane is not set up")).WithMessage("cells are not available here")
 	}
-	status, body, err := cell.CreateIn(ctx, cellID, req)
+	status, body, err := h.cell.CreateIn(ctx, cellID, req)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("the cell did not answer")
 	}

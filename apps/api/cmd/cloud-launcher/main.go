@@ -127,6 +127,17 @@ func main() {
 	// The deployment's environment as it came, before applyCell points it
 	// at the cell's databases: the control plane a lead starts runs on it.
 	startEnv := os.Environ()
+	// The lead's function runs the control plane beside its cell, in this
+	// process: its configuration is rendered first, from the deployment's
+	// environment as it came.
+	if servingArgs(os.Args[1:]) && leadsPlatform() && !notProvisioned(cellID()) {
+		b, err := prepareBeside(startEnv)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "launcher: the control plane beside this cell:", err)
+			os.Exit(64)
+		}
+		platformBeside = b
+	}
 	err := settleCell()
 	if errors.Is(err, errCellNotProvisioned) {
 		fmt.Fprintf(os.Stderr, "launcher: cell %s is not set up (no CLOUD_%s_DATABASE_URL, not in NEXTGEN_CELLS): nothing to migrate, answering 503\n",
@@ -184,12 +195,6 @@ func main() {
 		fmt.Fprintln(os.Stderr, "launcher:", err)
 		os.Exit(64)
 	}
-	if leadsPlatform() {
-		if err := startPlatform(startEnv); err != nil {
-			fmt.Fprintln(os.Stderr, "launcher:", err)
-			os.Exit(1)
-		}
-	}
 	if err := executeServer(args); err != nil {
 		fmt.Fprintln(os.Stderr, "launcher:", err)
 		os.Exit(1)
@@ -202,7 +207,11 @@ var errPrepareFailed = errors.New("prepare failed")
 
 // executeServer runs the nextgen server command with args. Tests replace it.
 var executeServer = func(args []string) error {
-	cmd := server.NewCommand()
+	var opts []server.Option
+	if platformBeside != nil {
+		opts = append(opts, server.WithPlatformBeside(*platformBeside))
+	}
+	cmd := server.NewCommand(opts...)
 	cmd.SetArgs(args)
 	return cmd.Execute()
 }
@@ -494,11 +503,6 @@ func vercelDefaults() error {
 		return nil
 	}
 	limit := total / 10 * 9
-	// The lead's function runs two servers, the cell's and the control
-	// plane's: each takes half of that.
-	if leadsPlatform() || besideCell() {
-		limit = total / 20 * 9
-	}
 	debug.SetMemoryLimit(int64(limit))
 	return os.Setenv("GOMEMLIMIT", strconv.FormatUint(limit, 10))
 }
@@ -740,10 +744,6 @@ func render() (*rendered, error) {
 		"NEXTGEN_SERVER_CONSOLE_PATH":      consolePath,
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER": "x-vercel-id",
 		"NEXTGEN_SERVER_IDLE_TIMEOUT":      "0",
-	}
-	// The control plane beside a cell is the cell's to reach, on loopback.
-	if besideCell() {
-		forced["NEXTGEN_SERVER_ADDRESS"] = "127.0.0.1:" + port
 	}
 	if !onVercel() {
 		// Off Vercel (Cloud Run) no edge serves the console or replaces

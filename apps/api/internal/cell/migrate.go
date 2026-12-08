@@ -12,7 +12,7 @@ import (
 // the same time.
 const migrateLockKey = "zitadel_nextgen.cell_migrate"
 
-// Migrate creates the cell tables in the database NEXTGEN_CELL_DIRECTORY_DSN
+// migrate creates the cell tables in the database NEXTGEN_CELL_DIRECTORY_DSN
 // names on a control plane: the directory, the heartbeat and epoch cells
 // read, and the cp_read_v1 views. A cell has no tables of its own. The
 // server's migrate
@@ -22,20 +22,12 @@ const migrateLockKey = "zitadel_nextgen.cell_migrate"
 // Every statement is idempotent; one transaction under an advisory lock
 // applies them, so two migrators never race on CREATE ... IF NOT EXISTS.
 // Outside a control plane, or without the DSN, it does nothing.
-func Migrate(ctx context.Context) error {
-	return migrate(ctx, Load())
-}
-
-// BeforeMigrate runs before the server's database migrations. On a control
+// beforeMigrate runs before the server's database migrations. On a control
 // plane it drops the cp_read_v1 views a control plane made at
 // its last deploy: a view holds on to the columns of its table, so a
 // migration that changes or drops one would fail. Migrate makes the views
 // again after the migrations. Cells do not read the views yet, so the moment
 // between costs nothing.
-func BeforeMigrate(ctx context.Context) error {
-	return beforeMigrate(ctx, Load())
-}
-
 func beforeMigrate(ctx context.Context, cfg Config) error {
 	if !cfg.IsControlPlane() || cfg.Directory == "" {
 		return nil

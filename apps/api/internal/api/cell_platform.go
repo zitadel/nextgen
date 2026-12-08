@@ -58,8 +58,8 @@ type platformData interface {
 
 // NewCellPlatform is the cell's CellPlatform, nil off a cell (or a cell that
 // names no platform databases).
-func NewCellPlatform(platformProjectID string, localKeys service.KeyService, reader, primary CellPlatformSide) *CellPlatform {
-	pf := cell.DefaultPlatform()
+func NewCellPlatform(rt *cell.Runtime, platformProjectID string, localKeys service.KeyService, reader, primary CellPlatformSide) *CellPlatform {
+	pf := rt.Platform()
 	if pf == nil {
 		return nil
 	}
@@ -92,7 +92,7 @@ func (s SecurityHandler) withCellPlatformRemote(ctx context.Context, scope Scope
 		scope.ProjectID != s.cellPlatform.platformProjectID {
 		return ctx
 	}
-	remote := cell.DefaultPlatformRemote()
+	remote := s.cell.PlatformRemote()
 	if remote == nil {
 		return ctx
 	}

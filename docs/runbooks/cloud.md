@@ -254,11 +254,16 @@ a caller to the nearer one (North and South America to `cell-us`, everyone
 else to `cell-eu`). `NEXTGEN_PLATFORM_LEAD` (a cell id, `eu1` when unset)
 names the function that also runs the control plane:
 
-- **The lead's function** starts the control plane as a second process of
-  the launcher on a loopback port, beside its cell (each with half the
-  function's memory, its own data directory, restarted with backoff if it
-  stops). Its build migrates and seeds the control plane's database first,
-  then the cell's.
+- **The lead's function** runs the control plane beside its cell in the
+  same process: two apps, each with its own database connection, caches and
+  workers, behind one listener. The launcher renders the control plane's
+  configuration from the deployment's environment as it came (its own data
+  directory), then the cell's. The cell hands the control plane's requests
+  over in memory, with the same signed host, address and relay marker an
+  edge hop carries. If the control plane cannot start (its database
+  unreachable), the cell keeps serving its own requests, the control plane
+  is built again with backoff, and its requests get 503 meanwhile. Its build
+  migrates and seeds the control plane's database first, then the cell's.
 - **The other functions** send what is the control plane's (platform
   calls, project creates, `/cp/...`) through the edge to
   `/<lead>/cp/...`, with the caller's host and address signed with the hop

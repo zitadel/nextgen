@@ -21,17 +21,18 @@ import (
 // grant question and its keys per request.
 const platformPoolConns = 8
 
-// cellPlatform wires a cell's platform reader (cell.DefaultPlatform): the control plane's own credential checks and Check
+// cellPlatform wires a cell's platform reader (cfg.Cell's Platform): the control plane's own credential checks and Check
 // code over the cell's copy of the control plane's database (switching to
 // the primary while the copy is behind), and over the primary alone for the
 // second look at a refusal. issuer is the platform project's issuer, empty
 // without OAuth. Off a cell it returns nil and does nothing.
 func cellPlatform(ctx context.Context, cfg Config, masterKey *domain.MasterKeys, localKeys service.KeyService, issuer string) (*api.CellPlatform, func(), error) {
-	pf := cell.DefaultPlatform()
+	rt := cfg.cellRuntime()
+	pf := rt.Platform()
 	if pf == nil {
 		return nil, func() {}, nil
 	}
-	ccfg := cell.Load()
+	ccfg := rt.Config()
 	replica, err := openPlatformDB(ctx, ccfg.PlatformDSN)
 	if err != nil {
 		return nil, nil, fmt.Errorf("cell platform copy: %w", err)
@@ -77,8 +78,8 @@ func cellPlatform(ctx context.Context, cfg Config, masterKey *domain.MasterKeys,
 		closeAll()
 		return nil, nil, err
 	}
-	cell.SetPlatformAnswerers(readerAnswer, primaryAnswer)
-	return api.NewCellPlatform(cfg.Platform.ResolvedProjectID(), localKeys, readerSide, primarySide), closeAll, nil
+	rt.SetPlatformAnswerers(readerAnswer, primaryAnswer)
+	return api.NewCellPlatform(rt, cfg.Platform.ResolvedProjectID(), localKeys, readerSide, primarySide), closeAll, nil
 }
 
 // openPlatformDB opens a pool on one of the control plane's databases with

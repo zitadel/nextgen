@@ -206,33 +206,9 @@ type placementEntry struct {
 	until time.Time
 }
 
-var (
-	platformOnce sync.Once
-	platform     *Platform
-)
-
-// DefaultPlatform is the cell's platform reader, nil on anything but a cell
-// with both of the control plane's databases named. A cell without them
-// cannot authenticate a platform person or find another cell's project: it
-// says so at start, and such requests fail.
-func DefaultPlatform() *Platform {
-	platformOnce.Do(func() {
-		cfg := Load()
-		if cfg.IsCell() && !cfg.ReadsPlatform() {
-			slog.Error("cell: NEXTGEN_CELL_PLATFORM_DSN or NEXTGEN_CELL_PLATFORM_PRIMARY_DSN is missing; this cell cannot read platform data")
-		}
-		if cfg.ReadsPlatform() {
-			platform = newPlatform(cfg)
-			slog.Info("cell: reading platform data from the local copy of the control plane's database", slog.String("cell", cfg.Self))
-		}
-	})
-	return platform
-}
-
-// LogPlatformMode says at start which of the control plane's databases this
+// logPlatformMode says at start which of the control plane's databases this
 // server reads (hosts only), so a deployment shows whether its settings took.
-func LogPlatformMode() {
-	cfg := Load()
+func logPlatformMode(cfg Config) {
 	if !cfg.IsCell() && !cfg.IsControlPlane() {
 		return
 	}
@@ -246,9 +222,6 @@ func LogPlatformMode() {
 		slog.String("replica_host", dsnHost(cfg.PlatformDSN)),
 		slog.String("primary_host", dsnHost(cfg.PlatformPrimaryDSN)),
 	)
-	if cfg.IsCell() {
-		DefaultPlatform()
-	}
 }
 
 // dsnHost is the host:port of a Postgres URL or keyword DSN, never its
@@ -749,9 +722,8 @@ func (p *Platform) readPlacement(ctx context.Context, open func(context.Context)
 
 // StartHeartbeat makes a control plane write its heartbeat every second, until ctx ends. Cells compare the copy's
 // heartbeat with the primary's to know how far behind their copy is.
-func StartHeartbeat(ctx context.Context) {
-	cfg := Load()
-	d := DefaultDirectory()
+func startHeartbeat(ctx context.Context, cfg Config) {
+	d := cfg.directory()
 	if !cfg.IsControlPlane() || d == nil {
 		return
 	}

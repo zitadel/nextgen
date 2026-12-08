@@ -13,7 +13,7 @@ import (
 // whether a create must name one. Zitadel Cloud offers several and requires
 // one; a self-hosted server offers none, and its projects stay where it runs.
 func (h *Handler) GetResidencies(_ context.Context) (api.GetResidenciesRes, error) {
-	cfg := cell.Load()
+	cfg := h.cell.Config()
 	out := make([]api.Residency, 0)
 	for _, r := range cfg.Residencies() {
 		out = append(out, api.Residency{ID: api.ResidencyID(r.ID), Name: r.Name, Jurisdiction: r.Jurisdiction})
@@ -26,7 +26,7 @@ func (h *Handler) GetResidencies(_ context.Context) (api.GetResidenciesRes, erro
 // cell (?cell=) is for platform operators only, so cells stay an operator's
 // concern and can be split or moved without any client noticing.
 func (h *Handler) placeProject(ctx context.Context, residency api.OptResidencyID) (string, error) {
-	return h.placeProjectIn(ctx, cell.Load(), residency)
+	return h.placeProjectIn(ctx, h.cell.Config(), residency)
 }
 
 func (h *Handler) placeProjectIn(ctx context.Context, cfg cell.Config, residency api.OptResidencyID) (string, error) {
@@ -88,18 +88,18 @@ func (h *Handler) createdByOperator(ctx context.Context) (bool, error) {
 
 // projectResidency is the residency a project's data is kept in: the cell's
 // own on a cell, the directory's answer on the control plane, and none on a
-// server that keeps every project where it runs. A test swaps it, since the
-// cell configuration is read once from the environment.
-var projectResidency = cellProjectResidency
-
-func cellProjectResidency(ctx context.Context, projectID string) api.OptResidencyID {
-	cfg := cell.Load()
+// server that keeps every project where it runs.
+func (h *Handler) projectResidency(ctx context.Context, projectID string) api.OptResidencyID {
+	if h.residencyOf != nil {
+		return h.residencyOf(ctx, projectID)
+	}
+	cfg := h.cell.Config()
 	var cellID string
 	switch {
 	case cfg.IsCell():
 		cellID = cfg.Self
 	case cfg.IsControlPlane():
-		if dir := cell.DefaultDirectory(); dir != nil {
+		if dir := h.cell.Directory(); dir != nil {
 			cellID, _ = dir.Get(ctx, projectID)
 		}
 	}

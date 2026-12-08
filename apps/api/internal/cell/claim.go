@@ -12,9 +12,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -52,24 +52,6 @@ type ClaimQuestion struct {
 // JSON body to send back (the API package owns the claim service).
 type ClaimAnswerer func(ctx context.Context, q ClaimQuestion) (status int, body []byte)
 
-var (
-	claimMu       sync.RWMutex
-	claimAnswerer ClaimAnswerer
-)
-
-// SetClaimAnswerer installs the control plane's claim service.
-func SetClaimAnswerer(a ClaimAnswerer) {
-	claimMu.Lock()
-	claimAnswerer = a
-	claimMu.Unlock()
-}
-
-func currentClaimAnswerer() ClaimAnswerer {
-	claimMu.RLock()
-	defer claimMu.RUnlock()
-	return claimAnswerer
-}
-
 // serveClaim answers a cell's claim question about one of its own projects.
 func (c *controlPlane) serveClaim(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -84,7 +66,7 @@ func (c *controlPlane) serveClaim(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "cell.claim_unauthorized", "claim questions are for cells only")
 		return
 	}
-	ans := currentClaimAnswerer()
+	ans := c.cfg.claimAnswerer()
 	if ans == nil || c.dir == nil {
 		writeError(w, http.StatusServiceUnavailable, "cell.claim_unavailable", "the control plane answers no claims")
 		return
@@ -112,10 +94,9 @@ func (c *controlPlane) serveClaim(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-// AskClaim sends a claim question from this cell to the control plane and
+// askClaim sends a claim question from this cell to the control plane and
 // returns its answer as is: the status and the API's JSON body.
-func AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, error) {
-	cfg := Load()
+func askClaim(ctx context.Context, cfg Config, q ClaimQuestion) (int, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, claimTimeout)
 	defer cancel()
 	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
@@ -142,11 +123,17 @@ func AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, error) {
 		req.Header.Set(bypassHeader, cfg.Bypass)
 	}
 	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
-	c := client
-	if cfg.LocalPlatform != "" && cfg.Bases[ControlPlanePath] == "" {
-		c = localPlatformClient
+	var resp *http.Response
+	if local := cfg.localPlatform(); local != nil && cfg.Bases[ControlPlanePath] == "" {
+		// The control plane in this process: in memory, on its path.
+		rec := httptest.NewRecorder()
+		in := httptest.NewRequestWithContext(ctx, http.MethodPost, "/"+ControlPlanePath+ClaimPath, bytes.NewReader(body))
+		in.Header = req.Header.Clone()
+		local.ServeHTTP(rec, in)
+		resp = rec.Result()
+	} else {
+		resp, err = client.Do(req)
 	}
-	resp, err := c.Do(req)
 	if err != nil {
 		span.RecordError(err)
 		return 0, nil, fmt.Errorf("cell: claim %s: %w", q.Op, err)

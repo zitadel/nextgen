@@ -30,10 +30,9 @@ func TestControlPlaneForwardsAnInProcessPersonCall(t *testing.T) {
 		w.WriteHeader(http.StatusTeapot)
 	})}
 	person := Person{User: "usr_1", Home: "proj_platform", Limited: true, Ceiling: []string{"project.read"}}
-	SetPersonOf(func(r *http.Request) (Person, bool, error) {
+	cp.cfg = withPersonOf(cp.cfg, func(r *http.Request) (Person, bool, error) {
 		return person, r.Header.Get("Authorization") == "Bearer mcp-token", nil
 	})
-	t.Cleanup(func() { SetPersonOf(nil) })
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/proj_eu/deployments", nil)
 	req.Header.Set("Authorization", "Bearer mcp-token")
@@ -67,11 +66,8 @@ func TestControlPlaneForwardsAnInProcessPersonCall(t *testing.T) {
 // TestForwardPersonsOffTheControlPlaneIsNext: a cell or a server without
 // cells serves its in-process calls itself.
 func TestForwardPersonsOffTheControlPlaneIsNext(t *testing.T) {
-	if Load().IsControlPlane() {
-		t.Skip("the test environment configures a control plane")
-	}
 	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
-	if _, ok := ForwardPersons(next).(*controlPlane); ok {
+	if _, ok := forwardPersons(Config{Self: "eu1"}, next).(*controlPlane); ok {
 		t.Fatal("ForwardPersons wrapped off the control plane")
 	}
 }
@@ -165,9 +161,8 @@ func TestControlPlaneRelaysASecretByItsProject(t *testing.T) {
 // TestForwardTellsAnExpiredSessionToSignInAgain: a person's credential that
 // is no longer good is 401 (sign in again), not 403.
 func TestForwardTellsAnExpiredSessionToSignInAgain(t *testing.T) {
-	SetPersonOf(func(*http.Request) (Person, bool, error) { return Person{}, false, ErrUnauthenticated })
-	t.Cleanup(func() { SetPersonOf(nil) })
 	cp := &controlPlane{cfg: Config{Cells: []string{"eu1"}, Secret: []byte("s")}}
+	cp.cfg = withPersonOf(cp.cfg, func(*http.Request) (Person, bool, error) { return Person{}, false, ErrUnauthenticated })
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/projects/proj_eu/users", nil)
 	r.AddCookie(&http.Cookie{Name: "s", Value: "expired"})
 	rec := httptest.NewRecorder()
@@ -197,10 +192,9 @@ func TestHopServesOnlyTheRequestItWasSignedFor(t *testing.T) {
 	dir.cache.Store("proj_eu", dirEntry{cell: "eu1", until: time.Now().Add(time.Hour)})
 	cp := &controlPlane{cfg: Config{Secret: eu1.Secret, Cells: []string{"eu1"}, Base: cellSrv.URL}, dir: dir,
 		next: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })}
-	SetPersonOf(func(*http.Request) (Person, bool, error) {
+	cp.cfg = withPersonOf(cp.cfg, func(*http.Request) (Person, bool, error) {
 		return Person{User: "usr_1", Home: "proj_platform"}, true, nil
 	})
-	t.Cleanup(func() { SetPersonOf(nil) })
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_eu/teams/query?limit=5", strings.NewReader(`{"filter":{}}`))
 	req.Header.Set("Authorization", "Bearer person-token")

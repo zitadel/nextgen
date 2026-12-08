@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"sync/atomic"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -65,6 +67,20 @@ type Handler struct {
 	// readiness is the database /readyz pings (see WithReadinessCheck); nil
 	// answers every readiness probe with 503.
 	readiness Pinger
+	// cell is this server's cell layer (see WithCell); nil is a server
+	// without cells.
+	cell *cell.Runtime
+	// residencyOf answers a project's residency in place of the cell layer;
+	// tests set it.
+	residencyOf func(ctx context.Context, projectID string) api.OptResidencyID
+}
+
+// WithCell gives the handler its server's cell layer: where projects are
+// created, which residencies it offers, how a cell asks the control plane
+// about a claim. Without it the handler serves as a server without cells.
+func (h *Handler) WithCell(rt *cell.Runtime) *Handler {
+	h.cell = rt
+	return h
 }
 
 func NewHandler(

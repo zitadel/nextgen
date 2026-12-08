@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"runtime/debug"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -42,12 +43,22 @@ func TestTheLeadsFunctionRunsTheControlPlane(t *testing.T) {
 }
 
 // TestTheControlPlaneRunsOnTheDeploymentsEnvironment: the deployment's
-// environment as it came, with the role and its own port, and nothing the
-// lead's cell set for itself.
+// environment as it came, with the role and what is its own, and nothing
+// the lead's cell set for itself.
 func TestTheControlPlaneRunsOnTheDeploymentsEnvironment(t *testing.T) {
-	env := platformEnv([]string{"PORT=3000", "CLOUD_DATABASE_URL=cp", launcherRoleVar + "=x", platformLocalURLVar + "=http://old"}, "PORT=4100")
+	env := platformEnv([]string{"PORT=3000", "CLOUD_DATABASE_URL=cp", launcherRoleVar + "=x"}, "PORT=4100")
 	assert.ElementsMatch(t, []string{"CLOUD_DATABASE_URL=cp", launcherRoleVar + "=" + platformRole, "PORT=4100"}, env)
 	assert.NotContains(t, platformEnv([]string{platformLeadVar + "=eu1"}), platformLeadVar+"=eu1", "the control plane beside the lead's cell has no lead path to strip")
+}
+
+// TestOnlyServingRunsTheControlPlaneBeside: the build steps run the control
+// plane's own step instead (runPlatformStep).
+func TestOnlyServingRunsTheControlPlaneBeside(t *testing.T) {
+	assert.True(t, servingArgs(nil))
+	assert.True(t, servingArgs([]string{"server", "--seed=false"}))
+	for _, step := range []string{"migrate", "seed", "drop-preview"} {
+		assert.False(t, servingArgs([]string{step}), step)
+	}
 }
 
 // TestALeadWithoutItsCellRunsTheControlPlaneAlone: a deployment without cell
@@ -88,10 +99,11 @@ func TestTheControlPlaneBesideACellHasItsOwnDataDirectory(t *testing.T) {
 	assert.Equal(t, "/data/x-platform", platformDataDir([]string{"NEXTGEN_SERVER_DATA_DIR=/data/x/"}))
 }
 
-// TestTheControlPlaneBesideACellListensOnLoopbackWithHalfTheMemory: the lead's
-// function runs two servers; each takes half the memory one would, and the
-// control plane is reachable only from the cell beside it.
-func TestTheControlPlaneBesideACellListensOnLoopbackWithHalfTheMemory(t *testing.T) {
+// TestTheControlPlaneBesideACellIsRenderedFromTheDeploymentsEnvironment:
+// the lead renders the control plane's configuration into its own data
+// directory, under the control plane's role, then gives the cell its
+// environment back. One process takes the function's whole memory share.
+func TestTheControlPlaneBesideACellIsRenderedFromTheDeploymentsEnvironment(t *testing.T) {
 	original := systemMemory
 	runtimeLimit := debug.SetMemoryLimit(-1)
 	t.Cleanup(func() {
@@ -100,14 +112,20 @@ func TestTheControlPlaneBesideACellListensOnLoopbackWithHalfTheMemory(t *testing
 	})
 	systemMemory = func() (uint64, error) { return 2 << 30, nil }
 
-	setLauncherEnv(t, t.TempDir())
+	dir := t.TempDir()
+	setLauncherEnv(t, dir)
 	t.Setenv("VERCEL_ENV", "production")
 	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
 	t.Setenv("PORT", "4100")
-	t.Setenv(launcherRoleVar, platformRole)
+	t.Setenv("GOMEMLIMIT", "")
+	t.Setenv(launcherRoleVar, "")
 	stampCell(t, "eu1")
-	_, err := prepareServer(nil)
+	before := os.Environ()
+	b, err := prepareBeside(before)
 	require.NoError(t, err)
-	assert.Equal(t, "127.0.0.1:4100", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
-	assert.Equal(t, "966367638", os.Getenv("GOMEMLIMIT"), "45% of 2 GiB")
+	assert.True(t, strings.HasPrefix(b.ConfigPath, platformDataDir(before)+"/"), b.ConfigPath)
+	assert.Contains(t, b.Env, launcherRoleVar+"="+platformRole)
+	assert.Contains(t, b.Env, "GOMEMLIMIT=1932735276", "90% of 2 GiB: one process")
+	assert.ElementsMatch(t, before, os.Environ(), "the cell's environment is back")
+	assert.Equal(t, "eu1", cellID())
 }

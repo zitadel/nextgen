@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sync"
 
 	"go.opentelemetry.io/otel/attribute"
 
@@ -25,33 +24,6 @@ type PlatformRemote struct {
 	// reader answers from the source the platform picks (the copy, or the
 	// primary while the copy is behind); primary always from the primary.
 	reader, primary Answerer
-}
-
-var (
-	platformRemoteMu sync.RWMutex
-	platformRemote   *PlatformRemote
-)
-
-// SetPlatformAnswerers installs the Check code a cell in the global control
-// plane mode runs: reader over the platform reader, primary over the
-// primary alone.
-func SetPlatformAnswerers(reader, primary Answerer) {
-	pf := DefaultPlatform()
-	platformRemoteMu.Lock()
-	defer platformRemoteMu.Unlock()
-	if pf == nil || reader == nil || primary == nil {
-		platformRemote = nil
-		return
-	}
-	platformRemote = &PlatformRemote{platform: pf, reader: reader, primary: primary}
-}
-
-// DefaultPlatformRemote is the cell's PlatformRemote, nil outside the global
-// control plane mode.
-func DefaultPlatformRemote() *PlatformRemote {
-	platformRemoteMu.RLock()
-	defer platformRemoteMu.RUnlock()
-	return platformRemote
 }
 
 // ErrPlatformUnavailable is the answer to a platform question while the copy

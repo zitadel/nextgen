@@ -8,14 +8,11 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
-	"sync"
-	"syscall"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -77,10 +74,6 @@ func keepRedirect(*http.Request, []*http.Request) error { return http.ErrUseLast
 // Wrap puts the cell behaviour in front of a server's handler: a cell strips
 // its prefix, a control plane forwards what belongs to a cell. Anything else
 // gets next as it is.
-func Wrap(next http.Handler) http.Handler {
-	return wrap(Load(), next)
-}
-
 func wrap(cfg Config, next http.Handler) http.Handler {
 	region := servingRegion()
 	switch {
@@ -119,8 +112,8 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// came, still signed for the control plane.
 			if isControlPlanePath(r.URL.Path) {
 				switch {
-				case cfg.LocalPlatform != "":
-					passOn(w, r, cfg, cfg.LocalPlatform, false)
+				case cfg.localPlatform() != nil:
+					passOn(w, r, cfg, "", false)
 				case cfg.Lead != "" && cfg.Lead != cfg.Self && !prefixed:
 					passOn(w, r, cfg, cfg.CellBase(cfg.Lead), true)
 				default:
@@ -186,7 +179,7 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				// one the placements say, or the control plane's to find.
 				if route == "relay" {
 					other = cfg.Self
-				} else if pl, found, err := lookupPlacement(r.Context(), secretProject); err != nil {
+				} else if pl, found, err := lookupPlacement(r.Context(), cfg, secretProject); err != nil {
 					// Nothing can say where the project is: serve it here,
 					// where it is if it is anywhere near. A secret of
 					// another cell's project is refused, as any unknown one.
@@ -238,7 +231,7 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				}
 				known := false
 				if ok {
-					pl, found, err := lookupPlacement(r.Context(), projectID)
+					pl, found, err := lookupPlacement(r.Context(), cfg, projectID)
 					// Nothing could say where the project is (the control
 					// plane's databases cannot be read): serve it here
 					// rather than send it to a control plane that cannot
@@ -273,12 +266,12 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// cache keeps it unless the project allows that everywhere.
 			policy, jurisdiction := EdgeCacheNone, ""
 			if projectID := servedProject(r, secretProject); projectID != "" {
-				if pl, found, _ := lookupPlacement(r.Context(), projectID); found && pl.Cell == cfg.Self {
+				if pl, found, _ := lookupPlacement(r.Context(), cfg, projectID); found && pl.Cell == cfg.Self {
 					policy, jurisdiction = pl.EdgeCache, pl.Jurisdiction
 				}
 			}
 			span.SetAttributes(attribute.String("zitadel.cell.edge_cache", policy))
-			if pf := DefaultPlatform(); pf != nil {
+			if pf := cfg.platform(); pf != nil {
 				pf.Source(r.Context()).Annotate(RequestSpan(r.Context()))
 			}
 			w = &policyWriter{ResponseWriter: w, r: r, policy: policy, jurisdiction: jurisdiction}
@@ -293,7 +286,7 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 		if len(cfg.Secret) == 0 {
 			slog.Error("cell: no hop secret: the control plane can sign nothing a cell believes")
 		}
-		cp := &controlPlane{cfg: cfg, next: next, dir: DefaultDirectory(), region: region}
+		cp := &controlPlane{cfg: cfg, next: next, dir: cfg.directory(), region: region}
 		if cfg.Lead != "" {
 			// Alone in the lead's function, whose cell is not set up.
 			return platformAlone(cfg, cp)
@@ -346,29 +339,27 @@ func platformAlone(cfg Config, next http.Handler) http.Handler {
 	})
 }
 
-// ForwardToPlatform serves a cell's function in a deployment that has not
+// forwardToPlatform serves a cell's function in a deployment that has not
 // set the cell up: everything goes to the control plane in the lead's
 // function, as the edge would have sent it to the control plane before
 // cells (cmd/cloud-launcher).
-func ForwardToPlatform() http.Handler {
-	cfg := Load()
+func forwardToPlatform(cfg Config) http.Handler {
 	base := cfg.CellBase(ControlPlanePath)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		passOn(w, r, cfg, base, true)
 	})
 }
 
-// ForwardPersons is the control plane's forwarding alone, for requests that
+// forwardPersons is the control plane's forwarding alone, for requests that
 // reach the API in-process and not through [Wrap]: the MCP endpoint's tool
 // calls. A person's call about a project in a cell goes to that cell on a
 // hop that names them, as it would over HTTP; everything else, and anything
 // off the control plane, goes to next.
-func ForwardPersons(next http.Handler) http.Handler {
-	cfg := Load()
+func forwardPersons(cfg Config, next http.Handler) http.Handler {
 	if !cfg.IsControlPlane() {
 		return next
 	}
-	return &controlPlane{cfg: cfg, next: next, dir: DefaultDirectory(), region: servingRegion()}
+	return &controlPlane{cfg: cfg, next: next, dir: cfg.directory(), region: servingRegion()}
 }
 
 type controlPlane struct {
@@ -667,31 +658,13 @@ type PersonOf func(r *http.Request) (person Person, ok bool, err error)
 // ErrUnauthenticated: see PersonOf.
 var ErrUnauthenticated = errors.New("cell: the credential is no longer valid")
 
-var (
-	personOfMu sync.RWMutex
-	personOf   PersonOf
-)
-
-// SetPersonOf installs how the control plane finds a request's person.
-func SetPersonOf(f PersonOf) {
-	personOfMu.Lock()
-	personOf = f
-	personOfMu.Unlock()
-}
-
-func currentPersonOf() PersonOf {
-	personOfMu.RLock()
-	defer personOfMu.RUnlock()
-	return personOf
-}
-
 // forward sends the request once to its project's cell, with a hop that
 // names the person in place of the caller's credential, and copies the
 // answer back. The hop grants nothing: the cell's Check decides what the
 // person may do. A caller who is no person
 // is refused: the control plane's stub of the project is not the project.
 func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, projectID string) {
-	find := currentPersonOf()
+	find := c.cfg.personOf()
 	if find == nil {
 		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", "the control plane cannot name the person to the cell")
 		return
@@ -794,7 +767,10 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		return
 	}
 	toPlatform := cellID == ControlPlanePath
-	local := toPlatform && cfg.LocalPlatform != "" && cfg.Bases[ControlPlanePath] == ""
+	var local http.Handler
+	if toPlatform && cfg.Bases[ControlPlanePath] == "" {
+		local = cfg.localPlatform()
+	}
 	if toPlatform {
 		// What the edge used to send the control plane itself: every header
 		// as it came (MCP's, idempotency, fetch metadata, CORS preflight,
@@ -822,11 +798,10 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	}
 	relayClient := client
 	switch {
-	case local:
-		// The control plane beside this cell answers for the request's
+	case local != nil:
+		// The control plane in this process answers for the request's
 		// host, as it does when the edge sends it a request.
 		out.Host = r.Host
-		relayClient = localPlatformClient
 	case toPlatform:
 		// Through the edge to the lead, whose host the request then has:
 		// the lead's cell gives the control plane this one back.
@@ -854,6 +829,22 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	defer span.End()
 	out = out.WithContext(ctx)
 	propagator.Inject(ctx, propagation.HeaderCarrier(out.Header))
+	if local != nil {
+		// In memory: the control plane writes its answer here, through
+		// what the HTTP answer below goes through.
+		in := serverRequest(out, r, "/"+ControlPlanePath+r.URL.EscapedPath())
+		local.ServeHTTP(&answerWriter{ResponseWriter: w, before: func(h http.Header) {
+			h.Del("Strict-Transport-Security")
+			if !asCame {
+				h.Del("Set-Cookie")
+			}
+			policy, jurisdiction := policyFromAnswer(h)
+			limitEdgeCaching(r, h, policy, jurisdiction)
+			h.Set(ServedByHeader, cellID)
+			h.Set("X-Zitadel-Hop-Ms", fmt.Sprint(time.Since(start).Milliseconds()))
+		}}, in)
+		return
+	}
 	resp, err := relayClient.Do(out)
 	if err != nil {
 		// The target cell can come from the caller's bearer, so it stays off
@@ -894,45 +885,12 @@ func isControlPlanePath(path string) bool {
 	return ok && (p == "" || p[0] == '/')
 }
 
-// localPlatformClient reaches the control plane running beside a cell. Its
-// dialer waits out the control plane's start: both start together when the
-// function does, and the cell can be asked first.
-var localPlatformClient = &http.Client{ //egress:allow loopback control plane the launcher starts, not user-injectable
-	// No bound of its own: the request's (the function's duration) bounds
-	// it, as it bounded the control plane when the edge called it.
-	Transport: &http.Transport{ //egress:allow dials only the loopback control plane (dialLocalPlatform)
-		DialContext:         dialLocalPlatform,
-		MaxIdleConnsPerHost: 64,
-		IdleConnTimeout:     90 * time.Second,
-	},
-	CheckRedirect: keepRedirect,
-}
-
-// localPlatformStartWait bounds how long a request waits for the control
-// plane beside the cell to listen.
-const localPlatformStartWait = 10 * time.Second
-
-func dialLocalPlatform(ctx context.Context, network, addr string) (net.Conn, error) {
-	var d net.Dialer //egress:allow the launcher's loopback control plane only
-	deadline := time.Now().Add(localPlatformStartWait)
-	for {
-		conn, err := d.DialContext(ctx, network, addr)
-		if err == nil || !errors.Is(err, syscall.ECONNREFUSED) || time.Now().After(deadline) {
-			return conn, err
-		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(50 * time.Millisecond):
-		}
-	}
-}
-
 // passOn sends a request on to base unchanged (its path, query, headers and
 // body, under its own Host) and copies the answer back: a request for the
 // control plane, which only the control plane checks. Through the edge
 // (overEdge, to the lead's cell) it carries the deployment's protection
-// bypass; to the control plane beside the cell, nothing is added.
+// bypass; to the control plane in this process (not overEdge, base unused)
+// it is handed over in memory, nothing added.
 func passOn(w http.ResponseWriter, r *http.Request, cfg Config, base string, overEdge bool) {
 	target := base + r.URL.EscapedPath()
 	if r.URL.RawQuery != "" {
@@ -984,7 +942,15 @@ func passOn(w http.ResponseWriter, r *http.Request, cfg Config, base string, ove
 			out.Host = host
 			out.Header.Set("X-Forwarded-Host", host)
 		}
-		c = localPlatformClient
+		local := cfg.localPlatform()
+		if local == nil {
+			writeUnavailable(w, "cell.platform_elsewhere", "the control plane does not run here")
+			return
+		}
+		// In memory, on the path as it came ("/cp/..."): the control plane
+		// writes its answer straight to the caller, streams included.
+		local.ServeHTTP(w, serverRequest(out, r, r.URL.EscapedPath()))
+		return
 	}
 	resp, err := c.Do(out)
 	if err != nil {
@@ -1087,13 +1053,12 @@ func secretOf(r *http.Request) (cellID, projectID string, ok bool) {
 	return secret.Cell, secret.Project, ok
 }
 
-// CreateIn creates a project in a cell, as the cloud sign-up does there (no
+// createIn creates a project in a cell, as the cloud sign-up does there (no
 // person's credential: the project starts unowned in the cell; the control
 // plane's stub carries its owner). The control plane signs the create for
 // the cell and its body (CreateHeader); a cell refuses a create without it.
 // It returns the cell's answer as it came.
-func CreateIn(ctx context.Context, cellID string, request any) (int, []byte, error) {
-	cfg := Load()
+func createIn(ctx context.Context, cfg Config, cellID string, request any) (int, []byte, error) {
 	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
 		Start(ctx, "cell.create "+cellID, trace.WithSpanKind(trace.SpanKindClient),
 			trace.WithAttributes(attribute.String("zitadel.cell.target", cellID)))
@@ -1187,8 +1152,8 @@ func controlPlaneServes(r *http.Request) bool {
 // control plane's directory (Platform.Placement): found=false when the
 // project is in no cell, an error when nothing could say, also on a cell
 // that reads no copy.
-func lookupPlacement(ctx context.Context, projectID string) (Placement, bool, error) {
-	pf := DefaultPlatform()
+func lookupPlacement(ctx context.Context, cfg Config, projectID string) (Placement, bool, error) {
+	pf := cfg.platform()
 	if pf == nil {
 		return Placement{}, false, errNoPlatform
 	}
@@ -1202,3 +1167,59 @@ func bearerOf(r *http.Request) string {
 	b, _ := cutBearer(r.Header.Get("Authorization"))
 	return b
 }
+
+// serverRequest is out, built as a request to send, as the request a handler
+// in this process serves: path (escaped, with its query), host, caller
+// address and protocol of the request r it came from, its body and headers.
+func serverRequest(out, r *http.Request, escapedPath string) *http.Request {
+	in := out.Clone(out.Context())
+	u, err := url.ParseRequestURI(escapedPath)
+	if err != nil {
+		u = &url.URL{Path: escapedPath}
+	}
+	u.RawQuery = r.URL.RawQuery
+	in.URL = u
+	in.RequestURI = u.RequestURI()
+	in.RemoteAddr = r.RemoteAddr
+	in.Proto, in.ProtoMajor, in.ProtoMinor = r.Proto, r.ProtoMajor, r.ProtoMinor
+	in.TLS = r.TLS
+	if in.Body == nil {
+		in.Body = http.NoBody
+	}
+	return in
+}
+
+// answerWriter runs before on the answer's headers once, when the handler
+// starts its answer, as a relay does to an answer it copies.
+type answerWriter struct {
+	http.ResponseWriter
+	before  func(http.Header)
+	started bool
+}
+
+func (a *answerWriter) WriteHeader(code int) {
+	if !a.started {
+		a.started = true
+		a.before(a.ResponseWriter.Header())
+	}
+	a.ResponseWriter.WriteHeader(code)
+}
+
+func (a *answerWriter) Write(b []byte) (int, error) {
+	if !a.started {
+		a.WriteHeader(http.StatusOK)
+	}
+	return a.ResponseWriter.Write(b)
+}
+
+func (a *answerWriter) Flush() {
+	if !a.started {
+		a.WriteHeader(http.StatusOK)
+	}
+	if f, ok := a.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// Unwrap lets http.ResponseController reach the connection (write deadlines).
+func (a *answerWriter) Unwrap() http.ResponseWriter { return a.ResponseWriter }
