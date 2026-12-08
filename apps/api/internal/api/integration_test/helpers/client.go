@@ -5,6 +5,7 @@ package helpers
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -120,12 +121,14 @@ func (c browserTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			req.URL.RawPath = strings.Replace(req.URL.RawPath, "/projects//", "/projects/"+c.source.Project+"/", 1)
 		}
 	}
-	// A call for the platform's own users, teams and sessions goes to their
-	// /platform paths, as the console and the CLI send it: those are not
-	// project paths.
-	if use, ok := PlatformAccountPath(req.URL.Path); ok {
+	// A call for the platform goes to its /platform path, as the console
+	// and the CLI send it: the platform is not a project path.
+	if use, ok := PlatformPath(req.URL.EscapedPath()); ok {
 		req = req.Clone(req.Context())
 		req.URL.Path, req.URL.RawPath = use, ""
+		if unescaped, err := url.PathUnescape(use); err == nil && unescaped != use {
+			req.URL.Path, req.URL.RawPath = unescaped, use
+		}
 	}
 	switch req.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:

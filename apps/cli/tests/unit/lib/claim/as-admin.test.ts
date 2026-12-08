@@ -27,22 +27,18 @@ const sessionHandlers = [
   http.get(`${SERVER}/console/runtime.json`, () =>
     HttpResponse.json({ console_project_id: "proj_platform", publishable_key: "pk_platform" }),
   ),
-  http.post(`${SERVER}/api/v1/projects/:projectId/auth_attempts`, () => {
+  http.post(`${SERVER}/api/v1/platform/auth_attempts`, () => {
     signIns.push(1);
     return HttpResponse.json({ attempt_id: "att_1" }, { status: 201 });
   }),
-  http.post(
-    `${SERVER}/api/v1/projects/:projectId/auth_attempts/:attempt/challenges`,
-    async ({ request }) => {
-      const { method } = (await request.json()) as { method: string };
-      return HttpResponse.json({ challenge_id: `ch_${method}` }, { status: 201 });
-    },
+  http.post(`${SERVER}/api/v1/platform/auth_attempts/:attempt/challenges`, async ({ request }) => {
+    const { method } = (await request.json()) as { method: string };
+    return HttpResponse.json({ challenge_id: `ch_${method}` }, { status: 201 });
+  }),
+  http.post(`${SERVER}/api/v1/platform/auth_attempts/:attempt/challenges/:challenge/verify`, () =>
+    HttpResponse.json({ attempt_id: "att_1" }),
   ),
-  http.post(
-    `${SERVER}/api/v1/projects/:projectId/auth_attempts/:attempt/challenges/:challenge/verify`,
-    () => HttpResponse.json({ attempt_id: "att_1" }),
-  ),
-  http.post(`${SERVER}/api/v1/projects/:projectId/auth_attempts/:attempt/handoff`, () =>
+  http.post(`${SERVER}/api/v1/platform/auth_attempts/:attempt/handoff`, () =>
     HttpResponse.json({ handoff_token: "handoff_1" }),
   ),
   http.post(

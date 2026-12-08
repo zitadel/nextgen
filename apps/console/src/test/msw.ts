@@ -82,28 +82,39 @@ const shellHandlers = [
 ];
 
 /**
- * The platform's own account paths (`/platform/users`, `/platform/me/...`),
- * which the console calls for the platform project, answered by the platform
- * project's handlers, as the server answers them: a spec mocks a project's
- * users once, whichever project it opens under.
+ * The /platform paths written by hand, which no project path serves (the
+ * server's `platformOwnPaths`): the rest of `/platform` is the platform
+ * project's.
  */
-const platformAccounts = http.all(
-  /\/api\/v1\/platform\/(users|teams|sessions|me)(\/[^?]*)?(\?.*)?$/,
-  async ({ request }) => {
-    const url = new URL(request.url);
-    const platform = getPlatformProjectId();
-    const [, , , , collection = "", ...rest] = url.pathname.split("/");
-    if (
-      !platform ||
-      (collection === "me" && ["projects", "personal_access_tokens"].includes(rest[0] ?? ""))
-    ) {
-      return undefined;
-    }
-    const tail = collection === "me" ? ["users", "me", ...rest] : [collection, ...rest];
-    url.pathname = ["", "api", "v1", "projects", platform, ...tail].join("/");
-    const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
-    return fetch(url, { method: request.method, headers: request.headers, body });
-  },
-);
+const PLATFORM_OWN_PATHS = [
+  /^\/me\/projects$/,
+  /^\/me\/personal_access_tokens(\/[^/]+)?$/,
+  /^\/residencies$/,
+  /^\/search$/,
+  /^\/invitations\/(lookup|accept|reject)$/,
+];
 
-export const server = setupServer(...shellHandlers, platformAccounts);
+/**
+ * The platform's paths (`/platform`, `/platform/users`, `/platform/me/...`,
+ * `/platform/branding`), which the console calls for the platform project,
+ * answered by the platform project's handlers, as the server answers them: a
+ * spec mocks a project's users or branding once, whichever project it opens
+ * under.
+ */
+const platformPaths = http.all(/\/api\/v1\/platform(\/[^?]*)?(\?.*)?$/, async ({ request }) => {
+  const url = new URL(request.url);
+  const platform = getPlatformProjectId();
+  const below = url.pathname.replace(/^.*\/api\/v1\/platform/, "");
+  if (!platform || PLATFORM_OWN_PATHS.some((own) => own.test(below))) {
+    return undefined;
+  }
+  const tail = below === "/me" || below.startsWith("/me/") ? `/users${below}` : below;
+  url.pathname = url.pathname.replace(
+    /\/api\/v1\/platform.*$/,
+    `/api/v1/projects/${platform}${tail}`,
+  );
+  const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
+  return fetch(url, { method: request.method, headers: request.headers, body });
+});
+
+export const server = setupServer(...shellHandlers, platformPaths);

@@ -3,7 +3,7 @@ import { apiBaseUrl, request } from "@/lib/backend/transport";
 import { createZitadelClient, AuthAttemptService } from "@/lib/backend";
 import { LocalServerError } from "./local-server-error";
 import type { LocalAdmin } from "./admin-credential";
-import { PLATFORM_PROJECT_ID, readPlatformRuntime } from "./runtime";
+import { readPlatformRuntime } from "./runtime";
 
 import { Runtime } from "@/lib/runtime";
 
@@ -128,7 +128,7 @@ async function signIn(
     timeoutMs: REQUEST_TIMEOUT_MS,
   });
 
-  const attempts = new AuthAttemptService(client, new URL(serverUrl).origin, PLATFORM_PROJECT_ID);
+  const attempts = new AuthAttemptService(client, new URL(serverUrl).origin, { platform: true });
   const attemptId = await attempts.open();
   // Just the value: the server resolves it against the platform project's
   // designated identifier — the default user schema designates `email`, the

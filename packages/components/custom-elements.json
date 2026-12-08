@@ -6961,9 +6961,9 @@
               }
             },
             {
-              "name": "projectId",
+              "name": "project",
               "type": {
-                "text": "string"
+                "text": "FlowProject"
               }
             },
             {
@@ -6990,9 +6990,9 @@
               }
             },
             {
-              "name": "projectId",
+              "name": "project",
               "type": {
-                "text": "string"
+                "text": "FlowProject"
               }
             },
             {
@@ -7025,9 +7025,9 @@
               }
             },
             {
-              "name": "projectId",
+              "name": "project",
               "type": {
-                "text": "string"
+                "text": "FlowProject"
               }
             },
             {

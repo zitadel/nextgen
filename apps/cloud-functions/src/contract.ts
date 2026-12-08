@@ -19,20 +19,24 @@ import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 export const SIGN_IN_PREFIX = "/cloud/zitadel";
 
 /**
- * Where the server answers the flow operations, beneath a project's own path:
- * `/projects/{project_id}/flows`.
+ * Where the server answers the flow operations, beneath a project's own path
+ * (`/projects/{project_id}/flows`) or the platform's (`/platform/flows`, the
+ * console's sign-in).
  */
 export const FLOW_COLLECTION = "/flows";
 
 /**
  * The widget's two calls that start or advance a sign-in or sign-up, at the
- * base its API client builds from `SIGN_IN_PREFIX`; the first `*` is the
- * project, the second a flow's id. BotID's client marks exactly these, so a
- * write it misses reaches the functions' check unmarked and is refused.
+ * base its API client builds from `SIGN_IN_PREFIX`, in any project and in the
+ * platform's own; after `/projects/` the first `*` is the project, the last
+ * `*` a flow's id. BotID's client marks exactly these, so a write it misses
+ * reaches the functions' check unmarked and is refused.
  */
 export const FLOW_WRITES: readonly { method: "POST"; path: string }[] = [
   { method: "POST", path: `${apiBaseUrl(SIGN_IN_PREFIX)}/projects/*${FLOW_COLLECTION}` },
   { method: "POST", path: `${apiBaseUrl(SIGN_IN_PREFIX)}/projects/*${FLOW_COLLECTION}/*/submit` },
+  { method: "POST", path: `${apiBaseUrl(SIGN_IN_PREFIX)}/platform${FLOW_COLLECTION}` },
+  { method: "POST", path: `${apiBaseUrl(SIGN_IN_PREFIX)}/platform${FLOW_COLLECTION}/*/submit` },
 ];
 
 /**

@@ -55,7 +55,14 @@ const server = setupServer(
     sessionRequests.push(recordSessionRequest(request));
     return new HttpResponse(null, { status: 204 });
   }),
+  http.all(`${API_BASE}/api/v1/*`, ({ request }) => {
+    flowRequests.push(`${request.method} ${new URL(request.url).pathname}`);
+    return HttpResponse.json({ id: "flow_1", step: { id: "identify" } });
+  }),
 );
+
+/** The method and path of each flow request, for the platform's flow paths. */
+const flowRequests: string[] = [];
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: "error" });
@@ -63,6 +70,7 @@ beforeAll(() => {
 
 afterEach(() => {
   sessionRequests.splice(0);
+  flowRequests.splice(0);
   _resetConfigForTesting();
 });
 
@@ -107,6 +115,31 @@ describe("revokeSession", () => {
     expect(sessionRequests).toStrictEqual([
       { method: "GET", credentials: "include", projectId: null },
       { method: "DELETE", credentials: "include", projectId: null },
+    ]);
+  });
+});
+
+describe("flows", () => {
+  it("start, read and submit at the project's paths, or the platform's for a platform handle", async () => {
+    const { client } = resolveApi(
+      configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID }),
+      { projectId: "", proxyPath: "", url: "", publishableKey: "" },
+      "test",
+    );
+
+    for (const project of [PROJECT_ID, { projectId: PROJECT_ID, platform: true }]) {
+      await startFlow(client, project, { purpose: "login" });
+      await getCurrentStep(client, project, "flow_1");
+      await submitStep(client, project, "flow_1", { action: "submit" });
+    }
+
+    expect(flowRequests).toStrictEqual([
+      `POST /api/v1/projects/${PROJECT_ID}/flows`,
+      `GET /api/v1/projects/${PROJECT_ID}/flows/flow_1`,
+      `POST /api/v1/projects/${PROJECT_ID}/flows/flow_1/submit`,
+      "POST /api/v1/platform/flows",
+      "GET /api/v1/platform/flows/flow_1",
+      "POST /api/v1/platform/flows/flow_1/submit",
     ]);
   });
 });

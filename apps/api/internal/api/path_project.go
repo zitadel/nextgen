@@ -46,9 +46,9 @@ func pathProject(path string) (string, bool) {
 }
 
 // withPathProjects puts the path's project into the request's context (see
-// PathProject), after refusing a platform account named by the platform
-// project's path and putting a request for the platform's own accounts on
-// the platform project's path (see platformProjectPath).
+// PathProject), after refusing the platform project's own paths and putting
+// a request for one of the platform's paths on the platform project's path
+// that serves it (see platformProjectPath).
 func withPathProjects(next Router, platformProjectID string) Router {
 	return pathProjectRouter{Router: next, platformProjectID: platformProjectID}
 }
@@ -59,7 +59,7 @@ type pathProjectRouter struct {
 }
 
 func (p pathProjectRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if refusePlatformAccountPath(w, r, p.platformProjectID) {
+	if refusePlatformProjectPath(w, r, p.platformProjectID) {
 		return
 	}
 	r = onPlatformProjectPath(r, p.platformProjectID)
@@ -73,8 +73,8 @@ func (p pathProjectRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // endpoint's in-process requests (see PathProject), as withPathProjects does
 // for the network's. A tool is the project operation it names, for the
 // platform project too (internal/mcp), so its path is the endpoint's own
-// address and not one a caller chose: the refusal of the platform's accounts
-// by the platform project's path is the network's alone.
+// address and not one a caller chose: the refusal of the platform project's
+// own paths is the network's alone.
 func WithToolPathProjects(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if id, ok := pathProject(r.URL.Path); ok {

@@ -10,11 +10,12 @@
  * - `GET    /sessions/me/csrf`  — `getMySessionCsrfToken`
  * - `DELETE /sessions/me`       — `revokeMySession`
  *
- * The platform's own sessions (Zitadel's console signs in to the platform)
- * are not project paths: for a project handle marked `platform`, the session
- * calls go to `/platform/sessions/...` (`exchangePlatformHandoff`,
+ * The platform (Zitadel's console signs in to it) is not a project path: for a
+ * project handle marked `platform`, every call goes to the platform's own
+ * path, `/platform/flows/...` and `/platform/sessions/...` (`createPlatformFlow`,
+ * `submitPlatformFlowStep`, `getPlatformFlowStep`, `exchangePlatformHandoff`,
  * `getMyPlatformSession`, `getMyPlatformSessionCsrfToken`,
- * `revokeMyPlatformSession`). Its flows stay the project's.
+ * `revokeMyPlatformSession`).
  *
  * The wrappers exist for one reason: every API call must run with
  * `credentials: "include"` so the stateless `_zflow_{flow_id}` and session
@@ -33,6 +34,7 @@
  */
 import {
   createFlow,
+  createPlatformFlow,
   exchangeHandoff,
   exchangePlatformHandoff,
   getFlowStep,
@@ -40,9 +42,11 @@ import {
   getMyPlatformSessionCsrfToken,
   getMySession,
   getMySessionCsrfToken,
+  getPlatformFlowStep,
   revokeMyPlatformSession,
   revokeMySession,
   submitFlowStep,
+  submitPlatformFlowStep,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type {
   CreateFlow201,
@@ -74,12 +78,22 @@ export type SessionIdentity = GetMySession200;
  */
 export type SessionProject = Readonly<{ projectId: string; platform?: boolean }>;
 
+/** A flow call's project: a project's id, or the handle that may say it is the platform. */
+export type FlowProject = string | SessionProject;
+
+function sessionProject(project: FlowProject): SessionProject {
+  return typeof project === "string" ? { projectId: project } : project;
+}
+
 export async function startFlow(
   client: ZitadelClient,
-  projectId: string,
+  project: FlowProject,
   input: CreateFlowBody,
 ): Promise<CreateFlow201> {
-  return createFlow(client, projectId, input, apiRequestInit);
+  const { projectId, platform } = sessionProject(project);
+  return platform
+    ? createPlatformFlow(client, input, apiRequestInit)
+    : createFlow(client, projectId, input, apiRequestInit);
 }
 
 // Field validation errors come back as 400 with the step echoed and
@@ -87,12 +101,15 @@ export async function startFlow(
 // everything else bubbles.
 export async function submitStep(
   client: ZitadelClient,
-  projectId: string,
+  project: FlowProject,
   id: string,
   body: SubmitFlowStepBody,
 ): Promise<CreateFlow201> {
+  const { projectId, platform } = sessionProject(project);
   try {
-    return await submitFlowStep(client, projectId, id, body, apiRequestInit);
+    return await (platform
+      ? submitPlatformFlowStep(client, id, body, apiRequestInit)
+      : submitFlowStep(client, projectId, id, body, apiRequestInit));
   } catch (error) {
     if (error instanceof ApiError && error.status === 400 && isFlowResponse(error.body)) {
       return error.body;
@@ -107,10 +124,13 @@ function isFlowResponse(body: unknown): body is CreateFlow201 {
 
 export async function getCurrentStep(
   client: ZitadelClient,
-  projectId: string,
+  project: FlowProject,
   id: string,
 ): Promise<CreateFlow201> {
-  return getFlowStep(client, projectId, id, apiRequestInit);
+  const { projectId, platform } = sessionProject(project);
+  return platform
+    ? getPlatformFlowStep(client, id, apiRequestInit)
+    : getFlowStep(client, projectId, id, apiRequestInit);
 }
 
 /**

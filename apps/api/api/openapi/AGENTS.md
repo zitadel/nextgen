@@ -170,8 +170,15 @@ no command answers to.
 
 - Everything about projects is under `/projects`: creating and listing them,
   and under `/projects/{project_id}/...` one project and all it holds.
-  `/platform/...` is only what is about no project (the signed-in person's
-  own, residencies, search, accepting an invitation).
+  `/platform/...` is what is about no project (the signed-in person's own,
+  residencies, search, accepting an invitation) and the platform's own
+  operations, which the server never answers under `/projects/{its id}`.
+- Those are generated (`api/cmd/gen_platform_paths`): every operation under
+  `/projects/{project_id}/...` gets a `/platform/...` twin in
+  `endpoints/platform/`, marked `x-zitadel-platform-of: <operationId>`, and
+  the spec lists them between the `# BEGIN platform` and `# END platform`
+  markers. Never write one by hand; a project operation the platform must
+  not have goes in the generator's `noTwin`.
 - In the cloud, a project's cell serves its paths, except the project's
   lifecycle and access, which the control plane keeps: the project itself,
   its members, its claim, its grants and its invitations. Each of those says

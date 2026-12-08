@@ -28,7 +28,11 @@ var controlPlaneOperations = []operationRoute{
 // although their method is not GET or HEAD (a query that takes its filter
 // in a body): a region's copy may answer them.
 var readOnlyWrites = []operationRoute{
+	{Method: "POST", Path: "/platform/applications/query", Operation: "queryPlatformApplications"},
+	{Method: "POST", Path: "/platform/grants/query", Operation: "queryPlatformGrants"},
+	{Method: "POST", Path: "/platform/idps/query", Operation: "queryPlatformIdps"},
 	{Method: "POST", Path: "/platform/invitations/lookup", Operation: "lookupInvitation"},
+	{Method: "POST", Path: "/platform/policies/evaluate", Operation: "evaluatePlatformPolicy"},
 	{Method: "POST", Path: "/platform/search", Operation: "search"},
 	{Method: "POST", Path: "/platform/sessions/query", Operation: "queryPlatformSessions"},
 	{Method: "POST", Path: "/platform/teams/query", Operation: "queryPlatformTeams"},

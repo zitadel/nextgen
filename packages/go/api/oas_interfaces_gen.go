@@ -5,6 +5,10 @@ type AcceptInvitationRes interface {
 	acceptInvitationRes()
 }
 
+type AddPlatformOriginRes interface {
+	addPlatformOriginRes()
+}
+
 type AddProjectOriginRes interface {
 	addProjectOriginRes()
 }
@@ -85,12 +89,20 @@ type BrandingCreatedRes interface {
 	brandingCreatedRes()
 }
 
+type BuildPlatformReleaseRes interface {
+	buildPlatformReleaseRes()
+}
+
 type BuildReleaseRes interface {
 	buildReleaseRes()
 }
 
 type CancelInvitationRes interface {
 	cancelInvitationRes()
+}
+
+type CancelPlatformInvitationRes interface {
+	cancelPlatformInvitationRes()
 }
 
 type CompletePlatformUserPasskeyRegistrationRes interface {
@@ -135,6 +147,38 @@ type CreateInvitationRes interface {
 
 type CreateMyPersonalAccessTokenRes interface {
 	createMyPersonalAccessTokenRes()
+}
+
+type CreatePlatformAuthAttemptChallengeRes interface {
+	createPlatformAuthAttemptChallengeRes()
+}
+
+type CreatePlatformAuthAttemptHandoffRes interface {
+	createPlatformAuthAttemptHandoffRes()
+}
+
+type CreatePlatformAuthAttemptRes interface {
+	createPlatformAuthAttemptRes()
+}
+
+type CreatePlatformDeploymentRes interface {
+	createPlatformDeploymentRes()
+}
+
+type CreatePlatformFlowRes interface {
+	createPlatformFlowRes()
+}
+
+type CreatePlatformGrantRes interface {
+	createPlatformGrantRes()
+}
+
+type CreatePlatformInvitationRes interface {
+	createPlatformInvitationRes()
+}
+
+type CreatePlatformReleaseRes interface {
+	createPlatformReleaseRes()
 }
 
 type CreatePlatformSessionRes interface {
@@ -201,12 +245,20 @@ type DeleteGrantRes interface {
 	deleteGrantRes()
 }
 
+type DeletePlatformGrantRes interface {
+	deletePlatformGrantRes()
+}
+
 type DeletePlatformTeamMembershipRes interface {
 	deletePlatformTeamMembershipRes()
 }
 
 type DeletePlatformUserRes interface {
 	deletePlatformUserRes()
+}
+
+type DeletePlatformVariableRes interface {
+	deletePlatformVariableRes()
 }
 
 type DeleteTeamMembershipRes interface {
@@ -223,6 +275,10 @@ type DeleteVariableRes interface {
 
 type DeploymentCreatedRes interface {
 	deploymentCreatedRes()
+}
+
+type EvaluatePlatformPolicyRes interface {
+	evaluatePlatformPolicyRes()
 }
 
 type EvaluatePolicyRes interface {
@@ -353,6 +409,78 @@ type GetOAuthSettingsRes interface {
 	getOAuthSettingsRes()
 }
 
+type GetPlatformApplicationRes interface {
+	getPlatformApplicationRes()
+}
+
+type GetPlatformApplicationRevisionRes interface {
+	getPlatformApplicationRevisionRes()
+}
+
+type GetPlatformAuthAttemptRes interface {
+	getPlatformAuthAttemptRes()
+}
+
+type GetPlatformBrandingRes interface {
+	getPlatformBrandingRes()
+}
+
+type GetPlatformDeploymentRes interface {
+	getPlatformDeploymentRes()
+}
+
+type GetPlatformEventRes interface {
+	getPlatformEventRes()
+}
+
+type GetPlatformFlowDefinitionRes interface {
+	getPlatformFlowDefinitionRes()
+}
+
+type GetPlatformFlowStepRes interface {
+	getPlatformFlowStepRes()
+}
+
+type GetPlatformGrantRes interface {
+	getPlatformGrantRes()
+}
+
+type GetPlatformIdpRes interface {
+	getPlatformIdpRes()
+}
+
+type GetPlatformIdpRevisionRes interface {
+	getPlatformIdpRevisionRes()
+}
+
+type GetPlatformInvitationRes interface {
+	getPlatformInvitationRes()
+}
+
+type GetPlatformOAuthSettingsRes interface {
+	getPlatformOAuthSettingsRes()
+}
+
+type GetPlatformPolicyRes interface {
+	getPlatformPolicyRes()
+}
+
+type GetPlatformPolicyRevisionRes interface {
+	getPlatformPolicyRevisionRes()
+}
+
+type GetPlatformReleaseRes interface {
+	getPlatformReleaseRes()
+}
+
+type GetPlatformRes interface {
+	getPlatformRes()
+}
+
+type GetPlatformSchemaRes interface {
+	getPlatformSchemaRes()
+}
+
 type GetPlatformSessionRes interface {
 	getPlatformSessionRes()
 }
@@ -367,6 +495,10 @@ type GetPlatformUserPasswordStateRes interface {
 
 type GetPlatformUserRes interface {
 	getPlatformUserRes()
+}
+
+type GetPlatformVariableRes interface {
+	getPlatformVariableRes()
 }
 
 type GetPolicyRes interface {
@@ -529,6 +661,58 @@ type ListMyTeamsRes interface {
 	listMyTeamsRes()
 }
 
+type ListPlatformBrandingRes interface {
+	listPlatformBrandingRes()
+}
+
+type ListPlatformDeploymentVariablesRes interface {
+	listPlatformDeploymentVariablesRes()
+}
+
+type ListPlatformDeploymentsRes interface {
+	listPlatformDeploymentsRes()
+}
+
+type ListPlatformEventsRes interface {
+	listPlatformEventsRes()
+}
+
+type ListPlatformFlowDefinitionsRes interface {
+	listPlatformFlowDefinitionsRes()
+}
+
+type ListPlatformIdpRevisionsRes interface {
+	listPlatformIdpRevisionsRes()
+}
+
+type ListPlatformInvitationsRes interface {
+	listPlatformInvitationsRes()
+}
+
+type ListPlatformMembersRes interface {
+	listPlatformMembersRes()
+}
+
+type ListPlatformPoliciesRes interface {
+	listPlatformPoliciesRes()
+}
+
+type ListPlatformPolicyRevisionsRes interface {
+	listPlatformPolicyRevisionsRes()
+}
+
+type ListPlatformPreviewsRes interface {
+	listPlatformPreviewsRes()
+}
+
+type ListPlatformReleasesRes interface {
+	listPlatformReleasesRes()
+}
+
+type ListPlatformSchemasRes interface {
+	listPlatformSchemasRes()
+}
+
 type ListPlatformUserIdentityLinksRes interface {
 	listPlatformUserIdentityLinksRes()
 }
@@ -539,6 +723,10 @@ type ListPlatformUserPasskeysRes interface {
 
 type ListPlatformUserTeamsRes interface {
 	listPlatformUserTeamsRes()
+}
+
+type ListPlatformVariablesRes interface {
+	listPlatformVariablesRes()
 }
 
 type ListPoliciesRes interface {
@@ -645,6 +833,30 @@ type PublishIdpRes interface {
 	publishIdpRes()
 }
 
+type PublishPlatformApplicationRes interface {
+	publishPlatformApplicationRes()
+}
+
+type PublishPlatformBrandingRes interface {
+	publishPlatformBrandingRes()
+}
+
+type PublishPlatformFlowDefinitionRes interface {
+	publishPlatformFlowDefinitionRes()
+}
+
+type PublishPlatformIdpRes interface {
+	publishPlatformIdpRes()
+}
+
+type PublishPlatformPolicyRes interface {
+	publishPlatformPolicyRes()
+}
+
+type PublishPlatformSchemaRes interface {
+	publishPlatformSchemaRes()
+}
+
 type PublishPolicyRes interface {
 	publishPolicyRes()
 }
@@ -663,6 +875,18 @@ type QueryGrantsRes interface {
 
 type QueryIdpsRes interface {
 	queryIdpsRes()
+}
+
+type QueryPlatformApplicationsRes interface {
+	queryPlatformApplicationsRes()
+}
+
+type QueryPlatformGrantsRes interface {
+	queryPlatformGrantsRes()
+}
+
+type QueryPlatformIdpsRes interface {
+	queryPlatformIdpsRes()
 }
 
 type QueryPlatformSessionsRes interface {
@@ -705,6 +929,14 @@ type ReleaseRevokedRes interface {
 	releaseRevokedRes()
 }
 
+type RemovePlatformOriginRes interface {
+	removePlatformOriginRes()
+}
+
+type RemovePlatformPreviewRes interface {
+	removePlatformPreviewRes()
+}
+
 type RemoveProjectOriginRes interface {
 	removeProjectOriginRes()
 }
@@ -745,6 +977,10 @@ type RevokeMySessionRes interface {
 	revokeMySessionRes()
 }
 
+type RevokePlatformReleaseRes interface {
+	revokePlatformReleaseRes()
+}
+
 type RevokePlatformSessionRes interface {
 	revokePlatformSessionRes()
 }
@@ -769,8 +1005,16 @@ type RollbackDeploymentRes interface {
 	rollbackDeploymentRes()
 }
 
+type RollbackPlatformDeploymentRes interface {
+	rollbackPlatformDeploymentRes()
+}
+
 type RotateApplicationClientSecretRes interface {
 	rotateApplicationClientSecretRes()
+}
+
+type RotatePlatformApplicationClientSecretRes interface {
+	rotatePlatformApplicationClientSecretRes()
 }
 
 type SchemaCreatedRes interface {
@@ -797,6 +1041,10 @@ type SetPlatformUserPasswordRes interface {
 	setPlatformUserPasswordRes()
 }
 
+type SetPlatformVariablesRes interface {
+	setPlatformVariablesRes()
+}
+
 type SetUserPasswordRes interface {
 	setUserPasswordRes()
 }
@@ -807,6 +1055,10 @@ type SetVariablesRes interface {
 
 type SubmitFlowStepRes interface {
 	submitFlowStepRes()
+}
+
+type SubmitPlatformFlowStepRes interface {
+	submitPlatformFlowStepRes()
 }
 
 type TeamCreatedRes interface {
@@ -831,6 +1083,10 @@ type UpdateMyPlatformUserRes interface {
 
 type UpdateMyUserRes interface {
 	updateMyUserRes()
+}
+
+type UpdatePlatformRes interface {
+	updatePlatformRes()
 }
 
 type UpdatePlatformTeamRes interface {
@@ -879,4 +1135,8 @@ type VariableSetRes interface {
 
 type VerifyAuthAttemptChallengeRes interface {
 	verifyAuthAttemptChallengeRes()
+}
+
+type VerifyPlatformAuthAttemptChallengeRes interface {
+	verifyPlatformAuthAttemptChallengeRes()
 }
