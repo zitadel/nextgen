@@ -7,16 +7,16 @@ import {
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
   RESOURCE_HEADER,
-  RESOURCE_MENU_CELL_NARROW,
   RESOURCE_ROW_ICON,
   RESOURCE_TABLE_FIXED,
   RESOURCE_TABLE_TOP,
-  RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
   ResourceHeaderRow,
+  ResourceMenuCell,
   ResourceMenuHead,
   ResourceRow,
+  ResourceScrollCard,
   ResourceTitle,
   RowMenu,
 } from "@/components/resource-list";
@@ -114,7 +114,7 @@ function WebhooksScreen() {
         </p>
       )}
 
-      <div className={`${RESOURCE_TABLE_WRAP} ${RESOURCE_TABLE_TOP}`}>
+      <ResourceScrollCard className={RESOURCE_TABLE_TOP}>
         <Table className={RESOURCE_TABLE_FIXED}>
           <TableHeader>
             <ResourceHeaderRow>
@@ -133,7 +133,7 @@ function WebhooksScreen() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </ResourceScrollCard>
 
       <WebhookSecretDialog secret={secret} onClose={() => setSecret(undefined)} />
     </Page>
@@ -178,7 +178,7 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
       <TableCell className={RESOURCE_CELL_MUTED}>
         {webhook.last_delivered_at ? formatRecent(webhook.last_delivered_at) : "Never"}
       </TableCell>
-      <TableCell className={RESOURCE_MENU_CELL_NARROW}>
+      <ResourceMenuCell narrow>
         <RowMenu name={webhook.url}>
           <DropdownMenuItem asChild>
             <Link to="/webhooks/$webhookId" params={params}>
@@ -186,7 +186,7 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
             </Link>
           </DropdownMenuItem>
         </RowMenu>
-      </TableCell>
+      </ResourceMenuCell>
     </ResourceRow>
   );
 }
