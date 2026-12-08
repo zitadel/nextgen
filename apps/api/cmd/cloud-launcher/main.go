@@ -17,6 +17,9 @@
 //     During a rotation MASTER_KEY_PREVIOUS_PEM_B64 and MASTER_KEY_PREVIOUS_ID
 //     add the key the data is still wrapped with, marked for decryption only;
 //     the server re-wraps every project key to the current one at startup.
+//     A cell's function takes its own key, CLOUD_<CELL>_MASTER_KEY_*, where
+//     the deployment names one, as it does its hop key and its login to the
+//     control plane's writer (region.go).
 //   - The optional bootstrap admin document, BOOTSTRAP_ADMIN_USER_JSON_B64,
 //     becomes a --user-file of the seeding.
 //   - The audit event purge. A function runs only while it serves a request,

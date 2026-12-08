@@ -1,6 +1,7 @@
 package cell
 
 import (
+	"encoding/base64"
 	"net/http/httptest"
 	"testing"
 
@@ -113,5 +114,30 @@ func TestBasesAddressServersDirectly(t *testing.T) {
 	}
 	if got := direct.ControlPlaneBase(); got != "https://cp.run.app" {
 		t.Fatalf("direct control plane base = %q", got)
+	}
+}
+
+// TestAHopKeyComesInBase64: NEXTGEN_CELL_HOP_KEY carries the key's bytes
+// in any base64 an environment variable holds; anything else is no key.
+func TestAHopKeyComesInBase64(t *testing.T) {
+	key := DeriveHopKey([]byte("secret"), "us1")
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		cfg := fromEnv(func(k string) string {
+			if k == "NEXTGEN_CELL_HOP_KEY" {
+				return enc.EncodeToString(key) + "\n"
+			}
+			return ""
+		})
+		if string(cfg.HopKey) != string(key) {
+			t.Fatalf("decoded %x, want %x", cfg.HopKey, key)
+		}
+	}
+	for _, bad := range []string{"not a key", base64.StdEncoding.EncodeToString([]byte("short"))} {
+		if _, err := DecodeHopKey(bad); err == nil {
+			t.Fatalf("%q decoded", bad)
+		}
+		if got := hopKeyFromEnv(bad); got != nil {
+			t.Fatalf("%q became a key", bad)
+		}
 	}
 }

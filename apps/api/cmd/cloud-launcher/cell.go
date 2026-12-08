@@ -72,6 +72,9 @@ func applyCell() error {
 			return err
 		}
 	}
+	if err := applyRegionSecrets(id, upper); err != nil {
+		return fmt.Errorf("cell %s: %w", id, err)
+	}
 	if err := os.Setenv("NEXTGEN_CELL_ID", id); err != nil {
 		return err
 	}

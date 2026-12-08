@@ -185,7 +185,7 @@ func fromEnv(getenv func(string) string) Config {
 	loaded := Config{
 		Self:      strings.TrimSpace(getenv("NEXTGEN_CELL_ID")),
 		Secret:    []byte(getenv("NEXTGEN_CELL_HOP_SECRET")),
-		HopKey:    []byte(getenv("NEXTGEN_CELL_HOP_KEY")),
+		HopKey:    hopKeyFromEnv(getenv("NEXTGEN_CELL_HOP_KEY")),
 		Bypass:    strings.TrimSpace(getenv("NEXTGEN_CELL_BYPASS")),
 		Base:      strings.TrimRight(strings.TrimSpace(getenv("NEXTGEN_CELL_BASE")), "/"),
 		Directory: getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
@@ -339,9 +339,46 @@ func (c Config) hopKey(cellID string) []byte {
 	if len(c.Secret) == 0 {
 		return nil
 	}
-	m := hmac.New(sha256.New, c.Secret)
+	return DeriveHopKey(c.Secret, cellID)
+}
+
+// DeriveHopKey is the hop key the hop secret derives for cellID: the key a
+// cell given only its own (NEXTGEN_CELL_HOP_KEY) holds.
+func DeriveHopKey(secret []byte, cellID string) []byte {
+	m := hmac.New(sha256.New, secret)
 	m.Write([]byte("cell-hop:" + cellID))
 	return m.Sum(nil)
+}
+
+// DecodeHopKey reads NEXTGEN_CELL_HOP_KEY: the key's 32 bytes in base64,
+// standard or URL-safe, padded or not, as an environment variable can carry
+// them.
+func DecodeHopKey(v string) ([]byte, error) {
+	v = strings.TrimSpace(v)
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		if key, err := enc.DecodeString(v); err == nil {
+			if len(key) != sha256.Size {
+				return nil, fmt.Errorf("a hop key is %d bytes, this one %d", sha256.Size, len(key))
+			}
+			return key, nil
+		}
+	}
+	return nil, errors.New("a hop key is base64")
+}
+
+// hopKeyFromEnv is NEXTGEN_CELL_HOP_KEY decoded, nil when it is unset or
+// not a key: a cell without a key of its own derives nothing and verifies
+// nothing, and says so.
+func hopKeyFromEnv(v string) []byte {
+	if strings.TrimSpace(v) == "" {
+		return nil
+	}
+	key, err := DecodeHopKey(v)
+	if err != nil {
+		slog.Error("cell: NEXTGEN_CELL_HOP_KEY is not a hop key; ignoring it", slog.Any("error", err))
+		return nil
+	}
+	return key
 }
 
 // VerifyHop returns what a hop bearer says, if its signature holds and it
