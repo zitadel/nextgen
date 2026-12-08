@@ -4,6 +4,7 @@ import { Paging } from "@zitadel/api/runtime/paging";
 import { ApiService, type Page, type PageOptions } from "@/lib/backend/api-service";
 import { pagedFunctions, type ZitadelClient } from "@/lib/backend/client";
 import { NotFoundError } from "@/lib/backend/errors";
+import { GetUserParams } from "@/lib/backend/schemas";
 
 /** What narrows a query of the project's users: its filters, sorts and page size. */
 export type UserQuery = Readonly<QueryUsersBody>;
@@ -48,6 +49,57 @@ export class UserService extends ApiService {
       items: collected.items,
       next: collected.next,
     };
+  }
+
+  /**
+   * Read the user a reference names: their identifier, or their id.
+   *
+   * @remarks
+   * An identifier is matched first, because any text can be one, an id-shaped
+   * `user_alice` included. The server finds an identifier only by its start,
+   * folding case as sign-in does, and orders what it finds by identifier, so
+   * the first user it answers is the one whose identifier is the reference
+   * when any is. That user is told from one whose identifier merely starts
+   * with it by folding both in full, lower then upper then lower, so
+   * `STRASSE` and `ẞ` are `straße` and `ß` as the server's Unicode folding
+   * has them. A reference no user's identifier is, spelled as a user id, is
+   * then read as one.
+   *
+   * @param reference - The user's identifier or id.
+   * @returns The user.
+   * @throws NotFoundError when the project holds no user of that identifier
+   * or id.
+   */
+  async get(reference: string): Promise<QueriedUser> {
+    const first = await this.page({
+      limit: 1,
+      filter: [
+        {
+          field: "identifier",
+          operation: "starts_with",
+          value: reference,
+        },
+      ],
+    });
+    const user = first.items[0];
+    if (
+      user?.identifier?.toLowerCase().toUpperCase().toLowerCase() ===
+      reference.toLowerCase().toUpperCase().toLowerCase()
+    ) {
+      return user;
+    }
+    if (GetUserParams.shape.user_id.safeParse(reference).success) {
+      try {
+        return await this.client.getUser(reference);
+      } catch (error) {
+        if (!(error instanceof NotFoundError) || error.status !== 404) {
+          throw error;
+        }
+      }
+    }
+    throw new NotFoundError(`No user named "${reference}"`, {
+      hint: "Run `user list` to see the users this project has.",
+    });
   }
 
   /**

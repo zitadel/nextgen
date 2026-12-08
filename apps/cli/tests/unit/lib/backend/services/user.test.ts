@@ -4,9 +4,12 @@ import { describe, expect } from "vitest";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
-import { ForbiddenError } from "@/lib/backend/errors";
+import { ForbiddenError, NotFoundError } from "@/lib/backend/errors";
 import { UserService } from "@/lib/backend/services/user";
 import { answering, refusal } from "@tests/helpers/api-answers";
+
+/** A user as the server lists and reads them. */
+const ADA = { id: "user_1", identifier: "ada@example.com" } as const;
 
 /** Answers what a user holds: a password, no passkey and one identity link. */
 function answeringCredentials(server: SetupServer): void {
@@ -34,6 +37,104 @@ describe("UserService.exists", () => {
     await new UserService(client).exists();
 
     expect(queried.map(({ body }) => body)).toEqual([{ limit: 1 }]);
+  });
+});
+
+describe("UserService.get", () => {
+  it("finds a user by their identifier, ignoring case", async ({ server, client }) => {
+    answering(server, "queryUsers", { users: [ADA] });
+
+    await expect(new UserService(client).get("Ada@Example.com")).resolves.toEqual(ADA);
+  });
+
+  it.for([
+    { identifier: "straße@example.com", reference: "STRASSE@example.com" },
+    { identifier: "ẞ@example.com", reference: "ss@example.com" },
+  ])(
+    "folds $reference in full to find $identifier, as the server does",
+    async (testCase, { server, client }) => {
+      answering(server, "queryUsers", {
+        users: [{ id: "user_1", identifier: testCase.identifier }],
+      });
+
+      await expect(new UserService(client).get(testCase.reference)).resolves.toEqual({
+        id: "user_1",
+        identifier: testCase.identifier,
+      });
+    },
+  );
+
+  it("asks for the first user whose identifier starts with it", async ({ server, client }) => {
+    const queried = answering(server, "queryUsers", { users: [ADA] });
+
+    await new UserService(client).get("ada@example.com");
+
+    expect(queried.map(({ body }) => body)).toEqual([
+      {
+        limit: 1,
+        filter: [{ field: "identifier", operation: "starts_with", value: "ada@example.com" }],
+      },
+    ]);
+  });
+
+  it("finds an identifier spelled as a user id by the identifier", async ({ server, client }) => {
+    answering(server, "queryUsers", { users: [{ id: "user_1", identifier: "user_alice" }] });
+
+    await expect(new UserService(client).get("user_alice")).resolves.toEqual({
+      id: "user_1",
+      identifier: "user_alice",
+    });
+  });
+
+  it("reads a reference no identifier is as a user id", async ({ server, client }) => {
+    answering(server, "queryUsers", { users: [] });
+    answering(server, "getUser", ADA);
+
+    await expect(new UserService(client).get("user_1")).resolves.toEqual(ADA);
+  });
+
+  it("fails as the server failed when reading an id fails otherwise", async ({
+    server,
+    client,
+  }) => {
+    answering(server, "queryUsers", { users: [] });
+    answering(server, "getUser", refusal(403, "user.permission_denied"));
+
+    const error = await rejectionOf(() => {
+      return new UserService(client).get("user_1");
+    });
+
+    expect(error).toBeInstanceOf(ForbiddenError);
+  });
+
+  describe("when the project holds no such user", () => {
+    it.for([
+      {
+        reference: "ada@example.com",
+        answers: [],
+      },
+      {
+        reference: "user_9",
+        answers: [["getUser", refusal(404, "user.not_found")]],
+      },
+    ] as const)("refuses $reference as not found", async (testCase, { server, client }) => {
+      answering(server, "queryUsers", {
+        users: [{ id: "user_1", identifier: `${testCase.reference}.au` }],
+      });
+      testCase.answers.forEach(([operation, answer]) => {
+        answering(server, operation, answer);
+      });
+
+      const error = await rejectionOf(() => {
+        return new UserService(client).get(testCase.reference);
+      });
+
+      expect(error).toBeInstanceOf(NotFoundError);
+      expect(error).toMatchObject({
+        message: `No user named "${testCase.reference}"`,
+        hint: "Run `user list` to see the users this project has.",
+      });
+    });
   });
 });
 
