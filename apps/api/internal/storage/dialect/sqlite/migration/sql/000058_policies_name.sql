@@ -34,7 +34,7 @@ SET pointers = (
                 WHEN 'auth.client.admit' THEN 'client_admission'
                 ELSE e.value ->> 'handle'
             END)
-        ELSE e.value END))
+        ELSE e.value END) ORDER BY e.key)
     FROM json_each(releases.pointers) AS e
 )
 WHERE EXISTS (SELECT 1 FROM json_each(releases.pointers) AS e WHERE e.value ->> 'kind' = 'policy');
@@ -52,7 +52,7 @@ SET pointers = (
                 WHEN 'client_admission' THEN 'auth.client.admit'
                 ELSE e.value ->> 'handle'
             END)
-        ELSE e.value END))
+        ELSE e.value END) ORDER BY e.key)
     FROM json_each(releases.pointers) AS e
 )
 WHERE EXISTS (SELECT 1 FROM json_each(releases.pointers) AS e WHERE e.value ->> 'kind' = 'policy');
