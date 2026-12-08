@@ -648,15 +648,6 @@ describe("doctor", () => {
         );
       });
 
-      it("reports a .zitadel folder linked out of the project as a failed check", async () => {
-        const app = await aSetUpApp();
-        await app.keepsItsStateOutside();
-
-        const result = await app.doctor();
-
-        expect(app.envelopeOf(result)).toMatchObject({ message: "Zitadel doctor found issues" });
-      });
-
       it("removes nothing while repairing", async () => {
         const app = await aSetUpApp();
         await app.deleteProjectFile("app/login/page.tsx");

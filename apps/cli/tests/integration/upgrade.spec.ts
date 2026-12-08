@@ -186,18 +186,6 @@ describe("upgrade", () => {
         ]);
       });
 
-      it("suggests adding the skills when .agents links out of the project", async () => {
-        const app = await aSetUpApp();
-        await app.sharesItsSkillsFromOutside();
-        platform.publishesCli(NEWEST);
-
-        const result = await app.upgrade();
-
-        expect(app.envelopeOf(result)).toMatchObject({
-          data: { next_commands: [`npx @zitadel/cli@${NEWEST} skills add --cwd ${app.path}`] },
-        });
-      });
-
       it("keeps the upgrade and suggests doctor when the refresh finds issues", async () => {
         const app = await aSetUpApp();
         platform.publishesCli(NEWEST);

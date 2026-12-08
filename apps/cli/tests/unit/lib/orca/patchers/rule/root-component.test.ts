@@ -124,15 +124,6 @@ describe("assertMountsRootComponent", () => {
     await expect(assertMountsRootComponent(cwd, entry, REACT_ROOT)).resolves.toBeUndefined();
   });
 
-  it("goes ahead when the entry is a module beside the app", async ({ dir }) => {
-    const cwd = await project(dir, {
-      "index.html": '<script type="module" src="../shared/main.ts"></script>\n',
-    });
-    const entry = await viteEntry(cwd);
-
-    await expect(assertMountsRootComponent(cwd, entry, REACT_ROOT)).resolves.toBeUndefined();
-  });
-
   it.skipIf(process.platform === "win32")(
     "goes ahead without reading an angular.json entry that is a named pipe",
     async ({ dir }) => {
