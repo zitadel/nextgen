@@ -333,8 +333,8 @@ func TestManagementAuthz(t *testing.T) {
 			require.NoError(t, err)
 			require.IsType(t, &api.GetProjectNotFound{}, missingResp, helpers.MustMarshal(t, missingResp))
 
-			assert.Equal(t, "proj.not_found", string(foreignResp.(*api.GetProjectNotFound).Code))
-			assert.Equal(t, foreignResp.(*api.GetProjectNotFound).Code, missingResp.(*api.GetProjectNotFound).Code,
+			assert.Equal(t, "proj.not_found", string(errorOf(t, foreignResp).Code))
+			assert.Equal(t, errorOf(t, foreignResp).Code, errorOf(t, missingResp).Code,
 				"foreign and nonexistent projects must answer identically")
 
 			okResp, err := ownClient.GetProject(t.Context(), api.GetProjectParams{ProjectID: victimID})
@@ -638,46 +638,110 @@ func TestGetAuthzTeamScopedOnlyAllow(t *testing.T) {
 	assertAuthzError(t, createResp, "team.permission_denied")
 }
 
-// errorResponseParts pulls the status and error body out of any error-shaped
-// response the generated client returns. Three shapes exist:
-//
-//   - an operation whose contract declares an operation-specific default
-//     response decodes into a <Operation>ErrorResponseStatusCode wrapper, which
-//     carries the status beside a discriminated union of that operation's
-//     errors;
-//   - an operation still on the shared default decodes into the generic
-//     *api.ErrorDetailsStatusCode;
-//   - a declared status decodes into a bare ErrorDetails-shaped value that does
-//     not carry its status at all, reported here as 0.
-//
-// The wrapper is matched structurally rather than by listing its types, so
-// wiring another operation to an operation-specific response needs no case
-// added here.
-func errorResponseParts(t *testing.T, resp any) (status int, code, message string, ok bool) {
+// statusByTypeSuffix reads the HTTP status code from the name of the generated
+// type an error response decodes into: the contract lists every error under
+// its status, and the client names each response after it (GetProjectNotFound),
+// longest phrase first so that "NotImplemented" is not read as "NotFound".
+var statusByTypeSuffix = []struct {
+	suffix string
+	status int
+}{
+	{"InternalServerError", http.StatusInternalServerError},
+	{"ServiceUnavailable", http.StatusServiceUnavailable},
+	{"MethodNotAllowed", http.StatusMethodNotAllowed},
+	{"NotImplemented", http.StatusNotImplemented},
+	{"TooManyRequests", http.StatusTooManyRequests},
+	{"Unauthorized", http.StatusUnauthorized},
+	{"BadRequest", http.StatusBadRequest},
+	{"Forbidden", http.StatusForbidden},
+	{"NotFound", http.StatusNotFound},
+	{"Conflict", http.StatusConflict},
+	{"Gone", http.StatusGone},
+}
+
+// apiError is an error response read the way a caller sees it, whichever
+// generated type carried it.
+type apiError struct {
+	StatusCode int
+	Code       api.ErrorCode
+	Message    string
+	Details    json.RawMessage
+}
+
+// detailsAs decodes the error's `details` into v, for a test that reads a
+// field a particular error carries.
+func (e apiError) detailsAs(t *testing.T, v any) {
+	t.Helper()
+	require.NoError(t, json.Unmarshal(e.Details, v), string(e.Details))
+}
+
+// errorOf reads the status, code, message and details out of an error
+// response of any generated type: a status the operation lists decodes into a
+// type named after it, and any other status into the shared
+// *api.ErrorDetailsStatusCode, which carries its status itself.
+func errorOf(t *testing.T, resp any) apiError {
 	t.Helper()
 
-	if e, isGeneric := resp.(*api.ErrorDetailsStatusCode); isGeneric {
-		return e.StatusCode, string(e.Response.Code), e.Response.Message, true
-	}
-
 	body := resp
-	if v := reflect.Indirect(reflect.ValueOf(resp)); v.Kind() == reflect.Struct {
-		statusField := v.FieldByName("StatusCode")
-		responseField := v.FieldByName("Response")
-		if statusField.IsValid() && statusField.Kind() == reflect.Int && responseField.IsValid() {
-			status = int(statusField.Int())
-			body = responseField.Interface()
-		}
+	status := 0
+	if e, isShared := resp.(*api.ErrorDetailsStatusCode); isShared {
+		body = &e.Response
+		status = e.StatusCode
 	}
 
 	var parsed struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
+		Code    string          `json:"code"`
+		Message string          `json:"message"`
+		Details json.RawMessage `json:"details"`
 	}
-	if json.Unmarshal([]byte(helpers.MustMarshal(t, body)), &parsed) != nil || parsed.Code == "" {
-		return 0, "", "", false
+	require.NoError(t, json.Unmarshal([]byte(helpers.MustMarshal(t, body)), &parsed), "%T", resp)
+	require.NotEmpty(t, parsed.Code, "response is not error-shaped: %T: %s", resp, helpers.MustMarshal(t, resp))
+
+	if status == 0 {
+		name := reflect.TypeOf(resp).Elem().Name()
+		for _, candidate := range statusByTypeSuffix {
+			if strings.HasSuffix(name, candidate.suffix) {
+				status = candidate.status
+				break
+			}
+		}
 	}
-	return status, parsed.Code, parsed.Message, true
+	return apiError{StatusCode: status, Code: api.ErrorCode(parsed.Code), Message: parsed.Message, Details: parsed.Details}
+}
+
+// errorOfFailure reads the error a call returned as its Go error: a status the
+// operation does not list arrives as the shared *api.ErrorDetailsStatusCode,
+// which the client returns as an error rather than as a response.
+func errorOfFailure(t *testing.T, err error) apiError {
+	t.Helper()
+
+	var shared *api.ErrorDetailsStatusCode
+	require.ErrorAs(t, err, &shared)
+	return errorOf(t, shared)
+}
+
+// expectedError is the status and error body a test expects, written without
+// saying which generated Go type carries it.
+type expectedError struct {
+	StatusCode int
+	Response   api.ErrorDetails
+}
+
+// errorResponseParts pulls the status and error body out of any error-shaped
+// response the generated client returns, reporting false when it is not one.
+func errorResponseParts(t *testing.T, resp any) (status int, code, message string, ok bool) {
+	t.Helper()
+
+	if _, isShared := resp.(*api.ErrorDetailsStatusCode); !isShared {
+		var parsed struct {
+			Code string `json:"code"`
+		}
+		if json.Unmarshal([]byte(helpers.MustMarshal(t, resp)), &parsed) != nil || parsed.Code == "" {
+			return 0, "", "", false
+		}
+	}
+	got := errorOf(t, resp)
+	return got.StatusCode, string(got.Code), got.Message, true
 }
 
 // authzErrorParts extracts (status, code) from any error-shaped response.
