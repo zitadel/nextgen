@@ -100,7 +100,7 @@ func TestCreateTeam(t *testing.T) {
 				require.NoError(t, err)
 
 				require.IsType(t, &api.CreateTeamConflict{}, resp, helpers.MustMarshal(t, resp))
-				conflict := resp.(*api.CreateTeamConflict)
+				conflict := errorOf(t, resp)
 				assert.Equal(t, api.ErrorCode("team.already_exists"), conflict.Code)
 			})
 		}
@@ -115,7 +115,7 @@ func TestCreateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.CreateTeamBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			badRequest := resp.(*api.CreateTeamBadRequest)
+			badRequest := errorOf(t, resp)
 			assert.Equal(t, api.ErrorCode("req.invalid"), badRequest.Code)
 		})
 
@@ -149,7 +149,7 @@ func TestCreateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.CreateTeamBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			badRequest := resp.(*api.CreateTeamBadRequest)
+			badRequest := errorOf(t, resp)
 			assert.Equal(t, api.ErrorCode("team.name_invalid"), badRequest.Code)
 		})
 	})
@@ -273,7 +273,7 @@ func TestGetTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.GetTeamNotFound{}, resp, helpers.MustMarshal(t, resp))
-			notFound := resp.(*api.GetTeamNotFound)
+			notFound := errorOf(t, resp)
 			assert.Equal(t, api.ErrorCode("team.team_not_found"), notFound.Code)
 		})
 	})
@@ -390,7 +390,7 @@ func TestUpdateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.UpdateTeamBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			badRequest := resp.(*api.UpdateTeamBadRequest)
+			badRequest := errorOf(t, resp)
 			assert.Equal(t, api.ErrorCode("team.name_invalid"), badRequest.Code)
 		})
 
@@ -411,7 +411,7 @@ func TestUpdateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.UpdateTeamBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			badRequest := resp.(*api.UpdateTeamBadRequest)
+			badRequest := errorOf(t, resp)
 			assert.Equal(t, api.ErrorCode("team.name_invalid"), badRequest.Code)
 		})
 
@@ -426,7 +426,7 @@ func TestUpdateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.UpdateTeamNotFound{}, resp, helpers.MustMarshal(t, resp))
-			notFound := resp.(*api.UpdateTeamNotFound)
+			notFound := errorOf(t, resp)
 			assert.Equal(t, api.ErrorCode("team.team_not_found"), notFound.Code)
 		})
 
@@ -450,7 +450,7 @@ func TestUpdateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			require.IsType(t, &api.UpdateTeamNotFound{}, resp, helpers.MustMarshal(t, resp))
-			notFound := resp.(*api.UpdateTeamNotFound)
+			notFound := errorOf(t, resp)
 			assert.Equal(t, api.ErrorCode("team.team_not_found"), notFound.Code)
 		})
 
@@ -485,7 +485,7 @@ func TestUpdateTeam(t *testing.T) {
 				require.NoError(t, err)
 
 				require.IsType(t, &api.UpdateTeamConflict{}, resp, helpers.MustMarshal(t, resp))
-				conflict := resp.(*api.UpdateTeamConflict)
+				conflict := errorOf(t, resp)
 				assert.Equal(t, api.ErrorCode("team.already_exists"), conflict.Code)
 			})
 		}
@@ -649,7 +649,7 @@ func TestDeleteTeam(t *testing.T) {
 		require.NoError(t, err)
 
 		require.IsType(t, &api.DeactivateTeamForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("team.permission_denied"), resp.(*api.DeactivateTeamForbidden).Code)
+		assert.Equal(t, api.ErrorCode("team.permission_denied"), errorOf(t, resp).Code)
 	})
 
 	// The cascade itself is proven per dialect by the storage suite; this only
@@ -703,8 +703,8 @@ func TestDeleteTeam(t *testing.T) {
 
 		resp, err := client.DeactivateTeam(t.Context(), api.DeactivateTeamParams{TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
-		conflict, ok := resp.(*api.DeactivateTeamConflict)
-		require.True(t, ok, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.DeactivateTeamConflict{}, resp, helpers.MustMarshal(t, resp))
+		conflict := errorOf(t, resp)
 		assert.Equal(t, api.ErrorCode("team.owns_project"), conflict.Code)
 
 		// The refusal rolls back: the team is untouched, not half-deleted.
@@ -1039,7 +1039,7 @@ func TestQueryTeams(t *testing.T) {
 				resp, err := client.QueryTeams(t.Context(), tc.req, params)
 				require.NoError(t, err)
 				require.IsType(t, &api.QueryTeamsBadRequest{}, resp, helpers.MustMarshal(t, resp))
-				assert.Equal(t, api.ErrorCode(requestInvalid.Code), resp.(*api.QueryTeamsBadRequest).Code)
+				assert.Equal(t, api.ErrorCode(requestInvalid.Code), errorOf(t, resp).Code)
 			})
 		}
 	})
@@ -1148,7 +1148,7 @@ func TestQueryTeamsPageTokenRequiresMatchingSorting(t *testing.T) {
 	}, params)
 	require.NoError(t, err)
 	require.IsType(t, &api.QueryTeamsBadRequest{}, mismatch, helpers.MustMarshal(t, mismatch))
-	bad := mismatch.(*api.QueryTeamsBadRequest)
+	bad := errorOf(t, mismatch)
 	assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), bad.Code)
 	assert.Contains(t, string(helpers.MustMarshal(t, bad)), "page token does not match the requested sorting")
 

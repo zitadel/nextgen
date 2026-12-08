@@ -53,24 +53,12 @@ post:
         application/json:
           schema:
             $ref: auth-attempt-response.yaml
-    '403':
-      description: |
-        The body `project_id` does not match the project the credential
-        belongs to (`proj.mismatch`).
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
-          examples:
-            mismatch:
-              summary: Body project_id disagrees with the credential
-              value:
-                code: proj.mismatch
-                message: 'the project named in the request is not the one the credential belongs to'
     '400':
       $ref: createAuthAttempt-bad-request.yaml
     '401':
       $ref: createAuthAttempt-unauthorized.yaml
+    '403':
+      $ref: createAuthAttempt-forbidden.yaml
     '404':
       $ref: createAuthAttempt-not-found.yaml
     '409':

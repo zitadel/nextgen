@@ -75,9 +75,8 @@ func TestStepUpRequiresSessionProof(t *testing.T) {
 		// createFlow declares its 400 explicitly, so the refusal decodes as
 		// CreateFlowBadRequest (ErrorDetails) rather than the default error union.
 		resp := startFlow(t, string(own.Session.SessionID), nil)
-		refused, ok := resp.(*api.CreateFlowBadRequest)
-		require.True(t, ok, "expected a refusal, got %s", helpers.MustMarshal(t, resp))
-		require.Equal(t, api.ErrorCode("req.invalid"), refused.Code, helpers.MustMarshal(t, refused))
+		require.IsType(t, &api.CreateFlowBadRequest{}, resp, "expected a refusal, got %s", helpers.MustMarshal(t, resp))
+		require.Equal(t, api.ErrorCode("req.invalid"), errorOf(t, resp).Code, helpers.MustMarshal(t, resp))
 	})
 	t.Run("flow: the session's own token starts the flow", func(t *testing.T) {
 		resp := startFlow(t, string(own.Session.SessionID), &own.SessionToken)
@@ -102,8 +101,8 @@ func newAnonymousSession(t *testing.T, client *helpers.ApiClient, project *domai
 // or another validation error cannot pass for it.
 func requireAttemptRefused(t *testing.T, resp api.CreateAuthAttemptRes) {
 	t.Helper()
-	refused, ok := resp.(*api.CreateAuthAttemptErrorResponseStatusCode)
-	require.True(t, ok, "expected a refusal, got %s", helpers.MustMarshal(t, resp))
-	require.Equal(t, http.StatusBadRequest, refused.StatusCode, helpers.MustMarshal(t, refused))
-	require.Equal(t, api.AttInvalidRequestCreateAuthAttemptErrorResponse, refused.Response.Type, helpers.MustMarshal(t, refused))
+	require.IsType(t, &api.CreateAuthAttemptBadRequest{}, resp, "expected a refusal, got %s", helpers.MustMarshal(t, resp))
+	refused := errorOf(t, resp)
+	require.Equal(t, http.StatusBadRequest, refused.StatusCode, helpers.MustMarshal(t, resp))
+	require.Equal(t, api.ErrorCode("att.invalid_request"), refused.Code, helpers.MustMarshal(t, resp))
 }

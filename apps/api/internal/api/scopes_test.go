@@ -174,7 +174,7 @@ func TestSecretScopes(t *testing.T) {
 }
 
 // An operation that takes a person's token lists auth.scope_insufficient
-// among its errors: the security handler answers it when the token lacks a
+// among its errors, under the status the server answers it with: the security handler answers it when the token lacks a
 // scope the operation names. gen_openapi_errors cannot see which operations
 // take one, so every other bearer operation is marked, `x-zitadel-plane: app`
 // or `x-zitadel-secret-only`, and lists none; this ties both to the server's
@@ -190,6 +190,7 @@ func TestPersonOperationsListScopeInsufficient(t *testing.T) {
 			Responses map[string]struct {
 				Content map[string]struct {
 					Schema struct {
+						Ref   string      `json:"$ref"`
 						OneOf []reference `json:"oneOf"`
 					} `json:"schema"`
 				} `json:"content"`
@@ -221,9 +222,15 @@ func TestPersonOperationsListScopeInsufficient(t *testing.T) {
 			marked := operation.Plane == "app" || operation.SecretOnly
 			assert.NotEqual(t, admitted, marked,
 				"%s: takes a person's token %v, marked app or secret-only %v; exactly one holds", operation.OperationID, admitted, marked)
-			name := strings.TrimPrefix(operation.Responses["default"].Ref, "#/components/responses/")
-			listed := slices.Contains(document.Components.Responses[name].Content["application/json"].Schema.OneOf,
-				reference{Ref: "#/components/schemas/auth-scope_insufficient"})
+			scopeInsufficient := reference{Ref: "#/components/schemas/auth-scope_insufficient"}
+			listed := false
+			for _, response := range operation.Responses {
+				name := strings.TrimPrefix(response.Ref, "#/components/responses/")
+				schema := document.Components.Responses[name].Content["application/json"].Schema
+				if schema.Ref == scopeInsufficient.Ref || slices.Contains(schema.OneOf, scopeInsufficient) {
+					listed = true
+				}
+			}
 			assert.Equal(t, admitted, listed, "%s: takes a person's token %v, lists auth.scope_insufficient %v", operation.OperationID, admitted, listed)
 		}
 	}

@@ -179,8 +179,7 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, foreign, other)
 	denied, err := foreign.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{OAuthSettingsID: revisionID})
 	require.NoError(t, err)
-	require.IsType(t, &api.ErrorDetails{}, denied, helpers.MustMarshal(t, denied))
-	assert.Equal(t, api.ErrorCode(domain.ErrOAuthSettingsNotFound().Code), denied.(*api.ErrorDetails).Code)
+	assert.Equal(t, api.ErrorCode(domain.ErrOAuthSettingsNotFound().Code), errorOf(t, denied).Code, helpers.MustMarshal(t, denied))
 
 	// Deploying the release to the primary origins turns the issuers on.
 	_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{

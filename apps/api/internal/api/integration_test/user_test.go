@@ -280,9 +280,13 @@ func TestCreateUser(t *testing.T) {
 			resp, err = client.CreateUser(t.Context(), user, params)
 			assert.NoError(t, err)
 			require.IsType(t, &api.CreateUserConflict{}, resp, helpers.MustMarshal(t, resp))
-			conflict := resp.(*api.CreateUserConflict)
+			conflict := errorOf(t, resp)
 			assert.Equal(t, api.ErrorCode(domain.ErrUserAlreadyExists().Code), conflict.Code)
-			assert.JSONEq(t, `{"fields":["attributes.email"]}`, string(conflict.Details.Value["details"]))
+			var conflictDetails struct {
+				Details json.RawMessage `json:"details"`
+			}
+			conflict.detailsAs(t, &conflictDetails)
+			assert.JSONEq(t, `{"fields":["attributes.email"]}`, string(conflictDetails.Details))
 		})
 	})
 }
@@ -435,7 +439,7 @@ func TestGetUserPasswordState(t *testing.T) {
 		resp, err := client.GetUserPasswordState(t.Context(), api.GetUserPasswordStateParams{UserID: "user_unknown"})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetUserPasswordStateNotFound{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("user.not_found"), resp.(*api.GetUserPasswordStateNotFound).Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), errorOf(t, resp).Code)
 	})
 }
 
@@ -580,7 +584,7 @@ func TestSetUserPassword(t *testing.T) {
 			resp, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: password}, params)
 			assert.NoError(t, err)
 			require.IsType(t, &api.SetUserPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, code, string(resp.(*api.SetUserPasswordBadRequest).Code))
+			assert.Equal(t, code, string(errorOf(t, resp).Code))
 		}
 
 		t.Run("longer than 64 characters", func(t *testing.T) {
@@ -591,9 +595,13 @@ func TestSetUserPassword(t *testing.T) {
 			resp, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: strings.Repeat("a", domain.MaxPasswordLength+1)}, params)
 			assert.NoError(t, err)
 			require.IsType(t, &api.SetUserPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			body := resp.(*api.SetUserPasswordBadRequest)
+			body := errorOf(t, resp)
 			assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(body.Code))
-			assert.JSONEq(t, `{"violations":{"max_length":64}}`, string(body.Details.Value["details"]))
+			var bodyDetails struct {
+				Details json.RawMessage `json:"details"`
+			}
+			body.detailsAs(t, &bodyDetails)
+			assert.JSONEq(t, `{"violations":{"max_length":64}}`, string(bodyDetails.Details))
 		})
 
 		t.Run("empty", func(t *testing.T) {
@@ -609,7 +617,7 @@ func TestSetUserPassword(t *testing.T) {
 			resp, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: strings.Repeat("ü", domain.MaxPasswordLength)}, params)
 			assert.NoError(t, err)
 			require.IsType(t, &api.SetUserPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, domain.ErrUserPasswordTooLong().Code, string(resp.(*api.SetUserPasswordBadRequest).Code))
+			assert.Equal(t, domain.ErrUserPasswordTooLong().Code, string(errorOf(t, resp).Code))
 		})
 
 		t.Run("user not found", func(t *testing.T) {
@@ -739,10 +747,14 @@ func TestPatchUser(t *testing.T) {
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateUserBadRequest{}, resp, helpers.MustMarshal(t, resp))
 		// Answered like request validation: the field is named, its value is not.
-		invalid := resp.(*api.UpdateUserBadRequest)
+		invalid := errorOf(t, resp)
 		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), invalid.Code)
 		assert.Equal(t, domain.ErrRequestInvalid().Message, invalid.Message)
-		assert.JSONEq(t, `{"fields":["attributes.email"]}`, string(invalid.Details.Value["details"]))
+		var invalidDetails struct {
+			Details json.RawMessage `json:"details"`
+		}
+		invalid.detailsAs(t, &invalidDetails)
+		assert.JSONEq(t, `{"fields":["attributes.email"]}`, string(invalidDetails.Details))
 	})
 
 	t.Run("an unknown schema pointer is refused", func(t *testing.T) {
@@ -802,9 +814,13 @@ func TestPatchUser(t *testing.T) {
 	requireAttributesInvalid := func(t *testing.T, resp api.UpdateUserRes, wantFields string) {
 		t.Helper()
 		require.IsType(t, &api.UpdateUserBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		invalid := resp.(*api.UpdateUserBadRequest)
+		invalid := errorOf(t, resp)
 		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), invalid.Code)
-		assert.JSONEq(t, wantFields, string(invalid.Details.Value["details"]))
+		var invalidDetails struct {
+			Details json.RawMessage `json:"details"`
+		}
+		invalid.detailsAs(t, &invalidDetails)
+		assert.JSONEq(t, wantFields, string(invalidDetails.Details))
 	}
 
 	t.Run("an older revision is validated like a newer one", func(t *testing.T) {
@@ -866,9 +882,13 @@ func TestPatchUser(t *testing.T) {
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateUserConflict{}, resp, helpers.MustMarshal(t, resp))
 		// The taken attribute is named, the user holding it is not.
-		conflict := resp.(*api.UpdateUserConflict)
+		conflict := errorOf(t, resp)
 		assert.Equal(t, api.ErrorCode(domain.ErrUserAlreadyExists().Code), conflict.Code)
-		assert.JSONEq(t, `{"fields":["attributes.email"]}`, string(conflict.Details.Value["details"]))
+		var conflictDetails struct {
+			Details json.RawMessage `json:"details"`
+		}
+		conflict.detailsAs(t, &conflictDetails)
+		assert.JSONEq(t, `{"fields":["attributes.email"]}`, string(conflictDetails.Details))
 	})
 
 	t.Run("unknown user", func(t *testing.T) {
@@ -1057,7 +1077,12 @@ func TestPatchUserFailedMigration(t *testing.T) {
 			require.IsType(t, tc.wantStatus, resp, helpers.MustMarshal(t, resp))
 			assertAuthzError(t, resp, tc.wantCode)
 			if tc.wantFields != "" {
-				assert.JSONEq(t, tc.wantFields, string(resp.(*api.UpdateUserBadRequest).Details.Value["details"]))
+				refused := errorOf(t, resp)
+				var refusedDetails struct {
+					Details json.RawMessage `json:"details"`
+				}
+				refused.detailsAs(t, &refusedDetails)
+				assert.JSONEq(t, tc.wantFields, string(refusedDetails.Details))
 			}
 
 			after := readStored(t, user.ID)
@@ -1399,42 +1424,42 @@ func TestMyUser_HoldsTheSessionToTheNamedProject(t *testing.T) {
 	read, err := client.GetMyUser(t.Context(), api.GetMyUserParams{ProjectID: other})
 	require.NoError(t, err)
 	require.IsType(t, &api.GetMyUserForbidden{}, read, helpers.MustMarshal(t, read))
-	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), read.(*api.GetMyUserForbidden).Code)
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), errorOf(t, read).Code)
 
 	patched, err := client.UpdateMyUser(t.Context(), nickname("Intruder"), api.UpdateMyUserParams{ProjectID: other})
 	require.NoError(t, err)
 	require.IsType(t, &api.UpdateMyUserForbidden{}, patched, helpers.MustMarshal(t, patched))
-	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), patched.(*api.UpdateMyUserForbidden).Code)
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), errorOf(t, patched).Code)
 
 	listed, err := client.ListMyProjects(t.Context(), api.ListMyProjectsParams{ProjectID: other})
 	require.NoError(t, err)
 	require.IsType(t, &api.ListMyProjectsForbidden{}, listed, helpers.MustMarshal(t, listed))
-	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), listed.(*api.ListMyProjectsForbidden).Code)
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), errorOf(t, listed).Code)
 
 	schema, err := client.GetMyUserSchema(t.Context(), api.GetMyUserSchemaParams{ProjectID: other})
 	require.NoError(t, err)
-	require.IsType(t, &api.ErrorDetails{}, schema, helpers.MustMarshal(t, schema))
-	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), schema.(*api.ErrorDetails).Code)
+	require.IsType(t, &api.GetMyUserSchemaForbidden{}, schema, helpers.MustMarshal(t, schema))
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), errorOf(t, schema).Code)
 
 	teams, err := client.ListMyTeams(t.Context(), api.ListMyTeamsParams{ProjectID: other})
 	require.NoError(t, err)
 	require.IsType(t, &api.ListMyTeamsForbidden{}, teams, helpers.MustMarshal(t, teams))
-	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), teams.(*api.ListMyTeamsForbidden).Code)
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), errorOf(t, teams).Code)
 
 	passkeys, err := client.ListMyPasskeys(t.Context(), api.ListMyPasskeysParams{ProjectID: other})
 	require.NoError(t, err)
 	require.IsType(t, &api.ListMyPasskeysForbidden{}, passkeys, helpers.MustMarshal(t, passkeys))
-	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), passkeys.(*api.ListMyPasskeysForbidden).Code)
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), errorOf(t, passkeys).Code)
 
 	links, err := client.ListMyIdentityLinks(t.Context(), api.ListMyIdentityLinksParams{ProjectID: other})
 	require.NoError(t, err)
 	require.IsType(t, &api.ListMyIdentityLinksForbidden{}, links, helpers.MustMarshal(t, links))
-	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), links.(*api.ListMyIdentityLinksForbidden).Code)
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), errorOf(t, links).Code)
 
 	passwordState, err := client.GetMyPasswordState(t.Context(), api.GetMyPasswordStateParams{ProjectID: other})
 	require.NoError(t, err)
-	require.IsType(t, &api.ErrorDetails{}, passwordState, helpers.MustMarshal(t, passwordState))
-	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), passwordState.(*api.ErrorDetails).Code)
+	require.IsType(t, &api.GetMyPasswordStateForbidden{}, passwordState, helpers.MustMarshal(t, passwordState))
+	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), errorOf(t, passwordState).Code)
 
 	read, err = client.GetMyUser(t.Context(), api.GetMyUserParams{ProjectID: own})
 	require.NoError(t, err)
@@ -1556,7 +1581,7 @@ func TestListPasskeys(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserPasskeysBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("req.invalid"), resp.(*api.ListUserPasskeysBadRequest).Code)
+		assert.Equal(t, api.ErrorCode("req.invalid"), errorOf(t, resp).Code)
 	})
 
 	t.Run("unknown user returns 404", func(t *testing.T) {
@@ -1748,7 +1773,7 @@ func TestListUserIdentityLinks(t *testing.T) {
 		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{UserID: "user_does_not_exist"})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserIdentityLinksNotFound{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("user.not_found"), resp.(*api.ListUserIdentityLinksNotFound).Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), errorOf(t, resp).Code)
 	})
 
 	t.Run("a malformed page token is the caller's error", func(t *testing.T) {
@@ -1761,6 +1786,6 @@ func TestListUserIdentityLinks(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserIdentityLinksBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("req.invalid"), resp.(*api.ListUserIdentityLinksBadRequest).Code)
+		assert.Equal(t, api.ErrorCode("req.invalid"), errorOf(t, resp).Code)
 	})
 }

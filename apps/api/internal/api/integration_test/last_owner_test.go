@@ -3,7 +3,6 @@
 package integration_test
 
 import (
-	"encoding/json"
 	"sync"
 	"testing"
 
@@ -34,7 +33,7 @@ func TestLastProjectOwner(t *testing.T) {
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeleteUserConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
+		assertLastOwner(t, errorOf(t, conflict), f.customer.ID)
 
 		got, err := f.platformClient.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
@@ -60,7 +59,7 @@ func TestLastProjectOwner(t *testing.T) {
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeleteUserConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
+		assertLastOwner(t, errorOf(t, conflict), f.customer.ID)
 	})
 
 	t.Run("the last admin grant stays revocable", func(t *testing.T) {
@@ -105,7 +104,7 @@ func TestLastProjectOwner(t *testing.T) {
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeleteTeamMembershipConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
+		assertLastOwner(t, errorOf(t, conflict), f.customer.ID)
 
 		membership, err := harness.EnsureServiceDB(t).Statements().GetTeamMembership(t.Context(), f.platform.ID, team.ID, userID)
 		require.NoError(t, err)
@@ -166,7 +165,7 @@ func TestLastProjectOwner(t *testing.T) {
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeactivateTeamConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("team.owns_project"), conflict.Code)
+		assert.Equal(t, api.ErrorCode("team.owns_project"), errorOf(t, conflict).Code)
 	})
 }
 
@@ -238,17 +237,19 @@ func createLastOwnerGrant(t *testing.T, client *helpers.ApiClient, projectID str
 	return grant.ID
 }
 
-func assertLastOwner(t *testing.T, code api.ErrorCode, message string, details api.OptErrorDetailsDetails, projectIDs ...string) {
+func assertLastOwner(t *testing.T, got apiError, projectIDs ...string) {
 	t.Helper()
-	assert.Equal(t, api.ErrorCode("proj.last_owner"), code)
-	assert.Contains(t, message, "Add another member to that team")
+	assert.Equal(t, api.ErrorCode("proj.last_owner"), got.Code)
+	assert.Contains(t, got.Message, "Add another member to that team")
 	for _, id := range projectIDs {
-		assert.Contains(t, message, id)
+		assert.Contains(t, got.Message, id)
 	}
-	require.True(t, details.IsSet())
+	require.NotEmpty(t, got.Details)
 	var body struct {
-		ProjectIDs []string `json:"project_ids"`
+		Details struct {
+			ProjectIDs []string `json:"project_ids"`
+		} `json:"details"`
 	}
-	require.NoError(t, json.Unmarshal(details.Value["details"], &body))
-	assert.Equal(t, projectIDs, body.ProjectIDs)
+	got.detailsAs(t, &body)
+	assert.Equal(t, projectIDs, body.Details.ProjectIDs)
 }

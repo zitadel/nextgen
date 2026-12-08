@@ -61,8 +61,8 @@ func TestSignupProofRequiredAndCompletedCookieRejected(t *testing.T) {
 	withCookie := helpers.WithFlowCookie(t.Context(), cookie)
 	missing, err := client.SubmitFlowStep(withCookie, req, params)
 	require.NoError(t, err)
-	require.IsType(t, &api.SubmitFlowStepErrorResponseStatusCode{}, missing)
-	require.Equal(t, 403, missing.(*api.SubmitFlowStepErrorResponseStatusCode).StatusCode)
+	require.IsType(t, &api.SubmitFlowStepForbidden{}, missing)
+	require.Equal(t, 403, errorOf(t, missing).StatusCode)
 	req.GateProofs = currentSignupProofs(t, client, start.Response.ID, cookie)
 	done, err := client.SubmitFlowStep(withCookie, req, params)
 	require.NoError(t, err)
@@ -73,6 +73,6 @@ func TestSignupProofRequiredAndCompletedCookieRejected(t *testing.T) {
 	require.NoError(t, err)
 	// The completed auth attempt rejects this even before the proof check.
 	// The portable storage test covers two still-live concurrent consumers.
-	require.IsType(t, &api.ErrorDetails{}, replay, helpers.MustMarshal(t, replay))
-	require.Equal(t, api.ErrorCode("flow.restart_required"), replay.(*api.ErrorDetails).Code)
+	require.IsType(t, &api.SubmitFlowStepConflict{}, replay, helpers.MustMarshal(t, replay))
+	require.Equal(t, api.ErrorCode("flow.restart_required"), errorOf(t, replay).Code)
 }

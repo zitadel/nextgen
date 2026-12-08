@@ -72,7 +72,8 @@ func (e responseEntry) generatedRef(dir, operationID string) bool {
 // error body: a schema of its own, a content type other than JSON, headers, or
 // a `# keep:` comment. Such a response is the operation's answer for its status
 // and is left as written. Only a reference to the shared error details, or to
-// a file this generator wrote, counts as plain and is replaced.
+// a file this generator wrote, counts as plain and is replaced: its examples
+// are written again for every error code the status lists.
 func (e responseEntry) customized(dir, operationID string) bool {
 	text := strings.Join(e.lines, "\n")
 	for _, line := range e.lines {
@@ -85,9 +86,7 @@ func (e responseEntry) customized(dir, operationID string) bool {
 		Ref     string         `yaml:"$ref"`
 		Headers map[string]any `yaml:"headers"`
 		Content map[string]struct {
-			Schema   map[string]any `yaml:"schema"`
-			Examples map[string]any `yaml:"examples"`
-			Example  any            `yaml:"example"`
+			Schema map[string]any `yaml:"schema"`
 		} `yaml:"content"`
 	}
 	if err := yaml.Unmarshal([]byte(text), &parsed); err != nil {
@@ -105,7 +104,7 @@ func (e responseEntry) customized(dir, operationID string) bool {
 			return true
 		}
 		for mediaType, media := range response.Content {
-			if mediaType != "application/json" || len(media.Examples) > 0 || media.Example != nil {
+			if mediaType != "application/json" {
 				return true
 			}
 			ref, _ := media.Schema["$ref"].(string)

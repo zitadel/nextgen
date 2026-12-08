@@ -2525,7 +2525,7 @@ func decodeCreateAuthAttemptResponse(resp *http.Response) (res CreateAuthAttempt
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ErrorDetails
+			var response CreateAuthAttemptForbidden
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -3260,7 +3260,7 @@ func decodeCreateAuthAttemptHandoffResponse(resp *http.Response) (res CreateAuth
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ErrorDetails
+			var response CreateAuthAttemptHandoffConflict
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -38183,7 +38183,7 @@ func decodeRollbackDeploymentResponse(resp *http.Response) (res RollbackDeployme
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ErrorDetails
+			var response RollbackDeploymentBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -40341,7 +40341,7 @@ func decodeSubmitFlowStepResponse(resp *http.Response) (res SubmitFlowStepRes, _
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ErrorDetails
+			var response SubmitFlowStepConflict
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -42231,7 +42231,7 @@ func decodeVerifyAuthAttemptChallengeResponse(resp *http.Response) (res VerifyAu
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response ErrorDetails
+			var response VerifyAuthAttemptChallengeConflict
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err

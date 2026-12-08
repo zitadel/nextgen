@@ -201,7 +201,7 @@ func TestQueryUsersByIdentifier(t *testing.T) {
 		res, err := client.QueryUsers(t.Context(), req, api.QueryUsersParams{})
 		require.NoError(t, err, name)
 		require.IsType(t, &api.QueryUsersBadRequest{}, res, name)
-		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), res.(*api.QueryUsersBadRequest).Code, name)
+		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), errorOf(t, res).Code, name)
 	}
 }
 

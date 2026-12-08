@@ -191,8 +191,8 @@ func TestSSOCollectionSubmitCreatesUserAndLinkAtomically(t *testing.T) {
 	// A double submit with the same cookie: the attempt is handed off, so the
 	// flow restarts instead of creating a second user.
 	again := f.submit(t, flow, map[string]string{"email": "alice@example.com", "username": "alice"})
-	require.IsType(t, &api.ErrorDetails{}, again, helpers.MustMarshal(t, again))
-	assert.Equal(t, "flow.restart_required", string(again.(*api.ErrorDetails).Code))
+	require.IsType(t, &api.SubmitFlowStepConflict{}, again, helpers.MustMarshal(t, again))
+	assert.Equal(t, "flow.restart_required", string(errorOf(t, again).Code))
 }
 
 // An edited address the provider did not verify would get an account linked

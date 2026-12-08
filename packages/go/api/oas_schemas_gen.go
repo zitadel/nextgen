@@ -4000,6 +4000,59 @@ func (s *AttInvalidStateDetails) init() AttInvalidStateDetails {
 
 // Merged schema.
 // Ref: #
+type AttNotCompleted struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAttNotCompletedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AttNotCompleted) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AttNotCompleted) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AttNotCompleted) GetDetails() OptAttNotCompletedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AttNotCompleted) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AttNotCompleted) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AttNotCompleted) SetDetails(val OptAttNotCompletedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AttNotCompletedDetails map[string]jx.Raw
+
+func (s *AttNotCompletedDetails) init() AttNotCompletedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type AttNotFound struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -18766,6 +18819,105 @@ func NewRelRevokedCreateAuthAttemptConflict(v RelRevoked) CreateAuthAttemptConfl
 
 func (*CreateAuthAttemptConflict) createAuthAttemptRes() {}
 
+// CreateAuthAttemptForbidden represents sum type.
+type CreateAuthAttemptForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 CreateAuthAttemptForbiddenType
+	ProjMismatch         ProjMismatch
+	ProjOriginNotAllowed ProjOriginNotAllowed
+	ProjPreviewNotLive   ProjPreviewNotLive
+}
+
+// CreateAuthAttemptForbiddenType is oneOf type of CreateAuthAttemptForbidden.
+type CreateAuthAttemptForbiddenType string
+
+// Possible values for CreateAuthAttemptForbiddenType.
+const (
+	ProjMismatchCreateAuthAttemptForbidden         CreateAuthAttemptForbiddenType = "proj.mismatch"
+	ProjOriginNotAllowedCreateAuthAttemptForbidden CreateAuthAttemptForbiddenType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveCreateAuthAttemptForbidden   CreateAuthAttemptForbiddenType = "proj.preview_not_live"
+)
+
+// IsProjMismatch reports whether CreateAuthAttemptForbidden is ProjMismatch.
+func (s CreateAuthAttemptForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchCreateAuthAttemptForbidden
+}
+
+// IsProjOriginNotAllowed reports whether CreateAuthAttemptForbidden is ProjOriginNotAllowed.
+func (s CreateAuthAttemptForbidden) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedCreateAuthAttemptForbidden
+}
+
+// IsProjPreviewNotLive reports whether CreateAuthAttemptForbidden is ProjPreviewNotLive.
+func (s CreateAuthAttemptForbidden) IsProjPreviewNotLive() bool {
+	return s.Type == ProjPreviewNotLiveCreateAuthAttemptForbidden
+}
+
+// SetProjMismatch sets CreateAuthAttemptForbidden to ProjMismatch.
+func (s *CreateAuthAttemptForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchCreateAuthAttemptForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if CreateAuthAttemptForbidden is ProjMismatch.
+func (s CreateAuthAttemptForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchCreateAuthAttemptForbidden returns new CreateAuthAttemptForbidden from ProjMismatch.
+func NewProjMismatchCreateAuthAttemptForbidden(v ProjMismatch) CreateAuthAttemptForbidden {
+	var s CreateAuthAttemptForbidden
+	s.SetProjMismatch(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets CreateAuthAttemptForbidden to ProjOriginNotAllowed.
+func (s *CreateAuthAttemptForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedCreateAuthAttemptForbidden
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if CreateAuthAttemptForbidden is ProjOriginNotAllowed.
+func (s CreateAuthAttemptForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedCreateAuthAttemptForbidden returns new CreateAuthAttemptForbidden from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedCreateAuthAttemptForbidden(v ProjOriginNotAllowed) CreateAuthAttemptForbidden {
+	var s CreateAuthAttemptForbidden
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetProjPreviewNotLive sets CreateAuthAttemptForbidden to ProjPreviewNotLive.
+func (s *CreateAuthAttemptForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
+	s.Type = ProjPreviewNotLiveCreateAuthAttemptForbidden
+	s.ProjPreviewNotLive = v
+}
+
+// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if CreateAuthAttemptForbidden is ProjPreviewNotLive.
+func (s CreateAuthAttemptForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
+	if !s.IsProjPreviewNotLive() {
+		return v, false
+	}
+	return s.ProjPreviewNotLive, true
+}
+
+// NewProjPreviewNotLiveCreateAuthAttemptForbidden returns new CreateAuthAttemptForbidden from ProjPreviewNotLive.
+func NewProjPreviewNotLiveCreateAuthAttemptForbidden(v ProjPreviewNotLive) CreateAuthAttemptForbidden {
+	var s CreateAuthAttemptForbidden
+	s.SetProjPreviewNotLive(v)
+	return s
+}
+
+func (*CreateAuthAttemptForbidden) createAuthAttemptRes() {}
+
 // CreateAuthAttemptHandoffBadRequest represents sum type.
 type CreateAuthAttemptHandoffBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -18836,6 +18988,105 @@ func NewReqInvalidCreateAuthAttemptHandoffBadRequest(v ReqInvalid) CreateAuthAtt
 }
 
 func (*CreateAuthAttemptHandoffBadRequest) createAuthAttemptHandoffRes() {}
+
+// CreateAuthAttemptHandoffConflict represents sum type.
+type CreateAuthAttemptHandoffConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                CreateAuthAttemptHandoffConflictType
+	AttAlreadyHandedOff AttAlreadyHandedOff
+	AttInvalidState     AttInvalidState
+	AttNotCompleted     AttNotCompleted
+}
+
+// CreateAuthAttemptHandoffConflictType is oneOf type of CreateAuthAttemptHandoffConflict.
+type CreateAuthAttemptHandoffConflictType string
+
+// Possible values for CreateAuthAttemptHandoffConflictType.
+const (
+	AttAlreadyHandedOffCreateAuthAttemptHandoffConflict CreateAuthAttemptHandoffConflictType = "att.already_handed_off"
+	AttInvalidStateCreateAuthAttemptHandoffConflict     CreateAuthAttemptHandoffConflictType = "att.invalid_state"
+	AttNotCompletedCreateAuthAttemptHandoffConflict     CreateAuthAttemptHandoffConflictType = "att.not_completed"
+)
+
+// IsAttAlreadyHandedOff reports whether CreateAuthAttemptHandoffConflict is AttAlreadyHandedOff.
+func (s CreateAuthAttemptHandoffConflict) IsAttAlreadyHandedOff() bool {
+	return s.Type == AttAlreadyHandedOffCreateAuthAttemptHandoffConflict
+}
+
+// IsAttInvalidState reports whether CreateAuthAttemptHandoffConflict is AttInvalidState.
+func (s CreateAuthAttemptHandoffConflict) IsAttInvalidState() bool {
+	return s.Type == AttInvalidStateCreateAuthAttemptHandoffConflict
+}
+
+// IsAttNotCompleted reports whether CreateAuthAttemptHandoffConflict is AttNotCompleted.
+func (s CreateAuthAttemptHandoffConflict) IsAttNotCompleted() bool {
+	return s.Type == AttNotCompletedCreateAuthAttemptHandoffConflict
+}
+
+// SetAttAlreadyHandedOff sets CreateAuthAttemptHandoffConflict to AttAlreadyHandedOff.
+func (s *CreateAuthAttemptHandoffConflict) SetAttAlreadyHandedOff(v AttAlreadyHandedOff) {
+	s.Type = AttAlreadyHandedOffCreateAuthAttemptHandoffConflict
+	s.AttAlreadyHandedOff = v
+}
+
+// GetAttAlreadyHandedOff returns AttAlreadyHandedOff and true boolean if CreateAuthAttemptHandoffConflict is AttAlreadyHandedOff.
+func (s CreateAuthAttemptHandoffConflict) GetAttAlreadyHandedOff() (v AttAlreadyHandedOff, ok bool) {
+	if !s.IsAttAlreadyHandedOff() {
+		return v, false
+	}
+	return s.AttAlreadyHandedOff, true
+}
+
+// NewAttAlreadyHandedOffCreateAuthAttemptHandoffConflict returns new CreateAuthAttemptHandoffConflict from AttAlreadyHandedOff.
+func NewAttAlreadyHandedOffCreateAuthAttemptHandoffConflict(v AttAlreadyHandedOff) CreateAuthAttemptHandoffConflict {
+	var s CreateAuthAttemptHandoffConflict
+	s.SetAttAlreadyHandedOff(v)
+	return s
+}
+
+// SetAttInvalidState sets CreateAuthAttemptHandoffConflict to AttInvalidState.
+func (s *CreateAuthAttemptHandoffConflict) SetAttInvalidState(v AttInvalidState) {
+	s.Type = AttInvalidStateCreateAuthAttemptHandoffConflict
+	s.AttInvalidState = v
+}
+
+// GetAttInvalidState returns AttInvalidState and true boolean if CreateAuthAttemptHandoffConflict is AttInvalidState.
+func (s CreateAuthAttemptHandoffConflict) GetAttInvalidState() (v AttInvalidState, ok bool) {
+	if !s.IsAttInvalidState() {
+		return v, false
+	}
+	return s.AttInvalidState, true
+}
+
+// NewAttInvalidStateCreateAuthAttemptHandoffConflict returns new CreateAuthAttemptHandoffConflict from AttInvalidState.
+func NewAttInvalidStateCreateAuthAttemptHandoffConflict(v AttInvalidState) CreateAuthAttemptHandoffConflict {
+	var s CreateAuthAttemptHandoffConflict
+	s.SetAttInvalidState(v)
+	return s
+}
+
+// SetAttNotCompleted sets CreateAuthAttemptHandoffConflict to AttNotCompleted.
+func (s *CreateAuthAttemptHandoffConflict) SetAttNotCompleted(v AttNotCompleted) {
+	s.Type = AttNotCompletedCreateAuthAttemptHandoffConflict
+	s.AttNotCompleted = v
+}
+
+// GetAttNotCompleted returns AttNotCompleted and true boolean if CreateAuthAttemptHandoffConflict is AttNotCompleted.
+func (s CreateAuthAttemptHandoffConflict) GetAttNotCompleted() (v AttNotCompleted, ok bool) {
+	if !s.IsAttNotCompleted() {
+		return v, false
+	}
+	return s.AttNotCompleted, true
+}
+
+// NewAttNotCompletedCreateAuthAttemptHandoffConflict returns new CreateAuthAttemptHandoffConflict from AttNotCompleted.
+func NewAttNotCompletedCreateAuthAttemptHandoffConflict(v AttNotCompleted) CreateAuthAttemptHandoffConflict {
+	var s CreateAuthAttemptHandoffConflict
+	s.SetAttNotCompleted(v)
+	return s
+}
+
+func (*CreateAuthAttemptHandoffConflict) createAuthAttemptHandoffRes() {}
 
 // CreateAuthAttemptHandoffInternalServerError represents sum type.
 type CreateAuthAttemptHandoffInternalServerError struct {
@@ -19536,7 +19787,130 @@ type CreateDeploymentCreated Deployment
 
 func (*CreateDeploymentCreated) createDeploymentRes() {}
 
-type CreateDeploymentForbidden ErrorDetails
+// CreateDeploymentForbidden represents sum type.
+type CreateDeploymentForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  CreateDeploymentForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	DepPermissionDenied   DepPermissionDenied
+	ProjOriginNotAllowed  ProjOriginNotAllowed
+}
+
+// CreateDeploymentForbiddenType is oneOf type of CreateDeploymentForbidden.
+type CreateDeploymentForbiddenType string
+
+// Possible values for CreateDeploymentForbiddenType.
+const (
+	AuthCsrfInvalidCreateDeploymentForbidden       CreateDeploymentForbiddenType = "auth.csrf_invalid"
+	AuthScopeInsufficientCreateDeploymentForbidden CreateDeploymentForbiddenType = "auth.scope_insufficient"
+	DepPermissionDeniedCreateDeploymentForbidden   CreateDeploymentForbiddenType = "dep.permission_denied"
+	ProjOriginNotAllowedCreateDeploymentForbidden  CreateDeploymentForbiddenType = "proj.origin_not_allowed"
+)
+
+// IsAuthCsrfInvalid reports whether CreateDeploymentForbidden is AuthCsrfInvalid.
+func (s CreateDeploymentForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreateDeploymentForbidden
+}
+
+// IsAuthScopeInsufficient reports whether CreateDeploymentForbidden is AuthScopeInsufficient.
+func (s CreateDeploymentForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientCreateDeploymentForbidden
+}
+
+// IsDepPermissionDenied reports whether CreateDeploymentForbidden is DepPermissionDenied.
+func (s CreateDeploymentForbidden) IsDepPermissionDenied() bool {
+	return s.Type == DepPermissionDeniedCreateDeploymentForbidden
+}
+
+// IsProjOriginNotAllowed reports whether CreateDeploymentForbidden is ProjOriginNotAllowed.
+func (s CreateDeploymentForbidden) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedCreateDeploymentForbidden
+}
+
+// SetAuthCsrfInvalid sets CreateDeploymentForbidden to AuthCsrfInvalid.
+func (s *CreateDeploymentForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreateDeploymentForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateDeploymentForbidden is AuthCsrfInvalid.
+func (s CreateDeploymentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreateDeploymentForbidden returns new CreateDeploymentForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreateDeploymentForbidden(v AuthCsrfInvalid) CreateDeploymentForbidden {
+	var s CreateDeploymentForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets CreateDeploymentForbidden to AuthScopeInsufficient.
+func (s *CreateDeploymentForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientCreateDeploymentForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateDeploymentForbidden is AuthScopeInsufficient.
+func (s CreateDeploymentForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientCreateDeploymentForbidden returns new CreateDeploymentForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientCreateDeploymentForbidden(v AuthScopeInsufficient) CreateDeploymentForbidden {
+	var s CreateDeploymentForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetDepPermissionDenied sets CreateDeploymentForbidden to DepPermissionDenied.
+func (s *CreateDeploymentForbidden) SetDepPermissionDenied(v DepPermissionDenied) {
+	s.Type = DepPermissionDeniedCreateDeploymentForbidden
+	s.DepPermissionDenied = v
+}
+
+// GetDepPermissionDenied returns DepPermissionDenied and true boolean if CreateDeploymentForbidden is DepPermissionDenied.
+func (s CreateDeploymentForbidden) GetDepPermissionDenied() (v DepPermissionDenied, ok bool) {
+	if !s.IsDepPermissionDenied() {
+		return v, false
+	}
+	return s.DepPermissionDenied, true
+}
+
+// NewDepPermissionDeniedCreateDeploymentForbidden returns new CreateDeploymentForbidden from DepPermissionDenied.
+func NewDepPermissionDeniedCreateDeploymentForbidden(v DepPermissionDenied) CreateDeploymentForbidden {
+	var s CreateDeploymentForbidden
+	s.SetDepPermissionDenied(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets CreateDeploymentForbidden to ProjOriginNotAllowed.
+func (s *CreateDeploymentForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedCreateDeploymentForbidden
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if CreateDeploymentForbidden is ProjOriginNotAllowed.
+func (s CreateDeploymentForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedCreateDeploymentForbidden returns new CreateDeploymentForbidden from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedCreateDeploymentForbidden(v ProjOriginNotAllowed) CreateDeploymentForbidden {
+	var s CreateDeploymentForbidden
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
 
 func (*CreateDeploymentForbidden) createDeploymentRes() {}
 
@@ -19611,7 +19985,130 @@ func NewInternalCreateDeploymentInternalServerError(v Internal) CreateDeployment
 
 func (*CreateDeploymentInternalServerError) createDeploymentRes() {}
 
-type CreateDeploymentNotFound ErrorDetails
+// CreateDeploymentNotFound represents sum type.
+type CreateDeploymentNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type               CreateDeploymentNotFoundType
+	DepNotFound        DepNotFound
+	EnvProjectNotFound EnvProjectNotFound
+	ProjNotFound       ProjNotFound
+	RelNotFound        RelNotFound
+}
+
+// CreateDeploymentNotFoundType is oneOf type of CreateDeploymentNotFound.
+type CreateDeploymentNotFoundType string
+
+// Possible values for CreateDeploymentNotFoundType.
+const (
+	DepNotFoundCreateDeploymentNotFound        CreateDeploymentNotFoundType = "dep.not_found"
+	EnvProjectNotFoundCreateDeploymentNotFound CreateDeploymentNotFoundType = "env.project_not_found"
+	ProjNotFoundCreateDeploymentNotFound       CreateDeploymentNotFoundType = "proj.not_found"
+	RelNotFoundCreateDeploymentNotFound        CreateDeploymentNotFoundType = "rel.not_found"
+)
+
+// IsDepNotFound reports whether CreateDeploymentNotFound is DepNotFound.
+func (s CreateDeploymentNotFound) IsDepNotFound() bool {
+	return s.Type == DepNotFoundCreateDeploymentNotFound
+}
+
+// IsEnvProjectNotFound reports whether CreateDeploymentNotFound is EnvProjectNotFound.
+func (s CreateDeploymentNotFound) IsEnvProjectNotFound() bool {
+	return s.Type == EnvProjectNotFoundCreateDeploymentNotFound
+}
+
+// IsProjNotFound reports whether CreateDeploymentNotFound is ProjNotFound.
+func (s CreateDeploymentNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundCreateDeploymentNotFound
+}
+
+// IsRelNotFound reports whether CreateDeploymentNotFound is RelNotFound.
+func (s CreateDeploymentNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundCreateDeploymentNotFound
+}
+
+// SetDepNotFound sets CreateDeploymentNotFound to DepNotFound.
+func (s *CreateDeploymentNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundCreateDeploymentNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if CreateDeploymentNotFound is DepNotFound.
+func (s CreateDeploymentNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundCreateDeploymentNotFound returns new CreateDeploymentNotFound from DepNotFound.
+func NewDepNotFoundCreateDeploymentNotFound(v DepNotFound) CreateDeploymentNotFound {
+	var s CreateDeploymentNotFound
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetEnvProjectNotFound sets CreateDeploymentNotFound to EnvProjectNotFound.
+func (s *CreateDeploymentNotFound) SetEnvProjectNotFound(v EnvProjectNotFound) {
+	s.Type = EnvProjectNotFoundCreateDeploymentNotFound
+	s.EnvProjectNotFound = v
+}
+
+// GetEnvProjectNotFound returns EnvProjectNotFound and true boolean if CreateDeploymentNotFound is EnvProjectNotFound.
+func (s CreateDeploymentNotFound) GetEnvProjectNotFound() (v EnvProjectNotFound, ok bool) {
+	if !s.IsEnvProjectNotFound() {
+		return v, false
+	}
+	return s.EnvProjectNotFound, true
+}
+
+// NewEnvProjectNotFoundCreateDeploymentNotFound returns new CreateDeploymentNotFound from EnvProjectNotFound.
+func NewEnvProjectNotFoundCreateDeploymentNotFound(v EnvProjectNotFound) CreateDeploymentNotFound {
+	var s CreateDeploymentNotFound
+	s.SetEnvProjectNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets CreateDeploymentNotFound to ProjNotFound.
+func (s *CreateDeploymentNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundCreateDeploymentNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if CreateDeploymentNotFound is ProjNotFound.
+func (s CreateDeploymentNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundCreateDeploymentNotFound returns new CreateDeploymentNotFound from ProjNotFound.
+func NewProjNotFoundCreateDeploymentNotFound(v ProjNotFound) CreateDeploymentNotFound {
+	var s CreateDeploymentNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets CreateDeploymentNotFound to RelNotFound.
+func (s *CreateDeploymentNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundCreateDeploymentNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if CreateDeploymentNotFound is RelNotFound.
+func (s CreateDeploymentNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundCreateDeploymentNotFound returns new CreateDeploymentNotFound from RelNotFound.
+func NewRelNotFoundCreateDeploymentNotFound(v RelNotFound) CreateDeploymentNotFound {
+	var s CreateDeploymentNotFound
+	s.SetRelNotFound(v)
+	return s
+}
 
 func (*CreateDeploymentNotFound) createDeploymentRes() {}
 
@@ -20046,7 +20543,98 @@ func NewReqInvalidCreateFlowBadRequest(v ReqInvalid) CreateFlowBadRequest {
 
 func (*CreateFlowBadRequest) createFlowRes() {}
 
-type CreateFlowConflict ErrorDetails
+// CreateFlowConflict represents sum type.
+type CreateFlowConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type           CreateFlowConflictType
+	RelNoDefault   RelNoDefault
+	RelNotDeployed RelNotDeployed
+	RelRevoked     RelRevoked
+}
+
+// CreateFlowConflictType is oneOf type of CreateFlowConflict.
+type CreateFlowConflictType string
+
+// Possible values for CreateFlowConflictType.
+const (
+	RelNoDefaultCreateFlowConflict   CreateFlowConflictType = "rel.no_default"
+	RelNotDeployedCreateFlowConflict CreateFlowConflictType = "rel.not_deployed"
+	RelRevokedCreateFlowConflict     CreateFlowConflictType = "rel.revoked"
+)
+
+// IsRelNoDefault reports whether CreateFlowConflict is RelNoDefault.
+func (s CreateFlowConflict) IsRelNoDefault() bool { return s.Type == RelNoDefaultCreateFlowConflict }
+
+// IsRelNotDeployed reports whether CreateFlowConflict is RelNotDeployed.
+func (s CreateFlowConflict) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedCreateFlowConflict
+}
+
+// IsRelRevoked reports whether CreateFlowConflict is RelRevoked.
+func (s CreateFlowConflict) IsRelRevoked() bool { return s.Type == RelRevokedCreateFlowConflict }
+
+// SetRelNoDefault sets CreateFlowConflict to RelNoDefault.
+func (s *CreateFlowConflict) SetRelNoDefault(v RelNoDefault) {
+	s.Type = RelNoDefaultCreateFlowConflict
+	s.RelNoDefault = v
+}
+
+// GetRelNoDefault returns RelNoDefault and true boolean if CreateFlowConflict is RelNoDefault.
+func (s CreateFlowConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
+	if !s.IsRelNoDefault() {
+		return v, false
+	}
+	return s.RelNoDefault, true
+}
+
+// NewRelNoDefaultCreateFlowConflict returns new CreateFlowConflict from RelNoDefault.
+func NewRelNoDefaultCreateFlowConflict(v RelNoDefault) CreateFlowConflict {
+	var s CreateFlowConflict
+	s.SetRelNoDefault(v)
+	return s
+}
+
+// SetRelNotDeployed sets CreateFlowConflict to RelNotDeployed.
+func (s *CreateFlowConflict) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedCreateFlowConflict
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if CreateFlowConflict is RelNotDeployed.
+func (s CreateFlowConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedCreateFlowConflict returns new CreateFlowConflict from RelNotDeployed.
+func NewRelNotDeployedCreateFlowConflict(v RelNotDeployed) CreateFlowConflict {
+	var s CreateFlowConflict
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelRevoked sets CreateFlowConflict to RelRevoked.
+func (s *CreateFlowConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedCreateFlowConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if CreateFlowConflict is RelRevoked.
+func (s CreateFlowConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedCreateFlowConflict returns new CreateFlowConflict from RelRevoked.
+func NewRelRevokedCreateFlowConflict(v RelRevoked) CreateFlowConflict {
+	var s CreateFlowConflict
+	s.SetRelRevoked(v)
+	return s
+}
 
 func (*CreateFlowConflict) createFlowRes() {}
 
@@ -20088,7 +20676,74 @@ func (s *CreateFlowDefinitionRequest) SetFlowDefinition(val FlowDefinition) {
 	s.FlowDefinition = val
 }
 
-type CreateFlowForbidden ErrorDetails
+// CreateFlowForbidden represents sum type.
+type CreateFlowForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 CreateFlowForbiddenType
+	ProjOriginNotAllowed ProjOriginNotAllowed
+	ProjPreviewNotLive   ProjPreviewNotLive
+}
+
+// CreateFlowForbiddenType is oneOf type of CreateFlowForbidden.
+type CreateFlowForbiddenType string
+
+// Possible values for CreateFlowForbiddenType.
+const (
+	ProjOriginNotAllowedCreateFlowForbidden CreateFlowForbiddenType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveCreateFlowForbidden   CreateFlowForbiddenType = "proj.preview_not_live"
+)
+
+// IsProjOriginNotAllowed reports whether CreateFlowForbidden is ProjOriginNotAllowed.
+func (s CreateFlowForbidden) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedCreateFlowForbidden
+}
+
+// IsProjPreviewNotLive reports whether CreateFlowForbidden is ProjPreviewNotLive.
+func (s CreateFlowForbidden) IsProjPreviewNotLive() bool {
+	return s.Type == ProjPreviewNotLiveCreateFlowForbidden
+}
+
+// SetProjOriginNotAllowed sets CreateFlowForbidden to ProjOriginNotAllowed.
+func (s *CreateFlowForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedCreateFlowForbidden
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if CreateFlowForbidden is ProjOriginNotAllowed.
+func (s CreateFlowForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedCreateFlowForbidden returns new CreateFlowForbidden from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedCreateFlowForbidden(v ProjOriginNotAllowed) CreateFlowForbidden {
+	var s CreateFlowForbidden
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetProjPreviewNotLive sets CreateFlowForbidden to ProjPreviewNotLive.
+func (s *CreateFlowForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
+	s.Type = ProjPreviewNotLiveCreateFlowForbidden
+	s.ProjPreviewNotLive = v
+}
+
+// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if CreateFlowForbidden is ProjPreviewNotLive.
+func (s CreateFlowForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
+	if !s.IsProjPreviewNotLive() {
+		return v, false
+	}
+	return s.ProjPreviewNotLive, true
+}
+
+// NewProjPreviewNotLiveCreateFlowForbidden returns new CreateFlowForbidden from ProjPreviewNotLive.
+func NewProjPreviewNotLiveCreateFlowForbidden(v ProjPreviewNotLive) CreateFlowForbidden {
+	var s CreateFlowForbidden
+	s.SetProjPreviewNotLive(v)
+	return s
+}
 
 func (*CreateFlowForbidden) createFlowRes() {}
 
@@ -30156,6 +30811,112 @@ func (s *DepPermissionDeniedDetails) init() DepPermissionDeniedDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type DepVariablesMissing struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDepVariablesMissingDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DepVariablesMissing) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DepVariablesMissing) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DepVariablesMissing) GetDetails() OptDepVariablesMissingDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DepVariablesMissing) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DepVariablesMissing) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DepVariablesMissing) SetDetails(val OptDepVariablesMissingDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DepVariablesMissingDetails map[string]jx.Raw
+
+func (s *DepVariablesMissingDetails) init() DepVariablesMissingDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DepVariablesNotSecret struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDepVariablesNotSecretDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DepVariablesNotSecret) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DepVariablesNotSecret) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DepVariablesNotSecret) GetDetails() OptDepVariablesNotSecretDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DepVariablesNotSecret) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DepVariablesNotSecret) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DepVariablesNotSecret) SetDetails(val OptDepVariablesNotSecretDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DepVariablesNotSecretDetails map[string]jx.Raw
+
+func (s *DepVariablesNotSecretDetails) init() DepVariablesNotSecretDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // An immutable record of a release made live on a set of origins. A release is a snapshot of the
 // project's configuration, and a deployment freezes the project's variable values with it. Deploying
 // and rolling back each append one, so the history is the audit trail.
@@ -31829,20 +32590,15 @@ func (s *ErrorDetails) SetDetails(val OptErrorDetailsDetails) {
 	s.Details = val
 }
 
-func (*ErrorDetails) completeProjectClaimRes()       {}
-func (*ErrorDetails) createAuthAttemptHandoffRes()   {}
-func (*ErrorDetails) createAuthAttemptRes()          {}
-func (*ErrorDetails) createGrantRes()                {}
-func (*ErrorDetails) createProjectRes()              {}
-func (*ErrorDetails) createTeamRes()                 {}
-func (*ErrorDetails) getProjectClaimStatusRes()      {}
-func (*ErrorDetails) getProjectClaimWindowRes()      {}
-func (*ErrorDetails) publishIdpRes()                 {}
-func (*ErrorDetails) queryProjectsRes()              {}
-func (*ErrorDetails) queryTeamsRes()                 {}
-func (*ErrorDetails) rollbackDeploymentRes()         {}
-func (*ErrorDetails) submitFlowStepRes()             {}
-func (*ErrorDetails) verifyAuthAttemptChallengeRes() {}
+func (*ErrorDetails) completeProjectClaimRes()  {}
+func (*ErrorDetails) createGrantRes()           {}
+func (*ErrorDetails) createProjectRes()         {}
+func (*ErrorDetails) createTeamRes()            {}
+func (*ErrorDetails) getProjectClaimStatusRes() {}
+func (*ErrorDetails) getProjectClaimWindowRes() {}
+func (*ErrorDetails) publishIdpRes()            {}
+func (*ErrorDetails) queryProjectsRes()         {}
+func (*ErrorDetails) queryTeamsRes()            {}
 
 // Additional error-specific context.
 type ErrorDetailsDetails map[string]jx.Raw
@@ -34622,11 +35378,89 @@ func NewSessInvalidTTLExchangeHandoffBadRequest(v SessInvalidTTL) ExchangeHandof
 
 func (*ExchangeHandoffBadRequest) exchangeHandoffRes() {}
 
-type ExchangeHandoffConflict ErrorDetails
+// ExchangeHandoffConflict represents sum type.
+type ExchangeHandoffConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       ExchangeHandoffConflictType
+	RelRevoked RelRevoked
+}
+
+// ExchangeHandoffConflictType is oneOf type of ExchangeHandoffConflict.
+type ExchangeHandoffConflictType string
+
+// Possible values for ExchangeHandoffConflictType.
+const (
+	RelRevokedExchangeHandoffConflict ExchangeHandoffConflictType = "rel.revoked"
+)
+
+// IsRelRevoked reports whether ExchangeHandoffConflict is RelRevoked.
+func (s ExchangeHandoffConflict) IsRelRevoked() bool {
+	return s.Type == RelRevokedExchangeHandoffConflict
+}
+
+// SetRelRevoked sets ExchangeHandoffConflict to RelRevoked.
+func (s *ExchangeHandoffConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedExchangeHandoffConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if ExchangeHandoffConflict is RelRevoked.
+func (s ExchangeHandoffConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedExchangeHandoffConflict returns new ExchangeHandoffConflict from RelRevoked.
+func NewRelRevokedExchangeHandoffConflict(v RelRevoked) ExchangeHandoffConflict {
+	var s ExchangeHandoffConflict
+	s.SetRelRevoked(v)
+	return s
+}
 
 func (*ExchangeHandoffConflict) exchangeHandoffRes() {}
 
-type ExchangeHandoffForbidden ErrorDetails
+// ExchangeHandoffForbidden represents sum type.
+type ExchangeHandoffForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         ExchangeHandoffForbiddenType
+	ProjMismatch ProjMismatch
+}
+
+// ExchangeHandoffForbiddenType is oneOf type of ExchangeHandoffForbidden.
+type ExchangeHandoffForbiddenType string
+
+// Possible values for ExchangeHandoffForbiddenType.
+const (
+	ProjMismatchExchangeHandoffForbidden ExchangeHandoffForbiddenType = "proj.mismatch"
+)
+
+// IsProjMismatch reports whether ExchangeHandoffForbidden is ProjMismatch.
+func (s ExchangeHandoffForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchExchangeHandoffForbidden
+}
+
+// SetProjMismatch sets ExchangeHandoffForbidden to ProjMismatch.
+func (s *ExchangeHandoffForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchExchangeHandoffForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if ExchangeHandoffForbidden is ProjMismatch.
+func (s ExchangeHandoffForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchExchangeHandoffForbidden returns new ExchangeHandoffForbidden from ProjMismatch.
+func NewProjMismatchExchangeHandoffForbidden(v ProjMismatch) ExchangeHandoffForbidden {
+	var s ExchangeHandoffForbidden
+	s.SetProjMismatch(v)
+	return s
+}
 
 func (*ExchangeHandoffForbidden) exchangeHandoffRes() {}
 
@@ -37386,6 +38220,112 @@ func (s *FlowResponseHeaders) SetResponse(val FlowResponse) {
 func (*FlowResponseHeaders) createFlowRes()     {}
 func (*FlowResponseHeaders) getFlowStepRes()    {}
 func (*FlowResponseHeaders) submitFlowStepRes() {}
+
+// Merged schema.
+// Ref: #
+type FlowRestartRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptFlowRestartRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *FlowRestartRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *FlowRestartRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *FlowRestartRequired) GetDetails() OptFlowRestartRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *FlowRestartRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *FlowRestartRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *FlowRestartRequired) SetDetails(val OptFlowRestartRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type FlowRestartRequiredDetails map[string]jx.Raw
+
+func (s *FlowRestartRequiredDetails) init() FlowRestartRequiredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type FlowSSOUserSchemaMismatch struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptFlowSSOUserSchemaMismatchDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *FlowSSOUserSchemaMismatch) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *FlowSSOUserSchemaMismatch) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *FlowSSOUserSchemaMismatch) GetDetails() OptFlowSSOUserSchemaMismatchDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *FlowSSOUserSchemaMismatch) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *FlowSSOUserSchemaMismatch) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *FlowSSOUserSchemaMismatch) SetDetails(val OptFlowSSOUserSchemaMismatchDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type FlowSSOUserSchemaMismatchDetails map[string]jx.Raw
+
+func (s *FlowSSOUserSchemaMismatchDetails) init() FlowSSOUserSchemaMismatchDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
 
 // Merged schema.
 // Ref: #
@@ -71024,6 +71964,52 @@ func (o OptAttInvalidStateDetails) Or(d AttInvalidStateDetails) AttInvalidStateD
 	return d
 }
 
+// NewOptAttNotCompletedDetails returns new OptAttNotCompletedDetails with value set to v.
+func NewOptAttNotCompletedDetails(v AttNotCompletedDetails) OptAttNotCompletedDetails {
+	return OptAttNotCompletedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAttNotCompletedDetails is optional AttNotCompletedDetails.
+type OptAttNotCompletedDetails struct {
+	Value AttNotCompletedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAttNotCompletedDetails was set.
+func (o OptAttNotCompletedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAttNotCompletedDetails) Reset() {
+	var v AttNotCompletedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAttNotCompletedDetails) SetTo(v AttNotCompletedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAttNotCompletedDetails) Get() (v AttNotCompletedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAttNotCompletedDetails) Or(d AttNotCompletedDetails) AttNotCompletedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAttNotFoundDetails returns new OptAttNotFoundDetails with value set to v.
 func NewOptAttNotFoundDetails(v AttNotFoundDetails) OptAttNotFoundDetails {
 	return OptAttNotFoundDetails{
@@ -73830,6 +74816,98 @@ func (o OptDepPermissionDeniedDetails) Or(d DepPermissionDeniedDetails) DepPermi
 	return d
 }
 
+// NewOptDepVariablesMissingDetails returns new OptDepVariablesMissingDetails with value set to v.
+func NewOptDepVariablesMissingDetails(v DepVariablesMissingDetails) OptDepVariablesMissingDetails {
+	return OptDepVariablesMissingDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDepVariablesMissingDetails is optional DepVariablesMissingDetails.
+type OptDepVariablesMissingDetails struct {
+	Value DepVariablesMissingDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDepVariablesMissingDetails was set.
+func (o OptDepVariablesMissingDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDepVariablesMissingDetails) Reset() {
+	var v DepVariablesMissingDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDepVariablesMissingDetails) SetTo(v DepVariablesMissingDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDepVariablesMissingDetails) Get() (v DepVariablesMissingDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDepVariablesMissingDetails) Or(d DepVariablesMissingDetails) DepVariablesMissingDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDepVariablesNotSecretDetails returns new OptDepVariablesNotSecretDetails with value set to v.
+func NewOptDepVariablesNotSecretDetails(v DepVariablesNotSecretDetails) OptDepVariablesNotSecretDetails {
+	return OptDepVariablesNotSecretDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDepVariablesNotSecretDetails is optional DepVariablesNotSecretDetails.
+type OptDepVariablesNotSecretDetails struct {
+	Value DepVariablesNotSecretDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDepVariablesNotSecretDetails was set.
+func (o OptDepVariablesNotSecretDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDepVariablesNotSecretDetails) Reset() {
+	var v DepVariablesNotSecretDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDepVariablesNotSecretDetails) SetTo(v DepVariablesNotSecretDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDepVariablesNotSecretDetails) Get() (v DepVariablesNotSecretDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDepVariablesNotSecretDetails) Or(d DepVariablesNotSecretDetails) DepVariablesNotSecretDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptDeploymentCreatedEventDelegationType returns new OptDeploymentCreatedEventDelegationType with value set to v.
 func NewOptDeploymentCreatedEventDelegationType(v DeploymentCreatedEventDelegationType) OptDeploymentCreatedEventDelegationType {
 	return OptDeploymentCreatedEventDelegationType{
@@ -75572,6 +76650,98 @@ func (o OptFlowProofInvalidDetails) Get() (v FlowProofInvalidDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFlowProofInvalidDetails) Or(d FlowProofInvalidDetails) FlowProofInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFlowRestartRequiredDetails returns new OptFlowRestartRequiredDetails with value set to v.
+func NewOptFlowRestartRequiredDetails(v FlowRestartRequiredDetails) OptFlowRestartRequiredDetails {
+	return OptFlowRestartRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowRestartRequiredDetails is optional FlowRestartRequiredDetails.
+type OptFlowRestartRequiredDetails struct {
+	Value FlowRestartRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptFlowRestartRequiredDetails was set.
+func (o OptFlowRestartRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowRestartRequiredDetails) Reset() {
+	var v FlowRestartRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowRestartRequiredDetails) SetTo(v FlowRestartRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowRestartRequiredDetails) Get() (v FlowRestartRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowRestartRequiredDetails) Or(d FlowRestartRequiredDetails) FlowRestartRequiredDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFlowSSOUserSchemaMismatchDetails returns new OptFlowSSOUserSchemaMismatchDetails with value set to v.
+func NewOptFlowSSOUserSchemaMismatchDetails(v FlowSSOUserSchemaMismatchDetails) OptFlowSSOUserSchemaMismatchDetails {
+	return OptFlowSSOUserSchemaMismatchDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFlowSSOUserSchemaMismatchDetails is optional FlowSSOUserSchemaMismatchDetails.
+type OptFlowSSOUserSchemaMismatchDetails struct {
+	Value FlowSSOUserSchemaMismatchDetails
+	Set   bool
+}
+
+// IsSet returns true if OptFlowSSOUserSchemaMismatchDetails was set.
+func (o OptFlowSSOUserSchemaMismatchDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFlowSSOUserSchemaMismatchDetails) Reset() {
+	var v FlowSSOUserSchemaMismatchDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFlowSSOUserSchemaMismatchDetails) SetTo(v FlowSSOUserSchemaMismatchDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFlowSSOUserSchemaMismatchDetails) Get() (v FlowSSOUserSchemaMismatchDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFlowSSOUserSchemaMismatchDetails) Or(d FlowSSOUserSchemaMismatchDetails) FlowSSOUserSchemaMismatchDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -91932,6 +93102,52 @@ func (o OptVarDecryptionFailedDetails) Get() (v VarDecryptionFailedDetails, ok b
 
 // Or returns value if set, or given parameter if does not.
 func (o OptVarDecryptionFailedDetails) Or(d VarDecryptionFailedDetails) VarDecryptionFailedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptVarDocumentTooDeepDetails returns new OptVarDocumentTooDeepDetails with value set to v.
+func NewOptVarDocumentTooDeepDetails(v VarDocumentTooDeepDetails) OptVarDocumentTooDeepDetails {
+	return OptVarDocumentTooDeepDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVarDocumentTooDeepDetails is optional VarDocumentTooDeepDetails.
+type OptVarDocumentTooDeepDetails struct {
+	Value VarDocumentTooDeepDetails
+	Set   bool
+}
+
+// IsSet returns true if OptVarDocumentTooDeepDetails was set.
+func (o OptVarDocumentTooDeepDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVarDocumentTooDeepDetails) Reset() {
+	var v VarDocumentTooDeepDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVarDocumentTooDeepDetails) SetTo(v VarDocumentTooDeepDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVarDocumentTooDeepDetails) Get() (v VarDocumentTooDeepDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVarDocumentTooDeepDetails) Or(d VarDocumentTooDeepDetails) VarDocumentTooDeepDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -113934,6 +115150,189 @@ func NewAuthUnauthorizedRevokeUserConsentsUnauthorized(v AuthUnauthorized) Revok
 
 func (*RevokeUserConsentsUnauthorized) revokeUserConsentsRes() {}
 
+// RollbackDeploymentBadRequest represents sum type.
+type RollbackDeploymentBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  RollbackDeploymentBadRequestType
+	DepInvalid            DepInvalid
+	DepVariablesMissing   DepVariablesMissing
+	DepVariablesNotSecret DepVariablesNotSecret
+	EvtInvalid            EvtInvalid
+	ReqInvalid            ReqInvalid
+	VarDocumentTooDeep    VarDocumentTooDeep
+}
+
+// RollbackDeploymentBadRequestType is oneOf type of RollbackDeploymentBadRequest.
+type RollbackDeploymentBadRequestType string
+
+// Possible values for RollbackDeploymentBadRequestType.
+const (
+	DepInvalidRollbackDeploymentBadRequest            RollbackDeploymentBadRequestType = "dep.invalid"
+	DepVariablesMissingRollbackDeploymentBadRequest   RollbackDeploymentBadRequestType = "dep.variables_missing"
+	DepVariablesNotSecretRollbackDeploymentBadRequest RollbackDeploymentBadRequestType = "dep.variables_not_secret"
+	EvtInvalidRollbackDeploymentBadRequest            RollbackDeploymentBadRequestType = "evt.invalid"
+	ReqInvalidRollbackDeploymentBadRequest            RollbackDeploymentBadRequestType = "req.invalid"
+	VarDocumentTooDeepRollbackDeploymentBadRequest    RollbackDeploymentBadRequestType = "var.document_too_deep"
+)
+
+// IsDepInvalid reports whether RollbackDeploymentBadRequest is DepInvalid.
+func (s RollbackDeploymentBadRequest) IsDepInvalid() bool {
+	return s.Type == DepInvalidRollbackDeploymentBadRequest
+}
+
+// IsDepVariablesMissing reports whether RollbackDeploymentBadRequest is DepVariablesMissing.
+func (s RollbackDeploymentBadRequest) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingRollbackDeploymentBadRequest
+}
+
+// IsDepVariablesNotSecret reports whether RollbackDeploymentBadRequest is DepVariablesNotSecret.
+func (s RollbackDeploymentBadRequest) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretRollbackDeploymentBadRequest
+}
+
+// IsEvtInvalid reports whether RollbackDeploymentBadRequest is EvtInvalid.
+func (s RollbackDeploymentBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRollbackDeploymentBadRequest
+}
+
+// IsReqInvalid reports whether RollbackDeploymentBadRequest is ReqInvalid.
+func (s RollbackDeploymentBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRollbackDeploymentBadRequest
+}
+
+// IsVarDocumentTooDeep reports whether RollbackDeploymentBadRequest is VarDocumentTooDeep.
+func (s RollbackDeploymentBadRequest) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepRollbackDeploymentBadRequest
+}
+
+// SetDepInvalid sets RollbackDeploymentBadRequest to DepInvalid.
+func (s *RollbackDeploymentBadRequest) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidRollbackDeploymentBadRequest
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if RollbackDeploymentBadRequest is DepInvalid.
+func (s RollbackDeploymentBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidRollbackDeploymentBadRequest returns new RollbackDeploymentBadRequest from DepInvalid.
+func NewDepInvalidRollbackDeploymentBadRequest(v DepInvalid) RollbackDeploymentBadRequest {
+	var s RollbackDeploymentBadRequest
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepVariablesMissing sets RollbackDeploymentBadRequest to DepVariablesMissing.
+func (s *RollbackDeploymentBadRequest) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingRollbackDeploymentBadRequest
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if RollbackDeploymentBadRequest is DepVariablesMissing.
+func (s RollbackDeploymentBadRequest) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingRollbackDeploymentBadRequest returns new RollbackDeploymentBadRequest from DepVariablesMissing.
+func NewDepVariablesMissingRollbackDeploymentBadRequest(v DepVariablesMissing) RollbackDeploymentBadRequest {
+	var s RollbackDeploymentBadRequest
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets RollbackDeploymentBadRequest to DepVariablesNotSecret.
+func (s *RollbackDeploymentBadRequest) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretRollbackDeploymentBadRequest
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if RollbackDeploymentBadRequest is DepVariablesNotSecret.
+func (s RollbackDeploymentBadRequest) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretRollbackDeploymentBadRequest returns new RollbackDeploymentBadRequest from DepVariablesNotSecret.
+func NewDepVariablesNotSecretRollbackDeploymentBadRequest(v DepVariablesNotSecret) RollbackDeploymentBadRequest {
+	var s RollbackDeploymentBadRequest
+	s.SetDepVariablesNotSecret(v)
+	return s
+}
+
+// SetEvtInvalid sets RollbackDeploymentBadRequest to EvtInvalid.
+func (s *RollbackDeploymentBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRollbackDeploymentBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RollbackDeploymentBadRequest is EvtInvalid.
+func (s RollbackDeploymentBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRollbackDeploymentBadRequest returns new RollbackDeploymentBadRequest from EvtInvalid.
+func NewEvtInvalidRollbackDeploymentBadRequest(v EvtInvalid) RollbackDeploymentBadRequest {
+	var s RollbackDeploymentBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets RollbackDeploymentBadRequest to ReqInvalid.
+func (s *RollbackDeploymentBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRollbackDeploymentBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RollbackDeploymentBadRequest is ReqInvalid.
+func (s RollbackDeploymentBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRollbackDeploymentBadRequest returns new RollbackDeploymentBadRequest from ReqInvalid.
+func NewReqInvalidRollbackDeploymentBadRequest(v ReqInvalid) RollbackDeploymentBadRequest {
+	var s RollbackDeploymentBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetVarDocumentTooDeep sets RollbackDeploymentBadRequest to VarDocumentTooDeep.
+func (s *RollbackDeploymentBadRequest) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepRollbackDeploymentBadRequest
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if RollbackDeploymentBadRequest is VarDocumentTooDeep.
+func (s RollbackDeploymentBadRequest) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepRollbackDeploymentBadRequest returns new RollbackDeploymentBadRequest from VarDocumentTooDeep.
+func NewVarDocumentTooDeepRollbackDeploymentBadRequest(v VarDocumentTooDeep) RollbackDeploymentBadRequest {
+	var s RollbackDeploymentBadRequest
+	s.SetVarDocumentTooDeep(v)
+	return s
+}
+
+func (*RollbackDeploymentBadRequest) rollbackDeploymentRes() {}
+
 type RollbackDeploymentCreated Deployment
 
 func (*RollbackDeploymentCreated) rollbackDeploymentRes() {}
@@ -121368,6 +122767,357 @@ func (s *SubmitFlowStepBadRequestHeaders) SetResponse(val SubmitFlowStepBadReque
 }
 
 func (*SubmitFlowStepBadRequestHeaders) submitFlowStepRes() {}
+
+// SubmitFlowStepConflict represents sum type.
+type SubmitFlowStepConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                      SubmitFlowStepConflictType
+	AttAlreadyHandedOff       AttAlreadyHandedOff
+	AttInvalidState           AttInvalidState
+	AttNotCompleted           AttNotCompleted
+	AttProofRejected          AttProofRejected
+	AttStaleChallenge         AttStaleChallenge
+	FlowRestartRequired       FlowRestartRequired
+	FlowSSOUserSchemaMismatch FlowSSOUserSchemaMismatch
+	ProjLastOwner             ProjLastOwner
+	RelNotDeployed            RelNotDeployed
+	RelRevoked                RelRevoked
+	UserAlreadyExists         UserAlreadyExists
+	UserConflict              UserConflict
+}
+
+// SubmitFlowStepConflictType is oneOf type of SubmitFlowStepConflict.
+type SubmitFlowStepConflictType string
+
+// Possible values for SubmitFlowStepConflictType.
+const (
+	AttAlreadyHandedOffSubmitFlowStepConflict       SubmitFlowStepConflictType = "att.already_handed_off"
+	AttInvalidStateSubmitFlowStepConflict           SubmitFlowStepConflictType = "att.invalid_state"
+	AttNotCompletedSubmitFlowStepConflict           SubmitFlowStepConflictType = "att.not_completed"
+	AttProofRejectedSubmitFlowStepConflict          SubmitFlowStepConflictType = "att.proof_rejected"
+	AttStaleChallengeSubmitFlowStepConflict         SubmitFlowStepConflictType = "att.stale_challenge"
+	FlowRestartRequiredSubmitFlowStepConflict       SubmitFlowStepConflictType = "flow.restart_required"
+	FlowSSOUserSchemaMismatchSubmitFlowStepConflict SubmitFlowStepConflictType = "flow.sso_user_schema_mismatch"
+	ProjLastOwnerSubmitFlowStepConflict             SubmitFlowStepConflictType = "proj.last_owner"
+	RelNotDeployedSubmitFlowStepConflict            SubmitFlowStepConflictType = "rel.not_deployed"
+	RelRevokedSubmitFlowStepConflict                SubmitFlowStepConflictType = "rel.revoked"
+	UserAlreadyExistsSubmitFlowStepConflict         SubmitFlowStepConflictType = "user.already_exists"
+	UserConflictSubmitFlowStepConflict              SubmitFlowStepConflictType = "user.conflict"
+)
+
+// IsAttAlreadyHandedOff reports whether SubmitFlowStepConflict is AttAlreadyHandedOff.
+func (s SubmitFlowStepConflict) IsAttAlreadyHandedOff() bool {
+	return s.Type == AttAlreadyHandedOffSubmitFlowStepConflict
+}
+
+// IsAttInvalidState reports whether SubmitFlowStepConflict is AttInvalidState.
+func (s SubmitFlowStepConflict) IsAttInvalidState() bool {
+	return s.Type == AttInvalidStateSubmitFlowStepConflict
+}
+
+// IsAttNotCompleted reports whether SubmitFlowStepConflict is AttNotCompleted.
+func (s SubmitFlowStepConflict) IsAttNotCompleted() bool {
+	return s.Type == AttNotCompletedSubmitFlowStepConflict
+}
+
+// IsAttProofRejected reports whether SubmitFlowStepConflict is AttProofRejected.
+func (s SubmitFlowStepConflict) IsAttProofRejected() bool {
+	return s.Type == AttProofRejectedSubmitFlowStepConflict
+}
+
+// IsAttStaleChallenge reports whether SubmitFlowStepConflict is AttStaleChallenge.
+func (s SubmitFlowStepConflict) IsAttStaleChallenge() bool {
+	return s.Type == AttStaleChallengeSubmitFlowStepConflict
+}
+
+// IsFlowRestartRequired reports whether SubmitFlowStepConflict is FlowRestartRequired.
+func (s SubmitFlowStepConflict) IsFlowRestartRequired() bool {
+	return s.Type == FlowRestartRequiredSubmitFlowStepConflict
+}
+
+// IsFlowSSOUserSchemaMismatch reports whether SubmitFlowStepConflict is FlowSSOUserSchemaMismatch.
+func (s SubmitFlowStepConflict) IsFlowSSOUserSchemaMismatch() bool {
+	return s.Type == FlowSSOUserSchemaMismatchSubmitFlowStepConflict
+}
+
+// IsProjLastOwner reports whether SubmitFlowStepConflict is ProjLastOwner.
+func (s SubmitFlowStepConflict) IsProjLastOwner() bool {
+	return s.Type == ProjLastOwnerSubmitFlowStepConflict
+}
+
+// IsRelNotDeployed reports whether SubmitFlowStepConflict is RelNotDeployed.
+func (s SubmitFlowStepConflict) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedSubmitFlowStepConflict
+}
+
+// IsRelRevoked reports whether SubmitFlowStepConflict is RelRevoked.
+func (s SubmitFlowStepConflict) IsRelRevoked() bool {
+	return s.Type == RelRevokedSubmitFlowStepConflict
+}
+
+// IsUserAlreadyExists reports whether SubmitFlowStepConflict is UserAlreadyExists.
+func (s SubmitFlowStepConflict) IsUserAlreadyExists() bool {
+	return s.Type == UserAlreadyExistsSubmitFlowStepConflict
+}
+
+// IsUserConflict reports whether SubmitFlowStepConflict is UserConflict.
+func (s SubmitFlowStepConflict) IsUserConflict() bool {
+	return s.Type == UserConflictSubmitFlowStepConflict
+}
+
+// SetAttAlreadyHandedOff sets SubmitFlowStepConflict to AttAlreadyHandedOff.
+func (s *SubmitFlowStepConflict) SetAttAlreadyHandedOff(v AttAlreadyHandedOff) {
+	s.Type = AttAlreadyHandedOffSubmitFlowStepConflict
+	s.AttAlreadyHandedOff = v
+}
+
+// GetAttAlreadyHandedOff returns AttAlreadyHandedOff and true boolean if SubmitFlowStepConflict is AttAlreadyHandedOff.
+func (s SubmitFlowStepConflict) GetAttAlreadyHandedOff() (v AttAlreadyHandedOff, ok bool) {
+	if !s.IsAttAlreadyHandedOff() {
+		return v, false
+	}
+	return s.AttAlreadyHandedOff, true
+}
+
+// NewAttAlreadyHandedOffSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttAlreadyHandedOff.
+func NewAttAlreadyHandedOffSubmitFlowStepConflict(v AttAlreadyHandedOff) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetAttAlreadyHandedOff(v)
+	return s
+}
+
+// SetAttInvalidState sets SubmitFlowStepConflict to AttInvalidState.
+func (s *SubmitFlowStepConflict) SetAttInvalidState(v AttInvalidState) {
+	s.Type = AttInvalidStateSubmitFlowStepConflict
+	s.AttInvalidState = v
+}
+
+// GetAttInvalidState returns AttInvalidState and true boolean if SubmitFlowStepConflict is AttInvalidState.
+func (s SubmitFlowStepConflict) GetAttInvalidState() (v AttInvalidState, ok bool) {
+	if !s.IsAttInvalidState() {
+		return v, false
+	}
+	return s.AttInvalidState, true
+}
+
+// NewAttInvalidStateSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttInvalidState.
+func NewAttInvalidStateSubmitFlowStepConflict(v AttInvalidState) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetAttInvalidState(v)
+	return s
+}
+
+// SetAttNotCompleted sets SubmitFlowStepConflict to AttNotCompleted.
+func (s *SubmitFlowStepConflict) SetAttNotCompleted(v AttNotCompleted) {
+	s.Type = AttNotCompletedSubmitFlowStepConflict
+	s.AttNotCompleted = v
+}
+
+// GetAttNotCompleted returns AttNotCompleted and true boolean if SubmitFlowStepConflict is AttNotCompleted.
+func (s SubmitFlowStepConflict) GetAttNotCompleted() (v AttNotCompleted, ok bool) {
+	if !s.IsAttNotCompleted() {
+		return v, false
+	}
+	return s.AttNotCompleted, true
+}
+
+// NewAttNotCompletedSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttNotCompleted.
+func NewAttNotCompletedSubmitFlowStepConflict(v AttNotCompleted) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetAttNotCompleted(v)
+	return s
+}
+
+// SetAttProofRejected sets SubmitFlowStepConflict to AttProofRejected.
+func (s *SubmitFlowStepConflict) SetAttProofRejected(v AttProofRejected) {
+	s.Type = AttProofRejectedSubmitFlowStepConflict
+	s.AttProofRejected = v
+}
+
+// GetAttProofRejected returns AttProofRejected and true boolean if SubmitFlowStepConflict is AttProofRejected.
+func (s SubmitFlowStepConflict) GetAttProofRejected() (v AttProofRejected, ok bool) {
+	if !s.IsAttProofRejected() {
+		return v, false
+	}
+	return s.AttProofRejected, true
+}
+
+// NewAttProofRejectedSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttProofRejected.
+func NewAttProofRejectedSubmitFlowStepConflict(v AttProofRejected) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetAttProofRejected(v)
+	return s
+}
+
+// SetAttStaleChallenge sets SubmitFlowStepConflict to AttStaleChallenge.
+func (s *SubmitFlowStepConflict) SetAttStaleChallenge(v AttStaleChallenge) {
+	s.Type = AttStaleChallengeSubmitFlowStepConflict
+	s.AttStaleChallenge = v
+}
+
+// GetAttStaleChallenge returns AttStaleChallenge and true boolean if SubmitFlowStepConflict is AttStaleChallenge.
+func (s SubmitFlowStepConflict) GetAttStaleChallenge() (v AttStaleChallenge, ok bool) {
+	if !s.IsAttStaleChallenge() {
+		return v, false
+	}
+	return s.AttStaleChallenge, true
+}
+
+// NewAttStaleChallengeSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttStaleChallenge.
+func NewAttStaleChallengeSubmitFlowStepConflict(v AttStaleChallenge) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetAttStaleChallenge(v)
+	return s
+}
+
+// SetFlowRestartRequired sets SubmitFlowStepConflict to FlowRestartRequired.
+func (s *SubmitFlowStepConflict) SetFlowRestartRequired(v FlowRestartRequired) {
+	s.Type = FlowRestartRequiredSubmitFlowStepConflict
+	s.FlowRestartRequired = v
+}
+
+// GetFlowRestartRequired returns FlowRestartRequired and true boolean if SubmitFlowStepConflict is FlowRestartRequired.
+func (s SubmitFlowStepConflict) GetFlowRestartRequired() (v FlowRestartRequired, ok bool) {
+	if !s.IsFlowRestartRequired() {
+		return v, false
+	}
+	return s.FlowRestartRequired, true
+}
+
+// NewFlowRestartRequiredSubmitFlowStepConflict returns new SubmitFlowStepConflict from FlowRestartRequired.
+func NewFlowRestartRequiredSubmitFlowStepConflict(v FlowRestartRequired) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetFlowRestartRequired(v)
+	return s
+}
+
+// SetFlowSSOUserSchemaMismatch sets SubmitFlowStepConflict to FlowSSOUserSchemaMismatch.
+func (s *SubmitFlowStepConflict) SetFlowSSOUserSchemaMismatch(v FlowSSOUserSchemaMismatch) {
+	s.Type = FlowSSOUserSchemaMismatchSubmitFlowStepConflict
+	s.FlowSSOUserSchemaMismatch = v
+}
+
+// GetFlowSSOUserSchemaMismatch returns FlowSSOUserSchemaMismatch and true boolean if SubmitFlowStepConflict is FlowSSOUserSchemaMismatch.
+func (s SubmitFlowStepConflict) GetFlowSSOUserSchemaMismatch() (v FlowSSOUserSchemaMismatch, ok bool) {
+	if !s.IsFlowSSOUserSchemaMismatch() {
+		return v, false
+	}
+	return s.FlowSSOUserSchemaMismatch, true
+}
+
+// NewFlowSSOUserSchemaMismatchSubmitFlowStepConflict returns new SubmitFlowStepConflict from FlowSSOUserSchemaMismatch.
+func NewFlowSSOUserSchemaMismatchSubmitFlowStepConflict(v FlowSSOUserSchemaMismatch) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetFlowSSOUserSchemaMismatch(v)
+	return s
+}
+
+// SetProjLastOwner sets SubmitFlowStepConflict to ProjLastOwner.
+func (s *SubmitFlowStepConflict) SetProjLastOwner(v ProjLastOwner) {
+	s.Type = ProjLastOwnerSubmitFlowStepConflict
+	s.ProjLastOwner = v
+}
+
+// GetProjLastOwner returns ProjLastOwner and true boolean if SubmitFlowStepConflict is ProjLastOwner.
+func (s SubmitFlowStepConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
+	if !s.IsProjLastOwner() {
+		return v, false
+	}
+	return s.ProjLastOwner, true
+}
+
+// NewProjLastOwnerSubmitFlowStepConflict returns new SubmitFlowStepConflict from ProjLastOwner.
+func NewProjLastOwnerSubmitFlowStepConflict(v ProjLastOwner) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetRelNotDeployed sets SubmitFlowStepConflict to RelNotDeployed.
+func (s *SubmitFlowStepConflict) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedSubmitFlowStepConflict
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if SubmitFlowStepConflict is RelNotDeployed.
+func (s SubmitFlowStepConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedSubmitFlowStepConflict returns new SubmitFlowStepConflict from RelNotDeployed.
+func NewRelNotDeployedSubmitFlowStepConflict(v RelNotDeployed) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelRevoked sets SubmitFlowStepConflict to RelRevoked.
+func (s *SubmitFlowStepConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedSubmitFlowStepConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if SubmitFlowStepConflict is RelRevoked.
+func (s SubmitFlowStepConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedSubmitFlowStepConflict returns new SubmitFlowStepConflict from RelRevoked.
+func NewRelRevokedSubmitFlowStepConflict(v RelRevoked) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetRelRevoked(v)
+	return s
+}
+
+// SetUserAlreadyExists sets SubmitFlowStepConflict to UserAlreadyExists.
+func (s *SubmitFlowStepConflict) SetUserAlreadyExists(v UserAlreadyExists) {
+	s.Type = UserAlreadyExistsSubmitFlowStepConflict
+	s.UserAlreadyExists = v
+}
+
+// GetUserAlreadyExists returns UserAlreadyExists and true boolean if SubmitFlowStepConflict is UserAlreadyExists.
+func (s SubmitFlowStepConflict) GetUserAlreadyExists() (v UserAlreadyExists, ok bool) {
+	if !s.IsUserAlreadyExists() {
+		return v, false
+	}
+	return s.UserAlreadyExists, true
+}
+
+// NewUserAlreadyExistsSubmitFlowStepConflict returns new SubmitFlowStepConflict from UserAlreadyExists.
+func NewUserAlreadyExistsSubmitFlowStepConflict(v UserAlreadyExists) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetUserAlreadyExists(v)
+	return s
+}
+
+// SetUserConflict sets SubmitFlowStepConflict to UserConflict.
+func (s *SubmitFlowStepConflict) SetUserConflict(v UserConflict) {
+	s.Type = UserConflictSubmitFlowStepConflict
+	s.UserConflict = v
+}
+
+// GetUserConflict returns UserConflict and true boolean if SubmitFlowStepConflict is UserConflict.
+func (s SubmitFlowStepConflict) GetUserConflict() (v UserConflict, ok bool) {
+	if !s.IsUserConflict() {
+		return v, false
+	}
+	return s.UserConflict, true
+}
+
+// NewUserConflictSubmitFlowStepConflict returns new SubmitFlowStepConflict from UserConflict.
+func NewUserConflictSubmitFlowStepConflict(v UserConflict) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetUserConflict(v)
+	return s
+}
+
+func (*SubmitFlowStepConflict) submitFlowStepRes() {}
 
 // SubmitFlowStepForbidden represents sum type.
 type SubmitFlowStepForbidden struct {
@@ -131349,6 +133099,59 @@ func (s *VarDecryptionFailedDetails) init() VarDecryptionFailedDetails {
 
 // Merged schema.
 // Ref: #
+type VarDocumentTooDeep struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptVarDocumentTooDeepDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *VarDocumentTooDeep) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *VarDocumentTooDeep) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *VarDocumentTooDeep) GetDetails() OptVarDocumentTooDeepDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *VarDocumentTooDeep) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *VarDocumentTooDeep) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *VarDocumentTooDeep) SetDetails(val OptVarDocumentTooDeepDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type VarDocumentTooDeepDetails map[string]jx.Raw
+
+func (s *VarDocumentTooDeepDetails) init() VarDocumentTooDeepDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type VarInvalidName struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -133387,6 +135190,161 @@ func NewUserPasswordTooLongVerifyAuthAttemptChallengeBadRequest(v UserPasswordTo
 }
 
 func (*VerifyAuthAttemptChallengeBadRequest) verifyAuthAttemptChallengeRes() {}
+
+// VerifyAuthAttemptChallengeConflict represents sum type.
+type VerifyAuthAttemptChallengeConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                VerifyAuthAttemptChallengeConflictType
+	AttAlreadyHandedOff AttAlreadyHandedOff
+	AttInvalidState     AttInvalidState
+	AttProofRejected    AttProofRejected
+	AttStaleChallenge   AttStaleChallenge
+	UserAlreadyExists   UserAlreadyExists
+}
+
+// VerifyAuthAttemptChallengeConflictType is oneOf type of VerifyAuthAttemptChallengeConflict.
+type VerifyAuthAttemptChallengeConflictType string
+
+// Possible values for VerifyAuthAttemptChallengeConflictType.
+const (
+	AttAlreadyHandedOffVerifyAuthAttemptChallengeConflict VerifyAuthAttemptChallengeConflictType = "att.already_handed_off"
+	AttInvalidStateVerifyAuthAttemptChallengeConflict     VerifyAuthAttemptChallengeConflictType = "att.invalid_state"
+	AttProofRejectedVerifyAuthAttemptChallengeConflict    VerifyAuthAttemptChallengeConflictType = "att.proof_rejected"
+	AttStaleChallengeVerifyAuthAttemptChallengeConflict   VerifyAuthAttemptChallengeConflictType = "att.stale_challenge"
+	UserAlreadyExistsVerifyAuthAttemptChallengeConflict   VerifyAuthAttemptChallengeConflictType = "user.already_exists"
+)
+
+// IsAttAlreadyHandedOff reports whether VerifyAuthAttemptChallengeConflict is AttAlreadyHandedOff.
+func (s VerifyAuthAttemptChallengeConflict) IsAttAlreadyHandedOff() bool {
+	return s.Type == AttAlreadyHandedOffVerifyAuthAttemptChallengeConflict
+}
+
+// IsAttInvalidState reports whether VerifyAuthAttemptChallengeConflict is AttInvalidState.
+func (s VerifyAuthAttemptChallengeConflict) IsAttInvalidState() bool {
+	return s.Type == AttInvalidStateVerifyAuthAttemptChallengeConflict
+}
+
+// IsAttProofRejected reports whether VerifyAuthAttemptChallengeConflict is AttProofRejected.
+func (s VerifyAuthAttemptChallengeConflict) IsAttProofRejected() bool {
+	return s.Type == AttProofRejectedVerifyAuthAttemptChallengeConflict
+}
+
+// IsAttStaleChallenge reports whether VerifyAuthAttemptChallengeConflict is AttStaleChallenge.
+func (s VerifyAuthAttemptChallengeConflict) IsAttStaleChallenge() bool {
+	return s.Type == AttStaleChallengeVerifyAuthAttemptChallengeConflict
+}
+
+// IsUserAlreadyExists reports whether VerifyAuthAttemptChallengeConflict is UserAlreadyExists.
+func (s VerifyAuthAttemptChallengeConflict) IsUserAlreadyExists() bool {
+	return s.Type == UserAlreadyExistsVerifyAuthAttemptChallengeConflict
+}
+
+// SetAttAlreadyHandedOff sets VerifyAuthAttemptChallengeConflict to AttAlreadyHandedOff.
+func (s *VerifyAuthAttemptChallengeConflict) SetAttAlreadyHandedOff(v AttAlreadyHandedOff) {
+	s.Type = AttAlreadyHandedOffVerifyAuthAttemptChallengeConflict
+	s.AttAlreadyHandedOff = v
+}
+
+// GetAttAlreadyHandedOff returns AttAlreadyHandedOff and true boolean if VerifyAuthAttemptChallengeConflict is AttAlreadyHandedOff.
+func (s VerifyAuthAttemptChallengeConflict) GetAttAlreadyHandedOff() (v AttAlreadyHandedOff, ok bool) {
+	if !s.IsAttAlreadyHandedOff() {
+		return v, false
+	}
+	return s.AttAlreadyHandedOff, true
+}
+
+// NewAttAlreadyHandedOffVerifyAuthAttemptChallengeConflict returns new VerifyAuthAttemptChallengeConflict from AttAlreadyHandedOff.
+func NewAttAlreadyHandedOffVerifyAuthAttemptChallengeConflict(v AttAlreadyHandedOff) VerifyAuthAttemptChallengeConflict {
+	var s VerifyAuthAttemptChallengeConflict
+	s.SetAttAlreadyHandedOff(v)
+	return s
+}
+
+// SetAttInvalidState sets VerifyAuthAttemptChallengeConflict to AttInvalidState.
+func (s *VerifyAuthAttemptChallengeConflict) SetAttInvalidState(v AttInvalidState) {
+	s.Type = AttInvalidStateVerifyAuthAttemptChallengeConflict
+	s.AttInvalidState = v
+}
+
+// GetAttInvalidState returns AttInvalidState and true boolean if VerifyAuthAttemptChallengeConflict is AttInvalidState.
+func (s VerifyAuthAttemptChallengeConflict) GetAttInvalidState() (v AttInvalidState, ok bool) {
+	if !s.IsAttInvalidState() {
+		return v, false
+	}
+	return s.AttInvalidState, true
+}
+
+// NewAttInvalidStateVerifyAuthAttemptChallengeConflict returns new VerifyAuthAttemptChallengeConflict from AttInvalidState.
+func NewAttInvalidStateVerifyAuthAttemptChallengeConflict(v AttInvalidState) VerifyAuthAttemptChallengeConflict {
+	var s VerifyAuthAttemptChallengeConflict
+	s.SetAttInvalidState(v)
+	return s
+}
+
+// SetAttProofRejected sets VerifyAuthAttemptChallengeConflict to AttProofRejected.
+func (s *VerifyAuthAttemptChallengeConflict) SetAttProofRejected(v AttProofRejected) {
+	s.Type = AttProofRejectedVerifyAuthAttemptChallengeConflict
+	s.AttProofRejected = v
+}
+
+// GetAttProofRejected returns AttProofRejected and true boolean if VerifyAuthAttemptChallengeConflict is AttProofRejected.
+func (s VerifyAuthAttemptChallengeConflict) GetAttProofRejected() (v AttProofRejected, ok bool) {
+	if !s.IsAttProofRejected() {
+		return v, false
+	}
+	return s.AttProofRejected, true
+}
+
+// NewAttProofRejectedVerifyAuthAttemptChallengeConflict returns new VerifyAuthAttemptChallengeConflict from AttProofRejected.
+func NewAttProofRejectedVerifyAuthAttemptChallengeConflict(v AttProofRejected) VerifyAuthAttemptChallengeConflict {
+	var s VerifyAuthAttemptChallengeConflict
+	s.SetAttProofRejected(v)
+	return s
+}
+
+// SetAttStaleChallenge sets VerifyAuthAttemptChallengeConflict to AttStaleChallenge.
+func (s *VerifyAuthAttemptChallengeConflict) SetAttStaleChallenge(v AttStaleChallenge) {
+	s.Type = AttStaleChallengeVerifyAuthAttemptChallengeConflict
+	s.AttStaleChallenge = v
+}
+
+// GetAttStaleChallenge returns AttStaleChallenge and true boolean if VerifyAuthAttemptChallengeConflict is AttStaleChallenge.
+func (s VerifyAuthAttemptChallengeConflict) GetAttStaleChallenge() (v AttStaleChallenge, ok bool) {
+	if !s.IsAttStaleChallenge() {
+		return v, false
+	}
+	return s.AttStaleChallenge, true
+}
+
+// NewAttStaleChallengeVerifyAuthAttemptChallengeConflict returns new VerifyAuthAttemptChallengeConflict from AttStaleChallenge.
+func NewAttStaleChallengeVerifyAuthAttemptChallengeConflict(v AttStaleChallenge) VerifyAuthAttemptChallengeConflict {
+	var s VerifyAuthAttemptChallengeConflict
+	s.SetAttStaleChallenge(v)
+	return s
+}
+
+// SetUserAlreadyExists sets VerifyAuthAttemptChallengeConflict to UserAlreadyExists.
+func (s *VerifyAuthAttemptChallengeConflict) SetUserAlreadyExists(v UserAlreadyExists) {
+	s.Type = UserAlreadyExistsVerifyAuthAttemptChallengeConflict
+	s.UserAlreadyExists = v
+}
+
+// GetUserAlreadyExists returns UserAlreadyExists and true boolean if VerifyAuthAttemptChallengeConflict is UserAlreadyExists.
+func (s VerifyAuthAttemptChallengeConflict) GetUserAlreadyExists() (v UserAlreadyExists, ok bool) {
+	if !s.IsUserAlreadyExists() {
+		return v, false
+	}
+	return s.UserAlreadyExists, true
+}
+
+// NewUserAlreadyExistsVerifyAuthAttemptChallengeConflict returns new VerifyAuthAttemptChallengeConflict from UserAlreadyExists.
+func NewUserAlreadyExistsVerifyAuthAttemptChallengeConflict(v UserAlreadyExists) VerifyAuthAttemptChallengeConflict {
+	var s VerifyAuthAttemptChallengeConflict
+	s.SetUserAlreadyExists(v)
+	return s
+}
+
+func (*VerifyAuthAttemptChallengeConflict) verifyAuthAttemptChallengeRes() {}
 
 // VerifyAuthAttemptChallengeInternalServerError represents sum type.
 type VerifyAuthAttemptChallengeInternalServerError struct {

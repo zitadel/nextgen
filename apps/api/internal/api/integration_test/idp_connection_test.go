@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
@@ -47,6 +48,21 @@ func (f idpFixture) put(t *testing.T, idp api.IdpConnection) api.PublishIdpRes {
 	resp, err := f.client.PublishIdp(t.Context(), &api.CreateIdpRequest{Idp: idp}, api.PublishIdpParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	return resp
+}
+
+// refuse publishes a document the server refuses with a status publishIdp does
+// not list, so the client returns it as the call's error.
+func (f idpFixture) refuse(t *testing.T, idp api.IdpConnection) apiError {
+	t.Helper()
+	resp, err := f.client.PublishIdp(t.Context(), &api.CreateIdpRequest{Idp: idp}, api.PublishIdpParams{ProjectID: f.projectID()})
+	require.NoError(t, err)
+	// publishIdp declares its 400 by hand, with the plain error body, so the
+	// refusal decodes into *api.ErrorDetails, which carries no status of its
+	// own: the type is the 400.
+	require.IsType(t, &api.ErrorDetails{}, resp, helpers.MustMarshal(t, resp))
+	refused := errorOf(t, resp)
+	refused.StatusCode = http.StatusBadRequest
+	return refused
 }
 
 func (f idpFixture) create(t *testing.T, idp api.IdpConnection) api.IdpResponse {
@@ -180,11 +196,14 @@ func TestCreateIdp(t *testing.T) {
 		changed.Oidc = api.NewOptIdpConnectionOidc(oidc)
 		changed.SubjectClaim = api.NewOptString("oid")
 
-		resp := f.put(t, changed)
-		require.IsType(t, &api.PublishIdpBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		body := resp.(*api.PublishIdpBadRequest)
+		body := f.refuse(t, changed)
+		require.Equal(t, http.StatusBadRequest, body.StatusCode)
 		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionFieldImmutable(nil).Code), body.Code)
-		assert.JSONEq(t, `{"fields":["subject_claim","oidc.issuer"]}`, string(body.Details.Value["details"]))
+		var details struct {
+			Details json.RawMessage `json:"details"`
+		}
+		body.detailsAs(t, &details)
+		assert.JSONEq(t, `{"fields":["subject_claim","oidc.issuer"]}`, string(details.Details))
 
 		after := f.get(t, created.ID)
 		require.IsType(t, &api.IdpResponse{}, after, helpers.MustMarshal(t, after))
@@ -269,11 +288,14 @@ func TestCreateIdpRefusesPartialEndpoints(t *testing.T) {
 
 	for name, slug := range map[string]string{"create": "fresh", "revise": existing.Slug} {
 		t.Run(name, func(t *testing.T) {
-			resp := f.put(t, partial(slug))
-			require.IsType(t, &api.PublishIdpBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			body := resp.(*api.PublishIdpBadRequest)
+			body := f.refuse(t, partial(slug))
+			require.Equal(t, http.StatusBadRequest, body.StatusCode)
 			assert.Equal(t, api.ErrorCode(domain.ErrIDPEndpointsPartial(nil).Code), body.Code)
-			assert.JSONEq(t, `{"missing":["jwks_uri","userinfo_endpoint"]}`, string(body.Details.Value["details"]))
+			var details struct {
+				Details json.RawMessage `json:"details"`
+			}
+			body.detailsAs(t, &details)
+			assert.JSONEq(t, `{"missing":["jwks_uri","userinfo_endpoint"]}`, string(details.Details))
 		})
 	}
 
@@ -456,7 +478,7 @@ func TestIdpAccess(t *testing.T) {
 
 		denied := viewer.put(t, helpers.OIDCConnection("another"))
 		require.IsType(t, &api.PublishIdpForbidden{}, denied, helpers.MustMarshal(t, denied))
-		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionPermissionDenied().Code), denied.(*api.PublishIdpForbidden).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionPermissionDenied().Code), errorOf(t, denied).Code)
 	})
 
 	t.Run("unauthenticated calls are rejected", func(t *testing.T) {

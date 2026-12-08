@@ -63,46 +63,16 @@ post:
         application/json:
           schema:
             $ref: ../session-with-token-response.yaml
-    '403':
-      description: |
-        The `project_id` does not match the project the credential belongs to
-        (`proj.mismatch`).
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
-          examples:
-            mismatch:
-              summary: project_id disagrees with the credential
-              value:
-                code: proj.mismatch
-                message: 'the project named in the request is not the one the credential belongs to'
-    '409':
-      description: |
-        Nothing is deployed to the resolved target (`rel.not_deployed`), or the
-        release of that deployment is revoked (`rel.revoked`). For
-        `rel.not_deployed`, run `zitadel deploy` and retry.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
-          examples:
-            not_deployed:
-              summary: No deployment for the resolved target
-              value:
-                code: rel.not_deployed
-                message: 'nothing is deployed to this origin'
-            revoked:
-              summary: The release is revoked
-              value:
-                code: rel.revoked
-                message: 'the release this attempt runs on was revoked'
     '400':
       $ref: exchangeHandoff-bad-request.yaml
     '401':
       $ref: exchangeHandoff-unauthorized.yaml
+    '403':
+      $ref: exchangeHandoff-forbidden.yaml
     '404':
       $ref: exchangeHandoff-not-found.yaml
+    '409':
+      $ref: exchangeHandoff-conflict.yaml
     '500':
       $ref: exchangeHandoff-internal-server-error.yaml
     '501':

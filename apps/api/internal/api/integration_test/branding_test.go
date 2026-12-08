@@ -64,8 +64,7 @@ func TestBranding(t *testing.T) {
 			BrandingID: "brnd_does_not_exist",
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, getResp, "get branding: %s", helpers.MustMarshal(t, getResp))
-		errResp := getResp.(*api.ErrorDetails)
+		errResp := errorOf(t, getResp)
 		assert.Equal(t, api.ErrorCode("brnd.not_found"), errResp.Code)
 	})
 
@@ -74,8 +73,7 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(`<img src=x onerror="alert(1)">`),
 		}, params)
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
-		errResp := resp.(*api.ErrorDetails)
+		errResp := errorOf(t, resp)
 		assert.Equal(t, api.ErrorCode("brnd.invalid"), errResp.Code)
 	})
 
@@ -95,25 +93,22 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(templateRev1),
 		}, params)
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, createResp, "cross-project create: %s", helpers.MustMarshal(t, createResp))
-		createErr := createResp.(*api.ErrorDetails)
+		createErr := errorOf(t, createResp)
 		assert.Equal(t, api.ErrorCode("brnd.invalid"), createErr.Code)
 
 		getResp, err := foreign.GetBranding(t.Context(), api.GetBrandingParams{
 			BrandingID: "brnd_irrelevant",
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, getResp, "cross-project get: %s", helpers.MustMarshal(t, getResp))
-		getErr := getResp.(*api.ErrorDetails)
+		getErr := errorOf(t, getResp)
 		assert.Equal(t, api.ErrorCode("brnd.not_found"), getErr.Code)
 
 		listResp, err := foreign.ListBranding(t.Context(), api.ListBrandingParams{
 			ProjectID: api.ProjectID(project.ID),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListBrandingErrorResponseStatusCode{}, listResp, "cross-project list: %s", helpers.MustMarshal(t, listResp))
-		listErr := listResp.(*api.ListBrandingErrorResponseStatusCode)
-		assert.Equal(t, 404, listErr.StatusCode)
+		listErr := errorOf(t, listResp)
+		assert.Equal(t, 404, listErr.StatusCode, "cross-project list: %s", helpers.MustMarshal(t, listResp))
 	})
 
 	t.Run("preview secret cannot touch the management API", func(t *testing.T) {
@@ -129,18 +124,16 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(templateRev1),
 		}, params)
 		require.NoError(t, err)
-		require.IsType(t, &api.PublishBrandingErrorResponseStatusCode{}, createResp, "preview create: %s", helpers.MustMarshal(t, createResp))
-		createErr := createResp.(*api.PublishBrandingErrorResponseStatusCode)
-		assert.Equal(t, 403, createErr.StatusCode)
-		assert.True(t, createErr.Response.IsBrndPermissionDenied(), helpers.MustMarshal(t, createResp))
+		createErr := errorOf(t, createResp)
+		assert.Equal(t, 403, createErr.StatusCode, "preview create: %s", helpers.MustMarshal(t, createResp))
+		assert.Equal(t, api.ErrorCode("brnd.permission_denied"), createErr.Code, helpers.MustMarshal(t, createResp))
 
 		listResp, err := preview.ListBranding(t.Context(), api.ListBrandingParams{
 			ProjectID: api.ProjectID(project.ID),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListBrandingErrorResponseStatusCode{}, listResp, "preview list: %s", helpers.MustMarshal(t, listResp))
-		listErr := listResp.(*api.ListBrandingErrorResponseStatusCode)
-		assert.Equal(t, 403, listErr.StatusCode)
+		listErr := errorOf(t, listResp)
+		assert.Equal(t, 403, listErr.StatusCode, "preview list: %s", helpers.MustMarshal(t, listResp))
 	})
 
 	t.Run("unknown project is a 400, not a 500", func(t *testing.T) {
@@ -148,8 +141,7 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(templateRev1),
 		}, api.PublishBrandingParams{ProjectID: api.ProjectID("proj_does_not_exist")})
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
-		errResp := resp.(*api.ErrorDetails)
+		errResp := errorOf(t, resp)
 		assert.Equal(t, api.ErrorCode("brnd.invalid"), errResp.Code)
 	})
 
@@ -162,8 +154,7 @@ func TestBranding(t *testing.T) {
 			}),
 		}, params)
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
-		errResp := resp.(*api.ErrorDetails)
+		errResp := errorOf(t, resp)
 		assert.Equal(t, api.ErrorCode("brnd.invalid"), errResp.Code)
 	})
 
@@ -370,8 +361,7 @@ func TestBranding(t *testing.T) {
 				PageToken: api.NewOptPageToken("not-a-cursor"),
 			})
 			require.NoError(t, err)
-			require.IsType(t, &api.ListBrandingErrorResponseStatusCode{}, resp, "bad token: %s", helpers.MustMarshal(t, resp))
-			assert.Equal(t, 400, resp.(*api.ListBrandingErrorResponseStatusCode).StatusCode)
+			assert.Equal(t, 400, errorOf(t, resp).StatusCode, "bad token: %s", helpers.MustMarshal(t, resp))
 		})
 	})
 

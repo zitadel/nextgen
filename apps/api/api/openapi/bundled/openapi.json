@@ -2521,66 +2521,13 @@
             "$ref": "#/components/responses/createFlow-bad-request"
           },
           "403": {
-            "description": "The `Origin` is not admitted: `proj.origin_not_allowed` when it matches\nno pattern of the project, or `proj.preview_not_live` when it matches a\npreview pattern with no live preview for that exact URL.\n",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                },
-                "examples": {
-                  "origin_not_allowed": {
-                    "summary": "Origin matches no project pattern",
-                    "value": {
-                      "code": "proj.origin_not_allowed",
-                      "message": "https://evil.example is not an origin of this project"
-                    }
-                  },
-                  "preview_not_live": {
-                    "summary": "Preview pattern matched but no live preview",
-                    "value": {
-                      "code": "proj.preview_not_live",
-                      "message": "no live preview for https://acme-k3x9v2-acmeinc.vercel.app; run zitadel preview on this branch"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/createFlow-forbidden"
           },
           "404": {
             "$ref": "#/components/responses/createFlow-not-found"
           },
           "409": {
-            "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), the\nrequest needs a primary deployment and the project has none\n(`rel.no_default`), or the release of that deployment is revoked\n(`rel.revoked`).\n",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                },
-                "examples": {
-                  "not_deployed": {
-                    "summary": "No deployment for this origin",
-                    "value": {
-                      "code": "rel.not_deployed",
-                      "message": "nothing is deployed to https://www.acme.com"
-                    }
-                  },
-                  "no_default": {
-                    "summary": "No primary deployment",
-                    "value": {
-                      "code": "rel.no_default",
-                      "message": "the project has no primary deployment"
-                    }
-                  },
-                  "revoked": {
-                    "summary": "The release is revoked",
-                    "value": {
-                      "code": "rel.revoked",
-                      "message": "the release this attempt runs on was revoked"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/createFlow-conflict"
           },
           "500": {
             "$ref": "#/components/responses/createFlow-internal-server-error"
@@ -2812,23 +2759,7 @@
             "$ref": "#/components/responses/submitFlowStep-not-found"
           },
           "409": {
-            "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                },
-                "examples": {
-                  "revoked": {
-                    "summary": "The sealed release was revoked",
-                    "value": {
-                      "code": "rel.revoked",
-                      "message": "the release this attempt runs on was revoked"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/submitFlowStep-conflict"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -2911,23 +2842,7 @@
             "$ref": "#/components/responses/createAuthAttempt-unauthorized"
           },
           "403": {
-            "description": "The body `project_id` does not match the project the credential\nbelongs to (`proj.mismatch`).\n",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                },
-                "examples": {
-                  "mismatch": {
-                    "summary": "Body project_id disagrees with the credential",
-                    "value": {
-                      "code": "proj.mismatch",
-                      "message": "the project named in the request is not the one the credential belongs to"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/createAuthAttempt-forbidden"
           },
           "404": {
             "$ref": "#/components/responses/createAuthAttempt-not-found"
@@ -3155,23 +3070,7 @@
             "$ref": "#/components/responses/verifyAuthAttemptChallenge-not-found"
           },
           "409": {
-            "description": "The proof was rejected (`att.proof_rejected`). Check it and try again.\n",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                },
-                "examples": {
-                  "proof_rejected": {
-                    "summary": "The proof was rejected",
-                    "value": {
-                      "code": "att.proof_rejected",
-                      "message": "the submitted proof was rejected"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/verifyAuthAttemptChallenge-conflict"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -3257,23 +3156,7 @@
             "$ref": "#/components/responses/createAuthAttemptHandoff-not-found"
           },
           "409": {
-            "description": "The attempt is not complete (`att.not_completed`). Verify the\nremaining required factors, then call again.\n",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                },
-                "examples": {
-                  "not_completed": {
-                    "summary": "The attempt is not complete",
-                    "value": {
-                      "code": "att.not_completed",
-                      "message": "authentication attempt is not completed"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/createAuthAttemptHandoff-conflict"
           },
           "500": {
             "$ref": "#/components/responses/createAuthAttemptHandoff-internal-server-error"
@@ -4664,52 +4547,13 @@
             "$ref": "#/components/responses/exchangeHandoff-unauthorized"
           },
           "403": {
-            "description": "The `project_id` does not match the project the credential belongs to\n(`proj.mismatch`).\n",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                },
-                "examples": {
-                  "mismatch": {
-                    "summary": "project_id disagrees with the credential",
-                    "value": {
-                      "code": "proj.mismatch",
-                      "message": "the project named in the request is not the one the credential belongs to"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/exchangeHandoff-forbidden"
           },
           "404": {
             "$ref": "#/components/responses/exchangeHandoff-not-found"
           },
           "409": {
-            "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), or the\nrelease of that deployment is revoked (`rel.revoked`). For\n`rel.not_deployed`, run `zitadel deploy` and retry.\n",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                },
-                "examples": {
-                  "not_deployed": {
-                    "summary": "No deployment for the resolved target",
-                    "value": {
-                      "code": "rel.not_deployed",
-                      "message": "nothing is deployed to this origin"
-                    }
-                  },
-                  "revoked": {
-                    "summary": "The release is revoked",
-                    "value": {
-                      "code": "rel.revoked",
-                      "message": "the release this attempt runs on was revoked"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/exchangeHandoff-conflict"
           },
           "500": {
             "$ref": "#/components/responses/exchangeHandoff-internal-server-error"
@@ -12482,45 +12326,10 @@
             "$ref": "#/components/responses/createDeployment-unauthorized"
           },
           "403": {
-            "description": "A preview URL matches no preview pattern, or is a loopback URL: `proj.origin_not_allowed`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                },
-                "examples": {
-                  "originNotAllowed": {
-                    "summary": "A URL the project's preview patterns do not admit",
-                    "value": {
-                      "code": "proj.origin_not_allowed",
-                      "message": "project: origin not allowed",
-                      "details": {
-                        "origin": "https://acme.example"
-                      }
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/createDeployment-forbidden"
           },
           "404": {
-            "description": "The release ID or digest names no release of the project: `rel.not_found`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                },
-                "examples": {
-                  "releaseNotFound": {
-                    "summary": "No such release",
-                    "value": {
-                      "code": "rel.not_found",
-                      "message": "release: not found"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/createDeployment-not-found"
           },
           "409": {
             "description": "`dep.conflict` (the guard did not match) or `rel.revoked` (the release is revoked).",
@@ -13105,23 +12914,7 @@
             }
           },
           "400": {
-            "description": "The deployment cannot be rolled back: `dep.invalid`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error-details"
-                },
-                "examples": {
-                  "preview": {
-                    "summary": "The deployment targeted preview URLs",
-                    "value": {
-                      "code": "dep.invalid",
-                      "message": "a deployment to preview URLs cannot be rolled back"
-                    }
-                  }
-                }
-              }
-            }
+            "$ref": "#/components/responses/rollbackDeployment-bad-request"
           },
           "401": {
             "$ref": "#/components/responses/rollbackDeployment-unauthorized"
@@ -19355,6 +19148,66 @@
           }
         ]
       },
+      "att-not_completed": {
+        "description": "The auth attempt must be completed for any further action.\n\nError code: att.not_completed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "att.not_completed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "flow-restart_required": {
+        "description": "The flow must be restarted\n\nError code: flow.restart_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flow.restart_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "flow-sso_user_schema_mismatch": {
+        "description": "The linked account cannot sign in through this flow\n\nError code: flow.sso_user_schema_mismatch\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flow.sso_user_schema_mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "create-auth-attempt-request": {
         "type": "object",
         "description": "Request to create an authentication attempt.",
@@ -19644,6 +19497,26 @@
             "example": "2026-04-28T15:30:00Z"
           }
         }
+      },
+      "proj-mismatch": {
+        "description": "The project named in the request is not the one the credential belongs to\n\nError code: proj.mismatch\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "issue-challenge-request": {
         "type": "object",
@@ -20830,26 +20703,6 @@
             "example": "stok_abc123def456"
           }
         }
-      },
-      "proj-mismatch": {
-        "description": "The project named in the request is not the one the credential belongs to\n\nError code: proj.mismatch\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.mismatch"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "sess-token_creation_failed": {
         "description": "The session token could not be created\n\nError code: sess.token_creation_failed\n",
@@ -30293,6 +30146,66 @@
           }
         }
       },
+      "dep-variables_missing": {
+        "description": "Deployment: the release references variables its kind has no value for\n\nError code: dep.variables_missing\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.variables_missing"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-variables_not_secret": {
+        "description": "Deployment: the release names variables as client secrets that are not secret, non-empty strings\n\nError code: dep.variables_not_secret\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.variables_not_secret"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-document_too_deep": {
+        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.document_too_deep"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "variables": {
         "title": "Variables",
         "description": "The variables a deployment froze, keyed by name.\n\nAn empty object is an ordinary answer, not an error.\n",
@@ -30775,6 +30688,34 @@
           "message": "flow not found"
         }
       },
+      "att-not_completed": {
+        "summary": "att.not_completed",
+        "value": {
+          "code": "att.not_completed",
+          "message": "The auth attempt must be completed for any further action."
+        }
+      },
+      "flow-restart_required": {
+        "summary": "flow.restart_required",
+        "value": {
+          "code": "flow.restart_required",
+          "message": "the flow must be restarted"
+        }
+      },
+      "flow-sso_user_schema_mismatch": {
+        "summary": "flow.sso_user_schema_mismatch",
+        "value": {
+          "code": "flow.sso_user_schema_mismatch",
+          "message": "the linked account cannot sign in through this flow"
+        }
+      },
+      "proj-mismatch": {
+        "summary": "proj.mismatch",
+        "value": {
+          "code": "proj.mismatch",
+          "message": "the project named in the request is not the one the credential belongs to"
+        }
+      },
       "sch-invalid_request": {
         "summary": "sch.invalid_request",
         "value": {
@@ -30878,13 +30819,6 @@
         "value": {
           "code": "env.project_not_found",
           "message": "project not found"
-        }
-      },
-      "proj-mismatch": {
-        "summary": "proj.mismatch",
-        "value": {
-          "code": "proj.mismatch",
-          "message": "the project named in the request is not the one the credential belongs to"
         }
       },
       "sess-token_creation_failed": {
@@ -31452,6 +31386,34 @@
         "value": {
           "code": "var.decryption_failed",
           "message": "failed to decrypt variable"
+        }
+      },
+      "dep-invalid": {
+        "summary": "dep.invalid",
+        "value": {
+          "code": "dep.invalid",
+          "message": "deployment: invalid"
+        }
+      },
+      "dep-variables_missing": {
+        "summary": "dep.variables_missing",
+        "value": {
+          "code": "dep.variables_missing",
+          "message": "deployment: the release references variables its kind has no value for"
+        }
+      },
+      "dep-variables_not_secret": {
+        "summary": "dep.variables_not_secret",
+        "value": {
+          "code": "dep.variables_not_secret",
+          "message": "deployment: the release names variables as client secrets that are not secret, non-empty strings"
+        }
+      },
+      "var-document_too_deep": {
+        "summary": "var.document_too_deep",
+        "value": {
+          "code": "var.document_too_deep",
+          "message": "variable: document nests too deeply"
         }
       }
     },
@@ -36765,6 +36727,38 @@
           }
         }
       },
+      "createFlow-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live"
+                }
+              }
+            },
+            "examples": {
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              }
+            }
+          }
+        }
+      },
       "createFlow-not-found": {
         "description": "Not Found",
         "content": {
@@ -36820,6 +36814,45 @@
               },
               "sess.not_found": {
                 "$ref": "#/components/examples/sess-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createFlow-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked"
+                }
+              }
+            },
+            "examples": {
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
               }
             }
           }
@@ -37408,6 +37441,108 @@
           }
         }
       },
+      "submitFlowStep-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-not_completed"
+                },
+                {
+                  "$ref": "#/components/schemas/att-proof_rejected"
+                },
+                {
+                  "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-restart_required"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-sso_user_schema_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-last_owner"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/user-already_exists"
+                },
+                {
+                  "$ref": "#/components/schemas/user-conflict"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.not_completed": "#/components/schemas/att-not_completed",
+                  "att.proof_rejected": "#/components/schemas/att-proof_rejected",
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "flow.restart_required": "#/components/schemas/flow-restart_required",
+                  "flow.sso_user_schema_mismatch": "#/components/schemas/flow-sso_user_schema_mismatch",
+                  "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "user.already_exists": "#/components/schemas/user-already_exists",
+                  "user.conflict": "#/components/schemas/user-conflict"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.not_completed": {
+                "$ref": "#/components/examples/att-not_completed"
+              },
+              "att.proof_rejected": {
+                "$ref": "#/components/examples/att-proof_rejected"
+              },
+              "att.stale_challenge": {
+                "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "flow.restart_required": {
+                "$ref": "#/components/examples/flow-restart_required"
+              },
+              "flow.sso_user_schema_mismatch": {
+                "$ref": "#/components/examples/flow-sso_user_schema_mismatch"
+              },
+              "proj.last_owner": {
+                "$ref": "#/components/examples/proj-last_owner"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "user.already_exists": {
+                "$ref": "#/components/examples/user-already_exists"
+              },
+              "user.conflict": {
+                "$ref": "#/components/examples/user-conflict"
+              }
+            }
+          }
+        }
+      },
       "submitFlowStep-internal-server-error": {
         "description": "Internal Server Error",
         "content": {
@@ -37640,6 +37775,45 @@
             "examples": {
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              }
+            }
+          }
+        }
+      },
+      "createAuthAttempt-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.mismatch": "#/components/schemas/proj-mismatch",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live"
+                }
+              }
+            },
+            "examples": {
+              "proj.mismatch": {
+                "$ref": "#/components/examples/proj-mismatch"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
               }
             }
           }
@@ -38275,6 +38449,59 @@
           }
         }
       },
+      "verifyAuthAttemptChallenge-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-proof_rejected"
+                },
+                {
+                  "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
+                  "$ref": "#/components/schemas/user-already_exists"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.proof_rejected": "#/components/schemas/att-proof_rejected",
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "user.already_exists": "#/components/schemas/user-already_exists"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.proof_rejected": {
+                "$ref": "#/components/examples/att-proof_rejected"
+              },
+              "att.stale_challenge": {
+                "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "user.already_exists": {
+                "$ref": "#/components/examples/user-already_exists"
+              }
+            }
+          }
+        }
+      },
       "verifyAuthAttemptChallenge-internal-server-error": {
         "description": "Internal Server Error",
         "content": {
@@ -38427,6 +38654,45 @@
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createAuthAttemptHandoff-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-not_completed"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.not_completed": "#/components/schemas/att-not_completed"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.not_completed": {
+                "$ref": "#/components/examples/att-not_completed"
               }
             }
           }
@@ -41374,6 +41640,31 @@
           }
         }
       },
+      "exchangeHandoff-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-mismatch"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.mismatch": "#/components/schemas/proj-mismatch"
+                }
+              }
+            },
+            "examples": {
+              "proj.mismatch": {
+                "$ref": "#/components/examples/proj-mismatch"
+              }
+            }
+          }
+        }
+      },
       "exchangeHandoff-not-found": {
         "description": "Not Found",
         "content": {
@@ -41401,6 +41692,31 @@
               },
               "sess.not_found": {
                 "$ref": "#/components/examples/sess-not_found"
+              }
+            }
+          }
+        }
+      },
+      "exchangeHandoff-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "rel.revoked": "#/components/schemas/rel-revoked"
+                }
+              }
+            },
+            "examples": {
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
               }
             }
           }
@@ -53883,6 +54199,98 @@
           }
         }
       },
+      "createDeployment-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "dep.permission_denied": "#/components/schemas/dep-permission_denied",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "dep.permission_denied": {
+                "$ref": "#/components/examples/dep-permission_denied"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              }
+            }
+          }
+        }
+      },
+      "createDeployment-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/env-project_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "env.project_not_found": "#/components/schemas/env-project_not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found"
+                }
+              }
+            },
+            "examples": {
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "env.project_not_found": {
+                "$ref": "#/components/examples/env-project_not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              }
+            }
+          }
+        }
+      },
       "createDeployment-internal-server-error": {
         "description": "Internal Server Error",
         "content": {
@@ -54142,6 +54550,66 @@
             "examples": {
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "rollbackDeployment-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_not_secret"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-document_too_deep"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
+                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
+                }
+              }
+            },
+            "examples": {
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "dep.variables_missing": {
+                "$ref": "#/components/examples/dep-variables_missing"
+              },
+              "dep.variables_not_secret": {
+                "$ref": "#/components/examples/dep-variables_not_secret"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "var.document_too_deep": {
+                "$ref": "#/components/examples/var-document_too_deep"
               }
             }
           }
