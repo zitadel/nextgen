@@ -295,6 +295,23 @@ describe("<zitadel-session>", () => {
       expect(loc.reloads).toBe(1);
     });
 
+    it("stays on the page when it was removed before the read answered", async () => {
+      const element = mount();
+      await flush(element);
+      const loc = stubLocation();
+      sessionStatus = 401;
+      let release = (): void => {};
+      sessionHeld = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+      element.remove();
+      release();
+      await flush(element);
+
+      expect(loc.reloads).toBe(0);
+    });
+
     it("stays on the page when it never showed a user", async () => {
       sessionStatus = 401;
       const element = mount();

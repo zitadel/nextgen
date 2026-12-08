@@ -82,8 +82,8 @@ export class SessionController implements ReactiveController {
   private identityRequested = false;
 
   /**
-   * Counts the identity reads started, so a read that a newer read or a
-   * sign-out replaces drops its answer.
+   * Counts the identity reads started, so a read that a newer read, a
+   * sign-out or the host's removal replaces drops its answer.
    */
   private identityReads = 0;
 
@@ -121,6 +121,7 @@ export class SessionController implements ReactiveController {
   }
 
   hostDisconnected(): void {
+    this.identityReads++;
     document.removeEventListener(SESSION_CHANGED_EVENT, this.onSessionChanged);
     this.identityRequested = false;
   }

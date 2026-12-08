@@ -9327,7 +9327,7 @@
               },
               "privacy": "private",
               "default": "0",
-              "description": "Counts the identity reads started, so a read that a newer read or a\nsign-out replaces drops its answer."
+              "description": "Counts the identity reads started, so a read that a newer read, a\nsign-out or the host's removal replaces drops its answer."
             },
             {
               "kind": "field",
