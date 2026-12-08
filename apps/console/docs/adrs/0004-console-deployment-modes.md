@@ -53,6 +53,13 @@
 > select. The runtime document names it (§3), and its surfaces render at the
 > root from effective permissions on it (§5). It holds who may use the
 > platform, and writing its configuration asks for its admin role (§1).
+>
+> **Proposed amendment (2026-12-08) — [ADR 097](../../../../docs/adrs/097-built-in-console-sign-in.md):**
+> the platform project's sign-in is built into the server. Nobody writes its
+> configuration through the API, operators included (§1); what a deployment
+> may change is server configuration, and `nextgen recover` is the way back
+> in. The project holds only platform accounts: an application's users go in
+> a project of their own.
 
 ## Context
 
