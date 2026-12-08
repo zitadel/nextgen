@@ -32,7 +32,7 @@ import {
   beforeEach,
   describe,
   expect,
-  it,
+  it as base,
   onTestFinished,
   vi,
   type MockInstance,
@@ -47,6 +47,52 @@ import { de } from "./locales/de.js";
 import { en } from "./locales/en.js";
 
 const API_BASE = "https://flow.test.invalid";
+
+/**
+ * Another tab of the site, open on the session channel.
+ */
+interface OtherTab {
+  /**
+   * Every message this tab has heard on the channel so far, in order.
+   */
+  readonly heard: readonly unknown[];
+
+  /**
+   * Posts a message on the channel, as another tab does.
+   *
+   * @param message - The message to post.
+   */
+  post(message: unknown): void;
+}
+
+/**
+ * The fixtures every test of this spec can use.
+ */
+interface OtherTabFixtures {
+  /**
+   * Another tab of the site, open on the session channel for the length of the test, and closed
+   * once the test is done.
+   */
+  otherTab: OtherTab;
+}
+
+const it = base.extend<OtherTabFixtures>({
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+  otherTab: async ({}, use) => {
+    const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    const heard: unknown[] = [];
+    channel.addEventListener("message", (message) => {
+      heard.push(message.data);
+    });
+    await use({
+      heard,
+      post: (message) => {
+        channel.postMessage(message);
+      },
+    });
+    channel.close();
+  },
+});
 
 let mock: MockHandle = setupMockHandlers();
 const server = setupServer(...mock.handlers);
@@ -734,10 +780,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
     expect(element.shadowRoot?.querySelector("zl-card")).not.toBeNull();
   });
 
-  it("exchanges the handoff token and navigates when post-sign-in-url is set", async () => {
-    const otherTab = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    const heard: unknown[] = [];
-    otherTab.addEventListener("message", (message) => heard.push(message.data));
+  it("exchanges the handoff token and navigates when post-sign-in-url is set", async ({
+    otherTab,
+  }) => {
     const assign = vi.fn();
     const { location } = window;
     Object.defineProperty(window, "location", {
@@ -766,10 +811,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
       expect(exchanges).toHaveLength(1);
       expect(exchanges[0]?.body.handoff_token).toBeTruthy();
       expect(exchanges[0]?.projectId).toBe("demo-project");
-      await waitFor(() => (heard.length > 0 ? heard : null));
-      expect(heard).toEqual([{ change: "signed-in" }]);
+      await waitFor(() => (otherTab.heard.length > 0 ? otherTab.heard : null));
+      expect(otherTab.heard).toEqual([{ change: "signed-in" }]);
     } finally {
-      otherTab.close();
       Object.defineProperty(window, "location", {
         configurable: true,
         value: location,
@@ -777,10 +821,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
     }
   });
 
-  it("reports a failed handoff exchange without navigating or showing the signed-in screen", async () => {
-    const otherTab = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    const heard: unknown[] = [];
-    otherTab.addEventListener("message", (message) => heard.push(message.data));
+  it("reports a failed handoff exchange without navigating or showing the signed-in screen", async ({
+    otherTab,
+  }) => {
     const assign = vi.fn();
     const { location } = window;
     Object.defineProperty(window, "location", {
@@ -810,9 +853,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
       );
       expect(element.shadowRoot?.textContent).not.toContain("You're signed in");
       expect(element.getAttribute("aria-busy")).toBe("false");
-      expect(heard).toEqual([]);
+      expect(otherTab.heard).toEqual([]);
     } finally {
-      otherTab.close();
       Object.defineProperty(window, "location", {
         configurable: true,
         value: location,

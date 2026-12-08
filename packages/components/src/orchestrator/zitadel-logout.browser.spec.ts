@@ -1,6 +1,6 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
-import { it } from "@zitadel/api-mock/vitest-browser";
+import { it as base } from "@zitadel/api-mock/vitest-browser";
 import { SESSION_CHANNEL_NAME } from "../session/broadcast.js";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -21,6 +21,52 @@ import type { ZitadelLogout } from "./zitadel-logout.js";
  * The project the element is configured with and the seeded session belongs to.
  */
 const PROJECT_ID = "proj_demo";
+
+/**
+ * Another tab of the site, open on the session channel.
+ */
+interface OtherTab {
+  /**
+   * Every message this tab has heard on the channel so far, in order.
+   */
+  readonly heard: readonly unknown[];
+
+  /**
+   * Posts a message on the channel, as another tab does.
+   *
+   * @param message - The message to post.
+   */
+  post(message: unknown): void;
+}
+
+/**
+ * The fixtures every test of this spec can use.
+ */
+interface OtherTabFixtures {
+  /**
+   * Another tab of the site, open on the session channel for the length of the test, and closed
+   * once the test is done.
+   */
+  otherTab: OtherTab;
+}
+
+const it = base.extend<OtherTabFixtures>({
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+  otherTab: async ({}, use) => {
+    const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    const heard: unknown[] = [];
+    channel.addEventListener("message", (message) => {
+      heard.push(message.data);
+    });
+    await use({
+      heard,
+      post: (message) => {
+        channel.postMessage(message);
+      },
+    });
+    channel.close();
+  },
+});
 
 beforeEach(() => {
   _resetConfigForTesting();
@@ -92,29 +138,19 @@ describe("<zitadel-logout> open/close (chromium)", () => {
 });
 
 describe("<zitadel-logout> announces a sign-out to other tabs (chromium)", () => {
-  it("posts signed-out on the site's channel once the server has ended the session", async () => {
-    const other = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    const heard = new Promise<unknown>((resolve) => {
-      other.addEventListener(
-        "message",
-        (event) => {
-          resolve(event.data);
-        },
-        { once: true },
-      );
-    });
-
+  it("posts signed-out on the site's channel once the server has ended the session", async ({
+    otherTab,
+  }) => {
     await expect.element(trigger()).toBeVisible();
     await trigger().click();
     await signOut().click();
 
-    expect(await heard).toEqual({ change: "signed-out" });
-    other.close();
+    await expect.poll(() => otherTab.heard).toEqual([{ change: "signed-out" }]);
   });
 });
 
 describe("<zitadel-logout> follows a session change in another tab (chromium)", () => {
-  it("appears once another tab signs the visitor in", async () => {
+  it("appears once another tab signs the visitor in", async ({ otherTab }) => {
     const element = logout();
     applySession(null);
     element.remove();
@@ -122,9 +158,7 @@ describe("<zitadel-logout> follows a session change in another tab (chromium)", 
     await expect.element(trigger()).not.toBeInTheDocument();
 
     applySession({ project_id: PROJECT_ID, user_id: "user_test" });
-    const other = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    other.postMessage({ change: "signed-in" });
-    other.close();
+    otherTab.post({ change: "signed-in" });
 
     await expect.element(trigger()).toBeVisible();
   });

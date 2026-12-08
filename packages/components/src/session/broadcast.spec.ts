@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { it as base, describe, expect, vi } from "vitest";
 
 import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
 
@@ -17,110 +17,148 @@ function page(): EventTarget {
  * Collects the changed events a target receives.
  *
  * @param target - The target to listen on.
- * @returns The details heard so far, `undefined` for an event with none.
+ * @returns The details heard so far, `null` for an event with none.
  */
-function heardOn(target: EventTarget): (SessionChangeDetail | undefined)[] {
-  const heard: (SessionChangeDetail | undefined)[] = [];
+function heardOn(target: EventTarget): (SessionChangeDetail | null)[] {
+  const heard: (SessionChangeDetail | null)[] = [];
   target.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, (event) => {
-    heard.push((event as CustomEvent<SessionChangeDetail | undefined>).detail ?? undefined);
+    heard.push((event as CustomEvent<SessionChangeDetail | null>).detail);
   });
   return heard;
 }
 
-const open: SessionBroadcast[] = [];
-const outside: BroadcastChannel[] = [];
-
 /**
- * Starts a broadcast on a real channel, and closes it after the test.
+ * Starts a broadcast on a real channel of its own.
  *
  * @param target - The target the broadcast fires on.
+ * @param view - The window the broadcast watches for the back-forward cache, if any.
  * @returns The broadcast.
  */
-function listening(target: EventTarget, view?: EventTarget): SessionBroadcast {
-  const broadcast = new SessionBroadcast({
-    channel: new BroadcastChannel(SESSION_CHANNEL_NAME),
-    target,
-    view,
-  });
-  open.push(broadcast);
-  return broadcast;
+type Listening = (target: EventTarget, view?: EventTarget) => SessionBroadcast;
+
+/**
+ * Another tab of the site, open on the session channel.
+ */
+interface OtherTab {
+  /**
+   * Every message this tab has heard on the channel so far, in order.
+   */
+  readonly heard: readonly unknown[];
+
+  /**
+   * Posts a message on the channel, as another tab does.
+   *
+   * @param message - The message to post.
+   */
+  post(message: unknown): void;
 }
 
 /**
- * Opens a channel the way another tab does, and closes it after the test.
- *
- * @returns The channel.
+ * The fixtures of this spec.
  */
-function otherTab(): BroadcastChannel {
-  const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
-  outside.push(channel);
-  return channel;
+interface BroadcastFixtures {
+  /**
+   * Another tab of the site, open on the session channel for the length of the test, and closed
+   * once the test is done.
+   */
+  otherTab: OtherTab;
+
+  /**
+   * Starts broadcasts on real channels, and closes every one of them once the test is done.
+   */
+  listening: Listening;
 }
 
-afterEach(() => {
-  for (const broadcast of open.splice(0)) {
-    broadcast.close();
-  }
-  for (const channel of outside.splice(0)) {
+const it = base.extend<BroadcastFixtures>({
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+  otherTab: async ({}, use) => {
+    const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    const heard: unknown[] = [];
+    channel.addEventListener("message", (message) => {
+      heard.push(message.data);
+    });
+    await use({
+      heard,
+      post: (message) => {
+        channel.postMessage(message);
+      },
+    });
     channel.close();
-  }
+  },
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+  listening: async ({}, use) => {
+    const started: SessionBroadcast[] = [];
+    await use((target, view) => {
+      const broadcast = new SessionBroadcast({
+        channel: new BroadcastChannel(SESSION_CHANNEL_NAME),
+        target,
+        view,
+      });
+      started.push(broadcast);
+      return broadcast;
+    });
+    for (const broadcast of started) {
+      broadcast.close();
+    }
+  },
 });
 
 describe("SessionBroadcast", () => {
-  it("fires the changed event with the kind when another tab announces", async () => {
+  it("fires the changed event with the kind when another tab announces", async ({
+    listening,
+    otherTab,
+  }) => {
     const target = page();
     const heard = heardOn(target);
     listening(target);
 
-    otherTab().postMessage({ change: "signed-out" });
+    otherTab.post({ change: "signed-out" });
 
     await vi.waitFor(() => {
       expect(heard).toEqual([{ change: "signed-out" }]);
     });
   });
 
-  it("ignores a message that is not a session change", async () => {
+  it("ignores a message that is not a session change", async ({ listening, otherTab }) => {
     const target = page();
     const heard = heardOn(target);
     listening(target);
 
-    const sender = otherTab();
-    sender.postMessage(null);
-    sender.postMessage({ change: "signed-sideways" });
-    sender.postMessage("signed-in");
-    sender.postMessage({ change: "signed-out" });
+    otherTab.post(null);
+    otherTab.post({ change: "signed-sideways" });
+    otherTab.post("signed-in");
+    otherTab.post({ change: "signed-out" });
 
     await vi.waitFor(() => {
       expect(heard).toEqual([{ change: "signed-out" }]);
     });
   });
 
-  it("posts the kind and nothing else for the other tabs", async () => {
-    const posted = new Promise<unknown>((resolve) => {
-      otherTab().addEventListener("message", (message) => {
-        resolve(message.data);
-      });
-    });
-
+  it("posts the kind and nothing else for the other tabs", async ({ listening, otherTab }) => {
     listening(page()).announce("signed-in");
 
-    expect(await posted).toEqual({ change: "signed-in" });
+    await vi.waitFor(() => {
+      expect(otherTab.heard).toEqual([{ change: "signed-in" }]);
+    });
   });
 
-  it("does not fire the changed event in the tab that announced", async () => {
+  it("does not fire the changed event in the tab that announced", async ({
+    listening,
+    otherTab,
+  }) => {
     const target = page();
     const heard = heardOn(target);
     const broadcast = listening(target);
 
     broadcast.announce("signed-in");
-    otherTab().postMessage({ change: "signed-out" });
+    otherTab.post({ change: "signed-out" });
 
     await vi.waitFor(() => {
       expect(heard).toEqual([{ change: "signed-out" }]);
     });
   });
 
-  it("stops firing once closed", async () => {
+  it("stops firing once closed", async ({ listening, otherTab }) => {
     const closedTarget = page();
     const closedHeard = heardOn(closedTarget);
     listening(closedTarget).close();
@@ -128,7 +166,7 @@ describe("SessionBroadcast", () => {
     const liveHeard = heardOn(liveTarget);
     listening(liveTarget);
 
-    otherTab().postMessage({ change: "signed-in" });
+    otherTab.post({ change: "signed-in" });
 
     await vi.waitFor(() => {
       expect(liveHeard).toEqual([{ change: "signed-in" }]);
@@ -136,25 +174,27 @@ describe("SessionBroadcast", () => {
     expect(closedHeard).toEqual([]);
   });
 
-  it("announces nothing and throws nothing when there is no channel", () => {
-    const broadcast = new SessionBroadcast({ channel: null, target: page() });
-    open.push(broadcast);
+  it("announces nothing and throws nothing when there is no channel", async ({
+    listening,
+    otherTab,
+  }) => {
+    new SessionBroadcast({ channel: null, target: page() }).announce("signed-out");
+    listening(page()).announce("signed-in");
 
-    expect(() => {
-      broadcast.announce("signed-out");
-    }).not.toThrow();
+    await vi.waitFor(() => {
+      expect(otherTab.heard).toEqual([{ change: "signed-in" }]);
+    });
   });
 
   it.each([
-    [true, [undefined]],
+    [true, [null]],
     [false, []],
   ])(
     "fires the changed event with no kind when a page show has persisted %s",
     (persisted, heard) => {
       const target = page();
       const view = new EventTarget();
-      const broadcast = new SessionBroadcast({ channel: null, target, view });
-      open.push(broadcast);
+      new SessionBroadcast({ channel: null, target, view });
       const events = heardOn(target);
 
       view.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
@@ -163,7 +203,10 @@ describe("SessionBroadcast", () => {
     },
   );
 
-  it("hears no message while the page sits in the back-forward cache", async () => {
+  it("hears no message while the page sits in the back-forward cache", async ({
+    listening,
+    otherTab,
+  }) => {
     const cachedTarget = page();
     const cachedHeard = heardOn(cachedTarget);
     const view = new EventTarget();
@@ -173,7 +216,7 @@ describe("SessionBroadcast", () => {
     listening(liveTarget);
 
     view.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
-    otherTab().postMessage({ change: "signed-out" });
+    otherTab.post({ change: "signed-out" });
 
     await vi.waitFor(() => {
       expect(liveHeard).toEqual([{ change: "signed-out" }]);
@@ -181,7 +224,10 @@ describe("SessionBroadcast", () => {
     expect(cachedHeard).toEqual([]);
   });
 
-  it("hears messages again once the page comes back from the back-forward cache", async () => {
+  it("hears messages again once the page comes back from the back-forward cache", async ({
+    listening,
+    otherTab,
+  }) => {
     const target = page();
     const heard = heardOn(target);
     const view = new EventTarget();
@@ -189,21 +235,24 @@ describe("SessionBroadcast", () => {
 
     view.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
     view.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
-    otherTab().postMessage({ change: "signed-in" });
+    otherTab.post({ change: "signed-in" });
 
     await vi.waitFor(() => {
-      expect(heard).toEqual([undefined, { change: "signed-in" }]);
+      expect(heard).toEqual([null, { change: "signed-in" }]);
     });
   });
 
-  it("keeps hearing messages when the page hides without going into the cache", async () => {
+  it("keeps hearing messages when the page hides without going into the cache", async ({
+    listening,
+    otherTab,
+  }) => {
     const target = page();
     const heard = heardOn(target);
     const view = new EventTarget();
     listening(target, view);
 
     view.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: false }));
-    otherTab().postMessage({ change: "signed-out" });
+    otherTab.post({ change: "signed-out" });
 
     await vi.waitFor(() => {
       expect(heard).toEqual([{ change: "signed-out" }]);
