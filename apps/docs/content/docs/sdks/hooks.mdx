@@ -1,0 +1,105 @@
+---
+title: Session, user and account hooks
+description: What the session, user and account hooks of every UI SDK return, their status values, and when they read again.
+---
+
+Every UI SDK exports two hooks for reading who is signed in from your own UI. The session hook reads whether a user is signed in, and who. The user hook reads only the signed-in user. Both share one read of the session, so a page that uses both causes one request. The first component that uses a hook asks the server with `GET /sessions/me`, the same read the `ZitadelSession` card performs, and the answer lasts for the page's life, so a component that mounts later reuses it. The hook is `useSession` and `useUser` in every UI SDK except Angular, where it is `injectSession` and `injectUser`. Each SDK's hooks page shows the import, a usage example and the setup for its framework.
+
+The SDKs also export [account hooks](#account-hooks), such as `useMyProfile` and `useMyPasskeys`, which read the signed-in user's own data for an account page.
+
+## Result
+
+The hook takes no arguments. It reads the project and proxy path from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without a project id the status is `error` with the code `session.no_project`. That is a misconfiguration and not a signed-out visitor.
+
+| Field | Meaning |
+| --- | --- |
+| `status` | `loading`, `authenticated`, `unauthenticated` or `error`. See [Status values](#status-values). |
+| `session` | Session hook only. The signed-in user: `userId`, `identifier`, `identifierProperty` and `display`. It is `null` unless `status` is `authenticated`. It never carries a token, because the token is an `HttpOnly` cookie that client code cannot read. |
+| `user` | User hook only. The same client-safe identity as `session`. It is `null` unless `status` is `authenticated`. |
+| `error` | `null`, or `{ code, message }` for the latest failed read. It can be set while `status` is still `authenticated` or `unauthenticated`, when a refresh fails. `session.no_project` means no project id is known. `session.read_failed` means the server answered something other than a session or a signed-out answer, for example through a misrouted proxy. |
+| `isRefreshing` | Whether a read is running while the last answer stays visible. |
+| `refresh()` | Reads the session again and updates every component that uses the hook. It resolves with the snapshot of the newest read, and it never rejects. A failed read resolves with a snapshot whose `error` is set, and the earlier answer stays visible. |
+
+Each framework returns these fields in its own reactive form, which its hook page describes.
+
+## Status values
+
+| Status | Meaning | What to render |
+| --- | --- | --- |
+| `loading` | No answer yet. This is also the status on a server and during hydration. | Nothing, or a placeholder. Do not treat it as signed out. |
+| `authenticated` | A user is signed in. | The signed-in UI. |
+| `unauthenticated` | The server answered that nobody is signed in. | A sign-in link. |
+| `error` | The first read failed, so no answer exists yet. | A short notice. Do not redirect to the sign-in page. |
+
+A failed refresh after a successful read keeps the last status, `authenticated` or `unauthenticated`, and sets the `error` field beside it. To show a refresh failure, check `error` as well as `status`.
+
+A later SDK version may add statuses, so handle an unknown one with a default branch.
+
+## Refreshing
+
+The store reads again on `refresh()`, on sign-out and once `configureZitadel()` supplies a missing project, so a hook that showed `session.no_project` moves to its real answer.
+
+A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. If your app completes a sign-in in place and exchanges the handoff itself, call `refresh()` once the exchange is done.
+
+If the read after a sign-out fails, the store keeps the previous `authenticated` state and sets `error`, so signed-in UI stays visible until a later read succeeds. Show the error, and call `refresh()` to read again.
+
+When `postSignInUrl` or `postSignOutUrl` is set, sign-in and sign-out navigate there, so the next page load reads the session again.
+
+## Server and hydration
+
+On a server, and during hydration, every hook reports `loading` and reads nothing, so the first client render matches the server markup. A failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure.
+
+A route guard or loader is not a component. In the browser, `sessionStore().settled()` resolves with the newest answer, which can be a cached one, and `await sessionStore().refresh()` is a fresh check: handle the `error` field of the snapshot it returns. On a server, both resolve with `loading` and read nothing. Enforce access on the server as well.
+
+The server frameworks also have a server helper for checking the session in server code. Each SDK's hook page names it.
+
+## Account hooks
+
+The account hooks read the signed-in user's own data, for an account page or a settings menu. Each hook calls one API operation that reads only the caller's own data. The name starts with `useMy` in every UI SDK except Angular, where it starts with `injectMy`.
+
+| Hook | Reads | Operation |
+| --- | --- | --- |
+| `useMyProfile` | The user's profile. | `GET /users/me` |
+| `useMyUserSchema` | The user schema that describes the user's profile fields. | `GET /users/me/schema` |
+| `useMySessionDetails` | The details of the current session. | `GET /sessions/me` |
+| `useMySessions` | The user's sessions. | `GET /users/me/sessions` |
+| `useMyPasskeys` | The user's passkeys. | `GET /users/me/passkeys` |
+| `useMyIdentityLinks` | The identity provider accounts linked to the user. | `GET /users/me/identity_links` |
+| `useMyConsents` | The consents the user has granted. | `GET /users/me/consents` |
+| `useMyPasswordState` | Whether the user has a password, and when it was set. | `GET /users/me/password` |
+| `useMyAccessTokens` | The user's personal access tokens. | `GET /users/me/personal_access_tokens` |
+| `useMyTeams` | The teams the user belongs to. | `GET /users/me/teams` |
+| `useMyProjects` | The projects the user can act on. | `GET /users/me/projects` |
+
+[Users](/docs/reference/api/users), [Sessions](/docs/reference/api/sessions) and [Projects](/docs/reference/api/projects) in the API reference describe each answer in full.
+
+### Account hook options
+
+Each account hook takes one optional argument: the query parameters of its operation. The list hooks take `limit` (1 to 100) and `page_token`, the `next_page_token` of the previous page. `useMyProjects` also takes `name_contains`, `order` (`asc` or `desc`) and `exclude_platform`.
+
+The hook fills `project_id` with the project from `configureZitadel()` when the operation takes it. A `project_id` that you pass is sent as you pass it. The server answers `403` for a project that the session does not belong to.
+
+Components that call the same hook with the same options share one read and one answer. The order of the keys does not matter. Other options start a read of their own.
+
+### Account hook result
+
+| Field | Meaning |
+| --- | --- |
+| `status` | `loading` until the first answer, `ready` once the read returned data, and `error` when the latest read failed. |
+| `data` | The answer of the operation, or `null` before the first answer. A failed read keeps the previous answer, except after a `401`. |
+| `error` | `null`, or the error of the latest failed read. For an error answer of the server it is an `ApiError` from `@zitadel/api/runtime/fetch`, with the HTTP `status`. Without `configureZitadel()` it is an error that says so. |
+| `refresh()` | Reads again and updates every component that uses the hook with the same options. It resolves with the newest snapshot, and it never rejects. |
+
+The account hooks have no `isRefreshing` field. A refresh keeps `status` and `data` until the new answer arrives.
+
+When nobody is signed in, the server answers `401`. The hook then reports `error`, and `data` is `null`, so the previous user's data never stays on the page. Use the session hook to tell a signed-out visitor from a failed read.
+
+A later SDK version may add statuses, so handle an unknown one with a default branch.
+
+### When account hooks read again
+
+The first component that uses an account hook starts the read. The answer stays while a component uses the hook. When the last such component is gone, the next one that uses the hook reads again.
+
+An account hook also reads again on `refresh()` and whenever the signed-in user changes: a sign-in in place, a sign-out, or a switch to another user. It follows the session hook, so the first account hook on a page also starts the session read. After a sign-out the read answers `401`, so the hook drops its data. A hook that failed because `configureZitadel()` had not run reads again once it runs.
+
+On a server, and during hydration, an account hook reports `loading` with `data` set to `null`, and reads nothing, as [Server and hydration](#server-and-hydration) explains.

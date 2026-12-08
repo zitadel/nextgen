@@ -296,6 +296,10 @@ cannot capture a function.
 
 Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in every UI SDK except Angular, which has `injectUser`. `userStore` is the user view of the session store: the same atom's answer, with the user in place of the session, so a page that uses both makes one request. Its `refresh` and `settled` are the session store's, and it reads again whenever the session store does. Subscribing to the view starts the session store's read, and the answer is kept for the rest of the page's life, as the session store's is. Each user hook is one call of the same `bindResource` as the session hook, with `userStore` in place of `sessionStore`, and takes no arguments; every UI SDK and widget entry exports `userStore`, `ZitadelUserResult`, `ZitadelUserSnapshot` and `ZitadelUserStore`. Its status rules are those of the session hook, and its shared snapshot is frozen, so one component cannot change what another sees; the hook's result is typed read-only. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry.
 
+## Reading the signed-in person's own data
+
+Every UI SDK has one hook per self read, `useMy<Resource>` (`injectMy<Resource>` in Angular), such as `useMyProfile` and `useMySessions`, each one call of `bindResource(hook, kind, options)`. The stores behind them stay inside `sdk-core`: an export can be added later without a breaking change, and a removal cannot. The data keeps the generated types. On the server, every meta-framework SDK has one `getMe()` beside `getAuth`, like Clerk's `currentUser()`: it resolves to `null` when nobody is signed in, and otherwise to one signed-in client with a method per self read, named after the hook without `useMy` (`me.profile()`, `me.sessions()`). It never exposes the raw API client.
+
 ## Adding a resource
 
 A resource is a shared browser read that every UI SDK binds to a hook, like the session and the user. A new
