@@ -169,8 +169,11 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			other, secretProject, hasSecret := secretOf(r)
 			// The platform's own paths are the control plane's, whatever
 			// credential comes with them: a cell has no platform data to
-			// answer them from.
-			if hasSecret && route == "edge" && !prefixed && !signed && isPlatformPath(r.URL.Path) {
+			// answer them from. A project's own platform resources
+			// (/platform/projects/{id}/...) are the exception: the secret's
+			// cell authenticates it there and asks the control plane what it
+			// needs, as for a claim.
+			if hasSecret && route == "edge" && !prefixed && !signed && secretGoesToPlatform(r.URL.Path) {
 				span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"))
 				relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
 				return
@@ -395,12 +398,14 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// relay it once to its cell, unchanged. The miss is on the span, so
 	// Datadog counts what the edge should have taken.
 	// A platform call is the control plane's own, whatever the credential:
-	// a project secret on one is refused here, never relayed to its cell.
+	// a project secret on one is refused here, never relayed to its cell,
+	// unless it is for a project's own platform resources, which the
+	// secret's cell authenticates.
 	// A secret that names only its project is relayed to the cell the
 	// directory names, also when a cell relayed it here (its copy did not
 	// have the project yet): the cell it reaches serves it.
 	other, secretProject, hasSecret := secretOf(r)
-	if hasSecret && other == "" && secretProject != "" && c.dir != nil && !isPlatformPath(r.URL.Path) {
+	if hasSecret && other == "" && secretProject != "" && c.dir != nil && !secretGoesToPlatform(r.URL.Path) {
 		got, err := c.dir.Get(r.Context(), secretProject)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "cell: directory lookup failed", slog.Any("err", err))
@@ -413,7 +418,7 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if hasSecret && other != "" && !isPlatformPath(r.URL.Path) && !relayed && c.cfg.Knows(other) {
+	if hasSecret && other != "" && !secretGoesToPlatform(r.URL.Path) && !relayed && c.cfg.Knows(other) {
 		span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
 		relay(w, r, c.cfg, other, r.Header.Get("Authorization"), false)
 		return
@@ -1073,6 +1078,14 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 func isPlatformPath(path string) bool {
 	rest, ok := strings.CutPrefix(path, apiPrefix+"/platform")
 	return ok && (rest == "" || rest[0] == '/')
+}
+
+// secretGoesToPlatform reports whether a request carrying a cell-issued
+// project secret is the control plane's: a platform path other than a
+// project's own resources (/platform/projects/...), which only the secret's
+// cell can authenticate it for.
+func secretGoesToPlatform(path string) bool {
+	return isPlatformPath(path) && !strings.HasPrefix(path, apiPrefix+"/platform/projects/")
 }
 
 // hasSessionCookie says the request carries a platform session cookie (other

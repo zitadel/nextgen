@@ -148,10 +148,19 @@ func TestControlPlaneRelaysASecretByItsProject(t *testing.T) {
 			t.Fatalf("relayed=%v: code %d, cell saw %q with %q", relayed, rec.Code, gotPath, gotAuth)
 		}
 	}
-	// A platform call is the control plane's, whatever the secret.
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/platform/me", nil)
+	// A project's own platform resources are its cell's to authenticate.
+	gotPath = ""
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/platform/projects/proj_eu/claim/init", nil)
 	req.Header.Set("Authorization", "Bearer zsk_proj_eu.a.b.c.d.e")
 	rec := httptest.NewRecorder()
+	cp.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || gotPath != "/eu1/api/v1/platform/projects/proj_eu/claim/init" {
+		t.Fatalf("project's platform resource: code %d, cell saw %q", rec.Code, gotPath)
+	}
+	// A platform call is the control plane's, whatever the secret.
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/platform/me", nil)
+	req.Header.Set("Authorization", "Bearer zsk_proj_eu.a.b.c.d.e")
+	rec = httptest.NewRecorder()
 	cp.ServeHTTP(rec, req)
 	if rec.Code != http.StatusTeapot {
 		t.Fatalf("platform: code %d", rec.Code)

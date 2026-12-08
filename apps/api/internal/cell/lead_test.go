@@ -160,6 +160,31 @@ func TestACellSendsWhatWasTheServersToTheLead(t *testing.T) {
 	assert.Equal(t, "203.0.113.7", trusted.Header.Get("X-Forwarded-For"))
 }
 
+// TestACellKeepsASecretForItsProjectsPlatformResources: a project secret on
+// the project's own platform resources (its settings, its claim) is the
+// secret's cell's to authenticate, not the control plane's.
+func TestACellKeepsASecretForItsProjectsPlatformResources(t *testing.T) {
+	lead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTeapot)
+	}))
+	defer lead.Close()
+	cfg := regionalCell(lead.URL)
+	called := false
+	h := wrap(cfg, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	for _, path := range []string{"/api/v1/platform/projects/proj_1", "/api/v1/platform/projects/proj_1/claim/init"} {
+		called = false
+		r := httptest.NewRequest(http.MethodGet, "https://app.example"+path, nil)
+		r.Header.Set("Authorization", "Bearer zsk_proj_1.a.b.c.d.e")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		assert.True(t, called, path)
+		assert.Equal(t, http.StatusOK, w.Code, path)
+	}
+}
+
 // TestTheLeadsCellGivesTheControlPlaneTheCallersHost: a request another cell
 // passed on through the edge has the lead's host; the control plane beside
 // the lead gets the caller's back, when its signature holds.
