@@ -18,9 +18,7 @@ const ZitadelLogin = dynamic(
       // into a page whose colour is not negotiable.
       // `purpose=invite` is how a user-activation invitation link drives the
       // redeem step; the widget captures `#token=` from the URL itself.
-      return (
-        <Login project={project} theme="light" postSignInUrl="/admin" purpose={purpose} />
-      );
+      return <Login project={project} theme="light" postSignInUrl="/admin" purpose={purpose} />;
     };
   },
   { ssr: false },

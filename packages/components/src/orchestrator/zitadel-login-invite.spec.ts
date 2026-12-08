@@ -130,7 +130,9 @@ describe("<zitadel-login> invite purpose", () => {
     window.sessionStorage.setItem("zitadel.login.invitation_token", "tok_good");
     const { element, steps, submits } = await mountInviteLogin();
 
-    await vi.waitFor(() => expect(steps.map((step) => step.name)).toEqual(["invite", "invite-password"]));
+    await vi.waitFor(() =>
+      expect(steps.map((step) => step.name)).toEqual(["invite", "invite-password"]),
+    );
     expect(submits).toHaveLength(1);
     expect(submits[0]?.fields).toMatchObject({ [INVITATION_FIELD]: "tok_good" });
     expect(readLoginInvitationToken()).toBeUndefined();
@@ -161,9 +163,9 @@ describe("<zitadel-login> invite purpose", () => {
     expect(steps[0]?.name).toBe("invite");
     expect(submits).toHaveLength(0);
     expect(
-      document.querySelector("zitadel-login")?.shadowRoot?.querySelector(
-        `zl-field[name="${INVITATION_FIELD}"]`,
-      ),
+      document
+        .querySelector("zitadel-login")
+        ?.shadowRoot?.querySelector(`zl-field[name="${INVITATION_FIELD}"]`),
     ).not.toBeNull();
   });
 });

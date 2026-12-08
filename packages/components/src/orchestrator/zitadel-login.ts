@@ -1270,7 +1270,11 @@ export class ZitadelLogin extends ZitadelSurface {
     const hasInvitationField = (wire.step.fields ?? []).some(
       (field) => field.name === INVITATION_FIELD,
     );
-    if (purpose !== "invite" || wire.step.complete || wire.step.error === "error.invalid_invitation") {
+    if (
+      purpose !== "invite" ||
+      wire.step.complete ||
+      wire.step.error === "error.invalid_invitation"
+    ) {
       clearLoginInvitationToken();
       return;
     }
