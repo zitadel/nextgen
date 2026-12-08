@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, type Stats, statSync } from "node:fs";
 import {
   chmod,
   link,
@@ -7,6 +7,8 @@ import {
   readdir,
   readFile,
   realpath,
+  rename,
+  rm,
   stat,
   symlink,
   writeFile,
@@ -353,14 +355,27 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
-      "writes a file in place, so another name for it sees the new text",
-      async ({ dir }) => {
+      "replaces a file with a hard link elsewhere, so the other name keeps what it held",
+      async ({ dir, other }) => {
         await writeFile(join(dir, "a.txt"), "old");
-        await link(join(dir, "a.txt"), join(dir, "b.txt"));
+        await link(join(dir, "a.txt"), join(other, "a.txt"));
 
         await new Folder(dir).writeText("a.txt", "new");
 
-        expect(await readFile(join(dir, "b.txt"), "utf8")).toBe("new");
+        expect(await readFile(join(other, "a.txt"), "utf8")).toBe("old");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "keeps the mode of a file with a hard link elsewhere when it replaces it",
+      async ({ dir, other }) => {
+        await writeFile(join(dir, "a.txt"), "old");
+        await chmod(join(dir, "a.txt"), 0o666);
+        await link(join(dir, "a.txt"), join(other, "a.txt"));
+
+        await new Folder(dir).writeText("a.txt", "new");
+
+        expect((await stat(join(dir, "a.txt"))).mode & 0o777).toBe(0o666);
       },
     );
 
@@ -1134,7 +1149,57 @@ describe("Folder", () => {
       expect(error).toMatchObject({ message: `${await realpath(dir)} is a folder, not a file` });
     });
   });
+
+  describe("refuseSwapped", () => {
+    it("accepts a file that is still the entry at its path", async ({ dir }) => {
+      await writeFile(join(dir, "a.txt"), "x");
+
+      const error = await rejectionOf(async () => {
+        return refuseSwapped(join(dir, "a.txt"), await stat(join(dir, "a.txt")));
+      });
+
+      expect(error).toBeUndefined();
+    });
+
+    it("refuses a file that another entry has replaced at its path", async ({ dir }) => {
+      await writeFile(join(dir, "a.txt"), "x");
+      await writeFile(join(dir, "b.txt"), "y");
+      const opened = await stat(join(dir, "a.txt"));
+      await rename(join(dir, "b.txt"), join(dir, "a.txt"));
+
+      const error = await rejectionOf(() => {
+        return refuseSwapped(join(dir, "a.txt"), opened);
+      });
+
+      expect(error).toMatchObject({ code: "ELINK" });
+    });
+
+    it("refuses a file that is no longer at its path", async ({ dir }) => {
+      await writeFile(join(dir, "a.txt"), "x");
+      const opened = await stat(join(dir, "a.txt"));
+      await rm(join(dir, "a.txt"));
+
+      const error = await rejectionOf(() => {
+        return refuseSwapped(join(dir, "a.txt"), opened);
+      });
+
+      expect(error).toMatchObject({ code: "ELINK" });
+    });
+  });
 });
+
+/**
+ * The check that an open file is still the entry at its path. It is private, because no caller
+ * needs it, and a swap between opening and checking cannot be arranged without timing, so the
+ * test reaches it by name.
+ *
+ * @param target - The absolute path the file was opened at.
+ * @param opened - The open file's own stats.
+ * @returns Nothing, once the file is found to be the entry at its path.
+ * @throws `ELINK` when nothing is at the path any more, or another file is.
+ */
+// biome-ignore lint/complexity/useLiteralKeys: a private static is reachable only by its quoted name.
+const refuseSwapped: (target: string, opened: Stats) => Promise<void> = Folder["refuseSwapped"];
 
 /**
  * The kind of an entry, so a test compares the three flags whole.

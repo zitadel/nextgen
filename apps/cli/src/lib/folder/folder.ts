@@ -41,12 +41,13 @@ export type FolderEntry = Readonly<{
 
 /**
  * Opens a file to write it in place, creating it, without following a final link, and without
- * waiting: a named pipe opened for writing otherwise blocks until something reads from it.
+ * waiting: a named pipe opened for writing otherwise blocks until something reads from it. It
+ * does not truncate the file: that waits until the open file is known to be the one at the path
+ * and to have no other name.
  */
 const WRITE_IN_PLACE =
   constants.O_WRONLY |
   constants.O_CREAT |
-  constants.O_TRUNC |
   (constants.O_NOFOLLOW ?? 0) |
   (constants.O_NONBLOCK ?? 0);
 
@@ -78,19 +79,26 @@ const READ_NOW = READ_NO_FOLLOW | (constants.O_NONBLOCK ?? 0);
  *
  * - P1 (CWE-22): a path built from data goes through a `Folder` and is refused with `EOUTSIDE`
  *   when it resolves outside the folder.
- * - P2 (CWE-59): a write never lands outside the project. A link inside it is followed. A link
- *   out of it is refused with `ELINK`.
- * - P3 (CWE-59): a read of the user's own file follows every link, also one out of the project.
- *   {@link Folder.file} gives such a file, and its `stat` and `chmod` both follow links.
- * - P4 (CWE-59, CWE-377, CWE-732): a credential is never read or written through a link. It is
- *   written to a temporary file in the same folder, moved into place, then set to mode 0600.
+ * - P2 (CWE-59, CWE-62, CWE-65, CWE-363): a write never lands outside the project. A link inside
+ *   it is followed. A link out of it is refused with `ELINK`. A file with another name (a hard
+ *   link) is not written in place: it is replaced through a temporary file, keeping its mode, so
+ *   the other name keeps the old content. After a file is opened to be written in place, the open
+ *   file is checked against the entry at its path, and `ELINK` is thrown when they differ.
+ * - P3 (CWE-59, CWE-363): a read of the user's own file follows every link, also one out of the
+ *   project. {@link Folder.file} gives such a file, and its `stat` and `chmod` both follow links.
+ *   After a file is opened to be read, the open file is checked against the entry at its path, and
+ *   `ELINK` is thrown when they differ.
+ * - P4 (CWE-59, CWE-367, CWE-379, CWE-732): a credential is never read or written through a link.
+ *   It is written to a temporary file in the same folder, moved into place, then set to mode 0600.
  * - P5: a reader that tolerated an unreadable file keeps doing so, and a probe answers "absent"
  *   on `EACCES`, `ELOOP` or `ELINK` instead of throwing.
- * - P6: no raw errno reaches the user. The command maps `ELINK`, `EOUTSIDE` and `EACCES` to an
- *   error with a hint that names the path.
+ * - P6 (CWE-755): no raw errno reaches the user. The command maps `ELINK`, `EOUTSIDE` and `EACCES`
+ *   to an error with a hint that names the path.
  * - P7 (CWE-276): a private folder, such as `.zitadel`, is created with mode 0700.
- * - P8 (CWE-22): path handling follows the platform. Only Windows splits on a backslash, and a
- *   name is compared by looking at the entry, not by comparing strings.
+ * - P8 (CWE-22): a path is split on a backslash only on Windows, and whether an entry is a link,
+ *   a file or a folder is decided by looking at the entry, not by comparing names. Windows path
+ *   equivalence (CWE-41: trailing dots or spaces, 8.3 short names, `:` streams) and junctions
+ *   (CWE-1386) are not handled yet.
  */
 export class Folder {
   /** The folder every path is relative to. */
@@ -172,7 +180,9 @@ export class Folder {
       const target = await this.resolved(path, true);
       const handle = await open(target, READ_NOW);
       try {
-        Folder.refuseNonFile(target, await handle.stat(), "reads");
+        const opened = await handle.stat();
+        Folder.refuseNonFile(target, opened, "reads");
+        await Folder.refuseSwapped(target, opened);
         return await handle.readFile();
       } finally {
         await handle.close();
@@ -191,14 +201,17 @@ export class Folder {
    * @remarks The file is written in place unless `atomic` is set. With `atomic`, it is written to a
    *   sibling temporary file and moved into place, so a reader never sees half of it. A `mode` is
    *   given to a file this creates, less the umask, and never set on one that is already there:
-   *   a caller that needs an exact mode sets it with {@link Folder.chmod} afterwards.
+   *   a caller that needs an exact mode sets it with {@link Folder.chmod} afterwards. A file that
+   *   has another name, a hard link, is never written in place: it is replaced through a temporary
+   *   file that keeps its mode, so the other name keeps what it held.
    * @param path - A path relative to the folder.
    * @param text - What to write: text, written as UTF-8, or bytes, written unchanged.
    * @param options - The mode of a file this creates, whether an existing file is refused,
    *   whether the file is replaced through a temporary file, and whether it is a credential,
    *   which is never written through a link, not even one that stays inside the folder.
    * @throws `EEXIST` when `exclusive` is set and the file exists, `ELINK` for a credential on a
-   *   link, and a refusal for a path that leaves the folder.
+   *   link or when the file opened is no longer the one at the path, and a refusal for a path that
+   *   leaves the folder.
    */
   async writeText(
     path: string,
@@ -219,18 +232,15 @@ export class Folder {
     const target = await this.resolved(path, true);
     await mkdir(dirname(target), { recursive: true });
     const mode = options.mode ?? (options.credential === true ? CREDENTIAL_MODE : 0o666);
-    if (options.exclusive !== true && !atomic) {
+    const inPlace = options.exclusive !== true && !atomic;
+    if (inPlace) {
       const present = await Folder.statIfExists(target);
       if (present !== undefined) {
         Folder.refuseNonFile(target, present, "writes");
       }
-      const handle = await open(target, WRITE_IN_PLACE, mode);
-      try {
-        await handle.writeFile(text, "utf8");
-      } finally {
-        await handle.close();
+      if ((present?.nlink ?? 1) <= 1 && (await Folder.writeInPlace(target, text, mode))) {
+        return;
       }
-      return;
     }
     const existing = await Folder.statIfExists(target);
     const temporary = `${target}.tmp-${randomUUID()}`;
@@ -238,10 +248,15 @@ export class Folder {
       const handle = await open(
         temporary,
         "wx",
-        options.mode ?? (options.credential === true ? mode : (existing?.mode ?? mode)),
+        inPlace
+          ? (existing?.mode ?? mode)
+          : (options.mode ?? (options.credential === true ? mode : (existing?.mode ?? mode))),
       );
       try {
         await handle.writeFile(text, "utf8");
+        if (inPlace && existing !== undefined) {
+          await handle.chmod(existing.mode & 0o7777);
+        }
       } finally {
         await handle.close();
       }
@@ -517,6 +532,57 @@ export class Folder {
         throw writeError;
       }
       await handle.close();
+    }
+  }
+
+  /**
+   * Writes a file in place, creating it. The file is truncated only once the open file is known
+   * to be the one at the path and to have no other name.
+   *
+   * @param target - The file's absolute path, with every link on it followed.
+   * @param text - What to write.
+   * @param mode - The mode of a file this creates.
+   * @returns True when the file was written, and false, with nothing changed, when it has another
+   *   name (a hard link) and so must be replaced instead.
+   * @throws `ELINK` when the file opened is no longer the one at the path.
+   */
+  private static async writeInPlace(
+    target: string,
+    text: string | Uint8Array,
+    mode: number,
+  ): Promise<boolean> {
+    const handle = await open(target, WRITE_IN_PLACE, mode);
+    try {
+      const opened = await handle.stat();
+      await Folder.refuseSwapped(target, opened);
+      if (opened.nlink > 1) {
+        return false;
+      }
+      await handle.truncate(0);
+      await handle.writeFile(text, "utf8");
+      return true;
+    } finally {
+      await handle.close();
+    }
+  }
+
+  /**
+   * Refuses an open file that is no longer the entry at its path: a folder on the path was
+   * swapped, or the entry replaced, between resolving the path and opening it.
+   *
+   * @param target - The absolute path the file was opened at.
+   * @param opened - The open file's own stats.
+   * @throws `ELINK` when nothing is at the path any more, or the entry there is another file.
+   */
+  private static async refuseSwapped(target: string, opened: Stats): Promise<void> {
+    const now = await Folder.lstatIfExists(target);
+    if (now === undefined || now.dev !== opened.dev || now.ino !== opened.ino) {
+      throw Object.assign(
+        new Error(
+          `${target} changed while the CLI opened it, so the file it opened may be another one. Run the command again`,
+        ),
+        { code: "ELINK" },
+      );
     }
   }
 
