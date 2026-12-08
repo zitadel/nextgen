@@ -1,6 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
 import { usePlatformMock } from "@tests/helpers/platform";
@@ -468,15 +465,14 @@ describe("claim", () => {
       it("prints the console link of a project already claimed", async () => {
         const app = await aSetUpApp();
         platform.completesTheNextClaim();
-        await app.run(WAITING_FOR_A_BROWSER);
-        const { dashboard_url: dashboardUrl } = JSON.parse(
-          await readFile(join(app.path, ".zitadel/secret"), "utf8"),
-        ) as { dashboard_url: string };
+        const claimed = await app.run(WAITING_FOR_A_BROWSER);
+        const { data } = app.envelopeOf<{ dashboard_url: string }>(claimed);
 
         const result = await shown(() => app.run(["claim", "--no-open"]));
 
-        expect(dashboardUrl).toMatch(/^https:\/\/dashboard\.example\.com\/teams\/team-/);
-        expect(result).toPrintRow("Console", dashboardUrl);
+        // The link the platform named when the claim completed, not a guess
+        // at where this server serves its console.
+        expect(result).toPrintRow("Console", data.dashboard_url);
       }, 30000);
 
       it("prints the link to open and the command that waits for it", async () => {
