@@ -126412,6 +126412,7 @@ type UpdateProjectErrorResponse struct {
 	EvtInvalid              EvtInvalid
 	Internal                Internal
 	NotImplemented          NotImplemented
+	ProjCellForbidden       ProjCellForbidden
 	ProjMissingID           ProjMissingID
 	ProjNameInvalid         ProjNameInvalid
 	ProjNotFound            ProjNotFound
@@ -126432,6 +126433,7 @@ const (
 	EvtInvalidUpdateProjectErrorResponse              UpdateProjectErrorResponseType = "evt.invalid"
 	InternalUpdateProjectErrorResponse                UpdateProjectErrorResponseType = "internal"
 	NotImplementedUpdateProjectErrorResponse          UpdateProjectErrorResponseType = "not_implemented"
+	ProjCellForbiddenUpdateProjectErrorResponse       UpdateProjectErrorResponseType = "proj.cell_forbidden"
 	ProjMissingIDUpdateProjectErrorResponse           UpdateProjectErrorResponseType = "proj.missing_id"
 	ProjNameInvalidUpdateProjectErrorResponse         UpdateProjectErrorResponseType = "proj.name_invalid"
 	ProjNotFoundUpdateProjectErrorResponse            UpdateProjectErrorResponseType = "proj.not_found"
@@ -126469,6 +126471,11 @@ func (s UpdateProjectErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether UpdateProjectErrorResponse is NotImplemented.
 func (s UpdateProjectErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedUpdateProjectErrorResponse
+}
+
+// IsProjCellForbidden reports whether UpdateProjectErrorResponse is ProjCellForbidden.
+func (s UpdateProjectErrorResponse) IsProjCellForbidden() bool {
+	return s.Type == ProjCellForbiddenUpdateProjectErrorResponse
 }
 
 // IsProjMissingID reports whether UpdateProjectErrorResponse is ProjMissingID.
@@ -126629,6 +126636,27 @@ func (s UpdateProjectErrorResponse) GetNotImplemented() (v NotImplemented, ok bo
 func NewNotImplementedUpdateProjectErrorResponse(v NotImplemented) UpdateProjectErrorResponse {
 	var s UpdateProjectErrorResponse
 	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjCellForbidden sets UpdateProjectErrorResponse to ProjCellForbidden.
+func (s *UpdateProjectErrorResponse) SetProjCellForbidden(v ProjCellForbidden) {
+	s.Type = ProjCellForbiddenUpdateProjectErrorResponse
+	s.ProjCellForbidden = v
+}
+
+// GetProjCellForbidden returns ProjCellForbidden and true boolean if UpdateProjectErrorResponse is ProjCellForbidden.
+func (s UpdateProjectErrorResponse) GetProjCellForbidden() (v ProjCellForbidden, ok bool) {
+	if !s.IsProjCellForbidden() {
+		return v, false
+	}
+	return s.ProjCellForbidden, true
+}
+
+// NewProjCellForbiddenUpdateProjectErrorResponse returns new UpdateProjectErrorResponse from ProjCellForbidden.
+func NewProjCellForbiddenUpdateProjectErrorResponse(v ProjCellForbidden) UpdateProjectErrorResponse {
+	var s UpdateProjectErrorResponse
+	s.SetProjCellForbidden(v)
 	return s
 }
 

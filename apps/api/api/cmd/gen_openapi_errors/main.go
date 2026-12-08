@@ -653,6 +653,9 @@ type methodsFileOperation struct {
 	// SecretOnly is `x-zitadel-secret-only`: an operator's operation only a
 	// project secret calls, never a person's token.
 	SecretOnly bool `yaml:"x-zitadel-secret-only"`
+	// PlatformOf is `x-zitadel-platform-of`: a /platform twin of a project
+	// operation, whose default response is that operation's error file.
+	PlatformOf string `yaml:"x-zitadel-platform-of"`
 }
 
 type methodsFileResponse struct {
@@ -709,6 +712,11 @@ func discoverEndpointsWithDefaultErrorResponse(openapiBasePath string) ([]endpoi
 				continue
 			}
 			if !hasDefaultErrorDetailsRef(op) {
+				continue
+			}
+			// A twin shares its project operation's error file; writing one of
+			// its own would leave a file nothing references.
+			if op.PlatformOf != "" {
 				continue
 			}
 			requiresAuth := rootRequiresAuth

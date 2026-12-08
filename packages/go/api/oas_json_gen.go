@@ -189382,6 +189382,22 @@ func (s UpdateProjectErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjCellForbiddenUpdateProjectErrorResponse:
+		e.FieldStart("code")
+		e.Str("proj.cell_forbidden")
+		{
+			s := s.ProjCellForbidden
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjMissingIDUpdateProjectErrorResponse:
 		e.FieldStart("code")
 		e.Str("proj.missing_id")
@@ -189538,6 +189554,9 @@ func (s *UpdateProjectErrorResponse) Decode(d *jx.Decoder) error {
 				case "not_implemented":
 					s.Type = NotImplementedUpdateProjectErrorResponse
 					found = true
+				case "proj.cell_forbidden":
+					s.Type = ProjCellForbiddenUpdateProjectErrorResponse
+					found = true
 				case "proj.missing_id":
 					s.Type = ProjMissingIDUpdateProjectErrorResponse
 					found = true
@@ -189595,6 +189614,10 @@ func (s *UpdateProjectErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case NotImplementedUpdateProjectErrorResponse:
 		if err := s.NotImplemented.Decode(d); err != nil {
+			return err
+		}
+	case ProjCellForbiddenUpdateProjectErrorResponse:
+		if err := s.ProjCellForbidden.Decode(d); err != nil {
 			return err
 		}
 	case ProjMissingIDUpdateProjectErrorResponse:
