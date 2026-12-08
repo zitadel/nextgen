@@ -1,0 +1,35 @@
+---
+title: injectUser
+description: Read who is signed in from Angular components.
+---
+
+`injectUser()` reads who is signed in, for your own UI that needs only the user. It shares the read of the session hook, so a page that uses both causes one request.
+
+## Usage
+
+```ts
+import { Component } from "@angular/core";
+import { injectUser } from "@zitadel/sdk-angular";
+
+@Component({
+  selector: "app-greeting",
+  template: `
+    @if (user.status() === "authenticated") {
+      <p>Hello, {{ user.user()?.display ?? user.user()?.identifier }}</p>
+    }
+  `,
+})
+export class Greeting {
+  protected readonly user = injectUser();
+}
+```
+
+Call it in an injection context, such as a field initializer or the constructor of a component or service. The subscription ends when the owner is destroyed, through `DestroyRef`. `status`, `user`, `error` and `isRefreshing` are read-only signals, so you read them as `user.status()`.
+
+## Setup
+
+Set up the SDK as the [session hook's setup](/docs/sdks/angular/hooks/inject-session#setup) shows. Both hooks read the same configuration.
+
+## Result
+
+The hook returns `status`, `user`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.
