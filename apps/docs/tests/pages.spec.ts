@@ -388,7 +388,7 @@ test("llms-full.txt carries every page but the API operations", async ({ request
     "API operations in llms-full.txt",
   ).toEqual([]);
   // A bound for a leak, not a budget for the pages: they grow with the docs.
-  expect(full.length).toBeLessThan(900_000);
+  expect(full.length).toBeLessThan(1_100_000);
 });
 
 test("scripts and styles load from /docs/_next/", async ({ request }) => {

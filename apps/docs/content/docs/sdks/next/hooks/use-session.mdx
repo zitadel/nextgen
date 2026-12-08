@@ -1,0 +1,52 @@
+---
+title: useSession
+description: Read whether a user is signed in, and who, from Next.js components.
+---
+
+`useSession()` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where the stock `ZitadelSession` card is not enough.
+
+## Usage
+
+```tsx
+"use client";
+
+import { useSession } from "@zitadel/sdk-next/components";
+
+export function AccountMenu() {
+  const { status, session } = useSession();
+  if (status === "loading") return null;
+  if (status === "error") return <span role="alert">Session unavailable</span>;
+  return status === "authenticated"
+    ? <a href="/profile">{session?.display ?? session?.identifier ?? "Account"}</a>
+    : <a href="/login">Sign in</a>;
+}
+```
+
+Call it inside a client component (a file that starts with `"use client"`) and read the fields from the result.
+
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/next#wire-the-sdk-into-your-app).
+
+The linked setup configures only the server middleware. In the browser, call `configureZitadel()` once in a client module that your app loads wherever the hook is used, because the hook does not read `NEXT_PUBLIC_ZITADEL_PROJECT_ID` by itself:
+
+```tsx
+"use client";
+
+import { configureZitadel } from "@zitadel/sdk-next/components";
+
+configureZitadel({
+  projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID!,
+  proxyPath: "/__nextgen",
+});
+```
+
+The hook reads the same-origin `{proxyPath}/api/v1/sessions/me` route, so it works on every page, including pages that the middleware `matcher` does not cover. If you narrow the `matcher` to a list of routes, keep `{proxyPath}/:path*` in it, because the proxy runs only inside the middleware. Without it the request returns a 404 and the hook reports `session.read_failed`.
+
+## Result
+
+The hook returns `status`, `session`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.
+
+## Server and hydration
+
+On a server, and during hydration, the hook reports `loading` and reads nothing, as [Session and user hooks](/docs/sdks/hooks#server-and-hydration) explains. To check the session in server code, use `getAuth()`. Enforce access on the server as well.

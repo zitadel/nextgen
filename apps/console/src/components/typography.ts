@@ -35,6 +35,12 @@ export const PANEL_HEAD_CELL =
 /** Body cell of a table inside a panel card. */
 export const PANEL_BODY_CELL = "px-0 py-3 text-sm";
 
+/** Head cell of a panel table whose cells past the first are inset 16px; the first sits on the content edge. The caller sets its height. */
+export const PANEL_HEAD_CELL_INSET = `${PANEL_HEAD_CELL} px-4 first:pl-0`;
+
+/** Body cell of a panel table whose cells past the first are inset 16px, in a 56px row. */
+export const PANEL_BODY_CELL_INSET = `${PANEL_BODY_CELL} h-14 px-4 first:pl-0`;
+
 /**
  * A table inside a panel card, on fixed columns. Below 576px the card scrolls
  * it sideways rather than squeezing the columns.
