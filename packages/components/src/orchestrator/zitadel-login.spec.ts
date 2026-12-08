@@ -3442,9 +3442,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       ),
     );
 
-    let submitted:
-      | { action: string; fields: Record<string, string> }
-      | undefined;
+    let submitted: { action: string; fields: Record<string, string> } | undefined;
     server.use(
       http.post("*/flows/*/submit", async ({ request }) => {
         const body = (await request.json()) as {
