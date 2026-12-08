@@ -523,7 +523,9 @@ async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
  * server's identity is checked against before it is stopped, so a planted record must not choose
  * it. A pid of 1 or less is malformed: signalling the group of pid 1 reaches every process. A
  * container is the one named for the directory, never the name the record holds, as `stop` and
- * `reset` stop and remove it.
+ * `reset` stop and remove it. The server's address is `localhost` on the recorded port, as
+ * `start` records it, never the host the record names: the console and `setup` send the local
+ * admin's password there.
  *
  * @param input - The record as parsed from the file.
  * @param directory - The directory the record was read from.
@@ -555,7 +557,7 @@ function normalizeRuntimeMetadata(
   const base = {
     schema_version: 1 as const,
     port: input.port,
-    server_url: input.server_url,
+    server_url: localServerUrl(input.port),
     data_dir: localRuntimePaths(directory).dataDir,
     created_at: input.created_at,
     cli_version: input.cli_version,

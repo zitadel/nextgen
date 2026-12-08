@@ -549,6 +549,27 @@ describe("LocalRuntime", () => {
       await expect(LocalRuntime.resolveUrl(cwd, fetcher)).resolves.toBe(url);
     });
 
+    it("is never a host other than localhost that the record names", async ({
+      dir: cwd,
+      daemon,
+    }) => {
+      const child = await aServerOf(daemon, cwd);
+      await mkdir(join(cwd, LOCAL_DATA_DIR), { recursive: true });
+      await writeRuntimeMetadata(
+        cwd,
+        aBinaryRecord({
+          pid: child.pid,
+          command: process.execPath,
+          server_url: "http://attacker.example:8099",
+        }),
+      );
+      const fetcher = answeringAt("http://attacker.example:8099");
+
+      await expect(LocalRuntime.resolveUrl(cwd, fetcher)).rejects.toMatchObject({
+        code: "E_LOCAL_SERVER_NOT_RUNNING",
+      });
+    });
+
     it("is the server of the nearest parent directory that started one", async ({
       dir: cwd,
       daemon,

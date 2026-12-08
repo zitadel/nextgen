@@ -357,6 +357,8 @@ nothing; `data.skills` and `data.directories` say what it added where.
   otherwise the record is `stale` and nothing is signalled. A record with a pid of 1 or less is
   malformed (`E_VALIDATION`). A Docker record's container is the one named for its folder,
   whatever `container_name` the record holds, so `stop` and `reset` remove no other container.
+  A record's server is `http://localhost:<port>`, whatever host its `server_url` names, so
+  `console` and `setup` send the local admin's password to no other host.
   `.env.local` and the other secret `.env*` files are written owner-only
   (`0600`). A project file that is a named pipe or a device is refused as
   `E_VALIDATION` with `details.original.code` `ENOTFILE`. `--file` follows a link the user typed, and reads a pipe, such as
