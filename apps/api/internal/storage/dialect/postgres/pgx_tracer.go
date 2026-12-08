@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -19,21 +20,35 @@ var tracer = otel.Tracer("github.com/zitadel/nextgen/internal/storage/dialect/po
 // pgxTracer adds a span for every pgx query and for a pool acquire that had
 // to wait. The spans carry no SQL, arguments, connection info or error
 // message: they can hold user values. Of a query they name the verb alone,
-// and the database it ran in.
+// the database it ran in and the server it ran on.
 type pgxTracer struct {
 	// namespace is db.namespace, the database the pool connects to. Datadog
 	// infers the database a service calls from it, as the datastore
 	// peer.db.name:<database>; the Software Catalog's datastore entry has
 	// that name. Empty when the connection string names no database.
 	namespace attribute.KeyValue
+	// server is server.address and server.port of the host the pool dials
+	// (its first, when the connection string names several). Datadog turns
+	// server.address into peer.hostname, which tells the clusters of
+	// databases with the same name apart, such as a preview branch's
+	// database on each cell's cluster. Empty for a Unix socket.
+	server []attribute.KeyValue
 }
 
-// newPGXTracer returns the tracer for a pool connected to database.
-func newPGXTracer(database string) pgxTracer {
-	if database == "" {
-		return pgxTracer{}
+// newPGXTracer returns the tracer for a pool connected to database on host
+// and port.
+func newPGXTracer(database, host string, port uint16) pgxTracer {
+	var t pgxTracer
+	if database != "" {
+		t.namespace = semconv.DBNamespace(database)
 	}
-	return pgxTracer{namespace: semconv.DBNamespace(database)}
+	if host != "" && !strings.HasPrefix(host, "/") {
+		t.server = append(t.server, semconv.ServerAddress(host))
+		if port != 0 {
+			t.server = append(t.server, semconv.ServerPort(int(port)))
+		}
+	}
+	return t
 }
 
 var (
@@ -50,6 +65,7 @@ func (t pgxTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.Tr
 	if t.namespace.Valid() {
 		attrs = append(attrs, t.namespace)
 	}
+	attrs = append(attrs, t.server...)
 	if operation := operationName(data.SQL); operation != "" {
 		attrs = append(attrs, semconv.DBOperationName(operation))
 	}
