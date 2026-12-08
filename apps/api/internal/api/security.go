@@ -153,7 +153,9 @@ func (s SecurityHandler) handleCellHop(ctx context.Context, operationName api.Op
 	if err != nil {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
-	if pathProject, ok := PathProject(ctx); ok && pathProject != hop.Project {
+	// A hop serves one project's own paths; a path that names none (the
+	// platform's, a search) is not one the control plane signs a hop for.
+	if pathProject, ok := PathProject(ctx); !ok || pathProject != hop.Project {
 		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The hop names another project than the path.")
 	}
 	if err := admitCellPerson(operationName, t.Scopes, hop.Person); err != nil {

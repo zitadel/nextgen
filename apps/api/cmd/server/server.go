@@ -1680,8 +1680,9 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery, rt *cell.
 			// Marked as the endpoint's own, so a token issued for the
 			// endpoint is taken on these calls and on no other. On the
 			// control plane a person's call about a cell project goes on to
-			// that cell as them, not to the control plane's stub.
-			API: api.ThroughEndpoint(rt.ForwardPersons(chain(servers.API))),
+			// that cell as them, not to the control plane's stub. The path's
+			// project is in the context, as on a network request.
+			API: api.ThroughEndpoint(rt.ForwardPersons(chain(api.WithToolPathProjects(servers.API)))),
 			// The API says what the bearer is and which scopes it carries,
 			// by the rule it checks a scope with, so the endpoint holds no
 			// rule of its own.

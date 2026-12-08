@@ -543,6 +543,13 @@ func (h *Handler) createProjectInCell(ctx context.Context, cellID string, req *a
 	if err := resp.UnmarshalJSON(body); err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("the cell's answer could not be read")
 	}
+	// The directory row before the stub: a stub the directory does not name
+	// would be served by the control plane as if it were the project, while
+	// the project sits in its cell. A row without a stub routes requests to
+	// the cell, where nobody holds a grant on the project: it serves no one.
+	if err := dir.Put(ctx, string(resp.ID), cellID); err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("the project's cell could not be recorded")
+	}
 	// With no person (the CLI's setup creates before anyone signs in) the
 	// stub is unowned until it is claimed, as a project created here would be.
 	var stub *domain.Project
@@ -556,9 +563,6 @@ func (h *Handler) createProjectInCell(ctx context.Context, cellID string, req *a
 	}
 	if stub.OwningTeamID == "" {
 		audit.BindPublicRequest(ctx, stub.ID, "", "")
-	}
-	if err := dir.Put(ctx, string(resp.ID), cellID); err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("the project's cell could not be recorded")
 	}
 	resp.TeamID = optTeamID(stub.OwningTeamID)
 	resp.Residency = api.NewOptResidencyID(api.ResidencyID(cell.ResidencyOf(cellID)))
