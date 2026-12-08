@@ -9,15 +9,12 @@ import {
 } from "./broadcast.js";
 
 /**
- * Builds a target that behaves like a page: a real event target with a visibility state.
+ * Builds a target that stands in for the page's document.
  *
- * @param visibilityState - Whether the page is shown.
  * @returns The target.
  */
-function page(visibilityState: DocumentVisibilityState = "visible"): SessionBroadcastTarget & {
-  visibilityState: DocumentVisibilityState;
-} {
-  return Object.assign(new EventTarget(), { visibilityState });
+function page(): SessionBroadcastTarget {
+  return new EventTarget();
 }
 
 /**
@@ -141,26 +138,6 @@ describe("SessionBroadcast", () => {
       expect(liveHeard).toEqual([{ change: "signed-in" }]);
     });
     expect(closedHeard).toEqual([]);
-  });
-
-  it("fires the changed event with no kind when the tab becomes visible and there is no channel", () => {
-    const target = page("visible");
-    const heard = heardOn(target);
-    open.push(new SessionBroadcast({ channel: null, target }));
-
-    target.dispatchEvent(new Event("visibilitychange"));
-
-    expect(heard).toEqual([undefined]);
-  });
-
-  it("does not fire while the tab is hidden and there is no channel", () => {
-    const target = page("hidden");
-    const heard = heardOn(target);
-    open.push(new SessionBroadcast({ channel: null, target }));
-
-    target.dispatchEvent(new Event("visibilitychange"));
-
-    expect(heard).toEqual([]);
   });
 
   it("announces nothing and throws nothing when there is no channel", () => {

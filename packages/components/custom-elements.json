@@ -13015,7 +13015,7 @@
               },
               "privacy": "private",
               "readonly": true,
-              "description": "Where the changed event fires and, without a channel, visibility is watched."
+              "description": "Where the changed event fires."
             },
             {
               "kind": "field",
@@ -13105,13 +13105,6 @@
                   "name": "event"
                 }
               ]
-            },
-            {
-              "kind": "field",
-              "name": "onVisibility",
-              "privacy": "private",
-              "readonly": true,
-              "description": "Fires the changed event, with no detail, when the tab becomes visible again."
             }
           ]
         }

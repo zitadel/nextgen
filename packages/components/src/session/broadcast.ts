@@ -9,8 +9,8 @@ export const SESSION_CHANNEL_NAME = "zitadel-session";
  * @remarks
  * The session elements and the SDK stores listen for it and read the session again. It carries a
  * {@link SessionChangeDetail} when another tab sent it. It fires with no detail when the Back button
- * restores the page from the browser's cache, which heard nothing while it was cached, and, where
- * the browser has no `BroadcastChannel`, when the tab becomes visible again.
+ * restores the page from the browser's cache, which heard nothing while it was cached. A browser
+ * with no `BroadcastChannel` hears no other tab. This is intentional: there is no fallback.
  */
 export const SESSION_CHANGED_EVENT = "zitadel-session-changed";
 
@@ -30,9 +30,9 @@ export interface SessionChangeDetail {
 }
 
 /**
- * Where a {@link SessionBroadcast} fires its event, and what it watches when there is no channel.
+ * Where a {@link SessionBroadcast} fires its event.
  */
-export type SessionBroadcastTarget = EventTarget & Pick<Document, "visibilityState">;
+export type SessionBroadcastTarget = EventTarget;
 
 /**
  * The parts a {@link SessionBroadcast} works with.
@@ -87,7 +87,7 @@ export class SessionBroadcast {
   private channel: BroadcastChannel | null;
 
   /**
-   * Where the changed event fires and, without a channel, visibility is watched.
+   * Where the changed event fires.
    */
   private readonly target: SessionBroadcastTarget;
 
@@ -97,7 +97,7 @@ export class SessionBroadcast {
   private readonly view?: EventTarget;
 
   /**
-   * Starts listening, on the channel or, where there is none, for the tab becoming visible.
+   * Starts listening on the channel. Where the browser has none, other tabs' changes go unheard.
    *
    * @param options - The channel and the event target to work with.
    */
@@ -107,11 +107,7 @@ export class SessionBroadcast {
     this.view = options.view;
     this.view?.addEventListener("pagehide", this.onPageHide);
     this.view?.addEventListener("pageshow", this.onPageShow);
-    if (this.channel === null) {
-      this.target.addEventListener("visibilitychange", this.onVisibility);
-    } else {
-      this.channel.addEventListener("message", this.onMessage);
-    }
+    this.channel?.addEventListener("message", this.onMessage);
   }
 
   /**
@@ -158,7 +154,6 @@ export class SessionBroadcast {
     }
     this.channel?.removeEventListener("message", this.onMessage);
     this.channel?.close();
-    this.target.removeEventListener("visibilitychange", this.onVisibility);
     this.view?.removeEventListener("pagehide", this.onPageHide);
     this.view?.removeEventListener("pageshow", this.onPageShow);
   }
@@ -213,15 +208,6 @@ export class SessionBroadcast {
       this.channel.addEventListener("message", this.onMessage);
     }
     this.target.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT));
-  };
-
-  /**
-   * Fires the changed event, with no detail, when the tab becomes visible again.
-   */
-  private readonly onVisibility = (): void => {
-    if (this.target.visibilityState === "visible") {
-      this.target.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT));
-    }
   };
 }
 
