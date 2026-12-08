@@ -756,7 +756,7 @@ function signingInTheAdmin(serverUrl: string) {
     http.post(`${serverUrl}/api/v1/projects/:projectId/claim/init`, () => {
       return HttpResponse.json({ challenge_id: "claim_ch_1" }, { status: 201 });
     }),
-    http.get(`${serverUrl}/api/v1/projects/:projectId/sessions/me/csrf`, () => {
+    http.get(`${serverUrl}/api/v1/platform/sessions/me/csrf`, () => {
       return HttpResponse.json({ csrf_token: "csrf_admin" });
     }),
     http.post(`${serverUrl}/api/v1/projects/:projectId/claim/complete`, ({ request }) => {
@@ -2169,7 +2169,7 @@ describe("setup", () => {
 
       const [warning] = (parseJson(res.stdout) as { warnings: string[] }).warnings;
       expect(warning).toContain(
-        "so setup wrote none. Upgrade the server, then add .zitadel/policies/user.create.json and run ",
+        "so setup wrote none. Upgrade the server, then add .zitadel/policies/sign_up.json and run ",
       );
       expect(warning).toContain(`--env-file ${dir}/.env.development.local`);
     });
@@ -2177,8 +2177,8 @@ describe("setup", () => {
     it("warns that a sign-up policy --force keeps fails every deploy", async ({ dir, serve }) => {
       await aNextApp(dir);
       await write(dir, {
-        ".zitadel/policies/user.create.json": JSON.stringify({
-          operation: "user.create",
+        ".zitadel/policies/sign_up.json": JSON.stringify({
+          policy: "sign_up",
           config: {},
         }),
       });
@@ -2192,7 +2192,7 @@ describe("setup", () => {
       expect(parseJson(res.stdout)).toMatchObject({
         warnings: [
           expect.stringContaining(
-            "every deploy fails while .zitadel/policies/user.create.json is there",
+            "every deploy fails while .zitadel/policies/sign_up.json is there",
           ),
         ],
       });

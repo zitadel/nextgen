@@ -7054,9 +7054,9 @@
               }
             },
             {
-              "name": "projectId",
+              "name": "project",
               "type": {
-                "text": "string"
+                "text": "SessionProject"
               }
             },
             {
@@ -7084,9 +7084,9 @@
               }
             },
             {
-              "name": "projectId",
+              "name": "project",
               "type": {
-                "text": "string"
+                "text": "SessionProject"
               }
             }
           ],
@@ -7108,9 +7108,9 @@
               }
             },
             {
-              "name": "projectId",
+              "name": "project",
               "type": {
-                "text": "string"
+                "text": "SessionProject"
               }
             }
           ],

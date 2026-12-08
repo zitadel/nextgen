@@ -77,7 +77,7 @@ function stubDeployedPolicy(config: Record<string, unknown> | undefined) {
                   : [
                       {
                         kind: "policy",
-                        handle: "auth.factor.password.set",
+                        handle: "password",
                         revision_id: "polrev_1",
                       },
                     ],
@@ -93,7 +93,7 @@ function stubDeployedPolicy(config: Record<string, unknown> | undefined) {
         id: "pol_1",
         revision_id: "polrev_1",
         project_id: PROJECT_ID,
-        operation: "auth.factor.password.set",
+        policy: "password",
         config,
         created_at: "2026-10-20T09:00:00Z",
         updated_at: "2026-10-20T10:30:00Z",
@@ -133,7 +133,7 @@ describe("project policies", () => {
               id: "pol_1",
               revision_id: "polrev_2",
               project_id: PROJECT_ID,
-              operation: "auth.factor.password.set",
+              policy: "password",
               config: { min_length: 8 },
               created_at: "2026-10-20T09:00:00Z",
               updated_at: "2026-10-21T09:00:00Z",

@@ -201,7 +201,7 @@ which ships in this package.
 * [`zitadel platform user update ID`](#zitadel-platform-user-update-id)
 * [`zitadel policy get POLICY`](#zitadel-policy-get-policy)
 * [`zitadel policy list`](#zitadel-policy-list)
-* [`zitadel policy test [OPERATION]`](#zitadel-policy-test-operation)
+* [`zitadel policy test [POLICY]`](#zitadel-policy-test-policy)
 * [`zitadel preview`](#zitadel-preview)
 * [`zitadel preview list`](#zitadel-preview-list)
 * [`zitadel preview rm URL`](#zitadel-preview-rm-url)
@@ -3253,7 +3253,7 @@ EXAMPLES
 
 ## `zitadel policy get POLICY`
 
-Get one policy by policy id or operation.
+Get one policy by policy id or name.
 
 ```
 USAGE
@@ -3261,7 +3261,7 @@ USAGE
     [-e <value>] [--env-file <value>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
-  POLICY  policy id or operation
+  POLICY  policy id or name
 
 FLAGS
   -c, --cwd=<value>       Project directory to operate on.
@@ -3284,7 +3284,7 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Get one policy by policy id or operation.
+  Get one policy by policy id or name.
 
 EXAMPLES
   $ zitadel policy get <policy>
@@ -3316,7 +3316,7 @@ FLAGS
                             read from the current directory, not from --cwd. Cannot be combined with --env.
       --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
                             id,attributes.email). Defaults to the command's own columns.
-      --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: operation (equals).
+      --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: policy (equals).
       --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
                             positional arguments go under "args". Only the global flags may stand beside it.
       --limit=<value>       Page size (server default 20, max 100).
@@ -3335,20 +3335,20 @@ EXAMPLES
 
   $ zitadel policy list --all --json
 
-  $ zitadel policy list --filter operation=equals:<value>
+  $ zitadel policy list --filter policy=equals:<value>
 ```
 
-## `zitadel policy test [OPERATION]`
+## `zitadel policy test [POLICY]`
 
 Run the test cases in .zitadel/policies/ against the policies.
 
 ```
 USAGE
-  $ zitadel policy test [OPERATION] [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+  $ zitadel policy test [POLICY] [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
     [--color] [-e <value>] [--env-file <value>] [--telemetry] [--release <value>]
 
 ARGUMENTS
-  [OPERATION]  Test only this operation's policy, such as auth.factor.password.set.
+  [POLICY]  Test only this policy, such as password.
 
 FLAGS
   -c, --cwd=<value>       Project directory to operate on.
@@ -3372,8 +3372,8 @@ GLOBAL FLAGS
 DESCRIPTION
   Run the test cases in .zitadel/policies/ against the policies.
 
-  A policy's cases live beside it in <operation>.test.json, such as auth.factor.password.set.test.json: each case holds
-  an input, such as a password, and the decision you expect. Inputs go in that file, not on the command line.
+  A policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a
+  password, and the decision you expect. Inputs go in that file, not on the command line.
   https://preview.zitadel.com/docs/guides/test-policies walks through an example.
 
   The server evaluates every case, so the command needs a connection to it. By default the cases run against the policy
@@ -3383,7 +3383,7 @@ DESCRIPTION
 EXAMPLES
   $ zitadel policy test
 
-  $ zitadel policy test auth.factor.password.set
+  $ zitadel policy test password
 
   $ zitadel policy test --release rel_01KXB7C2M4N7F0N9WD3P2E4YM7
 

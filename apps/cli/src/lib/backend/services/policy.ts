@@ -104,14 +104,14 @@ export class PolicyService extends ApiService {
   }
 
   /**
-   * Find the policy of one operation.
+   * Find the policy of one name.
    *
-   * @param operation - The operation whose policy to find.
-   * @returns The policy, or undefined when the project has none for it.
+   * @param name - The name of the policy to find.
+   * @returns The policy, or undefined when the project has none of that name.
    */
-  async ofOperation(operation: NonNullable<PolicyQuery["operation"]>): Promise<Policy | undefined> {
+  async ofName(name: NonNullable<PolicyQuery["policy"]>): Promise<Policy | undefined> {
     const first = await this.page({
-      operation,
+      policy: name,
       limit: 1,
     });
     return first.items[0];
@@ -128,9 +128,9 @@ export class PolicyService extends ApiService {
   }
 
   /**
-   * Publish a policy: a new revision of the operation's policy.
+   * Publish a policy: a new revision of the policy of that name.
    *
-   * @param input - The operation and its config.
+   * @param input - The policy name and its config.
    * @returns The revision that was published.
    */
   async publish(input: PolicyInput): Promise<PublishedPolicy> {

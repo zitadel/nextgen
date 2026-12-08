@@ -35,7 +35,7 @@ type userCreatePolicy struct{ config map[string]any }
 
 func (f userCreatePolicy) ResolvePolicy(_ context.Context, _ string, operation string) (service.ResolvedPolicy, error) {
 	return service.ResolvedPolicy{
-		Instance:   &policy.Instance{Kind: policy.KindPolicy, Operation: operation, Config: f.config},
+		Instance:   &policy.Instance{Kind: policy.KindPolicy, Name: operation, Config: f.config},
 		PolicyID:   "pol_1",
 		RevisionID: "polrev_1",
 	}, nil
@@ -47,7 +47,8 @@ func (f userCreatePolicy) ResolvePolicy(_ context.Context, _ string, operation s
 func twoChallenges(t testing.TB) *policy.Engine {
 	t.Helper()
 	tpl, err := policy.ParseTemplate([]byte(`{
-  "operation": "user.create",
+  "policy": "sign_up",
+  "operations": { "user.create": ["challenge"] },
   "config": { "challenge": { "type": "string", "enum": ["zitadel_pow", "turnstile"] } },
   "context": { "solved_challenge": "string" },
   "rules": [ { "name": "challenge", "expression": "solved_challenge == config.challenge" } ]
@@ -62,7 +63,20 @@ func TestNewUserCreatePolicy_RequiresTheOperationTemplate(t *testing.T) {
 	empty, err := policy.New(policy.WithTemplates())
 	require.NoError(t, err)
 	_, err = service.NewUserCreatePolicy(service.NewPolicyGates(empty, service.NoPolicyResolver{}, nil))
-	require.ErrorIs(t, err, policy.ErrUnknownOperation)
+	require.ErrorIs(t, err, policy.ErrUnknownPolicy)
+
+	otherOperation, err := policy.ParseTemplate([]byte(`{
+  "policy": "sign_up",
+  "operations": { "user.invite": ["challenge"] },
+  "config": { "challenge": { "type": "string", "enum": ["zitadel_pow"] } },
+  "context": { "solved_challenge": "string" },
+  "rules": [ { "name": "challenge", "expression": "solved_challenge == config.challenge" } ]
+}`))
+	require.NoError(t, err)
+	engine, err := policy.New(policy.WithTemplates(otherOperation))
+	require.NoError(t, err)
+	_, err = service.NewUserCreatePolicy(service.NewPolicyGates(engine, service.NoPolicyResolver{}, nil))
+	require.ErrorContains(t, err, `does not list operation "user.create"`)
 }
 
 func TestUserCreatePolicy_Challenge(t *testing.T) {

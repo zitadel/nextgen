@@ -217,8 +217,8 @@ const FILES_WRITTEN = [
   ".zitadel/meta/project.json",
   ".zitadel/schemas/default-human-user.json",
   ".zitadel/flows/default-login.json",
-  ".zitadel/policies/auth.factor.password.set.json",
-  ".zitadel/policies/user.create.json",
+  ".zitadel/policies/password.json",
+  ".zitadel/policies/sign_up.json",
   ".zitadel/schemas/README.md",
   ".zitadel/flows/README.md",
   ".zitadel/policies/README.md",
@@ -228,7 +228,7 @@ const FILES_WRITTEN = [
  * The same, less the sign-up policy a server that predates it cannot take.
  */
 const FILES_WRITTEN_WITHOUT_SIGNUP_POLICY = FILES_WRITTEN.filter((file) => {
-  return file !== ".zitadel/policies/user.create.json";
+  return file !== ".zitadel/policies/sign_up.json";
 });
 
 /**
@@ -347,8 +347,8 @@ const NEW_APP_FILES_WRITTEN = [
   ".zitadel/meta/project.json",
   ".zitadel/schemas/default-human-user.json",
   ".zitadel/flows/default-login.json",
-  ".zitadel/policies/auth.factor.password.set.json",
-  ".zitadel/policies/user.create.json",
+  ".zitadel/policies/password.json",
+  ".zitadel/policies/sign_up.json",
   ".zitadel/schemas/README.md",
   ".zitadel/flows/README.md",
   ".zitadel/policies/README.md",
@@ -1036,7 +1036,7 @@ describe("setup", () => {
           await app.setup();
 
           expect(await app.publishedPolicies()).toEqual([
-            expect.objectContaining({ operation: PASSWORD_POLICY, config: { min_length: 15 } }),
+            expect.objectContaining({ policy: PASSWORD_POLICY, config: { min_length: 15 } }),
             expect.objectContaining(DEFAULT_SIGNUP_POLICY),
           ]);
         });
@@ -1047,7 +1047,7 @@ describe("setup", () => {
           await app.setup(["--password-min-length", "12"]);
 
           expect(await app.publishedPolicies()).toEqual([
-            expect.objectContaining({ operation: PASSWORD_POLICY, config: { min_length: 12 } }),
+            expect.objectContaining({ policy: PASSWORD_POLICY, config: { min_length: 12 } }),
             expect.objectContaining(DEFAULT_SIGNUP_POLICY),
           ]);
         });
@@ -1104,7 +1104,7 @@ describe("setup", () => {
           await app.setup(["--password-min-length", "0"]);
 
           expect(await app.publishedPolicies()).toEqual([
-            expect.objectContaining({ operation: PASSWORD_POLICY, config: {} }),
+            expect.objectContaining({ policy: PASSWORD_POLICY, config: {} }),
             expect.objectContaining(DEFAULT_SIGNUP_POLICY),
           ]);
         });
@@ -1838,7 +1838,7 @@ describe("setup", () => {
               ],
             },
             warnings: [
-              `The server does not take a sign-up policy yet, so setup wrote none. Upgrade the server, then add .zitadel/policies/user.create.json and run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))}.`,
+              `The server does not take a sign-up policy yet, so setup wrote none. Upgrade the server, then add .zitadel/policies/sign_up.json and run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))}.`,
             ],
           });
         });
@@ -1850,7 +1850,7 @@ describe("setup", () => {
           await app.setup();
 
           expect(await app.publishedPolicies()).toEqual([
-            expect.objectContaining({ operation: PASSWORD_POLICY }),
+            expect.objectContaining({ policy: PASSWORD_POLICY }),
           ]);
         });
 
@@ -1861,7 +1861,7 @@ describe("setup", () => {
           await app.setup();
 
           expect((await app.snapshot()).paths()).not.toContain(
-            app.policyFile(DEFAULT_SIGNUP_POLICY.operation),
+            app.policyFile(DEFAULT_SIGNUP_POLICY.policy),
           );
         });
 
@@ -1874,7 +1874,7 @@ describe("setup", () => {
 
           expect(result).toSucceed();
           expect((await app.snapshot()).paths()).toContain(
-            app.policyFile(DEFAULT_SIGNUP_POLICY.operation),
+            app.policyFile(DEFAULT_SIGNUP_POLICY.policy),
           );
           expect(await app.liveDeploymentCount()).toBe(0);
         });

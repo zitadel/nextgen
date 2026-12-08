@@ -16211,13 +16211,49 @@ func (s *ClaimWindowResponse) SetExpired(val bool) {
 
 func (*ClaimWindowResponse) getProjectClaimWindowRes() {}
 
-// The settings of an `auth.client.admit` policy, checked before the OAuth server serves a client
-// nobody registered: one that presents the URL of its client ID metadata document as its client ID.
-// Every setting is optional; a setting left out switches its rule off, and `{}` switches every rule
-// off, which admits every such client. The policy narrows admission where an issuer admits such
-// clients at all, which today is the platform project's issuer only. It never switches off what holds
-// for every such client: consent on each request, public addresses only for the fetch, and tokens that
-// end with the session.
+// The name of the client admission policy.
+// Ref: #
+type ClientAdmissionPolicyName string
+
+const (
+	ClientAdmissionPolicyNameClientAdmission ClientAdmissionPolicyName = "client_admission"
+)
+
+// AllValues returns all ClientAdmissionPolicyName values.
+func (ClientAdmissionPolicyName) AllValues() []ClientAdmissionPolicyName {
+	return []ClientAdmissionPolicyName{
+		ClientAdmissionPolicyNameClientAdmission,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ClientAdmissionPolicyName) MarshalText() ([]byte, error) {
+	switch s {
+	case ClientAdmissionPolicyNameClientAdmission:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ClientAdmissionPolicyName) UnmarshalText(data []byte) error {
+	switch ClientAdmissionPolicyName(data) {
+	case ClientAdmissionPolicyNameClientAdmission:
+		*s = ClientAdmissionPolicyNameClientAdmission
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The settings of a `client_admission` policy, checked before the OAuth server serves a client nobody
+// registered: one that presents the URL of its client ID metadata document as its client ID. Every
+// setting is optional; a setting left out switches its rule off, and `{}` switches every rule off,
+// which admits every such client. The policy narrows admission where an issuer admits such clients at
+// all, which today is the platform project's issuer only. It never switches off what holds for every
+// such client: consent on each request, public addresses only for the fetch, and tokens that end with
+// the session.
 // Ref: #
 type ClientAdmitConfig struct {
 	// The hosts whose client documents are admitted. A client is admitted when the host of its client ID
@@ -16259,15 +16295,15 @@ func (s *ClientAdmitEvaluateInput) SetClientID(val string) {
 // A dry run of the client admission policy for one client.
 // Ref: #
 type ClientAdmitEvaluateRequest struct {
-	// The operation the policy guards.
-	Operation ClientAdmitEvaluateRequestOperation `json:"operation"`
-	Config    ClientAdmitConfig                   `json:"config"`
-	Input     ClientAdmitEvaluateInput            `json:"input"`
+	// The name of the policy.
+	Policy ClientAdmissionPolicyName `json:"policy"`
+	Config ClientAdmitConfig         `json:"config"`
+	Input  ClientAdmitEvaluateInput  `json:"input"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *ClientAdmitEvaluateRequest) GetOperation() ClientAdmitEvaluateRequestOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *ClientAdmitEvaluateRequest) GetPolicy() ClientAdmissionPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -16280,9 +16316,9 @@ func (s *ClientAdmitEvaluateRequest) GetInput() ClientAdmitEvaluateInput {
 	return s.Input
 }
 
-// SetOperation sets the value of Operation.
-func (s *ClientAdmitEvaluateRequest) SetOperation(val ClientAdmitEvaluateRequestOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *ClientAdmitEvaluateRequest) SetPolicy(val ClientAdmissionPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
@@ -16295,53 +16331,18 @@ func (s *ClientAdmitEvaluateRequest) SetInput(val ClientAdmitEvaluateInput) {
 	s.Input = val
 }
 
-// The operation the policy guards.
-type ClientAdmitEvaluateRequestOperation string
-
-const (
-	ClientAdmitEvaluateRequestOperationAuthClientAdmit ClientAdmitEvaluateRequestOperation = "auth.client.admit"
-)
-
-// AllValues returns all ClientAdmitEvaluateRequestOperation values.
-func (ClientAdmitEvaluateRequestOperation) AllValues() []ClientAdmitEvaluateRequestOperation {
-	return []ClientAdmitEvaluateRequestOperation{
-		ClientAdmitEvaluateRequestOperationAuthClientAdmit,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ClientAdmitEvaluateRequestOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case ClientAdmitEvaluateRequestOperationAuthClientAdmit:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ClientAdmitEvaluateRequestOperation) UnmarshalText(data []byte) error {
-	switch ClientAdmitEvaluateRequestOperation(data) {
-	case ClientAdmitEvaluateRequestOperationAuthClientAdmit:
-		*s = ClientAdmitEvaluateRequestOperationAuthClientAdmit
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// One revision of a project's `auth.client.admit` policy. `id` is shared by every revision of the
-// operation's policy; `revision_id` names this revision.
+// One revision of a project's `client_admission` policy. `id` is shared by every revision of the
+// policy; `revision_id` names this revision.
 // Ref: #
 type ClientAdmitPolicy struct {
 	ID         PolicyID         `json:"id"`
 	RevisionID PolicyRevisionID `json:"revision_id"`
 	// The project the policy belongs to.
 	ProjectID ProjectID `json:"project_id"`
-	// The operation the policy guards.
-	Operation ClientAdmitPolicyOperation `json:"operation"`
-	Config    ClientAdmitConfig          `json:"config"`
-	// When the operation's policy was first published.
+	// The name of the policy.
+	Policy ClientAdmissionPolicyName `json:"policy"`
+	Config ClientAdmitConfig         `json:"config"`
+	// When the policy was first published.
 	CreatedAt time.Time `json:"created_at"`
 	// When this revision was published.
 	UpdatedAt time.Time `json:"updated_at"`
@@ -16362,9 +16363,9 @@ func (s *ClientAdmitPolicy) GetProjectID() ProjectID {
 	return s.ProjectID
 }
 
-// GetOperation returns the value of Operation.
-func (s *ClientAdmitPolicy) GetOperation() ClientAdmitPolicyOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *ClientAdmitPolicy) GetPolicy() ClientAdmissionPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -16397,9 +16398,9 @@ func (s *ClientAdmitPolicy) SetProjectID(val ProjectID) {
 	s.ProjectID = val
 }
 
-// SetOperation sets the value of Operation.
-func (s *ClientAdmitPolicy) SetOperation(val ClientAdmitPolicyOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *ClientAdmitPolicy) SetPolicy(val ClientAdmissionPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
@@ -16421,14 +16422,14 @@ func (s *ClientAdmitPolicy) SetUpdatedAt(val time.Time) {
 // document is served.
 // Ref: #
 type ClientAdmitPolicyInput struct {
-	// The operation the policy guards.
-	Operation ClientAdmitPolicyInputOperation `json:"operation"`
-	Config    ClientAdmitConfig               `json:"config"`
+	// The name of the policy.
+	Policy ClientAdmissionPolicyName `json:"policy"`
+	Config ClientAdmitConfig         `json:"config"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *ClientAdmitPolicyInput) GetOperation() ClientAdmitPolicyInputOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *ClientAdmitPolicyInput) GetPolicy() ClientAdmissionPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -16436,84 +16437,14 @@ func (s *ClientAdmitPolicyInput) GetConfig() ClientAdmitConfig {
 	return s.Config
 }
 
-// SetOperation sets the value of Operation.
-func (s *ClientAdmitPolicyInput) SetOperation(val ClientAdmitPolicyInputOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *ClientAdmitPolicyInput) SetPolicy(val ClientAdmissionPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
 func (s *ClientAdmitPolicyInput) SetConfig(val ClientAdmitConfig) {
 	s.Config = val
-}
-
-// The operation the policy guards.
-type ClientAdmitPolicyInputOperation string
-
-const (
-	ClientAdmitPolicyInputOperationAuthClientAdmit ClientAdmitPolicyInputOperation = "auth.client.admit"
-)
-
-// AllValues returns all ClientAdmitPolicyInputOperation values.
-func (ClientAdmitPolicyInputOperation) AllValues() []ClientAdmitPolicyInputOperation {
-	return []ClientAdmitPolicyInputOperation{
-		ClientAdmitPolicyInputOperationAuthClientAdmit,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ClientAdmitPolicyInputOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case ClientAdmitPolicyInputOperationAuthClientAdmit:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ClientAdmitPolicyInputOperation) UnmarshalText(data []byte) error {
-	switch ClientAdmitPolicyInputOperation(data) {
-	case ClientAdmitPolicyInputOperationAuthClientAdmit:
-		*s = ClientAdmitPolicyInputOperationAuthClientAdmit
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The operation the policy guards.
-type ClientAdmitPolicyOperation string
-
-const (
-	ClientAdmitPolicyOperationAuthClientAdmit ClientAdmitPolicyOperation = "auth.client.admit"
-)
-
-// AllValues returns all ClientAdmitPolicyOperation values.
-func (ClientAdmitPolicyOperation) AllValues() []ClientAdmitPolicyOperation {
-	return []ClientAdmitPolicyOperation{
-		ClientAdmitPolicyOperationAuthClientAdmit,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ClientAdmitPolicyOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case ClientAdmitPolicyOperationAuthClientAdmit:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ClientAdmitPolicyOperation) UnmarshalText(data []byte) error {
-	switch ClientAdmitPolicyOperation(data) {
-	case ClientAdmitPolicyOperationAuthClientAdmit:
-		*s = ClientAdmitPolicyOperationAuthClientAdmit
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Merged schema.
@@ -18190,7 +18121,7 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 //   - two flow definitions with the same `name`;
 //   - two IdP connections with the same `slug`;
 //   - two applications with the same `slug`;
-//   - two policies for the same `operation`;
+//   - two policies with the same `policy`;
 //   - a schema without an `objectType`.
 //
 // Each kind is optional, and the arrays may be empty: a project that never ejected its branding omits
@@ -18243,10 +18174,10 @@ type ConfigurationBundle struct {
 	//
 	// A declared application's clients are first-party unless their `first_party` says otherwise.
 	Applications []Application `json:"applications"`
-	// Operation policies, one per `.zitadel/policies/<operation>.json`, each the body
-	// `POST /projects/{project_id}/policies` takes. The handle is `operation`: a project has one policy
-	// per operation. An unknown setting or a value outside a setting's bounds is refused while the request
-	// is decoded, with `req.invalid` and no `details.resources`. A config the operation's template refuses
+	// Operation policies, one per `.zitadel/policies/<policy>.json`, each the body
+	// `POST /projects/{project_id}/policies` takes. The handle is `policy`: a project has one policy per
+	// policy name. An unknown setting or a value outside a setting's bounds is refused while the request
+	// is decoded, with `req.invalid` and no `details.resources`. A config the policy template refuses
 	// beyond that, such as settings that contradict each other, gets a `rel.invalid` entry.
 	//
 	// A request served this release reads the policy revision it pins for the operation, as it reads the
@@ -32930,10 +32861,10 @@ func (s *EvaluatePolicyErrorResponseStatusCode) SetResponse(val EvaluatePolicyEr
 
 func (*EvaluatePolicyErrorResponseStatusCode) evaluatePolicyRes() {}
 
-// One dry run of an operation's policy. `operation` selects the operation's template. `config` is the
-// policy to evaluate, checked exactly as a publish checks it. `input` is what the operation's request
-// carries, in the operation's own terms. `facts` states what the operation would look up at runtime.
-// The policy catalog lists the fields each operation accepts.
+// One dry run of a policy. `policy` selects the policy's template. `config` is the policy to evaluate,
+// checked exactly as a publish checks it. `input` is what the operation's request carries, in the
+// operation's own terms. `facts` states what the operation would look up at runtime. The policy
+// catalog lists the fields each policy accepts.
 // Ref: #
 // EvaluatePolicyRequest represents sum type.
 type EvaluatePolicyRequest struct {
@@ -32949,9 +32880,9 @@ type EvaluatePolicyRequestType string
 
 // Possible values for EvaluatePolicyRequestType.
 const (
-	ClientAdmitEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "auth.client.admit"
-	PasswordSetEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "auth.factor.password.set"
-	UserCreateEvaluateRequestEvaluatePolicyRequest  EvaluatePolicyRequestType = "user.create"
+	ClientAdmitEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "client_admission"
+	PasswordSetEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "password"
+	UserCreateEvaluateRequestEvaluatePolicyRequest  EvaluatePolicyRequestType = "sign_up"
 )
 
 // IsClientAdmitEvaluateRequest reports whether EvaluatePolicyRequest is ClientAdmitEvaluateRequest.
@@ -33043,7 +32974,7 @@ type EvaluatePolicyResponse struct {
 	// example `user.password_empty`, `user.password_policy_violation`, for a sign-up `flow.proof_invalid`,
 	// or for a client `clientdoc.not_admitted`.
 	Code OptString `json:"code"`
-	// Every failed rule keyed by name, with the value of the setting it is named after, for example
+	// Every failed rule keyed by name, with the value of the setting it reads, for example
 	// `{"min_length": 12}`. It matches the live error's `details.violations`. Set only with
 	// `user.password_policy_violation`.
 	Violations OptEvaluatePolicyResponseViolations `json:"violations"`
@@ -33081,7 +33012,7 @@ func (s *EvaluatePolicyResponse) SetViolations(val OptEvaluatePolicyResponseViol
 
 func (*EvaluatePolicyResponse) evaluatePolicyRes() {}
 
-// Every failed rule keyed by name, with the value of the setting it is named after, for example
+// Every failed rule keyed by name, with the value of the setting it reads, for example
 // `{"min_length": 12}`. It matches the live error's `details.violations`. Set only with
 // `user.password_policy_violation`.
 type EvaluatePolicyResponseViolations map[string]jx.Raw
@@ -65655,7 +65586,7 @@ func (s *ListPoliciesErrorResponseStatusCode) SetResponse(val ListPoliciesErrorR
 
 func (*ListPoliciesErrorResponseStatusCode) listPoliciesRes() {}
 
-// A page of the project's policies, one per operation, each as its newest revision.
+// A page of the project's policies, one per policy name, each as its newest revision.
 // Ref: #
 type ListPoliciesResponse struct {
 	Policies []Policy `json:"policies"`
@@ -86405,38 +86336,38 @@ func (o OptPolicyEvaluateDeniedEventDelegationType) Or(d PolicyEvaluateDeniedEve
 	return d
 }
 
-// NewOptPolicyOperation returns new OptPolicyOperation with value set to v.
-func NewOptPolicyOperation(v PolicyOperation) OptPolicyOperation {
-	return OptPolicyOperation{
+// NewOptPolicyName returns new OptPolicyName with value set to v.
+func NewOptPolicyName(v PolicyName) OptPolicyName {
+	return OptPolicyName{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptPolicyOperation is optional PolicyOperation.
-type OptPolicyOperation struct {
-	Value PolicyOperation
+// OptPolicyName is optional PolicyName.
+type OptPolicyName struct {
+	Value PolicyName
 	Set   bool
 }
 
-// IsSet returns true if OptPolicyOperation was set.
-func (o OptPolicyOperation) IsSet() bool { return o.Set }
+// IsSet returns true if OptPolicyName was set.
+func (o OptPolicyName) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptPolicyOperation) Reset() {
-	var v PolicyOperation
+func (o *OptPolicyName) Reset() {
+	var v PolicyName
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptPolicyOperation) SetTo(v PolicyOperation) {
+func (o *OptPolicyName) SetTo(v PolicyName) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptPolicyOperation) Get() (v PolicyOperation, ok bool) {
+func (o OptPolicyName) Get() (v PolicyName, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -86444,7 +86375,7 @@ func (o OptPolicyOperation) Get() (v PolicyOperation, ok bool) {
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptPolicyOperation) Or(d PolicyOperation) PolicyOperation {
+func (o OptPolicyName) Or(d PolicyName) PolicyName {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -94901,6 +94832,42 @@ func (s *PasswordHashPolicyParamsHash) UnmarshalText(data []byte) error {
 	}
 }
 
+// The name of the password policy.
+// Ref: #
+type PasswordPolicyName string
+
+const (
+	PasswordPolicyNamePassword PasswordPolicyName = "password"
+)
+
+// AllValues returns all PasswordPolicyName values.
+func (PasswordPolicyName) AllValues() []PasswordPolicyName {
+	return []PasswordPolicyName{
+		PasswordPolicyNamePassword,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PasswordPolicyName) MarshalText() ([]byte, error) {
+	switch s {
+	case PasswordPolicyNamePassword:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PasswordPolicyName) UnmarshalText(data []byte) error {
+	switch PasswordPolicyName(data) {
+	case PasswordPolicyNamePassword:
+		*s = PasswordPolicyNamePassword
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // The proof for a `password` challenge.
 // Ref: #
 type PasswordProof struct {
@@ -94918,9 +94885,9 @@ func (s *PasswordProof) SetPassword(val string) {
 	s.Password = val
 }
 
-// The settings of an `auth.factor.password.set` policy. Every setting is optional; a setting left out
-// switches its rule off, and `{}` switches every rule off. There are no defaults. The bounds are
-// technical limits, not recommendations; the server's template checks the same bounds.
+// The settings of a `password` policy. Every setting is optional; a setting left out switches its rule
+// off, and `{}` switches every rule off. There are no defaults. The bounds are technical limits, not
+// recommendations; the server's template checks the same bounds.
 // Ref: #
 type PasswordSetConfig struct {
 	// The fewest Unicode code points a new password may have, counted after NFC normalization. At most
@@ -95019,16 +94986,16 @@ func (s *PasswordSetEvaluateInput) SetPassword(val string) {
 // A dry run of the password policy for one candidate password.
 // Ref: #
 type PasswordSetEvaluateRequest struct {
-	// The operation the policy guards.
-	Operation PasswordSetEvaluateRequestOperation `json:"operation"`
-	Config    PasswordSetConfig                   `json:"config"`
-	Input     PasswordSetEvaluateInput            `json:"input"`
-	Facts     OptPasswordSetEvaluateFacts         `json:"facts"`
+	// The name of the policy.
+	Policy PasswordPolicyName          `json:"policy"`
+	Config PasswordSetConfig           `json:"config"`
+	Input  PasswordSetEvaluateInput    `json:"input"`
+	Facts  OptPasswordSetEvaluateFacts `json:"facts"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *PasswordSetEvaluateRequest) GetOperation() PasswordSetEvaluateRequestOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *PasswordSetEvaluateRequest) GetPolicy() PasswordPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -95046,9 +95013,9 @@ func (s *PasswordSetEvaluateRequest) GetFacts() OptPasswordSetEvaluateFacts {
 	return s.Facts
 }
 
-// SetOperation sets the value of Operation.
-func (s *PasswordSetEvaluateRequest) SetOperation(val PasswordSetEvaluateRequestOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *PasswordSetEvaluateRequest) SetPolicy(val PasswordPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
@@ -95066,53 +95033,18 @@ func (s *PasswordSetEvaluateRequest) SetFacts(val OptPasswordSetEvaluateFacts) {
 	s.Facts = val
 }
 
-// The operation the policy guards.
-type PasswordSetEvaluateRequestOperation string
-
-const (
-	PasswordSetEvaluateRequestOperationAuthFactorPasswordSet PasswordSetEvaluateRequestOperation = "auth.factor.password.set"
-)
-
-// AllValues returns all PasswordSetEvaluateRequestOperation values.
-func (PasswordSetEvaluateRequestOperation) AllValues() []PasswordSetEvaluateRequestOperation {
-	return []PasswordSetEvaluateRequestOperation{
-		PasswordSetEvaluateRequestOperationAuthFactorPasswordSet,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s PasswordSetEvaluateRequestOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case PasswordSetEvaluateRequestOperationAuthFactorPasswordSet:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *PasswordSetEvaluateRequestOperation) UnmarshalText(data []byte) error {
-	switch PasswordSetEvaluateRequestOperation(data) {
-	case PasswordSetEvaluateRequestOperationAuthFactorPasswordSet:
-		*s = PasswordSetEvaluateRequestOperationAuthFactorPasswordSet
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// One revision of a project's `auth.factor.password.set` policy. `id` is shared by every revision of
-// the operation's policy; `revision_id` names this revision.
+// One revision of a project's `password` policy. `id` is shared by every revision of the policy;
+// `revision_id` names this revision.
 // Ref: #
 type PasswordSetPolicy struct {
 	ID         PolicyID         `json:"id"`
 	RevisionID PolicyRevisionID `json:"revision_id"`
 	// The project the policy belongs to.
 	ProjectID ProjectID `json:"project_id"`
-	// The operation the policy guards.
-	Operation PasswordSetPolicyOperation `json:"operation"`
-	Config    PasswordSetConfig          `json:"config"`
-	// When the operation's policy was first published.
+	// The name of the policy.
+	Policy PasswordPolicyName `json:"policy"`
+	Config PasswordSetConfig  `json:"config"`
+	// When the policy was first published.
 	CreatedAt time.Time `json:"created_at"`
 	// When this revision was published.
 	UpdatedAt time.Time `json:"updated_at"`
@@ -95133,9 +95065,9 @@ func (s *PasswordSetPolicy) GetProjectID() ProjectID {
 	return s.ProjectID
 }
 
-// GetOperation returns the value of Operation.
-func (s *PasswordSetPolicy) GetOperation() PasswordSetPolicyOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *PasswordSetPolicy) GetPolicy() PasswordPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -95168,9 +95100,9 @@ func (s *PasswordSetPolicy) SetProjectID(val ProjectID) {
 	s.ProjectID = val
 }
 
-// SetOperation sets the value of Operation.
-func (s *PasswordSetPolicy) SetOperation(val PasswordSetPolicyOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *PasswordSetPolicy) SetPolicy(val PasswordPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
@@ -95191,14 +95123,14 @@ func (s *PasswordSetPolicy) SetUpdatedAt(val time.Time) {
 // A publish of the password policy, checked before a password is set.
 // Ref: #
 type PasswordSetPolicyInput struct {
-	// The operation the policy guards.
-	Operation PasswordSetPolicyInputOperation `json:"operation"`
-	Config    PasswordSetConfig               `json:"config"`
+	// The name of the policy.
+	Policy PasswordPolicyName `json:"policy"`
+	Config PasswordSetConfig  `json:"config"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *PasswordSetPolicyInput) GetOperation() PasswordSetPolicyInputOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *PasswordSetPolicyInput) GetPolicy() PasswordPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -95206,84 +95138,14 @@ func (s *PasswordSetPolicyInput) GetConfig() PasswordSetConfig {
 	return s.Config
 }
 
-// SetOperation sets the value of Operation.
-func (s *PasswordSetPolicyInput) SetOperation(val PasswordSetPolicyInputOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *PasswordSetPolicyInput) SetPolicy(val PasswordPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
 func (s *PasswordSetPolicyInput) SetConfig(val PasswordSetConfig) {
 	s.Config = val
-}
-
-// The operation the policy guards.
-type PasswordSetPolicyInputOperation string
-
-const (
-	PasswordSetPolicyInputOperationAuthFactorPasswordSet PasswordSetPolicyInputOperation = "auth.factor.password.set"
-)
-
-// AllValues returns all PasswordSetPolicyInputOperation values.
-func (PasswordSetPolicyInputOperation) AllValues() []PasswordSetPolicyInputOperation {
-	return []PasswordSetPolicyInputOperation{
-		PasswordSetPolicyInputOperationAuthFactorPasswordSet,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s PasswordSetPolicyInputOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case PasswordSetPolicyInputOperationAuthFactorPasswordSet:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *PasswordSetPolicyInputOperation) UnmarshalText(data []byte) error {
-	switch PasswordSetPolicyInputOperation(data) {
-	case PasswordSetPolicyInputOperationAuthFactorPasswordSet:
-		*s = PasswordSetPolicyInputOperationAuthFactorPasswordSet
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The operation the policy guards.
-type PasswordSetPolicyOperation string
-
-const (
-	PasswordSetPolicyOperationAuthFactorPasswordSet PasswordSetPolicyOperation = "auth.factor.password.set"
-)
-
-// AllValues returns all PasswordSetPolicyOperation values.
-func (PasswordSetPolicyOperation) AllValues() []PasswordSetPolicyOperation {
-	return []PasswordSetPolicyOperation{
-		PasswordSetPolicyOperationAuthFactorPasswordSet,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s PasswordSetPolicyOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case PasswordSetPolicyOperationAuthFactorPasswordSet:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *PasswordSetPolicyOperation) UnmarshalText(data []byte) error {
-	switch PasswordSetPolicyOperation(data) {
-	case PasswordSetPolicyOperationAuthFactorPasswordSet:
-		*s = PasswordSetPolicyOperationAuthFactorPasswordSet
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // A partial update of the caller's own attributes, merged into the current state: an omitted key stays
@@ -95715,8 +95577,8 @@ func (s *PolRevisionConflictDetails) init() PolRevisionConflictDetails {
 	return m
 }
 
-// One revision of a project's policy for an operation, typed by `operation`. `id` is shared by every
-// revision of the operation's policy; `revision_id` names this revision.
+// One revision of a policy of a project, typed by `policy`. `id` is shared by every revision of the
+// policy; `revision_id` names this revision.
 // Ref: #
 // Policy represents sum type.
 type Policy struct {
@@ -95732,9 +95594,9 @@ type PolicyType string
 
 // Possible values for PolicyType.
 const (
-	ClientAdmitPolicyPolicy PolicyType = "auth.client.admit"
-	PasswordSetPolicyPolicy PolicyType = "auth.factor.password.set"
-	UserCreatePolicyPolicy  PolicyType = "user.create"
+	ClientAdmitPolicyPolicy PolicyType = "client_admission"
+	PasswordSetPolicyPolicy PolicyType = "password"
+	UserCreatePolicyPolicy  PolicyType = "sign_up"
 )
 
 // IsClientAdmitPolicy reports whether Policy is ClientAdmitPolicy.
@@ -97323,33 +97185,33 @@ func (s *PolicyEvaluateDeniedEventDelegationType) UnmarshalText(data []byte) err
 
 type PolicyID string
 
-// An operation a policy can guard; the policy catalog lists them.
+// The name of a policy; the policy catalog lists them.
 // Ref: #
-type PolicyOperation string
+type PolicyName string
 
 const (
-	PolicyOperationAuthClientAdmit       PolicyOperation = "auth.client.admit"
-	PolicyOperationAuthFactorPasswordSet PolicyOperation = "auth.factor.password.set"
-	PolicyOperationUserCreate            PolicyOperation = "user.create"
+	PolicyNameClientAdmission PolicyName = "client_admission"
+	PolicyNamePassword        PolicyName = "password"
+	PolicyNameSignUp          PolicyName = "sign_up"
 )
 
-// AllValues returns all PolicyOperation values.
-func (PolicyOperation) AllValues() []PolicyOperation {
-	return []PolicyOperation{
-		PolicyOperationAuthClientAdmit,
-		PolicyOperationAuthFactorPasswordSet,
-		PolicyOperationUserCreate,
+// AllValues returns all PolicyName values.
+func (PolicyName) AllValues() []PolicyName {
+	return []PolicyName{
+		PolicyNameClientAdmission,
+		PolicyNamePassword,
+		PolicyNameSignUp,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s PolicyOperation) MarshalText() ([]byte, error) {
+func (s PolicyName) MarshalText() ([]byte, error) {
 	switch s {
-	case PolicyOperationAuthClientAdmit:
+	case PolicyNameClientAdmission:
 		return []byte(s), nil
-	case PolicyOperationAuthFactorPasswordSet:
+	case PolicyNamePassword:
 		return []byte(s), nil
-	case PolicyOperationUserCreate:
+	case PolicyNameSignUp:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -97357,38 +97219,38 @@ func (s PolicyOperation) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *PolicyOperation) UnmarshalText(data []byte) error {
-	switch PolicyOperation(data) {
-	case PolicyOperationAuthClientAdmit:
-		*s = PolicyOperationAuthClientAdmit
+func (s *PolicyName) UnmarshalText(data []byte) error {
+	switch PolicyName(data) {
+	case PolicyNameClientAdmission:
+		*s = PolicyNameClientAdmission
 		return nil
-	case PolicyOperationAuthFactorPasswordSet:
-		*s = PolicyOperationAuthFactorPasswordSet
+	case PolicyNamePassword:
+		*s = PolicyNamePassword
 		return nil
-	case PolicyOperationUserCreate:
-		*s = PolicyOperationUserCreate
+	case PolicyNameSignUp:
+		*s = PolicyNameSignUp
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
 
-// Payload for `policy.created`, the first publish of an operation's policy, and `policy.updated`,
-// every later publish. The policy ID is the event's `entity_id`. `config` holds the published
-// settings, which are configuration values, never user data.
+// Payload for `policy.created`, the first publish of a policy, and `policy.updated`, every later
+// publish. The policy ID is the event's `entity_id`. `config` holds the published settings, which are
+// configuration values, never user data.
 // Ref: #
 type PolicyPayload struct {
-	// The operation the policy guards, for example `auth.factor.password.set`.
-	Operation string `json:"operation"`
+	// The name of the policy, for example `password`.
+	Policy string `json:"policy"`
 	// The revision the publish appended.
 	RevisionID string `json:"revision_id"`
 	// The settings as published.
 	Config PolicyPayloadConfig `json:"config"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *PolicyPayload) GetOperation() string {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *PolicyPayload) GetPolicy() string {
+	return s.Policy
 }
 
 // GetRevisionID returns the value of RevisionID.
@@ -97401,9 +97263,9 @@ func (s *PolicyPayload) GetConfig() PolicyPayloadConfig {
 	return s.Config
 }
 
-// SetOperation sets the value of Operation.
-func (s *PolicyPayload) SetOperation(val string) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *PolicyPayload) SetPolicy(val string) {
+	s.Policy = val
 }
 
 // SetRevisionID sets the value of RevisionID.
@@ -103465,9 +103327,9 @@ func (s *PublishPolicyErrorResponseStatusCode) SetResponse(val PublishPolicyErro
 
 func (*PublishPolicyErrorResponseStatusCode) publishPolicyRes() {}
 
-// One publish of the project's policy for an operation. `operation` selects the operation's template,
-// and `config` sets that template's settings. A setting left out is off, and `{}` switches every rule
-// off. The policy catalog lists the settings each operation accepts.
+// One publish of a policy of the project. `policy` selects the template, and `config` sets that
+// template's settings. A setting left out is off, and `{}` switches every rule off. The policy catalog
+// lists the settings each policy accepts.
 // Ref: #
 // PublishPolicyRequest represents sum type.
 type PublishPolicyRequest struct {
@@ -103483,9 +103345,9 @@ type PublishPolicyRequestType string
 
 // Possible values for PublishPolicyRequestType.
 const (
-	ClientAdmitPolicyInputPublishPolicyRequest PublishPolicyRequestType = "auth.client.admit"
-	PasswordSetPolicyInputPublishPolicyRequest PublishPolicyRequestType = "auth.factor.password.set"
-	UserCreatePolicyInputPublishPolicyRequest  PublishPolicyRequestType = "user.create"
+	ClientAdmitPolicyInputPublishPolicyRequest PublishPolicyRequestType = "client_admission"
+	PasswordSetPolicyInputPublishPolicyRequest PublishPolicyRequestType = "password"
+	UserCreatePolicyInputPublishPolicyRequest  PublishPolicyRequestType = "sign_up"
 )
 
 // IsClientAdmitPolicyInput reports whether PublishPolicyRequest is ClientAdmitPolicyInput.
@@ -109292,7 +109154,7 @@ type ReleasePointer struct {
 	//    `revision_id` is what varies between releases.
 	//  - `idp` — the connection's `slug`, so `google` and `github` are separate resources a release pins
 	//    separately
-	//  - `policy` — the policy's `operation`, so a project's password policy is one resource however
+	//  - `policy` — the policy's name (`policy`), so a project's password policy is one resource however
 	//    often it is revised
 	//  - `application` — the application's `slug`, so `shop` and `blog` are separate resources a release
 	//    pins separately
@@ -120962,6 +120824,42 @@ func (s *SetVariablesErrorResponseStatusCode) SetResponse(val SetVariablesErrorR
 
 func (*SetVariablesErrorResponseStatusCode) setVariablesRes() {}
 
+// The name of the sign-up policy.
+// Ref: #
+type SignUpPolicyName string
+
+const (
+	SignUpPolicyNameSignUp SignUpPolicyName = "sign_up"
+)
+
+// AllValues returns all SignUpPolicyName values.
+func (SignUpPolicyName) AllValues() []SignUpPolicyName {
+	return []SignUpPolicyName{
+		SignUpPolicyNameSignUp,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignUpPolicyName) MarshalText() ([]byte, error) {
+	switch s {
+	case SignUpPolicyNameSignUp:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignUpPolicyName) UnmarshalText(data []byte) error {
+	switch SignUpPolicyName(data) {
+	case SignUpPolicyNameSignUp:
+		*s = SignUpPolicyNameSignUp
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #
 type SortDirection string
 
@@ -128071,7 +127969,7 @@ func (s *UserConflictDetails) init() UserConflictDetails {
 	return m
 }
 
-// The settings of a `user.create` policy, checked before a sign-up creates a user. Every setting is
+// The settings of a `sign_up` policy, checked before a sign-up creates a user. Every setting is
 // optional; a setting left out switches its rule off, and `{}` switches every rule off. Zitadel's own
 // sign-up protection, a proof of work on every sign-up with a password or a passkey and limits per
 // sign-up flow, applies either way: a policy chooses among challenges and never switches it off.
@@ -128187,15 +128085,15 @@ func (s *UserCreateEvaluateInputSolvedChallenge) UnmarshalText(data []byte) erro
 // A dry run of the sign-up policy for one sign-up.
 // Ref: #
 type UserCreateEvaluateRequest struct {
-	// The operation the policy guards.
-	Operation UserCreateEvaluateRequestOperation `json:"operation"`
-	Config    UserCreateConfig                   `json:"config"`
-	Input     UserCreateEvaluateInput            `json:"input"`
+	// The name of the policy.
+	Policy SignUpPolicyName        `json:"policy"`
+	Config UserCreateConfig        `json:"config"`
+	Input  UserCreateEvaluateInput `json:"input"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *UserCreateEvaluateRequest) GetOperation() UserCreateEvaluateRequestOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *UserCreateEvaluateRequest) GetPolicy() SignUpPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -128208,9 +128106,9 @@ func (s *UserCreateEvaluateRequest) GetInput() UserCreateEvaluateInput {
 	return s.Input
 }
 
-// SetOperation sets the value of Operation.
-func (s *UserCreateEvaluateRequest) SetOperation(val UserCreateEvaluateRequestOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *UserCreateEvaluateRequest) SetPolicy(val SignUpPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
@@ -128221,41 +128119,6 @@ func (s *UserCreateEvaluateRequest) SetConfig(val UserCreateConfig) {
 // SetInput sets the value of Input.
 func (s *UserCreateEvaluateRequest) SetInput(val UserCreateEvaluateInput) {
 	s.Input = val
-}
-
-// The operation the policy guards.
-type UserCreateEvaluateRequestOperation string
-
-const (
-	UserCreateEvaluateRequestOperationUserCreate UserCreateEvaluateRequestOperation = "user.create"
-)
-
-// AllValues returns all UserCreateEvaluateRequestOperation values.
-func (UserCreateEvaluateRequestOperation) AllValues() []UserCreateEvaluateRequestOperation {
-	return []UserCreateEvaluateRequestOperation{
-		UserCreateEvaluateRequestOperationUserCreate,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s UserCreateEvaluateRequestOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case UserCreateEvaluateRequestOperationUserCreate:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *UserCreateEvaluateRequestOperation) UnmarshalText(data []byte) error {
-	switch UserCreateEvaluateRequestOperation(data) {
-	case UserCreateEvaluateRequestOperationUserCreate:
-		*s = UserCreateEvaluateRequestOperationUserCreate
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Merged schema.
@@ -128759,18 +128622,18 @@ func (s *UserCreateFailedPayload) SetKeyName(val OptString) {
 	s.KeyName = val
 }
 
-// One revision of a project's `user.create` policy. `id` is shared by every revision of the
-// operation's policy; `revision_id` names this revision.
+// One revision of a project's `sign_up` policy. `id` is shared by every revision of the policy;
+// `revision_id` names this revision.
 // Ref: #
 type UserCreatePolicy struct {
 	ID         PolicyID         `json:"id"`
 	RevisionID PolicyRevisionID `json:"revision_id"`
 	// The project the policy belongs to.
 	ProjectID ProjectID `json:"project_id"`
-	// The operation the policy guards.
-	Operation UserCreatePolicyOperation `json:"operation"`
-	Config    UserCreateConfig          `json:"config"`
-	// When the operation's policy was first published.
+	// The name of the policy.
+	Policy SignUpPolicyName `json:"policy"`
+	Config UserCreateConfig `json:"config"`
+	// When the policy was first published.
 	CreatedAt time.Time `json:"created_at"`
 	// When this revision was published.
 	UpdatedAt time.Time `json:"updated_at"`
@@ -128791,9 +128654,9 @@ func (s *UserCreatePolicy) GetProjectID() ProjectID {
 	return s.ProjectID
 }
 
-// GetOperation returns the value of Operation.
-func (s *UserCreatePolicy) GetOperation() UserCreatePolicyOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *UserCreatePolicy) GetPolicy() SignUpPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -128826,9 +128689,9 @@ func (s *UserCreatePolicy) SetProjectID(val ProjectID) {
 	s.ProjectID = val
 }
 
-// SetOperation sets the value of Operation.
-func (s *UserCreatePolicy) SetOperation(val UserCreatePolicyOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *UserCreatePolicy) SetPolicy(val SignUpPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
@@ -128849,14 +128712,14 @@ func (s *UserCreatePolicy) SetUpdatedAt(val time.Time) {
 // A publish of the sign-up policy, checked before a sign-up creates a user.
 // Ref: #
 type UserCreatePolicyInput struct {
-	// The operation the policy guards.
-	Operation UserCreatePolicyInputOperation `json:"operation"`
-	Config    UserCreateConfig               `json:"config"`
+	// The name of the policy.
+	Policy SignUpPolicyName `json:"policy"`
+	Config UserCreateConfig `json:"config"`
 }
 
-// GetOperation returns the value of Operation.
-func (s *UserCreatePolicyInput) GetOperation() UserCreatePolicyInputOperation {
-	return s.Operation
+// GetPolicy returns the value of Policy.
+func (s *UserCreatePolicyInput) GetPolicy() SignUpPolicyName {
+	return s.Policy
 }
 
 // GetConfig returns the value of Config.
@@ -128864,84 +128727,14 @@ func (s *UserCreatePolicyInput) GetConfig() UserCreateConfig {
 	return s.Config
 }
 
-// SetOperation sets the value of Operation.
-func (s *UserCreatePolicyInput) SetOperation(val UserCreatePolicyInputOperation) {
-	s.Operation = val
+// SetPolicy sets the value of Policy.
+func (s *UserCreatePolicyInput) SetPolicy(val SignUpPolicyName) {
+	s.Policy = val
 }
 
 // SetConfig sets the value of Config.
 func (s *UserCreatePolicyInput) SetConfig(val UserCreateConfig) {
 	s.Config = val
-}
-
-// The operation the policy guards.
-type UserCreatePolicyInputOperation string
-
-const (
-	UserCreatePolicyInputOperationUserCreate UserCreatePolicyInputOperation = "user.create"
-)
-
-// AllValues returns all UserCreatePolicyInputOperation values.
-func (UserCreatePolicyInputOperation) AllValues() []UserCreatePolicyInputOperation {
-	return []UserCreatePolicyInputOperation{
-		UserCreatePolicyInputOperationUserCreate,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s UserCreatePolicyInputOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case UserCreatePolicyInputOperationUserCreate:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *UserCreatePolicyInputOperation) UnmarshalText(data []byte) error {
-	switch UserCreatePolicyInputOperation(data) {
-	case UserCreatePolicyInputOperationUserCreate:
-		*s = UserCreatePolicyInputOperationUserCreate
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The operation the policy guards.
-type UserCreatePolicyOperation string
-
-const (
-	UserCreatePolicyOperationUserCreate UserCreatePolicyOperation = "user.create"
-)
-
-// AllValues returns all UserCreatePolicyOperation values.
-func (UserCreatePolicyOperation) AllValues() []UserCreatePolicyOperation {
-	return []UserCreatePolicyOperation{
-		UserCreatePolicyOperationUserCreate,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s UserCreatePolicyOperation) MarshalText() ([]byte, error) {
-	switch s {
-	case UserCreatePolicyOperationUserCreate:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *UserCreatePolicyOperation) UnmarshalText(data []byte) error {
-	switch UserCreatePolicyOperation(data) {
-	case UserCreatePolicyOperationUserCreate:
-		*s = UserCreatePolicyOperationUserCreate
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Merged schema.

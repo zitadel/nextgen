@@ -606,7 +606,7 @@ describe("get rendering", () => {
           id: "pol_1",
           revision_id: "polrev_1",
           project_id: "proj_test",
-          operation: "auth.factor.password.set",
+          policy: "password",
           config: { min_length: 12 },
           created_at: "2026-01-01T00:00:00Z",
           updated_at: "2026-01-01T00:00:00Z",
@@ -643,7 +643,7 @@ describe("get rendering", () => {
           id: "pol_1",
           revision_id: "polrev_1",
           project_id: "proj_test",
-          operation: "auth.factor.password.set",
+          policy: "password",
           config: {},
           created_at: "2026-01-01T00:00:00Z",
           updated_at: "2026-01-01T00:00:00Z",
@@ -674,7 +674,7 @@ describe("policy", () => {
     id: "pol_1",
     revision_id: "polrev_1",
     project_id: "proj_test",
-    operation: "auth.factor.password.set",
+    policy: "password",
     config: { min_length: 15 },
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
@@ -705,10 +705,10 @@ describe("policy", () => {
       }),
     );
 
-    const res = await run(cwd, ["policy", "get", "auth.factor.password.set"]);
+    const res = await run(cwd, ["policy", "get", "password"]);
 
     expect(res.exitCode).toBe(0);
-    expect(queries.at(-1)?.get("operation")).toBe("auth.factor.password.set");
+    expect(queries.at(-1)?.get("policy")).toBe("password");
     expect((parseJson(res.stdout) as { data: { id: string } }).data.id).toBe("pol_1");
   });
 
@@ -723,7 +723,7 @@ describe("policy", () => {
       ),
     );
 
-    const res = await run(cwd, ["policy", "get", "auth.factor.password.set"]);
+    const res = await run(cwd, ["policy", "get", "password"]);
 
     expect(res.exitCode).toBe(4);
     expect((parseJson(res.stdout) as { code: string }).code).toBe("E_NOT_FOUND");
@@ -734,7 +734,7 @@ describe("policy", () => {
   }) => {
     await makeProject(cwd);
 
-    const res = await run(cwd, ["policy", "get", "password"]);
+    const res = await run(cwd, ["policy", "get", "passwords"]);
 
     expect(res.exitCode).toBe(4);
     expect((parseJson(res.stdout) as { code: string }).code).toBe("E_NOT_FOUND");
@@ -750,15 +750,10 @@ describe("policy", () => {
       }),
     );
 
-    const res = await run(cwd, [
-      "policy",
-      "list",
-      "--filter",
-      "operation=auth.factor.password.set",
-    ]);
+    const res = await run(cwd, ["policy", "list", "--filter", "policy=password"]);
 
     expect(res.exitCode).toBe(0);
-    expect(queries.at(-1)?.get("operation")).toBe("auth.factor.password.set");
+    expect(queries.at(-1)?.get("policy")).toBe("password");
     expect((parseJson(res.stdout) as { data: { count: number } }).data.count).toBe(1);
   });
 });

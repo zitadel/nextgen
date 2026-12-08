@@ -15,17 +15,17 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/policystore"
 )
 
-// PublishPolicyInput is one publish of a project's policy for an operation:
-// the instance's settings, which the operation's template validates.
+// PublishPolicyInput is one publish of a project's policy of one name:
+// the instance's settings, which the policy's template validates.
 type PublishPolicyInput struct {
 	ProjectID string
-	Operation string
+	Name      string
 	Config    map[string]any
 }
 
 // PolicyService publishes operation policies and resolves the one an
 // operation is evaluated against (ADR 066). A project has one policy per
-// operation; every publish appends an immutable revision (ADR 063).
+// name; every publish appends an immutable revision (ADR 063).
 type PolicyService struct {
 	v2Pool *DB
 	engine *policy.Engine
@@ -40,8 +40,8 @@ var (
 	_ DeploymentPolicyResolver = (*PolicyService)(nil)
 )
 
-// Publish validates the instance against the operation's template and
-// appends it as the operation's newest revision, creating the policy on the
+// Publish validates the instance against the policy's template and
+// appends it as the policy's newest revision, creating the policy on the
 // first publish. Which revision applies to an operation is ResolvePolicy's
 // to decide: a request gets the revision its release pins. Nothing already
 // stored (a password, a session) is re-evaluated.
@@ -49,22 +49,22 @@ func (s *PolicyService) Publish(ctx context.Context, in PublishPolicyInput) (_ *
 	ctx, end := startSpan(ctx, "PolicyService.Publish")
 	defer end(&err)
 
-	raw, err := s.canonicalConfig(ctx, in.Operation, in.Config)
+	raw, err := s.canonicalConfig(ctx, in.Name, in.Config)
 	if err != nil {
 		return nil, err
 	}
 	var entity *domain.Policy
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
-		current, err := getPolicy(ctx, stmts, in.ProjectID, in.Operation)
+		current, err := getPolicy(ctx, stmts, in.ProjectID, in.Name)
 		if isNoRowFound(err) {
-			entity, err = createPolicy(ctx, stmts, in.ProjectID, in.Operation, raw)
+			entity, err = createPolicy(ctx, stmts, in.ProjectID, in.Name, raw)
 			return err
 		}
 		if err != nil {
 			return err
 		}
-		// The lock serializes publishes of one operation, so this revision
+		// The lock serializes publishes of one policy, so this revision
 		// follows the one read above and not a concurrent one.
 		if err := stmts.LockPolicy(ctx, current.ProjectID, current.ID); err != nil {
 			return err
@@ -78,19 +78,19 @@ func (s *PolicyService) Publish(ctx context.Context, in PublishPolicyInput) (_ *
 	return entity, nil
 }
 
-// canonicalConfig validates config against the operation's template and
+// canonicalConfig validates config against the policy's template and
 // returns it in the canonical form the store keeps (12, not 12.0 or 1.2e1),
 // so reads, events and a later comparison with the authoring file see one
 // spelling.
-func (s *PolicyService) canonicalConfig(ctx context.Context, operation string, config map[string]any) (json.RawMessage, error) {
+func (s *PolicyService) canonicalConfig(ctx context.Context, name string, config map[string]any) (json.RawMessage, error) {
 	if config == nil {
 		// A missing config is not "no rules": only an explicit {} is.
 		return nil, domain.ErrPolicyInvalid(nil, nil).WithMessage("policy: invalid: config is required; use {} to switch every rule off")
 	}
-	inst := &policy.Instance{Kind: policy.KindPolicy, Operation: operation, Config: config}
-	bound, err := s.engine.Bind(ctx, operation, inst)
+	inst := &policy.Instance{Kind: policy.KindPolicy, Name: name, Config: config}
+	bound, err := s.engine.Bind(ctx, name, inst)
 	if err != nil {
-		if errors.Is(err, policy.ErrInvalidInstance) || errors.Is(err, policy.ErrUnknownOperation) {
+		if errors.Is(err, policy.ErrInvalidInstance) || errors.Is(err, policy.ErrUnknownPolicy) {
 			return nil, domain.ErrPolicyInvalid(policyInvalidDetails(err), err).WithMessage("policy: invalid: " + strings.TrimPrefix(err.Error(), "policy: "))
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to validate policy")
@@ -107,7 +107,7 @@ func (s *PolicyService) canonicalConfig(ctx context.Context, operation string, c
 }
 
 // resolveOrPublish is a release build's publish, on the build's statements,
-// so a build that fails leaves no revision behind: the operation's newest
+// so a build that fails leaves no revision behind: the policy's newest
 // revision when it already holds config, otherwise a new revision of it (or
 // the policy's first). raw comes from canonicalConfig. Only the newest is
 // reused, never an older match as for IdP connections, so a policy reads back
@@ -117,10 +117,10 @@ func (s *PolicyService) canonicalConfig(ctx context.Context, operation string, c
 // conflict a publish answers; every other write failure goes back to the build
 // as is, which maps it as it does every bundled kind's (a missing project is
 // rel.project_not_found).
-func (s *PolicyService) resolveOrPublish(ctx context.Context, stmts AllStatements, projectID, operation string, raw json.RawMessage) (*domain.Policy, error) {
-	current, err := getPolicy(ctx, stmts, projectID, operation)
+func (s *PolicyService) resolveOrPublish(ctx context.Context, stmts AllStatements, projectID, name string, raw json.RawMessage) (*domain.Policy, error) {
+	current, err := getPolicy(ctx, stmts, projectID, name)
 	if isNoRowFound(err) {
-		created, err := createPolicy(ctx, stmts, projectID, operation, raw)
+		created, err := createPolicy(ctx, stmts, projectID, name, raw)
 		if err != nil {
 			return nil, policyWriteConflict(err)
 		}
@@ -139,7 +139,7 @@ func (s *PolicyService) resolveOrPublish(ctx context.Context, stmts AllStatement
 	if err := stmts.LockPolicy(ctx, current.ProjectID, current.ID); err != nil {
 		return nil, err
 	}
-	locked, err := getPolicy(ctx, stmts, projectID, operation)
+	locked, err := getPolicy(ctx, stmts, projectID, name)
 	if err != nil {
 		return nil, err
 	}
@@ -157,11 +157,11 @@ func (s *PolicyService) resolveOrPublish(ctx context.Context, stmts AllStatement
 	return revision, nil
 }
 
-// getPolicy reads the operation's policy at its newest revision. A missing
+// getPolicy reads the named policy at its newest revision. A missing
 // policy comes back as the storage's no-row error for the caller to create
 // it; any other read failure is internal.
-func getPolicy(ctx context.Context, stmts AllStatements, projectID, operation string) (*domain.Policy, error) {
-	current, err := stmts.GetPolicy(ctx, policystore.ByOperation(projectID, operation))
+func getPolicy(ctx context.Context, stmts AllStatements, projectID, name string) (*domain.Policy, error) {
+	current, err := stmts.GetPolicy(ctx, policystore.ByName(projectID, name))
 	if err != nil && !isNoRowFound(err) {
 		return nil, domain.ErrInternal(err).WithMessage("failed to look up policy")
 	}
@@ -178,10 +178,10 @@ func samePolicyConfig(stored *domain.Policy, raw json.RawMessage) (bool, error) 
 	return same, nil
 }
 
-// createPolicy writes the operation's first policy and revision and records
+// createPolicy writes the named policy and its first revision and records
 // the event.
-func createPolicy(ctx context.Context, stmts AllStatements, projectID, operation string, raw json.RawMessage) (*domain.Policy, error) {
-	entity := &domain.Policy{ProjectID: projectID, Operation: operation, Config: raw}
+func createPolicy(ctx context.Context, stmts AllStatements, projectID, name string, raw json.RawMessage) (*domain.Policy, error) {
+	entity := &domain.Policy{ProjectID: projectID, Name: name, Config: raw}
 	if err := stmts.CreatePolicy(ctx, entity); err != nil {
 		return nil, err
 	}
@@ -200,7 +200,7 @@ func revisePolicy(ctx context.Context, stmts AllStatements, current *domain.Poli
 	entity := &domain.Policy{
 		ProjectID: current.ProjectID,
 		ID:        current.ID,
-		Operation: current.Operation,
+		Name:      current.Name,
 		Config:    raw,
 		CreatedAt: current.CreatedAt,
 	}
@@ -221,7 +221,7 @@ func emitPolicyEvent(ctx context.Context, stmts AllStatements, eventType domain.
 		EntityType: "policy",
 		EntityID:   entity.ID,
 		Payload: domain.PolicyPayload{
-			Operation:  entity.Operation,
+			Name:       entity.Name,
 			RevisionID: entity.RevisionID,
 			Config:     entity.Config,
 		},
@@ -249,7 +249,7 @@ func mapPolicyPublishError(err error) error {
 
 // policyWriteConflict turns a lost unique index into pol.revision_conflict
 // and returns every other error unchanged. A concurrent first publish of the
-// operation won the index, or two revisions landed in the same instant: either
+// policy won the index, or two revisions landed in the same instant: either
 // way the caller retries on top of the winner.
 func policyWriteConflict(err error) error {
 	if _, ok := errors.AsType[*database.UniqueError](err); ok {
@@ -259,7 +259,7 @@ func policyWriteConflict(err error) error {
 }
 
 // policyInvalidDetails lists the violations the template found, or returns
-// nil when the error names none (an unknown operation).
+// nil when the error names none (an unknown policy name).
 func policyInvalidDetails(err error) any {
 	violations := policy.Violations(err)
 	if len(violations) == 0 {
@@ -277,10 +277,10 @@ func policyInvalidDetails(err error) any {
 }
 
 // ListPoliciesInput pages a project's policies, optionally narrowed to one
-// operation.
+// name.
 type ListPoliciesInput struct {
 	ProjectID string
-	Operation string
+	Name      string
 	Limit     int
 	PageToken string
 }
@@ -314,13 +314,13 @@ func (s *PolicyService) Get(ctx context.Context, projectID, id string) (_ *domai
 	return entity, nil
 }
 
-// List returns the project's policies, one per operation at its newest
+// List returns the project's policies, one per name at its newest
 // revision, first published first.
 func (s *PolicyService) List(ctx context.Context, input ListPoliciesInput) (_ *ListPoliciesOutput, err error) {
 	ctx, end := startSpan(ctx, "PolicyService.List")
 	defer end(&err)
 
-	opts := policystore.ListOptions(input.ProjectID, input.Operation, uint32(normalizeLimit(input.Limit)))
+	opts := policystore.ListOptions(input.ProjectID, input.Name, uint32(normalizeLimit(input.Limit)))
 	opts.Pagination.Cursor = []byte(input.PageToken)
 	result, err := s.v2Pool.Statements().ListPolicies(ctx, opts)
 	if err != nil {
@@ -366,11 +366,11 @@ func (s *PolicyService) GetRevision(ctx context.Context, projectID, revisionID s
 }
 
 // ResolvePolicy implements [PolicyResolver]: the revision the request's release
-// pins for the operation, or no policy when it pins none (ADR 066).
+// pins for the policy name, or no policy when it pins none (ADR 066).
 //
 // It reads through the pool, outside any transaction: the password gate runs
 // in Prepare, before the write transaction begins.
-func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, operation string) (_ ResolvedPolicy, err error) {
+func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, name string) (_ ResolvedPolicy, err error) {
 	ctx, end := startSpan(ctx, "PolicyService.ResolvePolicy")
 	defer end(&err)
 
@@ -378,18 +378,18 @@ func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, operation 
 	if err != nil {
 		return ResolvedPolicy{}, err
 	}
-	pin, ok := pins[operation]
+	pin, ok := pins[name]
 	if !ok {
 		return ResolvedPolicy{}, nil
 	}
 	entity, err := s.v2Pool.Statements().GetPolicyRevision(ctx, projectID, pin.RevisionID)
 	if isNoRowFound(err) {
-		return ResolvedPolicy{}, domain.ErrInternal(err).WithMessage(fmt.Sprintf("release pins a missing policy revision for %q", operation))
+		return ResolvedPolicy{}, domain.ErrInternal(err).WithMessage(fmt.Sprintf("release pins a missing policy revision for %q", name))
 	}
 	if err != nil {
 		return ResolvedPolicy{}, err
 	}
-	inst, err := policyInstance(entity.Operation, entity.Config)
+	inst, err := policyInstance(entity.Name, entity.Config)
 	if err != nil {
 		return ResolvedPolicy{}, err
 	}
@@ -397,14 +397,14 @@ func (s *PolicyService) ResolvePolicy(ctx context.Context, projectID, operation 
 }
 
 // ResolveDeploymentPolicy implements [DeploymentPolicyResolver]: the revision
-// the release of deploymentID pins for the operation, or nil when it pins
+// the release of deploymentID pins for the policy name, or nil when it pins
 // none. A revoked release serves no policy, as it serves no client.
 //
 // The deployment named wins over one the request resolved: the caller names
 // the deployment its authorization request or its code belongs to. A flow
 // only continues a request of its own deployment, so the two differ in no
 // request the server serves today.
-func (s *PolicyService) ResolveDeploymentPolicy(ctx context.Context, projectID, deploymentID, operation string) (_ *policy.Instance, err error) {
+func (s *PolicyService) ResolveDeploymentPolicy(ctx context.Context, projectID, deploymentID, name string) (_ *policy.Instance, err error) {
 	ctx, end := startSpan(ctx, "PolicyService.ResolveDeploymentPolicy")
 	defer end(&err)
 
@@ -416,7 +416,7 @@ func (s *PolicyService) ResolveDeploymentPolicy(ctx context.Context, projectID, 
 	if served := RuntimeResolutionFromContext(ctx); served != nil && served.Release != nil && served.Release.Revoked() {
 		return nil, domain.ErrReleaseRevoked()
 	}
-	resolved, err := s.ResolvePolicy(ctx, projectID, operation)
+	resolved, err := s.ResolvePolicy(ctx, projectID, name)
 	if err != nil {
 		return nil, err
 	}
@@ -425,12 +425,12 @@ func (s *PolicyService) ResolveDeploymentPolicy(ctx context.Context, projectID, 
 
 // policyInstance decodes a stored or canonical config into the instance the
 // engine binds, numbers kept exact.
-func policyInstance(operation string, raw json.RawMessage) (*policy.Instance, error) {
+func policyInstance(name string, raw json.RawMessage) (*policy.Instance, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var config map[string]any
 	if err := dec.Decode(&config); err != nil {
 		return nil, err
 	}
-	return &policy.Instance{Kind: policy.KindPolicy, Operation: operation, Config: config}, nil
+	return &policy.Instance{Kind: policy.KindPolicy, Name: name, Config: config}, nil
 }

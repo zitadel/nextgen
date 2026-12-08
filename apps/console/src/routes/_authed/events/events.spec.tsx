@@ -1057,6 +1057,23 @@ describe("events filters", () => {
     ).toBeInTheDocument();
   });
 
+  it("clears every filter from the empty table, keeping the view", async () => {
+    serveEvents({ events: [] });
+    const router = await renderAt("/events?view=requests&operation=createUser&since=7d");
+
+    const message = await screen.findByText("No events match these filters.");
+    // The sidebar has a control of the same name; this one is the table's.
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText("No events match these filters.")).toBe(message);
+    await userEvent.click(table.getByRole("button", { name: "Clear filters" }));
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ view: "requests" }),
+    );
+    expect(router.state.resolvedLocation?.search).not.toHaveProperty("operation");
+    expect(router.state.resolvedLocation?.search).not.toHaveProperty("since");
+  });
+
   it("narrows by an ID pasted into the search, and removes it from its chip", async () => {
     const queries = serveEvents({ events: [event("evt_1")] });
     const router = await renderAt("/events?category=entity");

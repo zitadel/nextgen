@@ -639,6 +639,35 @@ describe("platform root", () => {
     expect(nav.getByRole("button", { name: "View: Audit events" })).toBeInTheDocument();
   });
 
+  it("searches every project from the platform project's Events, and says so when nothing matches", async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      http.post(SEARCH, ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("project_id"));
+        return HttpResponse.json({ results: [], incomplete_types: [], more_projects: false });
+      }),
+    );
+    renderShell("/events?project=proj_platform");
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const palette = await screen.findByRole("dialog", { name: "Go to" });
+    // The dialog's corners are 8px (D18).
+    expect(palette).toHaveClass("rounded-md");
+    expect(palette).not.toHaveClass("rounded-lg");
+    const dialog = within(palette);
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "ada",
+    );
+
+    expect(await dialog.findByText("Nothing matches “ada”")).toBeInTheDocument();
+    expect(
+      dialog.getByText("Searched users, teams and configuration in every project you can act on."),
+    ).toBeInTheDocument();
+    expect(dialog.queryByText(/selected project only/)).not.toBeInTheDocument();
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    expect(asked.every((projectId) => projectId === null)).toBe(true);
+  });
+
   it("finds the root's screens in search as above every project, never in a project named Platform", async () => {
     renderShell("/users?project=proj_platform");
     await userEvent.click(await screen.findByRole("button", { name: "Search…" }));

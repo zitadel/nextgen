@@ -76,7 +76,7 @@ describe("add user sheet", () => {
 
     expect(await screen.findByRole("heading", { name: "Add user" })).toBeInTheDocument();
     // Single schema is preselected — there is no choice to make.
-    const picker = await screen.findByRole("combobox", { name: "User Schema" });
+    const picker = await screen.findByRole("combobox", { name: "User schema" });
     await waitFor(() => expect(picker).toHaveTextContent("Business"));
     for (const label of ["Email", "Given name", "Family name", "Company name"]) {
       expect(await screen.findByLabelText(label)).toBeInTheDocument();
@@ -196,7 +196,7 @@ describe("add user sheet", () => {
     server.use(
       http.post(USERS_URL, async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json({ id: "user_1" }, { status: 201 });
+        return HttpResponse.json({ id: "user_1", display: "maya@acme.com" }, { status: 201 });
       }),
     );
     await openSheet();
@@ -223,6 +223,8 @@ describe("add user sheet", () => {
       seats: null,
       tags: ["red"],
     });
+    // Names the user by the server's derived identity.
+    expect(await screen.findByText("maya@acme.com added")).toBeInTheDocument();
   });
 
   it("demands an optional object's required fields once one of them is filled", async () => {
@@ -317,9 +319,9 @@ describe("add user sheet", () => {
     );
     await openSheet();
 
-    const picker = await screen.findByRole("combobox", { name: "User Schema" });
+    const picker = await screen.findByRole("combobox", { name: "User schema" });
     // Two schemas across the pages, so nothing is preselected.
-    await waitFor(() => expect(picker).toHaveTextContent("Select schema"));
+    await waitFor(() => expect(picker).toHaveTextContent("Select user schema"));
 
     // No leading glyph on the trigger.
     expect(picker.querySelector("svg.lucide-braces")).toBeNull();
@@ -328,7 +330,7 @@ describe("add user sheet", () => {
     expect(await screen.findByRole("option", { name: "Business" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Minimal" })).toBeInTheDocument();
     // A property name it does not draw still finds the schemas that collect it.
-    await userEvent.type(screen.getByPlaceholderText("Search schemas"), "companyName");
+    await userEvent.type(screen.getByPlaceholderText("Search user schemas"), "companyName");
     await waitFor(() =>
       expect(screen.queryByRole("option", { name: "Minimal" })).not.toBeInTheDocument(),
     );
@@ -344,9 +346,9 @@ describe("add user sheet", () => {
     stubSchemas({ sch_business: BUSINESS, sch_minimal: MINIMAL });
     await openSheet();
 
-    const picker = await screen.findByRole("combobox", { name: "User Schema" });
+    const picker = await screen.findByRole("combobox", { name: "User schema" });
     // Two schemas, so nothing is preselected.
-    await waitFor(() => expect(picker).toHaveTextContent("Select schema"));
+    await waitFor(() => expect(picker).toHaveTextContent("Select user schema"));
 
     await userEvent.click(picker);
     await userEvent.click(await screen.findByRole("option", { name: /Business/ }));
@@ -354,7 +356,7 @@ describe("add user sheet", () => {
     await userEvent.type(await screen.findByLabelText("Company name"), "Acme Corp");
     expect(screen.getByLabelText("Company name")).toHaveValue("Acme Corp");
 
-    await userEvent.click(screen.getByRole("combobox", { name: "User Schema" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "User schema" }));
     await userEvent.click(await screen.findByRole("option", { name: /Minimal/ }));
 
     expect(screen.queryByLabelText("Company name")).not.toBeInTheDocument();
@@ -415,7 +417,7 @@ describe("add user sheet", () => {
 
     const nick = await screen.findByLabelText("Nick");
     expect(nick).not.toBeRequired();
-    expect(nick.closest("[data-slot=field]")).toHaveTextContent("Optional");
+    expect(nick.closest("[data-slot=field]")).toHaveTextContent("(optional)");
     expect(screen.getByRole("combobox", { name: "Plan" })).toHaveAttribute(
       "aria-required",
       "false",
@@ -631,13 +633,16 @@ describe("add user sheet", () => {
   });
 
   it("marks fields the schema does not require, and leaves required ones unmarked", async () => {
-    // `Optional` sits beside the label, driven by the schema's
+    // `(optional)` sits beside the label, driven by the schema's
     // `required` array rather than by which fields the design happens to mark.
     stubSchemas({ sch_business: BUSINESS });
     await openSheet();
 
     const marker = (label: string) =>
-      screen.getByLabelText(label).closest("[data-slot=field]")?.textContent?.includes("Optional");
+      screen
+        .getByLabelText(label)
+        .closest("[data-slot=field]")
+        ?.textContent?.includes("(optional)");
 
     await screen.findByLabelText("Email");
     // `BUSINESS` requires only `email`.

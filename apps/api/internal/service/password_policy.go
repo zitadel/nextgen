@@ -15,10 +15,6 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// OperationPasswordSet is the policy operation every password set is
-// evaluated against (ADR 066). It is named after the event the set emits.
-const OperationPasswordSet = string(domain.EventTypeAuthFactorPasswordSet)
-
 // PasswordGate decides whether a candidate password may be stored. Every path
 // that stores a password a user or administrator chose calls it before
 // hashing, so no API, SDK or journey can set one past it. The bootstrap user
@@ -42,7 +38,7 @@ type PasswordCheck struct {
 	CurrentPasswordID string
 }
 
-// PasswordPolicy is the gate for [OperationPasswordSet]: it resolves the
+// PasswordPolicy is the gate for [domain.OperationPasswordSet]: it resolves the
 // project's instance, derives the request context from the candidate and
 // evaluates the policy before the password is hashed.
 type PasswordPolicy struct {
@@ -53,10 +49,10 @@ type PasswordPolicy struct {
 // NewPasswordPolicy builds the gate. verifier is the deployment-wide hash
 // verifier, which can check every stored hash whatever method wrote it; pool
 // reads the passwords a history check compares against. It fails when the
-// catalog has no template for [OperationPasswordSet], so a renamed event or
+// catalog has no template for [domain.PolicyPassword], so a renamed
 // template stops the server at startup instead of failing every password set.
 func NewPasswordPolicy(gates *PolicyGates, verifier crypto.HashVerifier, pool StatementPool) (*PasswordPolicy, error) {
-	gate, err := gates.Gate(OperationPasswordSet)
+	gate, err := gates.Gate(domain.PolicyPassword, domain.OperationPasswordSet)
 	if err != nil {
 		return nil, err
 	}

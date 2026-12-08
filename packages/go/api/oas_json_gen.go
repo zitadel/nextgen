@@ -26115,6 +26115,44 @@ func (s *ClaimWindowResponse) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ClientAdmissionPolicyName as json.
+func (s ClientAdmissionPolicyName) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ClientAdmissionPolicyName from json.
+func (s *ClientAdmissionPolicyName) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ClientAdmissionPolicyName to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ClientAdmissionPolicyName(v) {
+	case ClientAdmissionPolicyNameClientAdmission:
+		*s = ClientAdmissionPolicyNameClientAdmission
+	default:
+		*s = ClientAdmissionPolicyName(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ClientAdmissionPolicyName) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ClientAdmissionPolicyName) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *ClientAdmitConfig) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -26297,8 +26335,8 @@ func (s *ClientAdmitEvaluateRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ClientAdmitEvaluateRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -26311,7 +26349,7 @@ func (s *ClientAdmitEvaluateRequest) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfClientAdmitEvaluateRequest = [3]string{
-	0: "operation",
+	0: "policy",
 	1: "config",
 	2: "input",
 }
@@ -26325,15 +26363,15 @@ func (s *ClientAdmitEvaluateRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 1
@@ -26411,44 +26449,6 @@ func (s *ClientAdmitEvaluateRequest) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes ClientAdmitEvaluateRequestOperation as json.
-func (s ClientAdmitEvaluateRequestOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes ClientAdmitEvaluateRequestOperation from json.
-func (s *ClientAdmitEvaluateRequestOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ClientAdmitEvaluateRequestOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch ClientAdmitEvaluateRequestOperation(v) {
-	case ClientAdmitEvaluateRequestOperationAuthClientAdmit:
-		*s = ClientAdmitEvaluateRequestOperationAuthClientAdmit
-	default:
-		*s = ClientAdmitEvaluateRequestOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ClientAdmitEvaluateRequestOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ClientAdmitEvaluateRequestOperation) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode implements json.Marshaler.
 func (s *ClientAdmitPolicy) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -26471,8 +26471,8 @@ func (s *ClientAdmitPolicy) encodeFields(e *jx.Encoder) {
 		s.ProjectID.Encode(e)
 	}
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -26492,7 +26492,7 @@ var jsonFieldsNameOfClientAdmitPolicy = [7]string{
 	0: "id",
 	1: "revision_id",
 	2: "project_id",
-	3: "operation",
+	3: "policy",
 	4: "config",
 	5: "created_at",
 	6: "updated_at",
@@ -26537,15 +26537,15 @@ func (s *ClientAdmitPolicy) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"project_id\"")
 			}
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 4
@@ -26647,8 +26647,8 @@ func (s *ClientAdmitPolicyInput) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ClientAdmitPolicyInput) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -26657,7 +26657,7 @@ func (s *ClientAdmitPolicyInput) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfClientAdmitPolicyInput = [2]string{
-	0: "operation",
+	0: "policy",
 	1: "config",
 }
 
@@ -26670,15 +26670,15 @@ func (s *ClientAdmitPolicyInput) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 1
@@ -26742,82 +26742,6 @@ func (s *ClientAdmitPolicyInput) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ClientAdmitPolicyInput) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes ClientAdmitPolicyInputOperation as json.
-func (s ClientAdmitPolicyInputOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes ClientAdmitPolicyInputOperation from json.
-func (s *ClientAdmitPolicyInputOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ClientAdmitPolicyInputOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch ClientAdmitPolicyInputOperation(v) {
-	case ClientAdmitPolicyInputOperationAuthClientAdmit:
-		*s = ClientAdmitPolicyInputOperationAuthClientAdmit
-	default:
-		*s = ClientAdmitPolicyInputOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ClientAdmitPolicyInputOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ClientAdmitPolicyInputOperation) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes ClientAdmitPolicyOperation as json.
-func (s ClientAdmitPolicyOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes ClientAdmitPolicyOperation from json.
-func (s *ClientAdmitPolicyOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode ClientAdmitPolicyOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch ClientAdmitPolicyOperation(v) {
-	case ClientAdmitPolicyOperationAuthClientAdmit:
-		*s = ClientAdmitPolicyOperationAuthClientAdmit
-	default:
-		*s = ClientAdmitPolicyOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s ClientAdmitPolicyOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ClientAdmitPolicyOperation) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -51963,8 +51887,8 @@ func (s EvaluatePolicyRequest) Encode(e *jx.Encoder) {
 func (s EvaluatePolicyRequest) encodeFields(e *jx.Encoder) {
 	switch s.Type {
 	case ClientAdmitEvaluateRequestEvaluatePolicyRequest:
-		e.FieldStart("operation")
-		e.Str("auth.client.admit")
+		e.FieldStart("policy")
+		e.Str("client_admission")
 		{
 			s := s.ClientAdmitEvaluateRequest
 			{
@@ -51977,8 +51901,8 @@ func (s EvaluatePolicyRequest) encodeFields(e *jx.Encoder) {
 			}
 		}
 	case PasswordSetEvaluateRequestEvaluatePolicyRequest:
-		e.FieldStart("operation")
-		e.Str("auth.factor.password.set")
+		e.FieldStart("policy")
+		e.Str("password")
 		{
 			s := s.PasswordSetEvaluateRequest
 			{
@@ -51997,8 +51921,8 @@ func (s EvaluatePolicyRequest) encodeFields(e *jx.Encoder) {
 			}
 		}
 	case UserCreateEvaluateRequestEvaluatePolicyRequest:
-		e.FieldStart("operation")
-		e.Str("user.create")
+		e.FieldStart("policy")
+		e.Str("sign_up")
 		{
 			s := s.UserCreateEvaluateRequest
 			{
@@ -52030,19 +51954,19 @@ func (s *EvaluatePolicyRequest) Decode(d *jx.Decoder) error {
 				return d.Skip()
 			}
 			switch string(key) {
-			case "operation":
+			case "policy":
 				typ, err := d.Str()
 				if err != nil {
 					return err
 				}
 				switch typ {
-				case "auth.client.admit":
+				case "client_admission":
 					s.Type = ClientAdmitEvaluateRequestEvaluatePolicyRequest
 					found = true
-				case "auth.factor.password.set":
+				case "password":
 					s.Type = PasswordSetEvaluateRequestEvaluatePolicyRequest
 					found = true
-				case "user.create":
+				case "sign_up":
 					s.Type = UserCreateEvaluateRequestEvaluatePolicyRequest
 					found = true
 				default:
@@ -135694,6 +135618,44 @@ func (s *PasswordHashPolicyParamsHash) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PasswordPolicyName as json.
+func (s PasswordPolicyName) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PasswordPolicyName from json.
+func (s *PasswordPolicyName) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PasswordPolicyName to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PasswordPolicyName(v) {
+	case PasswordPolicyNamePassword:
+		*s = PasswordPolicyNamePassword
+	default:
+		*s = PasswordPolicyName(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PasswordPolicyName) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PasswordPolicyName) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *PasswordProof) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -136087,8 +136049,8 @@ func (s *PasswordSetEvaluateRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *PasswordSetEvaluateRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -136107,7 +136069,7 @@ func (s *PasswordSetEvaluateRequest) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfPasswordSetEvaluateRequest = [4]string{
-	0: "operation",
+	0: "policy",
 	1: "config",
 	2: "input",
 	3: "facts",
@@ -136122,15 +136084,15 @@ func (s *PasswordSetEvaluateRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 1
@@ -136218,44 +136180,6 @@ func (s *PasswordSetEvaluateRequest) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes PasswordSetEvaluateRequestOperation as json.
-func (s PasswordSetEvaluateRequestOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes PasswordSetEvaluateRequestOperation from json.
-func (s *PasswordSetEvaluateRequestOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PasswordSetEvaluateRequestOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch PasswordSetEvaluateRequestOperation(v) {
-	case PasswordSetEvaluateRequestOperationAuthFactorPasswordSet:
-		*s = PasswordSetEvaluateRequestOperationAuthFactorPasswordSet
-	default:
-		*s = PasswordSetEvaluateRequestOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s PasswordSetEvaluateRequestOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PasswordSetEvaluateRequestOperation) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode implements json.Marshaler.
 func (s *PasswordSetPolicy) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -136278,8 +136202,8 @@ func (s *PasswordSetPolicy) encodeFields(e *jx.Encoder) {
 		s.ProjectID.Encode(e)
 	}
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -136299,7 +136223,7 @@ var jsonFieldsNameOfPasswordSetPolicy = [7]string{
 	0: "id",
 	1: "revision_id",
 	2: "project_id",
-	3: "operation",
+	3: "policy",
 	4: "config",
 	5: "created_at",
 	6: "updated_at",
@@ -136344,15 +136268,15 @@ func (s *PasswordSetPolicy) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"project_id\"")
 			}
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 4
@@ -136454,8 +136378,8 @@ func (s *PasswordSetPolicyInput) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *PasswordSetPolicyInput) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -136464,7 +136388,7 @@ func (s *PasswordSetPolicyInput) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfPasswordSetPolicyInput = [2]string{
-	0: "operation",
+	0: "policy",
 	1: "config",
 }
 
@@ -136477,15 +136401,15 @@ func (s *PasswordSetPolicyInput) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 1
@@ -136549,82 +136473,6 @@ func (s *PasswordSetPolicyInput) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PasswordSetPolicyInput) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes PasswordSetPolicyInputOperation as json.
-func (s PasswordSetPolicyInputOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes PasswordSetPolicyInputOperation from json.
-func (s *PasswordSetPolicyInputOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PasswordSetPolicyInputOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch PasswordSetPolicyInputOperation(v) {
-	case PasswordSetPolicyInputOperationAuthFactorPasswordSet:
-		*s = PasswordSetPolicyInputOperationAuthFactorPasswordSet
-	default:
-		*s = PasswordSetPolicyInputOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s PasswordSetPolicyInputOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PasswordSetPolicyInputOperation) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes PasswordSetPolicyOperation as json.
-func (s PasswordSetPolicyOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes PasswordSetPolicyOperation from json.
-func (s *PasswordSetPolicyOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PasswordSetPolicyOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch PasswordSetPolicyOperation(v) {
-	case PasswordSetPolicyOperationAuthFactorPasswordSet:
-		*s = PasswordSetPolicyOperationAuthFactorPasswordSet
-	default:
-		*s = PasswordSetPolicyOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s PasswordSetPolicyOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PasswordSetPolicyOperation) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -138042,8 +137890,8 @@ func (s Policy) Encode(e *jx.Encoder) {
 func (s Policy) encodeFields(e *jx.Encoder) {
 	switch s.Type {
 	case ClientAdmitPolicyPolicy:
-		e.FieldStart("operation")
-		e.Str("auth.client.admit")
+		e.FieldStart("policy")
+		e.Str("client_admission")
 		{
 			s := s.ClientAdmitPolicy
 			{
@@ -138072,8 +137920,8 @@ func (s Policy) encodeFields(e *jx.Encoder) {
 			}
 		}
 	case PasswordSetPolicyPolicy:
-		e.FieldStart("operation")
-		e.Str("auth.factor.password.set")
+		e.FieldStart("policy")
+		e.Str("password")
 		{
 			s := s.PasswordSetPolicy
 			{
@@ -138102,8 +137950,8 @@ func (s Policy) encodeFields(e *jx.Encoder) {
 			}
 		}
 	case UserCreatePolicyPolicy:
-		e.FieldStart("operation")
-		e.Str("user.create")
+		e.FieldStart("policy")
+		e.Str("sign_up")
 		{
 			s := s.UserCreatePolicy
 			{
@@ -138151,19 +137999,19 @@ func (s *Policy) Decode(d *jx.Decoder) error {
 				return d.Skip()
 			}
 			switch string(key) {
-			case "operation":
+			case "policy":
 				typ, err := d.Str()
 				if err != nil {
 					return err
 				}
 				switch typ {
-				case "auth.client.admit":
+				case "client_admission":
 					s.Type = ClientAdmitPolicyPolicy
 					found = true
-				case "auth.factor.password.set":
+				case "password":
 					s.Type = PasswordSetPolicyPolicy
 					found = true
-				case "user.create":
+				case "sign_up":
 					s.Type = UserCreatePolicyPolicy
 					found = true
 				default:
@@ -140312,8 +140160,8 @@ func (s *PolicyPayload) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *PolicyPayload) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		e.Str(s.Operation)
+		e.FieldStart("policy")
+		e.Str(s.Policy)
 	}
 	{
 		e.FieldStart("revision_id")
@@ -140326,7 +140174,7 @@ func (s *PolicyPayload) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfPolicyPayload = [3]string{
-	0: "operation",
+	0: "policy",
 	1: "revision_id",
 	2: "config",
 }
@@ -140340,17 +140188,17 @@ func (s *PolicyPayload) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
-				s.Operation = string(v)
+				s.Policy = string(v)
 				if err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "revision_id":
 			requiredBitSet[0] |= 1 << 1
@@ -150644,8 +150492,8 @@ func (s PublishPolicyRequest) Encode(e *jx.Encoder) {
 func (s PublishPolicyRequest) encodeFields(e *jx.Encoder) {
 	switch s.Type {
 	case ClientAdmitPolicyInputPublishPolicyRequest:
-		e.FieldStart("operation")
-		e.Str("auth.client.admit")
+		e.FieldStart("policy")
+		e.Str("client_admission")
 		{
 			s := s.ClientAdmitPolicyInput
 			{
@@ -150654,8 +150502,8 @@ func (s PublishPolicyRequest) encodeFields(e *jx.Encoder) {
 			}
 		}
 	case PasswordSetPolicyInputPublishPolicyRequest:
-		e.FieldStart("operation")
-		e.Str("auth.factor.password.set")
+		e.FieldStart("policy")
+		e.Str("password")
 		{
 			s := s.PasswordSetPolicyInput
 			{
@@ -150664,8 +150512,8 @@ func (s PublishPolicyRequest) encodeFields(e *jx.Encoder) {
 			}
 		}
 	case UserCreatePolicyInputPublishPolicyRequest:
-		e.FieldStart("operation")
-		e.Str("user.create")
+		e.FieldStart("policy")
+		e.Str("sign_up")
 		{
 			s := s.UserCreatePolicyInput
 			{
@@ -150693,19 +150541,19 @@ func (s *PublishPolicyRequest) Decode(d *jx.Decoder) error {
 				return d.Skip()
 			}
 			switch string(key) {
-			case "operation":
+			case "policy":
 				typ, err := d.Str()
 				if err != nil {
 					return err
 				}
 				switch typ {
-				case "auth.client.admit":
+				case "client_admission":
 					s.Type = ClientAdmitPolicyInputPublishPolicyRequest
 					found = true
-				case "auth.factor.password.set":
+				case "password":
 					s.Type = PasswordSetPolicyInputPublishPolicyRequest
 					found = true
-				case "user.create":
+				case "sign_up":
 					s.Type = UserCreatePolicyInputPublishPolicyRequest
 					found = true
 				default:
@@ -180366,6 +180214,44 @@ func (s *SetVariablesErrorResponse) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes SignUpPolicyName as json.
+func (s SignUpPolicyName) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes SignUpPolicyName from json.
+func (s *SignUpPolicyName) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SignUpPolicyName to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch SignUpPolicyName(v) {
+	case SignUpPolicyNameSignUp:
+		*s = SignUpPolicyNameSignUp
+	default:
+		*s = SignUpPolicyName(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SignUpPolicyName) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SignUpPolicyName) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes SortDirection as json.
 func (s SortDirection) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -191991,8 +191877,8 @@ func (s *UserCreateEvaluateRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *UserCreateEvaluateRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -192005,7 +191891,7 @@ func (s *UserCreateEvaluateRequest) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfUserCreateEvaluateRequest = [3]string{
-	0: "operation",
+	0: "policy",
 	1: "config",
 	2: "input",
 }
@@ -192019,15 +191905,15 @@ func (s *UserCreateEvaluateRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 1
@@ -192101,44 +191987,6 @@ func (s *UserCreateEvaluateRequest) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *UserCreateEvaluateRequest) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UserCreateEvaluateRequestOperation as json.
-func (s UserCreateEvaluateRequestOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes UserCreateEvaluateRequestOperation from json.
-func (s *UserCreateEvaluateRequestOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UserCreateEvaluateRequestOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch UserCreateEvaluateRequestOperation(v) {
-	case UserCreateEvaluateRequestOperationUserCreate:
-		*s = UserCreateEvaluateRequestOperationUserCreate
-	default:
-		*s = UserCreateEvaluateRequestOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UserCreateEvaluateRequestOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UserCreateEvaluateRequestOperation) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -192849,8 +192697,8 @@ func (s *UserCreatePolicy) encodeFields(e *jx.Encoder) {
 		s.ProjectID.Encode(e)
 	}
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -192870,7 +192718,7 @@ var jsonFieldsNameOfUserCreatePolicy = [7]string{
 	0: "id",
 	1: "revision_id",
 	2: "project_id",
-	3: "operation",
+	3: "policy",
 	4: "config",
 	5: "created_at",
 	6: "updated_at",
@@ -192915,15 +192763,15 @@ func (s *UserCreatePolicy) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"project_id\"")
 			}
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 4
@@ -193025,8 +192873,8 @@ func (s *UserCreatePolicyInput) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *UserCreatePolicyInput) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("operation")
-		s.Operation.Encode(e)
+		e.FieldStart("policy")
+		s.Policy.Encode(e)
 	}
 	{
 		e.FieldStart("config")
@@ -193035,7 +192883,7 @@ func (s *UserCreatePolicyInput) encodeFields(e *jx.Encoder) {
 }
 
 var jsonFieldsNameOfUserCreatePolicyInput = [2]string{
-	0: "operation",
+	0: "policy",
 	1: "config",
 }
 
@@ -193048,15 +192896,15 @@ func (s *UserCreatePolicyInput) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "operation":
+		case "policy":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Operation.Decode(d); err != nil {
+				if err := s.Policy.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"operation\"")
+				return errors.Wrap(err, "decode field \"policy\"")
 			}
 		case "config":
 			requiredBitSet[0] |= 1 << 1
@@ -193120,82 +192968,6 @@ func (s *UserCreatePolicyInput) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *UserCreatePolicyInput) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UserCreatePolicyInputOperation as json.
-func (s UserCreatePolicyInputOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes UserCreatePolicyInputOperation from json.
-func (s *UserCreatePolicyInputOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UserCreatePolicyInputOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch UserCreatePolicyInputOperation(v) {
-	case UserCreatePolicyInputOperationUserCreate:
-		*s = UserCreatePolicyInputOperationUserCreate
-	default:
-		*s = UserCreatePolicyInputOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UserCreatePolicyInputOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UserCreatePolicyInputOperation) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes UserCreatePolicyOperation as json.
-func (s UserCreatePolicyOperation) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes UserCreatePolicyOperation from json.
-func (s *UserCreatePolicyOperation) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode UserCreatePolicyOperation to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch UserCreatePolicyOperation(v) {
-	case UserCreatePolicyOperationUserCreate:
-		*s = UserCreatePolicyOperationUserCreate
-	default:
-		*s = UserCreatePolicyOperation(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s UserCreatePolicyOperation) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *UserCreatePolicyOperation) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

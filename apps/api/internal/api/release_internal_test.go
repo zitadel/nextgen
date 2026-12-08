@@ -234,7 +234,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		})
 		err := requireBuildKindScopes(ctx, api.ConfigurationBundle{
 			Policies: []api.PublishPolicyRequest{api.NewPasswordSetPolicyInputPublishPolicyRequest(api.PasswordSetPolicyInput{
-				Operation: api.PasswordSetPolicyInputOperationAuthFactorPasswordSet,
+				Policy: api.PasswordPolicyNamePassword,
 			})},
 		})
 		require.Error(t, err)

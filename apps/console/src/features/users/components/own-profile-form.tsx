@@ -1,13 +1,16 @@
 import { useRouter } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { FormError } from "@/components/form-error";
+import { SHEET_LABEL_ROW } from "@/components/form-sheet";
 import { Button } from "@/components/ui/button";
 import { Field, FieldContent, FieldLabel } from "@/components/ui/field";
+import { FieldOptionalIndicator } from "@/components/ui/field-optional-indicator";
 import { Input } from "@/components/ui/input";
 import { api } from "@/api/zitadel";
 import { getConsoleProjectId } from "@/runtime/runtime";
 import { refreshSession } from "@/auth/session";
 import { useSubmit } from "@/hooks/use-submit";
+import { cn } from "@/lib/utils";
 import { type ValueField, attributeValue, inputAttributes } from "@/features/schemas/model";
 
 // The wide row is two equal halves, which is what lines the control up at the
@@ -112,9 +115,11 @@ export function ProfileRow({
 
   return (
     <Field orientation="responsive" className={ROW}>
-      <FieldLabel htmlFor={id} className={LABEL_HALF}>
-        {entry.label}
-      </FieldLabel>
+      {/* The marker is the label's sibling, so the control's accessible name stays the field name. */}
+      <div className={cn(SHEET_LABEL_ROW, LABEL_HALF)}>
+        <FieldLabel htmlFor={id}>{entry.label}</FieldLabel>
+        {!entry.required && !readOnly && <FieldOptionalIndicator />}
+      </div>
       <FieldContent>
         <Input
           id={id}
@@ -126,7 +131,7 @@ export function ProfileRow({
               ? entry.inputType === "email"
                 ? "No email address"
                 : "Not set"
-              : (entry.placeholder ?? (entry.required ? undefined : "Optional"))
+              : entry.placeholder
           }
           disabled={readOnly}
           readOnly={readOnly}

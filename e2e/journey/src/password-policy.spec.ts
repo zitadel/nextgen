@@ -25,7 +25,7 @@ import {
 
 /**
  * The password policy a release carries is the one sign-up enforces. Setup
- * writes `.zitadel/policies/auth.factor.password.set.json` and deploys it, so
+ * writes `.zitadel/policies/password.json` and deploys it, so
  * a fresh app refuses a password below its minimum. `zitadel policy test`
  * answers as the live sign-up does and refuses an expectation that cannot
  * pass. Deploying a higher minimum and a maximum bounds new passwords from
@@ -40,8 +40,8 @@ import {
 test.describe.configure({ mode: "serial" });
 test.setTimeout(180_000);
 
-const POLICY = ".zitadel/policies/auth.factor.password.set.json";
-const POLICY_TEST = ".zitadel/policies/auth.factor.password.set.test.json";
+const POLICY = ".zitadel/policies/password.json";
+const POLICY_TEST = ".zitadel/policies/password.test.json";
 
 let metadata: JourneyMetadata & { localRuntimeUrl: string };
 /** The minimum setup published; the release that serves it is live when the spec starts. */
@@ -222,7 +222,7 @@ async function setPolicy(config: PasswordPolicyConfig): Promise<void> {
 }
 
 async function writePolicyTest(cases: unknown[]): Promise<void> {
-  const file = { operation: "auth.factor.password.set", cases };
+  const file = { policy: "password", cases };
   await writeFile(join(metadata.appDir, POLICY_TEST), `${JSON.stringify(file, null, 2)}\n`);
 }
 

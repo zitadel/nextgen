@@ -449,7 +449,7 @@ func TestPrepareServerOffVercelKeepsConsoleAndRequestID(t *testing.T) {
 	assert.Equal(t, "/console", os.Getenv("NEXTGEN_SERVER_CONSOLE_PATH"))
 }
 
-// The server starts only with a host list the auth.client.admit policy takes:
+// The server starts only with a host list the client_admission policy takes:
 // a list it refuses would fail the build's seeding.
 func TestClientDocumentHostsAreAListTheServerTakes(t *testing.T) {
 	require.NoError(t, server.OAuthConfig{ClientDocumentHosts: clientDocumentHosts}.Validate())

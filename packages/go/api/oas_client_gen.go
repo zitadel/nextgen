@@ -1924,11 +1924,11 @@ type Invoker interface {
 	ListPlatformUserTeams(ctx context.Context, params ListPlatformUserTeamsParams) (ListPlatformUserTeamsRes, error)
 	// ListPolicies invokes listPolicies operation.
 	//
-	// Lists the project's policies, one per operation, each as its newest revision.
+	// Lists the project's policies, one per policy name, each as its newest revision.
 	//
 	// A policy holds a project's rules for one operation, such as setting a password. The list is ordered
-	// by `created_at` (first publish) and then `id`. Filter by `operation` to read the policy of one
-	// operation; a project that never published one gets an empty list.
+	// by `created_at` (first publish) and then `id`. Filter by `policy` to read the policy of one name; a
+	// project that never published one gets an empty list.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
@@ -2175,18 +2175,18 @@ type Invoker interface {
 	PublishIdp(ctx context.Context, request *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error)
 	// PublishPolicy invokes publishPolicy operation.
 	//
-	// Publishes the project's policy for an operation as a new immutable revision, creating the policy on
-	// its first publish. A revision applies once a deployed release pins it. Nothing already stored is
-	// re-evaluated, so a stricter password policy applies the next time a password is set.
+	// Publishes one policy of the project as a new immutable revision, creating the policy on its first
+	// publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
+	// so a stricter password policy applies the next time a password is set.
 	//
 	// A policy holds a project's rules for one operation, such as setting a password. The first publish
 	// records a `policy.created` event and every later one a `policy.updated` event.
 	//
-	// The request is typed by `operation`. An unknown operation or setting, or a value of the wrong type
-	// or outside its bounds, answers `req.invalid` like any malformed request.
+	// The request is typed by `policy`. An unknown policy name or setting, or a value of the wrong type or
+	// outside its bounds, answers `req.invalid` like any malformed request.
 	//
-	// The operation's template then checks the config again, together with the rules that relate settings
-	// to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
+	// The template of the policy then checks the config again, together with the rules that relate
+	// settings to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
 	// `details.details.violations` lists everything that failed, settings first, then rules.
 	// `{"setting": "min_length"}` names one setting. `{"config_rule":
 	// "min_length_not_above_max_length", "settings": ["min_length", "max_length"]}` names a rule across
@@ -21343,11 +21343,11 @@ func (c *Client) sendListPlatformUserTeams(ctx context.Context, params ListPlatf
 
 // ListPolicies invokes listPolicies operation.
 //
-// Lists the project's policies, one per operation, each as its newest revision.
+// Lists the project's policies, one per policy name, each as its newest revision.
 //
 // A policy holds a project's rules for one operation, such as setting a password. The list is ordered
-// by `created_at` (first publish) and then `id`. Filter by `operation` to read the policy of one
-// operation; a project that never published one gets an empty list.
+// by `created_at` (first publish) and then `id`. Filter by `policy` to read the policy of one name; a
+// project that never published one gets an empty list.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -21463,15 +21463,15 @@ func (c *Client) sendListPolicies(ctx context.Context, params ListPoliciesParams
 		}
 	}
 	{
-		// Encode "operation" parameter.
+		// Encode "policy" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "operation",
+			Name:    "policy",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Operation.Get(); ok {
+			if val, ok := params.Policy.Get(); ok {
 				return e.EncodeValue(conv.StringToString(string(val)))
 			}
 			return nil
@@ -24340,18 +24340,18 @@ func (c *Client) sendPublishIdp(ctx context.Context, request *CreateIdpRequest, 
 
 // PublishPolicy invokes publishPolicy operation.
 //
-// Publishes the project's policy for an operation as a new immutable revision, creating the policy on
-// its first publish. A revision applies once a deployed release pins it. Nothing already stored is
-// re-evaluated, so a stricter password policy applies the next time a password is set.
+// Publishes one policy of the project as a new immutable revision, creating the policy on its first
+// publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
+// so a stricter password policy applies the next time a password is set.
 //
 // A policy holds a project's rules for one operation, such as setting a password. The first publish
 // records a `policy.created` event and every later one a `policy.updated` event.
 //
-// The request is typed by `operation`. An unknown operation or setting, or a value of the wrong type
-// or outside its bounds, answers `req.invalid` like any malformed request.
+// The request is typed by `policy`. An unknown policy name or setting, or a value of the wrong type or
+// outside its bounds, answers `req.invalid` like any malformed request.
 //
-// The operation's template then checks the config again, together with the rules that relate settings
-// to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
+// The template of the policy then checks the config again, together with the rules that relate
+// settings to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
 // `details.details.violations` lists everything that failed, settings first, then rules.
 // `{"setting": "min_length"}` names one setting. `{"config_rule":
 // "min_length_not_above_max_length", "settings": ["min_length", "max_length"]}` names a rule across

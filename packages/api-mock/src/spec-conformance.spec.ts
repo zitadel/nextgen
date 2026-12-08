@@ -2227,7 +2227,7 @@ describe("api-mock releases and deployments", () => {
       fetch(`${API}/projects/${project.id}/policies/evaluate`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-        body: JSON.stringify({ operation: "auth.factor.password.set", ...body }),
+        body: JSON.stringify({ policy: "password", ...body }),
       });
     const decision = async (body: object) => {
       const res = await evaluate(body);
@@ -2309,7 +2309,7 @@ describe("api-mock releases and deployments", () => {
       fetch(`${API}/projects/${project.id}/policies/evaluate`, {
         method: "POST",
         headers: { authorization: `Bearer ${project.secret}`, "content-type": "application/json" },
-        body: JSON.stringify({ operation: "auth.client.admit", ...body }),
+        body: JSON.stringify({ policy: "client_admission", ...body }),
       });
     const decision = async (hosts: string[] | undefined, client_id: string): Promise<unknown> => {
       const config = hosts === undefined ? {} : { document_hosts: hosts };
@@ -2382,7 +2382,7 @@ describe("api-mock releases and deployments", () => {
   test("builds a release whose bundle carries a policy, revising it only when it changes", async () => {
     const project = await newProject("release-build-policies");
     const policy = (min_length: number) => ({
-      operation: "auth.factor.password.set",
+      policy: "password",
       config: { min_length },
     });
     const build = (body: object) =>
@@ -2405,7 +2405,7 @@ describe("api-mock releases and deployments", () => {
     const pointers = ((await first.json()) as { pointers: { kind: string; handle: string }[] })
       .pointers;
     expect(pointers).toContainEqual(
-      expect.objectContaining({ kind: "policy", handle: "auth.factor.password.set" }),
+      expect.objectContaining({ kind: "policy", handle: "password" }),
     );
     const [published] = await listed();
     expect(published?.config).toEqual({ min_length: 12 });
@@ -2436,9 +2436,7 @@ describe("api-mock releases and deployments", () => {
 
     const contradicting = await build({
       bundle: {
-        policies: [
-          { operation: "auth.factor.password.set", config: { min_length: 20, max_length: 10 } },
-        ],
+        policies: [{ policy: "password", config: { min_length: 20, max_length: 10 } }],
       },
     });
     expect(contradicting.status).toBe(400);
@@ -2451,7 +2449,7 @@ describe("api-mock releases and deployments", () => {
       expect.objectContaining({ kind: "policy", code: "pol.invalid" }),
     ]);
 
-    const once = { operation: "auth.factor.password.set", config: {} };
+    const once = { policy: "password", config: {} };
     const twice = await build({ bundle: { policies: [once, once] } });
     expect(twice.status).toBe(400);
     expect(
@@ -3785,18 +3783,13 @@ describe("api-mock error paths — each refusal a handler names", () => {
 
   test("a claim needs the project secret, and an unknown challenge is claim_challenge.not_found", async () => {
     const { id, secret } = await newProject("error-paths-claim");
-    await expectRefusal(
-      await send("POST", `/projects/${id}/claim/init`),
-      401,
-      "auth.unauthorized",
-    );
+    await expectRefusal(await send("POST", `/projects/${id}/claim/init`), 401, "auth.unauthorized");
     const init = await send("POST", `/projects/${id}/claim/init`, undefined, {
       authorization: `Bearer ${secret}`,
     });
     const { challenge_id } = (await init.json()) as { challenge_id: string };
     expect(
-      (await send("GET", `/projects/${id}/claim/window?challenge_id=${challenge_id}`))
-        .status,
+      (await send("GET", `/projects/${id}/claim/window?challenge_id=${challenge_id}`)).status,
     ).toBe(200);
     await expectRefusal(
       await send("GET", `/projects/${id}/claim/window?challenge_id=ch_missing`),
@@ -3804,14 +3797,9 @@ describe("api-mock error paths — each refusal a handler names", () => {
       "claim_challenge.not_found",
     );
     await expectRefusal(
-      await send(
-        "GET",
-        `/projects/${id}/claim/status?challenge_id=ch_missing`,
-        undefined,
-        {
-          authorization: `Bearer ${secret}`,
-        },
-      ),
+      await send("GET", `/projects/${id}/claim/status?challenge_id=ch_missing`, undefined, {
+        authorization: `Bearer ${secret}`,
+      }),
       404,
       "claim_challenge.not_found",
     );
@@ -3845,17 +3833,17 @@ describe("api-mock error paths — each refusal a handler names", () => {
 
   test("a policy publishes, reads back by id and revision, and refuses what it does not hold", async () => {
     const { id } = await newProject("error-paths-policy");
-    const operation = "auth.factor.password.set";
+    const name = "password";
     await expectRefusal(
       await send("POST", `/projects/${id}/policies`, {
-        operation,
+        policy: name,
         config: { min_length: 20, max_length: 10 },
       }),
       400,
       "pol.invalid",
     );
     const published = await send("POST", `/projects/${id}/policies`, {
-      operation,
+      policy: name,
       config: { min_length: 12 },
     });
     expect(published.status).toBe(201);
@@ -4195,9 +4183,7 @@ describe("api-mock invitations", () => {
     const one = (await (
       await fetch(`${API}/projects/${projectId}/invitations/${created.id}`)
     ).json()) as Record<string, unknown>;
-    const listed = (await (
-      await fetch(`${API}/projects/${projectId}/invitations`)
-    ).json()) as {
+    const listed = (await (await fetch(`${API}/projects/${projectId}/invitations`)).json()) as {
       invitations: Record<string, unknown>[];
     };
 
@@ -4237,8 +4223,7 @@ describe("api-mock invitations", () => {
     expect({
       journey: replacement.journey_id,
       metadata: replacement.metadata,
-      original: (await fetch(`${API}/projects/${projectId}/invitations/${original.id}`))
-        .status,
+      original: (await fetch(`${API}/projects/${projectId}/invitations/${original.id}`)).status,
     }).toEqual({ journey: original.journey_id, metadata: { name: "Ada" }, original: 404 });
   });
 
@@ -4294,12 +4279,9 @@ describe("api-mock invitations", () => {
     acceptInvitation(created.id);
 
     const replaced = await invite(projectId, { replaces_invitation_id: created.id });
-    const cancelled = await fetch(
-      `${API}/projects/${projectId}/invitations/${created.id}`,
-      {
-        method: "DELETE",
-      },
-    );
+    const cancelled = await fetch(`${API}/projects/${projectId}/invitations/${created.id}`, {
+      method: "DELETE",
+    });
 
     expect([await code(replaced), await code(cancelled)]).toEqual([
       { status: 404, code: "inv.not_found" },

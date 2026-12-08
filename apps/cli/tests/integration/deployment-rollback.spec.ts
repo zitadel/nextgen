@@ -135,12 +135,12 @@ describe("deployment rollback", () => {
             pointers: [
               {
                 kind: "policy",
-                handle: "auth.factor.password.set",
+                handle: "password",
                 revision_id: expect.stringMatching(/^polrev_/),
               },
               {
                 kind: "policy",
-                handle: "user.create",
+                handle: "sign_up",
                 revision_id: expect.stringMatching(/^polrev_/),
               },
               {
@@ -231,12 +231,12 @@ describe("deployment rollback", () => {
             pointers: [
               {
                 kind: "policy",
-                handle: "auth.factor.password.set",
+                handle: "password",
                 revision_id: expect.stringMatching(/^polrev_/),
               },
               {
                 kind: "policy",
-                handle: "user.create",
+                handle: "sign_up",
                 revision_id: expect.stringMatching(/^polrev_/),
               },
               {
@@ -287,12 +287,12 @@ describe("deployment rollback", () => {
             pointers: [
               {
                 kind: "policy",
-                handle: "auth.factor.password.set",
+                handle: "password",
                 revision_id: expect.stringMatching(/^polrev_/),
               },
               {
                 kind: "policy",
-                handle: "user.create",
+                handle: "sign_up",
                 revision_id: expect.stringMatching(/^polrev_/),
               },
               {
@@ -348,12 +348,12 @@ describe("deployment rollback", () => {
             pointers: [
               {
                 kind: "policy",
-                handle: "auth.factor.password.set",
+                handle: "password",
                 revision_id: expect.stringMatching(/^polrev_/),
               },
               {
                 kind: "policy",
-                handle: "user.create",
+                handle: "sign_up",
                 revision_id: expect.stringMatching(/^polrev_/),
               },
               {

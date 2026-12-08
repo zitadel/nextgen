@@ -428,10 +428,8 @@ export const releasePointers = async (
   return ["resources", ...table].join("\n");
 };
 
-/** The operations a policy can guard, as the generated publish body names them. */
-const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
-  (branch) => branch.shape.operation.options,
-);
+/** The policy names, as the generated publish body names them. */
+const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.policy.options);
 
 /**
  * The runtime resources the CLI manages imperatively — one entry per topic.
@@ -484,8 +482,8 @@ const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
  * this entry declares no create.
  *
  * A schema, a flow definition and a policy are addressed by a name as well as
- * by an id (object type, flow name, operation), so their argument is named for
- * the thing rather than for one of its spellings: the operation is what a
+ * by an id (object type, flow name, policy name), so their argument is named for
+ * the thing rather than for one of its spellings: the policy name is what a
  * policy's file is named after and what a developer knows it by. Editing a
  * schema mints a new revision rather than changing the old one, and publishing
  * a flow under an existing name mints a new row, so their unfiltered lists are
@@ -495,10 +493,10 @@ const POLICY_OPERATIONS = PublishPolicyBody.options.flatMap(
  *
  * Operation policies (ADR 066) are carried from `.zitadel/policies/` by
  * `deploy`, so only read here (`policy test` is a hand-written command). A
- * project has one policy per operation, and the list shows each at its newest
+ * project has one policy per name, and the list shows each at its newest
  * revision; the revision routes are not modelled, for the reason `idp` gives.
- * A policy id names the policy; a catalogued operation resolves through the
- * list's filter, which answers with the operation's policy or nothing. Anything
+ * A policy id names the policy; a catalogued policy name resolves through the
+ * list's filter, which answers with the policy of that name or nothing. Anything
  * else names no policy: sending it as the filter would be refused as a
  * malformed query rather than reported as not found.
  */
@@ -1159,15 +1157,15 @@ const PROJECT_RESOURCES = {
     singular: "policy",
     idField: "id",
     idArg: "policy",
-    idDescription: "policy id or operation",
-    columns: ["id", "operation", "revision_id", "updated_at"],
-    heading: "operation",
-    detail: ["id", "operation", "config", "revision_id", "project_id", "created_at", "updated_at"],
+    idDescription: "policy id or name",
+    columns: ["id", "policy", "revision_id", "updated_at"],
+    heading: "policy",
+    detail: ["id", "policy", "config", "revision_id", "project_id", "created_at", "updated_at"],
     list: list({
       item: ListPoliciesResponse.shape.policies.element,
       filters: [
         {
-          field: "operation",
+          field: "policy",
           operations: ["equals"],
         },
       ],
@@ -1191,16 +1189,16 @@ const PROJECT_RESOURCES = {
         }
         const notFound = () => {
           return new ZitadelError("E_NOT_FOUND", `No policy for "${ref}"`, {
-            hint: `List the project's policies with the policy list command. A policy is addressed by its id or its operation (${POLICY_OPERATIONS.join(", ")}).`,
+            hint: `List the project's policies with the policy list command. A policy is addressed by its id or its name (${POLICY_NAMES.join(", ")}).`,
           });
         };
-        const operation = POLICY_OPERATIONS.find((known) => {
+        const name = POLICY_NAMES.find((known) => {
           return known === ref;
         });
-        if (operation === undefined) {
+        if (name === undefined) {
           throw notFound();
         }
-        const current = await policyService.ofOperation(operation);
+        const current = await policyService.ofName(name);
         if (!current) {
           throw notFound();
         }

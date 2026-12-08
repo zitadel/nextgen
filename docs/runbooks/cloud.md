@@ -789,7 +789,7 @@ the root admin.
     [`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). A
     client whose document lives elsewhere is refused before anything is
     fetched. Set the variable to narrow the list; the build's seeding
-    deploys it as the platform project's `auth.client.admit` policy.
+    deploys it as the platform project's `client_admission` policy.
   - To turn the server off, set `NEXTGEN_OAUTH_ENABLED` to `false` for the
     environment and redeploy: the seeding deploys the platform project
     without OAuth, and `/oauth/*` answers 404.

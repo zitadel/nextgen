@@ -10,8 +10,8 @@ import { MAX_PAGE_SIZE, readAllPages } from "@/lib/paging";
 import type { Grant, Member } from "./members";
 import type { PasswordPolicyConfig } from "./password-policy";
 
-/** The operation the password policy governs, which is the handle a release pins it under. */
-const PASSWORD_SET = "auth.factor.password.set";
+/** The name of the password policy, which is the handle a release pins it under. */
+const PASSWORD_SET = "password";
 
 /**
  * The password policy the project enforces: the revision the release on its
@@ -40,10 +40,10 @@ export async function readDeployedPasswordPolicy(
     return { config: undefined };
   }
   const revision = await api.getPolicyRevision(projectId, pointer.revision_id);
-  // The release pins it under the password operation, so another operation's
+  // The release pins it under the password policy's name, so another policy's
   // revision is a server fault, not a project without a password policy.
-  if (revision.operation !== PASSWORD_SET) {
-    throw new Error(`the release pins a ${revision.operation} revision as the password policy`);
+  if (revision.policy !== PASSWORD_SET) {
+    throw new Error(`the release pins a ${revision.policy} revision as the password policy`);
   }
   return { config: revision.config };
 }
