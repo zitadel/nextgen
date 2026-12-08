@@ -30,7 +30,7 @@ properties:
         settings, and `revision_id` is what varies between releases.
       - `idp` — the connection's `slug`, so `google` and `github` are
         separate resources a release pins separately
-      - `policy` — the policy's `operation`, so a project's password policy
+      - `policy` — the policy's name (`policy`), so a project's password policy
         is one resource however often it is revised
       - `application` — the application's `slug`, so `shop` and `blog` are
         separate resources a release pins separately

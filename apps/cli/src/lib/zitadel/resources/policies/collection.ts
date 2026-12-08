@@ -13,7 +13,7 @@ import type { PolicySelection } from "@/lib/zitadel/resources/policies/types";
 import { CONFIG_DIRECTORIES } from "@/lib/zitadel/types";
 
 /**
- * The operation policies under `.zitadel/policies/`, and the test files
+ * The policies under `.zitadel/policies/`, and the test files
  * beside them.
  */
 export class Policies extends Collection<Policy> {
@@ -41,8 +41,8 @@ export class Policies extends Collection<Policy> {
   }
 
   /**
-   * Read a policy file into the class that knows its operation: a
-   * {@link PasswordPolicy} for the password operation, a {@link SignupPolicy}
+   * Read a policy file into the class that knows its policy name: a
+   * {@link PasswordPolicy} for the password policy, a {@link SignupPolicy}
    * for the one that creates a user, a plain {@link Policy} for any other.
    *
    * @param file - The file.
@@ -52,10 +52,10 @@ export class Policies extends Collection<Policy> {
     if ("unparsed" in file) {
       return Policy.read(file);
     }
-    if (file.body.operation === PasswordPolicy.OPERATION) {
+    if (file.body.policy === PasswordPolicy.NAME) {
       return PasswordPolicy.read(file);
     }
-    if (file.body.operation === SignupPolicy.OPERATION) {
+    if (file.body.policy === SignupPolicy.NAME) {
       return SignupPolicy.read(file);
     }
     return Policy.read(file);
@@ -64,7 +64,7 @@ export class Policies extends Collection<Policy> {
   /**
    * The password policy, which `setup` writes and keeps.
    *
-   * @returns The policy for the password operation at its file, or
+   * @returns The password policy at its file, or
    *   `undefined` when there is none.
    */
   get password(): PasswordPolicy | undefined {
@@ -78,7 +78,7 @@ export class Policies extends Collection<Policy> {
   /**
    * The sign-up policy, which `setup` writes and keeps.
    *
-   * @returns The policy for the operation that creates a user at its file, or
+   * @returns The sign-up policy at its file, or
    *   `undefined` when there is none.
    */
   get signup(): SignupPolicy | undefined {
@@ -112,42 +112,42 @@ export class Policies extends Collection<Policy> {
   }
 
   /**
-   * Select the sound policies of some operations, and say what is wrong with
+   * Select the sound policies of some policy names, and say what is wrong with
    * the rest.
    *
    * @remarks
    * A policy with a problem is never "no policy": testing `{}` in its place
    * would report on a policy nobody wrote.
    *
-   * @param operations - The operations whose policies are read; every one
+   * @param names - The policy names whose policies are read; every one
    *   when empty.
    * @returns The sound policies, and a line per problem found.
    */
-  selectPolicies(operations: readonly string[] = []): PolicySelection<Policy> {
-    return this.select(this.all, "policy", Policy.fileName, operations);
+  selectPolicies(names: readonly string[] = []): PolicySelection<Policy> {
+    return this.select(this.all, "policy", Policy.fileName, names);
   }
 
   /**
-   * Select the sound test files of some operations, and say what is wrong with
+   * Select the sound test files of some policy names, and say what is wrong with
    * the rest.
    *
    * @remarks
-   * An operation asked for that has no test file is a problem too, so a typo
+   * A policy name asked for that has no test file is a problem too, so a typo
    * in the filter never passes silently.
    *
-   * @param operations - The operations whose test files are read; every one
+   * @param names - The policy names whose test files are read; every one
    *   when empty.
    * @returns The sound test files, and a line per problem found.
    */
-  selectTests(operations: readonly string[] = []): PolicySelection<PolicyTest> {
-    const selection = this.select(this.tests, "policy-test", PolicyTest.fileName, operations);
+  selectTests(names: readonly string[] = []): PolicySelection<PolicyTest> {
+    const selection = this.select(this.tests, "policy-test", PolicyTest.fileName, names);
     const present = [
       ...this.tests,
       ...this.config.broken.filter((file) => {
         return file.kind === "policy-test";
       }),
     ];
-    const missing = operations
+    const missing = names
       .map(PolicyTest.fileName)
       .filter((name) => {
         return !present.some((test) => {
@@ -161,29 +161,29 @@ export class Policies extends Collection<Policy> {
   }
 
   /**
-   * Select the sound documents of some operations, and say what is wrong with
+   * Select the sound documents of some policy names, and say what is wrong with
    * the rest: the documents' own findings, and every broken file's.
    *
    * @remarks
-   * The operations narrow the files by name before any is judged, so a broken
-   * file of another operation never blocks the ones asked for. The files are
+   * The policy names narrow the files by name before any is judged, so a broken
+   * file of another policy name never blocks the ones asked for. The files are
    * reported in path order by code unit, the order a store reads them in.
    *
    * @param documents - The policies or the test files.
    * @param kind - Which of the two they are, which the broken files are
    *   filed under.
-   * @param fileName - The name a document of an operation must have.
-   * @param operations - The operations whose documents are read; every one
+   * @param fileName - The name a document of a policy name must have.
+   * @param names - The policy names whose documents are read; every one
    *   when empty.
    * @returns The sound documents, and a line per problem found, naming its file.
    */
   private select<T extends Policy | PolicyTest>(
     documents: readonly T[],
     kind: T["kind"],
-    fileName: (operation: string) => string,
-    operations: readonly string[],
+    fileName: (name: string) => string,
+    names: readonly string[],
   ): PolicySelection<T> {
-    const wanted = new Set(operations.map(fileName));
+    const wanted = new Set(names.map(fileName));
     const isWanted = (path: string): boolean => {
       return wanted.size === 0 || wanted.has(basename(path));
     };

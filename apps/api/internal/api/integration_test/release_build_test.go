@@ -315,7 +315,7 @@ func TestBuildRelease(t *testing.T) {
 		v1 := api.Release(*first.(*api.BuildReleaseCreated))
 		pointer := v1.Pointers[indexOfKind(v1.Pointers, api.ReleasePointerKindPolicy)]
 		assert.Equal(t, api.ReleasePointerKindPolicy, pointer.Kind)
-		assert.Equal(t, passwordSetOperation, pointer.Handle)
+		assert.Equal(t, passwordPolicyName, pointer.Handle)
 		assert.True(t, domain.PrefixPolicyRevision.Matches(pointer.RevisionID), pointer.RevisionID)
 		assert.Equal(t, 12, applied(t))
 
@@ -351,7 +351,7 @@ func TestBuildRelease(t *testing.T) {
 		require.Len(t, resources, 1)
 		assert.Equal(t, api.ReleasePointerKindPolicy, resources[0].Kind)
 		assert.Equal(t, api.ErrorCode(domain.ErrPolicyInvalid(nil, nil).Code), resources[0].Code)
-		assert.Equal(t, passwordSetOperation, resources[0].Handle.Value)
+		assert.Equal(t, passwordPolicyName, resources[0].Handle.Value)
 
 		twice := passwordPolicyRequest(api.PasswordSetConfig{MinLength: api.NewOptInt(12)})
 		resp, err = client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
@@ -371,8 +371,8 @@ func TestBuildRelease(t *testing.T) {
 // passwordPolicyRequest is a bundled password policy with config.
 func passwordPolicyRequest(config api.PasswordSetConfig) api.PublishPolicyRequest {
 	return api.NewPasswordSetPolicyInputPublishPolicyRequest(api.PasswordSetPolicyInput{
-		Operation: api.PasswordSetPolicyInputOperationAuthFactorPasswordSet,
-		Config:    config,
+		Policy: api.PasswordPolicyNamePassword,
+		Config: config,
 	})
 }
 

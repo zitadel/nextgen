@@ -215,9 +215,9 @@ var webhookByEventType = map[string]webhookDoc{
 		"which say whether its OAuth authorization server answers. A release build publishes one when the " +
 		"bundle's `oauth` resource differs from every earlier revision."},
 
-	"policy.created": {description: "A project published the first revision of its policy for an operation. " +
+	"policy.created": {description: "A project published the first revision of a policy. " +
 		"A policy guards an operation, such as setting a password."},
-	"policy.updated": {description: "A project published a new revision of its policy for an operation. The " +
+	"policy.updated": {description: "A project published a new revision of a policy. The " +
 		"payload holds the new revision and its settings."},
 
 	"policy.evaluate.denied": {description: "A project's policy refused an operation, such as setting a password " +

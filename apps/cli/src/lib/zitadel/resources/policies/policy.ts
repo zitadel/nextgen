@@ -14,7 +14,7 @@ import {
   POLICY_FILE_SUFFIX,
   type PolicyFileName,
   type PolicyConfig,
-  type PolicyOperation,
+  type PolicyName,
   type PolicyValue,
 } from "@/lib/zitadel/resources/policies/types";
 import type { Issue, ValidationContext } from "@/lib/zitadel/rules/types";
@@ -22,8 +22,8 @@ import type { ConfigStore } from "@/lib/zitadel/storage/types";
 import type { JsonObject } from "@/lib/zitadel/types";
 
 /**
- * An operation policy under `.zitadel/policies/` (ADR 066): the rules one
- * operation is held to, in a file named after the operation.
+ * A policy under `.zitadel/policies/` (ADR 066): the rules of one
+ * policy, in a file named after the policy.
  */
 export class Policy extends ConfigDocument<PolicyValue> {
   /**
@@ -37,7 +37,7 @@ export class Policy extends ConfigDocument<PolicyValue> {
   };
 
   /**
-   * What kind of document this is: an operation policy.
+   * What kind of document this is: a policy.
    */
   readonly kind = "policy";
 
@@ -88,27 +88,27 @@ export class Policy extends ConfigDocument<PolicyValue> {
   }
 
   /**
-   * The name a policy file must have, so one file holds one operation's
+   * The name a policy file must have, so one file holds one policy's
    * policy.
    *
-   * @param operation - The operation the policy guards.
-   * @returns The operation followed by `.json`.
+   * @param name - The name of the policy.
+   * @returns The policy name followed by `.json`.
    */
-  static fileName<Operation extends string>(operation: Operation): PolicyFileName<Operation> {
-    return `${operation}${POLICY_FILE_SUFFIX}`;
+  static fileName<Name extends string>(name: Name): PolicyFileName<Name> {
+    return `${name}${POLICY_FILE_SUFFIX}`;
   }
 
   /**
-   * The operation the policy guards.
+   * The name of the policy.
    *
-   * @returns The operation, as the policy contract types it.
+   * @returns The policy name, as the policy contract types it.
    */
-  get operation(): PolicyOperation {
-    return this.value.operation;
+  get name(): PolicyName {
+    return this.value.policy;
   }
 
   /**
-   * The rules the policy holds its operation to.
+   * The rules of the policy.
    *
    * @returns The rules, as the policy contract types them.
    */
@@ -118,19 +118,19 @@ export class Policy extends ConfigDocument<PolicyValue> {
 
   /**
    * What else is wrong with the policy on its own, beyond what its contract
-   * refuses: a file name that is not its operation's.
+   * refuses: a file name that is not its policy's.
    *
    * @param _context - Unused: the policy checks need nothing beyond the file.
    * @returns The `contract/policy` finding; none when the policy is sound.
    */
   override check(_context: ValidationContext): readonly Issue[] {
-    const operation = this.operation;
-    const expected = Policy.fileName(operation);
+    const name = this.name;
+    const expected = Policy.fileName(name);
     if (basename(this.path) !== expected) {
       return [
         this.makeIssue(
           "contract/policy",
-          `holds the ${operation} policy, so it must be named ${expected}`,
+          `holds the ${name} policy, so it must be named ${expected}`,
         ),
       ];
     }
@@ -138,10 +138,10 @@ export class Policy extends ConfigDocument<PolicyValue> {
   }
 
   /**
-   * The body the server receives: the operation and its rules.
+   * The body the server receives: the policy name and its rules.
    *
    * @remarks
-   * Loose like every document's wire body; {@link operation} and
+   * Loose like every document's wire body; {@link name} and
    * {@link config} are the typed parts.
    *
    * @param _store - Unused: a policy holds no `$file` references.
