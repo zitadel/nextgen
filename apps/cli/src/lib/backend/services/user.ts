@@ -3,7 +3,7 @@ import { Paging } from "@zitadel/api/runtime/paging";
 
 import { ApiService, type Page, type PageOptions } from "@/lib/backend/api-service";
 import { pagedFunctions, type ZitadelClient } from "@/lib/backend/client";
-import { ConflictError, NotFoundError } from "@/lib/backend/errors";
+import { ConflictError, InvalidError, NotFoundError } from "@/lib/backend/errors";
 import { GetUserParams } from "@/lib/backend/schemas";
 
 /** What narrows a query of the project's users: its filters, sorts and page size. */
@@ -17,6 +17,12 @@ export type IdentityLinks = ListUserIdentityLinks200["identity_links"];
 
 /** A way to sign in that a user holds themselves: a password, a passkey, or a provider account. */
 export type Credential = "password" | "passkey" | "sso";
+
+/**
+ * How many characters of a folded identifier the server searches by: it cuts
+ * longer ones to this, so two identifiers that share it are tied.
+ */
+const SEARCHED_RUNES = 256;
 
 /**
  * The users of the project the client's credential belongs to.
@@ -64,8 +70,12 @@ export class UserService extends ApiService {
    * `STRASSE` and `ẞ` are `straße` and `ß` as the server's Unicode folding
    * has them. An identifier is unique only within its schema, so the first
    * two users are read: when both are the reference, it names neither, as
-   * the server's own lookup refuses it. A reference no user's identifier is,
-   * spelled as a user id, is then read as one.
+   * the server's own lookup refuses it. A reference that folds to as many
+   * characters as the server searches by is not looked up as an identifier:
+   * the server cuts every identifier to that length, so other identifiers
+   * can come before a second user of it and two users would read as one. A
+   * reference no user's identifier is, spelled as a user id, is then read as
+   * one.
    *
    * @param reference - The user's identifier or id.
    * @returns The user.
@@ -73,19 +83,24 @@ export class UserService extends ApiService {
    * or id.
    * @throws ConflictError when users of more than one schema have that
    * identifier.
+   * @throws InvalidError when the reference is too long to look up as an
+   * identifier and no user has it as their id.
    */
   async get(reference: string): Promise<QueriedUser> {
-    const first = await this.page({
-      limit: 2,
-      filter: [
-        {
-          field: "identifier",
-          operation: "starts_with",
-          value: reference,
-        },
-      ],
-    });
     const folded = reference.toLowerCase().toUpperCase().toLowerCase();
+    const searchable = Array.from(folded).length < SEARCHED_RUNES;
+    const first = searchable
+      ? await this.page({
+          limit: 2,
+          filter: [
+            {
+              field: "identifier",
+              operation: "starts_with",
+              value: reference,
+            },
+          ],
+        })
+      : { items: [] };
     const named = first.items.filter((user) => {
       return user.identifier?.toLowerCase().toUpperCase().toLowerCase() === folded;
     });
@@ -110,6 +125,14 @@ export class UserService extends ApiService {
           throw error;
         }
       }
+    }
+    if (!searchable) {
+      throw new InvalidError(`"${reference}" is too long to find a user by`, {
+        hint: "Name the user by their id instead. Run `user list` to find it.",
+        details: {
+          reference,
+        },
+      });
     }
     throw new NotFoundError(`No user named "${reference}"`, {
       hint: "Run `user list` to see the users this project has.",

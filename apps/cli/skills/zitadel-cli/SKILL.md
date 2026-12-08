@@ -270,6 +270,8 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `E_NOT_FOUND` before anything is asked.
   - An identifier that users of more than one schema share fails with
     `E_CONFLICT`: name the user by their id instead.
+  - An identifier of 256 characters or more fails with `E_VALIDATION`,
+    because the server searches only that many: name the user by their id.
   - Adding to a deactivated team fails with `E_NOT_FOUND`, and adding a user
     who is not active fails with `E_CONFLICT`: reactivate the user first.
     Removing a member of a deactivated team works.

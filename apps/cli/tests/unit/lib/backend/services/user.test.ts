@@ -4,7 +4,7 @@ import { describe, expect } from "vitest";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
-import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/backend/errors";
+import { ConflictError, ForbiddenError, InvalidError, NotFoundError } from "@/lib/backend/errors";
 import { UserService } from "@/lib/backend/services/user";
 import { answering, refusal } from "@tests/helpers/api-answers";
 
@@ -164,6 +164,36 @@ describe("UserService.get", () => {
       });
 
       await expect(new UserService(client).get("ada@example.com")).resolves.toEqual(ADA);
+    });
+  });
+
+  describe("when the reference folds to as many characters as the server searches by", () => {
+    it("refuses it rather than search by an identifier the server cuts short", async ({
+      server,
+      client,
+    }) => {
+      const reference = `${"ß".repeat(128)}a`;
+      answering(server, "queryUsers", {
+        users: [{ id: "user_1", identifier: reference }],
+      });
+
+      const error = await rejectionOf(() => {
+        return new UserService(client).get(reference);
+      });
+
+      expect(error).toBeInstanceOf(InvalidError);
+      expect(error).toMatchObject({
+        message: `"${reference}" is too long to find a user by`,
+        hint: "Name the user by their id instead. Run `user list` to find it.",
+        details: { reference },
+      });
+    });
+
+    it("still reads it as a user id", async ({ server, client }) => {
+      const reference = `user_${"a".repeat(256)}`;
+      answering(server, "getUser", { id: reference });
+
+      await expect(new UserService(client).get(reference)).resolves.toEqual({ id: reference });
     });
   });
 });
