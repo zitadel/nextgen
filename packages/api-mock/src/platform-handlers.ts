@@ -443,15 +443,15 @@ type ApplicationRevisionRecord = {
 /**
  * One operation policy (ADR 066), as the CLI's policy syncer publishes it.
  *
- * Keyed by `id`; `operation` is what dedupes a write. A project has one policy
+ * Keyed by `id`; `name` is what dedupes a write. A project has one policy
  * per operation, and every publish appends a revision beneath its id, so a
- * second `POST /policies` for the same operation revises it — which is what
+ * second `POST /policies` for the same name revises it — which is what
  * keeps the CLI's `plan`/`apply` idempotent. Revisions are oldest first.
  */
 type PolicyRecord = {
   id: string;
   projectId: string;
-  operation: string;
+  name: string;
   createdAt: string;
   seq: number;
   revisions: Array<{ revisionId: string; config: Record<string, unknown>; createdAt: string }>;
@@ -921,7 +921,7 @@ function policyResponse(
     id: record.id,
     revision_id: revision.revisionId,
     project_id: record.projectId,
-    operation: record.operation,
+    policy: record.name,
     config: revision.config,
     created_at: record.createdAt,
     updated_at: revision.createdAt,
@@ -931,7 +931,7 @@ function policyResponse(
 /** The newest revision of a policy; a stored policy always has one. */
 /**
  * The violation the template's config rule `min_length_not_above_max_length`
- * (internal/policy/templates/auth.factor.password.set.json) reports.
+ * (internal/policy/templates/password.json) reports.
  */
 const MIN_ABOVE_MAX_VIOLATION = {
   config_rule: "min_length_not_above_max_length",
@@ -949,18 +949,18 @@ function policyRuleViolated(config: Record<string, unknown>): boolean {
 }
 
 /**
- * Publish config as the operation's newest revision, creating the policy on
+ * Publish config as the newest revision of the named policy, creating the policy on
  * the first publish. With `reuseUnchanged`, a config equal to the newest
  * revision's reuses it, as a release build does.
  */
 function publishPolicyRevision(
   projectId: string,
-  operation: string,
+  name: string,
   config: Record<string, unknown>,
   { reuseUnchanged = false }: { reuseUnchanged?: boolean } = {},
 ): { record: PolicyRecord; revision: PolicyRecord["revisions"][number] } {
   const existing = [...store.policies.values()].find(
-    (record) => record.projectId === projectId && record.operation === operation,
+    (record) => record.projectId === projectId && record.name === name,
   );
   if (reuseUnchanged && existing) {
     const newest = newestRevision(existing);
@@ -975,7 +975,7 @@ function publishPolicyRevision(
     : {
         id: `pol_${shortId()}`,
         projectId,
-        operation,
+        name,
         createdAt: now,
         seq: ++store.lastSeq,
         revisions: [revision],
@@ -985,11 +985,11 @@ function publishPolicyRevision(
 }
 
 /**
- * The publish body as the server decodes it: one branch per operation, each
+ * The publish body as the server decodes it: one branch per policy, each
  * with its own closed config, while an extra top-level key (the file's
  * `$schema`) is ignored.
  */
-const PublishPolicyLooseBody = z.discriminatedUnion("operation", [
+const PublishPolicyLooseBody = z.discriminatedUnion("policy", [
   clientAdmitPolicyFileSchema.loose(),
   passwordSetPolicyFileSchema.loose(),
   userCreatePolicyFileSchema.loose(),
@@ -1002,9 +1002,9 @@ const [clientAdmitEvaluateBody, passwordSetEvaluateBody, userCreateEvaluateBody]
  * The evaluate body as the server decodes it. The generated schema is not
  * strict (orval's `strict.body: false`), so it would drop an unknown key the
  * server refuses with `req.invalid`: `config`, `input` and `facts` are closed
- * here, per operation, while an extra top-level key is ignored, as on publish.
+ * here, per policy, while an extra top-level key is ignored, as on publish.
  */
-const EvaluatePolicyStrictBody = z.discriminatedUnion("operation", [
+const EvaluatePolicyStrictBody = z.discriminatedUnion("policy", [
   clientAdmitEvaluateBody.extend({
     config: clientAdmitPolicyFileSchema.shape.config,
     input: z.strictObject(clientAdmitEvaluateBody.shape.input.shape),
@@ -1490,7 +1490,7 @@ function bundleResourceHandle(kind: string, resource: Record<string, unknown>): 
     return typeof resource.slug === "string" ? resource.slug : "application";
   }
   if (kind === "policy") {
-    return typeof resource.operation === "string" ? resource.operation : "policy";
+    return typeof resource.policy === "string" ? resource.policy : "policy";
   }
   return "default";
 }
@@ -4092,7 +4092,7 @@ export function setupPlatformHandlers() {
       if (!body.ok) {
         return body.response;
       }
-      const { operation, config } = body.data;
+      const { policy, config } = body.data;
       if (policyRuleViolated(config)) {
         return HttpResponse.json(
           errorBody("pol.invalid", "policy: invalid", {
@@ -4101,7 +4101,7 @@ export function setupPlatformHandlers() {
           { status: 400 },
         );
       }
-      const { record, revision } = publishPolicyRevision(query.data.project_id, operation, config);
+      const { record, revision } = publishPolicyRevision(query.data.project_id, policy, config);
 
       const out = parseOut(PublishPolicyResponse, policyResponse(record, revision));
       if (!out.ok) {
@@ -4134,12 +4134,12 @@ export function setupPlatformHandlers() {
         );
       }
       const decision = ((evaluation) => {
-        switch (evaluation.operation) {
-          case "auth.client.admit":
+        switch (evaluation.policy) {
+          case "client_admission":
             return evaluateClientAdmit(evaluation.config, evaluation.input.client_id);
-          case "user.create":
+          case "sign_up":
             return evaluateUserCreate(evaluation.config, evaluation.input.solved_challenge);
-          case "auth.factor.password.set":
+          case "password":
             return evaluatePasswordSet(evaluation.config, evaluation.input.password, {
               self_service: evaluation.facts?.self_service ?? true,
               history_matches: evaluation.facts?.history_matches ?? [],
@@ -4161,7 +4161,7 @@ export function setupPlatformHandlers() {
       // First published first; `seq` stands in for created_at.
       const records = [...store.policies.values()]
         .filter((record) => record.projectId === query.data.project_id)
-        .filter((record) => !query.data.operation || record.operation === query.data.operation)
+        .filter((record) => !query.data.policy || record.name === query.data.policy)
         .sort((a, b) => a.seq - b.seq);
       const paged = pageOf(records, query.data.limit, query.data.page_token);
       if (!paged.ok) {

@@ -135,7 +135,7 @@ post:
                           - https://shop.example.com/callback
                         secret: '${{ SHOP_WEB_CLIENT_SECRET }}'
                 policies:
-                  - operation: auth.factor.password.set
+                  - policy: password
                     config:
                       min_length: 12
                 branding:

@@ -11,7 +11,19 @@
         "name": "useUser",
         "why": "Solid libraries name a hook that reads state shared across the page use* (useContext, useWindowSize, useAuth), and useUser returns a store that the shared session subscription updates, so reading user.status in JSX stays reactive."
       },
-      "extras": []
+      "extras": [
+        "useMyProfile",
+        "useMyUserSchema",
+        "useMySessionDetails",
+        "useMySessions",
+        "useMyPasskeys",
+        "useMyIdentityLinks",
+        "useMyConsents",
+        "useMyPasswordState",
+        "useMyAccessTokens",
+        "useMyTeams",
+        "useMyProjects"
+      ]
     }
   }
 }

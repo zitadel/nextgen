@@ -11,13 +11,13 @@ import (
 // EvaluatePolicyInput is one dry run: the config to evaluate and what the
 // operation's request carries and would look up, for the operation named.
 type EvaluatePolicyInput struct {
-	Operation string
-	Config    map[string]any
-	// PasswordSet is the request of an [OperationPasswordSet] dry run.
+	Name   string
+	Config map[string]any
+	// PasswordSet is the request of an [domain.PolicyPassword] dry run.
 	PasswordSet *PasswordSetEvaluation
-	// UserCreate is the request of an [OperationUserCreate] dry run.
+	// UserCreate is the request of an [domain.PolicySignUp] dry run.
 	UserCreate *UserCreateEvaluation
-	// ClientAdmit is the request of an [OperationClientAdmit] dry run.
+	// ClientAdmit is the request of an [domain.PolicyClientAdmission] dry run.
 	ClientAdmit *ClientAdmitEvaluation
 }
 
@@ -60,22 +60,22 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 	ctx, end := startSpan(ctx, "PolicyService.Evaluate")
 	defer end(&err)
 
-	raw, err := s.canonicalConfig(ctx, in.Operation, in.Config)
+	raw, err := s.canonicalConfig(ctx, in.Name, in.Config)
 	if err != nil {
 		return nil, err
 	}
-	inst, err := policyInstance(in.Operation, raw)
+	inst, err := policyInstance(in.Name, raw)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to decode policy config")
 	}
 	// No recorder: a dry run writes no events.
 	gates := NewPolicyGates(s.engine, instanceResolver{inst}, nil)
-	switch in.Operation {
-	case OperationPasswordSet:
+	switch in.Name {
+	case domain.PolicyPassword:
 		if in.PasswordSet == nil {
 			return nil, domain.ErrInternal(errors.New("no password set to evaluate"))
 		}
-		shared, err := gates.Gate(OperationPasswordSet)
+		shared, err := gates.Gate(domain.PolicyPassword, domain.OperationPasswordSet)
 		if err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to evaluate the password policy")
 		}
@@ -88,7 +88,7 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 			SelfService: in.PasswordSet.SelfService,
 		})
 		return passwordDecision(err)
-	case OperationUserCreate:
+	case domain.PolicySignUp:
 		if in.UserCreate == nil {
 			return nil, domain.ErrInternal(errors.New("no sign-up to evaluate"))
 		}
@@ -97,17 +97,17 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 			return nil, domain.ErrInternal(err).WithMessage("failed to evaluate the user create policy")
 		}
 		return userCreateDecision(gate.CheckSolved(ctx, "", in.UserCreate.SolvedChallenge))
-	case OperationClientAdmit:
+	case domain.PolicyClientAdmission:
 		if in.ClientAdmit == nil {
 			return nil, domain.ErrInternal(errors.New("no client to evaluate"))
 		}
 		gate := &ClientAdmissionPolicy{engine: s.engine, resolver: instanceResolver{inst}}
 		return clientAdmitDecision(gate.Check(ctx, "", "", in.ClientAdmit.ClientID))
 	default:
-		// The config passed its template, so the operation exists; it only has
+		// The config passed its template, so the policy exists; it only has
 		// no dry run yet. TestPolicyService_EvaluateCoversEveryTemplate fails
 		// when a template lands without its case here.
-		return nil, domain.ErrPolicyInvalid(nil, nil).WithMessage("policy: invalid: no dry run for operation " + in.Operation)
+		return nil, domain.ErrPolicyInvalid(nil, nil).WithMessage("policy: invalid: no dry run for policy " + in.Name)
 	}
 }
 

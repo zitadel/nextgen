@@ -433,7 +433,7 @@ admitted operations too (`policy.evaluate.allowed`) on a server whose operator
 set `events.policy.decisions` to `all`; one set to `none` records neither.
 The list holds both policies' decisions, and `payload.operation` tells them
 apart (`auth.factor.password.set`, `user.create`); the client admission policy
-(`auth.client.admit`) records none. For one policy alone, take its `id` from
+(`client_admission`) records none. For one policy alone, take its `id` from
 `policy list --json` and add `--filter entity_id=<policy-id>` to the type
 filter.
 
@@ -679,7 +679,10 @@ Common error codes point at their own fix in `next_commands`:
   project variable that does not exist; `details.variable` is the name. Publish it
   with `variable set NAME` (add `--secret` for the secret), then retry.
 - `E_LOCAL_SERVER_NOT_RUNNING`: start the local runtime, then retry with
-  `--server local`.
+  `--server local`. When a server another directory started is running,
+  `details.running_url` and `details.running_directory` name it; the CLI never
+  uses it on its own, so pass `--server <running_url>` only if that server is
+  the one the user means.
 - `E_NOT_FOUND`: an HTTP 404 — a missing resource, an operation the server's
   version does not have (`details.body.code` is `req.not_found`; a server
   from before the API moved under `/api/v1` answers every call so), or a
@@ -959,11 +962,11 @@ In an existing Nuxt app, `setup` replaces `app/app.vue` (or the root `app.vue`) 
 or still Nuxt's unchanged starter, which renders `<NuxtWelcome />` and nothing else, so the pages it writes
 render. Any other `app.vue` is left as it is.
 `setup` also writes the password policy, which its first deploy publishes
-(`.zitadel/policies/auth.factor.password.set.json`), with a minimum length of
+(`.zitadel/policies/password.json`), with a minimum length of
 15, NIST's minimum for password-only sign-in and the wizard's default. Pass
 `--password-min-length <n>` only when the user asks for another value (`0` sets
 none), and give test users passwords at least that long. It writes the
-sign-up policy (`.zitadel/policies/user.create.json`) too, which that deploy
+sign-up policy (`.zitadel/policies/sign_up.json`) too, which that deploy
 publishes: the default, the built-in proof of work every password or passkey
 sign-up solves with or without the file; sign-in provider sign-ups are not
 challenged. A server too old to take it gets a warning and no file; a file
@@ -1290,8 +1293,8 @@ files in `.zitadel/` hold the same handle (`E_CONFLICT`), or when two pinned
 handles would be written to one file (`E_CONFLICT`).
 `policy test` reads every file under `.zitadel/policies/`; a file that is not
 valid JSON is listed, as text, in `details.issues` of its `E_VALIDATION`
-(naming one operation limits that to its own files).
-A third operation has a policy `setup` does not write: `auth.client.admit`,
+(naming one policy limits that to its own files).
+A third policy is one `setup` does not write: `client_admission`,
 whose `document_hosts` lists the hosts an authorization server admits OAuth
 clients from by their client ID metadata document. A case of its test file
 names a `client_id` (`{"input": {"client_id": "https://client.example.com/oauth/client-metadata.json"}}`)

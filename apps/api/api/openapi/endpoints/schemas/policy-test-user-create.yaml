@@ -2,14 +2,12 @@ title: UserCreatePolicyTest
 type: object
 description: Test cases for the sign-up policy, checked before a sign-up creates a user.
 required:
-  - operation
+  - policy
   - cases
 properties:
-  operation:
-    type: string
-    enum:
-      - user.create
-    description: The operation whose policy the cases test.
+  policy:
+    description: The name of the policy the cases test.
+    $ref: ../../components/schemas/sign-up-policy-name.yaml
   cases:
     type: array
     minItems: 1

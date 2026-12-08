@@ -1,0 +1,22 @@
+---
+title: Angular hooks
+description: Every Angular hook in @zitadel/sdk-angular, one page per hook.
+---
+
+| Hook | Returns | Use it for |
+| --- | --- | --- |
+| [`injectSession`](/docs/sdks/angular/hooks/inject-session) | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
+| [`injectUser`](/docs/sdks/angular/hooks/inject-user) | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
+| [`injectMyProfile`](/docs/sdks/angular/hooks/inject-my-profile) | `status`, `data`, `error`, `refresh()` | An account page that shows the user's profile. |
+| [`injectMyUserSchema`](/docs/sdks/angular/hooks/inject-my-user-schema) | `status`, `data`, `error`, `refresh()` | A profile form that follows the user's schema. |
+| [`injectMySessionDetails`](/docs/sdks/angular/hooks/inject-my-session-details) | `status`, `data`, `error`, `refresh()` | A page that shows how and when the user signed in. |
+| [`injectMySessions`](/docs/sdks/angular/hooks/inject-my-sessions) | `status`, `data`, `error`, `refresh()` | A list of the devices the user is signed in on. |
+| [`injectMyPasskeys`](/docs/sdks/angular/hooks/inject-my-passkeys) | `status`, `data`, `error`, `refresh()` | A security page that lists the user's passkeys. |
+| [`injectMyIdentityLinks`](/docs/sdks/angular/hooks/inject-my-identity-links) | `status`, `data`, `error`, `refresh()` | A page that lists the accounts the user signs in with, such as Google. |
+| [`injectMyConsents`](/docs/sdks/angular/hooks/inject-my-consents) | `status`, `data`, `error`, `refresh()` | A privacy page that lists the apps the user granted access to. |
+| [`injectMyPasswordState`](/docs/sdks/angular/hooks/inject-my-password-state) | `status`, `data`, `error`, `refresh()` | A security page that offers to set or change the password. |
+| [`injectMyAccessTokens`](/docs/sdks/angular/hooks/inject-my-access-tokens) | `status`, `data`, `error`, `refresh()` | A developer settings page that lists the user's tokens. |
+| [`injectMyTeams`](/docs/sdks/angular/hooks/inject-my-teams) | `status`, `data`, `error`, `refresh()` | A menu or page that lists the user's teams. |
+| [`injectMyProjects`](/docs/sdks/angular/hooks/inject-my-projects) | `status`, `data`, `error`, `refresh()` | A project switcher. |
+
+Import them from `@zitadel/sdk-angular`. [Session, user and account hooks](/docs/sdks/hooks) describes what they return and how they behave on a server.

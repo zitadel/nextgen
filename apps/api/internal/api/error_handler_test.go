@@ -533,13 +533,13 @@ func TestInvalidRequestFieldsNameTheDiscriminator(t *testing.T) {
 		}
 		want []string
 	}{
-		{name: "an empty body", operation: "evaluatePolicy", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: []string{"operation"}},
-		{name: "no variant's value", operation: "evaluatePolicy", body: `{"operation":"s3cr3t-value-xyz"}`, into: &api.EvaluatePolicyRequest{}, want: []string{"operation"}},
-		{name: "a value that is no string", operation: "evaluatePolicy", body: `{"operation":5}`, into: &api.EvaluatePolicyRequest{}, want: []string{"operation"}},
+		{name: "an empty body", operation: "evaluatePolicy", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: []string{"policy"}},
+		{name: "no variant's value", operation: "evaluatePolicy", body: `{"policy":"s3cr3t-value-xyz"}`, into: &api.EvaluatePolicyRequest{}, want: []string{"policy"}},
+		{name: "a value that is no string", operation: "evaluatePolicy", body: `{"policy":5}`, into: &api.EvaluatePolicyRequest{}, want: []string{"policy"}},
 		{name: "another operation's discriminator", operation: "createInvitation", body: `{}`, into: &api.CreateInvitationRequest{}, want: []string{"type"}},
 		{name: "a discriminator below the top, in a list", operation: "buildRelease", body: `{"bundle":{"schemas":[{"title":"x"}]}}`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas.kind"}},
 		{name: "nothing invented for an operation whose document names none", operation: "", body: `{}`, into: &api.EvaluatePolicyRequest{}, want: nil},
-		{name: "not the discriminator of a body that is no JSON", operation: "evaluatePolicy", body: `{"operation":"user.create","input":`, into: &api.EvaluatePolicyRequest{}, want: nil},
+		{name: "not the discriminator of a body that is no JSON", operation: "evaluatePolicy", body: `{"policy":"sign_up","input":`, into: &api.EvaluatePolicyRequest{}, want: nil},
 		{name: "not the discriminator of a body cut short below the top", operation: "buildRelease", body: `{"bundle":{"schemas":[{"kind":"user","title":`, into: &api.BuildReleaseRequest{}, want: []string{"bundle.schemas"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -558,11 +558,11 @@ func TestInvalidRequestFieldsNameTheDiscriminator(t *testing.T) {
 func TestBodyDiscriminatorsReadTheDocument(t *testing.T) {
 	t.Parallel()
 	found := bodyDiscriminators()
-	require.Equal(t, map[string]string{"": "operation"}, found["evaluatePolicy"])
-	require.Equal(t, map[string]string{"": "operation"}, found["publishPolicy"])
+	require.Equal(t, map[string]string{"": "policy"}, found["evaluatePolicy"])
+	require.Equal(t, map[string]string{"": "policy"}, found["publishPolicy"])
 	require.Equal(t, map[string]string{"": "kind"}, found["publishSchema"])
 	require.Equal(t, map[string]string{"": "type"}, found["createInvitation"])
-	require.Equal(t, map[string]string{"bundle.schemas": "kind", "bundle.policies": "operation"}, found["buildRelease"])
+	require.Equal(t, map[string]string{"bundle.schemas": "kind", "bundle.policies": "policy"}, found["buildRelease"])
 }
 
 // unmappedClientCodes are the codes errorResponse answers with 500 only because
