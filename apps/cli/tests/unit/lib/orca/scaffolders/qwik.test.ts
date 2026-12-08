@@ -11,13 +11,10 @@ import {
   describeNodeEngines,
   projectIn,
   scaffoldingCalls,
-  seedFiles,
-  survivors,
 } from "@tests/helpers/node-engines";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
 const mockSpawn = vi.mocked(execaSync);
-const STARTERS = ["src/app.tsx", "src/app.css"];
 
 /**
  * Reads a file the scaffolder wrote.
@@ -48,14 +45,17 @@ const TEMPLATE_FILES: Record<string, string> = {
 };
 
 /**
- * Runs the scaffolder in a folder that holds what create-vite leaves, with the starter demo.
+ * Runs the scaffolder in a folder that holds what create-vite leaves, starter demo included.
  *
  * @param dir - A fresh temporary directory.
  * @returns The project folder.
  */
 async function scaffolded(dir: string): Promise<string> {
-  const cwd = await projectIn(dir, TEMPLATE_FILES);
-  await seedFiles(cwd, STARTERS);
+  const cwd = await projectIn(dir, {
+    ...TEMPLATE_FILES,
+    "src/app.tsx": "starter",
+    "src/app.css": "starter",
+  });
   await new QwikScaffolder(SUPPORTED_NODE).scaffold(cwd, "qwik");
   return cwd;
 }
@@ -80,7 +80,8 @@ describe("QwikScaffolder", () => {
       "qwik-ts",
     ]);
     expect(opts).toMatchObject({ cwd });
-    expect(await survivors(cwd, STARTERS)).toEqual([]);
+    expect(await new Folder(cwd).stat("src/app.tsx")).toBeUndefined();
+    expect(await new Folder(cwd).stat("src/app.css")).toBeUndefined();
   });
 
   it("migrates the generated app to Qwik 2 and never pins vite to v7", async ({ dir }) => {

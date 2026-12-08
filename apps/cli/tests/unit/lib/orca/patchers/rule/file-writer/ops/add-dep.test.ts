@@ -1,9 +1,11 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
-import { Folder } from "@/lib/folder";
 import { AddDepOp } from "@/lib/orca/patchers/rule/file-writer/ops/add-dep";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
 
@@ -16,7 +18,7 @@ async function nextOf(
   manifest: object,
   op: { name: string; version: string; dev?: boolean },
 ) {
-  await new Folder(dir).writeText("package.json", JSON.stringify(manifest, null, 2));
+  await writeFile(join(dir, "package.json"), JSON.stringify(manifest, null, 2));
   const change = await new AddDepOp({ kind: "add-dep", ...op }).plan(workspaceIn(dir));
 
   return change.kind === "file" ? JSON.parse(change.next) : undefined;
@@ -32,7 +34,7 @@ describe("AddDepOp", () => {
   });
 
   it("adds the dependency, and names it for the report", async ({ dir }) => {
-    await new Folder(dir).writeText("package.json", "{}");
+    await writeFile(join(dir, "package.json"), "{}");
 
     const change = await new AddDepOp({ kind: "add-dep", name: "a", version: "^1" }).plan(
       workspaceIn(dir),
@@ -61,7 +63,7 @@ describe("AddDepOp", () => {
   });
 
   it("leaves the file as it is when the dependency is already at that version", async ({ dir }) => {
-    await new Folder(dir).writeText("package.json", '{"dependencies":{"a":"^1"}}');
+    await writeFile(join(dir, "package.json"), '{"dependencies":{"a":"^1"}}');
 
     const change = await new AddDepOp({ kind: "add-dep", name: "a", version: "^1" }).plan(
       workspaceIn(dir),
@@ -80,7 +82,7 @@ describe("AddDepOp", () => {
   });
 
   it("never demotes a runtime dependency to a dev one", async ({ dir }) => {
-    await new Folder(dir).writeText("package.json", '{"dependencies":{"a":"^1"}}');
+    await writeFile(join(dir, "package.json"), '{"dependencies":{"a":"^1"}}');
 
     const change = await new AddDepOp({
       kind: "add-dep",

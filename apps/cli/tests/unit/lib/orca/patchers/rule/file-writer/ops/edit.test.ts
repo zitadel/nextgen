@@ -1,10 +1,10 @@
+import { chmod, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 
-import { Folder } from "@/lib/folder";
 import { EditOp } from "@/lib/orca/patchers/rule/file-writer/ops/edit";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
 
@@ -14,7 +14,7 @@ function workspaceIn(cwd: string) {
 
 describe("EditOp", () => {
   it("hands the edit what the file holds, and asks for what it returns", async ({ dir }) => {
-    await new Folder(dir).writeText("a.ts", "held");
+    await writeFile(join(dir, "a.ts"), "held");
 
     const change = await new EditOp({
       kind: "edit",
@@ -36,8 +36,8 @@ describe("EditOp", () => {
   });
 
   it("keeps the mode of the file it edits", async ({ dir }) => {
-    await new Folder(dir).writeText("a.ts", "held");
-    await new Folder(dir).chmod("a.ts", 0o640);
+    await writeFile(join(dir, "a.ts"), "held");
+    await chmod(join(dir, "a.ts"), 0o640);
 
     const change = await new EditOp({ kind: "edit", path: "a.ts", edit: () => "new" }).plan(
       workspaceIn(dir),
@@ -47,7 +47,7 @@ describe("EditOp", () => {
   });
 
   it("takes a single path or a list of candidates", async ({ dir }) => {
-    await new Folder(dir).writeText("b.ts", "held");
+    await writeFile(join(dir, "b.ts"), "held");
 
     const single = await new EditOp({ kind: "edit", path: "b.ts", edit: () => "n" }).plan(
       workspaceIn(dir),

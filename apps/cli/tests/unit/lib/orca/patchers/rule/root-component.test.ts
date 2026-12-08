@@ -1,3 +1,6 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+
 import { describe, expect } from "vitest";
 
 import {
@@ -6,7 +9,6 @@ import {
   type RootMount,
   viteEntry,
 } from "@/lib/orca/patchers/rule/root-component";
-import { Folder } from "@/lib/folder";
 import { it } from "@tests/fixtures";
 
 /** A React root, as the React patcher writes and mounts it. */
@@ -27,7 +29,8 @@ const REACT_ROOT: RootMount = {
  */
 async function project(cwd: string, files: Record<string, string>): Promise<string> {
   for (const [path, contents] of Object.entries(files)) {
-    await new Folder(cwd).writeText(path, contents);
+    await mkdir(dirname(join(cwd, path)), { recursive: true });
+    await writeFile(join(cwd, path), contents);
   }
   return cwd;
 }

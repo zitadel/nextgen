@@ -1,11 +1,11 @@
 import { execaSync } from "execa";
-import { mkdir, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import { type MockInstance, beforeEach, describe, expect, vi } from "vitest";
 
 import { it } from "@tests/fixtures";
 
+import { Folder } from "@/lib/folder";
 import type { AbstractCLIScaffolder } from "@/lib/orca/scaffolders/cli";
 import { NODE_ENGINES_TIMEOUT_MS, describeAcceptedNode } from "@/lib/orca/scaffolders/node-engines";
 import { warnings } from "@/lib/ui";
@@ -141,48 +141,11 @@ export async function projectIn(
   dir: string,
   files: Readonly<Record<string, string>> = {},
 ): Promise<string> {
-  const path = join(dir, "proj");
-  await mkdir(path, { recursive: true });
+  const project = await Folder.create(join(dir, "proj"));
   for (const [name, text] of Object.entries(files)) {
-    await mkdir(dirname(join(path, name)), { recursive: true });
-    await writeFile(join(path, name), text);
+    await project.writeText(name, text);
   }
-  return path;
-}
-
-/**
- * Writes a starter file at each path, as a framework CLI leaves them.
- *
- * @param cwd - The project folder.
- * @param paths - Paths relative to `cwd`.
- */
-export async function seedFiles(cwd: string, paths: ReadonlyArray<string>): Promise<void> {
-  for (const path of paths) {
-    await mkdir(dirname(join(cwd, path)), { recursive: true });
-    await writeFile(join(cwd, path), "starter");
-  }
-}
-
-/**
- * The paths that still hold something.
- *
- * @param cwd - The project folder.
- * @param paths - Paths relative to `cwd`.
- * @returns The ones that exist.
- */
-export async function survivors(cwd: string, paths: ReadonlyArray<string>): Promise<string[]> {
-  const found: string[] = [];
-  for (const path of paths) {
-    if (
-      await stat(join(cwd, path)).then(
-        () => true,
-        () => false,
-      )
-    ) {
-      found.push(path);
-    }
-  }
-  return found;
+  return project.rootDir;
 }
 
 /**

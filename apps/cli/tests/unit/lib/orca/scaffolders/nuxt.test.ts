@@ -4,6 +4,7 @@ import { describe, expect, vi, beforeEach } from "vitest";
 
 import { it } from "@tests/fixtures";
 
+import { Folder } from "@/lib/folder";
 import { frameworkCli } from "@/lib/orca/scaffolders/framework-clis";
 import { NuxtScaffolder } from "@/lib/orca/scaffolders/nuxt";
 import {
@@ -11,8 +12,6 @@ import {
   describeNodeEngines,
   projectIn,
   scaffoldingCalls,
-  seedFiles,
-  survivors,
 } from "@tests/helpers/node-engines";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
@@ -30,9 +29,7 @@ describe("NuxtScaffolder", () => {
   it("runs nuxi init on a starter commit without an install, then removes the starter app.vue", async ({
     dir,
   }) => {
-    const cwd = await projectIn(dir);
-    const starters = ["app/app.vue", "app.vue"];
-    await seedFiles(cwd, starters);
+    const cwd = await projectIn(dir, { "app/app.vue": "starter", "app.vue": "starter" });
     mockSpawn.mockReturnValue(spawnOk());
 
     await new NuxtScaffolder(SUPPORTED_NODE).scaffold(cwd, "nuxt");
@@ -56,7 +53,8 @@ describe("NuxtScaffolder", () => {
     ]);
     expect(opts).toMatchObject({ cwd: cwd });
     // Nuxt 4 puts app.vue under app/; older Nuxt at the root — both removed.
-    expect(await survivors(cwd, starters)).toEqual([]);
+    expect(await new Folder(cwd).stat("app/app.vue")).toBeUndefined();
+    expect(await new Folder(cwd).stat("app.vue")).toBeUndefined();
   });
 
   describeNodeEngines({

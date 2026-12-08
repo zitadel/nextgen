@@ -1,9 +1,11 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 import { write } from "@tests/helpers/git-repo";
 import { FRAMEWORK_IDS } from "@tests/helpers/framework-ids";
-import { Folder } from "@/lib/folder";
 import type { FileOp, ScaffoldPlan } from "@/lib/orca/patchers/rule/file-writer/types";
 import { ReactPatcher } from "@/lib/orca/patchers/rule/react";
 import type { PatchContext } from "@/lib/orca/patchers/types";
@@ -127,7 +129,7 @@ describe("ReactPatcher.repair", () => {
 
     await new ReactPatcher().repair(ctx(), repairOpts(dir));
 
-    expect(await new Folder(dir).readIfExists("vite.config.ts")).toContain("zitadel:proxy:v4");
+    expect(await readFile(join(dir, "vite.config.ts"), "utf8")).toContain("zitadel:proxy:v4");
   });
 
   it("migrates the proxy an earlier CLI wrote once the client passes the publishable key", async ({
@@ -142,7 +144,7 @@ describe("ReactPatcher.repair", () => {
 
     await new ReactPatcher().repair(ctx(), repairOpts(dir));
 
-    expect(await new Folder(dir).readIfExists("vite.config.ts")).toContain("zitadel:proxy:v5");
+    expect(await readFile(join(dir, "vite.config.ts"), "utf8")).toContain("zitadel:proxy:v5");
   });
 });
 
@@ -164,7 +166,7 @@ describe("ReactPatcher.repair for a client that predates the publishable key", (
 
     await new ReactPatcher().repair(ctx(), repairOpts(dir));
 
-    const config = await new Folder(dir).readIfExists("vite.config.ts");
+    const config = await readFile(join(dir, "vite.config.ts"), "utf8");
     expect(config).toContain("strictPort: true");
     expect(config).toContain("zitadel:proxy:v4");
     expect(config).not.toContain("zitadel:proxy:v5");
@@ -182,7 +184,7 @@ describe("ReactPatcher.repair for a client that predates the publishable key", (
 
     await new ReactPatcher().repair(ctx(), repairOpts(dir));
 
-    expect(await new Folder(dir).readIfExists("vite.config.ts")).not.toContain("zitadel:proxy:v5");
+    expect(await readFile(join(dir, "vite.config.ts"), "utf8")).not.toContain("zitadel:proxy:v5");
   });
 
   it("treats a publishableKey in a comment as no wiring", async ({ dir }) => {
@@ -195,7 +197,7 @@ describe("ReactPatcher.repair for a client that predates the publishable key", (
 
     await new ReactPatcher().repair(ctx(), repairOpts(dir));
 
-    expect(await new Folder(dir).readIfExists("vite.config.ts")).toContain("zitadel:proxy:v4");
+    expect(await readFile(join(dir, "vite.config.ts"), "utf8")).toContain("zitadel:proxy:v4");
   });
 
   it("reports the kept proxy as unknown with the reason, not as a failure", async ({ dir }) => {

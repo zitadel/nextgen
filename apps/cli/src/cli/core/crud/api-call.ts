@@ -1,9 +1,9 @@
 import { realpath } from "node:fs/promises";
-import { basename, dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { text } from "node:stream/consumers";
 
 import { ZitadelError } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 import { read } from "@/cli/core/flags";
 import { SAFE_ID } from "./shared";
 import { parseJsonObject } from "@/lib/json";
@@ -92,7 +92,7 @@ export class ApiCall {
    */
   static async readFile(path: string): Promise<string> {
     const real = await realpath(resolve(path));
-    const contents = await new Folder(dirname(real)).readIfExists(basename(real));
+    const contents = await File.at(real).readIfExists();
     if (contents === undefined) {
       throw Object.assign(new Error(`ENOENT: no such file or directory, open '${path}'`), {
         code: "ENOENT",

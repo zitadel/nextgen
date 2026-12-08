@@ -1,13 +1,15 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { describe, expect } from "vitest";
 
-import { Folder } from "@/lib/folder";
 import { ZitadelError } from "@/lib/errors";
 import { VueDetector } from "@/lib/orca/detectors/vue";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
 async function project(cwd: string, deps: Record<string, string>): Promise<string> {
-  await new Folder(cwd).writeText("package.json", JSON.stringify({ dependencies: deps }));
+  await writeFile(join(cwd, "package.json"), JSON.stringify({ dependencies: deps }));
   return cwd;
 }
 

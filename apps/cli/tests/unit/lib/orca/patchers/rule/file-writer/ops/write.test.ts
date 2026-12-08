@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -5,7 +6,6 @@ import { describe, expect } from "vitest";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
-import { Folder } from "@/lib/folder";
 import { WriteOp } from "@/lib/orca/patchers/rule/file-writer/ops/write";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
 
@@ -33,7 +33,7 @@ describe("WriteOp", () => {
   });
 
   it("refuses to replace a file that holds something else", async ({ dir }) => {
-    await new Folder(dir).writeText("a.txt", "theirs");
+    await writeFile(join(dir, "a.txt"), "theirs");
 
     const error = await rejectionOf(() =>
       new WriteOp({ kind: "write", path: "a.txt", contents: "c" }).plan(workspaceIn(dir)),
@@ -43,7 +43,7 @@ describe("WriteOp", () => {
   });
 
   it("replaces it when forced", async ({ dir }) => {
-    await new Folder(dir).writeText("a.txt", "theirs");
+    await writeFile(join(dir, "a.txt"), "theirs");
 
     const change = await new WriteOp({ kind: "write", path: "a.txt", contents: "c" }).plan(
       workspaceIn(dir, true),
@@ -53,7 +53,7 @@ describe("WriteOp", () => {
   });
 
   it("does not call a file that already holds the contents a conflict", async ({ dir }) => {
-    await new Folder(dir).writeText("a.txt", "c");
+    await writeFile(join(dir, "a.txt"), "c");
 
     const change = await new WriteOp({ kind: "write", path: "a.txt", contents: "c" }).plan(
       workspaceIn(dir),
@@ -63,7 +63,7 @@ describe("WriteOp", () => {
   });
 
   it("writes into a directory that does not exist yet", async ({ dir }) => {
-    await new Folder(dir).mkdir("sub");
+    await mkdir(join(dir, "sub"));
 
     const change = await new WriteOp({ kind: "write", path: "sub/a.txt", contents: "c" }).plan(
       workspaceIn(dir),

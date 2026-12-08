@@ -1,8 +1,10 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 
-import { Folder } from "@/lib/folder";
 import { AppendOp } from "@/lib/orca/patchers/rule/file-writer/ops/append";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
 
@@ -20,7 +22,7 @@ describe("AppendOp", () => {
   });
 
   it("starts the contents on a line of their own", async ({ dir }) => {
-    await new Folder(dir).writeText("a", "held");
+    await writeFile(join(dir, "a"), "held");
 
     const change = await new AppendOp({ kind: "append", path: "a", contents: "c\n" }).plan(
       workspaceIn(dir),
@@ -30,7 +32,7 @@ describe("AppendOp", () => {
   });
 
   it("adds nothing when the file already holds the marker", async ({ dir }) => {
-    await new Folder(dir).writeText("a", "held # zitadel\n");
+    await writeFile(join(dir, "a"), "held # zitadel\n");
 
     const change = await new AppendOp({
       kind: "append",
@@ -43,7 +45,7 @@ describe("AppendOp", () => {
   });
 
   it("treats an empty marker as no marker", async ({ dir }) => {
-    await new Folder(dir).writeText("a", "held\n");
+    await writeFile(join(dir, "a"), "held\n");
 
     const change = await new AppendOp({
       kind: "append",

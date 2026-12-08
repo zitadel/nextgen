@@ -1,9 +1,9 @@
+import { readFile } from "node:fs/promises";
 import { join, posix } from "node:path";
 
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect } from "vitest";
 
-import { Folder } from "@/lib/folder";
 import { MetaSchemas, type ProjectMetaSchema } from "@/lib/meta-schemas";
 import type { FileOp, ScaffoldPlan } from "@/lib/orca/patchers/rule/file-writer/types";
 import { ReactPatcher } from "@/lib/orca/patchers/rule/react";
@@ -203,7 +203,7 @@ describe("AbstractRulePatcher.patch", () => {
 
       await aRulePatcher().patch(aContext(), { cwd: dir, dryRun: false, force: false });
 
-      expect(await new Folder(dir).readIfExists(BRANDING)).toBe(metaSchemaContents(BRANDING));
+      expect(await readFile(join(dir, BRANDING), "utf8")).toBe(metaSchemaContents(BRANDING));
     });
   });
 });

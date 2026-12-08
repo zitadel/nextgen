@@ -11,7 +11,7 @@ import pWaitFor from "p-wait-for";
 import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "../local-server-error";
 import { isErrno } from "@/lib/errno";
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 import { EMPTY_ENV, type ResolvedEnv, envSummary } from "@/lib/server/local/env-vars";
 import type { BinaryRuntimeMetadata } from "@/lib/server/local/runtime";
 import type { LogSink } from "@/lib/server/local/server-log";
@@ -340,7 +340,7 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    * the file, not the process, so a stopped server's log is still there.
    */
   static async readLog(logPath: string): Promise<string> {
-    return (await new Folder(dirname(logPath)).readIfExists(basename(logPath))) ?? "";
+    return (await File.at(logPath).readIfExists()) ?? "";
   }
 
   /** The last `tail` lines of a server's log file, or an empty string if it has none yet. */

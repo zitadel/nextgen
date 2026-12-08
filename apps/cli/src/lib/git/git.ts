@@ -1,7 +1,7 @@
-import { basename, dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { execa } from "execa";
 
-import { Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 
 import { GitDidNotStartError, RepositoryError } from "./errors";
 
@@ -212,7 +212,7 @@ export class Git {
       return false;
     }
     const absolute = resolve(this.dir, path);
-    const entry = await new Folder(dirname(absolute)).stat(basename(absolute));
+    const entry = await File.at(absolute).stat();
 
     return entry !== undefined;
   }

@@ -1,10 +1,10 @@
+import { chmod, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 
-import { Folder } from "@/lib/folder";
 import { MkdirOp } from "@/lib/orca/patchers/rule/file-writer/ops/mkdir";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
 
@@ -28,8 +28,8 @@ describe("MkdirOp", () => {
   });
 
   it("finds a directory that is already there", async ({ dir }) => {
-    await new Folder(dir).mkdir("d");
-    await new Folder(dir).chmod("d", 0o700);
+    await mkdir(join(dir, "d"));
+    await chmod(join(dir, "d"), 0o700);
 
     const change = await new MkdirOp({ kind: "mkdir", path: "d", mode: 0o700 }).plan(
       workspaceIn(dir),
@@ -41,8 +41,8 @@ describe("MkdirOp", () => {
   it.skipIf(process.platform === "win32")(
     "finds a directory whose permissions have drifted",
     async ({ dir }) => {
-      await new Folder(dir).mkdir("d");
-      await new Folder(dir).chmod("d", 0o755);
+      await mkdir(join(dir, "d"));
+      await chmod(join(dir, "d"), 0o755);
 
       const change = await new MkdirOp({ kind: "mkdir", path: "d", mode: 0o700 }).plan(
         workspaceIn(dir),
@@ -53,7 +53,7 @@ describe("MkdirOp", () => {
   );
 
   it("does not call a directory drifted when no mode is asked for", async ({ dir }) => {
-    await new Folder(dir).mkdir("d");
+    await mkdir(join(dir, "d"));
 
     const change = await new MkdirOp({ kind: "mkdir", path: "d" }).plan(workspaceIn(dir));
 

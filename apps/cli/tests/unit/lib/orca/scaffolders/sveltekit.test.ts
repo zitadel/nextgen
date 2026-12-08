@@ -4,6 +4,7 @@ import { describe, expect, vi, beforeEach } from "vitest";
 
 import { it } from "@tests/fixtures";
 
+import { Folder } from "@/lib/folder";
 import { frameworkCli } from "@/lib/orca/scaffolders/framework-clis";
 import { SvelteKitScaffolder } from "@/lib/orca/scaffolders/sveltekit";
 import {
@@ -11,8 +12,6 @@ import {
   describeNodeEngines,
   projectIn,
   scaffoldingCalls,
-  seedFiles,
-  survivors,
 } from "@tests/helpers/node-engines";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
@@ -30,9 +29,10 @@ describe("SvelteKitScaffolder", () => {
   it("runs `sv create` without an install, then removes the starter +page.svelte", async ({
     dir,
   }) => {
-    const cwd = await projectIn(dir);
-    const starters = ["src/routes/+page.svelte", "src/routes/+layout.svelte"];
-    await seedFiles(cwd, starters);
+    const cwd = await projectIn(dir, {
+      "src/routes/+page.svelte": "starter",
+      "src/routes/+layout.svelte": "starter",
+    });
     mockSpawn.mockReturnValue(spawnOk());
 
     await new SvelteKitScaffolder(SUPPORTED_NODE).scaffold(cwd, "sveltekit");
@@ -52,7 +52,8 @@ describe("SvelteKitScaffolder", () => {
       "--no-install",
     ]);
     expect(opts).toMatchObject({ cwd: cwd });
-    expect(await survivors(cwd, starters)).toEqual([]);
+    expect(await new Folder(cwd).stat("src/routes/+page.svelte")).toBeUndefined();
+    expect(await new Folder(cwd).stat("src/routes/+layout.svelte")).toBeUndefined();
   });
 
   describeNodeEngines({

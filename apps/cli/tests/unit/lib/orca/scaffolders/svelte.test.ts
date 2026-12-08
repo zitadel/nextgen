@@ -4,6 +4,7 @@ import { describe, expect, vi, beforeEach } from "vitest";
 
 import { it } from "@tests/fixtures";
 
+import { Folder } from "@/lib/folder";
 import { frameworkCli, frameworkCliVersion } from "@/lib/orca/scaffolders/framework-clis";
 import { SvelteScaffolder } from "@/lib/orca/scaffolders/svelte";
 import {
@@ -11,8 +12,6 @@ import {
   describeNodeEngines,
   projectIn,
   scaffoldingCalls,
-  seedFiles,
-  survivors,
 } from "@tests/helpers/node-engines";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
@@ -28,9 +27,10 @@ beforeEach(() => {
 
 describe("SvelteScaffolder", () => {
   it("runs create-vite then removes the starter App.svelte/lib/Counter.svelte", async ({ dir }) => {
-    const cwd = await projectIn(dir);
-    const starters = ["src/App.svelte", "src/lib/Counter.svelte"];
-    await seedFiles(cwd, starters);
+    const cwd = await projectIn(dir, {
+      "src/App.svelte": "starter",
+      "src/lib/Counter.svelte": "starter",
+    });
     mockSpawn.mockReturnValue(spawnOk());
 
     await new SvelteScaffolder(SUPPORTED_NODE).scaffold(cwd, "svelte");
@@ -46,7 +46,8 @@ describe("SvelteScaffolder", () => {
       "svelte-ts",
     ]);
     expect(opts).toMatchObject({ cwd: cwd });
-    expect(await survivors(cwd, starters)).toEqual([]);
+    expect(await new Folder(cwd).stat("src/App.svelte")).toBeUndefined();
+    expect(await new Folder(cwd).stat("src/lib/Counter.svelte")).toBeUndefined();
   });
 
   describeNodeEngines({

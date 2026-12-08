@@ -4,6 +4,7 @@ import { describe, expect, vi, beforeEach } from "vitest";
 
 import { it } from "@tests/fixtures";
 
+import { Folder } from "@/lib/folder";
 import { frameworkCli, frameworkCliVersion } from "@/lib/orca/scaffolders/framework-clis";
 import { VueScaffolder } from "@/lib/orca/scaffolders/vue";
 import {
@@ -11,8 +12,6 @@ import {
   describeNodeEngines,
   projectIn,
   scaffoldingCalls,
-  seedFiles,
-  survivors,
 } from "@tests/helpers/node-engines";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
@@ -28,9 +27,10 @@ beforeEach(() => {
 
 describe("VueScaffolder", () => {
   it("runs create-vite then removes the starter App.vue/HelloWorld.vue", async ({ dir }) => {
-    const cwd = await projectIn(dir);
-    const starters = ["src/App.vue", "src/components/HelloWorld.vue"];
-    await seedFiles(cwd, starters);
+    const cwd = await projectIn(dir, {
+      "src/App.vue": "starter",
+      "src/components/HelloWorld.vue": "starter",
+    });
     mockSpawn.mockReturnValue(spawnOk());
 
     await new VueScaffolder(SUPPORTED_NODE).scaffold(cwd, "vue");
@@ -46,7 +46,8 @@ describe("VueScaffolder", () => {
       "vue-ts",
     ]);
     expect(opts).toMatchObject({ cwd: cwd });
-    expect(await survivors(cwd, starters)).toEqual([]);
+    expect(await new Folder(cwd).stat("src/App.vue")).toBeUndefined();
+    expect(await new Folder(cwd).stat("src/components/HelloWorld.vue")).toBeUndefined();
   });
 
   describeNodeEngines({

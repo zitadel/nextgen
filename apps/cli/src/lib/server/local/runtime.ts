@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "./local-server-error";
 
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 import { parseJsonObject } from "@/lib/json";
 import { ancestors } from "@/lib/paths";
 import { EMPTY_SUMMARY, type EnvSummary, isEnvSummary, LOCAL_DEFAULTS } from "./env-vars";
@@ -297,7 +297,7 @@ export async function findUpward(
  */
 async function isOwnFile(path: string): Promise<boolean> {
   try {
-    const entry = await new Folder(dirname(path)).stat(basename(path));
+    const entry = await File.at(path).stat();
     if (entry === undefined) {
       return false;
     }
@@ -595,7 +595,7 @@ function normalizeRuntimeMetadata(
  */
 async function nearestExistingDirectory(path: string): Promise<string> {
   for (const current of ancestors(path)) {
-    const info = await new Folder(dirname(current)).stat(basename(current));
+    const info = await File.at(current).stat();
     if (info === undefined) {
       continue;
     }

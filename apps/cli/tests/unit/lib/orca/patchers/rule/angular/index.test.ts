@@ -1,8 +1,10 @@
 import { runInNewContext } from "node:vm";
 
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { describe, expect } from "vitest";
 
-import { Folder } from "@/lib/folder";
 import { ZitadelError } from "@/lib/errors";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import { AngularPatcher } from "@/lib/orca/patchers/rule/angular";
@@ -174,7 +176,7 @@ describe("AngularPatcher.repair", () => {
 
     await new AngularPatcher().repair(ctx(), repairOpts(dir));
 
-    expect(await new Folder(dir).readIfExists("proxy.conf.cjs")).toBe(legacyProxy);
+    expect(await readFile(join(dir, "proxy.conf.cjs"), "utf8")).toBe(legacyProxy);
   });
 
   it("does not restore a deleted proxy while the root component predates the publishable key", async ({
@@ -190,7 +192,7 @@ describe("AngularPatcher.repair", () => {
     await new AngularPatcher().repair(ctx(), repairOpts(dir));
 
     expect(
-      await new Folder(dir).readIfExists("proxy.conf.cjs").catch(() => undefined),
+      await readFile(join(dir, "proxy.conf.cjs"), "utf8").catch(() => undefined),
     ).toBeUndefined();
   });
 
@@ -205,7 +207,7 @@ describe("AngularPatcher.repair", () => {
 
     await new AngularPatcher().repair(ctx(), repairOpts(dir));
 
-    expect(await new Folder(dir).readIfExists("proxy.conf.cjs")).toBe(proxyConfTemplate());
+    expect(await readFile(join(dir, "proxy.conf.cjs"), "utf8")).toBe(proxyConfTemplate());
   });
 });
 

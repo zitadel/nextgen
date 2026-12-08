@@ -1,6 +1,8 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { describe, expect } from "vitest";
 
-import { Folder } from "@/lib/folder";
 import { QwikRouterDetector } from "@/lib/orca/detectors/qwik-router";
 import { it } from "@tests/fixtures";
 
@@ -17,7 +19,7 @@ async function project(
   deps: Record<string, string>,
   field: "dependencies" | "devDependencies" = "dependencies",
 ): Promise<string> {
-  await new Folder(cwd).writeText("package.json", JSON.stringify({ [field]: deps }));
+  await writeFile(join(cwd, "package.json"), JSON.stringify({ [field]: deps }));
   return cwd;
 }
 

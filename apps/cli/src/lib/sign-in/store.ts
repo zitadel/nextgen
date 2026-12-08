@@ -2,7 +2,7 @@ import { basename, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { isErrno } from "@/lib/errno";
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 
 /** A person's sign-in at one server, as `zitadel login` stores it. */
 export type StoredSignIn = Readonly<{
@@ -94,7 +94,7 @@ export class SignInStore {
     }
     delete file.servers[origin];
     if (Object.keys(file.servers).length === 0) {
-      await new Folder(dirname(this.path)).remove(basename(this.path), { force: true });
+      await File.at(this.path).remove({ force: true });
     } else {
       await this.save(file);
     }
@@ -120,7 +120,7 @@ export class SignInStore {
     try {
       return await task();
     } finally {
-      await new Folder(dirname(lock)).remove(basename(lock), { force: true });
+      await File.at(lock).remove({ force: true });
     }
   }
 
@@ -152,7 +152,7 @@ export class SignInStore {
    */
   private async load(): Promise<CredentialsFile> {
     try {
-      const text = await new Folder(dirname(this.path)).readIfExists(basename(this.path));
+      const text = await File.at(this.path).readIfExists();
       const parsed = JSON.parse(text ?? "") as CredentialsFile;
       if (parsed?.version === 1 && typeof parsed.servers === "object" && parsed.servers !== null) {
         return parsed;
@@ -199,20 +199,19 @@ export function signInsPath(configDir: string): string {
  */
 async function clearStale(lock: string): Promise<void> {
   const guard = `${lock}.clearing`;
-  const folder = new Folder(dirname(lock));
   if (!(await createExclusive(guard))) {
     // A run that died clearing it left its guard, which goes stale the same way.
     if (await isStale(guard)) {
-      await folder.remove(basename(guard), { force: true });
+      await File.at(guard).remove({ force: true });
     }
     return;
   }
   try {
     if (await isStale(lock)) {
-      await folder.remove(basename(lock), { force: true });
+      await File.at(lock).remove({ force: true });
     }
   } finally {
-    await folder.remove(basename(guard), { force: true });
+    await File.at(guard).remove({ force: true });
   }
 }
 
@@ -225,7 +224,7 @@ async function clearStale(lock: string): Promise<void> {
  */
 async function createExclusive(path: string): Promise<boolean> {
   try {
-    await new Folder(dirname(path)).writeText(basename(path), "", { mode: 0o600, exclusive: true });
+    await File.at(path).writeText("", { mode: 0o600, exclusive: true });
     return true;
   } catch (error) {
     if (isErrno(error, "already-exists")) {
@@ -242,6 +241,6 @@ async function createExclusive(path: string): Promise<boolean> {
  * @returns `true` when the file is there and has not been touched for {@link STALE_LOCK_MS}.
  */
 async function isStale(path: string): Promise<boolean> {
-  const entry = await new Folder(dirname(path)).stat(basename(path));
+  const entry = await File.at(path).stat();
   return entry !== undefined && Date.now() - entry.mtimeMs > STALE_LOCK_MS;
 }

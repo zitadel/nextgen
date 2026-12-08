@@ -1,11 +1,11 @@
 import { realpath } from "node:fs/promises";
-import { basename, dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { text } from "node:stream/consumers";
 
 import { Flags, type Command, type Interfaces, Parser } from "@oclif/core";
 
 import { ZitadelError } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import { File } from "@/lib/folder";
 import { parseJsonObject, wordOf } from "@/lib/json";
 import { kebab } from "@/lib/names";
 import { environmentFlags } from "./environment-flags";
@@ -517,17 +517,15 @@ export class Input {
     }
     const path = trimmed.replace(/^@|^file:\/\//u, "");
     try {
-      const real = await realpath(resolve(path));
-      const folder = new Folder(dirname(real));
-      const name = basename(real);
-      const found = await folder.stat(name);
+      const file = File.at(await realpath(resolve(path)));
+      const found = await file.stat();
       if (found === undefined) {
         throw new Error(`ENOENT: no such file or directory, open '${path}'`);
       }
       if (!found.isFile || found.size > 8_000_000) {
         throw refusalError(NOT_A_SMALL_FILE_REFUSAL, { path });
       }
-      const content = await folder.readIfExists(name);
+      const content = await file.readIfExists();
       if (content === undefined) {
         throw new Error(`ENOENT: no such file or directory, open '${path}'`);
       }

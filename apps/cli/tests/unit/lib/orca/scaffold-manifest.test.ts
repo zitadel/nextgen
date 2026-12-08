@@ -1,6 +1,8 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { describe, expect } from "vitest";
 
-import { Folder } from "@/lib/folder";
 import { Orca } from "@/lib/orca";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import { it } from "@tests/fixtures";
@@ -18,9 +20,9 @@ describe("Orca.readManifest", () => {
   });
 
   it("reads the files setup recorded", async ({ dir }) => {
-    await new Folder(dir).mkdir(".zitadel");
-    await new Folder(dir).writeText(
-      ".zitadel/state.json",
+    await mkdir(join(dir, ".zitadel"), { recursive: true });
+    await writeFile(
+      join(dir, ".zitadel/state.json"),
       JSON.stringify({
         scaffold: { files: { "app/page.tsx": { hash: "abc", class: "presentation" } } },
       }),
@@ -40,8 +42,8 @@ describe("Orca.readManifest", () => {
 
   for (const [what, state] of MALFORMED) {
     it(`degrades to undefined for ${what}`, async ({ dir }) => {
-      await new Folder(dir).mkdir(".zitadel");
-      await new Folder(dir).writeText(".zitadel/state.json", JSON.stringify(state));
+      await mkdir(join(dir, ".zitadel"), { recursive: true });
+      await writeFile(join(dir, ".zitadel/state.json"), JSON.stringify(state));
 
       expect(await Orca.readManifest(dir)).toBeUndefined();
     });
@@ -60,8 +62,10 @@ describe("Orca.writeManifest", () => {
   };
 
   it("records the touched files that carry the managed-file marker", async ({ dir }) => {
-    await new Folder(dir).writeText(".zitadel/state.json", "{}");
-    await new Folder(dir).writeText("app/pages/login.vue", `<!-- ${ManagedFile.MARKER} -->\n`);
+    await mkdir(join(dir, "app/pages"), { recursive: true });
+    await mkdir(join(dir, ".zitadel"), { recursive: true });
+    await writeFile(join(dir, ".zitadel/state.json"), "{}");
+    await writeFile(join(dir, "app/pages/login.vue"), `<!-- ${ManagedFile.MARKER} -->\n`);
 
     await Orca.writeManifest({ cwd: dir, actions: ACTIONS, written: ["app/pages/login.vue"] });
 
@@ -71,8 +75,10 @@ describe("Orca.writeManifest", () => {
   });
 
   it("leaves out a touched file that kept the user's own content", async ({ dir }) => {
-    await new Folder(dir).writeText(".zitadel/state.json", "{}");
-    await new Folder(dir).writeText("app/app.vue", "<template><NuxtPage /></template>\n");
+    await mkdir(join(dir, "app"), { recursive: true });
+    await mkdir(join(dir, ".zitadel"), { recursive: true });
+    await writeFile(join(dir, ".zitadel/state.json"), "{}");
+    await writeFile(join(dir, "app/app.vue"), "<template><NuxtPage /></template>\n");
 
     await Orca.writeManifest({ cwd: dir, actions: ACTIONS, written: ["app/app.vue"] });
 

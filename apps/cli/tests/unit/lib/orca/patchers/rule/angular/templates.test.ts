@@ -1,12 +1,11 @@
 import { execFile } from "node:child_process";
-import { utimes } from "node:fs/promises";
+import { readFile, stat, utimes } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import { promisify } from "node:util";
 
 import { describe, expect } from "vitest";
 
 import { ZitadelError } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
 import {
   appComponentTemplate,
   devScriptEdit,
@@ -81,8 +80,8 @@ function launchedIn(cwd: string, env: Record<string, string> = {}) {
 }
 
 /** The module in the app at `dir`. */
-const moduleIn = async (dir: string): Promise<string> => {
-  return (await new Folder(dir).readIfExists(PROJECT_ID_MODULE_PATH)) ?? "";
+const moduleIn = (dir: string): Promise<string> => {
+  return readFile(join(dir, PROJECT_ID_MODULE_PATH), "utf8");
 };
 
 /** What {@link PRINTING_NG} printed. */
@@ -134,9 +133,7 @@ describe("launcherTemplate", () => {
 
       await run(process.execPath, [LAUNCHER_PATH, "serve"], launchedIn(dir));
 
-      expect((await new Folder(dir).stat(PROJECT_ID_MODULE_PATH))?.mtimeMs).toBe(
-        LONG_AGO.getTime(),
-      );
+      expect((await stat(join(dir, PROJECT_ID_MODULE_PATH))).mtime).toEqual(LONG_AGO);
     });
   });
 
@@ -200,7 +197,7 @@ describe("launcherTemplate", () => {
       /import \{ ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY \} from "(.+)";/,
     )?.[1];
     const imported = posix.join(dirname("src/app/app.ts"), `${specifier}.ts`);
-    expect(await new Folder(dir).readIfExists(imported)).toBe(projectIdModule(LOCAL_ID, KEY));
+    expect(await readFile(join(dir, imported), "utf8")).toBe(projectIdModule(LOCAL_ID, KEY));
   });
 });
 

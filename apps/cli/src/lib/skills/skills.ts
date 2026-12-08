@@ -3,7 +3,7 @@ import { basename, dirname, join } from "node:path";
 import * as rosie from "rosie-skills";
 
 import { isCI } from "@/lib/ci";
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 import type { BoxAction } from "@/lib/ui";
 import { log } from "@/lib/ui";
 import { style } from "@/lib/ui";
@@ -232,7 +232,7 @@ export class Skills {
     if (shownPath === undefined) {
       return undefined;
     }
-    if ((await new Folder(dirname(shownPath)).stat(basename(shownPath))) !== undefined) {
+    if ((await File.at(shownPath).stat()) !== undefined) {
       return undefined;
     }
     return (await rosie.agents()).some((agent) => {

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { copyFile, realpath, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
-import { Folder } from "@/lib/folder";
+import { File, Folder } from "@/lib/folder";
 import { Git } from "./git";
 import type { Check } from "./operation";
 import { CurrentCommit } from "./operations/current-commit";
@@ -98,7 +98,7 @@ export class StagingArea {
       developers.dir,
       (await developers.run(["rev-parse", "--git-path", "index"])).text(),
     );
-    if ((await new Folder(dirname(index)).stat(basename(index))) !== undefined) {
+    if ((await File.at(index).stat()) !== undefined) {
       await copyFile(index, this.index);
       const { atime, mtime } = await stat(index);
       await utimes(this.index, atime, mtime);

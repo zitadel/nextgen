@@ -1,9 +1,9 @@
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import semver from "semver";
 import { describe, expect } from "vitest";
 
-import { Folder } from "@/lib/folder";
 import { ZitadelError } from "@/lib/errors";
 import { detectors } from "@/lib/orca/detectors";
 import { enforceVersionFloor } from "@/lib/orca/detectors/version-floor";
@@ -124,8 +124,8 @@ describe.each(detectors.map((detector) => [detector.framework, detector] as cons
        */
       async function installed(cwd: string, version: string): Promise<string> {
         const installedAt = join(cwd, "node_modules", detector.versionPackage);
-        await Folder.create(installedAt);
-        await new Folder(installedAt).writeText("package.json", JSON.stringify({ version }));
+        await mkdir(installedAt, { recursive: true });
+        await writeFile(join(installedAt, "package.json"), JSON.stringify({ version }));
         return cwd;
       }
 

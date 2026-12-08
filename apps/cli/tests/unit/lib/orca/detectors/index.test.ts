@@ -1,9 +1,9 @@
-import { resolve } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 
 import semver from "semver";
 import { describe, expect } from "vitest";
 
-import { Folder } from "@/lib/folder";
 import { detectors } from "@/lib/orca/detectors";
 import { it } from "@tests/fixtures";
 
@@ -32,8 +32,8 @@ async function project(
     [detector.versionPackage]: spec,
     vite: "^5",
   };
-  await new Folder(cwd).writeText("package.json", JSON.stringify({ dependencies }));
-  await new Folder(cwd).mkdir("app");
+  await writeFile(join(cwd, "package.json"), JSON.stringify({ dependencies }));
+  await mkdir(join(cwd, "app"));
   return cwd;
 }
 
@@ -79,9 +79,13 @@ describe("detectors", () => {
     "%s floor equals the minimum its SDK peer range starts at",
     async (framework, detector) => {
       const manifest = JSON.parse(
-        (await new Folder(
-          resolve(import.meta.dirname, "../../../../../../../packages"),
-        ).readIfExists(`sdk-${framework}/package.json`)) ?? "",
+        await readFile(
+          resolve(
+            import.meta.dirname,
+            `../../../../../../../packages/sdk-${framework}/package.json`,
+          ),
+          "utf8",
+        ),
       ) as { peerDependencies?: Record<string, string> };
       const peer = manifest.peerDependencies?.[detector.versionPackage];
 

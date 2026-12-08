@@ -4,6 +4,7 @@ import { describe, expect, vi, beforeEach } from "vitest";
 
 import { it } from "@tests/fixtures";
 
+import { Folder } from "@/lib/folder";
 import { frameworkCli } from "@/lib/orca/scaffolders/framework-clis";
 import { AngularScaffolder } from "@/lib/orca/scaffolders/angular";
 import {
@@ -11,8 +12,6 @@ import {
   describeNodeEngines,
   projectIn,
   scaffoldingCalls,
-  seedFiles,
-  survivors,
 } from "@tests/helpers/node-engines";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
@@ -31,9 +30,11 @@ describe("AngularScaffolder", () => {
   it("runs ng new without an install, then removes the starter app.ts/app.html", async ({
     dir,
   }) => {
-    const cwd = await projectIn(dir);
-    const starters = ["src/app/app.ts", "src/app/app.html", "src/app/app.css"];
-    await seedFiles(cwd, starters);
+    const cwd = await projectIn(dir, {
+      "src/app/app.ts": "starter",
+      "src/app/app.html": "starter",
+      "src/app/app.css": "starter",
+    });
 
     await new AngularScaffolder(SUPPORTED_NODE).scaffold(cwd, "angular");
 
@@ -55,7 +56,9 @@ describe("AngularScaffolder", () => {
       "--skip-install",
     ]);
     expect(opts).toMatchObject({ cwd });
-    expect(await survivors(cwd, starters)).toEqual([]);
+    expect(await new Folder(cwd).stat("src/app/app.ts")).toBeUndefined();
+    expect(await new Folder(cwd).stat("src/app/app.html")).toBeUndefined();
+    expect(await new Folder(cwd).stat("src/app/app.css")).toBeUndefined();
   });
 
   describeNodeEngines({

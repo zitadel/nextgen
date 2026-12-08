@@ -1,4 +1,6 @@
 import { exec } from "node:child_process";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { describe, expect } from "vitest";
@@ -10,7 +12,6 @@ import {
   mcpServerEntry,
   upsertMcpServer,
 } from "@/lib/orca/patchers/rule/mcp-client";
-import { Folder } from "@/lib/folder";
 import { it } from "@tests/fixtures";
 
 const execAsync = promisify(exec);
@@ -106,9 +107,9 @@ describe("upsertMcpServer", () => {
 
 describe("MCP_HEADERS_HELPER", () => {
   it("prints the project secret as the bearer a client sends", async ({ dir }) => {
-    await new Folder(dir).mkdir(".zitadel");
-    await new Folder(dir).writeText(
-      ".zitadel/secret",
+    await mkdir(join(dir, ".zitadel"));
+    await writeFile(
+      join(dir, ".zitadel/secret"),
       JSON.stringify({ project_id: "proj_1", project_secret: PROJECT_SECRET }),
     );
 

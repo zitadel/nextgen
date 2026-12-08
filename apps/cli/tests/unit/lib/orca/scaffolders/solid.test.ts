@@ -4,6 +4,7 @@ import { describe, expect, vi, beforeEach } from "vitest";
 
 import { it } from "@tests/fixtures";
 
+import { Folder } from "@/lib/folder";
 import { frameworkCli, frameworkCliVersion } from "@/lib/orca/scaffolders/framework-clis";
 import { SolidScaffolder } from "@/lib/orca/scaffolders/solid";
 import {
@@ -11,8 +12,6 @@ import {
   describeNodeEngines,
   projectIn,
   scaffoldingCalls,
-  seedFiles,
-  survivors,
 } from "@tests/helpers/node-engines";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
@@ -28,9 +27,7 @@ beforeEach(() => {
 
 describe("SolidScaffolder", () => {
   it("runs create-vite then removes the starter App.tsx/App.css", async ({ dir }) => {
-    const cwd = await projectIn(dir);
-    const starters = ["src/App.tsx", "src/App.css"];
-    await seedFiles(cwd, starters);
+    const cwd = await projectIn(dir, { "src/App.tsx": "starter", "src/App.css": "starter" });
     mockSpawn.mockReturnValue(spawnOk());
 
     await new SolidScaffolder(SUPPORTED_NODE).scaffold(cwd, "solid");
@@ -46,7 +43,8 @@ describe("SolidScaffolder", () => {
       "solid-ts",
     ]);
     expect(opts).toMatchObject({ cwd: cwd });
-    expect(await survivors(cwd, starters)).toEqual([]);
+    expect(await new Folder(cwd).stat("src/App.tsx")).toBeUndefined();
+    expect(await new Folder(cwd).stat("src/App.css")).toBeUndefined();
   });
 
   describeNodeEngines({
