@@ -13,16 +13,20 @@ import {
   LoadMore,
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
+  RESOURCE_CLAMP,
+  RESOURCE_TABLE,
   RESOURCE_TABLE_TOP,
-  RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
   ResourceHeaderRow,
   ResourceIdCell,
+  RESOURCE_ROW_LINK,
   ResourceMenuHead,
   ResourceRow,
   ResourceTitle,
   RowMenu,
+  ResourceMenuCell,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -94,9 +98,6 @@ export const Route = createFileRoute("/_authed/projects/")({
 });
 
 type ProjectsSearch = { next?: string; q?: string };
-
-/** The Name cell clamps at 280px and truncates, as the Users table's User cell does. */
-const NAME_CLAMP = "max-w-70";
 
 function ProjectsScreen() {
   const fromRoute = Route.useLoaderData();
@@ -203,17 +204,17 @@ function ProjectsScreen() {
               width. */}
           <FormError message={searchError} className="mt-3" />
           {/* The rows of the last search stand, dimmed, until the next answers. */}
-          <div
+          <ResourceScrollCard
             aria-busy={searching || undefined}
-            className={cn(RESOURCE_TABLE_WRAP, RESOURCE_TABLE_TOP, searching && "opacity-60")}
+            className={cn(RESOURCE_TABLE_TOP, searching && "opacity-60")}
           >
-            <Table className="text-xs">
+            <Table className={RESOURCE_TABLE}>
               <TableHeader>
                 <ResourceHeaderRow>
                   <ResourceHeadCell>Name</ResourceHeadCell>
                   <ResourceHeadCell>ID</ResourceHeadCell>
                   <ResourceHeadCell>Created</ResourceHeadCell>
-                  <ResourceMenuHead className="w-15" />
+                  <ResourceMenuHead narrow="phone" className="w-15" />
                 </ResourceHeaderRow>
               </TableHeader>
               <TableBody>
@@ -236,13 +237,13 @@ function ProjectsScreen() {
                         {/* The mark and the host are the project switcher's: what
                             tells two projects of one name apart (D20's pattern of
                             a second line under the name). */}
-                        <TableCell className={`${RESOURCE_CELL} ${NAME_CLAMP} text-sm`}>
+                        <TableCell className={`${RESOURCE_CELL} ${RESOURCE_CLAMP} text-sm`}>
                           <span className="flex min-w-0 items-center gap-2.5">
                             <ProjectMark projectId={project.id} className="size-6" />
                             <span className="min-w-0">
                               <Link
                                 {...selectTarget(project.id)}
-                                className="text-foreground block truncate font-medium underline-offset-2 hover:underline"
+                                className={cn(RESOURCE_ROW_LINK, "block")}
                               >
                                 {project.name}
                               </Link>
@@ -258,16 +259,16 @@ function ProjectsScreen() {
                         <TableCell className={RESOURCE_CELL_MUTED}>
                           {formatDate(project.created_at)}
                         </TableCell>
-                        <TableCell className={`${RESOURCE_CELL} text-right`}>
+                        <ResourceMenuCell narrow="phone">
                           <RowActions projectId={project.id} name={project.name} />
-                        </TableCell>
+                        </ResourceMenuCell>
                       </ResourceRow>
                     );
                   })
                 )}
               </TableBody>
             </Table>
-          </div>
+          </ResourceScrollCard>
           <LoadMore paging={paging} />
         </>
       )}

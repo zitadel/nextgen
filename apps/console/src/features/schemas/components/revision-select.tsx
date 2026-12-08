@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { SelectItem } from "@/components/ui/select";
 import { formatDateTime } from "@/lib/date";
 import type { SchemaRevision } from "@/features/schemas/model";
+import { MONO_VALUE } from "@/components/typography";
 import { cn } from "@/lib/utils";
 
 /**
@@ -62,7 +63,7 @@ function RevisionId({
       id={short}
       label={readWhole ? id : short}
       title={title}
-      className={cn("max-w-81", fixed, className)}
+      className={cn(MONO_VALUE, "max-w-81", fixed, className)}
     />
   );
 }
