@@ -278,8 +278,8 @@ describe("webhook detail", () => {
   });
 
   it("shows the server's refusal where the action was taken", async () => {
-    // The console has no permissions read (D33): an editor is offered the
-    // delete, and a viewer every action. The server's answer tells them.
+    // The console has no permissions read (D33): an editor and a viewer are
+    // offered every action. The server's answer tells them.
     serveWebhook();
     const denied = () =>
       HttpResponse.json(
