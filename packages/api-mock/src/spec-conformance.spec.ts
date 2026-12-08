@@ -5115,7 +5115,11 @@ describe("api-mock teams, users and grants", () => {
       `/teams/query?project_id=${project.id}`,
       {
         filter: [
-          { field: "created_at", operation: "greater_than_or_equal", value: "2000-01-01T00:00:00Z" },
+          {
+            field: "created_at",
+            operation: "greater_than_or_equal",
+            value: "2000-01-01T00:00:00Z",
+          },
         ],
       },
     );
@@ -5129,7 +5133,9 @@ describe("api-mock teams, users and grants", () => {
 
   test("pages teams in the order a sort asks for", async () => {
     const project = await newProject("teams-sorted");
-    const accounts = await created(project, `/teams?project_id=${project.id}`, { name: "Accounts" });
+    const accounts = await created(project, `/teams?project_id=${project.id}`, {
+      name: "Accounts",
+    });
     const billing = await created(project, `/teams?project_id=${project.id}`, { name: "Billing" });
     const support = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
     const query = { limit: 2, sorting: { field: "name", direction: "desc" } };
