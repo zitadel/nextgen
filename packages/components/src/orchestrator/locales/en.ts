@@ -209,6 +209,22 @@ export const en: Record<string, string> = {
   "register-passkey.action.passkey_register": "Create a passkey",
   "register-passkey.action.skip": "Skip for now",
 
+// --- Invite activation (purpose=invite) ---
+  "invite.title": "Activate your account",
+  "invite.description": "Open your invitation to continue",
+  "invite.field.invitation": "Invitation",
+  "invite.action.continue": "Continue",
+
+  "invite-password.title": "Create your password",
+  "invite-password.description": "Choose a secure password for your account",
+  "invite-password.field.password": "Password",
+  "invite-password.action.submit": "Activate account",
+
+  "invite-passkey.title": "Set up your account",
+  "invite-passkey.description": "Create a passkey, or continue with a password",
+  "invite-passkey.action.passkey": "Set up passkey",
+  "invite-passkey.action.password": "Use a password instead",
+
   // --- Password recovery ---
   "recover.title": "Check your email",
   "recover.description": "We sent a password reset link to your email address.",

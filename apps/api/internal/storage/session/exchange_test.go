@@ -77,6 +77,24 @@ func TestPickLastVerifiedByType(t *testing.T) {
 	assert.Equal(t, "a-pk", got[domain.AuthCheckTypePasskey].ID)
 }
 
+func TestPickLastVerifiedByType_SkipsInvitation(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	got := session.PickLastVerifiedByType(
+		[]session.StoredCheck{
+			{ID: "a-inv", Type: domain.AuthCheckTypeInvitation, LastVerifiedAt: now, OnAttempt: true},
+			{ID: "a-pw", Type: domain.AuthCheckTypePassword, LastVerifiedAt: now, OnAttempt: true},
+		},
+		[]session.StoredCheck{
+			{ID: "s-inv", Type: domain.AuthCheckTypeInvitation, LastVerifiedAt: now},
+		},
+	)
+	require.Len(t, got, 1)
+	assert.Equal(t, "a-pw", got[domain.AuthCheckTypePassword].ID)
+	_, hasInvitation := got[domain.AuthCheckTypeInvitation]
+	assert.False(t, hasInvitation)
+}
+
 func TestPickLastVerifiedByType_PasskeyClass(t *testing.T) {
 	t.Parallel()
 	earlier := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)

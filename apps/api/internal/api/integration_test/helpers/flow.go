@@ -5,6 +5,7 @@ package helpers
 import (
 	"testing"
 
+	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -16,21 +17,24 @@ func (h *Harness) EnsureFlowService(t testing.TB) service.FlowService {
 	if h.flowService.value == nil {
 		// The engine and the service share one sign-up guard, as in the server.
 		protection := service.NewSignupProtection(h.EnsureServiceDB(t), h.EnsureKeyService(t), h.EnsureUserCreatePolicy(t))
+		platformID := h.platformProjectID(t)
 		engine := service.NewFlowEngine(service.FlowEngineDeps{
-			DB:             h.EnsureServiceDB(t),
-			Schemas:        h.EnsureSchemaResolver(t),
-			SchemaStore:    h.EnsureSchemaStore(t),
-			AuthAttempts:   h.EnsureAuthAttemptService(t),
-			AuthRequests:   service.NewAuthRequestService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
-			Clients:        h.EnsureClientDirectory(t),
-			Users:          h.EnsureUserService(t),
-			IDPConnections: h.EnsureIDPConnectionService(t),
-			Keys:           h.EnsureKeyService(t),
-			Variables:      h.EnsureVariableService(t),
-			Hashers:        h.EnsureProjectHashers(t),
-			Passwords:      h.EnsurePasswordPolicy(t),
-			Protection:     protection,
-			HTTPClient:     h.EnsureHttpClient(t),
+			DB:                h.EnsureServiceDB(t),
+			Schemas:           h.EnsureSchemaResolver(t),
+			SchemaStore:       h.EnsureSchemaStore(t),
+			AuthAttempts:      h.EnsureAuthAttemptService(t),
+			AuthRequests:      service.NewAuthRequestService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
+			Clients:           h.EnsureClientDirectory(t),
+			Users:             h.EnsureUserService(t),
+			IDPConnections:    h.EnsureIDPConnectionService(t),
+			Keys:              h.EnsureKeyService(t),
+			Variables:         h.EnsureVariableService(t),
+			Hashers:           h.EnsureProjectHashers(t),
+			Passwords:         h.EnsurePasswordPolicy(t),
+			Protection:        protection,
+			HTTPClient:        h.EnsureHttpClient(t),
+			ProjectRole:       api.ProjectRoleCheck(platformID),
+			PlatformProjectID: platformID,
 		})
 		h.flowService.value = service.NewFlowService(
 			h.EnsureServiceDB(t),

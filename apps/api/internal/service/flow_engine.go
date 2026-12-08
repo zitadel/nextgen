@@ -35,6 +35,10 @@ type FlowEngineDeps struct {
 	Protection     SignupProtection
 	// HTTPClient makes the IdP calls of an SSO redirect.
 	HTTPClient *http.Client
+	// ProjectRole and PlatformProjectID recheck invitation accept authority
+	// (ADR 086 §10) when invite flows establish credentials.
+	ProjectRole       ProjectRoleCheck
+	PlatformProjectID string
 }
 
 // NewFlowEngine builds the flow engine with the collaborators the service provides.
@@ -61,7 +65,9 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 			deps.Hashers,
 			deps.Passwords,
 			deps.Users,
-			deps.DB),
+			deps.DB,
+			deps.ProjectRole,
+			deps.PlatformProjectID),
 		AuthAttempts:  NewFlowAuthAttempts(deps.AuthAttempts, deps.DB, deps.SchemaStore, deps.Protection),
 		SSOProviders:  NewFlowSSOProviderResolver(deps.IDPConnections),
 		SSOIdentities: NewFlowSSOIdentityResolver(deps.DB, deps.IDPConnections, deps.Users, deps.SchemaStore, deps.Hashers, deps.Passwords),

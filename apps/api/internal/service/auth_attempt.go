@@ -358,7 +358,9 @@ type authAttemptService struct {
 	users    UserLookup
 	hashers  ProjectHasherResolver
 	// defaultVerifier verifies when a project's hasher cannot be resolved.
-	defaultVerifier crypto.HashVerifier
+	defaultVerifier   crypto.HashVerifier
+	projectRole       ProjectRoleCheck
+	platformProjectID string
 }
 
 // verifyOnly checks a password without computing a new hash, for a verifier
@@ -375,13 +377,17 @@ func NewAuthAttemptService(
 	users UserLookup,
 	hashers ProjectHasherResolver,
 	defaultVerifier crypto.HashVerifier,
+	projectRole ProjectRoleCheck,
+	platformProjectID string,
 ) AuthAttemptService {
 	return &authAttemptService{
-		stmts:           stmts,
-		sessions:        sessions,
-		users:           users,
-		hashers:         hashers,
-		defaultVerifier: defaultVerifier,
+		stmts:             stmts,
+		sessions:          sessions,
+		users:             users,
+		hashers:           hashers,
+		defaultVerifier:   defaultVerifier,
+		projectRole:       projectRole,
+		platformProjectID: platformProjectID,
 	}
 }
 
@@ -995,7 +1001,12 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		now := time.Now().UTC()
 		invite, err := pendingInvitationByToken(ctx, s.stmts.Statements(), p.Token, now)
 		if err != nil {
-			return invitationChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
+			// Only not-found / not-pending are rejected proofs. Other failures
+			// (DB outage) must stay server errors and must not record a failed check.
+			if errors.Is(err, domain.ErrInvitationNotFound()) || errors.Is(err, domain.ErrInvitationNotPending()) {
+				return invitationChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
+			}
+			return nil, nil, nil, err
 		}
 		if invite.ProjectID != attempt.ProjectID {
 			return invitationChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(domain.ErrInvitationNotFound())
@@ -1203,9 +1214,11 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 				// Invite passkey path: accepting the invitation is the same
 				// credential-establishment moment as reset_credential.
 				if err := (&acceptInvitationAction{
-					projectID:    attempt.ProjectID,
-					invitationID: invitation.InvitationID,
-					userID:       registrationChallenge.UserID,
+					projectID:         attempt.ProjectID,
+					invitationID:      invitation.InvitationID,
+					userID:            registrationChallenge.UserID,
+					projectRole:       s.projectRole,
+					platformProjectID: s.platformProjectID,
 				}).Apply(ctx, stmts); err != nil {
 					return err
 				}
