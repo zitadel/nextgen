@@ -88,10 +88,9 @@ const (
 
 // Rule is one named boolean CEL expression.
 //
-// A rule in [Template.Rules] reads exactly one setting, and each setting is
-// read by exactly one rule. The rule's name is the key of a violation and of
-// a constraint, and need not be the setting's name (ADR 066). [New] enforces
-// the pairing.
+// A rule in [Template.Rules] reads exactly one setting, whose value a
+// violation and a constraint hold under the rule's name. The rule's name
+// need not be the setting's name (ADR 066). [New] enforces the one setting.
 type Rule struct {
 	Name       string `json:"name"`
 	Expression string `json:"expression"`

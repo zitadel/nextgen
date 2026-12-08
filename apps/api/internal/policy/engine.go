@@ -46,9 +46,9 @@ func WithTemplates(ts ...*Template) Option {
 
 // New compiles the catalog. Every rule is type-checked against its
 // template's settings and context and checked against the limits, every rule
-// must read exactly one setting, and every setting must be read by exactly
-// one rule, so a template the server cannot evaluate, or whose violations
-// clients could not key, fails here rather than at the first request.
+// must read exactly one setting, and every setting must be read by a rule, so
+// a template the server cannot evaluate, or whose violations would have no
+// value, fails here rather than at the first request.
 func New(opts ...Option) (*Engine, error) {
 	o := options{limits: DefaultLimits()}
 	for _, opt := range opts {
@@ -120,16 +120,14 @@ func compileTemplate(t *Template, limits Limits) (*compiledTemplate, error) {
 			return nil, fmt.Errorf("rule %q: comprehension variables %v shadow a context field or config; rename them", rule.Name, names)
 		}
 		cr.ast = nil // only needed for the checks above
-		// One setting per rule and one rule per setting: the rule name is
-		// then the key of both the violation and the constraint, and its
-		// value is that setting. A rule reading no setting would have to run
-		// without an instance, which "only what is configured is enforced"
-		// rules out for now.
+		// One setting per rule: a violation and a constraint hold one
+		// value, that of the setting the rule reads. A rule reading no
+		// setting would have to run without an instance, which "only what is
+		// configured is enforced" rules out for now.
+		// TODO: allow a rule that reads several settings, once a violation
+		// and a constraint have a value for such a rule.
 		if len(cr.reads) != 1 {
 			return nil, fmt.Errorf("rule %q: must read exactly one setting, reads %v", rule.Name, cr.reads)
-		}
-		if i := slices.IndexFunc(ct.rules, func(r *compiledRule) bool { return r.reads[0] == cr.reads[0] }); i >= 0 {
-			return nil, fmt.Errorf("setting %q: rules %q and %q both read it", cr.reads[0], ct.rules[i].Name, rule.Name)
 		}
 		// The reference map also names comprehension variables (`m`,
 		// `@result`); only declared context fields are inputs.

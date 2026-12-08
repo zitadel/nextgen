@@ -25,7 +25,7 @@ says what the policy stack ships and what follows.
 
 | Capability | In the policy stack | Later |
 |---|---|---|
-| Template and engine | the embedded template per operation; startup checks (type, length, cost, one setting per rule and one rule per setting); config rules; evaluation of the active rules; the `constraints` projection | the read-only catalog endpoint (`GET /policies/catalog`) |
+| Template and engine | the embedded template per operation; startup checks (type, length, cost, one setting per rule); config rules; evaluation of the active rules; the `constraints` projection | the read-only catalog endpoint (`GET /policies/catalog`) |
 | Instance resource | `POST /policies` (publish) and the ADR 063 reads: `GET /policies`, `GET /policies/{policy_id}`, its revisions and `GET /policies/revisions/{revision_id}`; the wire schema as a union discriminated on `policy`; every `pol.invalid` violation in `details.details.violations`; ADR 063 storage (fixed `id`, `revision_id` per publish); `policy.created` / `policy.updated` events; instances in the release bundle (`policies`, pinned under the `policy` kind); a request gets the policy its release pins, and none when it pins none | |
 | Applicability | one instance per policy per project; no instance, no policy | scoping to teams or apps with an audience model ([#1264](https://github.com/zitadel/nextgen/pull/1264) proposed one); the not-weaker-than-the-project check that comes with it |
 | `password` | `min_length` (1 to 64), `max_length` (1 to 64, below the domain's fixed cap of 64), `history_depth` (1 to 4, current password included, self-service only); all optional; NFC normalization; code-point length | a blocklist, if projects ask for one |
