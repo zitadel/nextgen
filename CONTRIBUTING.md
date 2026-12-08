@@ -603,6 +603,7 @@ the PR conversation (not in a review thread):
 | Mode | What runs |
 | --- | --- |
 | `quick`, or none | one reviewer |
+| `security` | one reviewer, plus a subagent for authorization, tenant isolation, input validation and secrets |
 
 Text after the mode is a focus hint, reviewed first: `@claude review quick
 tenant isolation in grants`. A first word that is not a mode counts as focus,

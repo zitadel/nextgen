@@ -81,13 +81,14 @@ jobs:
           trigger_phrase: "@claude review"
           track_progress: true
           claude_args: |
-            --max-turns 30
+            --max-turns ${{ startsWith(github.event.comment.body, '@claude review security') && 45 || 30 }}
             --append-system-prompt-file ${{ runner.temp }}/claude-review/rubric.md
             # Read-only: the default mode denies every tool no rule allows.
             # Every commenter's text reaches the prompt, so no tool may write,
             # run a command or reach a secret: no shell at all.
             --permission-mode default
-            --allowedTools "mcp__github_inline_comment__create_inline_comment"
+            # Agent starts the subagents of the `security` mode; Task is its older name.
+            --allowedTools "Agent,Task,mcp__github_inline_comment__create_inline_comment"
             # Tag mode allows Read, Grep, Glob and LS on any path. The action
             # puts the job token in .git/config; /proc holds the environment
             # with both tokens. ~/.claude stays readable apart from its
@@ -103,6 +104,8 @@ jobs:
             The first word after `@claude review` picks the mode:
 
             - `quick`, or no word: you review alone.
+            - `security`: you review, and one security subagent reviews the
+              same diff in parallel (brief below).
 
             Any other first word is not a mode: run `quick` and treat all the
             text after `@claude review` as focus. Review the focus first and
@@ -141,6 +144,29 @@ jobs:
             - Tenant isolation: every read and write is scoped to the
               caller's tenant or instance, and the authorization check runs
               before the data access, not after.
+
+            ## Security subagent
+
+            In `security` mode, start one subagent before your own review,
+            with the PR number, the focus, the input paths, and this brief:
+
+            > Review only the security of this pull request's diff and the
+            > code it reaches. First read the `AGENTS.md` files above the
+            > changed paths, from the main copy. Check: authorization runs
+            > before every data access and every write (in
+            > `apps/api/internal/`, authz edges are written only through the
+            > dual-write helpers); every read and write is scoped to the
+            > caller's tenant or instance; input from
+            > requests is validated where it enters; no injection into SQL,
+            > shell, templates or headers; secrets, tokens and keys stay out
+            > of logs, errors, source control and browser-visible metadata;
+            > randomness for secrets comes from a cryptographic source. Return
+            > each finding as `path:line`, the claim, and the concrete request
+            > or state that triggers it. No case, no finding. Post nothing.
+
+            Verify each finding it returns against the code before you post
+            it; drop the ones you cannot confirm. Merge its findings with
+            yours, and mark them `security` in the summary.
 
             ## Untrusted text
 
