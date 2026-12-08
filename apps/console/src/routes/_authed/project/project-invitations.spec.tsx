@@ -8,6 +8,7 @@ import { trackEvent } from "@/addon/analytics";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { projectOf, scopedParams } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -26,7 +27,7 @@ vi.mock("@/addon/analytics", () => ({ trackEvent: vi.fn() }));
  */
 const PROJECT_ID = "proj_1";
 const API = "http://localhost/api/v1";
-const INVITATIONS_URL = `${API}/invitations`;
+const INVITATIONS_URL = `${API}/platform/projects/:projectId/invitations`;
 const LINK = "https://console.example/invitations/accept#token=tok_secret";
 
 /** Far enough ahead that a pending row stays pending whenever the suite runs. */
@@ -72,7 +73,7 @@ function stubPage(
   const reads: ListRead[] = [];
   urls.length = 0;
   server.use(
-    http.get(`${API}/projects/:id`, () =>
+    http.get(`${API}/platform/projects/:id`, () =>
       HttpResponse.json({
         id: PROJECT_ID,
         name: "acme-app",
@@ -81,10 +82,12 @@ function stubPage(
         updated_at: "2026-07-08T09:00:00Z",
       }),
     ),
-    http.get(`${API}/projects/:id/members`, () => HttpResponse.json({ members: [] })),
-    http.post(`${API}/grants/query`, () => HttpResponse.json({ grants: [] })),
+    http.get(`${API}/platform/projects/:id/members`, () => HttpResponse.json({ members: [] })),
+    http.post(`${API}/platform/projects/:projectId/grants/query`, () =>
+      HttpResponse.json({ grants: [] }),
+    ),
     http.get(INVITATIONS_URL, ({ request }) => {
-      const params = new URL(request.url).searchParams;
+      const params = scopedParams(request.url);
       const read = { projectId: params.get("project_id"), pageToken: params.get("page_token") };
       reads.push(read);
       urls.push(request.url);
@@ -104,7 +107,7 @@ function stubCreate() {
   server.use(
     http.post(INVITATIONS_URL, async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>;
-      created.push({ projectId: new URL(request.url).searchParams.get("project_id"), body });
+      created.push({ projectId: projectOf(request.url), body });
       return HttpResponse.json(
         invitation({ id: "inv_new", ...body, journey_id: "journey_new", link: LINK }),
         { status: 201 },
@@ -469,7 +472,7 @@ describe("managing an invitation", () => {
       http.delete(`${INVITATIONS_URL}/:id`, ({ params, request }) => {
         cancelled.push({
           id: params.id as string,
-          projectId: new URL(request.url).searchParams.get("project_id"),
+          projectId: projectOf(request.url),
         });
         return new HttpResponse(null, { status: 204 });
       }),

@@ -28,7 +28,7 @@ func (c *documentClient) signIn(t *testing.T, change map[string]string) (flowAns
 	require.NotEmpty(t, handle, location.String())
 	require.Len(t, resp.Cookies(), 1)
 
-	flow, cookie := c.step(t, "/flows", map[string]any{"project_id": c.f.project.ID, "purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
+	flow, cookie := c.step(t, "/flows", map[string]any{"purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
 	submit := "/flows/" + flow.ID + "/submit"
 	flow, cookie = c.step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"email": c.f.email}}, cookie)
 	return c.step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"x-auth-methods#password": c.f.password}}, cookie)
@@ -161,6 +161,7 @@ func (f signInFixture) signedInAs(t *testing.T, done flowAnswer) *helpers.ApiCli
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	client.SetSessionToken(session.Response.SessionToken)
+	client.SetProject(f.project.ID)
 	return client
 }
 
@@ -182,7 +183,7 @@ func TestOAuthRevokingAConsent(t *testing.T) {
 		}),
 		redirectURI: "https://agent.example.com/callback",
 	}
-	project := api.NewOptProjectID(api.ProjectID(f.project.ID))
+	project := api.ProjectID(f.project.ID)
 
 	asked, cookie := client.signIn(t, nil)
 	done := client.accept(t, asked, cookie, "offline_access")
@@ -256,7 +257,7 @@ func TestOAuthRevokingEveryApp(t *testing.T) {
 		}),
 		redirectURI: "https://agent.example.com/callback",
 	}
-	project := api.NewOptProjectID(api.ProjectID(f.project.ID))
+	project := api.ProjectID(f.project.ID)
 
 	asked, cookie := client.signIn(t, nil)
 	done := client.accept(t, asked, cookie, "offline_access")

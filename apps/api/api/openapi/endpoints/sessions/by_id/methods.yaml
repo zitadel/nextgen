@@ -16,6 +16,7 @@ get:
   tags:
     - Sessions
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/session-id.yaml
   security:
     - oauth2:
@@ -54,11 +55,11 @@ delete:
   summary: Revoke a session
   description: |
     Revokes a session by deleting it, immediately and for good. A later
-    `getSession` (`GET /sessions/{session_id}`) for it answers `404`.
+    `getSession` (`GET /projects/{project_id}/sessions/{session_id}`) for it answers `404`.
 
     It requires the `session.delete` scope, and is allowed to the session's own
     user, to an admin of its project and to the deployment's operators.
-    End-user sign-out with the session cookie is `DELETE /sessions/me`
+    End-user sign-out with the session cookie is `DELETE /projects/{project_id}/sessions/me`
     (`sessionCookie` scheme).
 
     Idempotent: revoking a session that does not exist, or was already revoked,
@@ -67,6 +68,7 @@ delete:
   tags:
     - Sessions
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/session-id.yaml
   security:
     - oauth2:

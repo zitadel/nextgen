@@ -47,8 +47,7 @@ export const Route = createFileRoute("/_authed/schemas/")({
     // `revisions: latest` makes a row a schema rather than an edit: schemas are
     // immutable and versioned by URL, so a project that has revised one four
     // times has four rows for it in the full history.
-    const page = await api.listSchemas({
-      project_id: projectId,
+    const page = await api.listSchemas(projectId, {
       kind: "user-schema",
       revisions: "latest",
       limit: LIST_PAGE_SIZE,
@@ -81,8 +80,7 @@ function SchemasScreen() {
       // Same `kind` and `revisions` as the loader: the cursor only pins the
       // ordering and mode, so a filter drift between pages would silently
       // page over a different set.
-      const page = await api.listSchemas({
-        project_id: projectId,
+      const page = await api.listSchemas(projectId, {
         kind: "user-schema",
         revisions: "latest",
         limit: LIST_PAGE_SIZE,

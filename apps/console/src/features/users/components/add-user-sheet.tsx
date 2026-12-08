@@ -123,7 +123,7 @@ function AddUserForm({
     const attributes = draftValue(root, form.draft, "create") as Record<string, unknown>;
     let user: { id: string };
     try {
-      user = await api.createUser({ schema: selected.id, attributes }, { project_id: projectId });
+      user = await api.createUser(projectId, { schema: selected.id, attributes });
     } catch (cause) {
       form.applyServerError(cause);
       throw cause;

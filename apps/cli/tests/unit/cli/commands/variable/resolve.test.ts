@@ -48,19 +48,19 @@ async function aProject(options: {
     secret: "sk_proj_1",
   });
   server.use(
-    http.get(`${SERVER}/api/v1/deployments`, () => {
+    http.get(`${SERVER}/api/v1/projects/:projectId/deployments`, () => {
       return HttpResponse.json({
         deployments: options.deployments,
         next_page_token: null,
       });
     }),
-    http.get(`${SERVER}/api/v1/projects/proj_1`, () => {
+    http.get(`${SERVER}/api/v1/platform/projects/proj_1`, () => {
       return HttpResponse.json({
         id: "proj_1",
         origins: options.origins ?? [],
       });
     }),
-    http.get(`${SERVER}/api/v1/deployments/:id/variables`, ({ params }) => {
+    http.get(`${SERVER}/api/v1/projects/:projectId/deployments/:id/variables`, ({ params }) => {
       if (options.frozen === undefined) {
         return HttpResponse.json(options.variables ?? {});
       }

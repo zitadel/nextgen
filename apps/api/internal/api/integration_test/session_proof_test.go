@@ -26,13 +26,12 @@ func TestStepUpRequiresSessionProof(t *testing.T) {
 	createAttempt := func(t *testing.T, sessionID api.SessionID, token *string) api.CreateAuthAttemptRes {
 		t.Helper()
 		req := &api.CreateAuthAttemptRequest{
-			ProjectID: api.ProjectID(project.ID),
 			SessionID: api.NewOptNilSessionID(sessionID),
 		}
 		if token != nil {
 			req.SessionToken = api.NewOptSessionProofToken(api.SessionProofToken(*token))
 		}
-		resp, err := client.CreateAuthAttempt(t.Context(), req)
+		resp, err := client.CreateAuthAttempt(t.Context(), req, api.CreateAuthAttemptParams{})
 		require.NoError(t, err)
 		return resp
 	}
@@ -49,9 +48,7 @@ func TestStepUpRequiresSessionProof(t *testing.T) {
 	})
 
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
-		FlowDefinition: combinedPasswordFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)),
-	})
+		FlowDefinition: combinedPasswordFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL))}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 
@@ -59,7 +56,6 @@ func TestStepUpRequiresSessionProof(t *testing.T) {
 	startFlow := func(t *testing.T, sessionID string, token *string) api.CreateFlowRes {
 		t.Helper()
 		req := &api.CreateFlowRequest{
-			ProjectID: api.ProjectID(project.ID),
 			Purpose:   api.CreateFlowRequestPurposeLogin,
 			SessionID: api.NewOptString(sessionID),
 		}
@@ -92,7 +88,7 @@ func TestStepUpRequiresSessionProof(t *testing.T) {
 // introspection accepts without that lookup.
 func newAnonymousSession(t *testing.T, client *helpers.ApiClient, project *domain.Project) api.SessionWithTokenResponse {
 	t.Helper()
-	resp, err := client.CreateSession(t.Context(), &api.CreateSessionRequest{ProjectID: api.ProjectID(project.ID)})
+	resp, err := client.CreateSession(t.Context(), &api.CreateSessionRequest{}, api.CreateSessionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.SessionWithTokenResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	return resp.(*api.SessionWithTokenResponseHeaders).Response

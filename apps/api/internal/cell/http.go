@@ -49,14 +49,6 @@ const (
 	maxBody              = 4 << 20
 )
 
-// cpOnly are the first path segments a control plane always serves itself,
-// even with a cell project's id on them: what is about people and their
-// access (platform principals live in the control plane).
-var cpOnly = map[string]bool{
-	"grants": true, "invitations": true, "sessions": true, "search": true,
-	"personal_access_tokens": true, "oauth_settings": true,
-}
-
 // The hop only reaches this deployment's own origin (NEXTGEN_CELL_BASE or
 // VERCEL_URL), which the operator configures; no request picks it.
 var client = &http.Client{Timeout: 25 * time.Second, CheckRedirect: keepRedirect} //egress:allow operator-configured cell origin, not user-injectable
@@ -211,23 +203,17 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// the path names: this cell authenticates it and refuses a path
 			// project that is not the secret's, so a mismatch never costs a hop.
 			if route == "edge" && !hasSecret && !signed {
-				projectID, flowCell := publicRoute(r)
-				// The console calls a cell directly (the edge's routing
-				// cookie). What the control plane serves itself (the
-				// project, its members, a claim) goes there, as it came.
-				if projectID == "" && flowCell == "" && controlPlaneServes(r) {
+				// The platform's own surface (/api/v1/platform) is the
+				// control plane's: it goes there, as it came.
+				if isPlatformPath(r.URL.Path) {
 					span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"))
 					relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
 					return
 				}
-				if flowCell != "" && flowCell != cfg.Self && cfg.Knows(flowCell) {
-					span.SetAttributes(attribute.String("zitadel.cell.route", "flow_relay"))
-					relay(w, r, cfg, flowCell, r.Header.Get("Authorization"), true)
-					return
-				}
+				projectID := publicRoute(r)
 				ok := projectID != ""
 				if !ok {
-					projectID, ok = requestProject(r.URL.Path, r.URL.Query())
+					projectID, ok = requestProject(r.URL.Path)
 				}
 				known := false
 				if ok {
@@ -373,11 +359,6 @@ var propagator = propagation.TraceContext{}
 
 func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Zitadel-Control-Plane-Region", c.region)
-	// The edge sends the console's project calls to a cell directly
-	// (PlatformRouteCookie).
-	if hasSessionCookie(r) {
-		setPlatformRouteCookie(w, r)
-	}
 	relayed := c.cfg.relayedTo(r, ControlPlanePath, time.Now())
 	r = c.cfg.trustClientIP(r, ControlPlanePath, time.Now())
 	if p, ok := strings.CutPrefix(r.URL.Path, "/"+ControlPlanePath); ok && (p == "" || p[0] == '/') {
@@ -435,15 +416,12 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// relayed request is routed too: the cell it reaches serves it, whatever
 	// it is, and never relays it again.
 	{
-		if projectID, cellID := publicRoute(r); projectID != "" || cellID != "" {
-			if projectID != "" && c.dir != nil {
-				got, err := c.dir.Get(r.Context(), projectID)
-				if err != nil {
-					slog.ErrorContext(r.Context(), "cell: directory lookup failed", slog.Any("err", err))
-					writeError(w, http.StatusServiceUnavailable, "cell.directory_unavailable", "the cell directory could not be read")
-					return
-				}
-				cellID = got
+		if projectID := publicRoute(r); projectID != "" && c.dir != nil {
+			cellID, err := c.dir.Get(r.Context(), projectID)
+			if err != nil {
+				slog.ErrorContext(r.Context(), "cell: directory lookup failed", slog.Any("err", err))
+				writeError(w, http.StatusServiceUnavailable, "cell.directory_unavailable", "the cell directory could not be read")
+				return
 			}
 			if cellID != "" && c.cfg.Knows(cellID) {
 				span.SetAttributes(attribute.String("zitadel.cell.route", "public_relay"), attribute.String("zitadel.project_id", projectID))
@@ -453,12 +431,11 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	rest := strings.TrimPrefix(r.URL.Path, apiPrefix)
-	// POST /projects is today's create; /platform/projects is its scoped name.
-	if r.Method == http.MethodPost && (rest == "/projects" || rest == "/projects/" || rest == "/platform/projects" || rest == "/platform/projects/") {
+	if r.Method == http.MethodPost && (rest == "/platform/projects" || rest == "/platform/projects/") {
 		c.create(w, r)
 		return
 	}
-	projectID, ok := c.cellProject(rest, r.URL.Query())
+	projectID, ok := cellProjectOf(rest)
 	if !ok || c.dir == nil {
 		c.next.ServeHTTP(w, r)
 		return
@@ -528,34 +505,13 @@ func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
 	c.next.ServeHTTP(w, r)
 }
 
-// cellProject is the project a request names, when a cell would serve it:
-// a project's sub-resources by path, or anything scoped by ?project_id=.
-func (c *controlPlane) cellProject(rest string, q url.Values) (string, bool) {
-	return cellProjectOf(rest, q)
-}
-
-// cellProjectOf is controlPlane.cellProject: the same split decides what a
-// cell serves itself and what it relays to the control plane.
-func cellProjectOf(rest string, q url.Values) (string, bool) {
+// cellProjectOf is the project of a path under /api/v1 that a cell serves:
+// /projects/{project_id}/... and nothing else. The platform's own surface
+// (/platform/...) is the control plane's.
+func cellProjectOf(rest string) (string, bool) {
 	segs := strings.Split(strings.Trim(rest, "/"), "/")
-	if len(segs) == 0 || segs[0] == "" || segs[0] == "platform" || cpOnly[segs[0]] {
-		return "", false
-	}
-	if segs[0] == "users" && len(segs) > 1 && segs[1] == "me" {
-		return "", false
-	}
-	if segs[0] == "projects" && len(segs) >= 3 && strings.HasPrefix(segs[1], "proj_") {
-		switch segs[2] {
-		case "members", "claim":
-			return "", false
-		}
+	if len(segs) >= 3 && segs[0] == "projects" && domain.ValidCellSecretProject(segs[1]) {
 		return segs[1], true
-	}
-	if segs[0] == "projects" {
-		return "", false
-	}
-	if id := q.Get("project_id"); strings.HasPrefix(id, "proj_") {
-		return id, true
 	}
 	return "", false
 }
@@ -596,9 +552,9 @@ func writeUnavailable(w http.ResponseWriter, code, message string) {
 }
 
 // sessionPerson is the person the request's session cookie signs in, as the
-// control plane's own GET /users/me answers.
+// control plane's own GET /projects/proj_platform/users/me answers.
 func (c *controlPlane) sessionPerson(r *http.Request) (string, error) {
-	sub, err := http.NewRequestWithContext(r.Context(), http.MethodGet, apiPrefix+"/users/me", nil)
+	sub, err := http.NewRequestWithContext(r.Context(), http.MethodGet, apiPrefix+"/projects/"+domain.PlatformProjectID+"/users/me", nil)
 	if err != nil {
 		return "", err
 	}
@@ -708,7 +664,7 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 // it for: the project the path names and the request's method, path, query
 // and body. It answers 403 itself when they differ.
 func admitHop(w http.ResponseWriter, r *http.Request, h Hop) (*http.Request, bool) {
-	if p, ok := requestProject(r.URL.Path, r.URL.Query()); ok && p != h.Project {
+	if p, ok := requestProject(r.URL.Path); ok && p != h.Project {
 		writeError(w, http.StatusForbidden, "cell.hop_project", "the hop is for another project")
 		return r, false
 	}
@@ -1009,36 +965,29 @@ func servedProject(r *http.Request, secretProject string) string {
 	if secretProject != "" {
 		return secretProject
 	}
-	if p, _ := publicRoute(r); p != "" {
+	if p := publicRoute(r); p != "" {
 		return p
 	}
-	p, _ := requestProject(r.URL.Path, r.URL.Query())
+	p, _ := requestProject(r.URL.Path)
 	return p
 }
 
-// requestProject is the project a request to a cell names: a project's
-// sub-resources by path, anything scoped by ?project_id=, or a project's
-// OAuth endpoints (/oauth/{projectId}/...), which carry no credential.
-func requestProject(path string, q url.Values) (string, bool) {
+// requestProject is the project a request to a cell names by its path: a
+// project's resources (/api/v1/projects/{id}/...), or a project's OAuth
+// endpoints (/oauth/{id}/...), which carry no credential.
+func requestProject(path string) (string, bool) {
 	if rest, ok := strings.CutPrefix(path, "/oauth/"); ok {
 		id, _, _ := strings.Cut(rest, "/")
-		if domain.ValidCellSecretProject(id) {
-			return id, true
+		if !domain.ValidCellSecretProject(id) {
+			return "", false
 		}
-		return "", false
+		return id, true
 	}
-	rest, ok := strings.CutPrefix(path, apiPrefix+"/")
+	rest, ok := strings.CutPrefix(path, apiPrefix)
 	if !ok {
 		return "", false
 	}
-	segs := strings.Split(rest, "/")
-	if segs[0] == "projects" && len(segs) >= 2 && domain.ValidCellSecretProject(segs[1]) {
-		return segs[1], true
-	}
-	if id := q.Get("project_id"); domain.ValidCellSecretProject(id) {
-		return id, true
-	}
-	return "", false
+	return cellProjectOf(rest)
 }
 
 // secretOf is what a request's bearer names when it is a cell's credential:
@@ -1067,7 +1016,7 @@ func createIn(ctx context.Context, cfg Config, cellID string, request any) (int,
 	if err != nil {
 		return 0, nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.CellBase(cellID)+apiPrefix+"/projects", bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.CellBase(cellID)+apiPrefix+"/platform/projects", bytes.NewReader(payload))
 	if err != nil {
 		return 0, nil, err
 	}
@@ -1123,29 +1072,6 @@ func servingRegion() string {
 		return r
 	}
 	return os.Getenv("VERCEL_REGION")
-}
-
-// controlPlaneServes reports whether a project call is one the control plane
-// answers itself rather than forwarding to the project's cell (the project,
-// its members, a claim; with ?project_id=, what is about people and their
-// access: grants, invitations, the person's own reads): a cell relays it
-// there. Without this, a cell would answer such a call for one of its own
-// projects from its own database, which holds none of the platform's grants.
-func controlPlaneServes(r *http.Request) bool {
-	rest, ok := strings.CutPrefix(r.URL.Path, apiPrefix)
-	if !ok {
-		return false
-	}
-	q := r.URL.Query()
-	if !strings.HasPrefix(rest, "/projects/") {
-		// The query form names its project only by ?project_id=; one that
-		// names none is the cell's to route like any other.
-		if _, named := requestProject(r.URL.Path, q); !named {
-			return false
-		}
-	}
-	_, forwarded := cellProjectOf(rest, q)
-	return !forwarded
 }
 
 // lookupPlacement is the cell of projectID from the cell's copy of the

@@ -9,7 +9,7 @@ description: |
   response's `id`, holding the encrypted flow state: HttpOnly, Secure,
   SameSite=Strict, Path=/. Starting a flow and every submit response that
   returns a step rotate it, including validation failures; a submission
-  refused with an error sets no cookie. `GET /flows/{flow_id}` sets it only
+  refused with an error sets no cookie. `GET /projects/{project_id}/flows/{flow_id}` sets it only
   when the render resolved a parked SSO identity. A response whose `id`
   differs from the request's deletes the cookie under the old one. Starting
   a flow deletes the oldest flow cookies the request carried, so a browser

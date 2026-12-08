@@ -6,14 +6,14 @@ get:
     order is fixed, so there is no `sorting`.
 
     Each publish of a policy adds a revision. Pass the policy `id` that
-    `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
+    `listPolicies` (`GET /projects/{project_id}/policies`) or `publishPolicy` (`POST /projects/{project_id}/policies`) returns.
 
     The lookup is scoped to the project in `project_id`: a policy of another
     project answers not found exactly as an unknown ID does.
   tags:
     - Policies
   parameters:
-    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/policy-id.yaml
     - $ref: ../../../../components/parameters/limit.yaml
     - $ref: ../../../../components/parameters/page-token.yaml

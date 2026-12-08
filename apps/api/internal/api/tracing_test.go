@@ -60,7 +60,7 @@ func TestOgenTracerProvider_usesTheRequestsServerSpan(t *testing.T) {
 		request := trace.SpanContextFromContext(r.Context())
 		ctx, span := ogen.Start(r.Context(), "UpdateUser",
 			trace.WithSpanKind(trace.SpanKindServer),
-			trace.WithAttributes(attribute.String("http.route", "/users/{user_id}")),
+			trace.WithAttributes(attribute.String("http.route", "/projects/{project_id}/users/{user_id}")),
 		)
 		assert.Equal(t, request, span.SpanContext())
 		assert.Equal(t, request, trace.SpanContextFromContext(ctx))
@@ -71,7 +71,7 @@ func TestOgenTracerProvider_usesTheRequestsServerSpan(t *testing.T) {
 		span.End()
 		assert.Empty(t, exporter.GetSpans(), "the operation's End must leave the request's span open")
 	}))
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPatch, "/users/user_1", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPatch, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/user_1", nil))
 
 	spans := exporter.GetSpans()
 	require.Len(t, spans, 1)
@@ -81,7 +81,7 @@ func TestOgenTracerProvider_usesTheRequestsServerSpan(t *testing.T) {
 	assert.Equal(t, sdktrace.Status{}, spans[0].Status, "a 4xx leaves the status unset")
 	assert.Equal(t, []attribute.KeyValue{
 		attribute.String("http.request.method", "PATCH"),
-		attribute.String("http.route", "/users/{user_id}"),
+		attribute.String("http.route", "/projects/{project_id}/users/{user_id}"),
 		attribute.String("error.type", notFound.Code),
 		attribute.Int("http.response.status_code", http.StatusNotFound),
 	}, spans[0].Attributes)
@@ -103,7 +103,7 @@ func TestOgenTracerProvider_operationCalledThroughTheEndpoint(t *testing.T) {
 		server.SetAttributes(attribute.String("http.route", "/api/v1/mcp"))
 		_, span := ogen.Start(r.Context(), "GetMyUser",
 			trace.WithSpanKind(trace.SpanKindServer),
-			trace.WithAttributes(attribute.String("http.route", "/users/me")),
+			trace.WithAttributes(attribute.String("http.route", "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/me")),
 		)
 		assert.NotEqual(t, server.SpanContext(), span.SpanContext())
 		span.End()
@@ -151,7 +151,7 @@ func TestOgenTracerProvider_unsampledRequest(t *testing.T) {
 		assert.Equal(t, trace.SpanContextFromContext(r.Context()), span.SpanContext(), "no second span")
 		span.End()
 	}))
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPatch, "/users/user_1", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPatch, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/user_1", nil))
 
 	assert.Empty(t, exporter.GetSpans())
 }

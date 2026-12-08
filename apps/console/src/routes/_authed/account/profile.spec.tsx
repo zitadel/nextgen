@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { avatarVars } from "@/components/user-avatar";
 import { scopedPath } from "@/test/project-scope.fixture";
+import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
 
@@ -17,13 +18,22 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const ME_URL = "http://localhost/api/v1/users/me";
-const SCHEMA_URL = "*/api/v1/users/me/schema";
-const PASSKEYS_URL = "*/api/v1/users/me/passkeys";
-const PASSWORD_URL = "*/api/v1/users/me/password";
-const LINKS_URL = "*/api/v1/users/me/identity_links";
-const CONSENTS_URL = "*/api/v1/users/me/consents";
-const TOKENS_URL = "*/api/v1/users/me/personal_access_tokens";
+// A person's own reads name the console's project in their path.
+beforeEach(() => {
+  _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_test" });
+  // A linked account names its connection by id; the connections name it.
+  server.use(
+    http.post("*/api/v1/projects/:projectId/idps/query", () => HttpResponse.json({ idps: [] })),
+  );
+});
+
+const ME_URL = `http://localhost/api/v1/projects/:projectId/users/me`;
+const SCHEMA_URL = `*/api/v1/projects/:projectId/users/me/schema`;
+const PASSKEYS_URL = `*/api/v1/projects/:projectId/users/me/passkeys`;
+const PASSWORD_URL = `*/api/v1/projects/:projectId/users/me/password`;
+const LINKS_URL = `*/api/v1/projects/:projectId/users/me/identity_links`;
+const CONSENTS_URL = `*/api/v1/projects/:projectId/users/me/consents`;
+const TOKENS_URL = "*/api/v1/platform/me/personal_access_tokens";
 
 /** The shipped default: email only, nothing designated for display. */
 const DEFAULT_SCHEMA = {

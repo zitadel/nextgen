@@ -17,6 +17,7 @@ import {
 import { runCliForTest } from "@tests/helpers/run-cli";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { runCommand } from "@tests/helpers/run-cli";
+import { projectOf } from "@tests/helpers/api-answers";
 
 describe("fileList", () => {
   it("says what the paths under it are", () => {
@@ -68,23 +69,26 @@ const { server } = usePlatformServer();
  * @returns The handler.
  */
 function answersTheLiveRelease() {
-  return http.get(`${PLATFORM_URL}/api/v1/releases/${LIVE_RELEASE}`, ({ request }) => {
-    return HttpResponse.json({
-      id: LIVE_RELEASE,
-      project_id: new URL(request.url).searchParams.get("project_id"),
-      content_hash: `sha256:${"0".repeat(64)}`,
-      metadata: {
-        message: null,
-        git_sha: null,
-        git_dirty: null,
-        created_at: "2026-01-01T00:00:00.000Z",
-        created_by: null,
-        created_by_type: "service",
-      },
-      revoked_at: null,
-      pointers: [],
-    });
-  });
+  return http.get(
+    `${PLATFORM_URL}/api/v1/projects/:projectId/releases/${LIVE_RELEASE}`,
+    ({ request }) => {
+      return HttpResponse.json({
+        id: LIVE_RELEASE,
+        project_id: projectOf(request.url),
+        content_hash: `sha256:${"0".repeat(64)}`,
+        metadata: {
+          message: null,
+          git_sha: null,
+          git_dirty: null,
+          created_at: "2026-01-01T00:00:00.000Z",
+          created_by: null,
+          created_by_type: "service",
+        },
+        revoked_at: null,
+        pointers: [],
+      });
+    },
+  );
 }
 
 describe("pull", () => {
@@ -135,27 +139,30 @@ describe("pull of a release pinning a handle that has no file", () => {
    */
   function pinningAGoodSchemaThenABadHandle() {
     return [
-      http.get(`${PLATFORM_URL}/api/v1/releases/${RELEASE_ID}`, ({ request }) => {
-        return HttpResponse.json({
-          id: RELEASE_ID,
-          project_id: new URL(request.url).searchParams.get("project_id"),
-          content_hash: `sha256:${"0".repeat(64)}`,
-          metadata: {
-            message: null,
-            git_sha: null,
-            git_dirty: null,
-            created_at: "2026-01-01T00:00:00.000Z",
-            created_by: null,
-            created_by_type: "service",
-          },
-          revoked_at: null,
-          pointers: [
-            { kind: "schema", handle: "good", revision_id: "sch_good" },
-            { kind: "schema", handle: "../x", revision_id: "sch_bad" },
-          ],
-        });
-      }),
-      http.get(`${PLATFORM_URL}/api/v1/schemas/:id`, ({ params }) => {
+      http.get(
+        `${PLATFORM_URL}/api/v1/projects/:projectId/releases/${RELEASE_ID}`,
+        ({ request }) => {
+          return HttpResponse.json({
+            id: RELEASE_ID,
+            project_id: projectOf(request.url),
+            content_hash: `sha256:${"0".repeat(64)}`,
+            metadata: {
+              message: null,
+              git_sha: null,
+              git_dirty: null,
+              created_at: "2026-01-01T00:00:00.000Z",
+              created_by: null,
+              created_by_type: "service",
+            },
+            revoked_at: null,
+            pointers: [
+              { kind: "schema", handle: "good", revision_id: "sch_good" },
+              { kind: "schema", handle: "../x", revision_id: "sch_bad" },
+            ],
+          });
+        },
+      ),
+      http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/schemas/:id`, ({ params }) => {
         return HttpResponse.json({ id: params.id, schema: { objectType: "human-user" } });
       }),
     ];
@@ -189,26 +196,29 @@ describe("pull of a release pinning two handles that resolve to one file", () =>
    */
   function pinning(handles: readonly string[]) {
     return [
-      http.get(`${PLATFORM_URL}/api/v1/releases/${RELEASE_ID}`, ({ request }) => {
-        return HttpResponse.json({
-          id: RELEASE_ID,
-          project_id: new URL(request.url).searchParams.get("project_id"),
-          content_hash: `sha256:${"0".repeat(64)}`,
-          metadata: {
-            message: null,
-            git_sha: null,
-            git_dirty: null,
-            created_at: "2026-01-01T00:00:00.000Z",
-            created_by: null,
-            created_by_type: "service",
-          },
-          revoked_at: null,
-          pointers: handles.map((handle) => {
-            return { kind: "schema", handle, revision_id: `sch_${handle}` };
-          }),
-        });
-      }),
-      http.get(`${PLATFORM_URL}/api/v1/schemas/:id`, ({ params }) => {
+      http.get(
+        `${PLATFORM_URL}/api/v1/projects/:projectId/releases/${RELEASE_ID}`,
+        ({ request }) => {
+          return HttpResponse.json({
+            id: RELEASE_ID,
+            project_id: projectOf(request.url),
+            content_hash: `sha256:${"0".repeat(64)}`,
+            metadata: {
+              message: null,
+              git_sha: null,
+              git_dirty: null,
+              created_at: "2026-01-01T00:00:00.000Z",
+              created_by: null,
+              created_by_type: "service",
+            },
+            revoked_at: null,
+            pointers: handles.map((handle) => {
+              return { kind: "schema", handle, revision_id: `sch_${handle}` };
+            }),
+          });
+        },
+      ),
+      http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/schemas/:id`, ({ params }) => {
         return HttpResponse.json({ id: params.id, schema: { objectType: "human-user" } });
       }),
     ];
@@ -294,27 +304,30 @@ describe("pull of a release whose revisions cannot be fetched", () => {
   it("raises the first failure in the order the release pins them", async () => {
     const project = await aProjectWithTwoDeploys("zitadel-pull-");
     server.use(
-      http.get(`${PLATFORM_URL}/api/v1/releases/${RELEASE_ID}`, ({ request }) => {
-        return HttpResponse.json({
-          id: RELEASE_ID,
-          project_id: new URL(request.url).searchParams.get("project_id"),
-          content_hash: `sha256:${"0".repeat(64)}`,
-          metadata: {
-            message: null,
-            git_sha: null,
-            git_dirty: null,
-            created_at: "2026-01-01T00:00:00.000Z",
-            created_by: null,
-            created_by_type: "service",
-          },
-          revoked_at: null,
-          pointers: [
-            { kind: "schema", handle: "first", revision_id: "sch_first" },
-            { kind: "schema", handle: "second", revision_id: "sch_second" },
-          ],
-        });
-      }),
-      http.get(`${PLATFORM_URL}/api/v1/schemas/:id`, async ({ params }) => {
+      http.get(
+        `${PLATFORM_URL}/api/v1/projects/:projectId/releases/${RELEASE_ID}`,
+        ({ request }) => {
+          return HttpResponse.json({
+            id: RELEASE_ID,
+            project_id: projectOf(request.url),
+            content_hash: `sha256:${"0".repeat(64)}`,
+            metadata: {
+              message: null,
+              git_sha: null,
+              git_dirty: null,
+              created_at: "2026-01-01T00:00:00.000Z",
+              created_by: null,
+              created_by_type: "service",
+            },
+            revoked_at: null,
+            pointers: [
+              { kind: "schema", handle: "first", revision_id: "sch_first" },
+              { kind: "schema", handle: "second", revision_id: "sch_second" },
+            ],
+          });
+        },
+      ),
+      http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/schemas/:id`, async ({ params }) => {
         if (params.id === "sch_first") {
           await new Promise((resolve) => {
             setTimeout(resolve, 100);

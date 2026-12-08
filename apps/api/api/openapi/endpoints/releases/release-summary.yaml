@@ -1,10 +1,10 @@
 title: ReleaseSummary
 description: |
-  A release without its pinned set: the shape `GET /releases` returns.
+  A release without its pinned set: the shape `GET /projects/{project_id}/releases` returns.
 
   Pointers are omitted rather than optional, so a list entry can never be
   mistaken for a release that pins nothing. Fetch them with
-  `GET /releases/{release_id}`.
+  `GET /projects/{project_id}/releases/{release_id}`.
 type: object
 required:
   - id

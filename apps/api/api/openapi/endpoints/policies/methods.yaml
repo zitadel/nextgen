@@ -15,7 +15,7 @@ get:
   tags:
     - Policies
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
     - name: operation
@@ -76,14 +76,14 @@ post:
     "min_length_not_above_max_length", "settings": ["min_length",
     "max_length"]}` names a rule across settings, with the settings it reads.
     Fix what the violations list and publish again. To check a config without
-    publishing it, call `evaluatePolicy` (`POST /policies/evaluate`).
+    publishing it, call `evaluatePolicy` (`POST /projects/{project_id}/policies/evaluate`).
 
     A setting left out is off, and `{}` switches every rule off; there are no
     defaults.
   tags:
     - Policies
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - policy.write

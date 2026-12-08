@@ -374,6 +374,7 @@ func TestGrantCreateLocators(t *testing.T) {
 		sessionClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		sessionClient.SetSessionToken(platformSessionCookie(t, userID).Value)
+		sessionClient.SetProject(harness.EnsurePlatformProject(t).ID)
 
 		resp, err := sessionClient.CreateGrant(t.Context(), userIdentifierGrant(user.Identifier.Value, api.CreateGrantRequestRelationAdmin), params)
 		require.NoError(t, err)
@@ -410,6 +411,7 @@ func TestGrantCreateLocators(t *testing.T) {
 		sessionClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		sessionClient.SetSessionToken(platformSessionCookie(t, userID).Value)
+		sessionClient.SetProject(harness.EnsurePlatformProject(t).ID)
 
 		resp, err := sessionClient.CreateGrant(t.Context(), userIDGrant(userID, api.CreateGrantRequestRelationAdmin), params)
 		require.NoError(t, err)
@@ -836,7 +838,7 @@ func TestGrantQueryExpand(t *testing.T) {
 	t.Run("unknown expand is 400", func(t *testing.T) {
 		body := `{"expand":["nope"]}`
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-			harness.APIBaseURL(t)+"/grants/query?project_id="+url.QueryEscape(project.ID),
+			harness.APIBaseURL(t)+"/platform/projects/"+url.QueryEscape(project.ID)+"/grants/query",
 			strings.NewReader(body),
 		)
 		require.NoError(t, err)
@@ -925,7 +927,7 @@ func assertGrantNotFound(t *testing.T, resp any) {
 func assertCreateGrantReqInvalid(t *testing.T, token, projectID, body string) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/grants?project_id="+url.QueryEscape(projectID),
+		harness.APIBaseURL(t)+"/platform/projects/"+url.QueryEscape(projectID)+"/grants",
 		strings.NewReader(body),
 	)
 	require.NoError(t, err)
@@ -969,6 +971,7 @@ func TestGrantSessionCaller(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	client.SetSessionToken(platformSessionCookie(t, operatorID).Value)
+	client.SetProject(harness.EnsurePlatformProject(t).ID)
 
 	subjectID := harness.CreateUserWithTeam(t, platform.ID)
 	params := api.CreateGrantParams{ProjectID: api.ProjectID(project.ID)}
@@ -1024,6 +1027,7 @@ func TestGrantSessionCaller(t *testing.T) {
 		editor, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		editor.SetSessionToken(platformSessionCookie(t, editorID).Value)
+		editor.SetProject(harness.EnsurePlatformProject(t).ID)
 
 		// The check runs before the body is read, so the requested relation
 		// cannot change the answer; one request proves the gate.
@@ -1045,6 +1049,7 @@ func TestGrantSessionCaller(t *testing.T) {
 		stranger, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		stranger.SetSessionToken(platformSessionCookie(t, strangerID).Value)
+		stranger.SetProject(harness.EnsurePlatformProject(t).ID)
 		resp, err := stranger.CreateGrant(t.Context(), userIDGrant(harness.CreateUserWithTeam(t, platform.ID), api.CreateGrantRequestRelationViewer), params)
 		require.NoError(t, err)
 		assertGrantNotFound(t, resp)
@@ -1082,6 +1087,7 @@ func TestGrantAnonymousProjectCannotReadPlatformUser(t *testing.T) {
 	attacker, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	attacker.SetToken(project.ProjectSecret)
+	attacker.SetProject(string(project.ID))
 
 	// A schema that designates a display, so the label carries one as well as
 	// the identifier; the seeded default designates no display properties.

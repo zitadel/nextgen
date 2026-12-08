@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
-	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
@@ -128,7 +127,6 @@ func NewFlowService(
 	builtinBases domain.BuiltinSchemaBases,
 	protection SignupProtection,
 	clients RequestClients,
-	opts ...FlowOption,
 ) FlowService {
 	s := &flowService{
 		protection:   protection,
@@ -137,20 +135,7 @@ func NewFlowService(
 		builtinBases: builtinBases,
 		clients:      clients,
 	}
-	for _, o := range opts {
-		o(s)
-	}
 	return s
-}
-
-// FlowOption configures the flow service beyond what every server needs.
-type FlowOption func(*flowService)
-
-// WithFlowCell makes the flow ids the service mints name cfg's cell, which
-// routes the flow's later calls (they carry no credential). Off a cell the
-// ids stay as minted.
-func WithFlowCell(cfg cell.Config) FlowOption {
-	return func(s *flowService) { s.cell = cfg }
 }
 
 type flowService struct {
@@ -162,8 +147,6 @@ type flowService struct {
 	// builtinBases resolves a definition's user schema given as a built-in
 	// schema's `$id` under whichever base the project stores it.
 	builtinBases domain.BuiltinSchemaBases
-	// cell is the cell this server is, if any (see WithFlowCell).
-	cell cell.Config
 }
 
 var _ FlowService = (*flowService)(nil)
@@ -283,9 +266,6 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 	if err != nil {
 		return flowengine.StepResult{}, fmt.Errorf("flow service: mint flow id: %w", err)
 	}
-	// On a cell the id names the cell, which routes the flow's later calls
-	// (they carry no credential).
-	flowID = s.cell.MintFlowID(flowID)
 	audit.BindPublicRequest(ctx, req.Definition.ProjectID, flowID, "")
 	// The flow is a carrier, and so is the attempt the state machine creates
 	// for it: both store the chain this request is in from here on. A flow

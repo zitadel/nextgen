@@ -350,7 +350,7 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 
 		resp, err := session.UpdateUser(t.Context(), patchUserRequest(t, map[string]any{
 			"attributes": map[string]any{"nickname": "Patched"},
-		}), api.UpdateUserParams{UserID: api.UserID(targetID)})
+		}), api.UpdateUserParams{ProjectID: api.ProjectID(edited.ID), UserID: api.UserID(targetID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, "Patched", userProp(t, *resp.(*api.User), "nickname"))
@@ -476,7 +476,7 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 
 		resp, err := session.UpdateUser(t.Context(), patchUserRequest(t, map[string]any{
 			"attributes": map[string]any{"nickname": "Patched"},
-		}), api.UpdateUserParams{UserID: api.UserID(targetID)})
+		}), api.UpdateUserParams{ProjectID: api.ProjectID(viewed.ID), UserID: api.UserID(targetID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateUserForbidden{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("user.permission_denied"), resp.(*api.UpdateUserForbidden).Code)
@@ -627,7 +627,7 @@ func TestConsoleSessionListsTargetProject(t *testing.T) {
 	customerUserID, _ := harness.CreateUserOwnedByTeam(t, customer.ID)
 
 	session := sessionClientForUser(t, operatorID)
-	target := api.QueryUsersParams{ProjectID: api.NewOptProjectID(api.ProjectID(customer.ID))}
+	target := api.QueryUsersParams{ProjectID: api.ProjectID(customer.ID)}
 
 	t.Run("lists the customer project's users", func(t *testing.T) {
 		t.Parallel()
@@ -696,6 +696,8 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, customerSecret, customer)
 
 	session := sessionClientForUser(t, operatorID)
+	// The Console names the project whose resources it shows.
+	session.SetProject(customer.ID)
 	customerProjectID := api.ProjectID(customer.ID)
 
 	t.Run("user", func(t *testing.T) {
@@ -742,7 +744,7 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 		// authored as a file and applied, so publish does not take the
 		// session, even with the CSRF token the console would send.
 		status, body := consoleCall(t, platformSessionCookie(t, operatorID), http.MethodPost,
-			"/policies?project_id="+customer.ID,
+			"/projects/"+customer.ID+"/policies",
 			`{"operation": "auth.factor.password.set", "config": {"min_length": 1}}`)
 		assert.Equal(t, http.StatusUnauthorized, status, body)
 		got, err = session.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: customerProjectID, PolicyID: published.ID})
@@ -785,7 +787,7 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 		// the same $id everywhere), so the session names the project.
 		resp, err := session.GetSchema(t.Context(), api.GetSchemaParams{
 			SchemaID:  schemas.Schemas[0].ID,
-			ProjectID: api.NewOptProjectID(customerProjectID),
+			ProjectID: customerProjectID,
 		})
 		require.NoError(t, err)
 		got, ok := resp.(*api.Schema)
@@ -921,7 +923,7 @@ func TestConsoleSessionExpandsUserTeams(t *testing.T) {
 	session := sessionClientForUser(t, operatorID)
 	resp, err := session.QueryUsers(t.Context(), &api.QueryUsersRequest{
 		Expand: []api.UserExpand{api.UserExpandTeams, api.UserExpandLifecycleOwnerTeam},
-	}, api.QueryUsersParams{ProjectID: api.NewOptProjectID(api.ProjectID(customer.ID))})
+	}, api.QueryUsersParams{ProjectID: api.ProjectID(customer.ID)})
 	require.NoError(t, err)
 	listed, ok := resp.(*api.QueryUsersResponse)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
@@ -965,7 +967,8 @@ func TestConsoleSessionPartialAccessDoesNotExpand(t *testing.T) {
 	session, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	session.SetSessionToken(cookie.Value)
-	params := api.QueryUsersParams{ProjectID: api.NewOptProjectID(api.ProjectID(customer.ID))}
+	session.SetProject(customer.ID)
+	params := api.QueryUsersParams{ProjectID: api.ProjectID(customer.ID)}
 
 	listed, err := session.QueryUsers(t.Context(), &api.QueryUsersRequest{}, params)
 	require.NoError(t, err)
@@ -991,7 +994,7 @@ func TestConsoleSessionPartialAccessDoesNotExpand(t *testing.T) {
 	// grant and its roster answers not found before any membership gate
 	// (#2112); TestConsoleSessionByIDTeamFilterNeedsProjectRead pins the gate.
 	t.Run("list user teams", func(t *testing.T) {
-		resp, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{UserID: api.UserID(memberID)})
+		resp, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{ProjectID: api.ProjectID(customer.ID), UserID: api.UserID(memberID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserTeamsNotFound{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("user.not_found"), resp.(*api.ListUserTeamsNotFound).Code)
@@ -1046,6 +1049,7 @@ func TestConsoleSessionSchemaInUseNeedsProjectRead(t *testing.T) {
 		session, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		session.SetSessionToken(cookie.Value)
+		session.SetProject(customer.ID)
 
 		listed, err := session.ListSchemas(t.Context(), api.ListSchemasParams{ProjectID: params.ProjectID})
 		require.NoError(t, err)
@@ -1086,6 +1090,7 @@ func TestConsoleSessionByIDTeamFilterNeedsProjectRead(t *testing.T) {
 	session, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	session.SetSessionToken(cookie.Value)
+	session.SetProject(customer.ID)
 
 	read, err := session.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(memberID)})
 	require.NoError(t, err)
@@ -1102,7 +1107,7 @@ func TestConsoleSessionByIDTeamFilterNeedsProjectRead(t *testing.T) {
 	assert.True(t, refused.Response.IsUserPermissionDenied(), helpers.MustMarshal(t, byTeam))
 
 	// The roster reads the same memberships by its own route.
-	roster, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{UserID: api.UserID(memberID)})
+	roster, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{ProjectID: api.ProjectID(customer.ID), UserID: api.UserID(memberID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.ListUserTeamsForbidden{}, roster, helpers.MustMarshal(t, roster))
 	assert.Equal(t, api.ErrorCode("user.permission_denied"), roster.(*api.ListUserTeamsForbidden).Code)
@@ -1125,7 +1130,8 @@ func TestConsoleSessionProjectViewerReadsMemberships(t *testing.T) {
 	session, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	session.SetSessionToken(cookie.Value)
-	params := api.QueryUsersParams{ProjectID: api.NewOptProjectID(api.ProjectID(customer.ID))}
+	session.SetProject(customer.ID)
+	params := api.QueryUsersParams{ProjectID: api.ProjectID(customer.ID)}
 
 	t.Run("expansions", func(t *testing.T) {
 		resp, err := session.QueryUsers(t.Context(), &api.QueryUsersRequest{
@@ -1188,7 +1194,7 @@ func TestConsoleManagementBearerIgnoresStaleCookie(t *testing.T) {
 
 	console := harness.EnsurePlatformProject(t)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/teams?project_id="+console.ID,
+		harness.APIBaseURL(t)+"/projects/"+console.ID+"/teams",
 		strings.NewReader(`{"name":"`+helpers.TeamName()+`"}`))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
@@ -1216,11 +1222,12 @@ func TestConsoleSessionRevokedStopsAuthorizing(t *testing.T) {
 	session, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	session.SetSessionToken(cookie.Value)
+	session.SetProject(home.ID)
 
 	queryUsers := func() int {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-			harness.APIBaseURL(t)+"/users/query?project_id="+home.ID, strings.NewReader(`{}`))
+			harness.APIBaseURL(t)+"/projects/"+home.ID+"/users/query", strings.NewReader(`{}`))
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
 		req.AddCookie(cookie)
@@ -1267,14 +1274,14 @@ func TestConsoleSessionDeactivatedUserStopsAuthorizing(t *testing.T) {
 		"a platform user granted on it": {foreign, platform.ID, foreignID, customer.ID},
 	} {
 		t.Run(name, func(t *testing.T) {
-			status, body := consoleCall(t, tc.cookie, http.MethodGet, "/projects/"+tc.projectID, "")
+			status, body := consoleCall(t, tc.cookie, http.MethodGet, "/platform/projects/"+tc.projectID, "")
 			require.Equal(t, http.StatusOK, status, body)
 
 			require.NoError(t, stmts.DeactivateUser(t.Context(), tc.homeID, tc.userID))
 
-			status, body = consoleCall(t, tc.cookie, http.MethodGet, "/projects/"+tc.projectID, "")
+			status, body = consoleCall(t, tc.cookie, http.MethodGet, "/platform/projects/"+tc.projectID, "")
 			assert.Equal(t, http.StatusNotFound, status, body)
-			unknownStatus, unknownBody := consoleCall(t, tc.cookie, http.MethodGet, "/projects/"+unknownLike(tc.projectID), "")
+			unknownStatus, unknownBody := consoleCall(t, tc.cookie, http.MethodGet, "/platform/projects/"+unknownLike(tc.projectID), "")
 			assert.Equal(t, unknownStatus, status, "same status as an unknown project")
 			assert.Equal(t, unknownBody, body, "same body as an unknown project")
 		})
@@ -1310,7 +1317,7 @@ func TestConsoleSessionReadsUserTeams(t *testing.T) {
 		memberID := harness.CreateUserWithTeam(t, customer.ID)
 		harness.SeedProjectViewer(t, customer.ID, operatorID)
 
-		resp, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{UserID: api.UserID(memberID)})
+		resp, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{ProjectID: api.ProjectID(customer.ID), UserID: api.UserID(memberID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserTeamsResponse{}, resp, helpers.MustMarshal(t, resp))
 		assert.Len(t, resp.(*api.ListUserTeamsResponse).Teams, 1)
@@ -1322,7 +1329,7 @@ func TestConsoleSessionReadsUserTeams(t *testing.T) {
 		require.NoError(t, err)
 		memberID := harness.CreateUserWithTeam(t, customer.ID)
 
-		resp, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{UserID: api.UserID(memberID)})
+		resp, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{ProjectID: api.ProjectID(customer.ID), UserID: api.UserID(memberID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserTeamsNotFound{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("user.not_found"), resp.(*api.ListUserTeamsNotFound).Code)
@@ -1349,7 +1356,7 @@ func TestPersonalTeamOwnerRenamesTheirTeam(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, ensurer.EnsurePersonalTeam(t.Context(), platform.ID, user.ID))
 		cookie := sessionCookieIn(t, platform, user.ID)
-		status, body := consoleCall(t, cookie, http.MethodGet, "/users/me/teams", "")
+		status, body := consoleCall(t, cookie, http.MethodGet, "/projects/"+platform.ID+"/users/me/teams", "")
 		require.Equal(t, http.StatusOK, status, body)
 		teams := helpers.MustUnmarshal[api.ListUserTeamsResponse](t, []byte(body)).Teams
 		require.Len(t, teams, 1)
@@ -1360,7 +1367,7 @@ func TestPersonalTeamOwnerRenamesTheirTeam(t *testing.T) {
 	_, otherTeamID := signUp(t)
 
 	t.Run("renames their team", func(t *testing.T) {
-		status, body := consoleCall(t, cookie, http.MethodPatch, "/teams/"+teamID, `{"name":"Acme Platform"}`)
+		status, body := consoleCall(t, cookie, http.MethodPatch, "/projects/"+platform.ID+"/teams/"+teamID, `{"name":"Acme Platform"}`)
 		require.Equal(t, http.StatusOK, status, body)
 		assert.Equal(t, "Acme Platform", helpers.MustUnmarshal[api.TeamResponse](t, []byte(body)).Name)
 	})
@@ -1373,9 +1380,9 @@ func TestPersonalTeamOwnerRenamesTheirTeam(t *testing.T) {
 		status             int
 		code               string
 	}{
-		"cannot rename another user's team": {http.MethodPatch, "/teams/" + otherTeamID, `{"name":"Not mine"}`, http.StatusNotFound, "team.team_not_found"},
-		"cannot read another platform user": {http.MethodGet, "/users/" + otherUserID, "", http.StatusNotFound, "user.not_found"},
-		"cannot read the platform project":  {http.MethodGet, "/projects/" + platform.ID, "", http.StatusForbidden, "proj.permission_denied"},
+		"cannot rename another user's team": {http.MethodPatch, "/projects/" + platform.ID + "/teams/" + otherTeamID, `{"name":"Not mine"}`, http.StatusNotFound, "team.team_not_found"},
+		"cannot read another platform user": {http.MethodGet, "/projects/" + platform.ID + "/users/" + otherUserID, "", http.StatusNotFound, "user.not_found"},
+		"cannot read the platform project":  {http.MethodGet, "/platform/projects/" + platform.ID, "", http.StatusForbidden, "proj.permission_denied"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			status, body := consoleCall(t, cookie, tc.method, tc.path, tc.body)

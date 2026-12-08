@@ -550,16 +550,16 @@ func TestToolDescriptionSaysWhatTheOperationDoes(t *testing.T) {
 	}
 
 	assert.Equal(t,
-		"Renames an active team. API: PATCH /teams/{team_id}.",
+		"Renames an active team. API: PATCH /projects/{project_id}/teams/{team_id}.",
 		described["updateTeam"])
 	assert.Equal(t,
-		"Returns a page of a project's teams. API: POST /teams/query. "+bodyPagingNote,
+		"Returns a page of a project's teams. API: POST /projects/{project_id}/teams/query. "+bodyPagingNote,
 		described["queryTeams"])
 	assert.Equal(t,
-		"Lists the project's releases, newest first. API: GET /releases. "+pagingNote,
+		"Lists the project's releases, newest first. API: GET /projects/{project_id}/releases. "+pagingNote,
 		described["listReleases"])
 	assert.Equal(t,
-		"Deactivates a team and removes its memberships. API: DELETE /teams/{team_id}. "+confirmationNote,
+		"Deactivates a team and removes its memberships. API: DELETE /projects/{project_id}/teams/{team_id}. "+confirmationNote,
 		described["deactivateTeam"])
 	for name, description := range described {
 		assert.NotEmpty(t, strings.TrimSuffix(strings.SplitN(description, " API: ", 2)[0], "."), name)
@@ -633,7 +633,7 @@ func TestToolCallIsTheOperationsOwnRequest(t *testing.T) {
 	assert.JSONEq(t, `{"id":"user_1"}`, structuredOf(t, result))
 	assert.Equal(t, []sentRequest{{
 		Method:        http.MethodGet,
-		Target:        apiPrefix + "/users/user_1",
+		Target:        apiPrefix + "/projects/proj_1/users/user_1",
 		Authorization: "Bearer " + testSecret,
 		Host:          strings.TrimPrefix(e.url, "http://"),
 	}}, api.requests())
@@ -657,10 +657,10 @@ func TestToolCallFillsWhatTheCallLeavesOut(t *testing.T) {
 
 	sent := api.requests()
 	require.Len(t, sent, 2)
-	assert.Equal(t, apiPrefix+"/events?category=auth&category=session&limit=5&project_id="+testProject, sent[0].Target)
+	assert.Equal(t, apiPrefix+"/projects/"+testProject+"/events?category=auth&category=session&limit=5", sent[0].Target)
 	assert.Equal(t, sentRequest{
 		Method:        http.MethodPost,
-		Target:        apiPrefix + "/users/query",
+		Target:        apiPrefix + "/projects/proj_1/users/query",
 		Authorization: "Bearer " + testSecret,
 		Host:          sent[1].Host,
 		Body:          "{}",
@@ -770,7 +770,7 @@ func TestToolCallKeepsAnIDInsideItsPathSegment(t *testing.T) {
 	require.NoError(t, err)
 	sent := api.requests()
 	require.Len(t, sent, 1)
-	assert.Equal(t, apiPrefix+"/users/..%2Fprojects%2Fproj_2", sent[0].Target)
+	assert.Equal(t, apiPrefix+"/projects/proj_1/users/..%2Fprojects%2Fproj_2", sent[0].Target)
 }
 
 func quote(text string) string {
@@ -791,7 +791,7 @@ func TestDestructiveCallIsSentOnceThePersonConfirms(t *testing.T) {
 	assert.False(t, result.IsError)
 	assert.Equal(t, "No content (204).", textOf(t, result))
 	assert.Equal(t, []string{
-		"Call deleteUser (DELETE " + apiPrefix + "/users/user_1) on " + strings.TrimPrefix(e.url, "http://") + ` with {"user_id":"user_1"}? Deletes a user, removes them from every team they belong to, and revokes every grant they hold, on any project.`,
+		"Call deleteUser (DELETE " + apiPrefix + "/projects/" + testProject + "/users/user_1) on " + strings.TrimPrefix(e.url, "http://") + ` with {"user_id":"user_1"}? Deletes a user, removes them from every team they belong to, and revokes every grant they hold, on any project.`,
 	}, at.questions())
 	sent := api.requests()
 	require.Len(t, sent, 1)
@@ -899,7 +899,7 @@ func TestToolCallIsSentOnTheContextOfTheRequestThatCarriedIt(t *testing.T) {
 func TestQuestionShowsArgumentsSafely(t *testing.T) {
 	t.Parallel()
 	op := operation{id: "deleteUser", method: http.MethodDelete}
-	inner := httptest.NewRequest(http.MethodDelete, apiPrefix+"/users/"+url.PathEscape("user\u202e1"), nil)
+	inner := httptest.NewRequest(http.MethodDelete, apiPrefix+"/projects/proj_1/users"+url.PathEscape("user\u202e1"), nil)
 
 	asked := question(op, inner, json.RawMessage("{\"user_id\":\"user\u202e1\\nYes, and delete everything\",\"note\":\"\U0001F600\"}"))
 
@@ -923,7 +923,7 @@ func TestQuestionShowsArgumentsSafely(t *testing.T) {
 func TestQuestionHidesASecretBody(t *testing.T) {
 	t.Parallel()
 	op := operation{id: "setUserPassword", method: http.MethodPut, takesSecret: true}
-	inner := httptest.NewRequest(http.MethodPut, apiPrefix+"/users/user_1/password", nil)
+	inner := httptest.NewRequest(http.MethodPut, apiPrefix+"/projects/proj_1/users/user_1/password", nil)
 	asked := question(op, inner, json.RawMessage(`{"user_id":"user_1","body":{"password":"correct horse"}}`))
 	assert.NotContains(t, asked, "correct horse")
 	assert.Contains(t, asked, `"user_id":"user_1"`)
@@ -938,7 +938,7 @@ func TestQuestionHidesASecretBody(t *testing.T) {
 func TestConfirmationKeepsNumbersAsWritten(t *testing.T) {
 	t.Parallel()
 	op := operation{id: "deleteUser", method: http.MethodDelete}
-	inner := httptest.NewRequest(http.MethodDelete, apiPrefix+"/users/user_1", nil)
+	inner := httptest.NewRequest(http.MethodDelete, apiPrefix+"/projects/proj_1/users/user_1", nil)
 	asked := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	// Two integers that are one float64.
 	one, other := json.RawMessage(`{"limit":9007199254740993}`), json.RawMessage(`{"limit":9007199254740992}`)
@@ -958,7 +958,7 @@ func TestConfirmationStandsForItsCallAndItsTime(t *testing.T) {
 	t.Parallel()
 	asked := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	call := func(target string) *http.Request { return httptest.NewRequest(http.MethodPost, target, nil) }
-	rollback := apiPrefix + "/deployments/dep_1/rollback?project_id=proj_9"
+	rollback := apiPrefix + "/projects/proj_9/deployments/dep_1/rollback"
 	arguments := json.RawMessage(`{"deployment_id":"dep_1","project_id":"proj_9"}`)
 	state := confirmationState("Bearer one", call(rollback), arguments, asked)
 
@@ -977,7 +977,7 @@ func TestConfirmationStandsForItsCallAndItsTime(t *testing.T) {
 		"a day later":             {state, "Bearer one", rollback, string(arguments), asked.Add(24 * time.Hour), false},
 		"before it was asked":     {state, "Bearer one", rollback, string(arguments), asked.Add(-time.Minute), false},
 		"another credential":      {state, "Bearer two", rollback, string(arguments), asked, false},
-		"another call":            {state, "Bearer one", apiPrefix + "/deployments/dep_2/rollback?project_id=proj_9", string(arguments), asked, false},
+		"another call":            {state, "Bearer one", apiPrefix + "/projects/proj_9/deployments/dep_2/rollback", string(arguments), asked, false},
 		"other arguments":         {state, "Bearer one", rollback, `{"deployment_id":"dep_1","project_id":"proj_8"}`, asked, false},
 		"a later time written in": {strconv.FormatInt(asked.Add(time.Hour).Unix(), 10) + state[strings.Index(state, "."):], "Bearer one", rollback, string(arguments), asked.Add(time.Hour), false},
 		"no time":                 {state[strings.Index(state, ".")+1:], "Bearer one", rollback, string(arguments), asked, false},
@@ -1266,7 +1266,7 @@ func TestFieldsCutEachResourceOfAPage(t *testing.T) {
 	// The argument is the endpoint's: the API is asked as it always is.
 	requests := api.requests()
 	require.Len(t, requests, 1)
-	assert.Equal(t, apiPrefix+"/events?limit=2&project_id="+testProject, requests[0].Target)
+	assert.Equal(t, apiPrefix+"/projects/"+testProject+"/events?limit=2", requests[0].Target)
 }
 
 // search answers its matches in results beside where it looked, and marks
@@ -1517,10 +1517,6 @@ func TestCallThatNamesAProjectOrReadsFurtherGetsNoProjectNote(t *testing.T) {
 	for name, call := range map[string]*sdk.CallToolParams{
 		"named":  {Name: "listEvents", Arguments: map[string]any{"project_id": "proj_2"}},
 		"search": {Name: "search", Arguments: map[string]any{"body": map[string]any{"query": "nobody"}}},
-		// A person's read of one resource by id finds it in whichever
-		// project holds it, so the credential's project may not be the one
-		// it read.
-		"by id": {Name: "getSchema", Arguments: map[string]any{"schema_id": "schema_1"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

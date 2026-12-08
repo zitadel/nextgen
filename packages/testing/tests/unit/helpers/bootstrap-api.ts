@@ -7,18 +7,22 @@ import { http, HttpResponse } from "msw";
  */
 export function bootstrapHandlers(base: string) {
   return [
-    http.post(`${base}/api/v1/projects`, () =>
+    http.post(`${base}/api/v1/platform/projects`, () =>
       HttpResponse.json(
         { id: "proj_1", project_secret: "secret_1", preview_secret: "preview_1" },
         { status: 201 },
       ),
     ),
-    http.post(`${base}/api/v1/schemas`, () => HttpResponse.json({ id: "sch_1" }, { status: 201 })),
-    http.post(`${base}/api/v1/flow_definitions`, () =>
+    http.post(`${base}/api/v1/projects/:projectId/schemas`, () =>
+      HttpResponse.json({ id: "sch_1" }, { status: 201 }),
+    ),
+    http.post(`${base}/api/v1/projects/:projectId/flow_definitions`, () =>
       HttpResponse.json({ id: "flowdef_1" }, { status: 201 }),
     ),
-    http.post(`${base}/api/v1/releases`, () => HttpResponse.json({ id: "rel_1" }, { status: 201 })),
-    http.post(`${base}/api/v1/deployments`, () =>
+    http.post(`${base}/api/v1/projects/:projectId/releases`, () =>
+      HttpResponse.json({ id: "rel_1" }, { status: 201 }),
+    ),
+    http.post(`${base}/api/v1/projects/:projectId/deployments`, () =>
       HttpResponse.json({ id: "dep_1" }, { status: 201 }),
     ),
   ];

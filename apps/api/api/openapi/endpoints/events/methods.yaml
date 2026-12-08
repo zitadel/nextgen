@@ -23,7 +23,7 @@ get:
     credential's team. Team-scoped credentials are not issued today.
 
     Each item carries an `event_type` that says which type of event it is, and
-    the matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).
+    the matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /projects/{project_id}/events/{event_id}`).
 
     One sign-in writes several events, which share a `correlation_id`: filter
     by it to read that sign-in. It starts with `auth.request.created` or
@@ -46,7 +46,7 @@ get:
         - events.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - name: category
       in: query
       description: |

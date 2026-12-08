@@ -24,7 +24,7 @@ post:
 
     Authenticate with a project secret (`oauth2`) or a console session cookie
     (`sessionCookie`). Creation needs the same project `admin` check as
-    `createGrant` (`POST /grants`), and of a token its scope, `grant.create`:
+    `createGrant` (`POST /platform/projects/{project_id}/grants`), and of a token its scope, `grant.create`:
     an invitation ends in a grant. A replace also needs `grant.delete` of an
     access token issued for a person, since it deletes the original, and
     `grant.read` when it sends no `metadata`, since the answer then holds the
@@ -36,7 +36,7 @@ post:
         - grant.create
     - sessionCookie: []
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   requestBody:
     required: true
     content:
@@ -134,7 +134,7 @@ get:
     invitation; an access token issued for a person needs `user.read` for it.
     Authenticate with a project secret (`oauth2`) or
     a console session cookie (`sessionCookie`). Listing needs the same project
-    `admin` check as `createGrant` (`POST /grants`).
+    `admin` check as `createGrant` (`POST /platform/projects/{project_id}/grants`).
   tags:
     - Invitations
   security:
@@ -142,7 +142,7 @@ get:
         - grant.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
     - name: status

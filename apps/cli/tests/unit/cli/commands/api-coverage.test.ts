@@ -45,6 +45,8 @@ const queryCollections = (operations: ClientOperations): ReadonlySet<string> =>
 /** Collections with no resource commands at all, and why. */
 const NOT_RESOURCES: Readonly<Record<string, string>> = {
   livez: "liveness probe, not a resource",
+  origins: "a project's origins, served by the hand-written `zitadel origin` commands (STANDALONE)",
+  me: "the signed-in person's own projects and tokens, read by `zitadel project list` and `zitadel personal-access-token`",
   readyz: "readiness probe, not a resource",
   residencies:
     "where a new project's data is kept, a choice `zitadel setup` and `zitadel env add` ask for",
@@ -183,11 +185,30 @@ type ClientOperations = ReadonlyMap<string, string>;
  *
  * @returns Each operation's client name, with its collection.
  */
+/**
+ * The collection a path reads: its first segment past the scope, so
+ * `/projects/{project_id}/users/query` and `/platform/projects` read `users`
+ * and `projects`.
+ *
+ * @param path - The operation's path.
+ * @returns The collection.
+ */
+const collectionOf = (path: string): string => {
+  const segments = path.split("/").filter(Boolean);
+  if (segments[0] === "projects" && segments[1] === "{project_id}" && segments.length > 2) {
+    return segments[2] ?? "";
+  }
+  if (segments[0] === "platform") {
+    return segments[1] ?? "";
+  }
+  return segments[0] ?? "";
+};
+
 const clientOperations = (): ClientOperations => {
   const named = specOperations.map((operation) => {
     return [
       operation.id.charAt(0).toLowerCase() + operation.id.slice(1),
-      operation.path.split("/")[1] ?? "",
+      collectionOf(operation.path),
     ] as const;
   });
   expect(named.length, "no operations found in the generated client").toBeGreaterThan(20);

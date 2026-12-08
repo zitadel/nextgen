@@ -12,7 +12,7 @@ import PolicyTestCommand, {
 import { PolicyService, type ZitadelClient } from "@/lib/backend";
 import { CLIENT_ADMIT_POLICY_OPERATION, Policy, PolicyTest, SignupPolicy } from "@/lib/zitadel";
 import { PASSWORD_POLICY } from "@tests/helpers/config";
-import { answering } from "@tests/helpers/api-answers";
+import { answering, projectOf } from "@tests/helpers/api-answers";
 import { it } from "@tests/fixtures";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { PROJECT_ID } from "@tests/helpers/records";
@@ -240,7 +240,7 @@ describe("PolicyTestCommand.runPolicyTests", () => {
 
       await aCommand().runCases(service, [aTestFile("one.test.json", ["long enough"])], POLICIES);
 
-      expect(evaluated.map(({ url, body }) => [url.searchParams.get("project_id"), body])).toEqual([
+      expect(evaluated.map(({ url, body }) => [projectOf(url), body])).toEqual([
         [
           PROJECT_ID,
           {
@@ -292,7 +292,7 @@ describe("PolicyTestCommand.runPolicyTests", () => {
 
       const results = await aCommand().runCases(service, [test], policies);
 
-      expect(evaluated.map(({ url, body }) => [url.searchParams.get("project_id"), body])).toEqual([
+      expect(evaluated.map(({ url, body }) => [projectOf(url), body])).toEqual([
         [
           PROJECT_ID,
           {

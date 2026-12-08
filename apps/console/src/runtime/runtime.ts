@@ -159,7 +159,7 @@ export function getRuntime(): ConsoleRuntime {
  * Not the project being managed, and never selected as one: management calls
  * use the selected project (`src/features/projects/project-scope.ts`), chosen from the
  * person's own projects. This one is for sign-in and claim, and for holding the
- * cookie's session to the console (`consoleSessionProject` in `auth/session.ts`).
+ * cookie's session to the console: the session paths name this project.
  */
 export function getConsoleProjectId(): string {
   return getRuntime().console_project_id || "";

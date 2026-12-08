@@ -711,7 +711,6 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 
 	server := []string{
 		client.PathPrefix,
-		client.PathPrefix + "/users/me",
 		"/console/runtime.json",
 		"/livez",
 		"/readyz",
@@ -727,20 +726,14 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		// A cell's explicit path to the control plane.
 		"/cp/oauth/proj_1/jwks",
 	}
-	for _, name := range []string{
-		"auth_attempts", "branding", "deployments", "events", "flow", "flow_definitions",
-		"grants", "idps", "policies", "projects", "releases", "schemas", "sessions", "teams",
-		"users", "variables",
-	} {
-		server = append(server, "/"+name, "/"+name+"/x_1/y")
-	}
 	for _, path := range server {
 		assert.Equal(t, "cell-eu", serviceFor(path), path)
 	}
 
-	// What an end user's browser or an SDK proxy calls about a project,
-	// without a platform credential, enters at the nearest cell, which routes it by its copy of the placements and sends
-	// the platform's own to the control plane.
+	// Every API call enters at the nearest region's function, which routes
+	// it by its path alone: /api/v1/platform/... to the control plane,
+	// /api/v1/projects/{id}/... to the project's cell (its copy of the
+	// placements says which).
 	for _, path := range []string{
 		api.IDPCallbackUpstreamPath("github"),
 		api.IDPCallbackPath("github"),
@@ -749,87 +742,26 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		oauth.Prefix + "/proj_1/jwks",
 		"/.well-known/oauth-authorization-server" + oauth.Prefix + "/proj_1",
 		"/.well-known/oauth-authorization-server/sdk" + oauth.Prefix + "/proj_1",
-		client.PathPrefix + "/flows",
-		client.PathPrefix + "/flows/flow_1/submit",
+		client.PathPrefix + "/projects/proj_1/flows",
+		client.PathPrefix + "/projects/proj_1/flows/flow_1/submit",
 		client.PathPrefix + "/projects/proj_1/sessions/me",
 		client.PathPrefix + "/projects/proj_1/auth_attempts",
 		client.PathPrefix + "/projects/proj_1/users/me",
+		client.PathPrefix + "/projects/proj_1/deployments",
+		client.PathPrefix + "/projects/proj_1/users/usr_1",
+		client.PathPrefix + "/platform/projects",
+		client.PathPrefix + "/platform/projects/proj_1/members",
+		client.PathPrefix + "/platform/me/projects",
 	} {
 		assert.Equal(t, "cell-eu", serviceFor(path), path)
 		assert.Equal(t, "cell-eu", serviceForFrom("EU", path), path)
-		// The Americas enter at the US cell, the nearest one.
+		// The Americas enter at the US function, the nearest one.
 		assert.Equal(t, "cell-us", serviceForFrom("NA", path), path)
 		assert.Equal(t, "cell-us", serviceForFrom("SA", path), path)
-		// Everywhere else enters at the EU cell.
+		// Everywhere else enters at the EU function.
 		assert.Equal(t, "cell-eu", serviceForFrom("AS", path), path)
 		assert.Equal(t, "cell-eu", serviceForFrom("OC", path), path)
 		assert.Equal(t, "cell-eu", serviceForFrom("AF", path), path)
-	}
-	// A project's management stays on the control plane.
-	for _, path := range []string{
-		client.PathPrefix + "/projects/proj_1",
-		client.PathPrefix + "/projects/proj_1/deployments",
-		client.PathPrefix + "/projects/proj_1/users/usr_1",
-		client.PathPrefix + "/platform/projects",
-	} {
-		assert.Equal(t, "cell-eu", serviceFor(path), path)
-	}
-	// The control plane marks the console with a cookie, and a project's
-	// calls go to the nearest cell, which reads the platform's copy itself;
-	// members and claims stay on the control plane, as does all else of the
-	// platform.
-	cells := map[string]string{"zitadel_cells": "local"}
-	for _, path := range []string{
-		client.PathPrefix + "/projects/proj_1/deployments",
-		client.PathPrefix + "/projects/proj_1/users/usr_1",
-	} {
-		assert.Equal(t, "cell-eu", serviceForCaller("EU", cells, path), path)
-		assert.Equal(t, "cell-us", serviceForCaller("NA", cells, path), path)
-		assert.Equal(t, "cell-eu", serviceForCaller("AS", cells, path), path)
-	}
-	// The console names most projects by ?project_id=: those calls go to the
-	// nearest cell too, never what the control plane keeps itself (grants,
-	// invitations, sessions, search, the person's own reads).
-	for _, path := range []string{
-		client.PathPrefix + "/deployments?project_id=proj_1",
-		client.PathPrefix + "/deployments/dep_1?project_id=proj_1",
-		client.PathPrefix + "/applications/query?project_id=proj_1",
-		client.PathPrefix + "/events?project_id=proj_1",
-		client.PathPrefix + "/flow_definitions?project_id=proj_1",
-		client.PathPrefix + "/teams/query?project_id=proj_1",
-		client.PathPrefix + "/variables/NAME?project_id=proj_1",
-		client.PathPrefix + "/users?project_id=proj_1",
-		client.PathPrefix + "/users/query?project_id=proj_1",
-		client.PathPrefix + "/users/user_1/passkeys?project_id=proj_1",
-	} {
-		assert.Equal(t, "cell-eu", serviceForCaller("EU", cells, path), path)
-		assert.Equal(t, "cell-us", serviceForCaller("NA", cells, path), path)
-		assert.Equal(t, "cell-us", serviceForCaller("SA", cells, path), path)
-		assert.Equal(t, "cell-eu", serviceForCaller("AS", cells, path), path)
-		// Without the console's cookie they stay on the control plane.
-		assert.Equal(t, "cell-us", serviceForFrom("NA", path), path)
-	}
-	for _, path := range []string{
-		client.PathPrefix + "/deployments",
-		client.PathPrefix + "/deployments?project_id=",
-		client.PathPrefix + "/grants/query?project_id=proj_1",
-		client.PathPrefix + "/invitations?project_id=proj_1",
-		client.PathPrefix + "/sessions/query?project_id=proj_1",
-		client.PathPrefix + "/search?project_id=proj_1",
-		client.PathPrefix + "/personal_access_tokens?project_id=proj_1",
-		client.PathPrefix + "/users/me?project_id=proj_1",
-		client.PathPrefix + "/users/me/projects?project_id=proj_1",
-	} {
-		assert.Equal(t, "cell-us", serviceForCaller("NA", cells, path), path)
-	}
-	for _, path := range []string{
-		client.PathPrefix + "/projects/proj_1",
-		client.PathPrefix + "/projects/proj_1/members",
-		client.PathPrefix + "/projects/proj_1/members/usr_1",
-		client.PathPrefix + "/projects/proj_1/claim",
-		client.PathPrefix + "/platform/projects",
-	} {
-		assert.Equal(t, "cell-us", serviceForCaller("NA", cells, path), path)
 	}
 
 	others := map[string]string{
@@ -839,6 +771,8 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/.env":                             "website",
 		"/api":                              "website",
 		"/flows":                            "website",
+		"/users/x_1/y":                      "website",
+		"/projects":                         "website",
 		"/userss/x":                         "website",
 		"/idp/github":                       "website",
 		"/oauth":                            "website",

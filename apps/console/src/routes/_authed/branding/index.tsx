@@ -63,7 +63,7 @@ export const Route = createFileRoute("/_authed/branding/")({
       // One row per flow rather than per revision (#1246), as the Login
       // flows directory asks for it. The preview starts a flow by name, so a
       // second revision of one is an ambiguous row rather than another choice.
-      api.listFlowDefinitions({ project_id: projectId, revisions: "latest" }),
+      api.listFlowDefinitions(projectId, { revisions: "latest" }),
     ]);
     // The preview runs one of the project's own flows, so the selector lists
     // what it can actually render rather than a fixed set.

@@ -53,7 +53,7 @@ describe("env add", () => {
           ),
           details: {
             status: 404,
-            url: "http://mock.zitadel.test/api/v1/projects",
+            url: "http://mock.zitadel.test/api/v1/platform/projects",
             body: { raw: "<html>not here</html>" },
           },
         });
@@ -86,7 +86,7 @@ describe("env add", () => {
           message: "down",
           details: {
             status: 503,
-            url: "http://mock.zitadel.test/api/v1/residencies",
+            url: "http://mock.zitadel.test/api/v1/platform/residencies",
             body: { code: "unavailable", message: "down" },
           },
         });
@@ -110,7 +110,7 @@ describe("env add", () => {
           message: "GET http://mock.zitadel.test/api/v1/residencies got no response",
           hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
           details: {
-            url: "http://mock.zitadel.test/api/v1/residencies",
+            url: "http://mock.zitadel.test/api/v1/platform/residencies",
             reason: "unreachable",
           },
         });

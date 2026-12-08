@@ -8,13 +8,14 @@ post:
     A challenge names one factor method, such as password, passkey, TOTP or OTP
     via SMS. The response carries the challenge's `challenge_id`, method,
     metadata and any UI hints. The client then submits the proof with
-    `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.
+    `verifyAuthAttemptChallenge` (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.
   tags:
     - Authentication Attempts
   security:
     - oauth2:
         - auth_attempt.write
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/attempt-id.yaml
   requestBody:
     required: true

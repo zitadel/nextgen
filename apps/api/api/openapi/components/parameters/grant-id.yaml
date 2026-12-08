@@ -2,7 +2,7 @@ name: grant_id
 in: path
 required: true
 description: |
-  The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /grants`) returns or `queryGrants` (`POST /grants/query`) lists.
+  The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /platform/projects/{project_id}/grants`) returns or `queryGrants` (`POST /platform/projects/{project_id}/grants/query`) lists.
 schema:
   type: string
 example: asgn_01KWH9D4R2V7F0N9WD3P2E4YM8

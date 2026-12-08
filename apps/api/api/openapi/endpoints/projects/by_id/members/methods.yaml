@@ -24,7 +24,7 @@ get:
 
     Grants of a weaker role than the person's strongest are not in `sources`;
     they still show in the project's grants (`queryGrants`,
-    `POST /grants/query`).
+    `POST /platform/projects/{project_id}/grants/query`).
 
     Pass `relation` to list only the people whose strongest role is at least
     that strong: `relation=admin` lists the people who can administer the

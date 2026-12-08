@@ -55,8 +55,8 @@ const PROJECT_ID = "proj_claimme";
 const CHALLENGE_ID = "chal_1";
 const CLAIM_PATH = `/claim?challenge_id=${CHALLENGE_ID}&project_id=${PROJECT_ID}`;
 
-const COMPLETE_PATTERN = `*/api/v1/projects/${PROJECT_ID}/claim/complete`;
-const WINDOW_PATTERN = `*/api/v1/projects/${PROJECT_ID}/claim/window`;
+const COMPLETE_PATTERN = `*/api/v1/platform/projects/${PROJECT_ID}/claim/complete`;
+const WINDOW_PATTERN = `*/api/v1/platform/projects/${PROJECT_ID}/claim/window`;
 
 beforeEach(() => {
   fetchSession.mockReset();
@@ -146,13 +146,13 @@ describe("claim page", () => {
     fetchSession.mockResolvedValue(makeTestSession());
     let claimed = false;
     server.use(
-      http.get("*/api/v1/users/me/projects", () =>
+      http.get("*/api/v1/platform/me/projects", () =>
         HttpResponse.json({
           projects: claimed ? [{ id: PROJECT_ID, name: "Claimed" }] : [],
         }),
       ),
       // The claimed project's Overview, where the console opens (D35).
-      http.get(`*/api/v1/projects/${PROJECT_ID}`, () =>
+      http.get(`*/api/v1/platform/projects/${PROJECT_ID}`, () =>
         HttpResponse.json({
           id: PROJECT_ID,
           name: "Claimed",
@@ -162,8 +162,10 @@ describe("claim page", () => {
           owning_team_id: "team_personal",
         }),
       ),
-      http.get("*/api/v1/deployments", () => HttpResponse.json({ deployments: [] })),
-      http.get("*/api/v1/events", () => HttpResponse.json({ events: [] })),
+      http.get("*/api/v1/projects/:project_id/deployments", () =>
+        HttpResponse.json({ deployments: [] }),
+      ),
+      http.get("*/api/v1/projects/:project_id/events", () => HttpResponse.json({ events: [] })),
     );
     stubComplete(() => {
       claimed = true;

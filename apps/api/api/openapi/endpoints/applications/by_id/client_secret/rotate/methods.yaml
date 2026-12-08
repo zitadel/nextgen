@@ -8,7 +8,7 @@ post:
     Replaces the secret of one confidential client of an application and
     returns the new secret once. Name the client by its slug in `client`;
     the application's `definition.clients` lists them, as
-    `getApplication` (`GET /applications/{application_id}`) returns it.
+    `getApplication` (`GET /projects/{project_id}/applications/{application_id}`) returns it.
 
     `previous_secrets` says what becomes of the secrets the client holds
     now:
@@ -35,7 +35,7 @@ post:
 
     An application a release declares keeps its client's secret in a
     variable, so the call refuses it with `app.declared`: set a new value
-    with `setVariables` (`PATCH /variables`) and deploy. A public client
+    with `setVariables` (`PATCH /projects/{project_id}/variables`) and deploy. A public client
     holds no secret and is refused with `app.invalid`. The application is
     looked up in the project in `project_id`.
   tags:
@@ -44,7 +44,7 @@ post:
     - oauth2:
         - application.write
   parameters:
-    - $ref: ../../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../../components/parameters/application-id.yaml
   requestBody:
     required: true

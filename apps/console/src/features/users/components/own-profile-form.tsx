@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldContent, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { api } from "@/api/zitadel";
-import { consoleSessionProject, refreshSession } from "@/auth/session";
+import { getConsoleProjectId } from "@/runtime/runtime";
+import { refreshSession } from "@/auth/session";
 import { useSubmit } from "@/hooks/use-submit";
 import { type ValueField, attributeValue, inputAttributes } from "@/features/schemas/model";
 
@@ -55,7 +56,7 @@ export function ProfileForm({
       // a `format` and reads as a value rather than its absence.
       patch[entry.key] = value === "" ? null : attributeValue(entry, value);
     }
-    await api.updateMyUser({ attributes: patch }, consoleSessionProject());
+    await api.updateMyUser(getConsoleProjectId(), { attributes: patch });
     // The account menu renders the session's `display`; drop the cached
     // session (only it: the CSRF token and the other cached reads still hold)
     // so a changed name shows without waiting out the cache.

@@ -60,10 +60,7 @@ export class SchemaService extends ApiService {
    * @returns Every schema the filters leave.
    */
   async list(query: SchemaQuery = {}): Promise<readonly SchemaSummary[]> {
-    return this.client.listSchemas.all({
-      ...query,
-      project_id: this.projectId,
-    });
+    return this.client.listSchemas.all(this.projectId, { ...query });
   }
 
   /**
@@ -75,10 +72,7 @@ export class SchemaService extends ApiService {
    */
   async page(query: SchemaQuery = {}, options: PageOptions = {}): Promise<SchemaPage> {
     const paging = new Paging(pagedFunctions.listSchemas);
-    const pages = this.client.listSchemas.pages({
-      ...query,
-      project_id: this.projectId,
-    });
+    const pages = this.client.listSchemas.pages(this.projectId, { ...query });
     const collected = await paging.collect(pages, {
       all: options.all === true,
     });
@@ -105,9 +99,7 @@ export class SchemaService extends ApiService {
       // within a project and not across them — the seeded default schema
       // carries the same `$id` in every project — so a credential that can see
       // more than one resolves it ambiguously without the project named.
-      return await this.client.getSchema(reference, {
-        project_id: this.projectId,
-      });
+      return await this.client.getSchema(this.projectId, reference);
     } catch (error) {
       // A 404 exactly, because this reads the failure as a statement about the
       // reference rather than about the schema: nothing holds that id, so the
@@ -138,8 +130,6 @@ export class SchemaService extends ApiService {
    * @returns The revision that was created.
    */
   async create(input: SchemaInput): Promise<CreatedSchema> {
-    return this.client.publishSchema(input, {
-      project_id: this.projectId,
-    });
+    return this.client.publishSchema(this.projectId, input);
   }
 }

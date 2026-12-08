@@ -127,7 +127,7 @@ describe("VariableService.inventory", () => {
       listed.map(({ url }) => {
         return Object.fromEntries(url.searchParams);
       }),
-    ).toEqual([{ project_id: "proj_1" }]);
+    ).toEqual([{}]);
     expect(variables.map((variable) => variable.name)).toEqual(["API_URL", "PREVIEW_ONLY"]);
   });
 });
@@ -147,7 +147,7 @@ describe("VariableService.previews", () => {
       listed.map(({ url }) => {
         return Object.fromEntries(url.searchParams);
       }),
-    ).toEqual([{ project_id: "proj_1", kind: "preview" }]);
+    ).toEqual([{ kind: "preview" }]);
     expect(variables.map((variable) => variable.value)).toEqual(["https://preview.acme.com"]);
   });
 });
@@ -162,7 +162,7 @@ describe("VariableService.get", () => {
       read.map(({ params, url }) => {
         return [params.variable_name, Object.fromEntries(url.searchParams)];
       }),
-    ).toEqual([["CLIENT_ID", { project_id: "proj_1", kind: "primary" }]]);
+    ).toEqual([["CLIENT_ID", { kind: "primary" }]]);
     expect(variable.value).toBe("999-prod");
   });
 
@@ -312,7 +312,7 @@ describe("VariableService.set", () => {
       written.map(({ body, url }) => {
         return [body, Object.fromEntries(url.searchParams)];
       }),
-    ).toEqual([[{ API_KEY: { value: "s3cret", secret: true } }, { project_id: "proj_1" }]]);
+    ).toEqual([[{ API_KEY: { value: "s3cret", secret: true } }, {}]]);
   });
 
   it("scopes a preview write to the preview kind alone", async ({ server, client }) => {
@@ -330,7 +330,7 @@ describe("VariableService.set", () => {
       written.map(({ url }) => {
         return Object.fromEntries(url.searchParams);
       }),
-    ).toEqual([{ project_id: "proj_1", kind: "preview" }]);
+    ).toEqual([{ kind: "preview" }]);
   });
 
   it("answers what the name holds in each kind afterwards", async ({ server, client }) => {
@@ -501,7 +501,7 @@ describe("VariableService.remove", () => {
       deleted.map(({ params, url }) => {
         return [params.variable_name, Object.fromEntries(url.searchParams)];
       }),
-    ).toEqual([["API_KEY", { project_id: "proj_1" }]]);
+    ).toEqual([["API_KEY", {}]]);
   });
 
   it("clears the preview kind alone for a preview removal", async ({ server, client }) => {
@@ -516,7 +516,7 @@ describe("VariableService.remove", () => {
       deleted.map(({ params, url }) => {
         return [params.variable_name, Object.fromEntries(url.searchParams)];
       }),
-    ).toEqual([["API_KEY", { project_id: "proj_1", kind: "preview" }]]);
+    ).toEqual([["API_KEY", { kind: "preview" }]]);
   });
 });
 
@@ -528,12 +528,12 @@ describe("VariableService.set when the run is cancelled", () => {
     const controller = new AbortController();
     const cancelled = new ZitadelError("E_CANCELLED", "Cancelled.");
     server.use(
-      http.patch(`${CANCEL_SERVER}/api/v1/variables`, () => {
+      http.patch(`${CANCEL_SERVER}/api/v1/projects/:projectId/variables`, () => {
         return HttpResponse.json({
           HOST: { primary: "app.acme.com" },
         });
       }),
-      http.get(`${CANCEL_SERVER}/api/v1/variables`, () => {
+      http.get(`${CANCEL_SERVER}/api/v1/projects/:projectId/variables`, () => {
         controller.abort(cancelled);
         return HttpResponse.error();
       }),

@@ -19,7 +19,7 @@ func (h *Handler) WithOAuthSettingsService(s *service.OAuthSettingsService) *Han
 }
 
 func (h *Handler) GetOAuthSettings(ctx context.Context, params api.GetOAuthSettingsParams) (api.GetOAuthSettingsRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, params.OAuthSettingsID, oauthSettingsAccess, opRead)
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), params.OAuthSettingsID, oauthSettingsAccess, opRead)
 	if err != nil {
 		return nil, err
 	}

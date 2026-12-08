@@ -19,7 +19,7 @@ get:
         # until ADR 036 splits the credential planes into distinct schemes.
         - project.write
     # A signed-in person holding a grant on the project (root ADR 053 §6):
-    # `GET /users/me/projects` lists it for them, so they must be able to
+    # `GET /platform/me/projects` lists it for them, so they must be able to
     # open it. Authorization is the same project check the secret goes
     # through, evaluated for the session's user principal.
     - sessionCookie: []

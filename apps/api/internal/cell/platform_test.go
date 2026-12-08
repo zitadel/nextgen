@@ -2,8 +2,6 @@ package cell
 
 import (
 	"context"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"testing"
 	"time"
@@ -201,59 +199,26 @@ func TestPlatformRemoteConfirmsADenialOnThePrimary(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrUnavailable(), "neither database: fail closed")
 }
 
-// TestControlPlaneServesWhatItWouldNotForward: a cell in the global control
-// plane mode relays to the control plane exactly what the control plane
-// answers itself.
-func TestControlPlaneServesWhatItWouldNotForward(t *testing.T) {
-	for path, want := range map[string]bool{
-		"/api/v1/projects/proj_1/members":       true,
-		"/api/v1/projects/proj_1/claim":         true,
-		"/api/v1/projects/proj_1/applications":  false,
-		"/api/v1/projects/proj_1/deployments/x": false,
-		"/api/v1/teams":                         false,
-		// The query form: the console names the project by ?project_id=
-		// and reaches the nearest cell. What the control plane keeps itself
-		// goes there; the project's own data stays with the cell.
-		"/api/v1/grants/query?project_id=proj_1":         true,
-		"/api/v1/grants/grant_1?project_id=proj_1":       true,
-		"/api/v1/invitations?project_id=proj_1":          true,
-		"/api/v1/search?project_id=proj_1":               true,
-		"/api/v1/users/me?project_id=proj_1":             true,
-		"/api/v1/users/me/projects?project_id=proj_1":    true,
-		"/api/v1/platform/residencies?project_id=proj_1": true,
-		"/api/v1/deployments?project_id=proj_1":          false,
-		"/api/v1/users/user_1?project_id=proj_1":         false,
-		"/api/v1/teams/query?project_id=proj_1":          false,
-		"/api/v1/grants/query":                           false,
+// TestCellProjectIsThePathPrefix: a cell serves /projects/{id}/... and
+// nothing else; the platform's own surface is the control plane's.
+func TestCellProjectIsThePathPrefix(t *testing.T) {
+	for rest, want := range map[string]string{
+		"/projects/proj_1/applications":          "proj_1",
+		"/projects/proj_1/deployments/x":         "proj_1",
+		"/projects/proj_1/users/me":              "proj_1",
+		"/projects/proj_1":                       "",
+		"/platform/projects/proj_1/members":      "",
+		"/platform/projects/proj_1/grants/query": "",
+		"/platform/me/projects":                  "",
+		"/projects/not-a-project/users":          "",
 	} {
-		r := httptest.NewRequest(http.MethodGet, path, nil)
-		assert.Equal(t, want, controlPlaneServes(r), path)
+		got, ok := cellProjectOf(rest)
+		assert.Equal(t, want != "", ok, rest)
+		assert.Equal(t, want, got, rest)
 	}
-}
-
-// TestPlatformRouteCookieIsSetOnce: set when the request lacks it, left
-// alone when it carries it; the control plane sets it only for someone
-// signed in, so a public answer carries no cookie a cache would keep.
-func TestPlatformRouteCookieIsSetOnce(t *testing.T) {
-	r := httptest.NewRequest(http.MethodGet, "/api/v1/teams", nil)
-	w := httptest.NewRecorder()
-	setPlatformRouteCookie(w, r)
-	assert.Contains(t, w.Header().Get("Set-Cookie"), PlatformRouteCookie+"=local")
-
-	r.AddCookie(&http.Cookie{Name: PlatformRouteCookie, Value: "local"})
-	w = httptest.NewRecorder()
-	setPlatformRouteCookie(w, r)
-	assert.Empty(t, w.Header().Get("Set-Cookie"), "already set")
-
-	cp := &controlPlane{next: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})}
-	w = httptest.NewRecorder()
-	cp.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/oauth/proj_x/jwks", nil))
-	assert.Empty(t, w.Header().Get("Set-Cookie"), "nobody signed in")
-	r = httptest.NewRequest(http.MethodGet, "/api/v1/platform/me", nil)
-	r.AddCookie(&http.Cookie{Name: "zitadel_session", Value: "s"})
-	w = httptest.NewRecorder()
-	cp.ServeHTTP(w, r)
-	assert.Contains(t, w.Header().Get("Set-Cookie"), PlatformRouteCookie+"=local")
+	assert.True(t, isPlatformPath("/api/v1/platform/projects"))
+	assert.False(t, isPlatformPath("/api/v1/platformx"))
+	assert.False(t, isPlatformPath("/api/v1/projects/proj_1/users"))
 }
 
 // TestPlatformReadsTheCopyAndConfirmsOnThePrimary runs against Postgres

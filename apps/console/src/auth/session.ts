@@ -109,28 +109,16 @@ export function _resetSessionForTesting(): void {
  */
 async function readSession(): Promise<ConsoleSession | null> {
   const projectId = getConsoleProjectId();
-  if (!projectId) {
-    return api.getMySession(undefined, withCredentials);
-  }
+  // Without a sign-in project there is no console session to read: the
+  // session's path names its project.
+  if (!projectId) return null;
   try {
-    const session = await api.getMySession({ project_id: projectId }, withCredentials);
+    const session = await api.getMySession(projectId, withCredentials);
     return session.project_id === projectId ? session : null;
   } catch (cause) {
     if (apiErrorCode(cause) === "sess.project_mismatch") return null;
     throw cause;
   }
-}
-
-/**
- * The `project_id` the calls on the cookie's session and its user hold that
- * session to: the token read, sign-out, and every `/users/me` call. It is the console's, once the runtime document
- * names it, and the server refuses an app's session there too
- * (`403 sess.project_mismatch`). It is not a management scope: those name the
- * selected project (`features/projects/project-scope.ts`).
- */
-export function consoleSessionProject(): { project_id: string } | undefined {
-  const projectId = getConsoleProjectId();
-  return projectId ? { project_id: projectId } : undefined;
 }
 
 /**
@@ -182,7 +170,7 @@ export async function fetchSession(): Promise<ConsoleSession | null> {
 
 /** Reads the token; `undefined` when the read fails, for an app's session too. */
 function readCsrfToken(): Promise<string | undefined> {
-  return api.getMySessionCsrfToken(consoleSessionProject(), withCredentials).then(
+  return api.getMySessionCsrfToken(getConsoleProjectId(), withCredentials).then(
     (body) => body.csrf_token,
     () => undefined,
   );
@@ -259,7 +247,7 @@ csrf.recheckWith(() => {
  */
 export async function signOut(): Promise<void> {
   try {
-    await api.revokeMySession(consoleSessionProject(), withCredentials);
+    await api.revokeMySession(getConsoleProjectId(), withCredentials);
   } catch {
     // Already signed out (401), an app's session (403 sess.project_mismatch)
     // or unreachable — the redirect to /login is the user-visible outcome

@@ -53,10 +53,10 @@ func TestInvalidSessionCredential(t *testing.T) {
 }
 
 // TestMySessionHoldsTheSessionToTheNamedProject drives the /sessions/me
-// operations through the generated server. With project_id, a session of
-// another project is refused with 403 sess.project_mismatch before it is looked
-// up, and the refusal clears no cookie; a session of the named project, or a
-// request that names none, is served as before.
+// operations through the generated server. A session of another project than
+// the path names is refused with 403 sess.project_mismatch before it is looked
+// up, and the refusal clears no cookie; a session of the named project is
+// served.
 func TestMySessionHoldsTheSessionToTheNamedProject(t *testing.T) {
 	t.Parallel()
 
@@ -74,12 +74,11 @@ func TestMySessionHoldsTheSessionToTheNamedProject(t *testing.T) {
 	}
 	tests := []struct {
 		name    string
-		query   string
+		project string
 		refused bool
 	}{
-		{name: "a session of another project", query: "?project_id=proj_app", refused: true},
-		{name: "a session of the named project", query: "?project_id=proj_other"},
-		{name: "a request that names no project", query: ""},
+		{name: "a session of another project", project: "proj_app", refused: true},
+		{name: "a session of the named project", project: "proj_other"},
 	}
 	for _, op := range operations {
 		for _, tc := range tests {
@@ -117,7 +116,7 @@ func TestMySessionHoldsTheSessionToTheNamedProject(t *testing.T) {
 				srv, err := api.NewServer(&Handler{sessionService: sessions}, NewSecurityHandler(tokens), api.WithErrorHandler(OgenErrorHandler(0)))
 				require.NoError(t, err)
 
-				req := httptest.NewRequest(op.method, op.path+tc.query, nil)
+				req := httptest.NewRequest(op.method, "/projects/"+tc.project+op.path, nil)
 				req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "cookie"})
 				// Sign-out is a write: the hold is checked once the token passed.
 				req.Header.Set(CSRFHeader, CSRFToken("cookie"))
@@ -157,7 +156,6 @@ func TestMyUserHoldsTheSessionToTheNamedProject(t *testing.T) {
 	}{
 		{name: "read", method: http.MethodGet, path: "/users/me"},
 		{name: "patch", method: http.MethodPatch, path: "/users/me", body: `{"attributes":{"nickname":"Myself"}}`},
-		{name: "projects", method: http.MethodGet, path: "/users/me/projects"},
 		{name: "schema", method: http.MethodGet, path: "/users/me/schema"},
 		{name: "teams", method: http.MethodGet, path: "/users/me/teams"},
 		{name: "passkeys", method: http.MethodGet, path: "/users/me/passkeys"},
@@ -166,12 +164,11 @@ func TestMyUserHoldsTheSessionToTheNamedProject(t *testing.T) {
 	}
 	tests := []struct {
 		name    string
-		query   string
+		project string
 		refused bool
 	}{
-		{name: "a session of another project", query: "?project_id=proj_app", refused: true},
-		{name: "a session of the named project", query: "?project_id=proj_other"},
-		{name: "a request that names no project", query: ""},
+		{name: "a session of another project", project: "proj_app", refused: true},
+		{name: "a session of the named project", project: "proj_other"},
 	}
 	for _, op := range operations {
 		for _, tc := range tests {
@@ -192,7 +189,7 @@ func TestMyUserHoldsTheSessionToTheNamedProject(t *testing.T) {
 				// No expectation on a refused request: a lookup would fail the test.
 				users := &myUserService{}
 				projects := servicemocks.NewMockProjectService(ctrl)
-				if !tc.refused && op.path == "/users/me/projects" {
+				if !tc.refused && op.path == "/platform/me/projects" {
 					projects.EXPECT().
 						ListAuthorized(gomock.Any(), service.ListAuthorizedProjectsRequest{HomeProjectID: "proj_other", UserID: "user_1", Limit: 20}).
 						Return(&service.ListProjectsResponse{}, nil)
@@ -200,7 +197,7 @@ func TestMyUserHoldsTheSessionToTheNamedProject(t *testing.T) {
 				srv, err := api.NewServer(&Handler{userService: users, projectService: projects}, NewSecurityHandler(tokens), api.WithErrorHandler(OgenErrorHandler(0)))
 				require.NoError(t, err)
 
-				req := httptest.NewRequest(op.method, op.path+tc.query, strings.NewReader(op.body))
+				req := httptest.NewRequest(op.method, "/projects/"+tc.project+op.path, strings.NewReader(op.body))
 				req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "cookie"})
 				if op.body != "" {
 					req.Header.Set("Content-Type", "application/json")
@@ -211,7 +208,7 @@ func TestMyUserHoldsTheSessionToTheNamedProject(t *testing.T) {
 
 				if !tc.refused {
 					require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-					if op.path != "/users/me/projects" {
+					if op.path != "/platform/me/projects" {
 						require.Equal(t, []string{token.ProjectID + "/" + token.UserID}, users.served, "the user is the session's")
 					}
 					return
@@ -308,7 +305,7 @@ func TestRevokeMySession_IdempotentWhenSessionGone(t *testing.T) {
 		TokenID:   "tkn_1",
 	})
 
-	res, err := h.RevokeMySession(ctx, api.RevokeMySessionParams{})
+	res, err := h.RevokeMySession(ctx, api.RevokeMySessionParams{ProjectID: "proj_1"})
 	require.NoError(t, err)
 	nc, ok := res.(*api.RevokeMySessionNoContent)
 	require.True(t, ok, "want 204 no-content, got %T", res)
@@ -518,11 +515,11 @@ func TestCreateSession_ProjectMismatch(t *testing.T) {
 		keyService:     servicemocks.NewMockKeyService(ctrl),
 	}
 	ctx := WithScopeContext(t.Context(), ScopeContext{ProjectID: "proj_secret"})
-	_, err := h.CreateSession(ctx, &api.CreateSessionRequest{ProjectID: "proj_other"})
+	_, err := h.CreateSession(ctx, &api.CreateSessionRequest{}, api.CreateSessionParams{ProjectID: "proj_other"})
 	require.ErrorIs(t, err, domain.ErrProjectMismatch())
 }
 
-// TestCreateSession_UsesCredentialProject pins that a matching project_id
+// TestCreateSession_UsesCredentialProject pins that a matching path project
 // still creates the session, in the credential's project, and seals its token
 // with that project's crypter. The crypter is stubbed to fail: its error proves
 // the handler got past Create without needing a real crypter.
@@ -543,6 +540,6 @@ func TestCreateSession_UsesCredentialProject(t *testing.T) {
 
 	h := Handler{sessionService: sessions, keyService: keys}
 	ctx := WithScopeContext(t.Context(), ScopeContext{ProjectID: "proj_secret"})
-	_, err := h.CreateSession(ctx, &api.CreateSessionRequest{ProjectID: "proj_secret"})
+	_, err := h.CreateSession(ctx, &api.CreateSessionRequest{}, api.CreateSessionParams{ProjectID: "proj_secret"})
 	require.ErrorIs(t, err, crypterErr)
 }

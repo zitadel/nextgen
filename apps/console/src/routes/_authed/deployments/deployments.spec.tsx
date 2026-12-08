@@ -9,6 +9,7 @@ import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -20,9 +21,9 @@ vi.mock("@/auth/session", async (importOriginal) => {
 
 // Absolute base so requests parse under jsdom/undici and MSW can intercept.
 const API = "http://localhost/api/v1";
-const DEPLOYMENTS_URL = `${API}/deployments`;
-const RELEASES_URL = `${API}/releases`;
-const PROJECT_URL = `${API}/projects/proj_test`;
+const DEPLOYMENTS_URL = `${API}/projects/:projectId/deployments`;
+const RELEASES_URL = `${API}/projects/:projectId/releases`;
+const PROJECT_URL = `${API}/platform/projects/proj_test`;
 
 const DEPLOYED_AT = "2026-10-02T14:52:00Z";
 
@@ -173,7 +174,7 @@ describe("deployments list", () => {
     const seen: string[] = [];
     server.use(
       http.get(DEPLOYMENTS_URL, ({ request }) => {
-        seen.push(new URL(request.url).searchParams.get("project_id") ?? "");
+        seen.push(projectOf(request.url) ?? "");
         return HttpResponse.json({ deployments: [] });
       }),
     );
@@ -229,7 +230,7 @@ describe("new deployment", () => {
       ),
       http.post(DEPLOYMENTS_URL, async ({ request }) => {
         posted = {
-          projectId: new URL(request.url).searchParams.get("project_id"),
+          projectId: projectOf(request.url),
           body: await request.json(),
         };
         history.unshift(deployment("dep_new", { release_id: "rel_2" }));
@@ -645,7 +646,7 @@ describe("OAuth in the drawers", () => {
       http.get(`${RELEASES_URL}/:releaseId`, ({ params }) =>
         HttpResponse.json(oauthRelease(String(params.releaseId))),
       ),
-      http.get(`${API}/oauth_settings/:id`, ({ params }) =>
+      http.get(`${API}/projects/:projectId/oauth_settings/:id`, ({ params }) =>
         HttpResponse.json({
           id: params.id,
           created_at: DEPLOYED_AT,
@@ -704,7 +705,7 @@ describe("OAuth in the drawers", () => {
     const answer: Record<string, () => void> = {};
     server.use(
       http.get(RELEASES_URL, () => HttpResponse.json({ releases: [releaseSummary("rel_off")] })),
-      http.get(`${API}/oauth_settings/:id`, async ({ params }) => {
+      http.get(`${API}/projects/:projectId/oauth_settings/:id`, async ({ params }) => {
         const id = String(params.id);
         await new Promise<void>((resolve) => {
           answer[id] = resolve;
@@ -755,7 +756,7 @@ describe("OAuth in the drawers", () => {
         });
         return HttpResponse.json(liveOrAll(request, [live]));
       }),
-      http.get(`${API}/oauth_settings/:id`, ({ params }) => {
+      http.get(`${API}/projects/:projectId/oauth_settings/:id`, ({ params }) => {
         releaseRead = true;
         return HttpResponse.json({
           id: params.id,
@@ -790,7 +791,7 @@ describe("OAuth in the drawers", () => {
 
     let answer: (() => void) | undefined;
     server.use(
-      http.get(`${API}/oauth_settings/:id`, async ({ params }) => {
+      http.get(`${API}/projects/:projectId/oauth_settings/:id`, async ({ params }) => {
         await new Promise<void>((resolve) => {
           answer = resolve;
         });
@@ -824,7 +825,7 @@ describe("OAuth in the drawers", () => {
     ]);
     server.use(
       http.get(RELEASES_URL, () => HttpResponse.json({ releases: [releaseSummary("rel_off")] })),
-      http.get(`${API}/oauth_settings/:id`, () =>
+      http.get(`${API}/projects/:projectId/oauth_settings/:id`, () =>
         HttpResponse.json({ code: "internal", message: "down" }, { status: 500 }),
       ),
     );
@@ -848,7 +849,7 @@ describe("OAuth in the drawers", () => {
     ]);
     const answer: Record<string, () => void> = {};
     server.use(
-      http.get(`${API}/oauth_settings/:id`, async ({ params }) => {
+      http.get(`${API}/projects/:projectId/oauth_settings/:id`, async ({ params }) => {
         const id = String(params.id);
         await new Promise<void>((resolve) => {
           answer[id] = resolve;

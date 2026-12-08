@@ -47,14 +47,14 @@ func (c *codeRecorder) Unwrap() http.ResponseWriter {
 // tokens, with the `grant.create` scope, since acceptance ends in a grant. A project secret names no
 // person and is never taken.
 //
-// POST /invitations/accept
+// POST /platform/invitations/accept
 func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("acceptInvitation"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/invitations/accept"),
+		semconv.HTTPRouteKey.String("/platform/invitations/accept"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -514,16 +514,16 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
-// (`POST /deployments`).
+// (`POST /projects/{project_id}/deployments`).
 //
-// POST /releases/build
-func (s *Server) handleBuildReleaseRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/releases/build
+func (s *Server) handleBuildReleaseRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("buildRelease"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/releases/build"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/releases/build"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -672,7 +672,7 @@ func (s *Server) handleBuildReleaseRequest(args [0]string, argsEscaped bool, w h
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -720,17 +720,17 @@ func (s *Server) handleBuildReleaseRequest(args [0]string, argsEscaped bool, w h
 // can no longer be redeemed. An accepted invitation answers the same opaque `404` as a miss.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Cancelling needs the same project `admin` check as `createGrant` (`POST /grants`). Cookie requests
-// follow that scheme's CSRF rules.
+// Cancelling needs the same project `admin` check as `createGrant`
+// (`POST /platform/projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF rules.
 //
-// DELETE /invitations/{invitation_id}
-func (s *Server) handleCancelInvitationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /platform/projects/{project_id}/invitations/{invitation_id}
+func (s *Server) handleCancelInvitationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("cancelInvitation"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/invitations/{invitation_id}"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/invitations/{invitation_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -886,7 +886,7 @@ func (s *Server) handleCancelInvitationRequest(args [1]string, argsEscaped bool,
 				}: params.InvitationID,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -935,8 +935,8 @@ func (s *Server) handleCancelInvitationRequest(args [1]string, argsEscaped bool,
 // A [claim attaches a project to a team], so that the team's members administer it. The claim page in
 // the browser calls this operation after the developer signs in, with the session cookie. The
 // `challenge_id` from the claim URL that `createProjectClaim`
-// (`POST /projects/{project_id}/claim/init`) returns is the request's single-use, browser-safe
-// authorization.
+// (`POST /platform/projects/{project_id}/claim/init`) returns is the request's single-use,
+// browser-safe authorization.
 //
 // Claims are first-claim-wins and spend the challenge. If a team already claimed the project, the
 // request answers `409`. If the challenge lapsed (`410` with `proj.claim_expired`), call
@@ -944,14 +944,14 @@ func (s *Server) handleCancelInvitationRequest(args [1]string, argsEscaped bool,
 //
 // [claim attaches a project to a team]: /docs/concepts/project-team-user#claim
 //
-// POST /projects/{project_id}/claim/complete
+// POST /platform/projects/{project_id}/claim/complete
 func (s *Server) handleCompleteProjectClaimRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("completeProjectClaim"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/claim/complete"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/claim/complete"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -1146,8 +1146,8 @@ func (s *Server) handleCompleteProjectClaimRequest(args [1]string, argsEscaped b
 //
 // Verifies the attestation against the registration ceremony and stores the new passkey for the user.
 // `registration_id` is the one that `createUserPasskeyRegistration`
-// (`POST /users/{user_id}/passkeys/registrations`) returned when it started the ceremony. The
-// attestation is the browser's answer from `navigator.credentials.create()`.
+// (`POST /projects/{project_id}/users/{user_id}/passkeys/registrations`) returned when it started the
+// ceremony. The attestation is the browser's answer from `navigator.credentials.create()`.
 //
 // A rejected attestation leaves the ceremony open for a retry. An expired ceremony answers
 // `att.stale_challenge`: begin a new registration. An unknown or already-consumed registration ID
@@ -1162,16 +1162,16 @@ func (s *Server) handleCompleteProjectClaimRequest(args [1]string, argsEscaped b
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
-// POST /users/{user_id}/passkeys/registrations/{registration_id}
+// POST /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
-func (s *Server) handleCompleteUserPasskeyRegistrationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleCompleteUserPasskeyRegistrationRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("completeUserPasskeyRegistration"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/users/{user_id}/passkeys/registrations/{registration_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -1319,6 +1319,10 @@ func (s *Server) handleCompleteUserPasskeyRegistrationRequest(args [2]string, ar
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "user_id",
 					In:   "path",
 				}: params.UserID,
@@ -1374,37 +1378,39 @@ func (s *Server) handleCompleteUserPasskeyRegistrationRequest(args [2]string, ar
 // token is the short-lived, single-use credential that a completed attempt hands to the session
 // exchange. A client makes these calls in order:
 //
-//  1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.
-//  2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge,
-//     a request to prove one factor such as `identifier`, `password` or `passkey`.
+//  1. `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) creates the attempt.
+//  2. `createAuthAttemptChallenge`
+//     (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges`) issues a challenge, a
+//     request to prove one factor such as `identifier`, `password` or `passkey`.
 //  3. `verifyAuthAttemptChallenge`
-//     (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that
-//     challenge: the credential, code or assertion. Repeat steps 2 and 3 until `getAuthAttempt`
-//     (`GET /auth_attempts/{attempt_id}`) reports state `completed`, which means every factor in
-//     `required_factors` is verified.
-//  4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and
-//     returns the `handoff_token`.
-//  5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token for the session and its
-//     `session_token`.
+//     (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`)
+//     submits the proof for that challenge: the credential, code or assertion. Repeat steps 2 and 3
+//     until `getAuthAttempt` (`GET /projects/{project_id}/auth_attempts/{attempt_id}`) reports state
+//     `completed`, which means every factor in `required_factors` is verified.
+//  4. `createAuthAttemptHandoff` (`POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff`)
+//     completes the attempt and returns the `handoff_token`.
+//  5. `exchangeHandoff` (`POST /projects/{project_id}/sessions/exchange`) exchanges the handoff token
+//     for the session and its `session_token`.
 //
 // The body takes a `project_id` and a `challenge_nonce` (from `POST /bootstrap/challenge`). For
 // step-up authentication, which adds factors to an existing session, also send that session's
-// `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
-// returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
+// `session_id` and its `session_token`, as `createSession` (`POST /projects/{project_id}/sessions`) or
+// `exchangeHandoff` returned them. The attempt's `attempt_id` in the response is the ID every later
+// call takes.
 //
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
 // `rel.no_default`, and a revoked release answers `409` with `rel.revoked`.
 //
-// POST /auth_attempts
-func (s *Server) handleCreateAuthAttemptRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/auth_attempts
+func (s *Server) handleCreateAuthAttemptRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createAuthAttempt"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/auth_attempts"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/auth_attempts"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -1513,6 +1519,16 @@ func (s *Server) handleCreateAuthAttemptRequest(args [0]string, argsEscaped bool
 			return
 		}
 	}
+	params, err := decodeCreateAuthAttemptParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodeCreateAuthAttemptRequest(r)
@@ -1540,13 +1556,18 @@ func (s *Server) handleCreateAuthAttemptRequest(args [0]string, argsEscaped bool
 			OperationID:      "createAuthAttempt",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = *CreateAuthAttemptRequest
-			Params   = struct{}
+			Params   = CreateAuthAttemptParams
 			Response = CreateAuthAttemptRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -1556,14 +1577,14 @@ func (s *Server) handleCreateAuthAttemptRequest(args [0]string, argsEscaped bool
 		](
 			m,
 			mreq,
-			nil,
+			unpackCreateAuthAttemptParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.CreateAuthAttempt(ctx, request)
+				response, err = s.h.CreateAuthAttempt(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.CreateAuthAttempt(ctx, request)
+		response, err = s.h.CreateAuthAttempt(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -1587,16 +1608,17 @@ func (s *Server) handleCreateAuthAttemptRequest(args [0]string, argsEscaped bool
 // A challenge names one factor method, such as password, passkey, TOTP or OTP via SMS. The response
 // carries the challenge's `challenge_id`, method, metadata and any UI hints. The client then submits
 // the proof with `verifyAuthAttemptChallenge`
-// (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.
+// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using
+// that `challenge_id`.
 //
-// POST /auth_attempts/{attempt_id}/challenges
-func (s *Server) handleCreateAuthAttemptChallengeRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges
+func (s *Server) handleCreateAuthAttemptChallengeRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createAuthAttemptChallenge"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/auth_attempts/{attempt_id}/challenges"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/auth_attempts/{attempt_id}/challenges"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -1744,6 +1766,10 @@ func (s *Server) handleCreateAuthAttemptChallengeRequest(args [1]string, argsEsc
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "attempt_id",
 					In:   "path",
 				}: params.AttemptID,
@@ -1795,8 +1821,9 @@ func (s *Server) handleCreateAuthAttemptChallengeRequest(args [1]string, argsEsc
 // exchange. Call this after every required factor is verified and the attempt is in `completed` state.
 // Otherwise it answers `409` with `att.not_completed`: verify the remaining factors, then call again.
 //
-// Exchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`))
-// within 60 seconds to receive the session and its `session_token`. The handoff token is:
+// Exchange the token at `POST /projects/{project_id}/sessions/exchange` (`exchangeHandoff`
+// (`POST /projects/{project_id}/sessions/exchange`)) within 60 seconds to receive the session and its
+// `session_token`. The handoff token is:
 //
 //   - Single-use: exchange it once, with no retry.
 //   - Bound to the project: the exchange needs the same project's credential.
@@ -1806,14 +1833,14 @@ func (s *Server) handleCreateAuthAttemptChallengeRequest(args [1]string, argsEsc
 // A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
 // that `zitadel deploy` publishes.
 //
-// POST /auth_attempts/{attempt_id}/handoff
-func (s *Server) handleCreateAuthAttemptHandoffRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff
+func (s *Server) handleCreateAuthAttemptHandoffRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createAuthAttemptHandoff"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/auth_attempts/{attempt_id}/handoff"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/auth_attempts/{attempt_id}/handoff"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -1946,6 +1973,10 @@ func (s *Server) handleCreateAuthAttemptHandoffRequest(args [1]string, argsEscap
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "attempt_id",
 					In:   "path",
 				}: params.AttemptID,
@@ -2004,11 +2035,12 @@ func (s *Server) handleCreateAuthAttemptHandoffRequest(args [1]string, argsEscap
 // recorded.
 //
 // Name the release by exactly one of `release_id` or `content_hash`. Take the release ID from the `id`
-// that `createRelease` (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases`
-// (`GET /releases`) returns. The release must already exist in the project. `targets` is `primary`,
-// which means every primary origin, or a list of preview URLs. `["primary"]`, which clients released
-// before this shape send, still deploys to every primary origin until 1.0.0; its answer carries a
-// `Deprecation` header (RFC 9745) and a `Link` to these docs.
+// that `createRelease` (`POST /projects/{project_id}/releases`), `buildRelease`
+// (`POST /projects/{project_id}/releases/build`) or `listReleases`
+// (`GET /projects/{project_id}/releases`) returns. The release must already exist in the project.
+// `targets` is `primary`, which means every primary origin, or a list of preview URLs. `["primary"]`,
+// which clients released before this shape send, still deploys to every primary origin until 1.0.0;
+// its answer carries a `Deprecation` header (RFC 9745) and a `Link` to these docs.
 //
 // The project's newest primary deployment also serves every request with no `Origin`, such as a
 // backend, a native app or the CLI, and the console's login preview of a project that does not list
@@ -2029,7 +2061,7 @@ func (s *Server) handleCreateAuthAttemptHandoffRequest(args [1]string, argsEscap
 //     sends `ttl` with `primary`, or sends a `ttl` above 365 days (`P365D`). Correct the request.
 //   - `400 dep.variables_missing`: a variable the release references has no value for the kind.
 //     `details` names the kind and every missing variable. Set each one for that kind with
-//     `setVariables` (`PATCH /variables`), then deploy again.
+//     `setVariables` (`PATCH /projects/{project_id}/variables`), then deploy again.
 //   - `403 proj.origin_not_allowed`: a preview URL matches no preview pattern of the project, or is a
 //     loopback URL. Use a URL that matches a pattern.
 //   - `404 rel.not_found`: the release ID or digest names no release in this project. List the
@@ -2041,14 +2073,14 @@ func (s *Server) handleCreateAuthAttemptHandoffRequest(args [1]string, argsEscap
 //     build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
 //     returns the same revoked release.
 //
-// POST /deployments
-func (s *Server) handleCreateDeploymentRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/deployments
+func (s *Server) handleCreateDeploymentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createDeployment"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/deployments"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/deployments"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -2215,7 +2247,7 @@ func (s *Server) handleCreateDeploymentRequest(args [0]string, argsEscaped bool,
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -2264,9 +2296,9 @@ func (s *Server) handleCreateDeploymentRequest(args [0]string, argsEscaped bool,
 //
 // The flow endpoints are the runtime calls the login component (`<zitadel-login>`) makes, step by
 // step. It starts a flow here, renders the step it gets back, and submits the user's input with
-// `submitFlowStep` (`POST /flows/{flow_id}/submit`) to get the next step. This call creates a new
-// session implicitly, unless `session_id` is provided together with that session's `session_token`
-// (for step-up or reauthentication on an existing session).
+// `submitFlowStep` (`POST /projects/{project_id}/flows/{flow_id}/submit`) to get the next step. This
+// call creates a new session implicitly, unless `session_id` is provided together with that session's
+// `session_token` (for step-up or reauthentication on an existing session).
 //
 // The browser `Origin` header selects which deployment serves this attempt. The server checks the
 // origin against the project's origin patterns and live previews, and the deployment that origin
@@ -2294,7 +2326,7 @@ func (s *Server) handleCreateDeploymentRequest(args [0]string, argsEscaped bool,
 // origin is still refused unless the project lists it.
 //
 // The response contains an `id` field, the flow handle. Use it as the path parameter for all
-// subsequent `/flows/{flow_id}/submit` calls.
+// subsequent `/projects/{project_id}/flows/{flow_id}/submit` calls.
 //
 // The response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`, containing the flow's
 // orchestration state (current step, collected data, history). The server is stateless between
@@ -2307,14 +2339,14 @@ func (s *Server) handleCreateDeploymentRequest(args [0]string, argsEscaped bool,
 // `complete: redirect`, and no cookie is set, since nothing is left to continue. See
 // `auth_request_id`.
 //
-// POST /flows
-func (s *Server) handleCreateFlowRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/flows
+func (s *Server) handleCreateFlowRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createFlow"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/flows"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/flows"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -2418,6 +2450,10 @@ func (s *Server) handleCreateFlowRequest(args [0]string, argsEscaped bool, w htt
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "Origin",
 					In:   "header",
 				}: params.Origin,
@@ -2468,9 +2504,10 @@ func (s *Server) handleCreateFlowRequest(args [0]string, argsEscaped bool, w htt
 //
 // The project is the one named by the `project_id` query parameter. Name the principal with `user`
 // (`user_id` or `identifier`) or `team` (`team_id` or `name`). The `id` in the response
-// (`asgn_<opaque>`) is the grant ID that `getGrant` (`GET /grants/{grant_id}`) and `deleteGrant`
-// (`DELETE /grants/{grant_id}`) take. Owning-team (`project.team`) grants are not created here: a
-// claim, which attaches a project to a team, creates them.
+// (`asgn_<opaque>`) is the grant ID that `getGrant`
+// (`GET /platform/projects/{project_id}/grants/{grant_id}`) and `deleteGrant`
+// (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) take. Owning-team (`project.team`)
+// grants are not created here: a claim, which attaches a project to a team, creates them.
 //
 // An unrevoked grant with the same principal and relation holds that binding even after `expires_at`.
 // Revoke it with `deleteGrant` before you create it again.
@@ -2480,21 +2517,21 @@ func (s *Server) handleCreateFlowRequest(args [0]string, argsEscaped bool, w htt
 // missing or the grant already exists. Creating by `user.identifier` answers `202` with no body on
 // every outcome. Granting the session caller's own user is `grant.invalid` on either user locator. A
 // `201` grant names its user or team by ID only: read it back with `getGrant` for the identifier and
-// display name. A `202` returns no grant ID: find the grant with `queryGrants` (`POST /grants/query`),
-// filtered by `user_id`.
+// display name. A `202` returns no grant ID: find the grant with `queryGrants`
+// (`POST /platform/projects/{project_id}/grants/query`), filtered by `user_id`.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 // session caller is authorized as the signed-in person against the target project, even when the
 // session belongs to another project. Cookie requests follow that scheme's CSRF rules.
 //
-// POST /grants
-func (s *Server) handleCreateGrantRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /platform/projects/{project_id}/grants
+func (s *Server) handleCreateGrantRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createGrant"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/grants"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/grants"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -2661,7 +2698,7 @@ func (s *Server) handleCreateGrantRequest(args [0]string, argsEscaped bool, w ht
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -2720,20 +2757,20 @@ func (s *Server) handleCreateGrantRequest(args [0]string, argsEscaped bool, w ht
 // without a platform project, and when the project already has 100 pending unexpired invitations.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Creation needs the same project `admin` check as `createGrant` (`POST /grants`), and of a token its
-// scope, `grant.create`: an invitation ends in a grant. A replace also needs `grant.delete` of an
-// access token issued for a person, since it deletes the original, and `grant.read` when it sends no
-// `metadata`, since the answer then holds the original's. Cookie requests follow that scheme's CSRF
-// rules.
+// Creation needs the same project `admin` check as `createGrant`
+// (`POST /platform/projects/{project_id}/grants`), and of a token its scope, `grant.create`: an
+// invitation ends in a grant. A replace also needs `grant.delete` of an access token issued for a
+// person, since it deletes the original, and `grant.read` when it sends no `metadata`, since the
+// answer then holds the original's. Cookie requests follow that scheme's CSRF rules.
 //
-// POST /invitations
-func (s *Server) handleCreateInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /platform/projects/{project_id}/invitations
+func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createInvitation"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/invitations"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/invitations"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -2900,7 +2937,7 @@ func (s *Server) handleCreateInvitationRequest(args [0]string, argsEscaped bool,
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -2966,14 +3003,14 @@ func (s *Server) handleCreateInvitationRequest(args [0]string, argsEscaped bool,
 // requests follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a
 // hash of its secret. Records an `auth.token.issued` event.
 //
-// POST /users/me/personal_access_tokens
+// POST /platform/me/personal_access_tokens
 func (s *Server) handleCreateMyPersonalAccessTokenRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createMyPersonalAccessToken"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/users/me/personal_access_tokens"),
+		semconv.HTTPRouteKey.String("/platform/me/personal_access_tokens"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -3181,21 +3218,21 @@ func (s *Server) handleCreateMyPersonalAccessTokenRequest(args [0]string, argsEs
 // `claim.personal_team_not_active`.
 //
 // Without a credential, the project has no owning team until someone claims it; see
-// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
-// credential here: a secret names no person whose team could own the project.
+// `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`). A project secret counts as
+// no credential here: a secret names no person whose team could own the project.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 // project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
 // from `.zitadel/`.
 //
-// POST /projects
+// POST /platform/projects
 func (s *Server) handleCreateProjectRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createProject"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/projects"),
+		semconv.HTTPRouteKey.String("/platform/projects"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -3380,11 +3417,11 @@ func (s *Server) handleCreateProjectRequest(args [0]string, argsEscaped bool, w 
 // A claim [attaches a project to a team] so that the team's members administer it. This operation
 // mints a single-use, short-lived challenge for an unclaimed project. The developer opens `claim_url`,
 // signs in and completes the claim in the browser; see `completeProjectClaim`
-// (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
-// (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id`, as `zitadel claim`
-// does. The response's `expires_at` carries the exact expiry.
+// (`POST /platform/projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
+// (`GET /platform/projects/{project_id}/claim/status`) with the returned `challenge_id`, as
+// `zitadel claim` does. The response's `expires_at` carries the exact expiry.
 //
-// Authenticate with the project secret that `createProject` (`POST /projects`) returns as
+// Authenticate with the project secret that `createProject` (`POST /platform/projects`) returns as
 // `project_secret`.
 //
 // A `409` means a team already claimed the project, and its details name that team. A `410` means the
@@ -3392,14 +3429,14 @@ func (s *Server) handleCreateProjectRequest(args [0]string, argsEscaped bool, w 
 //
 // [attaches a project to a team]: /docs/concepts/project-team-user#claim
 //
-// POST /projects/{project_id}/claim/init
+// POST /platform/projects/{project_id}/claim/init
 func (s *Server) handleCreateProjectClaimRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createProjectClaim"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/claim/init"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/claim/init"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -3578,12 +3615,13 @@ func (s *Server) handleCreateProjectClaimRequest(args [1]string, argsEscaped boo
 // handleCreateReleaseRequest handles createRelease operation.
 //
 // Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
-// files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
+// files on disk, use `buildRelease` (`POST /projects/{project_id}/releases/build`)
+// (`POST /projects/{project_id}/releases/build`).
 //
 // A release is a snapshot of the project's configuration: it pins one revision of each resource it
 // includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
-// `publishFlowDefinition` (`POST /flow_definitions`) returns.
+// the revision, for example the `id` that `publishBranding` (`POST /projects/{project_id}/branding`)
+// or `publishFlowDefinition` (`POST /projects/{project_id}/flow_definitions`) returns.
 //
 // Each revision must exist in the project and is recorded under the handle it declares. The release
 // must be complete and consistent:
@@ -3601,16 +3639,16 @@ func (s *Server) handleCreateProjectClaimRequest(args [1]string, argsEscaped boo
 // `200` with the existing release. A new release answers `201`.
 //
 // Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
-// (`POST /deployments`) to make the release live.
+// (`POST /projects/{project_id}/deployments`) to make the release live.
 //
-// POST /releases
-func (s *Server) handleCreateReleaseRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/releases
+func (s *Server) handleCreateReleaseRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createRelease"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/releases"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/releases"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -3759,7 +3797,7 @@ func (s *Server) handleCreateReleaseRequest(args [0]string, argsEscaped bool, w 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -3812,15 +3850,17 @@ func (s *Server) handleCreateReleaseRequest(args [0]string, argsEscaped bool, w 
 //     correlated with the eventual authenticated session from the start.
 //   - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 //
-// The session belongs to the project of the project secret. A `project_id` that names another project
-// answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
+// The session belongs to the project of the project secret. A path `project_id` that names another
+// project answers `403` with `proj.mismatch` and creates nothing.
 //
 // Creating a session runs on the project credential (`session.write`). The returned `session_token` is
 // a session credential for the end-user client, not a management scope. It is delivered as the
 // `__Host-zitadel_session` cookie (`zitadel_session` over plain http to a loopback host) and
-// authorises the self-service operations `GET /sessions/me` and `DELETE /sessions/me` (`sessionCookie`
-// scheme). The by-id operations `GET /sessions/{session_id}` and `DELETE /sessions/{session_id}` are
-// operator endpoints and require `session.read` / `session.delete` instead.
+// authorises the self-service operations `GET /projects/{project_id}/sessions/me` and
+// `DELETE /projects/{project_id}/sessions/me` (`sessionCookie` scheme). The by-id operations
+// `GET /projects/{project_id}/sessions/{session_id}` and
+// `DELETE /projects/{project_id}/sessions/{session_id}` are operator endpoints and require
+// `session.read` / `session.delete` instead.
 //
 // The `session_token` is superseded when a handoff exchange completes. Clients must replace it at that
 // point.
@@ -3828,14 +3868,14 @@ func (s *Server) handleCreateReleaseRequest(args [0]string, argsEscaped bool, w 
 // Anonymous sessions expire after 10 minutes. The lifetime resets to the configured full session
 // lifetime when a completing authentication attempt writes the first authentication factor.
 //
-// POST /sessions
-func (s *Server) handleCreateSessionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/sessions
+func (s *Server) handleCreateSessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createSession"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/sessions"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/sessions"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -3944,6 +3984,16 @@ func (s *Server) handleCreateSessionRequest(args [0]string, argsEscaped bool, w 
 			return
 		}
 	}
+	params, err := decodeCreateSessionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodeCreateSessionRequest(r)
@@ -3971,13 +4021,18 @@ func (s *Server) handleCreateSessionRequest(args [0]string, argsEscaped bool, w 
 			OperationID:      "createSession",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = *CreateSessionRequest
-			Params   = struct{}
+			Params   = CreateSessionParams
 			Response = CreateSessionRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -3987,14 +4042,14 @@ func (s *Server) handleCreateSessionRequest(args [0]string, argsEscaped bool, w 
 		](
 			m,
 			mreq,
-			nil,
+			unpackCreateSessionParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.CreateSession(ctx, request)
+				response, err = s.h.CreateSession(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.CreateSession(ctx, request)
+		response, err = s.h.CreateSession(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -4018,14 +4073,14 @@ func (s *Server) handleCreateSessionRequest(args [0]string, argsEscaped bool, w 
 // A team groups users inside a project and can represent a customer. A taken name is refused with
 // `409 team.already_exists`: choose another name. The new team has no members yet.
 //
-// POST /teams
-func (s *Server) handleCreateTeamRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/teams
+func (s *Server) handleCreateTeamRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createTeam"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/teams"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/teams"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -4192,7 +4247,7 @@ func (s *Server) handleCreateTeamRequest(args [0]string, argsEscaped bool, w htt
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -4258,17 +4313,17 @@ func (s *Server) handleCreateTeamRequest(args [0]string, argsEscaped bool, w htt
 // `metadata.authorization.path` `owning_team_recovery`. A team of any other project is that project's
 // to manage.
 //
-// POST /teams/{team_id}/memberships
+// POST /projects/{project_id}/teams/{team_id}/memberships
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 // [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
-func (s *Server) handleCreateTeamMembershipRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleCreateTeamMembershipRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createTeamMembership"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/teams/{team_id}/memberships"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/teams/{team_id}/memberships"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -4434,6 +4489,10 @@ func (s *Server) handleCreateTeamMembershipRequest(args [1]string, argsEscaped b
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "team_id",
 					In:   "path",
 				}: params.TeamID,
@@ -4482,22 +4541,23 @@ func (s *Server) handleCreateTeamMembershipRequest(args [1]string, argsEscaped b
 // Creates a user whose attributes satisfy the user schema named in the request.
 //
 // The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as
-// `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
-// `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
-// another user already holds is refused with `409`; send a different value.
+// `publishSchema` (`POST /projects/{project_id}/schemas`) returns it or `listSchemas`
+// (`GET /projects/{project_id}/schemas`) lists it. With `team_id`, the user also becomes an active
+// member of that team. A value the schema marks unique that another user already holds is refused with
+// `409`; send a different value.
 //
 // With `team_id`, the new user joins that team, which confers its roles: the team rule of
 // `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
 // it.
 //
-// POST /users
-func (s *Server) handleCreateUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/users
+func (s *Server) handleCreateUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createUser"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/users"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -4664,7 +4724,7 @@ func (s *Server) handleCreateUserRequest(args [0]string, argsEscaped bool, w htt
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "team_id",
@@ -4715,11 +4775,13 @@ func (s *Server) handleCreateUserRequest(args [0]string, argsEscaped bool, w htt
 // Starts a WebAuthn registration ceremony for the user and returns the creation options for
 // `navigator.credentials.create()`. A passkey is registered in two steps: this one returns options for
 // the browser, and `completeUserPasskeyRegistration`
-// (`POST /users/{user_id}/passkeys/registrations/{registration_id}`) verifies the browser's answer.
+// (`POST /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}`) verifies
+// the browser's answer.
 //
-// Complete the ceremony with `POST /users/{user_id}/passkeys/registrations/{registration_id}` within
-// five minutes, using the `registration_id` this response returns. Credentials already registered for
-// the user are excluded automatically.
+// Complete the ceremony with
+// `POST /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}` within five
+// minutes, using the `registration_id` this response returns. Credentials already registered for the
+// user are excluded automatically.
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
@@ -4730,16 +4792,16 @@ func (s *Server) handleCreateUserRequest(args [0]string, argsEscaped bool, w htt
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
-// POST /users/{user_id}/passkeys/registrations
+// POST /projects/{project_id}/users/{user_id}/passkeys/registrations
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
-func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createUserPasskeyRegistration"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/users/{user_id}/passkeys/registrations"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/{user_id}/passkeys/registrations"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -4887,6 +4949,10 @@ func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [1]string, args
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "user_id",
 					In:   "path",
 				}: params.UserID,
@@ -4934,8 +5000,9 @@ func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [1]string, args
 //
 // Deactivates a team and removes its memberships.
 //
-// The team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with status
-// `deactivated`. The users whose lifecycle the team owns are deactivated with it.
+// The team is kept rather than erased: `getTeam` (`GET /projects/{project_id}/teams/{team_id}`) still
+// returns it with status `deactivated`. The users whose lifecycle the team owns are deactivated with
+// it.
 //
 // The request is idempotent. Deleting a team that is already deactivated or does not exist succeeds
 // without changing anything.
@@ -4953,16 +5020,16 @@ func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [1]string, args
 // least the role it gives, or the call answers `403 team.permission_denied` with
 // `details.details.reason` `target_holds_more`.
 //
-// DELETE /teams/{team_id}
+// DELETE /projects/{project_id}/teams/{team_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
-func (s *Server) handleDeactivateTeamRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleDeactivateTeamRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deactivateTeam"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/teams/{team_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/teams/{team_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -5095,6 +5162,10 @@ func (s *Server) handleDeactivateTeamRequest(args [1]string, argsEscaped bool, w
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "team_id",
 					In:   "path",
 				}: params.TeamID,
@@ -5149,14 +5220,14 @@ func (s *Server) handleDeactivateTeamRequest(args [1]string, argsEscaped bool, w
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// DELETE /grants/{grant_id}
-func (s *Server) handleDeleteGrantRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /platform/projects/{project_id}/grants/{grant_id}
+func (s *Server) handleDeleteGrantRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deleteGrant"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/grants/{grant_id}"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/grants/{grant_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -5312,7 +5383,7 @@ func (s *Server) handleDeleteGrantRequest(args [1]string, argsEscaped bool, w ht
 				}: params.GrantID,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -5367,7 +5438,7 @@ func (s *Server) handleDeleteGrantRequest(args [1]string, argsEscaped bool, w ht
 //
 // Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
 // which names those projects: add another member to the team with `createTeamMembership`
-// (`POST /teams/{team_id}/memberships`), then try again.
+// (`POST /projects/{project_id}/teams/{team_id}/memberships`), then try again.
 //
 // Removing a member ends the roles the team gave them, so it is held to the rule of
 // `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
@@ -5376,16 +5447,16 @@ func (s *Server) handleDeleteGrantRequest(args [1]string, argsEscaped bool, w ht
 // operator removes a member (reason `owning_team_members_only`), both answering
 // `403 team.permission_denied`.
 //
-// DELETE /teams/{team_id}/memberships/{user_id}
+// DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
-func (s *Server) handleDeleteTeamMembershipRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleDeleteTeamMembershipRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deleteTeamMembership"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/teams/{team_id}/memberships/{user_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/teams/{team_id}/memberships/{user_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -5536,6 +5607,10 @@ func (s *Server) handleDeleteTeamMembershipRequest(args [2]string, argsEscaped b
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "team_id",
 					In:   "path",
 				}: params.TeamID,
@@ -5602,16 +5677,16 @@ func (s *Server) handleDeleteTeamMembershipRequest(args [2]string, argsEscaped b
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
-// DELETE /users/{user_id}
+// DELETE /projects/{project_id}/users/{user_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
-func (s *Server) handleDeleteUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleDeleteUserRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deleteUser"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/users/{user_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/{user_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -5762,6 +5837,10 @@ func (s *Server) handleDeleteUserRequest(args [1]string, argsEscaped bool, w htt
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "user_id",
 					In:   "path",
 				}: params.UserID,
@@ -5811,18 +5890,18 @@ func (s *Server) handleDeleteUserRequest(args [1]string, argsEscaped bool, w htt
 // keep the values they froze. Each kind removed records a `variable.removed` event.
 //
 // A name with no value for that kind answers `var.not_found`: there is nothing to delete.
-// `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
-// request, or to remove a name that may already be absent, send `null` for each name to `setVariables`
-// (`PATCH /variables`).
+// `listVariables` (`GET /projects/{project_id}/variables`) lists the names the project holds. To
+// remove several names in one request, or to remove a name that may already be absent, send `null` for
+// each name to `setVariables` (`PATCH /projects/{project_id}/variables`).
 //
-// DELETE /variables/{variable_name}
-func (s *Server) handleDeleteVariableRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /projects/{project_id}/variables/{variable_name}
+func (s *Server) handleDeleteVariableRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("deleteVariable"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/variables/{variable_name}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/variables/{variable_name}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -5956,7 +6035,7 @@ func (s *Server) handleDeleteVariableRequest(args [1]string, argsEscaped bool, w
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "variable_name",
@@ -6026,18 +6105,18 @@ func (s *Server) handleDeleteVariableRequest(args [1]string, argsEscaped bool, w
 // password field (`error.x-auth-methods#password_<rule>` in `step.error`).
 //
 // This operation does not choose which policy a project or release applies. Read that policy, for
-// example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.
+// example with `getPolicy` (`GET /projects/{project_id}/policies/{policy_id}`), and pass its `config`.
 //
 // The caller needs read access to the project in `project_id`.
 //
-// POST /policies/evaluate
-func (s *Server) handleEvaluatePolicyRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/policies/evaluate
+func (s *Server) handleEvaluatePolicyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("evaluatePolicy"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/policies/evaluate"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/policies/evaluate"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -6204,7 +6283,7 @@ func (s *Server) handleEvaluatePolicyRequest(args [0]string, argsEscaped bool, w
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -6251,9 +6330,9 @@ func (s *Server) handleEvaluatePolicyRequest(args [0]string, argsEscaped bool, w
 // Exchanges a handoff token for a session and a `session_token`.
 //
 // A handoff token is the short-lived, single-use credential that `createAuthAttemptHandoff`
-// (`POST /auth_attempts/{attempt_id}/handoff`) returns as `handoff_token` once an authentication
-// attempt is complete. This call consumes it. It is the last step of the sign-in sequence: create the
-// attempt, issue a challenge, verify the proof, create the handoff, exchange it.
+// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff`) returns as `handoff_token` once
+// an authentication attempt is complete. This call consumes it. It is the last step of the sign-in
+// sequence: create the attempt, issue a challenge, verify the proof, create the handoff, exchange it.
 //
 // The server resolves the originating authentication attempt from the token and then:
 //
@@ -6276,14 +6355,14 @@ func (s *Server) handleEvaluatePolicyRequest(args [0]string, argsEscaped bool, w
 // `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
 // run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
 //
-// POST /sessions/exchange
-func (s *Server) handleExchangeHandoffRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/sessions/exchange
+func (s *Server) handleExchangeHandoffRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("exchangeHandoff"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/sessions/exchange"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/sessions/exchange"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -6432,7 +6511,7 @@ func (s *Server) handleExchangeHandoffRequest(args [0]string, argsEscaped bool, 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "Idempotency-Key",
@@ -6482,18 +6561,18 @@ func (s *Server) handleExchangeHandoffRequest(args [0]string, argsEscaped bool, 
 //
 // Returns an application that authenticates its users via Zitadel, by ID at its newest revision, with
 // each client's `client_id` in `definition`. It never returns a client secret: `publishApplication`
-// (`POST /applications`) shows one once, when it creates the client.
+// (`POST /projects/{project_id}/applications`) shows one once, when it creates the client.
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /applications/{application_id}
-func (s *Server) handleGetApplicationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/applications/{application_id}
+func (s *Server) handleGetApplicationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getApplication"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/applications/{application_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/applications/{application_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -6645,7 +6724,7 @@ func (s *Server) handleGetApplicationRequest(args [1]string, argsEscaped bool, w
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "application_id",
@@ -6700,14 +6779,14 @@ func (s *Server) handleGetApplicationRequest(args [1]string, argsEscaped bool, w
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /applications/revisions/{revision_id}
-func (s *Server) handleGetApplicationRevisionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/applications/revisions/{revision_id}
+func (s *Server) handleGetApplicationRevisionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getApplicationRevision"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/applications/revisions/{revision_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/applications/revisions/{revision_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -6859,7 +6938,7 @@ func (s *Server) handleGetApplicationRevisionRequest(args [1]string, argsEscaped
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "revision_id",
@@ -6915,14 +6994,14 @@ func (s *Server) handleGetApplicationRevisionRequest(args [1]string, argsEscaped
 // Use it to poll during long-running factor verifications, for example waiting for a federated
 // identity provider (IdP) callback or a device flow.
 //
-// GET /auth_attempts/{attempt_id}
-func (s *Server) handleGetAuthAttemptRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/auth_attempts/{attempt_id}
+func (s *Server) handleGetAuthAttemptRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getAuthAttempt"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/auth_attempts/{attempt_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/auth_attempts/{attempt_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -7055,6 +7134,10 @@ func (s *Server) handleGetAuthAttemptRequest(args [1]string, argsEscaped bool, w
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "attempt_id",
 					In:   "path",
 				}: params.AttemptID,
@@ -7101,16 +7184,17 @@ func (s *Server) handleGetAuthAttemptRequest(args [1]string, argsEscaped bool, w
 // handleGetBrandingRequest handles getBranding operation.
 //
 // Returns one branding revision, including its stored configuration. Pass the `id` that
-// `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+// `publishBranding` (`POST /projects/{project_id}/branding`) or `listBranding`
+// (`GET /projects/{project_id}/branding`) returns.
 //
-// GET /branding/{branding_id}
-func (s *Server) handleGetBrandingRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/branding/{branding_id}
+func (s *Server) handleGetBrandingRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getBranding"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/branding/{branding_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/branding/{branding_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -7261,6 +7345,10 @@ func (s *Server) handleGetBrandingRequest(args [1]string, argsEscaped bool, w ht
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "branding_id",
 					In:   "path",
 				}: params.BrandingID,
@@ -7309,21 +7397,22 @@ func (s *Server) handleGetBrandingRequest(args [1]string, argsEscaped bool, w ht
 // Returns one deployment: the release it made live, the origins it made it live on, and whether they
 // still serve it.
 //
-// Pass the `id` that `createDeployment` (`POST /deployments`), `rollbackDeployment`
-// (`POST /deployments/{deployment_id}/rollback`) or `listDeployments` (`GET /deployments`) returns.
+// Pass the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`),
+// `rollbackDeployment` (`POST /projects/{project_id}/deployments/{deployment_id}/rollback`) or
+// `listDeployments` (`GET /projects/{project_id}/deployments`) returns.
 //
 // The lookup is scoped to the project in `project_id`. A deployment ID belonging to another project
 // answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 // deployments in projects the caller cannot read.
 //
-// GET /deployments/{deployment_id}
-func (s *Server) handleGetDeploymentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/deployments/{deployment_id}
+func (s *Server) handleGetDeploymentRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getDeployment"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/deployments/{deployment_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/deployments/{deployment_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -7475,7 +7564,7 @@ func (s *Server) handleGetDeploymentRequest(args [1]string, argsEscaped bool, w 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "deployment_id",
@@ -7525,22 +7614,22 @@ func (s *Server) handleGetDeploymentRequest(args [1]string, argsEscaped bool, w 
 //
 // Returns one event of a project by its ID. Requires `events.read`.
 //
-// Pass the `id` of an event that `listEvents` (`GET /events`) returns, with its `project_id`. An
-// unknown ID and the ID of another project's event both answer `404`.
+// Pass the `id` of an event that `listEvents` (`GET /projects/{project_id}/events`) returns, with its
+// `project_id`. An unknown ID and the ID of another project's event both answer `404`.
 //
 // A project that is not claimed yet also answers `404`: its events are stored but stay invisible until
 // the [claim] succeeds. The deployment's platform operators read them from the start.
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
-// GET /events/{event_id}
-func (s *Server) handleGetEventRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/events/{event_id}
+func (s *Server) handleGetEventRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getEvent"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/events/{event_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/events/{event_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -7696,7 +7785,7 @@ func (s *Server) handleGetEventRequest(args [1]string, argsEscaped bool, w http.
 				}: params.EventID,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -7741,16 +7830,17 @@ func (s *Server) handleGetEventRequest(args [1]string, argsEscaped bool, w http.
 // handleGetFlowDefinitionRequest handles getFlowDefinition operation.
 //
 // Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
-// (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+// (`POST /projects/{project_id}/flow_definitions`) or `listFlowDefinitions`
+// (`GET /projects/{project_id}/flow_definitions`) returns.
 //
-// GET /flow_definitions/{flow_definition_id}
-func (s *Server) handleGetFlowDefinitionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/flow_definitions/{flow_definition_id}
+func (s *Server) handleGetFlowDefinitionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getFlowDefinition"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/flow_definitions/{flow_definition_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/flow_definitions/{flow_definition_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -7901,6 +7991,10 @@ func (s *Server) handleGetFlowDefinitionRequest(args [1]string, argsEscaped bool
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "flow_definition_id",
 					In:   "path",
 				}: params.FlowDefinitionID,
@@ -7950,8 +8044,8 @@ func (s *Server) handleGetFlowDefinitionRequest(args [1]string, argsEscaped bool
 // page reload or a network error.
 //
 // The flow endpoints are the runtime calls the login component (`<zitadel-login>`) makes, step by
-// step. `createFlow` (`POST /flows`) starts a flow, and `submitFlowStep`
-// (`POST /flows/{flow_id}/submit`) advances it.
+// step. `createFlow` (`POST /projects/{project_id}/flows`) starts a flow, and `submitFlowStep`
+// (`POST /projects/{project_id}/flows/{flow_id}/submit`) advances it.
 //
 // For a sign-up step, prepares `step.gates.signup_pow.challenge`: one that creates its user on submit,
 // or one carrying a passkey registration that creates its user. Reuses challenges with more than a
@@ -7965,14 +8059,14 @@ func (s *Server) handleGetFlowDefinitionRequest(args [1]string, argsEscaped bool
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
 //
-// GET /flows/{flow_id}
-func (s *Server) handleGetFlowStepRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/flows/{flow_id}
+func (s *Server) handleGetFlowStepRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getFlowStep"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/flows/{flow_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/flows/{flow_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -8061,6 +8155,10 @@ func (s *Server) handleGetFlowStepRequest(args [1]string, argsEscaped bool, w ht
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "flow_id",
 					In:   "path",
 				}: params.FlowID,
@@ -8109,10 +8207,11 @@ func (s *Server) handleGetFlowStepRequest(args [1]string, argsEscaped bool, w ht
 // Returns a grant by ID, when this API manages it and it has not been revoked.
 //
 // This API manages grants that bind a user or team to the viewer, editor or admin role. An expired
-// grant is still returned, so you can revoke it with `deleteGrant` (`DELETE /grants/{grant_id}`)
-// before you grant the same binding again. Authorization still ignores expired grants. Send
-// `project_id` as well as the grant ID. Misses, revoked grants, project-secret setup rows (`sk_proj`),
-// owning-team (`relation=team`) rows and grants of another project all return `404`.
+// grant is still returned, so you can revoke it with `deleteGrant`
+// (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) before you grant the same binding
+// again. Authorization still ignores expired grants. Send `project_id` as well as the grant ID.
+// Misses, revoked grants, project-secret setup rows (`sk_proj`), owning-team (`relation=team`) rows
+// and grants of another project all return `404`.
 //
 // `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
 // principal's home project (the platform project when the server has one), for project secrets and for
@@ -8121,14 +8220,14 @@ func (s *Server) handleGetFlowStepRequest(args [1]string, argsEscaped bool, w ht
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// GET /grants/{grant_id}
-func (s *Server) handleGetGrantRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /platform/projects/{project_id}/grants/{grant_id}
+func (s *Server) handleGetGrantRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getGrant"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/grants/{grant_id}"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/grants/{grant_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -8284,7 +8383,7 @@ func (s *Server) handleGetGrantRequest(args [1]string, argsEscaped bool, w http.
 				}: params.GrantID,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "expand",
@@ -8333,18 +8432,19 @@ func (s *Server) handleGetGrantRequest(args [1]string, argsEscaped bool, w http.
 // handleGetIdpRequest handles getIdp operation.
 //
 // Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
-// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
+// `listIdpRevisions` (`GET /projects/{project_id}/idps/{idp_id}/revisions`) lists every revision of
+// it.
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /idps/{idp_id}
-func (s *Server) handleGetIdpRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/idps/{idp_id}
+func (s *Server) handleGetIdpRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getIdp"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/idps/{idp_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/idps/{idp_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -8496,7 +8596,7 @@ func (s *Server) handleGetIdpRequest(args [1]string, argsEscaped bool, w http.Re
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "idp_id",
@@ -8549,14 +8649,14 @@ func (s *Server) handleGetIdpRequest(args [1]string, argsEscaped bool, w http.Re
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /idps/revisions/{revision_id}
-func (s *Server) handleGetIdpRevisionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/idps/revisions/{revision_id}
+func (s *Server) handleGetIdpRevisionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getIdpRevision"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/idps/revisions/{revision_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/idps/revisions/{revision_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -8708,7 +8808,7 @@ func (s *Server) handleGetIdpRevisionRequest(args [1]string, argsEscaped bool, w
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "revision_id",
@@ -8760,16 +8860,16 @@ func (s *Server) handleGetIdpRevisionRequest(args [1]string, argsEscaped bool, w
 //
 // The response never includes the redeem token or the create-time `link`. Authenticate with a project
 // secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
-// `admin` check as `createGrant` (`POST /grants`).
+// `admin` check as `createGrant` (`POST /platform/projects/{project_id}/grants`).
 //
-// GET /invitations/{invitation_id}
-func (s *Server) handleGetInvitationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /platform/projects/{project_id}/invitations/{invitation_id}
+func (s *Server) handleGetInvitationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getInvitation"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/invitations/{invitation_id}"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/invitations/{invitation_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -8925,7 +9025,7 @@ func (s *Server) handleGetInvitationRequest(args [1]string, argsEscaped bool, w 
 				}: params.InvitationID,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -9106,14 +9206,14 @@ func (s *Server) handleGetLiveRequest(args [0]string, argsEscaped bool, w http.R
 // A token issued for the person reads the state too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/password
-func (s *Server) handleGetMyPasswordStateRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/me/password
+func (s *Server) handleGetMyPasswordStateRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMyPasswordState"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/me/password"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/me/password"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -9265,7 +9365,7 @@ func (s *Server) handleGetMyPasswordStateRequest(args [0]string, argsEscaped boo
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -9319,14 +9419,14 @@ func (s *Server) handleGetMyPasswordStateRequest(args [0]string, argsEscaped boo
 // session itself expiring. To restore a dropped level, use step-up authentication: create an
 // authentication attempt with the same `session_id`.
 //
-// GET /sessions/me
-func (s *Server) handleGetMySessionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/sessions/me
+func (s *Server) handleGetMySessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMySession"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/sessions/me"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/sessions/me"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -9460,7 +9560,7 @@ func (s *Server) handleGetMySessionRequest(args [0]string, argsEscaped bool, w h
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -9512,14 +9612,14 @@ func (s *Server) handleGetMySessionRequest(args [0]string, argsEscaped bool, w h
 //
 // With `project_id`, the token is returned only when the session belongs to that project.
 //
-// GET /sessions/me/csrf
-func (s *Server) handleGetMySessionCsrfTokenRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/sessions/me/csrf
+func (s *Server) handleGetMySessionCsrfTokenRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMySessionCsrfToken"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/sessions/me/csrf"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/sessions/me/csrf"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -9653,7 +9753,7 @@ func (s *Server) handleGetMySessionCsrfTokenRequest(args [0]string, argsEscaped 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -9707,14 +9807,14 @@ func (s *Server) handleGetMySessionCsrfTokenRequest(args [0]string, argsEscaped 
 // A token issued for the person reads the user too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me
-func (s *Server) handleGetMyUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/me
+func (s *Server) handleGetMyUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMyUser"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/me"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/me"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -9866,7 +9966,7 @@ func (s *Server) handleGetMyUserRequest(args [0]string, argsEscaped bool, w http
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -9917,14 +10017,14 @@ func (s *Server) handleGetMyUserRequest(args [0]string, argsEscaped bool, w http
 // A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/schema
-func (s *Server) handleGetMyUserSchemaRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/me/schema
+func (s *Server) handleGetMyUserSchemaRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMyUserSchema"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/me/schema"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/me/schema"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -10076,7 +10176,7 @@ func (s *Server) handleGetMyUserSchemaRequest(args [0]string, argsEscaped bool, 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -10121,20 +10221,21 @@ func (s *Server) handleGetMyUserSchemaRequest(args [0]string, argsEscaped bool, 
 // handleGetOAuthSettingsRequest handles getOAuthSettings operation.
 //
 // Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
-// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
-// (`GET /releases/{release_id}`) return.
+// `kind: oauth` pointer on a release, which `buildRelease`
+// (`POST /projects/{project_id}/releases/build`) and `getRelease`
+// (`GET /projects/{project_id}/releases/{release_id}`) return.
 //
 // A release is the only writer of OAuth settings, so there is no operation that publishes a revision
 // on its own: put `oauth` in the bundle that `buildRelease` takes.
 //
-// GET /oauth_settings/{oauth_settings_id}
-func (s *Server) handleGetOAuthSettingsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/oauth_settings/{oauth_settings_id}
+func (s *Server) handleGetOAuthSettingsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getOAuthSettings"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/oauth_settings/{oauth_settings_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/oauth_settings/{oauth_settings_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -10285,6 +10386,10 @@ func (s *Server) handleGetOAuthSettingsRequest(args [1]string, argsEscaped bool,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "oauth_settings_id",
 					In:   "path",
 				}: params.OAuthSettingsID,
@@ -10333,19 +10438,20 @@ func (s *Server) handleGetOAuthSettingsRequest(args [1]string, argsEscaped bool,
 // Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 //
 // A policy holds a project's rules for one operation, such as setting a password. Pass the `id` that
-// `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
+// `listPolicies` (`GET /projects/{project_id}/policies`) or `publishPolicy`
+// (`POST /projects/{project_id}/policies`) returns.
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
 //
-// GET /policies/{policy_id}
-func (s *Server) handleGetPolicyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/policies/{policy_id}
+func (s *Server) handleGetPolicyRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getPolicy"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/policies/{policy_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/policies/{policy_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -10497,7 +10603,7 @@ func (s *Server) handleGetPolicyRequest(args [1]string, argsEscaped bool, w http
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "policy_id",
@@ -10547,20 +10653,20 @@ func (s *Server) handleGetPolicyRequest(args [1]string, argsEscaped bool, w http
 //
 // Returns one revision of a policy, the newest or an older one.
 //
-// Pass the `revision_id` that `publishPolicy` (`POST /policies`) or `listPolicyRevisions`
-// (`GET /policies/{policy_id}/revisions`) returns.
+// Pass the `revision_id` that `publishPolicy` (`POST /projects/{project_id}/policies`) or
+// `listPolicyRevisions` (`GET /projects/{project_id}/policies/{policy_id}/revisions`) returns.
 //
 // The lookup is scoped to the project in `project_id`: a revision of another project answers not found
 // exactly as an unknown ID does.
 //
-// GET /policies/revisions/{revision_id}
-func (s *Server) handleGetPolicyRevisionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/policies/revisions/{revision_id}
+func (s *Server) handleGetPolicyRevisionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getPolicyRevision"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/policies/revisions/{revision_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/policies/revisions/{revision_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -10712,7 +10818,7 @@ func (s *Server) handleGetPolicyRevisionRequest(args [1]string, argsEscaped bool
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "revision_id",
@@ -10765,14 +10871,14 @@ func (s *Server) handleGetPolicyRevisionRequest(args [1]string, argsEscaped bool
 // Authenticate with the project secret, or with the session of a signed-in person who holds a grant on
 // the project.
 //
-// GET /projects/{project_id}
+// GET /platform/projects/{project_id}
 func (s *Server) handleGetProjectRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getProject"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -10972,9 +11078,9 @@ func (s *Server) handleGetProjectRequest(args [1]string, argsEscaped bool, w htt
 // claim.
 //
 // A [claim attaches a project to a team]. `zitadel claim` polls this operation after
-// `createProjectClaim` (`POST /projects/{project_id}/claim/init`) starts the claim. Once the project
-// is claimed, the response is `completed` with the owning team, the claim timestamp and the dashboard
-// URL.
+// `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`) starts the claim. Once the
+// project is claimed, the response is `completed` with the owning team, the claim timestamp and the
+// dashboard URL.
 //
 // The claim itself, not the polled challenge, decides the status. A project claimed through another
 // concurrent challenge also reports `completed`. A completed claim keeps reporting `completed` past
@@ -10986,14 +11092,14 @@ func (s *Server) handleGetProjectRequest(args [1]string, argsEscaped bool, w htt
 //
 // [claim attaches a project to a team]: /docs/concepts/project-team-user#claim
 //
-// GET /projects/{project_id}/claim/status
+// GET /platform/projects/{project_id}/claim/status
 func (s *Server) handleGetProjectClaimStatusRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getProjectClaimStatus"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/claim/status"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/claim/status"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -11182,21 +11288,21 @@ func (s *Server) handleGetProjectClaimStatusRequest(args [1]string, argsEscaped 
 //
 // The request needs no credential, because the claim page calls it before the developer has signed in.
 // Holding the `challenge_id` from the claim URL that `createProjectClaim`
-// (`POST /projects/{project_id}/claim/init`) returns is the authorization, the same one
-// `completeProjectClaim` (`POST /projects/{project_id}/claim/complete`) accepts. The response reveals
-// only the window, never the project itself. Unlike `completeProjectClaim` it spends nothing, so
-// reloading the page is safe.
+// (`POST /platform/projects/{project_id}/claim/init`) returns is the authorization, the same one
+// `completeProjectClaim` (`POST /platform/projects/{project_id}/claim/complete`) accepts. The response
+// reveals only the window, never the project itself. Unlike `completeProjectClaim` it spends nothing,
+// so reloading the page is safe.
 //
 // [claim it]: /docs/concepts/project-team-user#claim
 //
-// GET /projects/{project_id}/claim/window
+// GET /platform/projects/{project_id}/claim/window
 func (s *Server) handleGetProjectClaimWindowRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getProjectClaimWindow"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/claim/window"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/claim/window"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -11468,9 +11574,11 @@ func (s *Server) handleGetReadyRequest(args [0]string, argsEscaped bool, w http.
 // `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
 // configuration.
 //
-// The path takes the `rel_` ID only: the `id` that `createRelease` (`POST /releases`), `buildRelease`
-// (`POST /releases/build`) or `listReleases` (`GET /releases`) returns. To find a release from its
-// digest, list with the `content_hash` filter and read the matched entry's `id`.
+// The path takes the `rel_` ID only: the `id` that `createRelease`
+// (`POST /projects/{project_id}/releases`), `buildRelease`
+// (`POST /projects/{project_id}/releases/build`) or `listReleases`
+// (`GET /projects/{project_id}/releases`) returns. To find a release from its digest, list with the
+// `content_hash` filter and read the matched entry's `id`.
 //
 // The response does not embed resource content. Resolve each `revision_id` through the per-kind read
 // endpoints when the bytes are needed.
@@ -11479,14 +11587,14 @@ func (s *Server) handleGetReadyRequest(args [0]string, argsEscaped bool, w http.
 // answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 // releases in projects the caller cannot read.
 //
-// GET /releases/{release_id}
-func (s *Server) handleGetReleaseRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/releases/{release_id}
+func (s *Server) handleGetReleaseRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getRelease"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/releases/{release_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/releases/{release_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -11638,7 +11746,7 @@ func (s *Server) handleGetReleaseRequest(args [1]string, argsEscaped bool, w htt
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "release_id",
@@ -11697,14 +11805,14 @@ func (s *Server) handleGetReleaseRequest(args [1]string, argsEscaped bool, w htt
 // The request needs no credential: the CLI and the console ask before anyone has signed in, to offer
 // the choice.
 //
-// GET /residencies
+// GET /platform/residencies
 func (s *Server) handleGetResidenciesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getResidencies"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/residencies"),
+		semconv.HTTPRouteKey.String("/platform/residencies"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -11820,22 +11928,22 @@ func (s *Server) handleGetResidenciesRequest(args [0]string, argsEscaped bool, w
 // handleGetSchemaRequest handles getSchema operation.
 //
 // Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
-// revision. To find the current revision of an object type, call `listSchemas` (`GET /schemas`) with
-// `revisions=latest`.
+// revision. To find the current revision of an object type, call `listSchemas`
+// (`GET /projects/{project_id}/schemas`) with `revisions=latest`.
 //
 // Schema IDs are unique within a project, not across projects (the seeded default schema carries the
 // same `$id` in every project). A console session that manages more than one project names the project
 // with `project_id`; without it, the ID is resolved in the credential's own project when it is
 // ambiguous. A project secret always resolves in its own project and ignores `project_id`.
 //
-// GET /schemas/{schema_id}
-func (s *Server) handleGetSchemaRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/schemas/{schema_id}
+func (s *Server) handleGetSchemaRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getSchema"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/schemas/{schema_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/schemas/{schema_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -11995,7 +12103,7 @@ func (s *Server) handleGetSchemaRequest(args [1]string, argsEscaped bool, w http
 				}: params.TeamID,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -12050,14 +12158,14 @@ func (s *Server) handleGetSchemaRequest(args [1]string, argsEscaped bool, w http
 // A session is read by its own user, by an admin of its project and by the deployment's operators. A
 // viewer or an editor of the project is refused.
 //
-// GET /sessions/{session_id}
-func (s *Server) handleGetSessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/sessions/{session_id}
+func (s *Server) handleGetSessionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getSession"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/sessions/{session_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/sessions/{session_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -12190,6 +12298,10 @@ func (s *Server) handleGetSessionRequest(args [1]string, argsEscaped bool, w htt
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "session_id",
 					In:   "path",
 				}: params.SessionID,
@@ -12239,14 +12351,14 @@ func (s *Server) handleGetSessionRequest(args [1]string, argsEscaped bool, w htt
 //
 // A deactivated team is still returned, with status `deactivated`.
 //
-// GET /teams/{team_id}
-func (s *Server) handleGetTeamRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/teams/{team_id}
+func (s *Server) handleGetTeamRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getTeam"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/teams/{team_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/teams/{team_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -12397,6 +12509,10 @@ func (s *Server) handleGetTeamRequest(args [1]string, argsEscaped bool, w http.R
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "team_id",
 					In:   "path",
 				}: params.TeamID,
@@ -12446,14 +12562,14 @@ func (s *Server) handleGetTeamRequest(args [1]string, argsEscaped bool, w http.R
 //
 // With `team_id`, the user is returned only while they are an active member of that team.
 //
-// GET /users/{user_id}
-func (s *Server) handleGetUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/{user_id}
+func (s *Server) handleGetUserRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getUser"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/{user_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/{user_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -12604,6 +12720,10 @@ func (s *Server) handleGetUserRequest(args [1]string, argsEscaped bool, w http.R
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "team_id",
 					In:   "query",
 				}: params.TeamID,
@@ -12656,14 +12776,14 @@ func (s *Server) handleGetUserRequest(args [1]string, argsEscaped bool, w http.R
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
 //
-// GET /users/{user_id}/password
-func (s *Server) handleGetUserPasswordStateRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/{user_id}/password
+func (s *Server) handleGetUserPasswordStateRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getUserPasswordState"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/{user_id}/password"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/{user_id}/password"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -12814,6 +12934,10 @@ func (s *Server) handleGetUserPasswordStateRequest(args [1]string, argsEscaped b
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "user_id",
 					In:   "path",
 				}: params.UserID,
@@ -12862,18 +12986,19 @@ func (s *Server) handleGetUserPasswordStateRequest(args [1]string, argsEscaped b
 // Returns one variable by name, with its value for each kind. A variable holds a value per kind:
 // `primary` for primary origins and `preview` for preview URLs.
 //
-// Pass the name of a variable the project holds, as `listVariables` (`GET /variables`) lists it. A
-// name with no value for the requested kind answers `var.not_found`; set it with `setVariables`
-// (`PATCH /variables`). A secret reads back as `{"secret": true}`.
+// Pass the name of a variable the project holds, as `listVariables`
+// (`GET /projects/{project_id}/variables`) lists it. A name with no value for the requested kind
+// answers `var.not_found`; set it with `setVariables` (`PATCH /projects/{project_id}/variables`). A
+// secret reads back as `{"secret": true}`.
 //
-// GET /variables/{variable_name}
-func (s *Server) handleGetVariableRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/variables/{variable_name}
+func (s *Server) handleGetVariableRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getVariable"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/variables/{variable_name}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/variables/{variable_name}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -13025,7 +13150,7 @@ func (s *Server) handleGetVariableRequest(args [1]string, argsEscaped bool, w ht
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "variable_name",
@@ -13083,17 +13208,18 @@ func (s *Server) handleGetVariableRequest(args [1]string, argsEscaped bool, w ht
 // Every publish adds a revision, so the list grows without bound. Pass `next_page_token` back as
 // `page_token` to read the next page.
 //
-// The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
-// that a release pins for `kind: branding`.
+// The `id` of an entry is the revision ID that `getBranding`
+// (`GET /projects/{project_id}/branding/{branding_id}`) takes and that a release pins for
+// `kind: branding`.
 //
-// GET /branding
-func (s *Server) handleListBrandingRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/branding
+func (s *Server) handleListBrandingRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listBranding"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/branding"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/branding"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -13245,7 +13371,7 @@ func (s *Server) handleListBrandingRequest(args [0]string, argsEscaped bool, w h
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "limit",
@@ -13300,17 +13426,17 @@ func (s *Server) handleListBrandingRequest(args [0]string, argsEscaped bool, w h
 // Returns the variable values the deployment froze when it was made. Later changes to the project's
 // variables do not affect them. A secret reads back as `{"secret": true}`.
 //
-// Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
-// (`GET /deployments`) returns.
+// Pass the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`) or
+// `listDeployments` (`GET /projects/{project_id}/deployments`) returns.
 //
-// GET /deployments/{deployment_id}/variables
-func (s *Server) handleListDeploymentVariablesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/deployments/{deployment_id}/variables
+func (s *Server) handleListDeploymentVariablesRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listDeploymentVariables"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/deployments/{deployment_id}/variables"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/deployments/{deployment_id}/variables"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -13444,7 +13570,7 @@ func (s *Server) handleListDeploymentVariablesRequest(args [1]string, argsEscape
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "deployment_id",
@@ -13508,21 +13634,22 @@ func (s *Server) handleListDeploymentVariablesRequest(args [1]string, argsEscape
 // lists. Combined with `release_id`, it is the deployments of the live view that serve that release:
 // the primary deployment only when it is of that release, and the previews serving it.
 //
-// The `id` of an entry is the deployment ID that `getDeployment` (`GET /deployments/{deployment_id}`),
-// `listDeploymentVariables` (`GET /deployments/{deployment_id}/variables`) and `rollbackDeployment`
-// (`POST /deployments/{deployment_id}/rollback`) take.
+// The `id` of an entry is the deployment ID that `getDeployment`
+// (`GET /projects/{project_id}/deployments/{deployment_id}`), `listDeploymentVariables`
+// (`GET /projects/{project_id}/deployments/{deployment_id}/variables`) and `rollbackDeployment`
+// (`POST /projects/{project_id}/deployments/{deployment_id}/rollback`) take.
 //
 // `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
 // does not change the ordering or the page tokens.
 //
-// GET /deployments
-func (s *Server) handleListDeploymentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/deployments
+func (s *Server) handleListDeploymentsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listDeployments"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/deployments"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/deployments"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -13674,7 +13801,7 @@ func (s *Server) handleListDeploymentsRequest(args [0]string, argsEscaped bool, 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "origin",
@@ -13752,7 +13879,7 @@ func (s *Server) handleListDeploymentsRequest(args [0]string, argsEscaped bool, 
 // Team-scoped credentials are not issued today.
 //
 // Each item carries an `event_type` that says which type of event it is, and the matching `payload`.
-// To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).
+// To read one event, pass its `id` to `getEvent` (`GET /projects/{project_id}/events/{event_id}`).
 //
 // One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 // sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
@@ -13769,14 +13896,14 @@ func (s *Server) handleListDeploymentsRequest(args [0]string, argsEscaped bool, 
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
-// GET /events
-func (s *Server) handleListEventsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/events
+func (s *Server) handleListEventsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listEvents"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/events"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/events"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -13928,7 +14055,7 @@ func (s *Server) handleListEventsRequest(args [0]string, argsEscaped bool, w htt
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "category",
@@ -14056,17 +14183,17 @@ func (s *Server) handleListEventsRequest(args [0]string, argsEscaped bool, w htt
 // flow definition sets which step of a sign-in renders when, and which fields each step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
-// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
-// flow.
+// (`GET /projects/{project_id}/flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list
+// the revisions of one flow.
 //
-// GET /flow_definitions
-func (s *Server) handleListFlowDefinitionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/flow_definitions
+func (s *Server) handleListFlowDefinitionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listFlowDefinitions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/flow_definitions"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/flow_definitions"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -14226,7 +14353,7 @@ func (s *Server) handleListFlowDefinitionsRequest(args [0]string, argsEscaped bo
 				}: params.PageToken,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "purpose",
@@ -14291,14 +14418,14 @@ func (s *Server) handleListFlowDefinitionsRequest(args [0]string, argsEscaped bo
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /idps/{idp_id}/revisions
-func (s *Server) handleListIdpRevisionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/idps/{idp_id}/revisions
+func (s *Server) handleListIdpRevisionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listIdpRevisions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/idps/{idp_id}/revisions"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/idps/{idp_id}/revisions"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -14432,7 +14559,7 @@ func (s *Server) handleListIdpRevisionsRequest(args [1]string, argsEscaped bool,
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "idp_id",
@@ -14495,16 +14622,16 @@ func (s *Server) handleListIdpRevisionsRequest(args [1]string, argsEscaped bool,
 // from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
 // person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
 // cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
-// (`POST /grants`).
+// (`POST /platform/projects/{project_id}/grants`).
 //
-// GET /invitations
-func (s *Server) handleListInvitationsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /platform/projects/{project_id}/invitations
+func (s *Server) handleListInvitationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listInvitations"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/invitations"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/invitations"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -14656,7 +14783,7 @@ func (s *Server) handleListInvitationsRequest(args [0]string, argsEscaped bool, 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "limit",
@@ -14726,21 +14853,21 @@ func (s *Server) handleListInvitationsRequest(args [0]string, argsEscaped bool, 
 //
 // A client whose answer goes to an `https` host is not asked again for scopes the user answered for;
 // one that returns to a loopback address is asked each time, with the last answer ticked.
-// `revokeMyConsent` (`DELETE /users/me/consents/{consent_id}`) ends one.
+// `revokeMyConsent` (`DELETE /projects/{project_id}/users/me/consents/{consent_id}`) ends one.
 //
 // With `project_id`, the consents are listed only when the session belongs to that project.
 //
 // A token issued for the person reads the consents too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/consents
-func (s *Server) handleListMyConsentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/me/consents
+func (s *Server) handleListMyConsentsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyConsents"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/me/consents"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/me/consents"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -14900,7 +15027,7 @@ func (s *Server) handleListMyConsentsRequest(args [0]string, argsEscaped bool, w
 				}: params.PageToken,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -14952,14 +15079,14 @@ func (s *Server) handleListMyConsentsRequest(args [0]string, argsEscaped bool, w
 // A token issued for the person reads the links too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/identity_links
-func (s *Server) handleListMyIdentityLinksRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/me/identity_links
+func (s *Server) handleListMyIdentityLinksRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyIdentityLinks"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/me/identity_links"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/me/identity_links"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -15119,7 +15246,7 @@ func (s *Server) handleListMyIdentityLinksRequest(args [0]string, argsEscaped bo
 				}: params.PageToken,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -15172,14 +15299,14 @@ func (s *Server) handleListMyIdentityLinksRequest(args [0]string, argsEscaped bo
 // A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/passkeys
-func (s *Server) handleListMyPasskeysRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/me/passkeys
+func (s *Server) handleListMyPasskeysRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyPasskeys"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/me/passkeys"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/me/passkeys"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -15339,7 +15466,7 @@ func (s *Server) handleListMyPasskeysRequest(args [0]string, argsEscaped bool, w
 				}: params.PageToken,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -15389,14 +15516,14 @@ func (s *Server) handleListMyPasskeysRequest(args [0]string, argsEscaped bool, w
 // Authenticate with a console session cookie, an access token issued for the person, or one of their
 // personal access tokens; a token needs the scope `personal_access_token.read`.
 //
-// GET /users/me/personal_access_tokens
+// GET /platform/me/personal_access_tokens
 func (s *Server) handleListMyPersonalAccessTokensRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyPersonalAccessTokens"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/me/personal_access_tokens"),
+		semconv.HTTPRouteKey.String("/platform/me/personal_access_tokens"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -15601,9 +15728,9 @@ func (s *Server) handleListMyPersonalAccessTokensRequest(args [0]string, argsEsc
 // deployment, that is every project of the deployment. Ordered by project ID unless `order` asks for
 // creation time, and paged with an opaque cursor.
 //
-// This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
-// one project the calling credential is bound to. Here the person signed in is the caller and the
-// grants are the answer, so the list spans projects.
+// This is not the same question as `queryProjects` (`POST /platform/projects/query`), which answers
+// with the one project the calling credential is bound to. Here the person signed in is the caller and
+// the grants are the answer, so the list spans projects.
 //
 // With `name_contains`, only the projects whose name contains that text are listed. The search runs on
 // the server together with the grants, so it reaches every project the user can act on, however many
@@ -15619,14 +15746,14 @@ func (s *Server) handleListMyPersonalAccessTokensRequest(args [0]string, argsEsc
 // A token issued for the person reads the projects too, when it carries `project.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/projects
+// GET /platform/me/projects
 func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyProjects"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/me/projects"),
+		semconv.HTTPRouteKey.String("/platform/me/projects"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -15796,10 +15923,6 @@ func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w
 					Name: "exclude_platform",
 					In:   "query",
 				}: params.ExcludePlatform,
-				{
-					Name: "project_id",
-					In:   "query",
-				}: params.ProjectID,
 			},
 			Raw: r,
 		}
@@ -15847,22 +15970,23 @@ func (s *Server) handleListMyProjectsRequest(args [0]string, argsEscaped bool, w
 //
 // Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
 // signed in and which of those sessions are still active. Revoking one of them is an administrator's
-// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+// `revokeSession` (`DELETE /projects/{project_id}/sessions/{session_id}`), or the browser's own
+// `revokeMySession` (`DELETE /projects/{project_id}/sessions/me`) for the session it holds. A session
+// never carries its token here.
 //
 // With `project_id`, the sessions are listed only when the session belongs to that project.
 //
 // A token issued for the person reads the sessions too, when it carries `session.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/sessions
-func (s *Server) handleListMySessionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/me/sessions
+func (s *Server) handleListMySessionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMySessions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/me/sessions"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/me/sessions"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -16022,7 +16146,7 @@ func (s *Server) handleListMySessionsRequest(args [0]string, argsEscaped bool, w
 				}: params.PageToken,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -16073,14 +16197,14 @@ func (s *Server) handleListMySessionsRequest(args [0]string, argsEscaped bool, w
 // A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/teams
-func (s *Server) handleListMyTeamsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/me/teams
+func (s *Server) handleListMyTeamsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyTeams"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/me/teams"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/me/teams"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -16240,7 +16364,7 @@ func (s *Server) handleListMyTeamsRequest(args [0]string, argsEscaped bool, w ht
 				}: params.PageToken,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -16292,14 +16416,14 @@ func (s *Server) handleListMyTeamsRequest(args [0]string, argsEscaped bool, w ht
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /policies
-func (s *Server) handleListPoliciesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/policies
+func (s *Server) handleListPoliciesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listPolicies"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/policies"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/policies"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -16451,7 +16575,7 @@ func (s *Server) handleListPoliciesRequest(args [0]string, argsEscaped bool, w h
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "limit",
@@ -16510,20 +16634,21 @@ func (s *Server) handleListPoliciesRequest(args [0]string, argsEscaped bool, w h
 // Lists every revision of one policy, newest first, one page at a time. The order is fixed, so there
 // is no `sorting`.
 //
-// Each publish of a policy adds a revision. Pass the policy `id` that `listPolicies` (`GET /policies`)
-// or `publishPolicy` (`POST /policies`) returns.
+// Each publish of a policy adds a revision. Pass the policy `id` that `listPolicies`
+// (`GET /projects/{project_id}/policies`) or `publishPolicy` (`POST /projects/{project_id}/policies`)
+// returns.
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
 //
-// GET /policies/{policy_id}/revisions
-func (s *Server) handleListPolicyRevisionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/policies/{policy_id}/revisions
+func (s *Server) handleListPolicyRevisionsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listPolicyRevisions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/policies/{policy_id}/revisions"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/policies/{policy_id}/revisions"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -16675,7 +16800,7 @@ func (s *Server) handleListPolicyRevisionsRequest(args [1]string, argsEscaped bo
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "policy_id",
@@ -16745,7 +16870,7 @@ func (s *Server) handleListPolicyRevisionsRequest(args [1]string, argsEscaped bo
 //     this source.
 //
 // Grants of a weaker role than the person's strongest are not in `sources`; they still show in the
-// project's grants (`queryGrants`, `POST /grants/query`).
+// project's grants (`queryGrants`, `POST /platform/projects/{project_id}/grants/query`).
 //
 // Pass `relation` to list only the people whose strongest role is at least that strong:
 // `relation=admin` lists the people who can administer the project.
@@ -16764,14 +16889,14 @@ func (s *Server) handleListPolicyRevisionsRequest(args [1]string, argsEscaped bo
 // (`oauth2`), or with the session cookie (`sessionCookie`) of a signed-in person who can read the
 // project.
 //
-// GET /projects/{project_id}/members
+// GET /platform/projects/{project_id}/members
 func (s *Server) handleListProjectMembersRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listProjectMembers"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/members"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/members"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -16982,7 +17107,7 @@ func (s *Server) handleListProjectMembersRequest(args [1]string, argsEscaped boo
 // Lists the project's live previews, newest first by `created_at`.
 //
 // A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
-// is not listed. What was deployed to it stays in `GET /deployments`.
+// is not listed. What was deployed to it stays in `GET /projects/{project_id}/deployments`.
 //
 // GET /projects/{project_id}/previews
 func (s *Server) handleListProjectPreviewsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -17180,24 +17305,25 @@ func (s *Server) handleListProjectPreviewsRequest(args [1]string, argsEscaped bo
 // Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
 //
 // Entries carry the digest, the metadata and `revoked_at`. The pinned set is omitted: read one release
-// with `getRelease` (`GET /releases/{release_id}`) to get its pointers.
+// with `getRelease` (`GET /projects/{project_id}/releases/{release_id}`) to get its pointers.
 //
 // The `id` of an entry is the release ID that `getRelease`, `revokeRelease`
-// (`POST /releases/{release_id}/revoke`) and `createDeployment` (`POST /deployments`) take.
+// (`POST /projects/{project_id}/releases/{release_id}/revoke`) and `createDeployment`
+// (`POST /projects/{project_id}/deployments`) take.
 //
 // `content_hash` looks a release up by its content, as the CLI does when a person types the digest a
 // transcript printed. The project holds at most one release per digest, so the filtered list has one
 // entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
 // only, so use the matched entry's `id` there.
 //
-// GET /releases
-func (s *Server) handleListReleasesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/releases
+func (s *Server) handleListReleasesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listReleases"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/releases"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/releases"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -17349,7 +17475,7 @@ func (s *Server) handleListReleasesRequest(args [0]string, argsEscaped bool, w h
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "content_hash",
@@ -17408,16 +17534,16 @@ func (s *Server) handleListReleasesRequest(args [0]string, argsEscaped bool, w h
 // Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
 // `kind`, and choose which revisions to return with `revisions`.
 //
-// A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+// A schema's `id` is what `createUser` (`POST /projects/{project_id}/users`) takes as `schema`.
 //
-// GET /schemas
-func (s *Server) handleListSchemasRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/schemas
+func (s *Server) handleListSchemasRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listSchemas"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/schemas"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/schemas"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -17569,7 +17695,7 @@ func (s *Server) handleListSchemasRequest(args [0]string, argsEscaped bool, w ht
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "limit",
@@ -17640,14 +17766,14 @@ func (s *Server) handleListSchemasRequest(args [0]string, argsEscaped bool, w ht
 // Lists the identity provider accounts a sign-in linked to the user, oldest first. The provider's
 // subject and claims, the data it asserts about the account, are never returned.
 //
-// GET /users/{user_id}/identity_links
-func (s *Server) handleListUserIdentityLinksRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/{user_id}/identity_links
+func (s *Server) handleListUserIdentityLinksRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listUserIdentityLinks"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/{user_id}/identity_links"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/{user_id}/identity_links"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -17798,6 +17924,10 @@ func (s *Server) handleListUserIdentityLinksRequest(args [1]string, argsEscaped 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "limit",
 					In:   "query",
 				}: params.Limit,
@@ -17856,14 +17986,14 @@ func (s *Server) handleListUserIdentityLinksRequest(args [1]string, argsEscaped 
 //
 // Each passkey carries its ID, its name and when it was registered, never the credential itself.
 //
-// GET /users/{user_id}/passkeys
-func (s *Server) handleListUserPasskeysRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/{user_id}/passkeys
+func (s *Server) handleListUserPasskeysRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listUserPasskeys"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/{user_id}/passkeys"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/{user_id}/passkeys"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -18014,6 +18144,10 @@ func (s *Server) handleListUserPasskeysRequest(args [1]string, argsEscaped bool,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "limit",
 					In:   "query",
 				}: params.Limit,
@@ -18074,14 +18208,14 @@ func (s *Server) handleListUserPasskeysRequest(args [1]string, argsEscaped bool,
 // lifecycle is reported as `metadata.lifecycle_owner_team_id` on the user read endpoints. Memberships
 // the user was removed from are not returned.
 //
-// GET /users/{user_id}/teams
-func (s *Server) handleListUserTeamsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/users/{user_id}/teams
+func (s *Server) handleListUserTeamsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listUserTeams"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/users/{user_id}/teams"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/{user_id}/teams"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -18232,6 +18366,10 @@ func (s *Server) handleListUserTeamsRequest(args [1]string, argsEscaped bool, w 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "limit",
 					In:   "query",
 				}: params.Limit,
@@ -18291,14 +18429,14 @@ func (s *Server) handleListUserTeamsRequest(args [1]string, argsEscaped bool, w 
 // Secret values are not returned. A secret appears as `{"secret": true}`, which says a value is held
 // without disclosing it.
 //
-// GET /variables
-func (s *Server) handleListVariablesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// GET /projects/{project_id}/variables
+func (s *Server) handleListVariablesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listVariables"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/variables"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/variables"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -18450,7 +18588,7 @@ func (s *Server) handleListVariablesRequest(args [0]string, argsEscaped bool, w 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "kind",
@@ -18510,14 +18648,14 @@ func (s *Server) handleListVariablesRequest(args [0]string, argsEscaped bool, w 
 // `grant.read` scope. A project secret names no person and is never taken. Lookup is a read:
 // same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 //
-// POST /invitations/lookup
+// POST /platform/invitations/lookup
 func (s *Server) handleLookupInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("lookupInvitation"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/invitations/lookup"),
+		semconv.HTTPRouteKey.String("/platform/invitations/lookup"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -18742,14 +18880,14 @@ func (s *Server) handleLookupInvitationRequest(args [0]string, argsEscaped bool,
 // If the document is refused, no change is stored and an existing application keeps its current
 // revision.
 //
-// POST /applications
-func (s *Server) handlePublishApplicationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/applications
+func (s *Server) handlePublishApplicationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("publishApplication"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/applications"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/applications"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -18898,7 +19036,7 @@ func (s *Server) handlePublishApplicationRequest(args [0]string, argsEscaped boo
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "Idempotency-Key",
@@ -18956,14 +19094,14 @@ func (s *Server) handlePublishApplicationRequest(args [0]string, argsEscaped boo
 // `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
 // runs at authoring time, in `zitadel deploy` and `zitadel deploy --dry-run`.
 //
-// POST /branding
-func (s *Server) handlePublishBrandingRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/branding
+func (s *Server) handlePublishBrandingRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("publishBranding"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/branding"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/branding"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -19112,7 +19250,7 @@ func (s *Server) handlePublishBrandingRequest(args [0]string, argsEscaped bool, 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -19172,14 +19310,14 @@ func (s *Server) handlePublishBrandingRequest(args [0]string, argsEscaped bool, 
 //
 // [flow definition]: /docs/concepts/flows-and-schemas
 //
-// POST /flow_definitions
-func (s *Server) handlePublishFlowDefinitionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/flow_definitions
+func (s *Server) handlePublishFlowDefinitionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("publishFlowDefinition"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/flow_definitions"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/flow_definitions"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -19288,6 +19426,16 @@ func (s *Server) handlePublishFlowDefinitionRequest(args [0]string, argsEscaped 
 			return
 		}
 	}
+	params, err := decodePublishFlowDefinitionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodePublishFlowDefinitionRequest(r)
@@ -19315,13 +19463,18 @@ func (s *Server) handlePublishFlowDefinitionRequest(args [0]string, argsEscaped 
 			OperationID:      "publishFlowDefinition",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = *CreateFlowDefinitionRequest
-			Params   = struct{}
+			Params   = PublishFlowDefinitionParams
 			Response = PublishFlowDefinitionRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -19331,14 +19484,14 @@ func (s *Server) handlePublishFlowDefinitionRequest(args [0]string, argsEscaped 
 		](
 			m,
 			mreq,
-			nil,
+			unpackPublishFlowDefinitionParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PublishFlowDefinition(ctx, request)
+				response, err = s.h.PublishFlowDefinition(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.PublishFlowDefinition(ctx, request)
+		response, err = s.h.PublishFlowDefinition(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -19385,14 +19538,14 @@ func (s *Server) handlePublishFlowDefinitionRequest(args [0]string, argsEscaped 
 //
 // A refused document stores nothing, and on a revise the current revision stays unchanged.
 //
-// POST /idps
-func (s *Server) handlePublishIdpRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/idps
+func (s *Server) handlePublishIdpRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("publishIdp"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/idps"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/idps"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -19541,7 +19694,7 @@ func (s *Server) handlePublishIdpRequest(args [0]string, argsEscaped bool, w htt
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -19601,18 +19754,19 @@ func (s *Server) handlePublishIdpRequest(args [0]string, argsEscaped bool, w htt
 // `{"setting": "min_length"}` names one setting. `{"config_rule":
 // "min_length_not_above_max_length", "settings": ["min_length", "max_length"]}` names a rule across
 // settings, with the settings it reads. Fix what the violations list and publish again. To check a
-// config without publishing it, call `evaluatePolicy` (`POST /policies/evaluate`).
+// config without publishing it, call `evaluatePolicy`
+// (`POST /projects/{project_id}/policies/evaluate`).
 //
 // A setting left out is off, and `{}` switches every rule off; there are no defaults.
 //
-// POST /policies
-func (s *Server) handlePublishPolicyRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/policies
+func (s *Server) handlePublishPolicyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("publishPolicy"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/policies"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/policies"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -19761,7 +19915,7 @@ func (s *Server) handlePublishPolicyRequest(args [0]string, argsEscaped bool, w 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -19809,8 +19963,9 @@ func (s *Server) handlePublishPolicyRequest(args [0]string, argsEscaped bool, w 
 // identifies the user.
 //
 // The request is either a user schema (`kind: user-schema`) or a schema URL (`kind: schema-url`) that
-// the server resolves. The response is the stored schema, as `getSchema` (`GET /schemas/{schema_id}`)
-// returns it; its `id` is what `createUser` (`POST /users`) takes as `schema`.
+// the server resolves. The response is the stored schema, as `getSchema`
+// (`GET /projects/{project_id}/schemas/{schema_id}`) returns it; its `id` is what `createUser`
+// (`POST /projects/{project_id}/users`) takes as `schema`.
 //
 // The optional `$id` is the JSON Schema document URI that identifies the schema in later requests. It
 // is a stable identity for GitOps, not a free-form resource key. When `$id` is omitted, the server
@@ -19818,14 +19973,14 @@ func (s *Server) handlePublishPolicyRequest(args [0]string, argsEscaped bool, w 
 // be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
 // project is refused; pick another or omit it.
 //
-// POST /schemas
-func (s *Server) handlePublishSchemaRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/schemas
+func (s *Server) handlePublishSchemaRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("publishSchema"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/schemas"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/schemas"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -19974,7 +20129,7 @@ func (s *Server) handlePublishSchemaRequest(args [0]string, argsEscaped bool, w 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "team_id",
@@ -20026,22 +20181,22 @@ func (s *Server) handlePublishSchemaRequest(args [0]string, argsEscaped bool, w 
 // its newest revision, with each client's `client_id` in `definition`.
 //
 // The list holds both the applications a release declares and the ones registered through
-// `publishApplication` (`POST /applications`). An entry with `declared: true` comes from a release: to
-// change it, edit its file under `.zitadel/applications/` and deploy. An entry with `declared: false`
-// is registered: to change it, call `publishApplication`.
+// `publishApplication` (`POST /projects/{project_id}/applications`). An entry with `declared: true`
+// comes from a release: to change it, edit its file under `.zitadel/applications/` and deploy. An
+// entry with `declared: false` is registered: to change it, call `publishApplication`.
 //
 // It never returns a client secret. A registered client's secret is only in the response of the
 // `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
 // reference from its file, which names the variable holding the secret.
 //
-// POST /applications/query
-func (s *Server) handleQueryApplicationsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/applications/query
+func (s *Server) handleQueryApplicationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("queryApplications"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/applications/query"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/applications/query"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -20208,7 +20363,7 @@ func (s *Server) handleQueryApplicationsRequest(args [0]string, argsEscaped bool
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -20256,10 +20411,10 @@ func (s *Server) handleQueryApplicationsRequest(args [0]string, argsEscaped bool
 //
 // Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
 // or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
-// (`DELETE /grants/{grant_id}`) before it grants the same binding again. Project-secret setup
-// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers a project secret,
-// and a console session whose person holds `viewer` on the project. The scope it declares is
-// `grant.read`, which the server does not check yet.
+// (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) before it grants the same binding
+// again. Project-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It
+// answers a project secret, and a console session whose person holds `viewer` on the project. The
+// scope it declares is `grant.read`, which the server does not check yet.
 //
 // `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 // the principal's home project (the platform project when the server has one), for project secrets and
@@ -20268,14 +20423,14 @@ func (s *Server) handleQueryApplicationsRequest(args [0]string, argsEscaped bool
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// POST /grants/query
-func (s *Server) handleQueryGrantsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /platform/projects/{project_id}/grants/query
+func (s *Server) handleQueryGrantsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("queryGrants"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/grants/query"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}/grants/query"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -20442,7 +20597,7 @@ func (s *Server) handleQueryGrantsRequest(args [0]string, argsEscaped bool, w ht
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -20489,14 +20644,14 @@ func (s *Server) handleQueryGrantsRequest(args [0]string, argsEscaped bool, w ht
 // Returns the identity providers of a project, external sign-ins such as Google, paginated with a
 // cursor. Each identity provider appears once, with its newest revision.
 //
-// POST /idps/query
-func (s *Server) handleQueryIdpsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/idps/query
+func (s *Server) handleQueryIdpsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("queryIdps"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/idps/query"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/idps/query"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -20663,7 +20818,7 @@ func (s *Server) handleQueryIdpsRequest(args [0]string, argsEscaped bool, w http
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -20710,16 +20865,16 @@ func (s *Server) handleQueryIdpsRequest(args [0]string, argsEscaped bool, w http
 // Returns the project the project secret belongs to, as a page of at most one project.
 //
 // A credential is scoped to one project today, so the filters and sorting apply to that project alone.
-// A signed-in person lists the projects they can act on with `GET /users/me/projects`.
+// A signed-in person lists the projects they can act on with `GET /platform/me/projects`.
 //
-// POST /projects/query
+// POST /platform/projects/query
 func (s *Server) handleQueryProjectsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("queryProjects"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/projects/query"),
+		semconv.HTTPRouteKey.String("/platform/projects/query"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -20903,14 +21058,14 @@ func (s *Server) handleQueryProjectsRequest(args [0]string, argsEscaped bool, w 
 // `session.read` scope and the admin role on the project: each session records the IP and user agent
 // its user signed in from, so a viewer or an editor is refused.
 //
-// POST /sessions/query
-func (s *Server) handleQuerySessionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/sessions/query
+func (s *Server) handleQuerySessionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("querySessions"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/sessions/query"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/sessions/query"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -21059,7 +21214,7 @@ func (s *Server) handleQuerySessionsRequest(args [0]string, argsEscaped bool, w 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -21108,14 +21263,14 @@ func (s *Server) handleQuerySessionsRequest(args [0]string, argsEscaped bool, w 
 // Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
 // project to list; without it, the credential's own project is listed.
 //
-// POST /teams/query
-func (s *Server) handleQueryTeamsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/teams/query
+func (s *Server) handleQueryTeamsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("queryTeams"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/teams/query"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/teams/query"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -21282,7 +21437,7 @@ func (s *Server) handleQueryTeamsRequest(args [0]string, argsEscaped bool, w htt
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -21338,14 +21493,14 @@ func (s *Server) handleQueryTeamsRequest(args [0]string, argsEscaped bool, w htt
 // carries no scopes: it may do both when it may read the whole project, and gets
 // `403 user.permission_denied` otherwise.
 //
-// POST /users/query
-func (s *Server) handleQueryUsersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/users/query
+func (s *Server) handleQueryUsersRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("queryUsers"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/users/query"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/query"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -21512,7 +21667,7 @@ func (s *Server) handleQueryUsersRequest(args [0]string, argsEscaped bool, w htt
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -21567,14 +21722,14 @@ func (s *Server) handleQueryUsersRequest(args [0]string, argsEscaped bool, w htt
 // personal access tokens, with the `grant.create` scope, the scope of answering an invitation either
 // way. A project secret names no person and is never taken.
 //
-// POST /invitations/reject
+// POST /platform/invitations/reject
 func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("rejectInvitation"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/invitations/reject"),
+		semconv.HTTPRouteKey.String("/platform/invitations/reject"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -22206,26 +22361,27 @@ func (s *Server) handleRemoveProjectPreviewRequest(args [1]string, argsEscaped b
 // handleRevokeMyConsentRequest handles revokeMyConsent operation.
 //
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
-// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
+// (`GET /projects/{project_id}/users/me/consents`) lists, and ends every refresh token its client
+// holds for the user.
 //
 // The client is asked for consent again at its next sign-in. An access token the client was issued
 // with a refresh token is refused from its next call; one issued without stays valid until it expires,
 // within minutes. The user's sessions are not touched, and neither is a personal access token the user
-// created through the client. `revokeMyConsents` (`DELETE /users/me/consents`) revokes all of them at
-// once.
+// created through the client. `revokeMyConsents` (`DELETE /projects/{project_id}/users/me/consents`)
+// revokes all of them at once.
 //
 // With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
 // consent: a token issued to a client does not, as it does not end a session either.
 //
-// DELETE /users/me/consents/{consent_id}
-func (s *Server) handleRevokeMyConsentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /projects/{project_id}/users/me/consents/{consent_id}
+func (s *Server) handleRevokeMyConsentRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeMyConsent"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/users/me/consents/{consent_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/me/consents/{consent_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -22363,7 +22519,7 @@ func (s *Server) handleRevokeMyConsentRequest(args [1]string, argsEscaped bool, 
 				}: params.ConsentID,
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -22421,14 +22577,14 @@ func (s *Server) handleRevokeMyConsentRequest(args [1]string, argsEscaped bool, 
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
 // a token issued to a client does not.
 //
-// DELETE /users/me/consents
-func (s *Server) handleRevokeMyConsentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /projects/{project_id}/users/me/consents
+func (s *Server) handleRevokeMyConsentsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeMyConsents"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/users/me/consents"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/me/consents"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -22562,7 +22718,7 @@ func (s *Server) handleRevokeMyConsentsRequest(args [0]string, argsEscaped bool,
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -22614,14 +22770,14 @@ func (s *Server) handleRevokeMyConsentsRequest(args [0]string, argsEscaped bool,
 // `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
 // exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
 //
-// DELETE /users/me/personal_access_tokens/{personal_access_token_id}
+// DELETE /platform/me/personal_access_tokens/{personal_access_token_id}
 func (s *Server) handleRevokeMyPersonalAccessTokenRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeMyPersonalAccessToken"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/users/me/personal_access_tokens/{personal_access_token_id}"),
+		semconv.HTTPRouteKey.String("/platform/me/personal_access_tokens/{personal_access_token_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -22820,21 +22976,21 @@ func (s *Server) handleRevokeMyPersonalAccessTokenRequest(args [1]string, argsEs
 // Revokes the caller's own session by deleting it, which signs the user out.
 //
 // The request needs the session cookie issued at creation (or superseded by a handoff exchange). It
-// also needs the session's CSRF token from `GET /sessions/me/csrf` in the `X-Zitadel-CSRF` header.
-// Idempotent: if the session is already gone, this still returns `204`. Any tokens derived from the
-// session are invalidated, and the response clears the cookie.
+// also needs the session's CSRF token from `GET /projects/{project_id}/sessions/me/csrf` in the
+// `X-Zitadel-CSRF` header. Idempotent: if the session is already gone, this still returns `204`. Any
+// tokens derived from the session are invalidated, and the response clears the cookie.
 //
 // With `project_id`, only a session of that project is revoked. A session of another project is left
 // alone, and so is its cookie.
 //
-// DELETE /sessions/me
-func (s *Server) handleRevokeMySessionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /projects/{project_id}/sessions/me
+func (s *Server) handleRevokeMySessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeMySession"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/sessions/me"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/sessions/me"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -22968,7 +23124,7 @@ func (s *Server) handleRevokeMySessionRequest(args [0]string, argsEscaped bool, 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -23013,8 +23169,9 @@ func (s *Server) handleRevokeMySessionRequest(args [0]string, argsEscaped bool, 
 // handleRevokeReleaseRequest handles revokeRelease operation.
 //
 // Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
-// (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
-// returns. It records a `release.revoked` event.
+// (`POST /projects/{project_id}/releases`), `buildRelease`
+// (`POST /projects/{project_id}/releases/build`) or `listReleases`
+// (`GET /projects/{project_id}/releases`) returns. It records a `release.revoked` event.
 //
 // From then on the release cannot be deployed. Every path that would serve it refuses it with
 // `rel.revoked`, including a build that pins its digest.
@@ -23033,14 +23190,14 @@ func (s *Server) handleRevokeMySessionRequest(args [0]string, argsEscaped bool, 
 // The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
 // another project answers not found exactly as an unknown ID does.
 //
-// POST /releases/{release_id}/revoke
-func (s *Server) handleRevokeReleaseRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/releases/{release_id}/revoke
+func (s *Server) handleRevokeReleaseRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeRelease"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/releases/{release_id}/revoke"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/releases/{release_id}/revoke"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -23192,7 +23349,7 @@ func (s *Server) handleRevokeReleaseRequest(args [1]string, argsEscaped bool, w 
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "release_id",
@@ -23241,23 +23398,23 @@ func (s *Server) handleRevokeReleaseRequest(args [1]string, argsEscaped bool, w 
 // handleRevokeSessionRequest handles revokeSession operation.
 //
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
-// (`GET /sessions/{session_id}`) for it answers `404`.
+// (`GET /projects/{project_id}/sessions/{session_id}`) for it answers `404`.
 //
 // It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
 // project and to the deployment's operators. End-user sign-out with the session cookie is
-// `DELETE /sessions/me` (`sessionCookie` scheme).
+// `DELETE /projects/{project_id}/sessions/me` (`sessionCookie` scheme).
 //
 // Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 // After revocation, any tokens derived from the session are invalidated.
 //
-// DELETE /sessions/{session_id}
-func (s *Server) handleRevokeSessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /projects/{project_id}/sessions/{session_id}
+func (s *Server) handleRevokeSessionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeSession"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/sessions/{session_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/sessions/{session_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -23390,6 +23547,10 @@ func (s *Server) handleRevokeSessionRequest(args [1]string, argsEscaped bool, w 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "session_id",
 					In:   "path",
 				}: params.SessionID,
@@ -23435,10 +23596,10 @@ func (s *Server) handleRevokeSessionRequest(args [1]string, argsEscaped bool, w 
 
 // handleRevokeUserConsentsRequest handles revokeUserConsents operation.
 //
-// Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
-// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
-// holds for them, including the project's own clients that never asked for consent, and every
-// authorization code not redeemed yet.
+// Disconnects every app of a user at once, as `revokeMyConsents`
+// (`DELETE /projects/{project_id}/users/me/consents`) does for the signed-in user: revokes all of the
+// user's consents and ends every refresh token any client holds for them, including the project's own
+// clients that never asked for consent, and every authorization code not redeemed yet.
 //
 // A refresh token outlives the session it was issued in, for up to 30 days without use and 90 days in
 // all, so this is how an administrator stops an agent or app connected to an account they fear is
@@ -23457,16 +23618,16 @@ func (s *Server) handleRevokeSessionRequest(args [1]string, argsEscaped bool, w 
 // `target_holds_more`. On the reserved platform project only an operator may call it for another user
 // (reason `operators_only`).
 //
-// DELETE /users/{user_id}/consents
+// DELETE /projects/{project_id}/users/{user_id}/consents
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
-func (s *Server) handleRevokeUserConsentsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleRevokeUserConsentsRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeUserConsents"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/users/{user_id}/consents"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/{user_id}/consents"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -23599,6 +23760,10 @@ func (s *Server) handleRevokeUserConsentsRequest(args [1]string, argsEscaped boo
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "user_id",
 					In:   "path",
 				}: params.UserID,
@@ -23653,7 +23818,8 @@ func (s *Server) handleRevokeUserConsentsRequest(args [1]string, argsEscaped boo
 // and freezes the project's variable values with it.
 //
 // The deployment ID in the path is the deployment to return to, not the one to undo. Take it from the
-// `id` that `listDeployments` (`GET /deployments`) returns, which lists the newest deployment first.
+// `id` that `listDeployments` (`GET /projects/{project_id}/deployments`) returns, which lists the
+// newest deployment first.
 //
 // A rollback is a new deployment, not an undo. It has `reason: rollback`, and its `rollback_to` names
 // the deployment you returned to. It uses the variable values that deployment froze, not the project's
@@ -23669,7 +23835,7 @@ func (s *Server) handleRevokeUserConsentsRequest(args [1]string, argsEscaped boo
 // If the request is refused:
 //
 //   - `400 dep.invalid`: the deployment went to preview URLs, which cannot be rolled back. Deploy to
-//     the preview again with `createDeployment` (`POST /deployments`).
+//     the preview again with `createDeployment` (`POST /projects/{project_id}/deployments`).
 //   - `404 dep.not_found`: no deployment of the project has that ID, or that deployment recorded no
 //     variables to restore, so it cannot be a rollback target. List them with `listDeployments` and
 //     pick another.
@@ -23678,14 +23844,14 @@ func (s *Server) handleRevokeUserConsentsRequest(args [1]string, argsEscaped boo
 //   - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
 //     a deployment of a release that is not revoked.
 //
-// POST /deployments/{deployment_id}/rollback
-func (s *Server) handleRollbackDeploymentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/deployments/{deployment_id}/rollback
+func (s *Server) handleRollbackDeploymentRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("rollbackDeployment"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/deployments/{deployment_id}/rollback"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/deployments/{deployment_id}/rollback"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -23852,7 +24018,7 @@ func (s *Server) handleRollbackDeploymentRequest(args [1]string, argsEscaped boo
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "deployment_id",
@@ -23902,7 +24068,7 @@ func (s *Server) handleRollbackDeploymentRequest(args [1]string, argsEscaped boo
 //
 // Replaces the secret of one confidential client of an application and returns the new secret once.
 // Name the client by its slug in `client`; the application's `definition.clients` lists them, as
-// `getApplication` (`GET /applications/{application_id}`) returns it.
+// `getApplication` (`GET /projects/{project_id}/applications/{application_id}`) returns it.
 //
 // `previous_secrets` says what becomes of the secrets the client holds now:
 //
@@ -23922,18 +24088,18 @@ func (s *Server) handleRollbackDeploymentRequest(args [1]string, argsEscaped boo
 // the client, and when its previous secrets end.
 //
 // An application a release declares keeps its client's secret in a variable, so the call refuses it
-// with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
-// client holds no secret and is refused with `app.invalid`. The application is looked up in the
-// project in `project_id`.
+// with `app.declared`: set a new value with `setVariables` (`PATCH /projects/{project_id}/variables`)
+// and deploy. A public client holds no secret and is refused with `app.invalid`. The application is
+// looked up in the project in `project_id`.
 //
-// POST /applications/{application_id}/client_secret/rotate
-func (s *Server) handleRotateApplicationClientSecretRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/applications/{application_id}/client_secret/rotate
+func (s *Server) handleRotateApplicationClientSecretRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("rotateApplicationClientSecret"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/applications/{application_id}/client_secret/rotate"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/applications/{application_id}/client_secret/rotate"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -24082,7 +24248,7 @@ func (s *Server) handleRotateApplicationClientSecretRequest(args [1]string, args
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "application_id",
@@ -24136,7 +24302,8 @@ func (s *Server) handleRotateApplicationClientSecretRequest(args [1]string, args
 // `query` is what the person typed and `types` names the kinds of result to look for; only those are
 // searched. Each result is a reference: its `type`, its `id`, its `project_id`, a `title` and
 // sometimes a `subtitle`. Read the resource itself with the type's own operation, for example
-// `getUser` (`GET /users/{user_id}`) or `getTeam` (`GET /teams/{team_id}`), in the result's project.
+// `getUser` (`GET /projects/{project_id}/users/{user_id}`) or `getTeam`
+// (`GET /projects/{project_id}/teams/{team_id}`), in the result's project.
 //
 // What a type matches on:
 //
@@ -24155,7 +24322,7 @@ func (s *Server) handleRotateApplicationClientSecretRequest(args [1]string, args
 //
 // `project_id` names the project to search. Without it, a project secret searches its own project, and
 // a console session searches the projects the person can act on: the ones `listMyProjects`
-// (`GET /users/me/projects`) lists, at most the newest 10 by when each was created (`order=desc`).
+// (`GET /platform/me/projects`) lists, at most the newest 10 by when each was created (`order=desc`).
 // `searched_project_ids` names the projects a search read, so an empty result says where nothing was
 // found. `more_projects` says the person can act on more than that; search one of the others by naming
 // it. A caller with access to part of a project finds only what that access covers.
@@ -24168,20 +24335,20 @@ func (s *Server) handleRotateApplicationClientSecretRequest(args [1]string, args
 //
 // Results come best match first, at most `limit_per_type` of each type across every searched project,
 // and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page
-// those with the type's own list, such as `queryUsers` (`POST /users/query`) or `queryTeams`
-// (`POST /teams/query`).
+// those with the type's own list, such as `queryUsers` (`POST /projects/{project_id}/users/query`) or
+// `queryTeams` (`POST /projects/{project_id}/teams/query`).
 //
 // How text is matched and ranked can change, and later versions can match more of a resource. Treat
 // the results as suggestions; to filter by an exact rule, use the type's own list.
 //
-// POST /search
+// POST /platform/search
 func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("search"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/search"),
+		semconv.HTTPRouteKey.String("/platform/search"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -24404,10 +24571,10 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 // records it, with `reason` `password_set` and the `count` of tokens that ended.
 //
 // The password policy is the one in the release that serves the caller's `Origin`, chosen as
-// `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
-// one on a primary origin the newest primary deployment's. A request with no `Origin`, or from the
-// console when the project does not list the console's origin, gets the project's newest primary
-// deployment.
+// `createFlow` (`POST /projects/{project_id}/flows`) chooses it. A frontend on a preview URL gets that
+// preview's policy, and one on a primary origin the newest primary deployment's. A request with no
+// `Origin`, or from the console when the project does not list the console's origin, gets the
+// project's newest primary deployment.
 //
 // If the request is refused:
 //
@@ -24432,16 +24599,16 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 // A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 // scope, which no other operation takes.
 //
-// PUT /users/{user_id}/password
+// PUT /projects/{project_id}/users/{user_id}/password
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
-func (s *Server) handleSetUserPasswordRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleSetUserPasswordRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("setUserPassword"),
 		semconv.HTTPRequestMethodKey.String("PUT"),
-		semconv.HTTPRouteKey.String("/users/{user_id}/password"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/{user_id}/password"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -24589,6 +24756,10 @@ func (s *Server) handleSetUserPasswordRequest(args [1]string, argsEscaped bool, 
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "user_id",
 					In:   "path",
 				}: params.UserID,
@@ -24657,14 +24828,14 @@ func (s *Server) handleSetUserPasswordRequest(args [1]string, argsEscaped bool, 
 // Each kind written records a `variable.set` event, and each kind removed a `variable.removed` event.
 // The value never appears in either.
 //
-// PATCH /variables
-func (s *Server) handleSetVariablesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PATCH /projects/{project_id}/variables
+func (s *Server) handleSetVariablesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("setVariables"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.HTTPRouteKey.String("/variables"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/variables"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -24813,7 +24984,7 @@ func (s *Server) handleSetVariablesRequest(args [0]string, argsEscaped bool, w h
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 				{
 					Name: "kind",
@@ -24864,7 +25035,7 @@ func (s *Server) handleSetVariablesRequest(args [0]string, argsEscaped bool, w h
 // Submits the user's input for the current step of a flow. The server validates it, processes it (for
 // example, verifies a credential), advances the flow through any invisible steps, and returns the next
 // visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
-// makes, step by step; `createFlow` (`POST /flows`) starts a flow.
+// makes, step by step; `createFlow` (`POST /projects/{project_id}/flows`) starts a flow.
 //
 // The browser sends the flow's encrypted `HttpOnly` cookie, `_zflow_{flow_id}`, and the response sets
 // it again with the new flow state. The server is stateless: all orchestration state is carried in
@@ -24920,14 +25091,14 @@ func (s *Server) handleSetVariablesRequest(args [0]string, argsEscaped bool, w h
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
 //
-// POST /flows/{flow_id}/submit
-func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/flows/{flow_id}/submit
+func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("submitFlowStep"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/flows/{flow_id}/submit"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/flows/{flow_id}/submit"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -25031,6 +25202,10 @@ func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "flow_id",
 					In:   "path",
 				}: params.FlowID,
@@ -25088,14 +25263,14 @@ func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w
 // A token issued for the person, or one of their personal access tokens, updates them as their session
 // does, with the `user.write` scope.
 //
-// PATCH /users/me
-func (s *Server) handleUpdateMyUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PATCH /projects/{project_id}/users/me
+func (s *Server) handleUpdateMyUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("updateMyUser"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.HTTPRouteKey.String("/users/me"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/me"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -25262,7 +25437,7 @@ func (s *Server) handleUpdateMyUserRequest(args [0]string, argsEscaped bool, w h
 			Params: middleware.Parameters{
 				{
 					Name: "project_id",
-					In:   "query",
+					In:   "path",
 				}: params.ProjectID,
 			},
 			Raw: r,
@@ -25315,14 +25490,14 @@ func (s *Server) handleUpdateMyUserRequest(args [0]string, argsEscaped bool, w h
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.
 //
-// PATCH /projects/{project_id}
+// PATCH /platform/projects/{project_id}
 func (s *Server) handleUpdateProjectRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("updateProject"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}"),
+		semconv.HTTPRouteKey.String("/platform/projects/{project_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -25538,14 +25713,14 @@ func (s *Server) handleUpdateProjectRequest(args [1]string, argsEscaped bool, w 
 // Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
 // within the project, and a taken name answers `409`: choose another name.
 //
-// PATCH /teams/{team_id}
-func (s *Server) handleUpdateTeamRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// PATCH /projects/{project_id}/teams/{team_id}
+func (s *Server) handleUpdateTeamRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("updateTeam"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.HTTPRouteKey.String("/teams/{team_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/teams/{team_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -25711,6 +25886,10 @@ func (s *Server) handleUpdateTeamRequest(args [1]string, argsEscaped bool, w htt
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "team_id",
 					In:   "path",
 				}: params.TeamID,
@@ -25761,7 +25940,8 @@ func (s *Server) handleUpdateTeamRequest(args [1]string, argsEscaped bool, w htt
 // writes are last-write-wins.
 //
 // To move the user, send `schema` with the `id` of a registered schema, as `publishSchema`
-// (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.
+// (`POST /projects/{project_id}/schemas`) returns it or `listSchemas`
+// (`GET /projects/{project_id}/schemas`) lists it.
 //
 // To ask whether a patch would succeed, send it with `"dry_run": true`. It takes the same permission
 // and answers the same status and `details` as the real request, and it changes nothing and emits no
@@ -25782,16 +25962,16 @@ func (s *Server) handleUpdateTeamRequest(args [1]string, argsEscaped bool, w htt
 // `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
 // dry run answers the same.
 //
-// PATCH /users/{user_id}
+// PATCH /projects/{project_id}/users/{user_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
-func (s *Server) handleUpdateUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleUpdateUserRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("updateUser"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.HTTPRouteKey.String("/users/{user_id}"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/users/{user_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -25957,6 +26137,10 @@ func (s *Server) handleUpdateUserRequest(args [1]string, argsEscaped bool, w htt
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
 					Name: "user_id",
 					In:   "path",
 				}: params.UserID,
@@ -26013,19 +26197,19 @@ func (s *Server) handleUpdateUserRequest(args [1]string, argsEscaped bool, w htt
 //
 // On success, the factor is recorded on the authentication attempt. The attempt moves to the next
 // pending challenge, or completes when every required factor is verified. Then call
-// `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).
+// `createAuthAttemptHandoff` (`POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff`).
 //
 // A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 // retry limit: you can retry until the attempt expires.
 //
-// POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
-func (s *Server) handleVerifyAuthAttemptChallengeRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
+func (s *Server) handleVerifyAuthAttemptChallengeRequest(args [3]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("verifyAuthAttemptChallenge"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
@@ -26172,6 +26356,10 @@ func (s *Server) handleVerifyAuthAttemptChallengeRequest(args [2]string, argsEsc
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
 				{
 					Name: "attempt_id",
 					In:   "path",

@@ -15,6 +15,7 @@ import { THEME_STORAGE_KEY } from "@/theme";
 import { createAppRouter } from "@/router";
 import { server } from "@/test/msw";
 import { _setRuntimeForTesting } from "@/runtime/runtime";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -97,18 +98,18 @@ const NEVER_SHOWN = ["App groups", "Analytics", "Activity Log", "Sessions"];
 
 // `GET /users/me/projects` is the authorized-projects query (#1228): what the
 // signed-in person can act on, read with the session cookie.
-const MY_PROJECTS = "*/api/v1/users/me/projects";
+const MY_PROJECTS = "*/api/v1/platform/me/projects";
 // System, the portal screen that needs no project, reads the server's readiness.
 const READY = "*/api/v1/readyz";
 // Users is where most tests go once a project is selected.
-const USERS_QUERY = "*/api/v1/users/query";
+const USERS_QUERY = `*/api/v1/projects/:projectId/users/query`;
 // Some tests open on Teams to prove a switch keeps the screen.
-const TEAMS_QUERY = "*/api/v1/teams/query";
+const TEAMS_QUERY = `*/api/v1/projects/:projectId/teams/query`;
 // `/settings` lands on the profile, which reads the signed-in person's own record.
-const MY_USER = "*/api/v1/users/me";
+const MY_USER = `*/api/v1/projects/:projectId/users/me`;
 // The reserved platform project (D42): the console signs in to it. Whether its
 // read answers says whether the person may act on it.
-const PLATFORM = "*/api/v1/projects/proj_platform";
+const PLATFORM = "*/api/v1/platform/projects/proj_platform";
 
 /** Makes the signed-in person someone who may act on the platform project. */
 function actsOnPlatform() {
@@ -127,17 +128,17 @@ function actsOnPlatform() {
 }
 
 // What the palette asks once something is typed: users, then the other types.
-const SEARCH = "*/api/v1/search";
+const SEARCH = "*/api/v1/platform/search";
 interface SearchBody {
   query: string;
   types: string[];
   limit_per_type: number;
 }
 // Events reads the project's events, and Overview its newest few.
-const EVENTS = "*/api/v1/events";
+const EVENTS = `*/api/v1/projects/:projectId/events`;
 // Overview reads the selected project and what its primary origins serve.
-const PROJECT_1 = "*/api/v1/projects/proj_1";
-const DEPLOYMENTS = "*/api/v1/deployments";
+const PROJECT_1 = "*/api/v1/platform/projects/proj_1";
+const DEPLOYMENTS = `*/api/v1/projects/:projectId/deployments`;
 beforeEach(() => {
   // The switcher's recent projects live in localStorage: none carry over.
   localStorage.clear();
@@ -601,10 +602,16 @@ describe("platform root", () => {
 
   it("draws the platform project's Settings pages under the root's Settings list", async () => {
     server.use(
-      http.get("*/api/v1/variables", () => HttpResponse.json({ variables: [] })),
-      http.get("*/api/v1/projects/proj_platform/members", () => HttpResponse.json({ members: [] })),
-      http.post("*/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
-      http.get("*/api/v1/invitations", () =>
+      http.get("*/api/v1/projects/:project_id/variables", () =>
+        HttpResponse.json({ variables: [] }),
+      ),
+      http.get("*/api/v1/platform/projects/proj_platform/members", () =>
+        HttpResponse.json({ members: [] }),
+      ),
+      http.post("*/api/v1/platform/projects/:project_id/grants/query", () =>
+        HttpResponse.json({ grants: [] }),
+      ),
+      http.get("*/api/v1/platform/projects/:project_id/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),
       ),
     );
@@ -706,15 +713,17 @@ describe("platform root", () => {
           more_projects: false,
         });
       }),
-      http.get("*/api/v1/users/user_p", () => HttpResponse.json(platformUser)),
-      http.get("*/api/v1/schemas/sch_platform", () =>
+      http.get(`*/api/v1/projects/:projectId/users/user_p`, () => HttpResponse.json(platformUser)),
+      http.get(`*/api/v1/projects/:projectId/schemas/sch_platform`, () =>
         HttpResponse.json({ id: "sch_platform", schema: { title: "Platform user" } }),
       ),
-      http.get("*/api/v1/users/user_p/passkeys", () => HttpResponse.json({ passkeys: [] })),
-      http.get("*/api/v1/users/user_p/identity_links", () =>
+      http.get(`*/api/v1/projects/:projectId/users/user_p/passkeys`, () =>
+        HttpResponse.json({ passkeys: [] }),
+      ),
+      http.get(`*/api/v1/projects/:projectId/users/user_p/identity_links`, () =>
         HttpResponse.json({ identity_links: [] }),
       ),
-      http.get("*/api/v1/users/user_p/password", () => HttpResponse.json({})),
+      http.get(`*/api/v1/projects/:projectId/users/user_p/password`, () => HttpResponse.json({})),
     );
     const router = renderShell("/projects");
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
@@ -942,11 +951,13 @@ describe("project settings view", () => {
   beforeEach(() => {
     server.use(
       http.get(`${PROJECT_1}/members`, () => HttpResponse.json({ members: [] })),
-      http.post("*/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
-      http.get("*/api/v1/invitations", () =>
+      http.post("*/api/v1/platform/projects/:project_id/grants/query", () =>
+        HttpResponse.json({ grants: [] }),
+      ),
+      http.get("*/api/v1/platform/projects/:project_id/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),
       ),
-      http.get("*/api/v1/variables", () => HttpResponse.json({})),
+      http.get("*/api/v1/projects/:project_id/variables", () => HttpResponse.json({})),
     );
   });
 
@@ -1074,7 +1085,7 @@ describe("team switcher", () => {
   it("names the open team and switches to another", async () => {
     server.use(
       http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
-      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+      http.get("*/api/v1/projects/:project_id/teams/:teamId", ({ params }) =>
         HttpResponse.json(TEAMS.find((team) => team.id === params.teamId)),
       ),
     );
@@ -1095,7 +1106,7 @@ describe("team switcher", () => {
     const created: unknown[] = [];
     server.use(
       http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
-      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+      http.get("*/api/v1/projects/:project_id/teams/:teamId", ({ params }) =>
         HttpResponse.json(
           TEAMS.find((team) => team.id === params.teamId) ?? {
             ...TEAMS[0],
@@ -1104,7 +1115,7 @@ describe("team switcher", () => {
           },
         ),
       ),
-      http.post("*/api/v1/teams", async ({ request }) => {
+      http.post("*/api/v1/projects/:project_id/teams", async ({ request }) => {
         created.push(await request.json());
         return HttpResponse.json({ ...TEAMS[0], id: "team_new", name: "Acme Labs" });
       }),
@@ -1371,7 +1382,7 @@ describe("project pill", () => {
           next_page_token: "page-2",
         }),
       ),
-      http.get("*/api/v1/projects/proj_9", () =>
+      http.get("*/api/v1/platform/projects/proj_9", () =>
         HttpResponse.json({ message: "project not found" }, { status: 404 }),
       ),
       http.get(READY, () => HttpResponse.text("ok")),
@@ -1407,7 +1418,7 @@ describe("project pill", () => {
     server.use(
       http.get(MY_PROJECTS, RIVER_AND_DELTA),
       http.post(TEAMS_QUERY, ({ request }) => {
-        queried.push(new URL(request.url).searchParams.get("project_id") ?? "");
+        queried.push(projectOf(request.url) ?? "");
         return HttpResponse.json({ teams: [] });
       }),
     );
@@ -1431,7 +1442,7 @@ describe("project pill", () => {
       // System is the portal screen that needs no project.
       http.get(READY, () => HttpResponse.text("ok")),
       // Delta's Overview reads it.
-      http.get("*/api/v1/projects/proj_2", () =>
+      http.get("*/api/v1/platform/projects/proj_2", () =>
         HttpResponse.json({
           id: "proj_2",
           name: "Delta",
@@ -1497,7 +1508,7 @@ describe("project pill", () => {
         return HttpResponse.json({ projects: [{ id: "proj_9", name: "Zephyr" }] });
       }),
       // Chosen, it is named by reading it: it is not on the first page.
-      http.get("*/api/v1/projects/proj_9", () =>
+      http.get("*/api/v1/platform/projects/proj_9", () =>
         HttpResponse.json({ id: "proj_9", name: "Zephyr" }),
       ),
     );
@@ -1739,7 +1750,7 @@ describe("search", () => {
           incomplete_types: [],
         });
       }),
-      http.get("*/api/v1/teams/team_s", () =>
+      http.get(`*/api/v1/projects/:projectId/teams/team_s`, () =>
         HttpResponse.json({
           id: "team_s",
           name: "Support",
@@ -2011,7 +2022,7 @@ describe("search", () => {
           incomplete_types: [],
         });
       }),
-      http.get("*/api/v1/teams/team_s", () =>
+      http.get(`*/api/v1/projects/:projectId/teams/team_s`, () =>
         HttpResponse.json({
           id: "team_s",
           name: "Support",
@@ -2061,7 +2072,7 @@ describe("search", () => {
         return HttpResponse.json({ projects: [{ id: "proj_9", name: "Zephyr" }] });
       }),
       // Off the first page, the pill names the selection by reading it.
-      http.get("*/api/v1/projects/proj_9", () =>
+      http.get("*/api/v1/platform/projects/proj_9", () =>
         HttpResponse.json({
           id: "proj_9",
           name: "Zephyr",
@@ -2701,7 +2712,7 @@ describe("search", () => {
           more_projects: false,
         });
       }),
-      http.get("*/api/v1/teams/team_d", () =>
+      http.get(`*/api/v1/projects/:projectId/teams/team_d`, () =>
         HttpResponse.json({
           id: "team_d",
           name: "Support",

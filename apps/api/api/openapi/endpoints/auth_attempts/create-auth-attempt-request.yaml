@@ -1,10 +1,6 @@
 type: object
 description: Request to create an authentication attempt.
-required:
-  - project_id
 properties:
-  project_id:
-    $ref: "../../components/schemas/project-id.yaml"
   challenge_nonce:
     $ref: "../../components/schemas/challenge-nonce.yaml"
   session_id:

@@ -154,9 +154,9 @@ func (h *Handler) QueryProjects(ctx context.Context, req *api.QueryProjectsReque
 // authorization, so a caller with no grants gets an empty page rather than a 403.
 // A platform operator can act on every project of the deployment, so the answer
 // is all of them, listed and searched like anyone's (ADR 075 §6). The session
-// is held to project_id when the caller names one (requireSelf).
+// is held to the platform project, whose people own projects (requireSelf).
 func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsParams) (api.ListMyProjectsRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, h.platformProject())
 	if err != nil {
 		return nil, err
 	}
@@ -506,4 +506,13 @@ func truncate(b []byte, n int) string {
 		b = b[:n]
 	}
 	return string(b)
+}
+
+// platformProject is the deployment's platform project, for requireSelf: a
+// platform call holds its session to it, when the deployment names one.
+func (h *Handler) platformProject() api.OptProjectID {
+	if h.platformProjectID == "" {
+		return api.OptProjectID{}
+	}
+	return api.NewOptProjectID(api.ProjectID(h.platformProjectID))
 }

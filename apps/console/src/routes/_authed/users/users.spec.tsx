@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -15,9 +16,9 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const USERS_URL = "http://localhost/api/v1/users";
+const USERS_URL = `http://localhost/api/v1/projects/:projectId/users`;
 const USERS_QUERY_URL = `${USERS_URL}/query`;
-const SCHEMAS_URL = "http://localhost/api/v1/schemas";
+const SCHEMAS_URL = `http://localhost/api/v1/projects/:projectId/schemas`;
 
 async function renderUsers(path = scopedPath("/users")) {
   const router = createAppRouter({
@@ -98,11 +99,11 @@ describe("users screen", () => {
     // not the one selected here.
     const projects: (string | null)[] = [];
     server.use(
-      http.get("*/api/v1/projects/proj_other", () =>
+      http.get("*/api/v1/platform/projects/proj_other", () =>
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
       http.post(USERS_QUERY_URL, async ({ request }) => {
-        projects.push(new URL(request.url).searchParams.get("project_id"));
+        projects.push(projectOf(request.url));
         const body = (await request.json()) as { page_token?: string };
         return HttpResponse.json(
           body.page_token
@@ -134,7 +135,7 @@ describe("users screen", () => {
     // ambiguous one in the caller's own project unless `project_id` names it.
     const schemaProjects: Record<string, string | null> = {};
     server.use(
-      http.get("*/api/v1/projects/proj_other", () =>
+      http.get("*/api/v1/platform/projects/proj_other", () =>
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
       http.post(USERS_QUERY_URL, async ({ request }) => {
@@ -149,7 +150,7 @@ describe("users screen", () => {
         );
       }),
       http.get(`${SCHEMAS_URL}/:id`, ({ params, request }) => {
-        schemaProjects[params.id as string] = new URL(request.url).searchParams.get("project_id");
+        schemaProjects[params.id as string] = projectOf(request.url);
         return HttpResponse.json({ schema: { type: "object", properties: {} } });
       }),
     );
@@ -665,7 +666,7 @@ describe("users screen", () => {
     );
     vi.stubGlobal("localStorage", storage);
     server.use(
-      http.get("*/api/v1/projects/proj_other", () =>
+      http.get("*/api/v1/platform/projects/proj_other", () =>
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
       http.post(USERS_QUERY_URL, () =>
@@ -1682,7 +1683,8 @@ describe("users screen", () => {
     const schemaReads: string[] = [];
     const countSchemaReads = ({ request }: { request: Request }) => {
       const url = new URL(request.url);
-      if (url.pathname === "/api/v1/schemas") schemaReads.push(url.pathname + url.search);
+      if (/^\/api\/v1\/projects\/[^/]+\/schemas$/.test(url.pathname))
+        schemaReads.push(url.pathname + url.search);
     };
     await renderUsers(`${scopedPath("/users")}&schema=business&revision=older`);
     await screen.findByText("No users match this filter.");

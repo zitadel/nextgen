@@ -122,7 +122,8 @@ export class ApiCall {
   /**
    * Fill the operation's path parameters: from the path itself when the target
    * was a path, else from the positionals in path order. A `project_id` still
-   * missing is the CLI's own project, as the resource commands take it.
+   * missing is the CLI's own project, as the resource commands take it, and
+   * then the positionals start after it.
    *
    * @param positionals - The arguments after the operation.
    * @param projectId - The CLI's project, when it has one.
@@ -152,8 +153,13 @@ export class ApiCall {
       );
     }
     const values: Record<string, string> = { ...target.pathValues };
+    // The project leads every project path. With the CLI's project known, the
+    // positionals name the parameters after it, unless they name every one.
+    const skipsProject =
+      names[0] === "project_id" && projectId !== undefined && positionals.length < names.length;
+    const named = skipsProject ? names.slice(1) : names;
     for (const [index, value] of positionals.entries()) {
-      const name = names[index];
+      const name = named[index];
       if (name !== undefined) {
         values[name] = value;
       }

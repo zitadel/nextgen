@@ -41,7 +41,7 @@ properties:
     type: string
     description: |
       Short-lived, audience-bound token produced on flow completion.
-      Exchange it for a session via `POST /sessions/exchange`.
+      Exchange it for a session via `POST /projects/{project_id}/sessions/exchange`.
       Only present when `step.complete` is set.
   handoff_token_expires_at:
     type: string

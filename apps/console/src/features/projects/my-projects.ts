@@ -1,5 +1,4 @@
 import { api } from "@/api/zitadel";
-import { consoleSessionProject } from "@/auth/session";
 import { useAsync } from "@/hooks/use-async";
 import { TYPING_PAUSE_MS, useDebounced } from "@/hooks/use-debounced";
 import { LIST_PAGE_SIZE } from "@/lib/paging";
@@ -16,15 +15,12 @@ import { type ProjectRef, toProjectRef } from "./model";
 const CUSTOMER_PROJECTS = { exclude_platform: true } as const;
 
 /**
- * `GET /users/me/projects`, shared by the `_authed` guard and the project
+ * `GET /platform/me/projects`, shared by the `_authed` guard and the project
  * switcher: on a landing both need it, and one request answers both. The
- * Projects screen pages the list itself and does not use this. Like that
- * screen's read, it holds the cookie's session to the console's project, so an
- * app's session the cookie holds is refused rather than listed as this
- * person's projects.
+ * Projects screen pages the list itself and does not use this.
  */
 export const listMyProjectsCached = sessionCached(
-  () => api.listMyProjects({ ...CUSTOMER_PROJECTS, ...consoleSessionProject() }),
+  () => api.listMyProjects(CUSTOMER_PROJECTS),
   15_000,
 );
 
@@ -61,7 +57,6 @@ export async function searchMyProjects(nameContains: string, limit: number): Pro
     name_contains: nameContains,
     limit,
     ...CUSTOMER_PROJECTS,
-    ...consoleSessionProject(),
   });
   return page.projects.map(toProjectRef);
 }
@@ -114,7 +109,6 @@ export async function listProjectsPage(q: string | undefined, pageToken?: string
     order: NEWEST_FIRST,
     name_contains: q,
     ...CUSTOMER_PROJECTS,
-    ...consoleSessionProject(),
   });
   return { projects: page.projects, nextPageToken: page.next_page_token ?? undefined, q };
 }

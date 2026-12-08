@@ -2,7 +2,7 @@ name: event_id
 in: path
 required: true
 description: |
-  The event ID (`evt_<opaque>`): the `id` that `listEvents` (`GET /events`) returns.
+  The event ID (`evt_<opaque>`): the `id` that `listEvents` (`GET /projects/{project_id}/events`) returns.
 schema:
   type: string
 example: evt_01HZYABCDEFGHJKMNPQRSTVWXY

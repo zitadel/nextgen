@@ -67,7 +67,7 @@ test("searches the projects on the server", async ({ page, zitadel, seed }) => {
 
   const searched = page.waitForRequest((request) => {
     const url = new URL(request.url());
-    return url.pathname === "/api/v1/users/me/projects" && url.searchParams.has("name_contains");
+    return url.pathname === "/api/v1/platform/me/projects" && url.searchParams.has("name_contains");
   });
   await page.goto(`/projects?q=${encodeURIComponent(needle)}`);
   expect(new URL((await searched).url()).searchParams.get("name_contains")).toBe(needle);
@@ -132,7 +132,7 @@ test("keeps the project credential out of browser requests and resources", async
   // request carries no bearer — and the proxy adding one on the way through
   // must not show up here either.
   const responsePromise = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/api/v1/users/me/projects",
+    (response) => new URL(response.url()).pathname === "/api/v1/platform/me/projects",
   );
 
   await page.goto("/projects");
@@ -260,15 +260,12 @@ test("lists a team's grant as the team's own row, and revokes it from there", as
   const operator = await seed.user();
   const projectId = zitadel.handle.projectId;
   const team = await withErrorBody(
-    zitadel.api.createTeam({ name: uniqueName("granted-team") }, { project_id: projectId }),
+    zitadel.api.createTeam(projectId, { name: uniqueName("granted-team") }),
   );
   let grantId: string | undefined;
   try {
     const grant = await withErrorBody(
-      zitadel.api.createGrant(
-        { team: { team_id: team.id }, relation: "admin" },
-        { project_id: projectId },
-      ),
+      zitadel.api.createGrant(projectId, { team: { team_id: team.id }, relation: "admin" }),
     );
     // The create answers 201 with the grant; its id is what the teardown revokes.
     if (grant && typeof grant === "object" && "id" in grant) grantId = grant.id;
@@ -300,8 +297,7 @@ test("lists a team's grant as the team's own row, and revokes it from there", as
     // Leaves the instance as found: the Teams screens read the same project,
     // and `DELETE /teams/{id}` leaves the team's grants behind, which would
     // come back as an id-only team row on later runs.
-    if (grantId)
-      await zitadel.api.deleteGrant(grantId, { project_id: projectId }).catch(() => undefined);
-    await zitadel.api.deactivateTeam(team.id).catch(() => undefined);
+    if (grantId) await zitadel.api.deleteGrant(projectId, grantId).catch(() => undefined);
+    await zitadel.api.deactivateTeam(zitadel.handle.projectId, team.id).catch(() => undefined);
   }
 });

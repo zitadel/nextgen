@@ -939,7 +939,7 @@
       "flags": [
         {
           "name": "schema",
-          "description": "The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST /schemas`)…",
+          "description": "The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST…",
           "type": "option",
           "helpGroup": "OPTIONAL FIELD"
         },

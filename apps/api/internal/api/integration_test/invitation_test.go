@@ -340,6 +340,7 @@ func TestInvitationRedeem(t *testing.T) {
 		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		client.SetSessionToken(platformSessionCookie(t, userID).Value)
+		client.SetProject(harness.EnsurePlatformProject(t).ID)
 		return client
 	}
 	newColleague := func(t *testing.T) (string, *helpers.ApiClient) {

@@ -35,13 +35,17 @@ function project(id: string, name: string) {
 /** What a project's Overview reads (D35), recording which project it read. */
 function overviewReads(projectReads: string[]) {
   return [
-    http.get("http://localhost/api/v1/projects/:projectId", ({ params }) => {
+    http.get("http://localhost/api/v1/platform/projects/:projectId", ({ params }) => {
       const id = String(params.projectId);
       projectReads.push(id);
       return HttpResponse.json({ ...project(id, "Acme"), origins: [], owning_team_id: null });
     }),
-    http.get("http://localhost/api/v1/deployments", () => HttpResponse.json({ deployments: [] })),
-    http.get("http://localhost/api/v1/events", () => HttpResponse.json({ events: [] })),
+    http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
+      HttpResponse.json({ deployments: [] }),
+    ),
+    http.get(`http://localhost/api/v1/projects/:projectId/events`, () =>
+      HttpResponse.json({ events: [] }),
+    ),
   ];
 }
 
@@ -59,7 +63,7 @@ describe("landing routes", () => {
   it("lands on the Overview of the only project the person can act on", async () => {
     const projectReads: string[] = [];
     server.use(
-      http.get("http://localhost/api/v1/users/me/projects", () =>
+      http.get("http://localhost/api/v1/platform/me/projects", () =>
         HttpResponse.json({ projects: [project("proj_1", "Acme")] }),
       ),
       ...overviewReads(projectReads),
@@ -76,7 +80,7 @@ describe("landing routes", () => {
 
   it("lands on Projects when there are several to choose from", async () => {
     server.use(
-      http.get("http://localhost/api/v1/users/me/projects", () =>
+      http.get("http://localhost/api/v1/platform/me/projects", () =>
         HttpResponse.json({ projects: [project("proj_1", "Acme"), project("proj_2", "Globex")] }),
       ),
     );
@@ -94,21 +98,23 @@ describe("landing routes", () => {
     // A link shared before the selection was part of the URL: several projects
     // to choose from, so the guard asks, and choosing one ends on the link.
     server.use(
-      http.get("http://localhost/api/v1/users/me/projects", () =>
+      http.get("http://localhost/api/v1/platform/me/projects", () =>
         HttpResponse.json({ projects: [project("proj_1", "Acme"), project("proj_2", "Globex")] }),
       ),
       // The link's own screen, once it is reached.
-      http.get("http://localhost/api/v1/users/usr_1", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/users/usr_1`, () =>
         HttpResponse.json({ id: "usr_1", schema: "sch_1", attributes: {}, metadata: {} }),
       ),
-      http.get("http://localhost/api/v1/users/usr_1/passkeys", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/users/usr_1/passkeys`, () =>
         HttpResponse.json({ passkeys: [] }),
       ),
-      http.get("http://localhost/api/v1/users/usr_1/identity_links", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/users/usr_1/identity_links`, () =>
         HttpResponse.json({ identity_links: [] }),
       ),
-      http.get("http://localhost/api/v1/users/usr_1/password", () => HttpResponse.json({})),
-      http.get("http://localhost/api/v1/schemas/sch_1", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/users/usr_1/password`, () =>
+        HttpResponse.json({}),
+      ),
+      http.get(`http://localhost/api/v1/projects/:projectId/schemas/sch_1`, () =>
         HttpResponse.json({ id: "sch_1", schema: { properties: {} }, metadata: {} }),
       ),
     );
@@ -125,7 +131,7 @@ describe("landing routes", () => {
   it("selects the only project on an unscoped screen too", async () => {
     // System needs no project, and agrees with `/`: one project, so it is selected.
     server.use(
-      http.get("http://localhost/api/v1/users/me/projects", () =>
+      http.get("http://localhost/api/v1/platform/me/projects", () =>
         HttpResponse.json({ projects: [project("proj_1", "Acme")] }),
       ),
       http.get("http://localhost/api/v1/readyz", () => HttpResponse.text("ok")),
@@ -143,7 +149,7 @@ describe("landing routes", () => {
     // the URL, it holds no selection for someone who may not act on the
     // platform.
     server.use(
-      http.get("http://localhost/api/v1/users/me/projects", () =>
+      http.get("http://localhost/api/v1/platform/me/projects", () =>
         HttpResponse.json({ projects: [project("proj_1", "Acme")] }),
       ),
     );
@@ -160,7 +166,7 @@ describe("landing routes", () => {
     // switcher share one unpaged read. System is a screen with both.
     let unpaged = 0;
     server.use(
-      http.get("http://localhost/api/v1/users/me/projects", ({ request }) => {
+      http.get("http://localhost/api/v1/platform/me/projects", ({ request }) => {
         if (!new URL(request.url).searchParams.has("limit")) unpaged += 1;
         return HttpResponse.json({
           projects: [project("proj_1", "Acme"), project("proj_2", "Globex")],
@@ -182,7 +188,7 @@ describe("landing routes", () => {
     _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_platform" });
     const projectReads: string[] = [];
     server.use(
-      http.get("http://localhost/api/v1/users/me/projects", () =>
+      http.get("http://localhost/api/v1/platform/me/projects", () =>
         HttpResponse.json({ projects: [project("proj_1", "Acme")] }),
       ),
       ...overviewReads(projectReads),
@@ -198,7 +204,7 @@ describe("landing routes", () => {
 
   it("does not take one listed project as the only one while more pages follow", async () => {
     server.use(
-      http.get("http://localhost/api/v1/users/me/projects", () =>
+      http.get("http://localhost/api/v1/platform/me/projects", () =>
         HttpResponse.json({ projects: [project("proj_1", "Acme")], next_page_token: "page_2" }),
       ),
     );
@@ -213,7 +219,7 @@ describe("landing routes", () => {
     // platform project, and every screen in it would refuse this person.
     _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_platform" });
     server.use(
-      http.get("http://localhost/api/v1/users/me/projects", () =>
+      http.get("http://localhost/api/v1/platform/me/projects", () =>
         HttpResponse.json({ projects: [] }),
       ),
     );
@@ -228,7 +234,7 @@ describe("landing routes", () => {
 
   it("selects nothing when the person's projects cannot be read", async () => {
     server.use(
-      http.get("http://localhost/api/v1/users/me/projects", ({ request }) =>
+      http.get("http://localhost/api/v1/platform/me/projects", ({ request }) =>
         new URL(request.url).searchParams.has("limit")
           ? HttpResponse.json({ projects: [] })
           : HttpResponse.json({ code: "internal" }, { status: 500 }),

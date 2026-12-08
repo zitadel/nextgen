@@ -33,6 +33,7 @@ func TestSelfServiceThroughAPersonsToken(t *testing.T) {
 	owner, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	owner.SetSessionToken(platformSessionCookie(t, ownerID).Value)
+	owner.SetProject(harness.EnsurePlatformProject(t).ID)
 
 	// invite has the owner invite a project member and returns the token
 	// the invitation's link carries.

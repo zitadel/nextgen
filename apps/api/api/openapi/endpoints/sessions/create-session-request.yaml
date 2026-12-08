@@ -1,10 +1,6 @@
 type: object
 description: Request to create an anonymous session.
-required:
-  - project_id
 properties:
-  project_id:
-    $ref: ../../components/schemas/project-id.yaml
   user_agent:
     type: object
     description: |

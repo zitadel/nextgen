@@ -7,7 +7,7 @@ get:
   description: |
     Returns one event of a project by its ID. Requires `events.read`.
 
-    Pass the `id` of an event that `listEvents` (`GET /events`) returns, with its
+    Pass the `id` of an event that `listEvents` (`GET /projects/{project_id}/events`) returns, with its
     `project_id`. An unknown ID and the ID of another project's event both
     answer `404`.
 
@@ -23,7 +23,7 @@ get:
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/event-id.yaml
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The event.

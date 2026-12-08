@@ -70,7 +70,7 @@ export async function adminSessionCookie(
   // backend's own sender honours the signal and raises the same BackendError
   // the client would, so an unreachable server reads the same either way.
   const { res } = await request(
-    `${apiBaseUrl(serverUrl)}/sessions/exchange?project_id=${encodeURIComponent(PLATFORM_PROJECT_ID)}`,
+    `${apiBaseUrl(serverUrl)}/projects/${encodeURIComponent(PLATFORM_PROJECT_ID)}/sessions/exchange`,
     {
       ...localAdminRequest(serverUrl, {
         "content-type": "application/json",
@@ -128,8 +128,8 @@ async function signIn(
     timeoutMs: REQUEST_TIMEOUT_MS,
   });
 
-  const attempts = new AuthAttemptService(client, new URL(serverUrl).origin);
-  const attemptId = await attempts.open(PLATFORM_PROJECT_ID);
+  const attempts = new AuthAttemptService(client, new URL(serverUrl).origin, PLATFORM_PROJECT_ID);
+  const attemptId = await attempts.open();
   // Just the value: the server resolves it against the platform project's
   // designated identifier — the default user schema designates `email`, the
   // attribute the bootstrap document writes — rather than a property the

@@ -5,17 +5,14 @@ export async function queryActiveTeams(
   projectId: string,
   { nameContains, limit }: { nameContains?: string; limit: number },
 ): Promise<{ id: string; name: string }[]> {
-  const page = await api.queryTeams(
-    {
-      limit,
-      filter: [
-        { field: "status", operation: "equals", value: "active" },
-        ...(nameContains
-          ? [{ field: "name" as const, operation: "contains" as const, value: nameContains }]
-          : []),
-      ],
-    },
-    { project_id: projectId },
-  );
+  const page = await api.queryTeams(projectId, {
+    limit,
+    filter: [
+      { field: "status", operation: "equals", value: "active" },
+      ...(nameContains
+        ? [{ field: "name" as const, operation: "contains" as const, value: nameContains }]
+        : []),
+    ],
+  });
   return page.teams.map(({ id, name }) => ({ id, name }));
 }

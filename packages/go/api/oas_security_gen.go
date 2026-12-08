@@ -27,9 +27,10 @@ type SecuritySource interface {
 	// Cross-site request forgery (CSRF) protection: a state-changing request that this cookie
 	// authenticates must come from the same origin. A cross-site browser request is refused with `403` and
 	// code `auth.csrf_invalid`. Every such request must also send the session's token from
-	// `GET /sessions/me/csrf` in the `X-Zitadel-CSRF` header, or it answers the same `403`. The only
-	// exceptions are the `POST …/query` reads and `POST /invitations/lookup`, which need no token. Safe
-	// methods (`GET`) are not checked. A request a project secret authenticates is not affected.
+	// `GET /projects/{project_id}/sessions/me/csrf` in the `X-Zitadel-CSRF` header, or it answers the same
+	// `403`. The only exceptions are the `POST …/query` reads and `POST /platform/invitations/lookup`,
+	// which need no token. Safe methods (`GET`) are not checked. A request a project secret authenticates
+	// is not affected.
 	SessionCookie(ctx context.Context, operationName OperationName) (SessionCookie, error)
 }
 

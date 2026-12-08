@@ -63,7 +63,7 @@ async function aProject(dir: string): Promise<void> {
  */
 function deploying(...slugs: readonly string[]): void {
   server.use(
-    http.post("*/idps/query", () => {
+    http.post("*/projects/:project_id/idps/query", () => {
       return HttpResponse.json({
         idps: slugs.map((slug) => {
           return {
@@ -89,7 +89,7 @@ function deploying(...slugs: readonly string[]): void {
 function countingListings(): () => number {
   const asked: string[] = [];
   server.use(
-    http.post("*/idps/query", ({ request }) => {
+    http.post("*/projects/:project_id/idps/query", ({ request }) => {
       asked.push(request.url);
       return HttpResponse.json({ idps: [], next_page_token: null });
     }),
@@ -270,7 +270,7 @@ describe("SchemaCheck", () => {
     it("leaves the warning out when the listing cannot be read", async ({ dir }) => {
       await withEmailSubject(dir);
       server.use(
-        http.post("*/idps/query", () => {
+        http.post("*/projects/:project_id/idps/query", () => {
           return HttpResponse.json({ code: "forbidden", message: "no" }, { status: 403 });
         }),
       );

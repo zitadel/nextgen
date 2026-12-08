@@ -46,7 +46,7 @@ export function RemoveMemberDialog({
       }
       onConfirm={async () => {
         const results = await Promise.allSettled(
-          action.grantIds.map((grantId) => api.deleteGrant(grantId, { project_id: projectId })),
+          action.grantIds.map((grantId) => api.deleteGrant(projectId, grantId)),
         );
         // A grant someone else revoked first is gone either way. The server
         // also answers `not_found` to a viewer who lost access to the project,

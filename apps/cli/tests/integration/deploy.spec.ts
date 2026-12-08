@@ -419,7 +419,7 @@ describe("deploy", () => {
           hint: "policy auth.factor.password.set: policy: invalid.",
           details: {
             status: 400,
-            url: expect.stringMatching(/\/api\/v1\/releases\/build\?project_id=proj-[0-9a-f]+$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
             body: {
               code: "rel.invalid",
               message: "release: the bundle has invalid resources",
@@ -466,7 +466,7 @@ describe("deploy", () => {
           hint: 'schema human-user: schema designation invalid: "x-display" names unknown property "nickname".',
           details: {
             status: 400,
-            url: expect.stringMatching(/\/api\/v1\/releases\/build\?project_id=proj-[0-9a-f]+$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
             body: {
               code: "rel.invalid",
               message: "release: invalid",
@@ -503,7 +503,7 @@ describe("deploy", () => {
           hint: 'flow default-login: flow definition: invalid: step "register-password": on_success create_user requires "identifier".',
           details: {
             status: 400,
-            url: expect.stringMatching(/\/api\/v1\/releases\/build\?project_id=proj-[0-9a-f]+$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
             body: {
               code: "rel.invalid",
               message: "release: invalid",
@@ -543,7 +543,7 @@ describe("deploy", () => {
           hint: "idp google: identity provider connection: the field is fixed for the life of the connection: oidc.issuer.",
           details: {
             status: 400,
-            url: expect.stringMatching(/\/api\/v1\/releases\/build\?project_id=proj-[0-9a-f]+$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
             body: {
               code: "rel.invalid",
               message: "release: invalid",

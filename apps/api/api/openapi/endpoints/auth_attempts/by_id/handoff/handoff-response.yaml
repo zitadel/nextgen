@@ -3,7 +3,7 @@ description: |
   The handoff token and its expiry.
 
   The handoff token is a short-lived credential, valid for 60 seconds at most.
-  The client exchanges it at `POST /sessions/exchange` to receive the final
+  The client exchanges it at `POST /projects/{project_id}/sessions/exchange` to receive the final
   session and `session_token`. It is single-use and bound to the project.
 required:
   - handoff_token
@@ -15,7 +15,7 @@ properties:
     description: |
       The short-lived handoff token for session exchange.
 
-      Exchange at: `POST /sessions/exchange`
+      Exchange at: `POST /projects/{project_id}/sessions/exchange`
 
       Requirements:
       - Single-use

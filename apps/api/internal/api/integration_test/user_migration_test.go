@@ -383,9 +383,7 @@ func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
 		api.StepAction{Name: "passkey", Kind: api.StepActionKindPasskey})
 	definition.Steps[0].Transitions.Value["passkey"] = api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")}
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
-		FlowDefinition: definition,
-	})
+		FlowDefinition: definition}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 	f.definitionName = definition.Name
@@ -691,7 +689,7 @@ func TestPatchUserDryRun(t *testing.T) {
 		before := read(t, id)
 
 		// Sent raw: the generated client refuses the field before sending it.
-		status, body := cookieRequest(t, nil, http.MethodPatch, "/users/"+string(id),
+		status, body := cookieRequest(t, nil, http.MethodPatch, "/projects/"+project.ID+"/users/"+string(id),
 			`{"attributes": {"email": "changed@example.com"}, "not_a_field": true}`,
 			map[string]string{"Authorization": "Bearer " + harness.ProjectSecret(t, project)})
 

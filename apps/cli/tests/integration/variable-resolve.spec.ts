@@ -27,12 +27,12 @@ describe("variable resolve", () => {
           source: "http://mock.zitadel.test",
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/deployments\?project_id=proj-[0-9a-f]+&live=true returned 404 — .* is this a Zitadel platform API\?$/,
+            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\?live=true returned 404 — .* is this a Zitadel platform API\?$/,
           ),
           details: {
             status: 404,
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/deployments\?project_id=proj-[0-9a-f]+&live=true$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\?live=true$/,
             ),
             body: { raw: "<html>not here</html>" },
           },
@@ -58,7 +58,7 @@ describe("variable resolve", () => {
           details: {
             status: 503,
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/deployments\?project_id=proj-[0-9a-f]+&live=true$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\?live=true$/,
             ),
             body: { code: "unavailable", message: "down" },
           },
@@ -81,12 +81,12 @@ describe("variable resolve", () => {
           source: "http://mock.zitadel.test",
           code: "E_NETWORK",
           message: expect.stringMatching(
-            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/deployments\?project_id=proj-[0-9a-f]+&live=true got no response$/,
+            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\?live=true got no response$/,
           ),
           hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
           details: {
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/deployments\?project_id=proj-[0-9a-f]+&live=true$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\?live=true$/,
             ),
             reason: "unreachable",
           },
@@ -515,7 +515,7 @@ describe("variable resolve", () => {
             status: 403,
             url: expect.stringMatching(
               new RegExp(
-                `^http://mock\\.zitadel\\.test/api/v1/deployments/${deploymentId}/variables\\?project_id=proj-[0-9a-f]+$`,
+                `^http://mock\\.zitadel\\.test/api/v1/projects/proj-[0-9a-f]+/deployments/${deploymentId}/variables$`,
               ),
             ),
             body: {
@@ -544,7 +544,7 @@ describe("variable resolve", () => {
           details: {
             status: 404,
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/deployments\/dep_01KX5N7C9D2E7F0N9WD3P2E4YM6\/variables\?project_id=proj-[0-9a-f]+$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments\/dep_01KX5N7C9D2E7F0N9WD3P2E4YM6\/variables$/,
             ),
             body: { code: "dep.not_found", message: "deployment: not found" },
           },

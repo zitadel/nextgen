@@ -80,7 +80,7 @@ func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, co
 		t.Helper()
 		raw, err := json.Marshal(body)
 		require.NoError(t, err)
-		resp, answered := browser(t, http.MethodPost, "/api/v1"+path, raw, cookie)
+		resp, answered := browser(t, http.MethodPost, "/api/v1/projects/"+r.f.project.ID+path, raw, cookie)
 		require.Contains(t, []int{http.StatusOK, http.StatusCreated}, resp.StatusCode, string(answered))
 		var answer flowAnswer
 		require.NoError(t, json.Unmarshal(answered, &answer))
@@ -89,7 +89,7 @@ func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, co
 		}
 		return answer, flowCookieFrom(t, resp)
 	}
-	flow, cookie := step("/flows", map[string]any{"project_id": r.f.project.ID, "purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
+	flow, cookie := step("/flows", map[string]any{"purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
 	submit := "/flows/" + flow.ID + "/submit"
 	flow, cookie = step(submit, map[string]any{"action": "submit", "fields": map[string]string{"email": r.f.email}}, cookie)
 	flow, cookie = step(submit, map[string]any{"action": "submit", "fields": map[string]string{"x-auth-methods#password": r.f.password}}, cookie)
@@ -282,7 +282,7 @@ func TestOAuthRefreshKeepsAGrantAlive(t *testing.T) {
 	t.Run("a refresh token opens no door but the token endpoint's", func(t *testing.T) {
 		t.Parallel()
 		tokens, _ := keeper.grant(t, "offline_access")
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/projects/"+f.project.ID, nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/platform/projects/"+f.project.ID, nil)
 		require.NoError(t, err)
 		req.Header.Set("Authorization", "Bearer "+refreshTokenOf(t, tokens))
 		//egress:allow integration-test harness talking to the server under test

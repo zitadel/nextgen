@@ -1624,7 +1624,7 @@ func (s *AppRevisionConflictDetails) init() AppRevisionConflictDetails {
 
 // An application that authenticates its users via Zitadel, with its OAuth clients. The document is a
 // `.zitadel/applications/<slug>.json` file, which a release declares, or the `application` field of
-// the `publishApplication` (`POST /applications`) body, which registers it.
+// the `publishApplication` (`POST /projects/{project_id}/applications`) body, which registers it.
 // Ref: #
 type Application struct {
 	// Editor affordance: path or URL of this schema so editors validate and autocomplete the file. Ignored
@@ -1720,8 +1720,8 @@ type ApplicationClient struct {
 	// serving the request froze, and a deploy is refused while the variable has no value or holds a plain
 	// value instead of a secret.
 	//
-	// A client registered through `POST /applications` leaves it out: the server generates that client's
-	// secret and returns it once.
+	// A client registered through `POST /projects/{project_id}/applications` leaves it out: the server
+	// generates that client's secret and returns it once.
 	Secret OptString `json:"secret"`
 	// A first-party client belongs to the project's own product and skips consent unless the request asks
 	// for it. A client declared in a release is first-party, and one registered through the API
@@ -3023,14 +3023,15 @@ func (s *ApplicationPayload) SetPreviousSecretsEndAt(val OptDateTime) {
 type ApplicationResponse struct {
 	// A unique ID, generated when the application is created and shared by every revision.
 	ID string `json:"id"`
-	// The ID of the revision this entry holds. `getApplication` (`GET /applications/{application_id}`)
-	// returns the newest one.
+	// The ID of the revision this entry holds. `getApplication`
+	// (`GET /projects/{project_id}/applications/{application_id}`) returns the newest one.
 	RevisionID string `json:"revision_id"`
 	// The identifier by which other documents reference the application. Fixed for the life of the
 	// application.
 	Slug string `json:"slug"`
 	// True when a release declares the application, from a file under `.zitadel/applications/`, and only a
-	// deploy revises it. False when it was registered through `publishApplication` (`POST /applications`).
+	// deploy revises it. False when it was registered through `publishApplication`
+	// (`POST /projects/{project_id}/applications`).
 	Declared bool `json:"declared"`
 	// When the application was created.
 	CreatedAt time.Time `json:"created_at"`
@@ -5042,9 +5043,11 @@ func (s *AuthAttemptHandedOffEventDelegationType) UnmarshalText(data []byte) err
 // An authentication attempt is one sign-in round, and it expires 15 minutes after creation. It accepts
 // factor challenges, verifies proofs and completes into a handoff token. Clients drive the attempt by:
 //
-// 1. Issuing challenges: `POST /auth_attempts/{attempt_id}/challenges`
-// 2. Verifying proofs: `POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`
-// 3. Completing: `POST /auth_attempts/{attempt_id}/handoff`
+//  1. Issuing challenges: `POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges`
+//  2. Verifying proofs:
+//     `POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`
+//  3. Completing: `POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff`
+//
 // Ref: #
 type AuthAttemptResponse struct {
 	AttemptID AttemptID `json:"attempt_id"`
@@ -12414,7 +12417,8 @@ func (s *BeginUserPasskeyRegistrationRequest) SetDisplayName(val OptString) {
 // Ref: #
 type BeginUserPasskeyRegistrationResponse struct {
 	// The ID of this ceremony. Pass it back as `registration_id` on
-	// `POST /users/{user_id}/passkeys/registrations/{registration_id}`, together with the attestation.
+	// `POST /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}`, together
+	// with the attestation.
 	RegistrationID string `json:"registration_id"`
 	// The `PublicKeyCredentialCreationOptions` object, passed directly to the browser's
 	// `navigator.credentials.create()`.
@@ -12457,9 +12461,10 @@ func (s *BeginUserPasskeyRegistrationResponseOptions) init() BeginUserPasskeyReg
 }
 
 // The branding of the login: logo, theme colors, typography, shape and template. It has one shape in
-// two places: the request body of `publishBranding` (`POST /branding`), which publishes it as a new
-// immutable revision, and a read-only copy on flow responses, which carries the revision the request's
-// release pins. Locally it is the `.zitadel/branding/` descriptor that `zitadel deploy` publishes.
+// two places: the request body of `publishBranding` (`POST /projects/{project_id}/branding`), which
+// publishes it as a new immutable revision, and a read-only copy on flow responses, which carries the
+// revision the request's release pins. Locally it is the `.zitadel/branding/` descriptor that
+// `zitadel deploy` publishes.
 //
 // Every field is optional. An omitted key uses Zitadel's default, so a revision carrying one color is
 // as valid as one carrying the whole object.
@@ -13420,8 +13425,8 @@ func (s *BrandingRevisionResponse) SetBranding(val Branding) {
 func (*BrandingRevisionResponse) getBrandingRes()     {}
 func (*BrandingRevisionResponse) publishBrandingRes() {}
 
-// A branding revision without its configuration: the shape `GET /branding` returns. Read the
-// configuration with `GET /branding/{branding_id}`.
+// A branding revision without its configuration: the shape `GET /projects/{project_id}/branding`
+// returns. Read the configuration with `GET /projects/{project_id}/branding/{branding_id}`.
 // Ref: #
 type BrandingRevisionSummary struct {
 	// The unique identifier of this branding revision.
@@ -15488,14 +15493,14 @@ type ChallengeNonce string
 //
 // A challenge asks the user to prove one factor: a password, a TOTP code, a passkey assertion and so
 // on. The client submits the proof with `verifyAuthAttemptChallenge`
-// (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`)
-// (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`).
+// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`)
+// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`).
 // Ref: #
 type ChallengeResponse struct {
 	ChallengeID ChallengeID `json:"challenge_id"`
 	// The authentication method this challenge represents. It determines which proof
-	// `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`)
-	// expects.
+	// `verifyAuthAttemptChallenge`
+	// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) expects.
 	Method ChallengeMethod `json:"method"`
 	// Current state of this challenge:
 	//
@@ -18156,7 +18161,8 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 // `rel.invalid`. Unknown keys are refused.
 // Ref: #
 type ConfigurationBundle struct {
-	// User schemas, one per `.zitadel/schemas/*.json`, in either form `POST /schemas` takes.
+	// User schemas, one per `.zitadel/schemas/*.json`, in either form
+	// `POST /projects/{project_id}/schemas` takes.
 	//
 	// An inline `user-schema` must not declare `$id`: a schema's `$id` is its revision's identity, so a
 	// changed schema under the same `$id` could never become a new revision. Such a schema gets a
@@ -18168,14 +18174,14 @@ type ConfigurationBundle struct {
 	Schemas []ConfigurationBundleSchemasItem `json:"schemas"`
 	// Flow definitions, one per `.zitadel/flows/*.json`.
 	FlowDefinitions []FlowDefinition `json:"flow_definitions"`
-	// IdP connections, one per `.zitadel/idps/<slug>.json`, each the connection document `POST /idps`
-	// takes as `idp`. Secrets appear only as `${{ NAME }}` references to variables, never as values, so a
-	// bundle carries no credentials.
+	// IdP connections, one per `.zitadel/idps/<slug>.json`, each the connection document
+	// `POST /projects/{project_id}/idps` takes as `idp`. Secrets appear only as `${{ NAME }}` references
+	// to variables, never as values, so a bundle carries no credentials.
 	Idps []IdpConnection `json:"idps"`
 	// Declared applications, one per `.zitadel/applications/<slug>.json`, each the document
-	// `POST /applications` takes as `application`. The handle is `slug`. A release is the only writer of a
-	// declared application: the build refuses a slug an application registered through
-	// `POST /applications` holds, with an `app.registered` entry.
+	// `POST /projects/{project_id}/applications` takes as `application`. The handle is `slug`. A release
+	// is the only writer of a declared application: the build refuses a slug an application registered
+	// through `POST /projects/{project_id}/applications` holds, with an `app.registered` entry.
 	//
 	// A declared application differs from a registered one in three ways, each refused with an
 	// `app.invalid` entry naming the setting:
@@ -18190,25 +18196,26 @@ type ConfigurationBundle struct {
 	// entry, and a variable another client of the project names, or once named, an `app.invalid` entry: a
 	// variable stays the client's that first named it, so no other client is handed its secret. A revision
 	// may not change a client's `client_id` (`app.field_immutable`), even for a client an earlier release
-	// dropped. Unlike on `POST /applications`, a revision may drop a client: the deployments of that
-	// release stop serving it. A deploy is refused while a variable a client names has no value for the
-	// target (`dep.variables_missing`), or holds a plain value instead of a secret
+	// dropped. Unlike on `POST /projects/{project_id}/applications`, a revision may drop a client: the
+	// deployments of that release stop serving it. A deploy is refused while a variable a client names has
+	// no value for the target (`dep.variables_missing`), or holds a plain value instead of a secret
 	// (`dep.variables_not_secret`).
 	//
 	// A declared application's clients are first-party unless their `first_party` says otherwise.
 	Applications []Application `json:"applications"`
-	// Operation policies, one per `.zitadel/policies/<operation>.json`, each the body `POST /policies`
-	// takes. The handle is `operation`: a project has one policy per operation. An unknown setting or a
-	// value outside a setting's bounds is refused while the request is decoded, with `req.invalid` and no
-	// `details.resources`. A config the operation's template refuses beyond that, such as settings that
-	// contradict each other, gets a `rel.invalid` entry.
+	// Operation policies, one per `.zitadel/policies/<operation>.json`, each the body
+	// `POST /projects/{project_id}/policies` takes. The handle is `operation`: a project has one policy
+	// per operation. An unknown setting or a value outside a setting's bounds is refused while the request
+	// is decoded, with `req.invalid` and no `details.resources`. A config the operation's template refuses
+	// beyond that, such as settings that contradict each other, gets a `rel.invalid` entry.
 	//
 	// A request served this release reads the policy revision it pins for the operation, as it reads the
 	// user schema, branding and identity providers. That holds once the release pins a flow. A release
 	// that pins a flow and no policy for an operation means no policy for it.
 	Policies []PublishPolicyRequest `json:"policies"`
 	// The descriptor from `.zitadel/branding/branding.json` with its template inlined, exactly as
-	// `POST /branding` takes it. A project has one branding, so this is a single object.
+	// `POST /projects/{project_id}/branding` takes it. A project has one branding, so this is a single
+	// object.
 	Branding OptBranding `json:"branding"`
 	// The project's OAuth settings. A project has one set of them, so this is a single object, and the
 	// release is its only writer: there is no per-kind create endpoint. Omit it to leave the project's
@@ -18542,14 +18549,15 @@ func (s *CreateApplicationRequest) SetApplication(val Application) {
 type CreateApplicationResponse struct {
 	// A unique ID, generated when the application is created and shared by every revision.
 	ID string `json:"id"`
-	// The ID of the revision this entry holds. `getApplication` (`GET /applications/{application_id}`)
-	// returns the newest one.
+	// The ID of the revision this entry holds. `getApplication`
+	// (`GET /projects/{project_id}/applications/{application_id}`) returns the newest one.
 	RevisionID string `json:"revision_id"`
 	// The identifier by which other documents reference the application. Fixed for the life of the
 	// application.
 	Slug string `json:"slug"`
 	// True when a release declares the application, from a file under `.zitadel/applications/`, and only a
-	// deploy revises it. False when it was registered through `publishApplication` (`POST /applications`).
+	// deploy revises it. False when it was registered through `publishApplication`
+	// (`POST /projects/{project_id}/applications`).
 	Declared bool `json:"declared"`
 	// When the application was created.
 	CreatedAt time.Time `json:"created_at"`
@@ -18654,6 +18662,7 @@ type CreateAuthAttemptChallengeErrorResponse struct {
 	AuthUnauthorized    AuthUnauthorized
 	Internal            Internal
 	NotImplemented      NotImplemented
+	ProjMismatch        ProjMismatch
 	ReqInvalid          ReqInvalid
 	Unavailable         Unavailable
 }
@@ -18670,6 +18679,7 @@ const (
 	AuthUnauthorizedCreateAuthAttemptChallengeErrorResponse    CreateAuthAttemptChallengeErrorResponseType = "auth.unauthorized"
 	InternalCreateAuthAttemptChallengeErrorResponse            CreateAuthAttemptChallengeErrorResponseType = "internal"
 	NotImplementedCreateAuthAttemptChallengeErrorResponse      CreateAuthAttemptChallengeErrorResponseType = "not_implemented"
+	ProjMismatchCreateAuthAttemptChallengeErrorResponse        CreateAuthAttemptChallengeErrorResponseType = "proj.mismatch"
 	ReqInvalidCreateAuthAttemptChallengeErrorResponse          CreateAuthAttemptChallengeErrorResponseType = "req.invalid"
 	UnavailableCreateAuthAttemptChallengeErrorResponse         CreateAuthAttemptChallengeErrorResponseType = "unavailable"
 )
@@ -18707,6 +18717,11 @@ func (s CreateAuthAttemptChallengeErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether CreateAuthAttemptChallengeErrorResponse is NotImplemented.
 func (s CreateAuthAttemptChallengeErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedCreateAuthAttemptChallengeErrorResponse
+}
+
+// IsProjMismatch reports whether CreateAuthAttemptChallengeErrorResponse is ProjMismatch.
+func (s CreateAuthAttemptChallengeErrorResponse) IsProjMismatch() bool {
+	return s.Type == ProjMismatchCreateAuthAttemptChallengeErrorResponse
 }
 
 // IsReqInvalid reports whether CreateAuthAttemptChallengeErrorResponse is ReqInvalid.
@@ -18863,6 +18878,27 @@ func (s CreateAuthAttemptChallengeErrorResponse) GetNotImplemented() (v NotImple
 func NewNotImplementedCreateAuthAttemptChallengeErrorResponse(v NotImplemented) CreateAuthAttemptChallengeErrorResponse {
 	var s CreateAuthAttemptChallengeErrorResponse
 	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjMismatch sets CreateAuthAttemptChallengeErrorResponse to ProjMismatch.
+func (s *CreateAuthAttemptChallengeErrorResponse) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchCreateAuthAttemptChallengeErrorResponse
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if CreateAuthAttemptChallengeErrorResponse is ProjMismatch.
+func (s CreateAuthAttemptChallengeErrorResponse) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchCreateAuthAttemptChallengeErrorResponse returns new CreateAuthAttemptChallengeErrorResponse from ProjMismatch.
+func NewProjMismatchCreateAuthAttemptChallengeErrorResponse(v ProjMismatch) CreateAuthAttemptChallengeErrorResponse {
+	var s CreateAuthAttemptChallengeErrorResponse
+	s.SetProjMismatch(v)
 	return s
 }
 
@@ -19465,6 +19501,7 @@ type CreateAuthAttemptHandoffErrorResponse struct {
 	EvtInvalid          EvtInvalid
 	Internal            Internal
 	NotImplemented      NotImplemented
+	ProjMismatch        ProjMismatch
 	ReqInvalid          ReqInvalid
 	Unavailable         Unavailable
 }
@@ -19482,6 +19519,7 @@ const (
 	EvtInvalidCreateAuthAttemptHandoffErrorResponse          CreateAuthAttemptHandoffErrorResponseType = "evt.invalid"
 	InternalCreateAuthAttemptHandoffErrorResponse            CreateAuthAttemptHandoffErrorResponseType = "internal"
 	NotImplementedCreateAuthAttemptHandoffErrorResponse      CreateAuthAttemptHandoffErrorResponseType = "not_implemented"
+	ProjMismatchCreateAuthAttemptHandoffErrorResponse        CreateAuthAttemptHandoffErrorResponseType = "proj.mismatch"
 	ReqInvalidCreateAuthAttemptHandoffErrorResponse          CreateAuthAttemptHandoffErrorResponseType = "req.invalid"
 	UnavailableCreateAuthAttemptHandoffErrorResponse         CreateAuthAttemptHandoffErrorResponseType = "unavailable"
 )
@@ -19524,6 +19562,11 @@ func (s CreateAuthAttemptHandoffErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether CreateAuthAttemptHandoffErrorResponse is NotImplemented.
 func (s CreateAuthAttemptHandoffErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedCreateAuthAttemptHandoffErrorResponse
+}
+
+// IsProjMismatch reports whether CreateAuthAttemptHandoffErrorResponse is ProjMismatch.
+func (s CreateAuthAttemptHandoffErrorResponse) IsProjMismatch() bool {
+	return s.Type == ProjMismatchCreateAuthAttemptHandoffErrorResponse
 }
 
 // IsReqInvalid reports whether CreateAuthAttemptHandoffErrorResponse is ReqInvalid.
@@ -19704,6 +19747,27 @@ func NewNotImplementedCreateAuthAttemptHandoffErrorResponse(v NotImplemented) Cr
 	return s
 }
 
+// SetProjMismatch sets CreateAuthAttemptHandoffErrorResponse to ProjMismatch.
+func (s *CreateAuthAttemptHandoffErrorResponse) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchCreateAuthAttemptHandoffErrorResponse
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if CreateAuthAttemptHandoffErrorResponse is ProjMismatch.
+func (s CreateAuthAttemptHandoffErrorResponse) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchCreateAuthAttemptHandoffErrorResponse returns new CreateAuthAttemptHandoffErrorResponse from ProjMismatch.
+func NewProjMismatchCreateAuthAttemptHandoffErrorResponse(v ProjMismatch) CreateAuthAttemptHandoffErrorResponse {
+	var s CreateAuthAttemptHandoffErrorResponse
+	s.SetProjMismatch(v)
+	return s
+}
+
 // SetReqInvalid sets CreateAuthAttemptHandoffErrorResponse to ReqInvalid.
 func (s *CreateAuthAttemptHandoffErrorResponse) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidCreateAuthAttemptHandoffErrorResponse
@@ -19777,18 +19841,12 @@ func (*CreateAuthAttemptHandoffErrorResponseStatusCode) createAuthAttemptHandoff
 // Request to create an authentication attempt.
 // Ref: #
 type CreateAuthAttemptRequest struct {
-	ProjectID      ProjectID         `json:"project_id"`
 	ChallengeNonce OptChallengeNonce `json:"challenge_nonce"`
 	// Optional. If provided, this attempt adds factors to an existing session (step-up authentication). If
 	// omitted, a new session is created implicitly when the handoff is exchanged. Requires
 	// `session_token`.
 	SessionID    OptNilSessionID      `json:"session_id"`
 	SessionToken OptSessionProofToken `json:"session_token"`
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *CreateAuthAttemptRequest) GetProjectID() ProjectID {
-	return s.ProjectID
 }
 
 // GetChallengeNonce returns the value of ChallengeNonce.
@@ -19804,11 +19862,6 @@ func (s *CreateAuthAttemptRequest) GetSessionID() OptNilSessionID {
 // GetSessionToken returns the value of SessionToken.
 func (s *CreateAuthAttemptRequest) GetSessionToken() OptSessionProofToken {
 	return s.SessionToken
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateAuthAttemptRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetChallengeNonce sets the value of ChallengeNonce.
@@ -20702,14 +20755,8 @@ func (*CreateFlowConflict) createFlowRes() {}
 // The request body for creating a flow definition.
 // Ref: #
 type CreateFlowDefinitionRequest struct {
-	ProjectID      ProjectID      `json:"project_id"`
 	SchemaURI      OptSchemaURI   `json:"schema_uri"`
 	FlowDefinition FlowDefinition `json:"flow_definition"`
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *CreateFlowDefinitionRequest) GetProjectID() ProjectID {
-	return s.ProjectID
 }
 
 // GetSchemaURI returns the value of SchemaURI.
@@ -20720,11 +20767,6 @@ func (s *CreateFlowDefinitionRequest) GetSchemaURI() OptSchemaURI {
 // GetFlowDefinition returns the value of FlowDefinition.
 func (s *CreateFlowDefinitionRequest) GetFlowDefinition() FlowDefinition {
 	return s.FlowDefinition
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateFlowDefinitionRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetSchemaURI sets the value of SchemaURI.
@@ -21679,7 +21721,6 @@ func (*CreateFlowForbidden) createFlowRes() {}
 // The request body for starting a flow.
 // Ref: #
 type CreateFlowRequest struct {
-	ProjectID ProjectID `json:"project_id"`
 	// What the user is doing. It selects the entry step the flow definition lists for this purpose.
 	Purpose CreateFlowRequestPurpose `json:"purpose"`
 	// Name of a specific flow definition to use. When omitted, the server selects the best-matching
@@ -21749,11 +21790,6 @@ type CreateFlowRequest struct {
 	Hint        OptFlowHint `json:"hint"`
 }
 
-// GetProjectID returns the value of ProjectID.
-func (s *CreateFlowRequest) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
 // GetPurpose returns the value of Purpose.
 func (s *CreateFlowRequest) GetPurpose() CreateFlowRequestPurpose {
 	return s.Purpose
@@ -21802,11 +21838,6 @@ func (s *CreateFlowRequest) GetRedirectURI() OptString {
 // GetHint returns the value of Hint.
 func (s *CreateFlowRequest) GetHint() OptFlowHint {
 	return s.Hint
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateFlowRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetPurpose sets the value of Purpose.
@@ -23114,7 +23145,8 @@ type CreateInvitationProjectMemberRequest struct {
 	// When set, this create replaces that invitation: the new invitation keeps the original's `journey_id`
 	// and, without `metadata` of its own, the original's metadata. The original is deleted in the same
 	// transaction. An accepted invitation cannot be replaced. Use the `id` that `createInvitation`
-	// (`POST /invitations`) or `listInvitations` (`GET /invitations`) returns.
+	// (`POST /platform/projects/{project_id}/invitations`) or `listInvitations`
+	// (`GET /platform/projects/{project_id}/invitations`) returns.
 	ReplacesInvitationID OptInvitationID                          `json:"replaces_invitation_id"`
 	Type                 CreateInvitationProjectMemberRequestType `json:"type"`
 	ProjectMember        InvitationProjectMemberPayload           `json:"project_member"`
@@ -23622,7 +23654,8 @@ type CreateInvitationTeamMemberRequest struct {
 	// When set, this create replaces that invitation: the new invitation keeps the original's `journey_id`
 	// and, without `metadata` of its own, the original's metadata. The original is deleted in the same
 	// transaction. An accepted invitation cannot be replaced. Use the `id` that `createInvitation`
-	// (`POST /invitations`) or `listInvitations` (`GET /invitations`) returns.
+	// (`POST /platform/projects/{project_id}/invitations`) or `listInvitations`
+	// (`GET /platform/projects/{project_id}/invitations`) returns.
 	ReplacesInvitationID OptInvitationID                       `json:"replaces_invitation_id"`
 	Type                 CreateInvitationTeamMemberRequestType `json:"type"`
 	TeamMember           InvitationTeamMemberPayload           `json:"team_member"`
@@ -26705,25 +26738,14 @@ func (*CreateSessionErrorResponseStatusCode) createSessionRes() {}
 // Request to create an anonymous session.
 // Ref: #
 type CreateSessionRequest struct {
-	ProjectID ProjectID `json:"project_id"`
 	// Optional user agent / device context to attach to the session. Useful for correlating telemetry and
 	// device signals with the eventual authenticated session from the start.
 	UserAgent OptCreateSessionRequestUserAgent `json:"user_agent"`
 }
 
-// GetProjectID returns the value of ProjectID.
-func (s *CreateSessionRequest) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
 // GetUserAgent returns the value of UserAgent.
 func (s *CreateSessionRequest) GetUserAgent() OptCreateSessionRequestUserAgent {
 	return s.UserAgent
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateSessionRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetUserAgent sets the value of UserAgent.
@@ -27592,8 +27614,9 @@ func (*CreateTeamMembershipNotFound) createTeamMembershipRes() {}
 
 // Ref: #
 type CreateTeamMembershipRequest struct {
-	// The user to add: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
-	// returns. The user must be active and belong to the team's project.
+	// The user to add: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
+	// (`POST /projects/{project_id}/users/query`) returns. The user must be active and belong to the
+	// team's project.
 	UserID UserID `json:"user_id"`
 }
 
@@ -28467,7 +28490,8 @@ func (*CreateUserPasskeyRegistrationUnauthorized) createUserPasskeyRegistrationR
 // Ref: #
 type CreateUserRequest struct {
 	// The ID of the schema that defines the content of `attributes`: the `id` that `publishSchema`
-	// (`POST /schemas`) returns or `listSchemas` (`GET /schemas`) lists. A default schema is provided.
+	// (`POST /projects/{project_id}/schemas`) returns or `listSchemas`
+	// (`GET /projects/{project_id}/schemas`) lists. A default schema is provided.
 	Schema string `json:"schema"`
 	// The user's schema-defined content. Validated against `schema`; a property the schema does not permit
 	// is rejected with `req.invalid`.
@@ -30673,8 +30697,8 @@ type Deployment struct {
 	DeployedAt time.Time          `json:"deployed_at"`
 	Metadata   DeploymentMetadata `json:"metadata"`
 	// The release named by `release_id`, present only when the request asked for it with
-	// `expand: ["release"]`, in the same representation `GET /releases/{release_id}` serves. Absent means
-	// it was not requested.
+	// `expand: ["release"]`, in the same representation `GET /projects/{project_id}/releases/{release_id}`
+	// serves. Absent means it was not requested.
 	Release OptRelease `json:"release"`
 }
 
@@ -31394,9 +31418,9 @@ func (s *DeploymentCreatedPayload) SetRollbackTo(val OptString) {
 // A related object to embed on each returned deployment.
 //
 //   - `release`: the release this deployment made live, as `release` on each deployment, in the same
-//     representation `GET /releases/{release_id}` serves. The property is omitted when not requested,
-//     so "did not ask" is distinguishable from asked-for content. There is one release per deployment,
-//     so there is no cap and no truncation flag.
+//     representation `GET /projects/{project_id}/releases/{release_id}` serves. The property is omitted
+//     when not requested, so "did not ask" is distinguishable from asked-for content. There is one
+//     release per deployment, so there is no cap and no truncation flag.
 //     Requires `release.read` in addition to `deployment.read`.
 //
 // Ref: #
@@ -31693,8 +31717,8 @@ func (s *DeploymentPrimaryTarget) UnmarshalText(data []byte) error {
 }
 
 // Why the deployment was created: `deploy`, or `rollback` when an earlier release goes live again. The
-// rollback operation always records `rollback`; `POST /deployments` may too, and then `rollback_to` is
-// null.
+// rollback operation always records `rollback`; `POST /projects/{project_id}/deployments` may too, and
+// then `rollback_to` is null.
 // Ref: #
 type DeploymentReason string
 
@@ -35493,9 +35517,9 @@ func (*ExchangeHandoffUnauthorized) exchangeHandoffRes() {}
 // Ref: #
 type ExchangeRequest struct {
 	// The one-time handoff token that `createAuthAttemptHandoff`
-	// (`POST /auth_attempts/{attempt_id}/handoff`) returns as `handoff_token`. It is single-use. Replaying
-	// it after a successful exchange returns `400` with `sess.invalid_handoff_token`, the same answer as
-	// for an unknown or expired token.
+	// (`POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff`) returns as `handoff_token`. It is
+	// single-use. Replaying it after a successful exchange returns `400` with
+	// `sess.invalid_handoff_token`, the same answer as for an unknown or expired token.
 	HandoffToken string `json:"handoff_token"`
 	// Optional session lifetime after exchange, as an ISO-8601 duration. When omitted, the server uses the
 	// configured default. It must not exceed the configured maximum.
@@ -36683,7 +36707,7 @@ func (s *FlowCookieInvalidDetails) init() FlowCookieInvalidDetails {
 // Administrators create flow definitions, either as `.zitadel/flows/` files that `zitadel deploy`
 // publishes or through the API, and they are stored in the project/team configuration hierarchy. The
 // server selects the matching definition from the purpose and audience when a flow starts with
-// `createFlow` (`POST /flows`).
+// `createFlow` (`POST /projects/{project_id}/flows`).
 // Ref: #
 type FlowDefinition struct {
 	// Editor affordance: path or URL of this file's JSON meta-schema, so an editor validates and
@@ -36697,12 +36721,12 @@ type FlowDefinition struct {
 	Name string `json:"name"`
 	// The user schema this flow operates on, named by its `objectType`. The flow runs against the revision
 	// of that schema its release pins, so publishing a schema revision needs no change to the flow. A
-	// schema ID as `publishSchema` (`POST /schemas`) returns it is also accepted and is stored as that
-	// schema's `objectType`; reading the definition back returns the `objectType`. A value naming no
-	// schema of the project is refused with `flowdef.invalid`; use the `objectType` of a schema that
-	// `listSchemas` (`GET /schemas`) returns. Step `fields` reference properties defined in the resolved
-	// schema; the server resolves field types, validation, and implicit outcomes from schema annotations
-	// at runtime.
+	// schema ID as `publishSchema` (`POST /projects/{project_id}/schemas`) returns it is also accepted and
+	// is stored as that schema's `objectType`; reading the definition back returns the `objectType`. A
+	// value naming no schema of the project is refused with `flowdef.invalid`; use the `objectType` of a
+	// schema that `listSchemas` (`GET /projects/{project_id}/schemas`) returns. Step `fields` reference
+	// properties defined in the resolved schema; the server resolves field types, validation, and implicit
+	// outcomes from schema annotations at runtime.
 	UserSchema string `json:"user_schema"`
 	// Maps each purpose this definition handles to its entry-point step. A purpose is what the user is
 	// doing, such as `login` or `recovery`. Keys are purpose names; values must match a `name` in `steps`.
@@ -36784,10 +36808,11 @@ func (s *FlowDefinition) SetSteps(val []FlowDefinitionStep) {
 // A related entity to embed on each returned flow definition.
 //
 //   - `user_schema`: the user schema the flow operates on, embedded as `user_schema` on each entry. It
-//     is the same object `GET /schemas/{schema_id}` returns. The property is omitted when not
-//     requested. It is `null` when the referenced schema no longer resolves or the caller may not read
-//     it, so "did not ask" stays distinguishable from "cannot resolve". Requesting it requires read
-//     access to schemas, and of an access token issued for a person the scope `schema.read`.
+//     is the same object `GET /projects/{project_id}/schemas/{schema_id}` returns. The property is
+//     omitted when not requested. It is `null` when the referenced schema no longer resolves or the
+//     caller may not read it, so "did not ask" stays distinguishable from "cannot resolve". Requesting
+//     it requires read access to schemas, and of an access token issued for a person the scope
+//     `schema.read`.
 //
 // Ref: #
 type FlowDefinitionExpand string
@@ -36882,9 +36907,10 @@ type FlowDefinitionResponse struct {
 	// The ID of the project this flow definition belongs to.
 	ProjectID      string         `json:"project_id"`
 	FlowDefinition FlowDefinition `json:"flow_definition"`
-	// The user schema this flow operates on: the same object `getSchema` (`GET /schemas/{schema_id}`)
-	// returns. Present only when the request asked for it with `expand=user_schema`; `null` when it was
-	// requested but the referenced schema no longer resolves or the caller may not read it.
+	// The user schema this flow operates on: the same object `getSchema`
+	// (`GET /projects/{project_id}/schemas/{schema_id}`) returns. Present only when the request asked for
+	// it with `expand=user_schema`; `null` when it was requested but the referenced schema no longer
+	// resolves or the caller may not read it.
 	UserSchema OptNilSchema `json:"user_schema"`
 	// When the flow definition was created.
 	CreatedAt time.Time `json:"created_at"`
@@ -37804,7 +37830,7 @@ type FlowResponse struct {
 	// Present when `step.complete` is `redirect`.
 	RedirectURI OptURI `json:"redirect_uri"`
 	// Short-lived, audience-bound token produced on flow completion. Exchange it for a session via
-	// `POST /sessions/exchange`. Only present when `step.complete` is set.
+	// `POST /projects/{project_id}/sessions/exchange`. Only present when `step.complete` is set.
 	HandoffToken OptString `json:"handoff_token"`
 	// Expiry timestamp for `handoff_token`. Only present when `handoff_token` is set.
 	HandoffTokenExpiresAt OptDateTime `json:"handoff_token_expires_at"`
@@ -39979,11 +40005,11 @@ type FlowSubmitRequest struct {
 	// ID of the selected SSO provider (from `sso_providers[].id`). Required when `action` is "sso".
 	SSOProviderID OptString `json:"sso_provider_id"`
 	// The page hosting the login component, where the flow resumes after an external sign-in: the callback
-	// sends the browser here unchanged, and the page loads `GET /flows/{flow_id}` to render the next step.
-	// The client puts the flow ID in it; the login component reads `?flow=<id>` on the reload. Required
-	// when `action` is "sso". An absolute URL; the server parses it and keeps a fragment, so a hash-routed
-	// page returns to its route. Its origin must equal the request origin; any other origin is rejected
-	// and no sign-in is started.
+	// sends the browser here unchanged, and the page loads `GET /projects/{project_id}/flows/{flow_id}` to
+	// render the next step. The client puts the flow ID in it; the login component reads `?flow=<id>` on
+	// the reload. Required when `action` is "sso". An absolute URL; the server parses it and keeps a
+	// fragment, so a hash-routed page returns to its route. Its origin must equal the request origin; any
+	// other origin is rejected and no sign-in is started.
 	ReturnTarget OptString `json:"return_target"`
 }
 
@@ -42813,6 +42839,7 @@ type GetAuthAttemptErrorResponse struct {
 	AuthUnauthorized AuthUnauthorized
 	Internal         Internal
 	NotImplemented   NotImplemented
+	ProjMismatch     ProjMismatch
 	ReqInvalid       ReqInvalid
 	Unavailable      Unavailable
 }
@@ -42826,6 +42853,7 @@ const (
 	AuthUnauthorizedGetAuthAttemptErrorResponse GetAuthAttemptErrorResponseType = "auth.unauthorized"
 	InternalGetAuthAttemptErrorResponse         GetAuthAttemptErrorResponseType = "internal"
 	NotImplementedGetAuthAttemptErrorResponse   GetAuthAttemptErrorResponseType = "not_implemented"
+	ProjMismatchGetAuthAttemptErrorResponse     GetAuthAttemptErrorResponseType = "proj.mismatch"
 	ReqInvalidGetAuthAttemptErrorResponse       GetAuthAttemptErrorResponseType = "req.invalid"
 	UnavailableGetAuthAttemptErrorResponse      GetAuthAttemptErrorResponseType = "unavailable"
 )
@@ -42848,6 +42876,11 @@ func (s GetAuthAttemptErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether GetAuthAttemptErrorResponse is NotImplemented.
 func (s GetAuthAttemptErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedGetAuthAttemptErrorResponse
+}
+
+// IsProjMismatch reports whether GetAuthAttemptErrorResponse is ProjMismatch.
+func (s GetAuthAttemptErrorResponse) IsProjMismatch() bool {
+	return s.Type == ProjMismatchGetAuthAttemptErrorResponse
 }
 
 // IsReqInvalid reports whether GetAuthAttemptErrorResponse is ReqInvalid.
@@ -42941,6 +42974,27 @@ func (s GetAuthAttemptErrorResponse) GetNotImplemented() (v NotImplemented, ok b
 func NewNotImplementedGetAuthAttemptErrorResponse(v NotImplemented) GetAuthAttemptErrorResponse {
 	var s GetAuthAttemptErrorResponse
 	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjMismatch sets GetAuthAttemptErrorResponse to ProjMismatch.
+func (s *GetAuthAttemptErrorResponse) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchGetAuthAttemptErrorResponse
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if GetAuthAttemptErrorResponse is ProjMismatch.
+func (s GetAuthAttemptErrorResponse) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchGetAuthAttemptErrorResponse returns new GetAuthAttemptErrorResponse from ProjMismatch.
+func NewProjMismatchGetAuthAttemptErrorResponse(v ProjMismatch) GetAuthAttemptErrorResponse {
+	var s GetAuthAttemptErrorResponse
+	s.SetProjMismatch(v)
 	return s
 }
 
@@ -52676,13 +52730,13 @@ func (s *GrantUser) SetMetadata(val OptUserMetadata) {
 // The handoff token and its expiry.
 //
 // The handoff token is a short-lived credential, valid for 60 seconds at most. The client exchanges it
-// at `POST /sessions/exchange` to receive the final session and `session_token`. It is single-use and
-// bound to the project.
+// at `POST /projects/{project_id}/sessions/exchange` to receive the final session and `session_token`.
+// It is single-use and bound to the project.
 // Ref: #
 type HandoffResponse struct {
 	// The short-lived handoff token for session exchange.
 	//
-	// Exchange at: `POST /sessions/exchange`
+	// Exchange at: `POST /projects/{project_id}/sessions/exchange`
 	//
 	// Requirements:
 	//
@@ -54811,9 +54865,10 @@ type IdpResponse struct {
 	// identity links reference this ID.
 	ID string `json:"id"`
 	// The ID of the revision this entry holds, pinned by authentication attempts and releases. `getIdp`
-	// (`GET /idps/{idp_id}`) and `queryIdps` (`POST /idps/query`) return the newest one; `getIdpRevision`
-	// (`GET /idps/revisions/{revision_id}`) (`GET /idps/revisions/{revision_id}`) returns the requested
-	// revision.
+	// (`GET /projects/{project_id}/idps/{idp_id}`) and `queryIdps`
+	// (`POST /projects/{project_id}/idps/query`) return the newest one; `getIdpRevision`
+	// (`GET /projects/{project_id}/idps/revisions/{revision_id}`)
+	// (`GET /projects/{project_id}/idps/revisions/{revision_id}`) returns the requested revision.
 	RevisionID string `json:"revision_id"`
 	// The identifier by which user schemas and flow definitions reference the identity provider. Fixed for
 	// the life of the identity provider.
@@ -59195,7 +59250,7 @@ func (s *InvitationProjectMemberCreatedByType) UnmarshalText(data []byte) error 
 // Type-specific input for a `project_member` invitation.
 // Ref: #
 type InvitationProjectMemberPayload struct {
-	// The project role the accepter receives, as in `POST /grants`.
+	// The project role the accepter receives, as in `POST /platform/projects/{project_id}/grants`.
 	Relation InvitationProjectMemberPayloadRelation `json:"relation"`
 }
 
@@ -59209,7 +59264,7 @@ func (s *InvitationProjectMemberPayload) SetRelation(val InvitationProjectMember
 	s.Relation = val
 }
 
-// The project role the accepter receives, as in `POST /grants`.
+// The project role the accepter receives, as in `POST /platform/projects/{project_id}/grants`.
 type InvitationProjectMemberPayloadRelation string
 
 const (
@@ -68716,10 +68771,11 @@ func (s *OAuth2) SetScopes(val []string) {
 }
 
 // The OAuth settings of a project: whether the project's OAuth authorization server answers. It has
-// one shape in two places: the `oauth` resource of the bundle `buildRelease` (`POST /releases/build`)
-// takes, which publishes it as a new immutable revision, and the read-only revision `getOAuthSettings`
-// (`GET /oauth_settings/{oauth_settings_id}`) returns. Locally it is the `.zitadel/oauth/` descriptor
-// that `zitadel deploy` publishes with the rest of the bundle.
+// one shape in two places: the `oauth` resource of the bundle `buildRelease`
+// (`POST /projects/{project_id}/releases/build`) takes, which publishes it as a new immutable
+// revision, and the read-only revision `getOAuthSettings`
+// (`GET /projects/{project_id}/oauth_settings/{oauth_settings_id}`) returns. Locally it is the
+// `.zitadel/oauth/` descriptor that `zitadel deploy` publishes with the rest of the bundle.
 //
 // A release is the only writer: there is no operation that publishes OAuth settings on their own. A
 // release without `oauth` leaves the authorization server off.
@@ -94834,8 +94890,8 @@ func (s *PasswordSetPolicyOperation) UnmarshalText(data []byte) error {
 // untouched, an object merges recursively, `null` deletes the attribute, and any other value replaces
 // the stored one. The merged result is validated as a whole against the user's schema.
 //
-// Unlike `updateUser` (`PATCH /users/{user_id}`), this request cannot move the user to another schema:
-// schema upgrades are a management operation.
+// Unlike `updateUser` (`PATCH /projects/{project_id}/users/{user_id}`), this request cannot move the
+// user to another schema: schema upgrades are a management operation.
 // Ref: #
 type PatchMyUserRequest struct {
 	// The changed attributes only. `null` deletes an attribute; omitted keys are untouched.
@@ -94911,8 +94967,9 @@ func (s *PatchProjectRequest) SetPasswordHash(val OptNilPasswordHashPolicy) {
 // Ref: #
 type PatchUserRequest struct {
 	// The ID of the schema the user follows after this patch: the `id` that `publishSchema`
-	// (`POST /schemas`) returns or `listSchemas` (`GET /schemas`) lists. Omit it to keep the current
-	// schema. The schema must already be registered and be a revision of the user's current schema.
+	// (`POST /projects/{project_id}/schemas`) returns or `listSchemas`
+	// (`GET /projects/{project_id}/schemas`) lists. Omit it to keep the current schema. The schema must
+	// already be registered and be a revision of the user's current schema.
 	Schema OptString `json:"schema"`
 	// Set to `true` to check the patch without applying it. The response is what the real request would
 	// answer now; a `200` holds the user as the patch would leave them, with `metadata.updated_at`
@@ -99922,8 +99979,8 @@ type ProjectDetailResponse struct {
 	// project, for example before it is claimed.
 	//
 	// The team lives in the platform project, so treat this ID as opaque.
-	// `GET /projects/{project_id}/members?relation=admin` lists the people who administer the project,
-	// through it or through a grant.
+	// `GET /platform/projects/{project_id}/members?relation=admin` lists the people who administer the
+	// project, through it or through a grant.
 	OwningTeamID NilTeamID `json:"owning_team_id"`
 }
 
@@ -100058,7 +100115,7 @@ func (s *ProjectMember) SetSources(val []ProjectMemberSource) {
 // Ref: #
 type ProjectMemberGrantSource struct {
 	Type ProjectMemberGrantSourceType `json:"type"`
-	// The grant (`asgn_<opaque>`), as served by `GET /grants/{id}`.
+	// The grant (`asgn_<opaque>`), as served by `GET /platform/projects/{project_id}/grants/{id}`.
 	GrantID string `json:"grant_id"`
 	// The team the grant is to, absent for a grant to the person directly.
 	Team OptTeamRef `json:"team"`
@@ -107949,10 +108006,11 @@ func (s *RelUnresolvedReferenceDetails) init() RelUnresolvedReferenceDetails {
 //
 // A release owns pointers and metadata, not content: it records which revisions belong together. To
 // get the resource bytes, resolve each `revision_id` through the per-kind read endpoints
-// (`GET /schemas/{schema_id}`, `GET /flow_definitions/{flow_definition_id}`, …).
+// (`GET /projects/{project_id}/schemas/{schema_id}`,
+// `GET /projects/{project_id}/flow_definitions/{flow_definition_id}`, …).
 //
 // A release exists on its own and is not tied to an origin. Deploying it is a separate call
-// (`createDeployment` (`POST /deployments`)).
+// (`createDeployment` (`POST /projects/{project_id}/deployments`)).
 //
 // A release has two identifiers. `id` is the one paths and `release_id` fields take. `content_hash` is
 // the digest of the content the release pins. The CLI prints it, builds pin it, and fields that name
@@ -107973,7 +108031,8 @@ type Release struct {
 	// named it stay in the history.
 	RevokedAt NilDateTime `json:"revoked_at"`
 	// The revisions this release pins, one entry per `(kind, handle)`. Never empty, because a release must
-	// contain at least one resource, and never longer than the set `POST /releases` accepts.
+	// contain at least one resource, and never longer than the set `POST /projects/{project_id}/releases`
+	// accepts.
 	Pointers []ReleasePointer `json:"pointers"`
 }
 
@@ -108832,8 +108891,8 @@ func (s *ReleasePointer) SetRevisionID(val string) {
 // The kind is explicit, not inferred from `revision_id`, because a revision ID does not always
 // identify its kind: a schema's is its `$id`, which may be any URL.
 //
-// `flow_definition` rather than `flow`: a release pins the definitions served at `/flow_definitions`,
-// not the runtime flows at `/flows`.
+// `flow_definition` rather than `flow`: a release pins the definitions served at
+// `/projects/{project_id}/flow_definitions`, not the runtime flows at `/projects/{project_id}/flows`.
 // Ref: #
 type ReleasePointerKind string
 
@@ -109442,10 +109501,10 @@ func (s *ReleaseRevokedPayload) SetContentHash(val ReleaseContentHash) {
 	s.ContentHash = val
 }
 
-// A release without its pinned set: the shape `GET /releases` returns.
+// A release without its pinned set: the shape `GET /projects/{project_id}/releases` returns.
 //
 // Pointers are omitted rather than optional, so a list entry can never be mistaken for a release that
-// pins nothing. Fetch them with `GET /releases/{release_id}`.
+// pins nothing. Fetch them with `GET /projects/{project_id}/releases/{release_id}`.
 // Ref: #
 type ReleaseSummary struct {
 	// The release ID, opaque and immutable, assigned when the release is assembled.
@@ -109911,8 +109970,8 @@ func (*RemoveProjectOriginNoContent) removeProjectOriginRes() {}
 
 type RemoveProjectOriginReq struct {
 	// The origin pattern exactly as stored on the project: the string that `createProject`
-	// (`POST /projects`), `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin`
-	// (`POST /projects/{project_id}/origins`) returns.
+	// (`POST /platform/projects`), `getProject` (`GET /platform/projects/{project_id}`) or
+	// `addProjectOrigin` (`POST /projects/{project_id}/origins`) returns.
 	Pattern string `json:"pattern"`
 }
 
@@ -115768,9 +115827,9 @@ func NewUserSchemaSchemaDocument(v UserSchema) SchemaDocument {
 // Extra fields to add onto each returned schema.
 //
 //   - `in_use`: whether any user of the project is on this revision, as `metadata.in_use`. A revision
-//     in use cannot be deleted, and the users on it are found with `queryUsers` (`POST /users/query`)
-//     filtering on `schema`. The property is omitted entirely when not requested, so "did not ask" is
-//     distinguishable from `false`.
+//     in use cannot be deleted, and the users on it are found with `queryUsers`
+//     (`POST /projects/{project_id}/users/query`) filtering on `schema`. The property is omitted
+//     entirely when not requested, so "did not ask" is distinguishable from `false`.
 //     The flag counts every user of the project, not only those the caller may list, so it requires
 //     read on the whole project, and for a token also `user.read` in addition to `schema.read`. A
 //     caller without them is refused with `403`.
@@ -115842,8 +115901,8 @@ func (*SchemaHeaders) getMyUserSchemaRes() {}
 type SchemaMetadata struct {
 	// The time when the schema was created.
 	CreatedAt time.Time `json:"created_at"`
-	// Whether any user of the project is on this revision. Only set when `listSchemas` (`GET /schemas`) is
-	// asked for it with `expand=in_use`; omitted otherwise.
+	// Whether any user of the project is on this revision. Only set when `listSchemas`
+	// (`GET /projects/{project_id}/schemas`) is asked for it with `expand=in_use`; omitted otherwise.
 	InUse OptBool `json:"in_use"`
 }
 
@@ -116517,7 +116576,7 @@ func (s *SearchResult) SetSubtitle(val OptString) {
 	s.Subtitle = val
 }
 
-// A type of result `search` (`POST /search`) finds:
+// A type of result `search` (`POST /platform/search`) finds:
 //
 //   - `user`: a user, matched on the start of the value they carry as `identifier` or of a part of
 //     their `display` name
@@ -118742,9 +118801,10 @@ type SessionResponse struct {
 	// through an authentication attempt.
 	UserID OptNilUserID `json:"user_id"`
 	// The authenticated user's resolved reference, derived live from the user schema's
-	// `x-identifier`/`x-display` designations. Present on identity-hydrating reads (`GET /sessions/me`,
-	// session get and query) whenever the session has an authenticated user; absent for anonymous
-	// sessions. Clients render `display`, falling back to `identifier`, then `user_id`.
+	// `x-identifier`/`x-display` designations. Present on identity-hydrating reads
+	// (`GET /projects/{project_id}/sessions/me`, session get and query) whenever the session has an
+	// authenticated user; absent for anonymous sessions. Clients render `display`, falling back to
+	// `identifier`, then `user_id`.
 	User OptUserRef `json:"user"`
 	// Verified authentication factors accumulated by this session. Each key is a factor type, for example
 	// `password`, `totp` or `passkey`. Each value is a factor event object with at least `verified_at` and
@@ -127119,8 +127179,8 @@ func (*UpdateUserUnauthorized) updateUserRes() {}
 // This is a patch. A name present here is written, replacing whatever the project held under it, and a
 // name absent here is left alone. A name whose value is `null` is removed (RFC 7386), so one request
 // can enter, replace and remove names together. That is also the way to remove several at once.
-// `DELETE /variables/{variable_name}` remains the way to remove exactly one name and be told whether
-// it was there.
+// `DELETE /projects/{project_id}/variables/{variable_name}` remains the way to remove exactly one name
+// and be told whether it was there.
 //
 // Removing a name the project does not hold is not an error: a patch states what the project holds
 // afterwards, and that name is already absent. That makes a retry safe, and it is the one place this
@@ -127153,7 +127213,8 @@ func (s *UpdateVariablesRequest) init() UpdateVariablesRequest {
 type User struct {
 	ID UserID `json:"id"`
 	// The ID of the schema that defines the content of `attributes`. `getSchema`
-	// (`GET /schemas/{schema_id}`) returns it, and `publishSchema` (`POST /schemas`) creates one.
+	// (`GET /projects/{project_id}/schemas/{schema_id}`) returns it, and `publishSchema`
+	// (`POST /projects/{project_id}/schemas`) creates one.
 	Schema     string         `json:"schema"`
 	Attributes UserAttributes `json:"attributes"`
 	Metadata   UserMetadata   `json:"metadata"`
@@ -127176,8 +127237,8 @@ type User struct {
 	// that owns the user's lifecycle.
 	Teams []UserTeam `json:"teams"`
 	// True when the user is on more teams than the embedded list carries. The embedded list is capped and
-	// cannot be paged; read every team with `listUserTeams` (`GET /users/{user_id}/teams`). Present only
-	// alongside `teams`.
+	// cannot be paged; read every team with `listUserTeams`
+	// (`GET /projects/{project_id}/users/{user_id}/teams`). Present only alongside `teams`.
 	TeamsTruncated OptBool `json:"teams_truncated"`
 }
 
@@ -129294,15 +129355,16 @@ func (s *UserDeletedEventDelegationType) UnmarshalText(data []byte) error {
 //     when not requested and `[]` when the user has none, so "did not ask" is distinguishable from
 //     "there are none". Embedded lists are capped and are not paginated: past the cap the user carries
 //     `teams_truncated: true` and the whole list is read with `listUserTeams`
-//     (`GET /users/{user_id}/teams`) (`GET /users/{user_id}/teams`).
+//     (`GET /projects/{project_id}/users/{user_id}/teams`)
+//     (`GET /projects/{project_id}/users/{user_id}/teams`).
 //     Membership is team participation, not lifecycle ownership. The owning team stays at
 //     `metadata.lifecycle_owner_team_id`.
 //     Requires `team_membership.read` in addition to `user.read`.
 //   - `lifecycle_owner_team`: the team that owns the user's identity lifecycle, as
 //     `metadata.lifecycle_owner_team`. It resolves the ID already carried at
 //     `metadata.lifecycle_owner_team_id`, and serves the same representation as `getTeam`
-//     (`GET /teams/{team_id}`). The property is omitted when not requested and `null` when the user is
-//     self-owned. One team, so no cap and no truncation flag.
+//     (`GET /projects/{project_id}/teams/{team_id}`). The property is omitted when not requested and
+//     `null` when the user is self-owned. One team, so no cap and no truncation flag.
 //     Requires `team.read` in addition to `user.read`.
 //
 // The two are independent: asking for one says nothing about the other, and neither implies the
@@ -129381,9 +129443,10 @@ func (s *UserExpand) UnmarshalText(data []byte) error {
 //     by this field.
 //
 // The two team fields answer different questions. `team_id` is membership: which team the user
-// collaborates in, readable per user at `GET /users/{user_id}/teams`. `lifecycle_owner_team_id` is
-// ownership: which team may deprovision the user. A user can belong to many teams while owning their
-// own lifecycle, so the two disagree often and neither implies the other.
+// collaborates in, readable per user at `GET /projects/{project_id}/users/{user_id}/teams`.
+// `lifecycle_owner_team_id` is ownership: which team may deprovision the user. A user can belong to
+// many teams while owning their own lifecycle, so the two disagree often and neither implies the
+// other.
 //
 // `identifier`, `team_id` and `schema_object_type` are filterable but not sortable, so none is a valid
 // sort field.
@@ -129484,7 +129547,7 @@ type UserIdentityLink struct {
 	// The unique identifier of the link.
 	ID string `json:"id"`
 	// The ID of the identity provider connection the account signs in through, not a revision ID. `getIdp`
-	// (`GET /idps/{idp_id}`) resolves it.
+	// (`GET /projects/{project_id}/idps/{idp_id}`) resolves it.
 	ConnectionID string `json:"connection_id"`
 	// When the account was linked to the user.
 	CreatedAt time.Time `json:"created_at"`
@@ -129618,7 +129681,7 @@ type UserMetadata struct {
 	// The team that owns this user's identity lifecycle, or `null` when the user is self-owned. This is a
 	// single team and a different concept from the user's team memberships: it decides who may deprovision
 	// the user, not which teams the user collaborates in. Memberships are their own paginated resource,
-	// read with `listUserTeams` (`GET /users/{user_id}/teams`).
+	// read with `listUserTeams` (`GET /projects/{project_id}/users/{user_id}/teams`).
 	LifecycleOwnerTeamID OptNilString `json:"lifecycle_owner_team_id"`
 	// The team named by `lifecycle_owner_team_id`, present only when the request asked for it with
 	// `expand: ["lifecycle_owner_team"]`. Absent means it was not requested; `null` means the user is
@@ -129629,8 +129692,8 @@ type UserMetadata struct {
 	// caller may not read. Such a row answers with neither the team nor `null`, because `null` already
 	// means self-owned. Do not treat the two cases above as the complete set.
 	//
-	// This is the same representation `getTeam` (`GET /teams/{team_id}`) serves. It is a single team, not
-	// a collection, so it carries no cap and no truncation flag.
+	// This is the same representation `getTeam` (`GET /projects/{project_id}/teams/{team_id}`) serves. It
+	// is a single team, not a collection, so it carries no cap and no truncation flag.
 	LifecycleOwnerTeam OptNilTeamResponse `json:"lifecycle_owner_team"`
 }
 
@@ -130534,7 +130597,7 @@ func (s *UserSortField) UnmarshalText(data []byte) error {
 
 // One entry of a user's team memberships: a team the user belongs to, with the membership's
 // participation state. The team's `name` travels with the entry, so a page renders without a follow-up
-// `POST /teams/query` per row.
+// `POST /projects/{project_id}/teams/query` per row.
 //
 // Membership is not lifecycle ownership. A user can belong to many teams while still owning their own
 // lifecycle. That single owning team is reported as `metadata.lifecycle_owner_team_id` on the user
@@ -131709,8 +131772,8 @@ func (*VariableByKind) getVariableRes() {}
 // `null` is the RFC 7386 merge-patch convention: the name is removed, which is what lets one request
 // enter, replace and remove names together. Removing a name the project does not hold is not an error,
 // because a patch states what the project holds afterwards and that name is already absent.
-// `DELETE /variables/{variable_name}` addresses one name deliberately and still answers
-// `var.not_found` there.
+// `DELETE /projects/{project_id}/variables/{variable_name}` addresses one name deliberately and still
+// answers `var.not_found` there.
 //
 // A `null` is a removal wherever it appears. A body built from client state, in which an unset field
 // serializes to `null`, removes that variable instead of leaving it alone. A secret removed this way
@@ -133098,6 +133161,7 @@ type VerifyAuthAttemptChallengeErrorResponse struct {
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
 	NotImplemented              NotImplemented
+	ProjMismatch                ProjMismatch
 	ReqInvalid                  ReqInvalid
 	Unavailable                 Unavailable
 	UserAlreadyExists           UserAlreadyExists
@@ -133125,6 +133189,7 @@ const (
 	EvtInvalidVerifyAuthAttemptChallengeErrorResponse                  VerifyAuthAttemptChallengeErrorResponseType = "evt.invalid"
 	InternalVerifyAuthAttemptChallengeErrorResponse                    VerifyAuthAttemptChallengeErrorResponseType = "internal"
 	NotImplementedVerifyAuthAttemptChallengeErrorResponse              VerifyAuthAttemptChallengeErrorResponseType = "not_implemented"
+	ProjMismatchVerifyAuthAttemptChallengeErrorResponse                VerifyAuthAttemptChallengeErrorResponseType = "proj.mismatch"
 	ReqInvalidVerifyAuthAttemptChallengeErrorResponse                  VerifyAuthAttemptChallengeErrorResponseType = "req.invalid"
 	UnavailableVerifyAuthAttemptChallengeErrorResponse                 VerifyAuthAttemptChallengeErrorResponseType = "unavailable"
 	UserAlreadyExistsVerifyAuthAttemptChallengeErrorResponse           VerifyAuthAttemptChallengeErrorResponseType = "user.already_exists"
@@ -133189,6 +133254,11 @@ func (s VerifyAuthAttemptChallengeErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether VerifyAuthAttemptChallengeErrorResponse is NotImplemented.
 func (s VerifyAuthAttemptChallengeErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedVerifyAuthAttemptChallengeErrorResponse
+}
+
+// IsProjMismatch reports whether VerifyAuthAttemptChallengeErrorResponse is ProjMismatch.
+func (s VerifyAuthAttemptChallengeErrorResponse) IsProjMismatch() bool {
+	return s.Type == ProjMismatchVerifyAuthAttemptChallengeErrorResponse
 }
 
 // IsReqInvalid reports whether VerifyAuthAttemptChallengeErrorResponse is ReqInvalid.
@@ -133464,6 +133534,27 @@ func (s VerifyAuthAttemptChallengeErrorResponse) GetNotImplemented() (v NotImple
 func NewNotImplementedVerifyAuthAttemptChallengeErrorResponse(v NotImplemented) VerifyAuthAttemptChallengeErrorResponse {
 	var s VerifyAuthAttemptChallengeErrorResponse
 	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjMismatch sets VerifyAuthAttemptChallengeErrorResponse to ProjMismatch.
+func (s *VerifyAuthAttemptChallengeErrorResponse) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchVerifyAuthAttemptChallengeErrorResponse
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if VerifyAuthAttemptChallengeErrorResponse is ProjMismatch.
+func (s VerifyAuthAttemptChallengeErrorResponse) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchVerifyAuthAttemptChallengeErrorResponse returns new VerifyAuthAttemptChallengeErrorResponse from ProjMismatch.
+func NewProjMismatchVerifyAuthAttemptChallengeErrorResponse(v ProjMismatch) VerifyAuthAttemptChallengeErrorResponse {
+	var s VerifyAuthAttemptChallengeErrorResponse
+	s.SetProjMismatch(v)
 	return s
 }
 

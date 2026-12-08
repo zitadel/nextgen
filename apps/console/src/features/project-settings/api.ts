@@ -39,7 +39,7 @@ export async function readDeployedPasswordPolicy(
   if (pointer === undefined) {
     return { config: undefined };
   }
-  const revision = await api.getPolicyRevision(pointer.revision_id, { project_id: projectId });
+  const revision = await api.getPolicyRevision(projectId, pointer.revision_id);
   // The release pins it under the password operation, so another operation's
   // revision is a server fault, not a project without a password policy.
   if (revision.operation !== PASSWORD_SET) {
@@ -89,10 +89,10 @@ export async function readProjectMembers(
       return { items: page.members, next: page.next_page_token };
     }),
     readAllPages(async (pageToken) => {
-      const page = await api.queryGrants(
-        { limit: MAX_PAGE_SIZE, page_token: pageToken },
-        { project_id: projectId },
-      );
+      const page = await api.queryGrants(projectId, {
+        limit: MAX_PAGE_SIZE,
+        page_token: pageToken,
+      });
       return { items: page.grants, next: page.next_page_token };
     }),
   ]);

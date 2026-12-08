@@ -10,6 +10,7 @@ get:
   tags:
     - Users
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     # Declared here rather than shared: `team_id` is the team parameter across
     # the API, but what it does is the resource's own business. On a user it is
     # membership, and saying so is the whole point of spelling it out locally.
@@ -18,8 +19,8 @@ get:
       # Membership versus lifecycle ownership is decided in ADR 024.
       description: |
         Serves the user only when they hold an active membership in this team,
-        and answers `404` otherwise. Use the `id` that `createTeam` (`POST /teams`) returns or
-        `queryTeams` (`POST /teams/query`) lists.
+        and answers `404` otherwise. Use the `id` that `createTeam` (`POST /projects/{project_id}/teams`) returns or
+        `queryTeams` (`POST /projects/{project_id}/teams/query`) lists.
 
         This is team membership, not lifecycle ownership: it asks which team
         the user collaborates in, not which team may deprovision them. The
@@ -31,7 +32,7 @@ get:
         accepted is not served.
 
         It reads the user's memberships, so it takes the same permission as the
-        `team_id` filter on `POST /users/query`: `team_membership.read` for a
+        `team_id` filter on `POST /projects/{project_id}/users/query`: `team_membership.read` for a
         project secret, read on the whole project for a console session.
         Otherwise the answer is `403 user.permission_denied`.
       schema:
@@ -76,7 +77,7 @@ patch:
     last-write-wins.
 
     To move the user, send `schema` with the `id` of a registered schema, as
-    `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.
+    `publishSchema` (`POST /projects/{project_id}/schemas`) returns it or `listSchemas` (`GET /projects/{project_id}/schemas`) lists it.
 
     To ask whether a patch would succeed, send it with `"dry_run": true`. It takes
     the same permission and answers the same status and `details` as the real
@@ -103,6 +104,7 @@ patch:
   tags:
     - Users
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/user-id.yaml
   security:
     - oauth2:
@@ -206,6 +208,7 @@ delete:
     tags:
       - Users
     parameters:
+      - $ref: ../../../components/parameters/project-id-path.yaml
       - $ref: ../../../components/parameters/user-id.yaml
     security:
       - oauth2:

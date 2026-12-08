@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { scopedParams } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -20,7 +21,7 @@ const PROJECT_ID = "proj_1";
 // person can act on the project, so the switcher names it from their list.
 beforeEach(() =>
   server.use(
-    http.get(`http://localhost/api/v1/projects/${PROJECT_ID}`, () =>
+    http.get(`http://localhost/api/v1/platform/projects/${PROJECT_ID}`, () =>
       HttpResponse.json({
         id: PROJECT_ID,
         name: "River",
@@ -29,12 +30,14 @@ beforeEach(() =>
         updated_at: "2026-07-08T09:00:00Z",
       }),
     ),
-    http.post("http://localhost/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
-    http.get("http://localhost/api/v1/projects/:id/members", () =>
+    http.post(`http://localhost/api/v1/platform/projects/:projectId/grants/query`, () =>
+      HttpResponse.json({ grants: [] }),
+    ),
+    http.get("http://localhost/api/v1/platform/projects/:id/members", () =>
       HttpResponse.json({ members: [] }),
     ),
-    http.get("http://localhost/api/v1/variables", () => HttpResponse.json({})),
-    http.get("http://localhost/api/v1/users/me/projects", () =>
+    http.get(`http://localhost/api/v1/projects/:projectId/variables`, () => HttpResponse.json({})),
+    http.get("http://localhost/api/v1/platform/me/projects", () =>
       HttpResponse.json({ projects: [{ id: PROJECT_ID, name: "River" }] }),
     ),
   ),
@@ -50,7 +53,7 @@ const API = "http://localhost/api/v1";
 function stubDeployedPolicy(config: Record<string, unknown> | undefined) {
   const queries: URLSearchParams[] = [];
   server.use(
-    http.get(`${API}/deployments`, () =>
+    http.get(`${API}/projects/:projectId/deployments`, () =>
       HttpResponse.json({
         deployments: [
           {
@@ -84,8 +87,8 @@ function stubDeployedPolicy(config: Record<string, unknown> | undefined) {
         next_page_token: null,
       }),
     ),
-    http.get(`${API}/policies/revisions/polrev_1`, ({ request }) => {
-      queries.push(new URL(request.url).searchParams);
+    http.get(`${API}/projects/:projectId/policies/revisions/polrev_1`, ({ request }) => {
+      queries.push(scopedParams(request.url));
       return HttpResponse.json({
         id: "pol_1",
         revision_id: "polrev_1",
@@ -123,7 +126,7 @@ describe("project policies", () => {
   it("shows the deployed policy, not a revision published since", async () => {
     stubDeployedPolicy({ min_length: 15, history_depth: 4 });
     server.use(
-      http.get(`${API}/policies`, () =>
+      http.get(`${API}/projects/:projectId/policies`, () =>
         HttpResponse.json({
           policies: [
             {
@@ -167,7 +170,7 @@ describe("project policies", () => {
 
   it("says nothing is deployed when the primary origins serve nothing", async () => {
     server.use(
-      http.get(`${API}/deployments`, () =>
+      http.get(`${API}/projects/:projectId/deployments`, () =>
         HttpResponse.json({ deployments: [], next_page_token: null }),
       ),
     );
@@ -182,7 +185,7 @@ describe("project policies", () => {
   it("keeps the page when the policy cannot be read, and shows the refusal in the card", async () => {
     stubDeployedPolicy({ min_length: 15 });
     server.use(
-      http.get(`${API}/policies/revisions/polrev_1`, () =>
+      http.get(`${API}/projects/:projectId/policies/revisions/polrev_1`, () =>
         HttpResponse.json(
           { code: "internal", message: "policy store unavailable" },
           { status: 500 },

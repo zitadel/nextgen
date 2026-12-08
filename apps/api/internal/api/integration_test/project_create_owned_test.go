@@ -89,7 +89,7 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		session, teamID := personWithPersonalTeam(t)
 		token := harness.AccessToken(t, session, helpers.APIAudience, "project.write")
 
-		status, answer := bearerCall(t, token, http.MethodPost, "/projects", body())
+		status, answer := bearerCall(t, token, http.MethodPost, "/platform/projects", body())
 		require.Equal(t, http.StatusCreated, status, answer)
 		created := decodeCreatedProject(t, answer)
 		require.NotNil(t, created.TeamID, answer)
@@ -98,7 +98,7 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		assert.Equal(t, teamID, owningTeam(t, created.ID))
 
 		// Their own token acts on it from here: no secret and no claim needed.
-		status, answer = bearerCall(t, token, http.MethodGet, "/projects/"+created.ID, "")
+		status, answer = bearerCall(t, token, http.MethodGet, "/platform/projects/"+created.ID, "")
 		require.Equal(t, http.StatusOK, status, answer)
 		assert.Contains(t, answer, `"owning_team_id":"`+teamID+`"`)
 	})
@@ -108,7 +108,7 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		session, _ := personWithPersonalTeam(t)
 		token := harness.AccessToken(t, session, helpers.APIAudience, "user.read")
 
-		status, answer := bearerCall(t, token, http.MethodPost, "/projects", body())
+		status, answer := bearerCall(t, token, http.MethodPost, "/platform/projects", body())
 		require.Equal(t, http.StatusForbidden, status, answer)
 		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(answer)))
 	})
@@ -119,7 +119,7 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		session := harness.CreateActiveSession(t, harness.EnsurePlatformProject(t).ID, userID)
 		token := harness.AccessToken(t, session, helpers.APIAudience, "project.write")
 
-		status, answer := bearerCall(t, token, http.MethodPost, "/projects", body())
+		status, answer := bearerCall(t, token, http.MethodPost, "/platform/projects", body())
 		require.Equal(t, http.StatusForbidden, status, answer)
 		assert.Equal(t, "claim.no_personal_team", errorCode([]byte(answer)))
 	})
@@ -215,9 +215,9 @@ func TestCreateProjectThroughTheMCPEndpoint(t *testing.T) {
 func anonymousCreateProject(t *testing.T, bearer, body string) (int, string) {
 	t.Helper()
 	if bearer != "" {
-		return bearerCall(t, bearer, http.MethodPost, "/projects", body)
+		return bearerCall(t, bearer, http.MethodPost, "/platform/projects", body)
 	}
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, harness.APIBaseURL(t)+"/projects", strings.NewReader(body))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, harness.APIBaseURL(t)+"/platform/projects", strings.NewReader(body))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := harness.EnsureHttpClient(t).Do(req)

@@ -16,7 +16,7 @@ post:
     look for; only those are searched. Each result is a reference: its `type`,
     its `id`, its `project_id`, a `title` and sometimes a `subtitle`. Read the
     resource itself with the type's own operation, for example `getUser`
-    (`GET /users/{user_id}`) or `getTeam` (`GET /teams/{team_id}`), in the
+    (`GET /projects/{project_id}/users/{user_id}`) or `getTeam` (`GET /projects/{project_id}/teams/{team_id}`), in the
     result's project.
 
     What a type matches on:
@@ -38,7 +38,7 @@ post:
 
     `project_id` names the project to search. Without it, a project secret
     searches its own project, and a console session searches the projects the
-    person can act on: the ones `listMyProjects` (`GET /users/me/projects`)
+    person can act on: the ones `listMyProjects` (`GET /platform/me/projects`)
     lists, at most the newest 10 by when each was created (`order=desc`).
     `searched_project_ids` names the projects a search read, so an empty
     result says where nothing was found. `more_projects` says the person can
@@ -56,8 +56,8 @@ post:
     Results come best match first, at most `limit_per_type` of each type
     across every searched project, and types can be mixed in the order.
     `incomplete_types` lists the types that have more to show: page those with
-    the type's own list, such as `queryUsers` (`POST /users/query`) or
-    `queryTeams` (`POST /teams/query`).
+    the type's own list, such as `queryUsers` (`POST /projects/{project_id}/users/query`) or
+    `queryTeams` (`POST /projects/{project_id}/teams/query`).
 
     How text is matched and ranked can change, and later versions can match
     more of a resource. Treat the results as suggestions; to filter by an exact
@@ -76,7 +76,7 @@ post:
       in: query
       required: false
       description: |
-        The project to search, by the `id` that `createProject` (`POST /projects`)
+        The project to search, by the `id` that `createProject` (`POST /platform/projects`)
         returns. Omit it to search the credential's own project with a project
         secret, or the projects the person can act on with a session.
       schema:

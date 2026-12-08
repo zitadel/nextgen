@@ -86,7 +86,8 @@ onMounted(async () => {
   try {
     // The SDK's client plugin configured the project, so the typed client is
     // available in the browser (not during SSR).
-    session.value = (await useZitadelApi().getMySession()) as SessionInfo;
+    const projectId = useRuntimeConfig().public.zitadelProjectId as string;
+    session.value = (await useZitadelApi().getMySession(projectId)) as SessionInfo;
   } catch (err) {
     error.value = err instanceof Error ? err.message : "Failed to fetch session";
   }

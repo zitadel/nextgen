@@ -11,7 +11,7 @@ post:
 
     A credential is scoped to one project today, so the filters and sorting
     apply to that project alone. A signed-in person lists the projects they can
-    act on with `GET /users/me/projects`.
+    act on with `GET /platform/me/projects`.
   tags:
     - Projects
   security:

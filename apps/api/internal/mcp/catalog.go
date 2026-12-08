@@ -467,6 +467,12 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 		if param.name == bodyArgument || param.name == fieldsArgument {
 			return nil, fmt.Errorf("%s has a parameter called %s, which its tool keeps for itself", op.id, param.name)
 		}
+		// A person's own read names the project their credential belongs
+		// to: another could only refuse the call, and the argument would
+		// read as the project to act on. The call fills it in.
+		if op.self && param.name == projectArgument {
+			continue
+		}
 		property, err := c.property(param.schema, defs)
 		if err != nil {
 			return nil, fmt.Errorf("%s, parameter %s: %w", op.id, param.name, err)

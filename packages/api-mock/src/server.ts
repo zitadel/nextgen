@@ -6,16 +6,16 @@
  * reusing the existing MSW handlers via @mswjs/http-middleware — zero
  * duplication of routing logic.
  *
- * Like the server until 1.0.0 (ADR 077), every API route answers at
- * `/api/v1/<path>` and at its old root `<path>`; the paths below are the
- * spec's. The JWKS, OIDC discovery, `/auth/*` and `/console/runtime.json`
+ * Like the server, every API route answers under `/api/v1`: the platform's
+ * under `/api/v1/platform/...`, a project's under
+ * `/api/v1/projects/{project_id}/...`; the paths below are the spec's. The JWKS, OIDC discovery, `/auth/*` and `/console/runtime.json`
  * are not API operations and stay at the root.
  *
  * Custom-only routes added on top:
- *   POST   /sessions/exchange     — exchange handoff_token for session cookie
- *   GET    /sessions/me           — get current session from opaque cookie
- *   DELETE /sessions/me           — revoke the current session (logout)
- *   POST   /projects/:id/claim/complete — spend a claim challenge (session cookie)
+ *   POST   /projects/:id/sessions/exchange — exchange handoff_token for session cookie
+ *   GET    /projects/:id/sessions/me       — get current session from opaque cookie
+ *   DELETE /projects/:id/sessions/me       — revoke the current session (logout)
+ *   POST   /platform/projects/:id/claim/complete — spend a claim challenge (session cookie)
  *   GET    /auth/end-session      — OIDC-style end-session, clears cookies
  *   GET    /.well-known/jwks.json — JWKS for JWT verification (dev convenience)
  *   GET    /auth/keys             — JWKS at the URL sdk-core's JWT verifier
@@ -54,8 +54,8 @@ import { completeClaimChallenge, errorBody, setupPlatformHandlers } from "./plat
 
 const SESSION_TTL_SECONDS = 3600;
 
-/** An API route's two spellings: under the API prefix and at the old root path. */
-const apiPaths = (path: string): string[] => [`${API_PREFIX}${path}`, path];
+/** An API route under the API prefix. */
+const apiPath = (path: string): string => `${API_PREFIX}${path}`;
 
 // The claiming human's account lives in Zitadel's own platform project (ADR
 // 046 §2), so only a session belonging to it may complete a claim. Exported so
@@ -131,20 +131,20 @@ function lookupSession(req: express.Request): SessionLookup {
 }
 
 /**
- * Holds the request's session to its `project_id`, as the server does on every
- * `/sessions/me` route once the cookie has authenticated the request: a value
- * outside the project-id pattern (or not a single string) is a bad request, and
- * a session of another project is refused with `403 sess.project_mismatch`, the
- * way an app on a shared host sees one. The refusal clears no cookie: the
- * session is live in its own project. Answers the refusal and returns `true`.
+ * Holds the request's session to the project its path names, as the server does
+ * on every `/projects/{project_id}/sessions/me` route once the cookie has
+ * authenticated the request: a value outside the project-id pattern is a bad
+ * request, and a session of another project is refused with
+ * `403 sess.project_mismatch`, the way an app on a shared host sees one. The
+ * refusal clears no cookie: the session is live in its own project. Answers the
+ * refusal and returns `true`.
  */
 function refuseForProject(
   req: express.Request,
   res: express.Response,
   session: StoredSession,
 ): boolean {
-  const projectId = req.query.project_id;
-  if (projectId === undefined) return false;
+  const projectId = req.params.project_id;
   if (typeof projectId !== "string" || !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
     res.status(400).json(errorBody("req.invalid", "project_id is not a valid project id."));
     return true;
@@ -266,19 +266,12 @@ export function createMockApp(options: { issuer: string }): express.Express {
     });
   };
   app.post(
-    apiPaths("/sessions/exchange"),
+    apiPath("/projects/:project_id/sessions/exchange"),
     jsonBodyParser,
     async (req: express.Request, res: express.Response) => {
-      const projectId = req.query.project_id;
-      if (!projectId || typeof projectId !== "string") {
-        res
-          .status(400)
-          .json(
-            errorBody(
-              "req.invalid",
-              "The session API currently requires the project_id query parameter to fulfill requests.",
-            ),
-          );
+      const projectId = req.params.project_id;
+      if (!projectId || !/^[a-zA-Z0-9_-]+$/.test(projectId)) {
+        res.status(400).json(errorBody("req.invalid", "project_id is not a valid project id."));
         return;
       }
 
@@ -408,83 +401,92 @@ export function createMockApp(options: { issuer: string }): express.Express {
     res.json({ mode: "standalone", console_project_id: PLATFORM_PROJECT_ID, oauth_enabled: true });
   });
 
-  // GET /sessions/me — validate opaque session cookie and return session data.
+  // GET /projects/:project_id/sessions/me — validate opaque session cookie and return session data.
   // Mirrors the Go server's GetMySession handler.
-  app.get(apiPaths("/sessions/me"), (req: express.Request, res: express.Response) => {
-    const found = lookupSession(req);
-    switch (found.status) {
-      case "missing":
-        res.status(401).json(errorBody("auth.unauthorized", "no session cookie"));
-        return;
-      case "unknown":
-        res.status(401).json(errorBody("auth.unauthorized", "invalid or expired session"));
-        return;
-      case "expired":
-        res.status(401).json(errorBody("auth.unauthorized", "session expired"));
-        return;
-      case "active": {
-        if (refuseForProject(req, res, found.session)) return;
-        res.json(found.session);
+  app.get(
+    apiPath("/projects/:project_id/sessions/me"),
+    (req: express.Request, res: express.Response) => {
+      const found = lookupSession(req);
+      switch (found.status) {
+        case "missing":
+          res.status(401).json(errorBody("auth.unauthorized", "no session cookie"));
+          return;
+        case "unknown":
+          res.status(401).json(errorBody("auth.unauthorized", "invalid or expired session"));
+          return;
+        case "expired":
+          res.status(401).json(errorBody("auth.unauthorized", "session expired"));
+          return;
+        case "active": {
+          if (refuseForProject(req, res, found.session)) return;
+          res.json(found.session);
+        }
       }
-    }
-  });
+    },
+  );
 
-  // GET /sessions/me/csrf — the session's CSRF token (ADR 053 §5). Mirrors
+  // GET /projects/:project_id/sessions/me/csrf — the session's CSRF token (ADR 053 §5). Mirrors
   // the Go server's GetMySessionCsrfToken handler.
-  app.get(apiPaths("/sessions/me/csrf"), (req: express.Request, res: express.Response) => {
-    // Both the token and the 401 are session state: neither may be stored.
-    res.setHeader("Cache-Control", "private, no-store");
-    const found = lookupSession(req);
-    // The server's token gate refuses a missing, unknown, revoked or expired
-    // cookie before the handler runs, so its project check, like this one,
-    // only ever sees a live session.
-    if (found.status !== "active") {
-      res.status(401).json(errorBody("auth.unauthorized", "Missing or invalid session token."));
-      return;
-    }
-    if (refuseForProject(req, res, found.session)) return;
-    res.json({ csrf_token: csrfTokenFor(found.token) });
-  });
+  app.get(
+    apiPath("/projects/:project_id/sessions/me/csrf"),
+    (req: express.Request, res: express.Response) => {
+      // Both the token and the 401 are session state: neither may be stored.
+      res.setHeader("Cache-Control", "private, no-store");
+      const found = lookupSession(req);
+      // The server's token gate refuses a missing, unknown, revoked or expired
+      // cookie before the handler runs, so its project check, like this one,
+      // only ever sees a live session.
+      if (found.status !== "active") {
+        res.status(401).json(errorBody("auth.unauthorized", "Missing or invalid session token."));
+        return;
+      }
+      if (refuseForProject(req, res, found.session)) return;
+      res.json({ csrf_token: csrfTokenFor(found.token) });
+    },
+  );
 
-  // DELETE /sessions/me — revoke the current session (logout). Mirrors the
+  // DELETE /projects/:project_id/sessions/me — revoke the current session (logout). Mirrors the
   // Go server's revokeMySession handler and the SDK proxy's logout call.
-  app.delete(apiPaths("/sessions/me"), (req: express.Request, res: express.Response) => {
-    const found = lookupSession(req);
-    // As on GET /sessions/me/csrf: the server's token gate answers these 401
-    // before the handler, whatever project the request names.
-    if (found.status !== "active") {
-      res.status(401).json(errorBody("auth.unauthorized", "Missing or invalid session token."));
-      return;
-    }
-    // ADR 053 §5: sign-out is a cookie-authenticated write, so it carries the
-    // session's CSRF token. Checked before the project hold, in the same order
-    // as the Go server's security handler.
-    if (req.get("x-zitadel-csrf") !== csrfTokenFor(found.token)) {
-      res
-        .status(403)
-        .json(
-          errorBody(
-            "auth.csrf_invalid",
-            "The request failed cross-site request forgery validation.",
-          ),
-        );
-      return;
-    }
-    if (refuseForProject(req, res, found.session)) return;
-    sessionStore.delete(found.token);
-    res.setHeader("Set-Cookie", [
-      `${LOOPBACK_SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
-      `__nextgen_display=; Path=/; SameSite=Lax; Max-Age=0`,
-    ]);
-    res.status(204).end();
-  });
+  app.delete(
+    apiPath("/projects/:project_id/sessions/me"),
+    (req: express.Request, res: express.Response) => {
+      const found = lookupSession(req);
+      // As on GET /sessions/me/csrf: the server's token gate answers these 401
+      // before the handler, whatever project the request names.
+      if (found.status !== "active") {
+        res.status(401).json(errorBody("auth.unauthorized", "Missing or invalid session token."));
+        return;
+      }
+      // ADR 053 §5: sign-out is a cookie-authenticated write, so it carries the
+      // session's CSRF token. Checked before the project hold, in the same order
+      // as the Go server's security handler.
+      if (req.get("x-zitadel-csrf") !== csrfTokenFor(found.token)) {
+        res
+          .status(403)
+          .json(
+            errorBody(
+              "auth.csrf_invalid",
+              "The request failed cross-site request forgery validation.",
+            ),
+          );
+        return;
+      }
+      if (refuseForProject(req, res, found.session)) return;
+      sessionStore.delete(found.token);
+      res.setHeader("Set-Cookie", [
+        `${LOOPBACK_SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
+        `__nextgen_display=; Path=/; SameSite=Lax; Max-Age=0`,
+      ]);
+      res.status(204).end();
+    },
+  );
 
-  // POST /projects/:project_id/claim/complete — the browser leg of the claim
+  // POST /platform/projects/:project_id/claim/complete — the browser leg of the claim
   // dance. A custom Express route (not an MSW handler) because it authenticates
   // with the module-scoped session cookie, exactly like GET
   // /sessions/me. The challenge_id from the body is its browser-safe authorization.
   app.post(
-    apiPaths("/projects/:project_id/claim/complete"),
+    apiPath("/platform/projects/:project_id/claim/complete"),
     jsonBodyParser,
     (req: express.Request, res: express.Response) => {
       const found = lookupSession(req);
@@ -570,6 +572,8 @@ export function startMockServer(port: number): Server {
   return app.listen(port, () => {
     console.log(`\napi-mock server listening on http://localhost:${port}`);
     console.log(`  JWKS: http://localhost:${port}/.well-known/jwks.json`);
-    console.log(`  Sessions exchange: http://localhost:${port}${API_PREFIX}/sessions/exchange\n`);
+    console.log(
+      `  Sessions exchange: http://localhost:${port}${API_PREFIX}/projects/<project_id>/sessions/exchange\n`,
+    );
   });
 }

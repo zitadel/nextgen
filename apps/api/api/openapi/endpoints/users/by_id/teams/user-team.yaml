@@ -3,7 +3,7 @@ type: object
 description: |
   One entry of a user's team memberships: a team the user belongs to, with the
   membership's participation state. The team's `name` travels with the entry, so
-  a page renders without a follow-up `POST /teams/query` per row.
+  a page renders without a follow-up `POST /projects/{project_id}/teams/query` per row.
 
   Membership is not lifecycle ownership. A user can belong to many teams while
   still owning their own lifecycle. That single owning team is reported as

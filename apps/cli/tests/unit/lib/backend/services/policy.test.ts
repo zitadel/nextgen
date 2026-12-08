@@ -21,7 +21,7 @@ describe("PolicyService.list", () => {
       listed.map(({ url }) => {
         return Object.fromEntries(url.searchParams);
       }),
-    ).toEqual([{ project_id: "proj_1", operation: OPERATION }]);
+    ).toEqual([{ operation: OPERATION }]);
     expect(policies).toEqual([{ id: "pol_1" }]);
   });
 
@@ -68,7 +68,7 @@ describe("PolicyService.get", () => {
       read.map(({ params, url }) => {
         return [params.policy_id, Object.fromEntries(url.searchParams)];
       }),
-    ).toEqual([["pol_1", { project_id: "proj_1" }]]);
+    ).toEqual([["pol_1", {}]]);
   });
 });
 
@@ -83,7 +83,7 @@ describe("PolicyService.ofOperation", () => {
       listed.map(({ url }) => {
         return Object.fromEntries(url.searchParams);
       }),
-    ).toEqual([{ project_id: "proj_1", operation: OPERATION, limit: "1" }]);
+    ).toEqual([{ operation: OPERATION, limit: "1" }]);
   });
 
   it("answers nothing when the project has no policy for it", async ({ server, client }) => {
@@ -105,7 +105,7 @@ describe("PolicyService.revision", () => {
       read.map(({ params, url }) => {
         return [params.revision_id, Object.fromEntries(url.searchParams)];
       }),
-    ).toEqual([["polrev_1", { project_id: "proj_1" }]]);
+    ).toEqual([["polrev_1", {}]]);
   });
 });
 
@@ -120,7 +120,7 @@ describe("PolicyService.publish", () => {
       published.map(({ body, url }) => {
         return [body, Object.fromEntries(url.searchParams)];
       }),
-    ).toEqual([[input, { project_id: "proj_1" }]]);
+    ).toEqual([[input, {}]]);
   });
 });
 
@@ -139,11 +139,6 @@ describe("PolicyService.evaluate", () => {
       evaluated.map(({ body, url }) => {
         return [body, Object.fromEntries(url.searchParams)];
       }),
-    ).toEqual([
-      [
-        { operation: OPERATION, config: {}, input: { password: "hunter2" } },
-        { project_id: "proj_1" },
-      ],
-    ]);
+    ).toEqual([[{ operation: OPERATION, config: {}, input: { password: "hunter2" } }, {}]]);
   });
 });

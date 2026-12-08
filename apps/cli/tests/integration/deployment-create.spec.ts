@@ -14,7 +14,8 @@ import { PRIMARY_ORIGIN } from "@tests/helpers/records";
 const platform = usePlatformMock();
 
 const DEPLOYMENT_ID = /^dep_[a-zA-Z0-9_-]+$/;
-const DEPLOYMENTS_URL = /^http:\/\/mock\.zitadel\.test\/api\/v1\/deployments\?project_id=proj-/;
+const DEPLOYMENTS_URL =
+  /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[^/?]+\/deployments/;
 
 async function aRelease(app: ScaffoldedApp): Promise<string> {
   const result = await app.run(["release", "create", "--non-interactive", "--json"]);

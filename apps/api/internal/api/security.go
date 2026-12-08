@@ -124,11 +124,6 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	if !payload.Type.IsProjectSecret() {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
-	// A secret acts in its own project only: a scoped path naming another is
-	// refused, never served from the secret's project.
-	if pathProject, ok := PathProject(ctx); ok && pathProject != payload.ProjectID {
-		return nil, domain.ErrAuthScopeInsufficient().WithMessage("The secret belongs to another project than the path names.")
-	}
 
 	scope := ScopeContext{
 		ProjectID:     payload.ProjectID,

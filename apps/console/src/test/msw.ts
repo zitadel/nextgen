@@ -36,12 +36,12 @@ import { TEST_PROJECT_ID } from "./project-scope.fixture";
  * the handler themselves.
  */
 const shellHandlers = [
-  http.get("*/api/v1/users/me/projects", () =>
+  http.get("*/api/v1/platform/me/projects", () =>
     HttpResponse.json({ projects: [{ id: TEST_PROJECT_ID, name: "Test project" }] }),
   ),
   // The signed-in person's own schema (account settings' profile): the shipped
   // default, email only, nothing designated for display.
-  http.get("*/api/v1/users/me/schema", () =>
+  http.get("*/api/v1/projects/:project_id/users/me/schema", () =>
     HttpResponse.json({
       id: "https://example.test/default-human-user.json",
       schema: {
@@ -53,22 +53,30 @@ const shellHandlers = [
   ),
   // The person's own sign-in methods, on account settings' profile: none, and
   // no password.
-  http.get("*/api/v1/users/me/password", () => HttpResponse.json({})),
-  http.get("*/api/v1/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })),
-  http.get("*/api/v1/users/me/identity_links", () => HttpResponse.json({ identity_links: [] })),
+  http.get("*/api/v1/projects/:project_id/users/me/password", () => HttpResponse.json({})),
+  http.get("*/api/v1/projects/:project_id/users/me/passkeys", () =>
+    HttpResponse.json({ passkeys: [] }),
+  ),
+  http.get("*/api/v1/projects/:project_id/users/me/identity_links", () =>
+    HttpResponse.json({ identity_links: [] }),
+  ),
   // The apps the person allowed to act for them, on the profile: none.
-  http.get("*/api/v1/users/me/consents", () => HttpResponse.json({ consents: [] })),
+  http.get("*/api/v1/projects/:project_id/users/me/consents", () =>
+    HttpResponse.json({ consents: [] }),
+  ),
   // Where a new project's data can be kept: none, as on a self-hosted server,
   // so the setup command names no residency. The new-project spec overrides it.
-  http.get("*/api/v1/residencies", () => HttpResponse.json({ residencies: [], required: false })),
+  http.get("*/api/v1/platform/residencies", () =>
+    HttpResponse.json({ residencies: [], required: false }),
+  ),
   // The personal access tokens an app created, beside it on the profile: none.
-  http.get("*/api/v1/users/me/personal_access_tokens", () =>
+  http.get("*/api/v1/platform/me/personal_access_tokens", () =>
     HttpResponse.json({ personal_access_tokens: [] }),
   ),
   // The Users list, where the console lands, reads the project's schema
   // lineages for its filter (#1669). None by default: the filter stays off
   // the title row, and a spec about it serves its own list.
-  http.get("*/api/v1/schemas", () => HttpResponse.json({ schemas: [] })),
+  http.get("*/api/v1/projects/:project_id/schemas", () => HttpResponse.json({ schemas: [] })),
 ];
 
 export const server = setupServer(...shellHandlers);

@@ -22,6 +22,8 @@ post:
   security:
     - oauth2:
         - flow_definition.write
+  parameters:
+    - $ref: ../../components/parameters/project-id-path.yaml
   requestBody:
     required: true
     content:
@@ -75,7 +77,7 @@ get:
     creation time first. A flow definition sets which step of a sign-in
     renders when, and which fields each step collects.
 
-    The `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)
+    The `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /projects/{project_id}/flow_definitions/{flow_definition_id}`)
     takes. Filter by `name` to list the revisions of one flow.
   tags:
     - Flow Definitions
@@ -86,7 +88,7 @@ get:
   parameters:
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - name: purpose
       in: query
       required: false

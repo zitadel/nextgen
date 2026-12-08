@@ -2,7 +2,6 @@ package cell
 
 import (
 	"net/http/httptest"
-	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -79,22 +78,19 @@ func TestSecretOf(t *testing.T) {
 }
 
 func TestRequestProject(t *testing.T) {
-	q := url.Values{}
 	for path, want := range map[string]string{
 		"/oauth/proj_01ABC/.well-known/openid-configuration": "proj_01ABC",
 		"/api/v1/projects/proj_01ABC/origins":                "proj_01ABC",
-		"/api/v1/projects/proj_01ABC":                        "proj_01ABC",
-		"/api/v1/users/user_1":                               "",
+		"/api/v1/projects/proj_01ABC/users/me":               "proj_01ABC",
+		"/api/v1/projects/proj_01ABC":                        "",
+		"/api/v1/platform/projects/proj_01ABC/members":       "",
 		"/oauth/not-a-project/x":                             "",
 		"/livez":                                             "",
 	} {
-		got, ok := requestProject(path, q)
+		got, ok := requestProject(path)
 		assert.Equal(t, want != "", ok, path)
 		assert.Equal(t, want, got, path)
 	}
-	got, ok := requestProject("/api/v1/schemas", url.Values{"project_id": {"proj_01XYZ"}})
-	assert.True(t, ok)
-	assert.Equal(t, "proj_01XYZ", got)
 }
 
 func TestBasesAddressServersDirectly(t *testing.T) {

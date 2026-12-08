@@ -32,7 +32,7 @@ func (h *Handler) PublishBranding(ctx context.Context, req *api.Branding, params
 }
 
 func (h *Handler) GetBranding(ctx context.Context, params api.GetBrandingParams) (api.GetBrandingRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, params.BrandingID, brandingAccess, opRead)
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), params.BrandingID, brandingAccess, opRead)
 	if err != nil {
 		return nil, err
 	}

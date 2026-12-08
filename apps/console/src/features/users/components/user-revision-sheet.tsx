@@ -67,11 +67,12 @@ function shownValue(value: unknown): string {
  * also comes with a message; anything else stops the move.
  */
 async function dryRunMove(
+  projectId: string,
   userId: string,
   schema: string,
 ): Promise<{ refused: string[]; message?: string }> {
   try {
-    await api.updateUser(userId, { schema, dry_run: true });
+    await api.updateUser(projectId, userId, { schema, dry_run: true });
     return { refused: [] };
   } catch (cause) {
     const refused = errorFieldNames(cause);
@@ -179,7 +180,7 @@ function RevisionForm({
   useEffect(() => {
     if (!targetId) return;
     let cancelled = false;
-    Promise.all([api.getSchema(targetId, { project_id: projectId }), dryRunMove(userId, targetId)])
+    Promise.all([api.getSchema(projectId, targetId), dryRunMove(projectId, userId, targetId)])
       .then(([body, answer]) => {
         if (cancelled) return;
         setLoaded({ id: targetId, schema: body.schema as UserSchema, refused: answer.refused });
@@ -233,7 +234,7 @@ function RevisionForm({
     );
     setLeftUnchanged(false);
     try {
-      await api.updateUser(userId, {
+      await api.updateUser(projectId, userId, {
         schema: targetId,
         ...(Object.keys(patch).length > 0 ? { attributes: patch } : {}),
       });

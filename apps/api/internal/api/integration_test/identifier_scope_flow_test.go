@@ -94,17 +94,13 @@ func (f *identifierScopeFixture) createUser(t *testing.T, schemaURL, email strin
 func (f *identifierScopeFixture) submitIdentifier(t *testing.T, definition api.FlowDefinition, email string) (string, *api.FlowResponseHeaders) {
 	t.Helper()
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(f.project.ID),
-		FlowDefinition: definition,
-	})
+		FlowDefinition: definition}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(f.project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 
 	deployPrimary(t, f.project.ID)
 	createResp, err := f.client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(f.project.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{ProjectID: api.ProjectID(f.project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 	created := createResp.(*api.FlowResponseHeaders)

@@ -12,7 +12,7 @@ post:
 
     Only unrevoked grants this API manages are listed, which bind a user or team
     to the viewer, editor or admin role. Expired grants are included, so a client
-    can revoke them with `deleteGrant` (`DELETE /grants/{grant_id}`) before it grants the same binding again.
+    can revoke them with `deleteGrant` (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) before it grants the same binding again.
     Project-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are
     not returned. It answers a project secret, and a console session whose
     person holds `viewer` on the project. The scope it declares is `grant.read`,
@@ -32,7 +32,7 @@ post:
         - grant.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the grants of a project.
     required: true

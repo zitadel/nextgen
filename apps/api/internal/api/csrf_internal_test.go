@@ -32,7 +32,7 @@ func TestWithCSRFRequest(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			req := httptest.NewRequest(tc.method, "/teams", nil)
+			req := httptest.NewRequest(tc.method, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams", nil)
 			for k, v := range tc.header {
 				req.Header[k] = v
 			}

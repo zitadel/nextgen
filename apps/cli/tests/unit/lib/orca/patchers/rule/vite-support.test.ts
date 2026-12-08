@@ -332,10 +332,12 @@ describe("the generated entry, served by Vite against a remote https server", ()
     const app = await aViteApp(config.replace(SERVER, remote.url), {});
     onTestFinished(() => app.close());
 
-    await fetch(`${app.origin}/__nextgen/api/v1/sessions/exchange`, { method: "POST" });
+    await fetch(`${app.origin}/__nextgen/api/v1/projects/proj_1/sessions/exchange`, {
+      method: "POST",
+    });
 
     const forwarded = remote.requests.at(-1);
-    expect(forwarded?.path).toBe("/api/v1/sessions/exchange");
+    expect(forwarded?.path).toBe(`/api/v1/projects/proj_1/sessions/exchange`);
     expect(forwarded?.headers.authorization).toBeUndefined();
     expect(forwarded?.headers.host).toBe(`${REMOTE_HOST}:${new URL(remote.url).port}`);
   });

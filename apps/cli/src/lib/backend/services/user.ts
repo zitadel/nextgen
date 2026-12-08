@@ -23,14 +23,26 @@ export type Credential = "password" | "passkey" | "sso";
  * @remarks
  * A Service Layer (Fowler, PoEAA) over the generated API client, which plays
  * the Gateway: a command says what should happen and never which endpoint
- * serves it. Like the project service it is bound to a client alone, because a
- * credential already names the project whose users it can see, and the query
- * addresses that project when it names none.
+ * serves it. Bound to one project at construction, which every call's path
+ * names.
  *
  * It offers `page` and no `list`: every caller reads users under a cap of its
  * own rather than draining them, because a project's users are unbounded.
  */
 export class UserService extends ApiService {
+  private readonly projectId: string;
+
+  /**
+   * Bind the service to a client and the project whose users it reads.
+   *
+   * @param client - The client every call goes through.
+   * @param projectId - The project every call concerns.
+   */
+  constructor(client: ZitadelClient, projectId: string) {
+    super(client);
+    this.projectId = projectId;
+  }
+
   /**
    * Read a page of the project's users.
    *
@@ -40,7 +52,7 @@ export class UserService extends ApiService {
    */
   async page(query: UserQuery = {}, options: PageOptions = {}): Promise<Page<QueriedUser>> {
     const paging = new Paging(pagedFunctions.queryUsers);
-    const pages = this.client.queryUsers.pages(query);
+    const pages = this.client.queryUsers.pages(this.projectId, query);
     const collected = await paging.collect(pages, {
       all: options.all === true,
     });
@@ -56,7 +68,7 @@ export class UserService extends ApiService {
    * @returns True when at least one user exists.
    */
   async exists(): Promise<boolean> {
-    const page = await this.client.queryUsers({
+    const page = await this.client.queryUsers(this.projectId, {
       limit: 1,
     });
     return page.users.length > 0;
@@ -98,10 +110,13 @@ export class UserService extends ApiService {
   async credentials(userId: string, asked: readonly Credential[]): Promise<Set<Credential>> {
     const reads: Record<Credential, () => Promise<boolean>> = {
       password: async () => {
-        return (await this.client.getUserPasswordState(userId)).set_at != null;
+        return (await this.client.getUserPasswordState(this.projectId, userId)).set_at != null;
       },
       passkey: async () => {
-        return (await this.client.listUserPasskeys(userId, { limit: 1 })).passkeys.length > 0;
+        return (
+          (await this.client.listUserPasskeys(this.projectId, userId, { limit: 1 })).passkeys
+            .length > 0
+        );
       },
       sso: async () => {
         return (await this.identityLinks(userId)).length > 0;
@@ -134,7 +149,7 @@ export class UserService extends ApiService {
    * @throws NotFoundError when the project holds no such user.
    */
   async identityLinks(userId: string, limit = 1): Promise<IdentityLinks> {
-    const read = await this.client.listUserIdentityLinks(userId, {
+    const read = await this.client.listUserIdentityLinks(this.projectId, userId, {
       limit,
     });
     return read.identity_links;

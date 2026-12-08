@@ -42,7 +42,7 @@ func exchangeForSessionCookie(t *testing.T, projectID, projectSecret, handoffTok
 	body, err := json.Marshal(map[string]string{"handoff_token": handoffToken})
 	require.NoError(t, err)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/sessions/exchange?project_id="+projectID, bytes.NewReader(body))
+		harness.APIBaseURL(t)+"/projects/"+projectID+"/sessions/exchange", bytes.NewReader(body))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+projectSecret)
@@ -166,17 +166,13 @@ func TestClaimHappyPath(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, platClient, platform)
 
 	defResp, err := platClient.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(platform.ID),
-		FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-	})
+		FlowDefinition: passwordLoginFlowDefinition(schemaURL)}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(platform.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 
 	deployPrimary(t, platform.ID)
 	createResp, err := platClient.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(platform.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{ProjectID: api.ProjectID(platform.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 	flowHeaders := createResp.(*api.FlowResponseHeaders)
@@ -277,7 +273,7 @@ func TestInitClaimAlreadyClaimed(t *testing.T) {
 	harness.SeedOwningTeam(t, project.ID, team.ID)
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/projects/"+project.ID+"/claim/init", nil)
+		harness.APIBaseURL(t)+"/platform/projects/"+project.ID+"/claim/init", nil)
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer "+harness.ProjectSecret(t, project))
 
@@ -339,6 +335,7 @@ func TestClaimExpiredChallenge(t *testing.T) {
 
 	userID := harness.CreateUserWithTeam(t, harness.EnsurePlatformProject(t).ID)
 	client.SetSessionToken(platformSessionCookie(t, userID).Value)
+	client.SetProject(harness.EnsurePlatformProject(t).ID)
 	completeResp, err := client.CompleteProjectClaim(t.Context(),
 		&api.CompleteClaimRequest{ChallengeID: api.ChallengeID(plain)},
 		api.CompleteProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
@@ -376,6 +373,7 @@ func TestCompleteClaimNoPersonalTeam(t *testing.T) {
 	}))
 
 	client.SetSessionToken(platformSessionCookie(t, userID).Value)
+	client.SetProject(harness.EnsurePlatformProject(t).ID)
 	resp, err := client.CompleteProjectClaim(t.Context(),
 		&api.CompleteClaimRequest{ChallengeID: initOK.ChallengeID},
 		api.CompleteProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
@@ -431,6 +429,7 @@ func TestCompleteClaimPersonalTeamNotActive(t *testing.T) {
 	require.NoError(t, harness.EnsureTeamService(t).Delete(t.Context(), platformID, team.ID))
 
 	client.SetSessionToken(platformSessionCookie(t, userID).Value)
+	client.SetProject(harness.EnsurePlatformProject(t).ID)
 	resp, err := client.CompleteProjectClaim(t.Context(),
 		&api.CompleteClaimRequest{ChallengeID: initOK.ChallengeID},
 		api.CompleteProjectClaimParams{ProjectID: api.ProjectID(project.ID)})
@@ -626,7 +625,7 @@ func TestClaimAuthNegatives(t *testing.T) {
 
 	t.Run("init without bearer", func(t *testing.T) {
 		t.Parallel()
-		status, details := do(t, http.MethodPost, serverURL+"/projects/"+project.ID+"/claim/init", nil)
+		status, details := do(t, http.MethodPost, serverURL+"/platform/projects/"+project.ID+"/claim/init", nil)
 		assert.Equal(t, http.StatusUnauthorized, status)
 		assert.Equal(t, api.ErrorCode("auth.unauthorized"), details.Code)
 	})
@@ -634,7 +633,7 @@ func TestClaimAuthNegatives(t *testing.T) {
 	t.Run("status without bearer", func(t *testing.T) {
 		t.Parallel()
 		status, details := do(t, http.MethodGet,
-			serverURL+"/projects/"+project.ID+"/claim/status?challenge_id=ch_x", nil)
+			serverURL+"/platform/projects/"+project.ID+"/claim/status?challenge_id=ch_x", nil)
 		assert.Equal(t, http.StatusUnauthorized, status)
 		assert.Equal(t, api.ErrorCode("auth.unauthorized"), details.Code)
 	})
@@ -642,7 +641,7 @@ func TestClaimAuthNegatives(t *testing.T) {
 	t.Run("complete without cookie", func(t *testing.T) {
 		t.Parallel()
 		status, details := do(t, http.MethodPost,
-			serverURL+"/projects/"+project.ID+"/claim/complete",
+			serverURL+"/platform/projects/"+project.ID+"/claim/complete",
 			strings.NewReader(`{"challenge_id":"ch_x"}`))
 		assert.Equal(t, http.StatusUnauthorized, status)
 		assert.Equal(t, api.ErrorCode("auth.unauthorized"), details.Code)

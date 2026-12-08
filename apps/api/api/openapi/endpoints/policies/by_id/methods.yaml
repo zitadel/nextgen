@@ -7,14 +7,14 @@ get:
     release pins it.
 
     A policy holds a project's rules for one operation, such as setting a
-    password. Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
+    password. Pass the `id` that `listPolicies` (`GET /projects/{project_id}/policies`) or `publishPolicy` (`POST /projects/{project_id}/policies`) returns.
 
     The lookup is scoped to the project in `project_id`: a policy of another
     project answers not found exactly as an unknown ID does.
   tags:
     - Policies
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/policy-id.yaml
   security:
     - oauth2:

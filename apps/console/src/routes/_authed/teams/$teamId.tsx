@@ -8,7 +8,11 @@ import { StatusBadge } from "@/components/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { nullOnForbidden } from "@/lib/api-error";
 import { formatDate } from "@/lib/date";
-import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
+import {
+  projectScopeDeps,
+  requireProjectScope,
+  useRequiredProjectScope,
+} from "@/features/projects/project-scope";
 import { Members, fetchMembers } from "@/features/teams/components/team-members";
 import { teamStatusLabel } from "@/features/teams/status";
 
@@ -31,7 +35,7 @@ export const Route = createFileRoute("/_authed/teams/$teamId")({
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);
     const [team, members] = await Promise.all([
-      api.getTeam(params.teamId),
+      api.getTeam(projectId, params.teamId),
       // Listing members needs `team_membership.read`, which a grant on only
       // part of the project does not carry: a refusal costs the Members tab
       // its list, not the team its page.
@@ -44,6 +48,7 @@ export const Route = createFileRoute("/_authed/teams/$teamId")({
 
 function TeamDetail() {
   const { team, members } = Route.useLoaderData();
+  const projectId = useRequiredProjectScope();
   const router = useRouter();
 
   return (
@@ -72,7 +77,7 @@ function TeamDetail() {
             label="Team name"
             value={team.name}
             onSave={async (name) => {
-              await api.updateTeam(team.id, { name });
+              await api.updateTeam(projectId, team.id, { name });
               await router.invalidate();
             }}
             errorFallback="Could not save the team."

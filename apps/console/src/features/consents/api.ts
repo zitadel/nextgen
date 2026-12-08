@@ -1,7 +1,7 @@
 import { ApiError } from "@zitadel/api/runtime/fetch";
 
 import { api } from "@/api/zitadel";
-import { consoleSessionProject } from "@/auth/session";
+import { getConsoleProjectId } from "@/runtime/runtime";
 import { errorCode } from "@/lib/api-error";
 import { MAX_PAGE_SIZE, readAllPages } from "@/lib/paging";
 import type { Consent, ConnectedApp, PersonalAccessToken } from "./model";
@@ -12,10 +12,9 @@ import type { Consent, ConnectedApp, PersonalAccessToken } from "./model";
  */
 export function fetchMyConsents(): Promise<Consent[]> {
   return readAllPages(async (pageToken) => {
-    const page = await api.listMyConsents({
+    const page = await api.listMyConsents(getConsoleProjectId(), {
       limit: MAX_PAGE_SIZE,
       page_token: pageToken,
-      ...consoleSessionProject(),
     });
     return { items: page.consents, next: page.next_page_token };
   });
@@ -58,7 +57,7 @@ export async function revokeConnectedApp(app: ConnectedApp): Promise<void> {
     await goneIsDone(api.revokeMyPersonalAccessToken(token.id));
   }
   for (const consent of app.consents) {
-    await goneIsDone(api.revokeMyConsent(consent.id, consoleSessionProject()));
+    await goneIsDone(api.revokeMyConsent(getConsoleProjectId(), consent.id));
   }
 }
 
@@ -69,7 +68,7 @@ export async function revokeConnectedApp(app: ConnectedApp): Promise<void> {
  * tokens stay.
  */
 export async function revokeAllConnectedApps(): Promise<void> {
-  await api.revokeMyConsents(consoleSessionProject());
+  await api.revokeMyConsents(getConsoleProjectId());
 }
 
 async function goneIsDone(call: Promise<void>): Promise<void> {

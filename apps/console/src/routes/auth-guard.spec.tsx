@@ -9,6 +9,7 @@ import { createAppRouter } from "../router";
 import { _resetRuntimeForTesting, _setRuntimeForTesting } from "../runtime/runtime";
 import { THEME_STORAGE_KEY } from "../theme";
 import { server } from "@/test/msw";
+import { projectOf } from "@/test/project-of";
 
 /**
  * Console authentication guard (Console ADR 0003): the `_authed` pathless
@@ -60,7 +61,7 @@ vi.mock("@zitadel/sdk-react", () => ({
 // project.
 beforeEach(() =>
   server.use(
-    http.get("*/api/v1/projects/proj_test", () =>
+    http.get("*/api/v1/platform/projects/proj_test", () =>
       HttpResponse.json({
         id: "proj_test",
         name: "Test",
@@ -70,11 +71,13 @@ beforeEach(() =>
         owning_team_id: null,
       }),
     ),
-    http.get("*/api/v1/deployments", () => HttpResponse.json({ deployments: [] })),
-    http.get("*/api/v1/events", () => HttpResponse.json({ events: [] })),
-    http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })),
-    http.get("*/api/v1/schemas", () => HttpResponse.json({ schemas: [] })),
-    http.get("*/api/v1/users/me/projects", () =>
+    http.get("*/api/v1/projects/:project_id/deployments", () =>
+      HttpResponse.json({ deployments: [] }),
+    ),
+    http.get("*/api/v1/projects/:project_id/events", () => HttpResponse.json({ events: [] })),
+    http.post("*/api/v1/projects/:project_id/users/query", () => HttpResponse.json({ users: [] })),
+    http.get("*/api/v1/projects/:project_id/schemas", () => HttpResponse.json({ schemas: [] })),
+    http.get("*/api/v1/platform/me/projects", () =>
       HttpResponse.json({ projects: [{ id: "proj_test", name: "Test" }] }),
     ),
   ),
@@ -178,7 +181,7 @@ describe("authentication guard", () => {
     // Not the visitor's only project, which the guard would select by itself:
     // this one can only come from `next`.
     server.use(
-      http.get("*/api/v1/projects/proj_other", () =>
+      http.get("*/api/v1/platform/projects/proj_other", () =>
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
     );
@@ -258,7 +261,7 @@ describe("authentication guard", () => {
       const reads: string[] = [];
       fetchSession.mockImplementation(async () => (reads.length > 0 ? null : makeTestSession()));
       server.use(
-        http.get("*/api/v1/users/me", ({ request }) => {
+        http.get("*/api/v1/projects/:project_id/users/me", ({ request }) => {
           reads.push(request.url);
           return HttpResponse.json(
             {
@@ -276,7 +279,7 @@ describe("authentication guard", () => {
       expect(router.state.resolvedLocation?.search).toMatchObject({
         next: expect.stringMatching(/^\/account/),
       });
-      expect(new URL(reads[0] ?? "").searchParams.get("project_id")).toBe("proj_test");
+      expect(projectOf(reads[0] ?? "")).toBe("proj_test");
     } finally {
       errorSpy.mockRestore();
       warnSpy.mockRestore();

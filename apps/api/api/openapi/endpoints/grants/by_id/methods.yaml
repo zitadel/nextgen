@@ -9,7 +9,7 @@ get:
 
     This API manages grants that bind a user or team to the viewer, editor or
     admin role. An expired grant is still returned, so you can revoke it with
-    `deleteGrant` (`DELETE /grants/{grant_id}`) before you grant the same binding again. Authorization still
+    `deleteGrant` (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) before you grant the same binding again. Authorization still
     ignores expired grants. Send `project_id` as well as the grant ID.
     Misses, revoked grants, project-secret setup rows (`sk_proj`), owning-team
     (`relation=team`) rows and grants of another project all return `404`.
@@ -29,14 +29,14 @@ get:
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/grant-id.yaml
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - name: expand
       in: query
       required: false
       description: |
         Extra principal fields to add onto `user` or `team`. It takes the same
         values and needs the same `user.read` and `team.read` scopes as
-        `POST /grants/query`.
+        `POST /platform/projects/{project_id}/grants/query`.
       schema:
         type: array
         uniqueItems: true
@@ -93,7 +93,7 @@ delete:
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/grant-id.yaml
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   responses:
     '204':
       description: The grant was revoked.

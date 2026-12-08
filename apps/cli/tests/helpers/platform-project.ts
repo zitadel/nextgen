@@ -77,7 +77,7 @@ export async function aProjectDirectory(
  */
 async function aProjectWithPrimaryOrigin(name: string): Promise<{ id: string; secret: string }> {
   const { id, project_secret: secret } = CreatedProject.parse(
-    await callPlatform("/projects", "", { name }),
+    await callPlatform("/platform/projects", "", { name }),
   );
   await callPlatform(`/projects/${id}/origins`, secret, {
     pattern: PRIMARY_ORIGIN,
@@ -99,7 +99,7 @@ async function createdRelease(
   revision: string,
 ): Promise<string> {
   const created = Created.parse(
-    await callPlatform(`/releases?project_id=${project.id}`, project.secret, {
+    await callPlatform(`/projects/${project.id}/releases`, project.secret, {
       pointers: [{ kind: "schema", revision_id: revision }],
     }),
   );
@@ -121,7 +121,7 @@ async function createdDeployment(
   body: object,
 ): Promise<string> {
   const created = Created.parse(
-    await callPlatform(`/deployments?project_id=${project.id}`, project.secret, {
+    await callPlatform(`/projects/${project.id}/deployments`, project.secret, {
       release_id: releaseId,
       ...body,
     }),
@@ -225,7 +225,7 @@ export async function aReleaseServedOn(
  * `primary` only behind the cursor, so a read of the first page alone misses it.
  */
 export function liveAcrossTwoPages(primary: { id: string; release_id: string }) {
-  return http.get(`${PLATFORM_URL}/api/v1/deployments`, ({ request }) => {
+  return http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/deployments`, ({ request }) => {
     const query = new URL(request.url).searchParams;
     if (query.get("live") !== "true") {
       return undefined;

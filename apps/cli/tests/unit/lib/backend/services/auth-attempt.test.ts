@@ -6,7 +6,7 @@ import { rejectionOf } from "@tests/helpers/thrown-value";
 
 import type { ZitadelClient } from "@/lib/backend";
 import { AuthAttemptService } from "@/lib/backend/services/auth-attempt";
-import { answering, type Reply, refusal } from "@tests/helpers/api-answers";
+import { answering, type Reply, refusal, projectOf } from "@tests/helpers/api-answers";
 
 const ORIGIN = "http://localhost:8080";
 
@@ -14,19 +14,19 @@ describe("AuthAttemptService.open", () => {
   it("answers the attempt the server opened", async ({ server, client }) => {
     answering(server, "createAuthAttempt", { attempt_id: "att_1" });
 
-    await expect(new AuthAttemptService(client, ORIGIN).open("proj_1")).resolves.toBe("att_1");
+    await expect(new AuthAttemptService(client, ORIGIN, "proj_1").open()).resolves.toBe("att_1");
   });
 
   it("names the origin the attempt is made from", async ({ server, client }) => {
     const opened = answering(server, "createAuthAttempt", { attempt_id: "att_1" });
 
-    await new AuthAttemptService(client, ORIGIN).open("proj_1");
+    await new AuthAttemptService(client, ORIGIN, "proj_1").open();
 
     expect(
-      opened.map(({ body, headers }) => {
-        return [body, headers.get("origin")];
+      opened.map(({ body, headers, url }) => {
+        return [body, headers.get("origin"), projectOf(url)];
       }),
-    ).toEqual([[{ project_id: "proj_1" }, ORIGIN]]);
+    ).toEqual([[{}, ORIGIN, "proj_1"]]);
   });
 });
 
@@ -46,7 +46,7 @@ describe("AuthAttemptService.prove", () => {
   ): AuthAttemptService {
     answering(server, "createAuthAttemptChallenge", { challenge_id: "chl_1" });
     answering(server, "verifyAuthAttemptChallenge", verify);
-    return new AuthAttemptService(client, ORIGIN);
+    return new AuthAttemptService(client, ORIGIN, "proj_1");
   }
 
   it("answers a proof the server accepted", async ({ server, client }) => {
@@ -64,7 +64,7 @@ describe("AuthAttemptService.prove", () => {
     const issued = answering(server, "createAuthAttemptChallenge", { challenge_id: "chl_1" });
     const verified = answering(server, "verifyAuthAttemptChallenge", { attempt_id: "att_1" });
 
-    await new AuthAttemptService(client, ORIGIN).prove("att_1", "identifier", {
+    await new AuthAttemptService(client, ORIGIN, "proj_1").prove("att_1", "identifier", {
       login_name: "ada@acme.com",
     });
 
@@ -109,7 +109,9 @@ describe("AuthAttemptService.handoff", () => {
   it("answers the one-time token the attempt ended with", async ({ server, client }) => {
     const handedOff = answering(server, "createAuthAttemptHandoff", { handoff_token: "ho_1" });
 
-    await expect(new AuthAttemptService(client, ORIGIN).handoff("att_1")).resolves.toBe("ho_1");
+    await expect(new AuthAttemptService(client, ORIGIN, "proj_1").handoff("att_1")).resolves.toBe(
+      "ho_1",
+    );
     expect(
       handedOff.map(({ params, headers }) => {
         return [params.attempt_id, headers.get("origin")];

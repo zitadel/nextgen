@@ -290,11 +290,8 @@ type GetList<B, T> = Readonly<{
   sortParam?: string extends keyof B ? never : NoInfer<keyof B & string>;
 }>;
 
-/** What a `GET` list's call takes: the client function's query, less what the platform fills. */
-type Query<K extends OperationName> = Omit<
-  NonNullable<Parameters<ZitadelClient[K]>[0]>,
-  "project_id"
->;
+/** What a `GET` list's call takes: the client function's query, after the project it runs in. */
+type Query<K extends OperationName> = NonNullable<Parameters<ZitadelClient[K]>[1]>;
 
 /**
  * Builds a resource's `list` verb. Infers a list's page `P` from `call` and its
@@ -562,29 +559,29 @@ export const RESOURCES = {
         },
       ],
       sorts: ["created_at", "id", "schema", "status", "lifecycle_owner_team_id"],
-      call: ({ client }, body) => {
-        return client.queryUsers(body);
+      call: ({ client, projectId }, body) => {
+        return client.queryUsers(projectId, body);
       },
       items: pagedFunctions.queryUsers.items,
       next: pagedFunctions.queryUsers.next,
     }),
     get: get({
-      call: ({ client }, id) => {
-        return client.getUser(id);
+      call: ({ client, projectId }, id) => {
+        return client.getUser(projectId, id);
       },
       response: GetUserResponse,
     }),
     create: create(CreateUserBody, ({ client, projectId }, body) => {
-      return client.createUser(body, { project_id: projectId });
+      return client.createUser(projectId, body);
     }),
     update: update(
       USER_UPDATE_BODY,
-      ({ client }, id, body) => {
-        return client.updateUser(id, body);
+      ({ client, projectId }, id, body) => {
+        return client.updateUser(projectId, id, body);
       },
       {
-        check: ({ client }, id, body) => {
-          return client.updateUser(id, {
+        check: ({ client, projectId }, id, body) => {
+          return client.updateUser(projectId, id, {
             ...body,
             dry_run: true,
           });
@@ -592,8 +589,8 @@ export const RESOURCES = {
       },
     ),
     delete: {
-      call: ({ client }, id) => {
-        return client.deleteUser(id);
+      call: ({ client, projectId }, id) => {
+        return client.deleteUser(projectId, id);
       },
     },
   }),
@@ -626,27 +623,27 @@ export const RESOURCES = {
       ],
       sorts: ["created_at", "name", "status"],
       call: ({ client, projectId }, body) => {
-        return client.queryTeams(body, { project_id: projectId });
+        return client.queryTeams(projectId, body);
       },
       items: pagedFunctions.queryTeams.items,
       next: pagedFunctions.queryTeams.next,
     }),
     get: get({
-      call: ({ client }, id) => {
-        return client.getTeam(id);
+      call: ({ client, projectId }, id) => {
+        return client.getTeam(projectId, id);
       },
       response: GetTeamResponse,
     }),
     create: create(CreateTeamBody, ({ client, projectId }, body) => {
-      return client.createTeam(body, { project_id: projectId });
+      return client.createTeam(projectId, body);
     }),
-    update: update(UpdateTeamBody, ({ client }, id, body) => {
-      return client.updateTeam(id, body);
+    update: update(UpdateTeamBody, ({ client, projectId }, id, body) => {
+      return client.updateTeam(projectId, id, body);
     }),
     delete: {
       verb: "deactivate",
-      call: ({ client }, id) => {
-        return client.deactivateTeam(id);
+      call: ({ client, projectId }, id) => {
+        return client.deactivateTeam(projectId, id);
       },
     },
   }),
@@ -683,21 +680,21 @@ export const RESOURCES = {
       ],
       sorts: ["created_at", "user_id"],
       call: ({ client, projectId }, body) => {
-        return client.querySessions(body, { project_id: projectId });
+        return client.querySessions(projectId, body);
       },
       items: pagedFunctions.querySessions.items,
       next: pagedFunctions.querySessions.next,
     }),
     get: get({
-      call: ({ client }, id) => {
-        return client.getSession(id);
+      call: ({ client, projectId }, id) => {
+        return client.getSession(projectId, id);
       },
       response: GetSessionResponse,
     }),
     delete: {
       verb: "revoke",
-      call: ({ client }, id) => {
-        return client.revokeSession(id);
+      call: ({ client, projectId }, id) => {
+        return client.revokeSession(projectId, id);
       },
     },
   }),
@@ -792,17 +789,14 @@ export const RESOURCES = {
       sorts: ["occurred_at"],
       sortParam: "order",
       call: ({ client, projectId }: Platform, params: Query<"listEvents">) => {
-        return client.listEvents({
-          project_id: projectId,
-          ...params,
-        });
+        return client.listEvents(projectId, { ...params });
       },
       items: pagedFunctions.listEvents.items,
       next: pagedFunctions.listEvents.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getEvent(id, { project_id: projectId });
+        return client.getEvent(projectId, id);
       },
     }),
   }),
@@ -843,21 +837,21 @@ export const RESOURCES = {
       ],
       sorts: ["created_at", "expires_at", "id"],
       call: ({ client, projectId }, body) => {
-        return client.queryGrants(body, { project_id: projectId });
+        return client.queryGrants(projectId, body);
       },
       items: pagedFunctions.queryGrants.items,
       next: pagedFunctions.queryGrants.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getGrant(id, { project_id: projectId });
+        return client.getGrant(projectId, id);
       },
       response: GetGrantResponse,
     }),
     create: create(
       CreateGrantBody,
       ({ client, projectId }, body) => {
-        return client.createGrant(body, { project_id: projectId }).then((grant) => {
+        return client.createGrant(projectId, body).then((grant) => {
           return grant ?? undefined;
         });
       },
@@ -870,7 +864,7 @@ export const RESOURCES = {
     ),
     delete: {
       call: ({ client, projectId }, id) => {
-        return client.deleteGrant(id, { project_id: projectId });
+        return client.deleteGrant(projectId, id);
       },
     },
   }),
@@ -899,21 +893,21 @@ export const RESOURCES = {
       ],
       sorts: ["slug", "created_at"],
       call: ({ client, projectId }, body) => {
-        return client.queryIdps(body, { project_id: projectId });
+        return client.queryIdps(projectId, body);
       },
       items: pagedFunctions.queryIdps.items,
       next: pagedFunctions.queryIdps.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getIdp(id, { project_id: projectId });
+        return client.getIdp(projectId, id);
       },
       response: GetIdpResponse,
     }),
     create: create(
       PublishIdpBody,
       ({ client, projectId }, body) => {
-        return client.publishIdp(body, { project_id: projectId });
+        return client.publishIdp(projectId, body);
       },
       {
         root: "idp",
@@ -946,14 +940,14 @@ export const RESOURCES = {
       ],
       sorts: ["slug", "created_at"],
       call: ({ client, projectId }, body) => {
-        return client.queryApplications(body, { project_id: projectId });
+        return client.queryApplications(projectId, body);
       },
       items: pagedFunctions.queryApplications.items,
       next: pagedFunctions.queryApplications.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getApplication(id, { project_id: projectId });
+        return client.getApplication(projectId, id);
       },
       response: GetApplicationResponse,
     }),
@@ -1063,17 +1057,14 @@ export const RESOURCES = {
     list: list({
       item: ListReleasesResponse.shape.releases.element,
       call: ({ client, projectId }: Platform, params: Query<"listReleases">) => {
-        return client.listReleases({
-          ...params,
-          project_id: projectId,
-        });
+        return client.listReleases(projectId, { ...params });
       },
       items: pagedFunctions.listReleases.items,
       next: pagedFunctions.listReleases.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getRelease(id, { project_id: projectId });
+        return client.getRelease(projectId, id);
       },
       response: GetReleaseResponse,
       sections: async (release, tabulate) => {

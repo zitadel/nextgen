@@ -8,6 +8,7 @@ import { formatDateTime } from "@/lib/date";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -19,9 +20,9 @@ vi.mock("@/auth/session", async (importOriginal) => {
 
 // Absolute base so requests parse under jsdom/undici and MSW can intercept.
 const API = "http://localhost/api/v1";
-const RELEASES_URL = `${API}/releases`;
-const DEPLOYMENTS_URL = `${API}/deployments`;
-const PROJECT_URL = `${API}/projects/proj_test`;
+const RELEASES_URL = `${API}/projects/:projectId/releases`;
+const DEPLOYMENTS_URL = `${API}/projects/:projectId/deployments`;
+const PROJECT_URL = `${API}/platform/projects/proj_test`;
 
 const CREATED_AT = "2026-07-12T16:59:04Z";
 
@@ -100,10 +101,10 @@ function serveDeployments(history: unknown[] = []) {
 function servePointers() {
   serveDeployments();
   server.use(
-    http.get(`${API}/schemas/sch_1`, () =>
+    http.get(`${API}/projects/:projectId/schemas/sch_1`, () =>
       HttpResponse.json({ id: "sch_1", schema: SCHEMA, metadata: { created_at: CREATED_AT } }),
     ),
-    http.get(`${API}/flow_definitions/flow_1`, () =>
+    http.get(`${API}/projects/:projectId/flow_definitions/flow_1`, () =>
       HttpResponse.json({
         id: "flow_1",
         project_id: "proj_test",
@@ -112,7 +113,7 @@ function servePointers() {
         updated_at: CREATED_AT,
       }),
     ),
-    http.get(`${API}/branding/br_1`, () =>
+    http.get(`${API}/projects/:projectId/branding/br_1`, () =>
       HttpResponse.json({ id: "br_1", created_at: CREATED_AT, branding: BRANDING }),
     ),
   );
@@ -185,8 +186,8 @@ describe("release detail", () => {
           }),
         ),
       ),
-      http.get(`${API}/policies/revisions/polrev_1`, ({ request }) => {
-        requestedProject = new URL(request.url).searchParams.get("project_id");
+      http.get(`${API}/projects/:projectId/policies/revisions/polrev_1`, ({ request }) => {
+        requestedProject = projectOf(request.url);
         return HttpResponse.json({
           id: "pol_1",
           revision_id: "polrev_1",
@@ -226,8 +227,8 @@ describe("release detail", () => {
           }),
         ),
       ),
-      http.get(`${API}/applications/revisions/apprev_1`, ({ request }) => {
-        requestedProject = new URL(request.url).searchParams.get("project_id");
+      http.get(`${API}/projects/:projectId/applications/revisions/apprev_1`, ({ request }) => {
+        requestedProject = projectOf(request.url);
         return HttpResponse.json({
           id: "app_1",
           revision_id: "apprev_1",
@@ -258,7 +259,7 @@ describe("release detail", () => {
           }),
         ),
       ),
-      http.get(`${API}/policies/revisions/polrev_gone`, () =>
+      http.get(`${API}/projects/:projectId/policies/revisions/polrev_gone`, () =>
         HttpResponse.json(
           { code: "pol.not_found", message: "Policy revision not found" },
           { status: 404 },
@@ -282,7 +283,7 @@ describe("release detail", () => {
           }),
         ),
       ),
-      http.get(`${API}/schemas/sch_gone`, () =>
+      http.get(`${API}/projects/:projectId/schemas/sch_gone`, () =>
         HttpResponse.json(
           { code: "schema.not_found", message: "Schema not found" },
           { status: 404 },
@@ -389,19 +390,19 @@ describe("release detail", () => {
     const seen: string[] = [];
     server.use(
       http.get(DEPLOYMENTS_URL, ({ request }) => {
-        seen.push(`deployments:${new URL(request.url).searchParams.get("project_id")}`);
+        seen.push(`deployments:${projectOf(request.url)}`);
         return HttpResponse.json({ deployments: [] });
       }),
       http.get(`${RELEASES_URL}/rel_1`, ({ request }) => {
-        seen.push(`release:${new URL(request.url).searchParams.get("project_id")}`);
+        seen.push(`release:${projectOf(request.url)}`);
         return HttpResponse.json(
           release({
             pointers: [{ kind: "schema", handle: "human-user", revision_id: "sch_1" }],
           }),
         );
       }),
-      http.get(`${API}/schemas/sch_1`, ({ request }) => {
-        seen.push(`schema:${new URL(request.url).searchParams.get("project_id")}`);
+      http.get(`${API}/projects/:projectId/schemas/sch_1`, ({ request }) => {
+        seen.push(`schema:${projectOf(request.url)}`);
         return HttpResponse.json({
           id: "sch_1",
           schema: SCHEMA,
@@ -434,18 +435,18 @@ describe("release actions", () => {
     servePointers();
     let revoked: string | null | undefined;
     server.use(
-      http.get(`${API}/releases/rel_1`, () =>
+      http.get(`${API}/projects/:projectId/releases/rel_1`, () =>
         HttpResponse.json(revoked === undefined ? release() : release({ revoked_at: revoked })),
       ),
       http.get(DEPLOYMENTS_URL, () =>
         HttpResponse.json({ deployments: [deployment("dep_old", { status: "inactive" })] }),
       ),
-      http.post(`${API}/releases/rel_1/revoke`, ({ request }) => {
+      http.post(`${API}/projects/:projectId/releases/rel_1/revoke`, ({ request }) => {
         revoked = "2026-10-21T10:00:00Z";
         return HttpResponse.json(
           release({
             revoked_at: revoked,
-            project_id: new URL(request.url).searchParams.get("project_id"),
+            project_id: projectOf(request.url),
           }),
         );
       }),
@@ -471,9 +472,9 @@ describe("release actions", () => {
     servePointers();
     let posted = false;
     server.use(
-      http.get(`${API}/releases/rel_1`, () => HttpResponse.json(release())),
+      http.get(`${API}/projects/:projectId/releases/rel_1`, () => HttpResponse.json(release())),
       http.get(DEPLOYMENTS_URL, () => HttpResponse.json({ deployments: [deployment("dep_live")] })),
-      http.post(`${API}/releases/rel_1/revoke`, () => {
+      http.post(`${API}/projects/:projectId/releases/rel_1/revoke`, () => {
         posted = true;
         return HttpResponse.json({ code: "rel.in_use", message: "in use" }, { status: 409 });
       }),
@@ -494,12 +495,12 @@ describe("release actions", () => {
     servePointers();
     let reads = 0;
     server.use(
-      http.get(`${API}/releases/rel_1`, () => {
+      http.get(`${API}/projects/:projectId/releases/rel_1`, () => {
         reads += 1;
         return HttpResponse.json(release());
       }),
       http.get(DEPLOYMENTS_URL, () => HttpResponse.json({ deployments: [] })),
-      http.post(`${API}/releases/rel_1/revoke`, () =>
+      http.post(`${API}/projects/:projectId/releases/rel_1/revoke`, () =>
         HttpResponse.json(
           {
             code: "rel.in_use",
@@ -526,7 +527,7 @@ describe("release actions", () => {
   it("offers a first deploy, and no rollback, while the primary origins never served it", async () => {
     servePointers();
     server.use(
-      http.get(`${API}/releases/rel_1`, () => HttpResponse.json(release())),
+      http.get(`${API}/projects/:projectId/releases/rel_1`, () => HttpResponse.json(release())),
       http.get(PROJECT_URL, () => HttpResponse.json(ORIGINS_PROJECT)),
     );
     await renderAt("/releases/rel_1");
@@ -542,7 +543,7 @@ describe("release actions", () => {
     servePointers();
     let posted: { deploymentId: string; projectId: string | null; body: unknown } | undefined;
     server.use(
-      http.get(`${API}/releases/rel_1`, () => HttpResponse.json(release())),
+      http.get(`${API}/projects/:projectId/releases/rel_1`, () => HttpResponse.json(release())),
       http.get(PROJECT_URL, () => HttpResponse.json(ORIGINS_PROJECT)),
       http.get(DEPLOYMENTS_URL, () =>
         HttpResponse.json({
@@ -552,17 +553,20 @@ describe("release actions", () => {
           ],
         }),
       ),
-      http.post(`${API}/deployments/:id/rollback`, async ({ request, params }) => {
-        posted = {
-          deploymentId: String(params.id),
-          projectId: new URL(request.url).searchParams.get("project_id"),
-          body: await request.json(),
-        };
-        return HttpResponse.json(
-          deployment("dep_new", { metadata: { reason: "rollback", rollback_to: "dep_mine" } }),
-          { status: 201 },
-        );
-      }),
+      http.post(
+        `${API}/projects/:projectId/deployments/:id/rollback`,
+        async ({ request, params }) => {
+          posted = {
+            deploymentId: String(params.id),
+            projectId: projectOf(request.url),
+            body: await request.json(),
+          };
+          return HttpResponse.json(
+            deployment("dep_new", { metadata: { reason: "rollback", rollback_to: "dep_mine" } }),
+            { status: 201 },
+          );
+        },
+      ),
     );
     await renderAt("/releases/rel_1");
 
@@ -591,7 +595,7 @@ describe("release actions", () => {
   it("offers no actions on a revoked release", async () => {
     servePointers();
     server.use(
-      http.get(`${API}/releases/rel_1`, () =>
+      http.get(`${API}/projects/:projectId/releases/rel_1`, () =>
         HttpResponse.json(release({ revoked_at: "2026-10-01T00:00:00Z" })),
       ),
     );
@@ -607,7 +611,7 @@ describe("redeploy", () => {
     servePointers();
     let posted: unknown;
     server.use(
-      http.get(`${API}/releases/rel_1`, () => HttpResponse.json(release())),
+      http.get(`${API}/projects/:projectId/releases/rel_1`, () => HttpResponse.json(release())),
       http.get(PROJECT_URL, () =>
         HttpResponse.json({
           id: "proj_test",
@@ -668,7 +672,7 @@ describe("release OAuth", () => {
           }),
         ),
       ),
-      http.get(`${API}/oauth_settings/oauthset_1`, () =>
+      http.get(`${API}/projects/:projectId/oauth_settings/oauthset_1`, () =>
         HttpResponse.json({ id: "oauthset_1", created_at: CREATED_AT, oauth: { enabled: true } }),
       ),
     );

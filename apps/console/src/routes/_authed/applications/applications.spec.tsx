@@ -7,6 +7,7 @@ import { CLI_DEPLOY } from "@/components/cli-hint";
 import { server } from "@/test/msw";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -18,7 +19,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 
 // Absolute base so requests parse under jsdom/undici and MSW can intercept.
 const API = "http://localhost/api/v1";
-const APPLICATION_URL = `${API}/applications/app_1`;
+const APPLICATION_URL = `${API}/projects/:projectId/applications/app_1`;
 
 const WEB = {
   slug: "web",
@@ -174,7 +175,7 @@ describe("application detail", () => {
     let requestedProject: string | null = null;
     server.use(
       http.get(APPLICATION_URL, ({ request }) => {
-        requestedProject = new URL(request.url).searchParams.get("project_id");
+        requestedProject = projectOf(request.url);
         return HttpResponse.json(application());
       }),
     );

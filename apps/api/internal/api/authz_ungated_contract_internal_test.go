@@ -40,15 +40,15 @@ type runtimeRow struct {
 }
 
 var runtimePlaneOperations = []runtimeRow{
-	{op: "CreateAuthAttempt", carriesProject: true, emptyAccepted: true},
-	{op: "GetAuthAttempt"},
-	{op: "CreateAuthAttemptChallenge", adjust: func(t *testing.T, a opArgs) {
+	{op: "CreateAuthAttempt", carriesProject: true},
+	{op: "GetAuthAttempt", carriesProject: true},
+	{op: "CreateAuthAttemptChallenge", carriesProject: true, adjust: func(t *testing.T, a opArgs) {
 		argOf[api.IssueChallengeRequest](t, a).Method = api.ChallengeMethodIdentifier
 	}},
-	{op: "VerifyAuthAttemptChallenge", adjust: func(t *testing.T, a opArgs) {
+	{op: "VerifyAuthAttemptChallenge", carriesProject: true, adjust: func(t *testing.T, a opArgs) {
 		argOf[api.VerifyChallengeRequest](t, a).OneOf = api.NewIdentifierProofVerifyChallengeRequestSum(api.IdentifierProof{LoginName: "alice"})
 	}},
-	{op: "CreateAuthAttemptHandoff"},
+	{op: "CreateAuthAttemptHandoff", carriesProject: true},
 	{op: "CreateSession", carriesProject: true, serve: func(f *gateFixture, asked *[]string) {
 		f.sessions.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, in service.CreateSessionInput) (*domain.Session, error) {
 			*asked = append(*asked, in.ProjectID)
@@ -268,8 +268,11 @@ func TestSelfServiceHoldsTheSessionToItsProject(t *testing.T) {
 			t.Run(op+"/"+caller.name, func(t *testing.T) {
 				t.Parallel()
 				f := newGateFixture(t, false)
+				// A platform operation holds its session to the platform
+				// project, which its path does not name.
+				f.handler.platformProjectID = contractTarget
 				args := buildOpArgs(t, op, "", gateCall{project: contractTarget})
-				require.True(t, args.namedProject, "%s takes no project_id: nothing holds its session to a project", op)
+				require.True(t, args.namedProject || op == string(api.ListMyProjectsOperation), "%s takes no project_id: nothing holds its session to a project", op)
 
 				err := callOperation(t, f.handler, op, args, caller.scope, token)
 

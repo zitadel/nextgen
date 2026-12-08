@@ -14,7 +14,7 @@ delete:
 
     Removing the last active member of a team that owns a project is refused
     with `409 proj.last_owner`, which names those projects: add another member
-    to the team with `createTeamMembership` (`POST /teams/{team_id}/memberships`),
+    to the team with `createTeamMembership` (`POST /projects/{project_id}/teams/{team_id}/memberships`),
     then try again.
 
     Removing a member ends the roles the team gave them, so it is held to the
@@ -28,6 +28,7 @@ delete:
   tags:
     - Teams
   parameters:
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../../components/parameters/team-id-path.yaml
     - $ref: ../../../../../components/parameters/user-id.yaml
   security:

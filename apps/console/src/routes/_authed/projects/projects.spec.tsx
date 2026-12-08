@@ -18,7 +18,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 // `GET /users/me/projects`: the projects the signed-in person can act on, read
 // with the session cookie (#1237). Not `POST /projects/query`, which the server
 // pins to the calling credential's one home project.
-const PROJECTS_URL = "http://localhost/api/v1/users/me/projects";
+const PROJECTS_URL = "http://localhost/api/v1/platform/me/projects";
 
 /** A project as `GET /users/me/projects` lists it. */
 function listed(id: string, name: string) {
@@ -288,7 +288,7 @@ describe("projects screen", () => {
   it("never asks the scope-pinned project query", async () => {
     let pinned = 0;
     server.use(
-      http.post("http://localhost/api/v1/projects/query", () => {
+      http.post("http://localhost/api/v1/platform/projects/query", () => {
         pinned += 1;
         return HttpResponse.json({ projects: [] });
       }),
@@ -610,7 +610,7 @@ describe("projects screen", () => {
   // On localhost the cookie may hold an app's session. Every read of the list
   // names the console's project, so the server refuses that session instead of
   // listing the app user's projects.
-  it("names the console's project in every read of the list", async () => {
+  it("reads the list on the platform's path, naming no project, on every page", async () => {
     _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_platform" });
     const reads: URLSearchParams[] = [];
     server.use(
@@ -638,9 +638,7 @@ describe("projects screen", () => {
     // The guard's and the switcher's shared read, the screen's and Load more.
     expect(reads.some((params) => !params.has("limit"))).toBe(true);
     expect(reads.some((params) => params.get("page_token") === "page-2")).toBe(true);
-    expect(reads.map((params) => params.get("project_id"))).toEqual(
-      reads.map(() => "proj_platform"),
-    );
+    expect(reads.map((params) => params.get("project_id"))).toEqual(reads.map(() => null));
     // And every read leaves the reserved platform project out: the root draws
     // it, and it is never a project to choose (D42).
     expect(reads.map((params) => params.get("exclude_platform"))).toEqual(reads.map(() => "true"));
@@ -662,7 +660,7 @@ describe("projects screen", () => {
         }),
       ),
       // The root's pages ask whether the person may act on it; here they may not.
-      http.get("*/api/v1/projects/proj_platform", () =>
+      http.get("*/api/v1/platform/projects/proj_platform", () =>
         HttpResponse.json({ code: "proj.not_found", message: "Not found" }, { status: 404 }),
       ),
     );
@@ -730,7 +728,9 @@ describe("project picker", () => {
       http.get(PROJECTS_URL, () =>
         HttpResponse.json({ projects: [listed("proj_1", "River"), listed("proj_2", "Delta")] }),
       ),
-      http.get("http://localhost/api/v1/events", () => HttpResponse.json({ events: [] })),
+      http.get(`http://localhost/api/v1/projects/:projectId/events`, () =>
+        HttpResponse.json({ events: [] }),
+      ),
     );
     const router = await renderProjects(TO_EVENTS);
 

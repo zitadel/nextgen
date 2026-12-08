@@ -174,7 +174,7 @@ export function agentsGuidanceSection(ctx: PatchContext): string {
       : ctx.framework.id === "nuxt"
         ? "Your app's own chrome (header navigation, account menus) reads session state with the auto-imported `useAuth()` composable — seeded from the server on every render by the scaffolded auth plugin. Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so the state is fresh on every page load."
         : (sessionHookParagraph(ctx.framework.id) ??
-          'Your app\'s own chrome (header navigation, account menus) can read session state from the same-origin `/__nextgen/api/v1/sessions/me?project_id=<project id>`, naming the project id the app passes to `configureZitadel()` — the same server-answered read the session card performs. Fetch with `credentials: "include"`, `cache: "no-store"`, and `Accept: application/json`; treat 200 as signed-in only with a non-empty `user_id` and that `project_id`, and signed-out only for the canonical error envelope `401/auth.unauthorized`, `403/sess.project_mismatch` (a session of another project on the same host, such as the console\'s on localhost) or `404/sess.not_found`. Any other response is unknown/error, never signed-out. Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page load.');
+          'Your app\'s own chrome (header navigation, account menus) can read session state from the same-origin `/__nextgen/api/v1/projects/<project id>/sessions/me`, naming the project id the app passes to `configureZitadel()` — the same server-answered read the session card performs. Fetch with `credentials: "include"`, `cache: "no-store"`, and `Accept: application/json`; treat 200 as signed-in only with a non-empty `user_id` and that `project_id`, and signed-out only for the canonical error envelope `401/auth.unauthorized`, `403/sess.project_mismatch` (a session of another project on the same host, such as the console\'s on localhost) or `404/sess.not_found`. Any other response is unknown/error, never signed-out. Sign-in and sign-out navigate (`post-sign-in-url` / `post-sign-out-url`), so chrome re-reads on the next page load.');
   // Where sign-in lands is otherwise only in the SDK's type comments, so an
   // app that protects a checkout cannot tell whether the visitor returns to it.
   const returnPathParagraph =
@@ -249,7 +249,7 @@ function movePortCommand(ctx: PatchContext): string {
 }
 
 /** What every session hook reads, and that it takes no arguments. */
-const HOOK_READS = `It takes no arguments: it reads the project and proxy path that \`configureZitadel()\` set up in the browser page, then makes a no-store read of the same-origin \`${PROXY_PATH}/api/v1/sessions/me?project_id=…\` that the session card itself uses, shared by every component on the page.`;
+const HOOK_READS = `It takes no arguments: it reads the project and proxy path that \`configureZitadel()\` set up in the browser page, then makes a no-store read of the same-origin \`${PROXY_PATH}/api/v1/projects/<project id>/sessions/me\` that the session card itself uses, shared by every component on the page.`;
 
 /** Where the hook does not work, and what a route guard uses instead. */
 const HOOK_GUARDS =

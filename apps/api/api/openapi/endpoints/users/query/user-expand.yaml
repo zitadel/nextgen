@@ -8,8 +8,8 @@ description: |
     is omitted entirely when not requested and `[]` when the user has none, so
     "did not ask" is distinguishable from "there are none". Embedded lists are
     capped and are not paginated: past the cap the user carries
-    `teams_truncated: true` and the whole list is read with `listUserTeams` (`GET /users/{user_id}/teams`)
-    (`GET /users/{user_id}/teams`).
+    `teams_truncated: true` and the whole list is read with `listUserTeams` (`GET /projects/{project_id}/users/{user_id}/teams`)
+    (`GET /projects/{project_id}/users/{user_id}/teams`).
 
     Membership is team participation, not lifecycle ownership. The
     owning team stays at `metadata.lifecycle_owner_team_id`.
@@ -19,7 +19,7 @@ description: |
   - `lifecycle_owner_team`: the team that owns the user's identity lifecycle,
     as `metadata.lifecycle_owner_team`. It resolves the ID already carried at
     `metadata.lifecycle_owner_team_id`, and serves the same representation as
-    `getTeam` (`GET /teams/{team_id}`). The property is omitted when not requested and
+    `getTeam` (`GET /projects/{project_id}/teams/{team_id}`). The property is omitted when not requested and
     `null` when the user is self-owned. One team, so no cap and no truncation
     flag.
 

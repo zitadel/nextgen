@@ -36,7 +36,7 @@ describe("NewProjectCard", () => {
 
   it("names the residency the person picks where the server needs one", async () => {
     server.use(
-      http.get("*/api/v1/residencies", () =>
+      http.get("*/api/v1/platform/residencies", () =>
         HttpResponse.json({
           residencies: [
             { id: "eu", name: "Europe (EU + UK)", jurisdiction: "EU" },

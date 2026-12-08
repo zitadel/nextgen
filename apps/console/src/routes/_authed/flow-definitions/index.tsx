@@ -47,8 +47,7 @@ export const Route = createFileRoute("/_authed/flow-definitions/")({
     // `latest` because this is a directory of flows, not a revision history:
     // publishing under an existing name generates a new row, and only the newest
     // one is the flow.
-    const page = await api.listFlowDefinitions({
-      project_id: requireProjectScope(deps.project),
+    const page = await api.listFlowDefinitions(requireProjectScope(deps.project), {
       revisions: "latest",
       expand: ["user_schema"],
     });

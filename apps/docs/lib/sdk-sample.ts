@@ -155,7 +155,7 @@ function setup(auth: Authentication, csrf: boolean): string[] {
       `const session = getApi(${project});`,
       "",
       "// A write the session cookie authenticates carries the session's CSRF token.",
-      "const { csrf_token } = await session.getMySessionCsrfToken();",
+      `const { csrf_token } = await session.getMySessionCsrfToken(${JSON.stringify(exampleProjectId)});`,
       "const api = createZitadelApi(",
       "  session.client.with({",
       "    fetch: (input, init) => {",

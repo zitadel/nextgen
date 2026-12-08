@@ -8,7 +8,7 @@ description: |
   project held under it, and a name absent here is left alone. A name whose
   value is `null` is removed (RFC 7386), so one request can enter, replace and
   remove names together. That is also the way to remove several at once.
-  `DELETE /variables/{variable_name}` remains the way to remove exactly one
+  `DELETE /projects/{project_id}/variables/{variable_name}` remains the way to remove exactly one
   name and be told whether it was there.
 
   Removing a name the project does not hold is not an error: a patch states

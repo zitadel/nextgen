@@ -6,10 +6,10 @@ post:
     Starts a WebAuthn registration ceremony for the user and returns the
     creation options for `navigator.credentials.create()`. A passkey is
     registered in two steps: this one returns options for the browser, and
-    `completeUserPasskeyRegistration` (`POST /users/{user_id}/passkeys/registrations/{registration_id}`) verifies the browser's answer.
+    `completeUserPasskeyRegistration` (`POST /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}`) verifies the browser's answer.
 
     Complete the ceremony with
-    `POST /users/{user_id}/passkeys/registrations/{registration_id}` within five
+    `POST /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}` within five
     minutes, using the `registration_id` this response returns. Credentials
     already registered for the user are excluded automatically.
 
@@ -27,6 +27,7 @@ post:
   tags:
     - Users
   parameters:
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../../components/parameters/user-id.yaml
   security:
     - oauth2:

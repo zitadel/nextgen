@@ -463,7 +463,7 @@ describe("setup", () => {
             server: MOCK_SERVER_URL,
             original: {
               status: 404,
-              url: `${MOCK_SERVER_URL}/api/v1/projects`,
+              url: `${MOCK_SERVER_URL}/api/v1/platform/projects`,
               body: { raw: "<html>not here</html>" },
             },
           },
@@ -505,7 +505,7 @@ describe("setup", () => {
             server: MOCK_SERVER_URL,
             original: {
               status: 503,
-              url: `${MOCK_SERVER_URL}/api/v1/residencies`,
+              url: `${MOCK_SERVER_URL}/api/v1/platform/residencies`,
               body: { code: "unavailable", message: "down" },
             },
           },
@@ -566,7 +566,10 @@ describe("setup", () => {
           ],
           details: {
             server: MOCK_SERVER_URL,
-            original: { url: `${MOCK_SERVER_URL}/api/v1/residencies`, reason: "unreachable" },
+            original: {
+              url: `${MOCK_SERVER_URL}/api/v1/platform/residencies`,
+              reason: "unreachable",
+            },
           },
         });
       });

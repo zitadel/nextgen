@@ -1,3 +1,4 @@
+import { useProjectScope } from "@/features/projects/project-scope";
 import { readUserNames } from "@/features/users/api";
 import { useAsync } from "@/hooks/use-async";
 
@@ -21,9 +22,14 @@ function namedUsers(rows: readonly ProjectEvent[]): string[] {
  * before, and for a user without a name. Callers draw the ID until then.
  */
 export function useNamesOf(ids: readonly string[]): ReadonlyMap<string, string> {
+  const projectId = useProjectScope();
   const sorted = [...new Set(ids)].sort();
-  const key = sorted.join(",");
-  return useAsync(sorted.length ? () => readUserNames(sorted) : null, EMPTY, [key]) ?? EMPTY;
+  const key = `${projectId ?? ""}:${sorted.join(",")}`;
+  return (
+    useAsync(projectId && sorted.length ? () => readUserNames(projectId, sorted) : null, EMPTY, [
+      key,
+    ]) ?? EMPTY
+  );
 }
 
 /** What the users the rows name are called: Events' rows, by ID. */

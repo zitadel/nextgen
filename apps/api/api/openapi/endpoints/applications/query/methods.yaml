@@ -9,7 +9,7 @@ post:
     `client_id` in `definition`.
 
     The list holds both the applications a release declares and the ones
-    registered through `publishApplication` (`POST /applications`). An entry
+    registered through `publishApplication` (`POST /projects/{project_id}/applications`). An entry
     with `declared: true` comes from a release: to change it, edit its file
     under `.zitadel/applications/` and deploy. An entry with
     `declared: false` is registered: to change it, call `publishApplication`.
@@ -25,7 +25,7 @@ post:
         - application.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the applications of a project.
     required: true

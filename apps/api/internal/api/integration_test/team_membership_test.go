@@ -28,6 +28,7 @@ func TestTeamMembership(t *testing.T) {
 	member, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	member.SetSessionToken(platformSessionCookie(t, userID).Value)
+	member.SetProject(harness.EnsurePlatformProject(t).ID)
 	readsProject := func(t *testing.T) bool {
 		t.Helper()
 		resp, err := member.GetProject(t.Context(), api.GetProjectParams{ProjectID: api.ProjectID(f.customer.ID)})

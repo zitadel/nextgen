@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -90,12 +89,6 @@ const (
 	placementMissTTL = 10 * time.Second
 	placementMax     = 50000
 )
-
-// PlatformRouteCookie tells the edge that the console's project calls go to
-// a cell directly (vercel.json): a control plane with cells sets it. It says
-// nothing about the person; a cell authenticates the session cookie beside
-// it.
-const PlatformRouteCookie = "zitadel_cells"
 
 // heartbeatDDL is the control plane's heartbeat and platform epoch. The epoch
 // is raised by an operator after an unplanned promotion of a copy (writes the
@@ -759,14 +752,4 @@ func (d *Directory) beat(ctx context.Context) error {
 		ON CONFLICT (id) DO UPDATE SET at = EXCLUDED.at
 		WHERE cell_platform_heartbeat.source = 'app' OR cell_platform_heartbeat.at < clock_timestamp() - interval '5 seconds'`)
 	return err
-}
-
-// setPlatformRouteCookie sets the edge's routing cookie on a control plane's
-// answer when the request did not carry it.
-func setPlatformRouteCookie(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(PlatformRouteCookie); err == nil && c.Value == "local" {
-		return
-	}
-	http.SetCookie(w, &http.Cookie{Name: PlatformRouteCookie, Value: "local", Path: "/", MaxAge: 3600,
-		Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }

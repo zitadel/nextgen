@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { scopedParams } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -15,10 +16,10 @@ vi.mock("@/auth/session", async (importOriginal) => {
 });
 
 // Absolute base so requests parse under jsdom/undici and MSW can intercept.
-const FLOWS_URL = "http://localhost/api/v1/flow_definitions";
-const FLOW_URL = "http://localhost/api/v1/flow_definitions/flow_1";
-const SCHEMAS_URL = "http://localhost/api/v1/schemas";
-const BRANDING_URL = "http://localhost/api/v1/branding";
+const FLOWS_URL = `http://localhost/api/v1/projects/:projectId/flow_definitions`;
+const FLOW_URL = `http://localhost/api/v1/projects/:projectId/flow_definitions/flow_1`;
+const SCHEMAS_URL = `http://localhost/api/v1/projects/:projectId/schemas`;
+const BRANDING_URL = `http://localhost/api/v1/projects/:projectId/branding`;
 
 /**
  * A definition serving both purposes out of order, so the row's fixed purpose
@@ -151,7 +152,7 @@ describe("login flows list", () => {
         http.get(FLOWS_URL, () =>
           HttpResponse.json({ code: "req.invalid", message: "invalid" }, { status: 400 }),
         ),
-        http.get("http://localhost/api/v1/users/me/projects", () =>
+        http.get("http://localhost/api/v1/platform/me/projects", () =>
           HttpResponse.json({ projects: [] }),
         ),
       );
@@ -221,11 +222,11 @@ describe("login flow detail", () => {
     const queries: URLSearchParams[] = [];
     server.use(
       http.get(FLOW_URL, () => HttpResponse.json(DETAIL_RESPONSE)),
-      http.get("*/api/v1/projects/proj_other", () =>
+      http.get("*/api/v1/platform/projects/proj_other", () =>
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
       http.get(SCHEMAS_URL, ({ request }) => {
-        queries.push(new URL(request.url).searchParams);
+        queries.push(scopedParams(request.url));
         return HttpResponse.json(schemasResponse());
       }),
     );

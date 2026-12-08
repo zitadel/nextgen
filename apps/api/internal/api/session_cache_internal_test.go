@@ -59,8 +59,7 @@ func TestWithSessionStateNoStoreCoversTheSpec(t *testing.T) {
 			if !strings.Contains(string(out), "cache-control-private-no-store.yaml") {
 				continue
 			}
-			// Under the prefix and, until 1.0.0, at the root (ADR 077).
-			for _, spelling := range []string{client.PathPrefix + path, path} {
+			for _, spelling := range []string{client.PathPrefix + path} {
 				rec := httptest.NewRecorder()
 				WithSessionStateNoStore(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).
 					ServeHTTP(rec, httptest.NewRequest(http.MethodGet, spelling, nil))
@@ -73,6 +72,6 @@ func TestWithSessionStateNoStoreCoversTheSpec(t *testing.T) {
 	}
 	// The test must find something to check, or a moved spec file would turn it
 	// into a silent pass.
-	require.Contains(t, covered, "/sessions/me")
-	require.Contains(t, covered, "/sessions/me/csrf")
+	require.Contains(t, covered, "/projects/{project_id}/sessions/me")
+	require.Contains(t, covered, "/projects/{project_id}/sessions/me/csrf")
 }

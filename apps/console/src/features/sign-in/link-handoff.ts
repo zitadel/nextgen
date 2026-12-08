@@ -24,11 +24,7 @@ export async function exchangeLinkHandoff(handoffToken: string): Promise<void> {
   // resolved, so it carries no key; this one carries the publishable key the
   // exchange requires.
   await createZitadelApi(new ZitadelClient({ baseUrl: apiBase, token: getPublishableKey() }))
-    .exchangeHandoff(
-      { handoff_token: handoffToken },
-      { project_id: projectId },
-      { credentials: "include" },
-    )
+    .exchangeHandoff(projectId, { handoff_token: handoffToken }, { credentials: "include" })
     // Fall through to the widget.
     .catch(() => undefined);
 }

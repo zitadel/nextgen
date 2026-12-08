@@ -27,7 +27,7 @@ properties:
       user is self-owned. This is a single team and a different concept from
       the user's team memberships: it decides who may deprovision the user, not
       which teams the user collaborates in. Memberships are their own paginated
-      resource, read with `listUserTeams` (`GET /users/{user_id}/teams`).
+      resource, read with `listUserTeams` (`GET /projects/{project_id}/users/{user_id}/teams`).
     oneOf:
       - type: string
       - type: 'null'
@@ -48,7 +48,7 @@ properties:
       `null` already means self-owned. Do not treat the two cases above as the
       complete set.
 
-      This is the same representation `getTeam` (`GET /teams/{team_id}`)
+      This is the same representation `getTeam` (`GET /projects/{project_id}/teams/{team_id}`)
       serves. It is a single team, not a collection, so it carries no cap and
       no truncation flag.
     oneOf:

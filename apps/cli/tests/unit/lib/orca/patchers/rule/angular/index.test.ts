@@ -97,8 +97,8 @@ describe("the generated proxy.conf.cjs, loaded as Node loads it", () => {
     ) as Record<string, { target: string; rewrite: (path: string) => string }>;
 
     expect(conf["/__nextgen"]?.target).toBe("https://zitadel.example.com");
-    expect(conf["/__nextgen"]?.rewrite("/__nextgen/api/v1/sessions/exchange")).toBe(
-      "/api/v1/sessions/exchange",
+    expect(conf["/__nextgen"]?.rewrite("/__nextgen/api/v1/projects/proj_1/sessions/exchange")).toBe(
+      `/api/v1/projects/proj_1/sessions/exchange`,
     );
   });
 

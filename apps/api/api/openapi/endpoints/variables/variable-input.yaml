@@ -12,7 +12,7 @@ description: |
   what lets one request enter, replace and remove names together. Removing a
   name the project does not hold is not an error, because a patch states what
   the project holds afterwards and that name is already absent.
-  `DELETE /variables/{variable_name}` addresses one name deliberately and
+  `DELETE /projects/{project_id}/variables/{variable_name}` addresses one name deliberately and
   still answers `var.not_found` there.
 
   A `null` is a removal wherever it appears. A body built from client state, in

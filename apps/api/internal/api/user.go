@@ -49,7 +49,7 @@ func (h *Handler) CreateUser(ctx context.Context, req *api.CreateUserRequest, pa
 // DeleteUser asks admin on the user's project and the cover check: deleting
 // a user locks them out of everything they hold (ADR 094 §4).
 func (h *Handler) DeleteUser(ctx context.Context, params api.DeleteUserParams) (api.DeleteUserRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opDelete)
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), string(params.UserID), userAccess, opDelete)
 	if err != nil {
 		if errors.Is(err, errResourceGone) {
 			return &api.DeleteUserNoContent{}, nil
@@ -77,7 +77,7 @@ func (h *Handler) DeleteUser(ctx context.Context, params api.DeleteUserParams) (
 // otherwise.
 func (h *Handler) QueryUsers(ctx context.Context, req *api.QueryUsersRequest, params api.QueryUsersParams) (api.QueryUsersRes, error) {
 	scopeCtx, _ := GetScopeContext(ctx)
-	projectID := listProjectID(ctx, params.ProjectID)
+	projectID := listProjectID(ctx, api.NewOptProjectID(params.ProjectID))
 	ctx, projectWide, err := h.requireProjectListAccess(ctx, projectID, userAccess, domain.ResourceKindUser)
 	if err != nil {
 		return nil, err
@@ -166,7 +166,7 @@ func filtersOnTeamID(filters []api.QueryUsersRequestFilterItem) bool {
 }
 
 func (h *Handler) ListUserPasskeys(ctx context.Context, params api.ListUserPasskeysParams) (api.ListUserPasskeysRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opRead)
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), string(params.UserID), userAccess, opRead)
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +187,7 @@ func (h *Handler) ListUserPasskeys(ctx context.Context, params api.ListUserPassk
 // ListMyPasskeys serves the signed-in user's own passkeys on the session alone,
 // the read ListUserPasskeys answers for a caller who may read the user.
 func (h *Handler) ListMyPasskeys(ctx context.Context, params api.ListMyPasskeysParams) (api.ListMyPasskeysRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, api.NewOptProjectID(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func userPasskeysResponse(passkeys []*domain.UserPasskey, nextPage string) api.L
 }
 
 func (h *Handler) ListUserIdentityLinks(ctx context.Context, params api.ListUserIdentityLinksParams) (api.ListUserIdentityLinksRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opRead)
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), string(params.UserID), userAccess, opRead)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +246,7 @@ func (h *Handler) ListUserIdentityLinks(ctx context.Context, params api.ListUser
 // session alone, the read ListUserIdentityLinks answers for a caller who may
 // read the user.
 func (h *Handler) ListMyIdentityLinks(ctx context.Context, params api.ListMyIdentityLinksParams) (api.ListMyIdentityLinksRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, api.NewOptProjectID(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +287,7 @@ func userIdentityLinksResponse(links []*domain.IDPIdentityLink, nextPage string)
 // page without resolving ids one by one. Lifecycle ownership is a different
 // question and stays on the user itself (ADR 024).
 func (h *Handler) ListUserTeams(ctx context.Context, params api.ListUserTeamsParams) (api.ListUserTeamsRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opRead)
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), string(params.UserID), userAccess, opRead)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +312,7 @@ func (h *Handler) ListUserTeams(ctx context.Context, params api.ListUserTeamsPar
 // ListMyTeams lists the teams of the cookie's user, held to project_id when the
 // caller names one (requireSelf).
 func (h *Handler) ListMyTeams(ctx context.Context, params api.ListMyTeamsParams) (api.ListMyTeamsRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, api.NewOptProjectID(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -343,7 +343,7 @@ func userTeamsResponse(teams *service.ListUserTeamsOutput) api.ListUserTeamsResp
 }
 
 func (h *Handler) GetUser(ctx context.Context, params api.GetUserParams) (api.GetUserRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opRead)
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), string(params.UserID), userAccess, opRead)
 	if err != nil {
 		return nil, err
 	}
@@ -369,7 +369,7 @@ func (h *Handler) GetUser(ctx context.Context, params api.GetUserParams) (api.Ge
 }
 
 func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, params api.UpdateUserParams) (api.UpdateUserRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opWrite)
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), string(params.UserID), userAccess, opWrite)
 	if err != nil {
 		return nil, err
 	}
@@ -381,7 +381,7 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 		// Changing what a sign-in identifies the user by is a takeover path:
 		// it asks admin and the cover check, on every project (ADR 094 §4).
 		IdentifierChange: func(ctx context.Context) error {
-			if _, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opAdminWrite); err != nil {
+			if _, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), string(params.UserID), userAccess, opAdminWrite); err != nil {
 				return err
 			}
 			return h.requireUserCover(ctx, userAccess, projectID, string(params.UserID))
@@ -409,7 +409,7 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 // UpdateMyUser updates the user of the cookie's session, held to project_id when
 // the caller names one (requireSelf).
 func (h *Handler) UpdateMyUser(ctx context.Context, req *api.PatchMyUserRequest, params api.UpdateMyUserParams) (api.UpdateMyUserRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, api.NewOptProjectID(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -433,7 +433,7 @@ func (h *Handler) UpdateMyUser(ctx context.Context, req *api.PatchMyUserRequest,
 // SetUserPassword sets another user's password: the credential tier, which
 // asks admin on the user's project and the cover check (ADR 094 §4).
 func (h *Handler) SetUserPassword(ctx context.Context, req *api.SetUserPasswordRequest, params api.SetUserPasswordParams) (api.SetUserPasswordRes, error) {
-	projectID, err := h.requireCredentialTier(ctx, string(params.UserID))
+	projectID, err := h.requireCredentialTier(ctx, string(params.ProjectID), string(params.UserID))
 	if err != nil {
 		return nil, err
 	}
@@ -460,7 +460,7 @@ func (h *Handler) SetUserPassword(ctx context.Context, req *api.SetUserPasswordR
 }
 
 func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPasswordStateParams) (api.GetUserPasswordStateRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opRead)
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), string(params.UserID), userAccess, opRead)
 	if err != nil {
 		return nil, err
 	}
@@ -479,7 +479,7 @@ func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPa
 // session alone, the read GetUserPasswordState answers for a caller who may
 // read the user.
 func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswordStateParams) (api.GetMyPasswordStateRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, api.NewOptProjectID(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -507,7 +507,7 @@ func userPasswordState(setAt *time.Time) api.UserPasswordState {
 // GetMyUser reads the user of the cookie's session, held to project_id when the
 // caller names one (requireSelf).
 func (h *Handler) GetMyUser(ctx context.Context, params api.GetMyUserParams) (api.GetMyUserRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, api.NewOptProjectID(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -521,7 +521,7 @@ func (h *Handler) GetMyUser(ctx context.Context, params api.GetMyUserParams) (ap
 // GetMyUserSchema reads the schema of the cookie's user, held to project_id when
 // the caller names one (requireSelf).
 func (h *Handler) GetMyUserSchema(ctx context.Context, params api.GetMyUserSchemaParams) (api.GetMyUserSchemaRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, api.NewOptProjectID(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -710,8 +710,8 @@ func userAttributeFieldPaths(attrs domain.UserAttributesDetails) domain.InvalidF
 // requireCredentialTier gates a write of another user's sign-in factor (ADR
 // 094 §4): admin on the user's project, then the cover check. It returns the
 // user's project.
-func (h *Handler) requireCredentialTier(ctx context.Context, userID string) (string, error) {
-	projectID, err := h.requireResourceAccess(ctx, userID, userAccess, opAdminWrite)
+func (h *Handler) requireCredentialTier(ctx context.Context, projectHint, userID string) (string, error) {
+	projectID, err := h.requireResourceAccessInProject(ctx, projectHint, userID, userAccess, opAdminWrite)
 	if err != nil {
 		return "", err
 	}

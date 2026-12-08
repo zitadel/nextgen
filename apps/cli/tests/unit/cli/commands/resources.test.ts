@@ -59,6 +59,7 @@ import {
   type ResourceDescriptor,
 } from "@/cli/core/crud";
 import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpers/run-cli";
+import { projectOf } from "@tests/helpers/api-answers";
 
 const SERVER = "https://preview.zitadel.com";
 const OPERATIONS = ["equals", "greater_than"] as const;
@@ -174,9 +175,9 @@ describe("resource registry", () => {
     await writeFile(file, "ZITADEL_PROJECT_ID=proj_staging\nZITADEL_PROJECT_SECRET=sk_staging\n");
     const seen: { project: string | null; authorization: string | null }[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/teams/query`, ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams/query`, ({ request }) => {
         seen.push({
-          project: new URL(request.url).searchParams.get("project_id"),
+          project: projectOf(request.url),
           authorization: request.headers.get("authorization"),
         });
         return HttpResponse.json({ teams: [] });
@@ -310,7 +311,7 @@ describe("user list", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, async ({ request }) => {
         bodies.push(await request.json());
         expect(request.headers.get("authorization")).toBe("Bearer sk_proj_test_full");
         return HttpResponse.json({
@@ -358,7 +359,7 @@ describe("user list", () => {
     await makeProject(cwd);
     const tokens: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, async ({ request }) => {
         const body = (await request.json()) as { page_token?: string };
         tokens.push(body.page_token ?? null);
         return body.page_token
@@ -380,7 +381,7 @@ describe("user list", () => {
     const tokens: unknown[] = [];
     server.use(
       http.post<never, { page_token?: string }>(
-        `${SERVER}/api/v1/users/query`,
+        `${SERVER}/api/v1/projects/:projectId/users/query`,
         async ({ request }) => {
           const body = await request.json();
           tokens.push(body.page_token ?? null);
@@ -403,7 +404,7 @@ describe("user list", () => {
     await makeProject(cwd);
     const tokens: (string | null)[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/events`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/events`, ({ request }) => {
         const token = new URL(request.url).searchParams.get("page_token");
         tokens.push(token);
         return HttpResponse.json({
@@ -424,7 +425,7 @@ describe("user list", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({
           users: [{ ...user("user_1"), identifier: "a\u001b[2J" }],
           next_page_token: "p\u001b2",
@@ -457,7 +458,7 @@ describe("user list", () => {
   it("emits tab-separated rows when stdout is not a terminal", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1"), user("user_2")] }),
       ),
     );
@@ -488,7 +489,7 @@ describe("user list", () => {
   it("takes --plain to force the machine form", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -510,7 +511,11 @@ describe("user list", () => {
 describe("get rendering", () => {
   it("lays the record out field by field on a terminal", async ({ server, dir: cwd, terminal }) => {
     await makeProject(cwd);
-    server.use(http.get(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))));
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
+    );
 
     terminal.tty(true);
 
@@ -537,7 +542,11 @@ describe("get rendering", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    server.use(http.get(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))));
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
+    );
 
     const res = await runCliForTest([
       "user",
@@ -560,7 +569,11 @@ describe("get rendering", () => {
 
   it("takes --fields on a terminal too", async ({ server, dir: cwd, terminal }) => {
     await makeProject(cwd);
-    server.use(http.get(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))));
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
+    );
 
     terminal.tty(true);
 
@@ -588,7 +601,7 @@ describe("get rendering", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/policies/pol_1`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/policies/pol_1`, () =>
         HttpResponse.json({
           id: "pol_1",
           revision_id: "polrev_1",
@@ -625,7 +638,7 @@ describe("get rendering", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/policies/pol_1`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/policies/pol_1`, () =>
         HttpResponse.json({
           id: "pol_1",
           revision_id: "polrev_1",
@@ -670,8 +683,8 @@ describe("policy", () => {
   it("gets a policy by id", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/policies/pol_1`, ({ request }) => {
-        expect(new URL(request.url).searchParams.get("project_id")).toBe("proj_test");
+      http.get(`${SERVER}/api/v1/projects/:projectId/policies/pol_1`, ({ request }) => {
+        expect(projectOf(request.url)).toBe("proj_test");
         return HttpResponse.json(policy);
       }),
     );
@@ -686,7 +699,7 @@ describe("policy", () => {
     await makeProject(cwd);
     const queries: URLSearchParams[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/policies`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/policies`, ({ request }) => {
         queries.push(new URL(request.url).searchParams);
         return HttpResponse.json({ policies: [policy], next_page_token: null });
       }),
@@ -705,7 +718,7 @@ describe("policy", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/policies`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/policies`, () =>
         HttpResponse.json({ policies: [], next_page_token: null }),
       ),
     );
@@ -731,7 +744,7 @@ describe("policy", () => {
     await makeProject(cwd);
     const queries: URLSearchParams[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/policies`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/policies`, ({ request }) => {
         queries.push(new URL(request.url).searchParams);
         return HttpResponse.json({ policies: [policy], next_page_token: null });
       }),
@@ -753,7 +766,11 @@ describe("policy", () => {
 describe("user get / create / update / delete", () => {
   it("gets one user by id", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
-    server.use(http.get(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))));
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
+    );
     const res = await run(cwd, ["user", "get", "user_1"]);
     expect(res.exitCode).toBe(0);
     const json = parseJson(res.stdout) as { data: { id: string } };
@@ -763,7 +780,7 @@ describe("user get / create / update / delete", () => {
   it("maps a platform 404 to E_NOT_FOUND", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/users/user_missing`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_missing`, () =>
         HttpResponse.json({ code: "user.not_found", message: "no such user" }, { status: 404 }),
       ),
     );
@@ -780,7 +797,7 @@ describe("user get / create / update / delete", () => {
     const urls: string[] = [];
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/users`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users`, async ({ request }) => {
         urls.push(request.url);
         bodies.push(await request.json());
         return HttpResponse.json(user("user_new"), { status: 201 });
@@ -793,7 +810,7 @@ describe("user get / create / update / delete", () => {
       JSON.stringify({ schema: "sch_default", attributes: { email: "new@example.com" } }),
     ]);
     expect(res.exitCode).toBe(0);
-    expect(new URL(urls.at(-1) ?? "").searchParams.get("project_id")).toBe("proj_test");
+    expect(projectOf(urls.at(-1) ?? "")).toBe("proj_test");
     expect(bodies.at(-1)).toEqual({
       schema: "sch_default",
       attributes: { email: "new@example.com" },
@@ -808,7 +825,7 @@ describe("user get / create / update / delete", () => {
     const file = join(cwd, "user.json");
     await writeFile(file, JSON.stringify({ schema: "sch_default", attributes: {} }));
     server.use(
-      http.post(`${SERVER}/api/v1/users`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users`, () =>
         HttpResponse.json(user("user_file"), { status: 201 }),
       ),
     );
@@ -860,7 +877,7 @@ describe("user get / create / update / delete", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"));
       }),
@@ -883,7 +900,7 @@ describe("user get / create / update / delete", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"));
       }),
@@ -913,7 +930,7 @@ describe("user get / create / update / delete", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"));
       }),
@@ -940,7 +957,7 @@ describe("user get / create / update / delete", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, () =>
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
         HttpResponse.json(
           {
             code: "req.invalid",
@@ -980,7 +997,7 @@ describe("user get / create / update / delete", () => {
     await makeProject(cwd);
     const hits: true[] = [];
     server.use(
-      http.delete(`${SERVER}/api/v1/users/user_1`, () => {
+      http.delete(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () => {
         hits.push(true);
         return new HttpResponse(null, { status: 204 });
       }),
@@ -1142,7 +1159,7 @@ describe("piped output", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -1175,7 +1192,7 @@ describe("the drain spinner", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ code: "boom" }, { status: 500 }),
       ),
     );
@@ -1218,7 +1235,11 @@ describe("field validation is independent of the data", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    server.use(http.post(`${SERVER}/api/v1/users/query`, () => HttpResponse.json({ users: [] })));
+    server.use(
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
+        HttpResponse.json({ users: [] }),
+      ),
+    );
 
     const res = await run(cwd, ["user", "list", "--fields", "id,emial"]);
     expect(res.exitCode).toBe(3);
@@ -1230,7 +1251,7 @@ describe("field validation is independent of the data", () => {
   it("accepts a path under the open attributes record", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -1244,7 +1265,7 @@ describe("chosen columns", () => {
   it("takes --fields, resolving nested paths", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -1274,7 +1295,7 @@ describe("chosen columns", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -1300,7 +1321,11 @@ describe("chosen columns", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    server.use(http.get(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))));
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
+    );
 
     const res = await run(cwd, ["user", "get", "user_1", "--fields", "nope"]);
     expect(res.exitCode).toBe(3);
@@ -1312,7 +1337,7 @@ describe("chosen columns", () => {
   it("rejects an empty --fields", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -1331,7 +1356,7 @@ describe("next page suggestion", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")], next_page_token: "p2" }),
       ),
     );
@@ -1358,7 +1383,7 @@ describe("next page suggestion", () => {
   it("repeats the named parameters of a GET-backed list", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/events`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/events`, () =>
         HttpResponse.json({ events: [{ id: "evt_1" }], next_page_token: "p2" }),
       ),
     );
@@ -1384,7 +1409,7 @@ describe("next page suggestion", () => {
   it("quotes a value a shell would otherwise split", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/teams/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams/query`, () =>
         HttpResponse.json({ teams: [], next_page_token: "p2" }),
       ),
     );
@@ -1398,7 +1423,7 @@ describe("next page suggestion", () => {
   it("suggests nothing on the last page", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -1416,7 +1441,7 @@ describe("next page suggestion", () => {
     const pages = [{ users: [user("user_1")], next_page_token: "p2" }, { users: [user("user_2")] }];
     const served = vi.fn();
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () => {
         served();
         return HttpResponse.json(pages[served.mock.calls.length - 1] ?? {});
       }),
@@ -1433,8 +1458,10 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/teams/query`, () => HttpResponse.json({ teams: [] })),
-      http.post(`${SERVER}/api/v1/teams`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams/query`, () =>
+        HttpResponse.json({ teams: [] }),
+      ),
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "team_1", name: "platform" }, { status: 201 });
       }),
@@ -1449,7 +1476,7 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/users`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"), { status: 201 });
       }),
@@ -1476,7 +1503,7 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/teams`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "team_1", name: "flag-wins" }, { status: 201 });
       }),
@@ -1540,7 +1567,7 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/grants`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/platform/projects/:projectId/grants`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "asgn_1" }, { status: 201 });
       }),
@@ -1592,7 +1619,7 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/teams/team_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/teams/team_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "team_1", name: "renamed" });
       }),
@@ -1639,7 +1666,7 @@ describe("nested bodies", () => {
   const capturingIdps = (server: SetupServer): { idp?: Record<string, unknown> }[] => {
     const seen: { idp?: Record<string, unknown> }[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/idps`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/idps`, async ({ request }) => {
         seen.push((await request.json()) as { idp?: Record<string, unknown> });
         return HttpResponse.json({ id: "idp_1", slug: "acme-sso" }, { status: 201 });
       }),
@@ -1760,7 +1787,7 @@ describe("nested bodies", () => {
     );
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/users`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"), { status: 201 });
       }),
@@ -1805,7 +1832,7 @@ describe("nested bodies", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/projects/prj_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/platform/projects/prj_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "prj_1", name: "p" });
       }),
@@ -1880,7 +1907,11 @@ describe("an empty list writes nothing", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    server.use(http.post(`${SERVER}/api/v1/users/query`, () => HttpResponse.json({ users: [] })));
+    server.use(
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
+        HttpResponse.json({ users: [] }),
+      ),
+    );
 
     const res = await runCliForTest([
       "user",
@@ -1898,7 +1929,11 @@ describe("an empty list writes nothing", () => {
 
   it("still reports the empty page in the envelope", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
-    server.use(http.post(`${SERVER}/api/v1/users/query`, () => HttpResponse.json({ users: [] })));
+    server.use(
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
+        HttpResponse.json({ users: [] }),
+      ),
+    );
 
     const res = await run(cwd, ["user", "list"]);
     expect((parseJson(res.stdout) as { data: { count: number } }).data.count).toBe(0);
@@ -1912,7 +1947,10 @@ describe("delete outcomes", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.delete(`${SERVER}/api/v1/teams/team_1`, () => new HttpResponse(null, { status: 204 })),
+      http.delete(
+        `${SERVER}/api/v1/projects/:projectId/teams/team_1`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
     );
 
     const res = await run(cwd, ["team", "deactivate", "team_1", "--force"]);
@@ -1928,7 +1966,10 @@ describe("delete outcomes", () => {
   it("still reports a user delete as deleted", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.delete(`${SERVER}/api/v1/users/user_1`, () => new HttpResponse(null, { status: 204 })),
+      http.delete(
+        `${SERVER}/api/v1/projects/:projectId/users/user_1`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
     );
 
     const res = await run(cwd, ["user", "delete", "user_1", "--force"]);
@@ -1944,7 +1985,7 @@ describe("page tokens are opaque", () => {
   it("quotes a token that would otherwise be split by a shell", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")], next_page_token: "tok en;rm -rf /" }),
       ),
     );
@@ -1960,7 +2001,7 @@ describe("other resources", () => {
     await makeProject(cwd);
     server.use(
       http.delete(
-        `${SERVER}/api/v1/sessions/sess_1`,
+        `${SERVER}/api/v1/projects/:projectId/sessions/sess_1`,
         () => new HttpResponse(null, { status: 204 }),
       ),
     );
@@ -1977,14 +2018,14 @@ describe("other resources", () => {
     await makeProject(cwd);
     const urls: string[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/teams/query`, ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams/query`, ({ request }) => {
         urls.push(request.url);
         return HttpResponse.json({ teams: [] });
       }),
     );
     const res = await run(cwd, ["team", "list"]);
     expect(res.exitCode).toBe(0);
-    expect(new URL(urls.at(-1) ?? "").searchParams.get("project_id")).toBe("proj_test");
+    expect(projectOf(urls.at(-1) ?? "")).toBe("proj_test");
   });
 
   it("event list sends the shared filter grammar as query parameters", async ({
@@ -1994,7 +2035,7 @@ describe("other resources", () => {
     await makeProject(cwd);
     const urls: string[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/events`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/events`, ({ request }) => {
         urls.push(request.url);
         return HttpResponse.json({
           events: [{ id: "evt_1", event_type: "user.created", category: "entity" }],
@@ -2025,7 +2066,8 @@ describe("other resources", () => {
     ]);
     expect(res.exitCode).toBe(0);
     const params = new URL(urls.at(-1) ?? "").searchParams;
-    expect(params.get("project_id")).toBe("proj_test");
+    expect(projectOf(urls.at(-1))).toBe("proj_test");
+    expect(params.has("project_id")).toBe(false);
     expect(params.getAll("category")).toEqual(["entity", "auth"]);
     // The chain one sign-in, invitation or claim took, by its events' ID.
     expect(params.get("correlation_id")).toBe("corr_6c1f0d2be4a94c0f9a3d5b7e8f102a4c");
@@ -2044,7 +2086,7 @@ describe("other resources", () => {
     await makeProject(cwd);
     const urls: string[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/events`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/events`, ({ request }) => {
         urls.push(request.url);
         return HttpResponse.json({ events: [] });
       }),
@@ -2076,7 +2118,7 @@ describe("configuration resources are read-only", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({
           schemas: [
@@ -2101,7 +2143,7 @@ describe("configuration resources are read-only", () => {
 
     expect(res.exitCode).toBe(0);
     expect(urls.at(-1)?.searchParams.get("object_type")).toBe("human-user");
-    expect(urls.at(-1)?.searchParams.get("project_id")).toBe("proj_test");
+    expect(projectOf(urls.at(-1))).toBe("proj_test");
     expect(urls.at(-1)?.searchParams.get("limit")).toBe("5");
     const json = parseJson(res.stdout) as { data: { items: Array<{ id: string }> } };
     expect(json.data.items.map((s) => s.id)).toEqual(["sch_1"]);
@@ -2114,7 +2156,7 @@ describe("configuration resources are read-only", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/branding`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/branding`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({
           branding: [{ id: "brand_1", created_at: "2026-01-01T00:00:00Z" }],
@@ -2126,7 +2168,7 @@ describe("configuration resources are read-only", () => {
     const res = await run(cwd, ["branding", "list", "--limit", "5"]);
 
     expect(res.exitCode).toBe(0);
-    expect(urls.at(-1)?.searchParams.get("project_id")).toBe("proj_test");
+    expect(projectOf(urls.at(-1))).toBe("proj_test");
     expect(urls.at(-1)?.searchParams.get("limit")).toBe("5");
     const json = parseJson(res.stdout) as {
       data: { items: Array<{ id: string }>; next_page_token: string | null };
@@ -2144,7 +2186,7 @@ describe("schema list shows the current schemas, not the history", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({
           schemas: [
@@ -2176,7 +2218,7 @@ describe("schema list shows the current schemas, not the history", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({ schemas: [] });
       }),
@@ -2192,7 +2234,7 @@ describe("schema list shows the current schemas, not the history", () => {
     await makeProject(cwd);
     const seen: Array<string | null> = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
         seen.push(new URL(request.url).searchParams.get("revisions"));
         return HttpResponse.json({ schemas: [] });
       }),
@@ -2211,7 +2253,7 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     await makeProject(cwd);
     const paths: string[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas/sch_04`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas/sch_04`, ({ request }) => {
         paths.push(new URL(request.url).pathname);
         return HttpResponse.json({ id: "sch_04", schema: { objectType: "human-user" } });
       }),
@@ -2220,7 +2262,7 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     const res = await run(cwd, ["schema", "get", "sch_04"]);
 
     expect(res.exitCode).toBe(0);
-    expect(paths.at(-1)).toBe("/api/v1/schemas/sch_04");
+    expect(paths.at(-1)).toBe(`/api/v1/projects/proj_test/schemas/sch_04`);
   });
 
   // A customer's `$id` is any string the API accepts, so the client has to
@@ -2231,7 +2273,7 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     const id = "https://zitadel.com/schemas/v1/default-human-user.json";
     const paths: string[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas/:id`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas/:id`, ({ request }) => {
         paths.push(new URL(request.url).pathname);
         return HttpResponse.json({ id, schema: { objectType: "human-user" } });
       }),
@@ -2240,7 +2282,7 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     const res = await run(cwd, ["schema", "get", id]);
 
     expect(res.exitCode).toBe(0);
-    expect(paths.at(-1)).toBe(`/api/v1/schemas/${encodeURIComponent(id)}`);
+    expect(paths.at(-1)).toBe(`/api/v1/projects/proj_test/schemas/${encodeURIComponent(id)}`);
     const json = parseJson(res.stdout) as { data: { id: string } };
     expect(json.data.id).toBe(id);
   });
@@ -2254,7 +2296,7 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     await makeProject(cwd);
     const paths: string[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas/:id`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas/:id`, ({ request }) => {
         paths.push(new URL(request.url).pathname);
         return HttpResponse.json({ id: "urn:example:human", schema: { objectType: "human-user" } });
       }),
@@ -2263,7 +2305,9 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     const res = await run(cwd, ["schema", "get", "urn:example:human"]);
 
     expect(res.exitCode).toBe(0);
-    expect(paths.at(-1)).toBe(`/api/v1/schemas/${encodeURIComponent("urn:example:human")}`);
+    expect(paths.at(-1)).toBe(
+      `/api/v1/projects/proj_test/schemas/${encodeURIComponent("urn:example:human")}`,
+    );
   });
 
   it("resolves an object type to its current revision once the fetch 404s", async ({
@@ -2273,8 +2317,11 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas/:id`, () => new HttpResponse(null, { status: 404 })),
-      http.get(`${SERVER}/api/v1/schemas`, ({ request }) => {
+      http.get(
+        `${SERVER}/api/v1/projects/:projectId/schemas/:id`,
+        () => new HttpResponse(null, { status: 404 }),
+      ),
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({
           schemas: [{ id: "sch_04", schema: { objectType: "human-user", kind: "user-schema" } }],
@@ -2297,8 +2344,13 @@ describe("a schema or flow is addressable by name as well as by id", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/schemas/:id`, () => new HttpResponse(null, { status: 404 })),
-      http.get(`${SERVER}/api/v1/schemas`, () => HttpResponse.json({ schemas: [] })),
+      http.get(
+        `${SERVER}/api/v1/projects/:projectId/schemas/:id`,
+        () => new HttpResponse(null, { status: 404 }),
+      ),
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, () =>
+        HttpResponse.json({ schemas: [] }),
+      ),
     );
 
     const res = await run(cwd, ["schema", "get", "nonexistent"]);
@@ -2315,8 +2367,11 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     await makeProject(cwd);
     const hits: true[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas/:id`, () => new HttpResponse(null, { status: 500 })),
-      http.get(`${SERVER}/api/v1/schemas`, () => {
+      http.get(
+        `${SERVER}/api/v1/projects/:projectId/schemas/:id`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, () => {
         hits.push(true);
         return HttpResponse.json({ schemas: [] });
       }),
@@ -2334,7 +2389,7 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/flow_definitions`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/flow_definitions`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({
           flow_definitions: [{ id: "flowdef_9", flow_definition: { name: "default-login" } }],
@@ -2358,7 +2413,7 @@ describe("flow definitions list the current flows", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/flow_definitions`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/flow_definitions`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({ flow_definitions: [] });
       }),
@@ -2374,7 +2429,7 @@ describe("flow definitions list the current flows", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/flow_definitions`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/flow_definitions`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({ flow_definitions: [] });
       }),
@@ -2464,12 +2519,12 @@ describe("the registry builders", () => {
   const users = list({
     body: QueryUsersBody,
     item: QueryUsersResponse.shape.users.element,
-    call: ({ client }, body) => client.queryUsers(body),
+    call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
     items: (page) => page.users,
     next: (page) => page.next_page_token,
   });
   const user = get({
-    call: ({ client }, id) => client.getUser(id),
+    call: ({ client, projectId }, id) => client.getUser(projectId, id),
     response: GetUserResponse,
   });
 
@@ -2602,7 +2657,7 @@ describe("the registry builders", () => {
   it("refuses items the page does not hold", () => {
     list({
       body: QueryUsersBody,
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       // @ts-expect-error the page holds its users under `users`
       items: (page) => page.user,
       next: (page) => page.next_page_token,
@@ -2612,7 +2667,7 @@ describe("the registry builders", () => {
   it("takes an unpaged list without a cursor", () => {
     const branding = list({
       paged: false,
-      call: ({ client, projectId }) => client.listBranding({ project_id: projectId }),
+      call: ({ client, projectId }) => client.listBranding(projectId),
       items: (page) => page.branding,
     });
 
@@ -2623,7 +2678,7 @@ describe("the registry builders", () => {
     // @ts-expect-error a paged list reads its cursor with `next`
     list({
       body: QueryUsersBody,
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       items: (page: QueryUsers200) => page.users,
     });
   });
@@ -2633,7 +2688,7 @@ describe("the registry builders", () => {
       body: QueryUsersBody,
       // @ts-expect-error a user query filters by `status`, not `state`
       filters: [{ field: "state", operations: ["equals"] }],
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       items: (page: QueryUsers200) => page.users,
       next: (page: QueryUsers200) => page.next_page_token,
     });
@@ -2644,7 +2699,7 @@ describe("the registry builders", () => {
       body: QueryUsersBody,
       // @ts-expect-error a user query sorts by `created_at`, not `created`
       sorts: ["created"],
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       items: (page: QueryUsers200) => page.users,
       next: (page: QueryUsers200) => page.next_page_token,
     });
@@ -2655,7 +2710,7 @@ describe("the registry builders", () => {
     list({
       filters: [{ field: "objectType", operations: ["equals"] }],
       call: ({ client, projectId }: Platform, params: Omit<ListSchemasParams, "project_id">) =>
-        client.listSchemas({ ...params, project_id: projectId }),
+        client.listSchemas(projectId, { ...params }),
       items: (page: ListSchemas200) => page.schemas,
       next: (page: ListSchemas200) => page.next_page_token,
     });
@@ -2667,7 +2722,7 @@ describe("the registry builders", () => {
       // @ts-expect-error schemas take no `order` parameter
       sortParam: "order",
       call: ({ client, projectId }: Platform, params: Omit<ListSchemasParams, "project_id">) =>
-        client.listSchemas({ ...params, project_id: projectId }),
+        client.listSchemas(projectId, { ...params }),
       items: (page: ListSchemas200) => page.schemas,
       next: (page: ListSchemas200) => page.next_page_token,
     });
@@ -2678,7 +2733,7 @@ describe("the registry builders", () => {
       body: QueryUsersBody,
       // @ts-expect-error a user query takes no `ends_with` operation
       filters: [{ field: "status", operations: ["ends_with"] }],
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       items: (page: QueryUsers200) => page.users,
       next: (page: QueryUsers200) => page.next_page_token,
     });
@@ -2689,7 +2744,7 @@ describe("the registry builders", () => {
     list({
       filters: [{ field: "revisions", operations: ["equals"], values: ["all", "newest"] }],
       call: ({ client, projectId }: Platform, params: Omit<ListSchemasParams, "project_id">) =>
-        client.listSchemas({ ...params, project_id: projectId }),
+        client.listSchemas(projectId, { ...params }),
       items: (page: ListSchemas200) => page.schemas,
       next: (page: ListSchemas200) => page.next_page_token,
     });
@@ -2700,7 +2755,7 @@ describe("the registry builders", () => {
     list({
       filters: [{ field: "revisions", operations: ["equals"], default: "newest" }],
       call: ({ client, projectId }: Platform, params: Omit<ListSchemasParams, "project_id">) =>
-        client.listSchemas({ ...params, project_id: projectId }),
+        client.listSchemas(projectId, { ...params }),
       items: (page: ListSchemas200) => page.schemas,
       next: (page: ListSchemas200) => page.next_page_token,
     });
@@ -2716,7 +2771,7 @@ describe("the registry builders", () => {
         },
       ],
       call: ({ client, projectId }: Platform, params: Omit<ListEventsParams, "project_id">) =>
-        client.listEvents({ ...params, project_id: projectId }),
+        client.listEvents(projectId, { ...params }),
       items: (page: ListEvents200) => page.events,
       next: (page: ListEvents200) => page.next_page_token,
     });
@@ -2738,7 +2793,7 @@ describe("the registry builders", () => {
       body: QueryUsersBody,
       // @ts-expect-error a user query applies every repeat of a field, so none widens
       filters: [{ field: "status", operations: ["equals"], combine: "or" }],
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       items: (page: QueryUsers200) => page.users,
       next: (page: QueryUsers200) => page.next_page_token,
     });
@@ -2749,7 +2804,7 @@ describe("the registry builders", () => {
       // @ts-expect-error events take one `actor_id`, so its repeats cannot widen
       filters: [{ field: "actor_id", operations: ["equals"], combine: "or" }],
       call: ({ client, projectId }: Platform, params: Omit<ListEventsParams, "project_id">) =>
-        client.listEvents({ ...params, project_id: projectId }),
+        client.listEvents(projectId, { ...params }),
       items: (page: ListEvents200) => page.events,
       next: (page: ListEvents200) => page.next_page_token,
     });
@@ -2760,7 +2815,7 @@ describe("the registry builders", () => {
     list({
       filters: [{ field: "event_type", operations: ["equals"] }],
       call: ({ client, projectId }: Platform, params: Omit<ListEventsParams, "project_id">) =>
-        client.listEvents({ ...params, project_id: projectId }),
+        client.listEvents(projectId, { ...params }),
       items: (page: ListEvents200) => page.events,
       next: (page: ListEvents200) => page.next_page_token,
     });
@@ -2777,7 +2832,7 @@ describe("the registry builders", () => {
         },
       ],
       call: ({ client, projectId }: Platform, params: Omit<ListEventsParams, "project_id">) =>
-        client.listEvents({ ...params, project_id: projectId }),
+        client.listEvents(projectId, { ...params }),
       items: (page: ListEvents200) => page.events,
       next: (page: ListEvents200) => page.next_page_token,
     });
@@ -2788,7 +2843,7 @@ describe("the registry builders", () => {
     list({
       filters: [{ field: "created_after", operations: ["greater_than"] }],
       call: ({ client, projectId }: Platform, params: Omit<ListEventsParams, "project_id">) =>
-        client.listEvents({ ...params, project_id: projectId }),
+        client.listEvents(projectId, { ...params }),
       items: (page: ListEvents200) => page.events,
       next: (page: ListEvents200) => page.next_page_token,
     });
@@ -2800,7 +2855,7 @@ describe("the registry builders", () => {
       sorts: ["occured_at"],
       sortParam: "order",
       call: ({ client, projectId }: Platform, params: Omit<ListEventsParams, "project_id">) =>
-        client.listEvents({ ...params, project_id: projectId }),
+        client.listEvents(projectId, { ...params }),
       items: (page: ListEvents200) => page.events,
       next: (page: ListEvents200) => page.next_page_token,
     });
@@ -2818,7 +2873,7 @@ describe("the registry builders", () => {
       // @ts-expect-error an untyped parameter would check no filter, so none is taken
       filters: [{ field: "object_type", operations: ["equals"] }],
       call: ({ client, projectId }: Platform, params: Json) =>
-        client.listSchemas({ ...params, project_id: projectId }),
+        client.listSchemas(projectId, { ...params }),
       items: (page: ListSchemas200) => page.schemas,
       next: (page: ListSchemas200) => page.next_page_token,
     });
@@ -2828,7 +2883,7 @@ describe("the registry builders", () => {
     const filtered = list({
       filters: [{ field: "filter", operations: ["equals"] }],
       call: ({ client, projectId }: Platform, _params: { filter?: string }) =>
-        client.listSchemas({ project_id: projectId }),
+        client.listSchemas(projectId),
       items: (page) => page.schemas,
       next: (page) => page.next_page_token,
     });
@@ -2841,7 +2896,7 @@ describe("the registry builders", () => {
       body: QueryUsersBody,
       // @ts-expect-error a team's schema does not parse into a listed user
       item: GetTeamResponse,
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       items: (page) => page.users,
       next: (page) => page.next_page_token,
     });
@@ -2849,7 +2904,7 @@ describe("the registry builders", () => {
 
   it("refuses a response schema of another operation", () => {
     get({
-      call: ({ client }, id) => client.getUser(id),
+      call: ({ client, projectId }, id) => client.getUser(projectId, id),
       // @ts-expect-error a team's schema does not parse into a user
       response: GetTeamResponse,
     });
@@ -3002,7 +3057,11 @@ describe("an id the CLI refuses", () => {
 describe("a record read with --fields", () => {
   it("is cut to the fields named under --json", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
-    server.use(http.get(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))));
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
+    );
 
     const res = await run(cwd, ["user", "get", "user_1", "--fields", "id", "--json"]);
 
@@ -3021,7 +3080,7 @@ describe("an update that removes fields", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"));
       }),
@@ -3037,7 +3096,7 @@ describe("an update that removes fields", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"));
       }),
@@ -3053,7 +3112,7 @@ describe("an update that removes fields", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"));
       }),
@@ -3072,7 +3131,9 @@ describe("an update that removes fields", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))),
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
     );
 
     const res = await run(cwd, [...removing, "--dry-run", "--json"]);
@@ -3093,7 +3154,9 @@ describe("an update that removes fields", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))),
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
     );
 
     const res = await run(cwd, [
@@ -3118,7 +3181,9 @@ describe("an update that removes fields", () => {
   it("is not asked about when the update removes nothing", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))),
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
     );
 
     const res = await run(cwd, ["user", "update", "user_1", "--set", "attributes.givenName=Ada"]);

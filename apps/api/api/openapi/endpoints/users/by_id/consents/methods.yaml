@@ -5,7 +5,7 @@ delete:
   summary: Revoke all of a user's consents
   description: |
     Disconnects every app of a user at once, as `revokeMyConsents`
-    (`DELETE /users/me/consents`) does for the signed-in user: revokes all of
+    (`DELETE /projects/{project_id}/users/me/consents`) does for the signed-in user: revokes all of
     the user's consents and ends every refresh token any client holds for
     them, including the project's own clients that never asked for consent,
     and every authorization code not redeemed yet.
@@ -34,6 +34,7 @@ delete:
   tags:
     - Users
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/user-id.yaml
   security:
     - oauth2:

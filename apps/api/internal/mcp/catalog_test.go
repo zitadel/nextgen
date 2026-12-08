@@ -500,7 +500,7 @@ func TestToolDescriptionCarriesTheAgentNote(t *testing.T) {
 	require.NotEmpty(t, op.agentNote)
 	assert.NotContains(t, op.agentNote, "\n")
 	description := tool(op, nil).Description
-	assert.True(t, strings.HasPrefix(description, op.does()+" API: POST /search. "+op.agentNote), description)
+	assert.True(t, strings.HasPrefix(description, op.does()+" API: POST /platform/search. "+op.agentNote), description)
 }
 
 // An operation that answers with a credential is a tool like any other, and
@@ -553,7 +553,7 @@ func TestCreateProjectToolTakesTheSpecsBody(t *testing.T) {
 			} `json:"content"`
 		} `json:"requestBody"`
 	}
-	require.NoError(t, json.Unmarshal(doc.Paths["/projects"]["post"], &declared))
+	require.NoError(t, json.Unmarshal(doc.Paths["/platform/projects"]["post"], &declared))
 	name := strings.TrimPrefix(declared.RequestBody.Content["application/json"].Schema.Ref, schemaRefPrefix)
 	spec, ok := doc.Components.Schemas[name]
 	require.True(t, ok, "createProject's body is the component %q", name)

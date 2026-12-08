@@ -27,14 +27,14 @@ func TestCreateTellsAFailedSessionCheckFromARefusedSession(t *testing.T) {
 	} {
 		created := false
 		cp := &controlPlane{cfg: Config{Cells: []string{"eu1"}}, next: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path == apiPrefix+"/users/me" {
+			if r.URL.Path == apiPrefix+"/projects/proj_platform/users/me" {
 				w.WriteHeader(c.me)
 				return
 			}
 			created = true
 			w.WriteHeader(http.StatusCreated)
 		})}
-		req := httptest.NewRequest(http.MethodPost, "https://cloud.example/api/v1/projects", nil)
+		req := httptest.NewRequest(http.MethodPost, "https://cloud.example/api/v1/platform/projects", nil)
 		req.Header.Set("Origin", "https://cloud.example")
 		req.AddCookie(&http.Cookie{Name: "zitadel_session", Value: "session"})
 		rec := httptest.NewRecorder()

@@ -48,7 +48,7 @@ function AddTeamForm({
   // importantly the 409 when the name is already taken, since `name` is unique
   // within the project.
   const create = useSubmit(async () => {
-    const team = await api.createTeam({ name: name.trim() }, { project_id: projectId });
+    const team = await api.createTeam(projectId, { name: name.trim() });
     await onCreated(team);
     onClose();
   }, "Could not create the team.");

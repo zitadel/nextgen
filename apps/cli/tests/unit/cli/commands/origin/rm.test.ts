@@ -24,7 +24,7 @@ it.beforeEach(({ server }) => {
       removed.push((await request.json()) as Record<string, unknown>);
       return new HttpResponse(null, { status: 204 });
     }),
-    http.get(`${SERVER}/api/v1/projects/:id`, ({ params }) =>
+    http.get(`${SERVER}/api/v1/platform/projects/:id`, ({ params }) =>
       HttpResponse.json({
         id: params.id,
         origins: [{ pattern: "https://other.acme.com", kind: "primary" }],
@@ -87,7 +87,7 @@ describe("origin rm", () => {
   }) => {
     await anAppDir(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/projects/:id`, () =>
+      http.get(`${SERVER}/api/v1/platform/projects/:id`, () =>
         HttpResponse.json({ code: "internal" }, { status: 500 }),
       ),
     );
@@ -143,7 +143,7 @@ describe("origin rm", () => {
       "ZITADEL_PROJECT_ID=proj_unit\nZITADEL_PROJECT_SECRET=sk_unit\n",
     );
     server.use(
-      http.get(`${SERVER}/api/v1/projects/:id`, ({ params }) =>
+      http.get(`${SERVER}/api/v1/platform/projects/:id`, ({ params }) =>
         HttpResponse.json({ id: params.id, origins: [] }),
       ),
     );

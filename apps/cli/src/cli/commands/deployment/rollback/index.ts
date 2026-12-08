@@ -90,7 +90,7 @@ async function originChanges(
   deploymentId: string,
 ): Promise<{ dropped: string[]; restored: string[]; unserved: string[] } | undefined> {
   const read = await Promise.all([
-    client.getDeployment(deploymentId, { project_id: projectId }),
+    client.getDeployment(projectId, deploymentId),
     client.getProject(projectId),
     deployments.newestPrimary(),
   ]).catch((error: unknown) => {

@@ -396,7 +396,7 @@ describe("OriginService.remove when the run is cancelled", () => {
       http.post(`${CANCEL_SERVER}/api/v1/projects/proj_1/origins/remove`, () => {
         return new HttpResponse(null, { status: 204 });
       }),
-      http.get(`${CANCEL_SERVER}/api/v1/projects/proj_1`, () => {
+      http.get(`${CANCEL_SERVER}/api/v1/platform/projects/proj_1`, () => {
         controller.abort(cancelled);
         return HttpResponse.error();
       }),

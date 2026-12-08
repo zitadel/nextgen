@@ -8,7 +8,7 @@ get:
     The response never includes the redeem token or the create-time `link`.
     Authenticate with a project secret (`oauth2`) or a console session cookie
     (`sessionCookie`). Reading needs the same project `admin` check as
-    `createGrant` (`POST /grants`).
+    `createGrant` (`POST /platform/projects/{project_id}/grants`).
   tags:
     - Invitations
   security:
@@ -17,7 +17,7 @@ get:
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/invitation-id.yaml
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The invitation.
@@ -58,7 +58,7 @@ delete:
 
     Authenticate with a project secret (`oauth2`) or a console session cookie
     (`sessionCookie`). Cancelling needs the same project `admin` check as
-    `createGrant` (`POST /grants`). Cookie requests follow that scheme's CSRF
+    `createGrant` (`POST /platform/projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF
     rules.
   tags:
     - Invitations
@@ -68,7 +68,7 @@ delete:
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/invitation-id.yaml
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   responses:
     '204':
       description: The invitation was deleted.

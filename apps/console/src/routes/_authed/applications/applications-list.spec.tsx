@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -15,7 +16,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const QUERY_URL = "http://localhost/api/v1/applications/query";
+const QUERY_URL = `http://localhost/api/v1/projects/:projectId/applications/query`;
 
 /** The same locale-derived string the screen renders, rather than one locale's output. */
 function expectedDate(value: string): string {
@@ -63,7 +64,7 @@ function recordQueries(...pages: JsonBodyType[]) {
     http.post(QUERY_URL, async ({ request }) => {
       calls.push({
         body: (await request.json()) as Record<string, unknown>,
-        project: new URL(request.url).searchParams.get("project_id"),
+        project: projectOf(request.url),
       });
       return HttpResponse.json(pages[Math.min(calls.length, pages.length) - 1]);
     }),
@@ -178,7 +179,7 @@ describe("applications screen", () => {
   it("opens the application when the row is clicked", async () => {
     recordQueries({ applications: [application()] });
     server.use(
-      http.get("http://localhost/api/v1/applications/app_1", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/applications/app_1`, () =>
         HttpResponse.json(application()),
       ),
     );

@@ -41,7 +41,7 @@ func TestMeterViews_SeriesDoNotGrowWithUsers(t *testing.T) {
 	require.NoError(t, err)
 
 	for i := range users {
-		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/users/usr_%d", i), nil)
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/projects/proj_1/users/usr_%d", i), nil)
 		req.Header.Set("Authorization", "Bearer token")
 		server.ServeHTTP(httptest.NewRecorder(), req)
 	}

@@ -15,7 +15,7 @@ post:
     it.
 
     The deployment ID in the path is the deployment to return to, not the one
-    to undo. Take it from the `id` that `listDeployments` (`GET /deployments`) returns, which lists
+    to undo. Take it from the `id` that `listDeployments` (`GET /projects/{project_id}/deployments`) returns, which lists
     the newest deployment first.
 
     A rollback is a new deployment, not an undo. It has `reason: rollback`,
@@ -33,7 +33,7 @@ post:
 
     If the request is refused:
     - `400 dep.invalid`: the deployment went to preview URLs, which cannot be
-      rolled back. Deploy to the preview again with `createDeployment` (`POST /deployments`).
+      rolled back. Deploy to the preview again with `createDeployment` (`POST /projects/{project_id}/deployments`).
     - `404 dep.not_found`: no deployment of the project has that ID, or that
       deployment recorded no variables to restore, so it cannot be a rollback
       target. List them with `listDeployments` and pick another.
@@ -45,7 +45,7 @@ post:
   tags:
     - Deployments
   parameters:
-    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/deployment-id.yaml
   security:
     - oauth2:
