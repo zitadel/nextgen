@@ -1,4 +1,4 @@
-import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 
 import { join } from "node:path";
 
@@ -446,5 +446,27 @@ describe("sameLocalServer", () => {
   it("is false for a different host or a value that is not a URL", () => {
     expect(sameLocalServer("http://localhost:8080", "http://example.com:8080")).toBe(false);
     expect(sameLocalServer("nope", "http://localhost:8080")).toBe(false);
+  });
+});
+
+describe("localContainerName", () => {
+  it("names one container for a folder and a link to it", async ({ dir }) => {
+    await mkdir(join(dir, "app"));
+    await symlink(join(dir, "app"), join(dir, "alias"));
+
+    expect(localContainerName(join(dir, "alias"))).toBe(localContainerName(join(dir, "app")));
+  });
+
+  it("names one container for a missing folder under a linked parent", async ({ dir }) => {
+    await mkdir(join(dir, "real"));
+    await symlink(join(dir, "real"), join(dir, "alias"));
+
+    expect(localContainerName(join(dir, "alias", "new-app"))).toBe(
+      localContainerName(join(dir, "real", "new-app")),
+    );
+  });
+
+  it("names different containers for different folders", ({ dir }) => {
+    expect(localContainerName(join(dir, "one"))).not.toBe(localContainerName(join(dir, "two")));
   });
 });

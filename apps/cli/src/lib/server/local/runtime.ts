@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "./local-server-error";
@@ -177,9 +178,39 @@ export function localRuntimePaths(cwd: string): LocalRuntimePaths {
   };
 }
 
+/**
+ * The name of the Docker container that serves a project. It is a hash of the project's real
+ * path, so every spelling of one folder (a link to it, `/tmp` and `/private/tmp` on macOS) names
+ * the same container. A folder that does not exist yet is hashed from its nearest existing
+ * ancestor's real path.
+ *
+ * @param cwd - The project folder, in any spelling.
+ * @returns The container name.
+ */
 export function localContainerName(cwd: string): string {
-  const hash = createHash("sha256").update(resolve(cwd)).digest("hex").slice(0, 12);
+  const hash = createHash("sha256")
+    .update(realPathOf(resolve(cwd)))
+    .digest("hex")
+    .slice(0, 12);
   return `zitadel-server-${hash}`;
+}
+
+/**
+ * The real path of a folder, or of its nearest existing ancestor with the rest of the path
+ * joined on, when the folder does not exist yet.
+ *
+ * @param path - The absolute path.
+ * @returns The path with every link and alias resolved.
+ */
+function realPathOf(path: string): string {
+  for (const current of ancestors(path)) {
+    try {
+      return join(realpathSync.native(current), relative(current, path));
+    } catch {
+      // Not there yet: try the folder above it.
+    }
+  }
+  return path;
 }
 
 export function localServerUrl(port: number): string {
