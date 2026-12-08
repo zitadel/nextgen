@@ -13,14 +13,6 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/events"
 )
 
-// The policy of each operation that had one while a policy event's payload
-// still held `operation`.
-var policyOfOperation = map[string]string{
-	"auth.factor.password.set": "password",
-	"user.create":              "sign_up",
-	"auth.client.admit":        "client_admission",
-}
-
 func (h *Handler) ListEvents(ctx context.Context, params api.ListEventsParams) (api.ListEventsRes, error) {
 	clientVisible, err := h.requireEventsAccess(ctx, string(params.ProjectID))
 	if err != nil {
@@ -242,23 +234,6 @@ func (h *Handler) eventsPlatformOperator(ctx context.Context) (bool, error) {
 // eventToAPI maps a domain event onto the OpenAPI Event sum type by encoding
 // the wire JSON and letting ogen's discriminator decode select the variant.
 func eventToAPI(e *domain.Event) (*api.Event, error) {
-	// A policy event stored before the payload key became `policy` has
-	// `operation`, and events are never rewritten (ADR 048).
-	if e.EventType == domain.EventTypePolicyCreated || e.EventType == domain.EventTypePolicyUpdated {
-		var payload map[string]json.RawMessage
-		var operation string
-		if json.Unmarshal(e.Payload, &payload) == nil && payload["policy"] == nil && json.Unmarshal(payload["operation"], &operation) == nil {
-			name, ok := policyOfOperation[operation]
-			if !ok {
-				name = operation
-			}
-			payload["policy"], _ = json.Marshal(name)
-			delete(payload, "operation")
-			translated := *e
-			translated.Payload, _ = json.Marshal(payload)
-			e = &translated
-		}
-	}
 	raw, err := events.MarshalWire(e)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to encode event for API")
