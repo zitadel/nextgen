@@ -83,16 +83,15 @@ nothing; `data.skills` and `data.directories` say what it added where.
   whose flag only the user may agree to (next rule).
 - **Ask the user before `--force` on anything destructive.** A command that
   deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`,
-  `team member rm`, `invitation cancel`, `deployment rollback`, `reset`,
-  `eject`, a destructive `api` call, which includes `api createDeployment` and
-  `api setUserPassword`) asks a person first. Non-interactive and without
-  `--force`, it fails with `E_CONFIRMATION_REQUIRED` and changes nothing;
-  `next_commands` holds the same command with `--force`, except for `api`, whose
-  body may hold a secret or come from a pipe: rerun that call yourself, with its
-  `-F` fields or `--file`, and add `--force`. Only the user can agree to that:
-  unless they already asked for this exact change, put `details.question` to
-  them and run the retry only once they say yes. `doctor --fix` reports a repair
-  that waited for such a yes in `warnings`.
+  `team member rm`, `invitation cancel`, `deployment rollback`, `reset`, `eject`, a destructive
+  `api` call, which includes `api createDeployment` and `api setUserPassword`) asks a person first. Non-interactive and without `--force`, it fails with
+  `E_CONFIRMATION_REQUIRED` and changes nothing; `next_commands` holds the
+  same command with `--force`, except for `api`, whose body may hold a secret
+  or come from a pipe: rerun that call yourself, with its `-F` fields or
+  `--file`, and add `--force`. Only the user can agree to that: unless they
+  already asked for this exact change, put `details.question` to them and run
+  the retry only once they say yes. `doctor --fix` reports a repair that
+  waited for such a yes in `warnings`.
 - **A missing `.zitadel/secret` is restored by `doctor --fix`**, not by `setup`,
   which skips an app that is already set up. The repair rebuilds the file from
   `.env.development.local` and the origins the server reports; without those
