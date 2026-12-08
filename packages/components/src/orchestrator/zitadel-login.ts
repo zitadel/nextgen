@@ -2107,7 +2107,12 @@ export class ZitadelLogin extends ZitadelSurface {
       // state across steps (e.g. email for the signed-in greeting), but
       // collectSubmitFields keys off the step's declared fields, so a step
       // without fields yields an empty map and never leaks prior values.
-      const fields = this.collectSubmitFields();
+      // A passkey sign-in with a blank identifier is discoverable: the server
+      // scopes allowCredentials from an identifier when one is present, and
+      // otherwise lets the assertion carry the user handle. Sending `email: ""`
+      // fails its required check; omitting the empty field is what the engine
+      // treats as "no identifier" (see flowengine identifierFieldsOnly).
+      const fields = fieldsForPasskeyAction(action, this.collectSubmitFields());
       const body: SubmitFlowStepBody = {
         session_token,
         action: action ?? "submit",
@@ -2479,6 +2484,25 @@ function previewResponse(
       ? fieldRuleErrorKeys(base.step, new Map()).join("; ")
       : "error.sign_in_server";
   return { ...base, step: { ...base.step, error } };
+}
+
+/**
+ * Drop empty string fields from a passkey sign-in submit. The engine treats an
+ * omitted identifier as discoverable login; a submitted `""` fails the field's
+ * required check before the ceremony is issued. Non-passkey actions keep their
+ * empty strings so required-checks and challenge dispatch still run.
+ */
+function fieldsForPasskeyAction(
+  action: string | null,
+  fields: SubmitFlowStepBodyFields,
+): SubmitFlowStepBodyFields {
+  if (action !== "passkey") return fields;
+  const kept: SubmitFlowStepBodyFields = {};
+  for (const [name, value] of Object.entries(fields)) {
+    if (value === "") continue;
+    kept[name] = value;
+  }
+  return kept;
 }
 
 /**

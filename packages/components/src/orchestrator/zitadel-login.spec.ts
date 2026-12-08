@@ -3406,6 +3406,100 @@ describe("<zitadel-login> against the typed Flow API", () => {
     expect(submittedFields).toEqual({ email: "" });
     expect(submittedFields).not.toHaveProperty("maritalStatus");
   });
+
+  it("omits an empty email when signing in with a passkey so the ceremony stays discoverable", async () => {
+    // The identifier step declares a required email. Continue still submits
+    // email:"" so the server can answer error.email_required. Passkey with a
+    // blank email must omit the field: a submitted "" fails the required check
+    // before the engine issues a discoverable challenge.
+    server.use(
+      http.post("*/flows", () =>
+        HttpResponse.json(
+          {
+            id: "flow_test",
+            session_token: "st_test",
+            step: {
+              name: "identifier",
+              texts: { title_key: "identifier.title" },
+              fields: [
+                {
+                  name: "email",
+                  type: "email",
+                  text_key: "identifier.field.email",
+                  required: true,
+                },
+              ],
+              actions: [
+                { name: "submit", text_key: "identifier.action.continue", primary: true },
+                { name: "passkey", text_key: "identifier.action.passkey", primary: false },
+              ],
+              gates: {},
+            },
+            branding: {},
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+
+    let submitted:
+      | { action: string; fields: Record<string, string> }
+      | undefined;
+    server.use(
+      http.post("*/flows/*/submit", async ({ request }) => {
+        const body = (await request.json()) as {
+          action: string;
+          fields: Record<string, string>;
+        };
+        submitted = body;
+        return HttpResponse.json({
+          id: "flow_test",
+          session_token: "st_test",
+          step: {
+            name: "identifier",
+            texts: { title_key: "identifier.title" },
+            fields: [
+              {
+                name: "email",
+                type: "email",
+                text_key: "identifier.field.email",
+                required: true,
+              },
+            ],
+            actions: [
+              { name: "submit", text_key: "identifier.action.continue", primary: true },
+              { name: "passkey", text_key: "identifier.action.passkey", primary: false },
+            ],
+            challenge: {
+              challenge_id: "ch_discoverable",
+              method: "passkey",
+              options: { publicKey: {} },
+            },
+            gates: {},
+          },
+          branding: {},
+        });
+      }),
+    );
+
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.project = testProject;
+    host.appendChild(element);
+
+    await waitFor(() => element.shadowRoot?.querySelector('zl-button[action="passkey"]'));
+
+    element.shadowRoot?.dispatchEvent(
+      new CustomEvent("zl-submit", {
+        bubbles: true,
+        composed: true,
+        detail: { action: "passkey" },
+      }),
+    );
+
+    await waitFor(() => submitted ?? null);
+    expect(submitted?.action).toBe("passkey");
+    expect(submitted?.fields).toEqual({});
+  });
 });
 
 /**
