@@ -13,11 +13,11 @@ import (
 type EvaluatePolicyInput struct {
 	Name   string
 	Config map[string]any
-	// PasswordSet is the request of an [PolicyPassword] dry run.
+	// PasswordSet is the request of an [domain.PolicyPassword] dry run.
 	PasswordSet *PasswordSetEvaluation
-	// UserCreate is the request of an [PolicySignUp] dry run.
+	// UserCreate is the request of an [domain.PolicySignUp] dry run.
 	UserCreate *UserCreateEvaluation
-	// ClientAdmit is the request of an [PolicyClientAdmission] dry run.
+	// ClientAdmit is the request of an [domain.PolicyClientAdmission] dry run.
 	ClientAdmit *ClientAdmitEvaluation
 }
 
@@ -71,11 +71,11 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 	// No recorder: a dry run writes no events.
 	gates := NewPolicyGates(s.engine, instanceResolver{inst}, nil)
 	switch in.Name {
-	case PolicyPassword:
+	case domain.PolicyPassword:
 		if in.PasswordSet == nil {
 			return nil, domain.ErrInternal(errors.New("no password set to evaluate"))
 		}
-		shared, err := gates.Gate(PolicyPassword, OperationPasswordSet)
+		shared, err := gates.Gate(domain.PolicyPassword, domain.OperationPasswordSet)
 		if err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to evaluate the password policy")
 		}
@@ -88,7 +88,7 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 			SelfService: in.PasswordSet.SelfService,
 		})
 		return passwordDecision(err)
-	case PolicySignUp:
+	case domain.PolicySignUp:
 		if in.UserCreate == nil {
 			return nil, domain.ErrInternal(errors.New("no sign-up to evaluate"))
 		}
@@ -97,7 +97,7 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 			return nil, domain.ErrInternal(err).WithMessage("failed to evaluate the user create policy")
 		}
 		return userCreateDecision(gate.CheckSolved(ctx, "", in.UserCreate.SolvedChallenge))
-	case PolicyClientAdmission:
+	case domain.PolicyClientAdmission:
 		if in.ClientAdmit == nil {
 			return nil, domain.ErrInternal(errors.New("no client to evaluate"))
 		}

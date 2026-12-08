@@ -10,6 +10,28 @@ const PrefixPolicy ResourcePrefix = "pol"
 // id of one immutable revision.
 const PrefixPolicyRevision ResourcePrefix = "polrev"
 
+// PolicyPassword is the policy every password set is evaluated against.
+const PolicyPassword = "password"
+
+// OperationPasswordSet is the operation a password set is, which a recorded
+// decision has (ADR 066). It is named after the event the set emits.
+const OperationPasswordSet = string(EventTypeAuthFactorPasswordSet)
+
+// PolicySignUp is the policy a sign-up is evaluated against.
+const PolicySignUp = "sign_up"
+
+// OperationUserCreate is the operation a sign-up is, which a recorded decision
+// has (ADR 088). It is named after `user.created`, the event it precedes.
+const OperationUserCreate = "user.create"
+
+// PolicyClientAdmission is the policy a client nobody registered is
+// evaluated against before it is served: one that presents a client ID
+// metadata document (ADR 082 §9).
+const PolicyClientAdmission = "client_admission"
+
+// OperationClientAdmit is the operation that admits a client by its document.
+const OperationClientAdmit = "auth.client.admit"
+
 func ErrPolicyNotFound() Error {
 	return newError(PrefixPolicy.ErrorCodePrefix("not_found"), "policy: not found", nil, nil)
 }

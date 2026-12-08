@@ -121,7 +121,7 @@ func TestPlatformBundleCarriesTheClientAdmissionPolicy(t *testing.T) {
 	bundle, err := platformBundle(builtinBase, OAuth{Enabled: true, ClientDocumentHosts: hosts})
 	require.NoError(t, err)
 	require.Len(t, bundle.Policies, 3)
-	assert.Equal(t, service.PolicyClientAdmission, bundle.Policies[2].Name)
+	assert.Equal(t, domain.PolicyClientAdmission, bundle.Policies[2].Name)
 	assert.Equal(t, map[string]any{"document_hosts": hosts}, bundle.Policies[2].Config)
 
 	bundle, err = platformBundle(builtinBase, OAuth{ClientDocumentHosts: hosts})

@@ -24,7 +24,7 @@ type deploymentPolicy struct {
 }
 
 func (d deploymentPolicy) ResolveDeploymentPolicy(_ context.Context, projectID, deploymentID, operation string) (*policy.Instance, error) {
-	if projectID != "proj_1" || deploymentID != d.deploymentID || operation != service.PolicyClientAdmission {
+	if projectID != "proj_1" || deploymentID != d.deploymentID || operation != domain.PolicyClientAdmission {
 		return nil, errors.New("resolved another project's, deployment's or operation's policy")
 	}
 	if d.err != nil {
@@ -209,7 +209,7 @@ func TestClientAdmissionConfig(t *testing.T) {
 	assert.Equal(t, map[string]any{"document_hosts": []string{"claude.ai", "chatgpt.com"}}, config)
 
 	engine := mustPolicyEngine(t)
-	require.NoError(t, engine.ValidateInstance(t.Context(), &policy.Instance{Kind: policy.KindPolicy, Name: service.PolicyClientAdmission, Config: config}))
+	require.NoError(t, engine.ValidateInstance(t.Context(), &policy.Instance{Kind: policy.KindPolicy, Name: domain.PolicyClientAdmission, Config: config}))
 	// The caller's list stays its own.
 	config["document_hosts"].([]string)[0] = "example.com"
 	assert.Equal(t, "claude.ai", hosts[0])

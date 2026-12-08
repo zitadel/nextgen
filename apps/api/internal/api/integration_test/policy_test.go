@@ -560,7 +560,7 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 	assert.Equal(t, user.ID, *denials[0].UserID)
 	var decision domain.PolicyDecisionPayload
 	require.NoError(t, json.Unmarshal(denials[0].Payload, &decision))
-	assert.Equal(t, service.OperationPasswordSet, decision.Operation)
+	assert.Equal(t, domain.OperationPasswordSet, decision.Operation)
 	assert.NotEmpty(t, decision.RevisionID)
 	assert.EqualValues(t, 12, decision.Violations["min_length"])
 

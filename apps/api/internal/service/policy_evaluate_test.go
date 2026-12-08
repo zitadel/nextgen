@@ -24,7 +24,7 @@ func newEvaluateService(t *testing.T) *service.PolicyService {
 
 func evaluatePassword(config map[string]any, password string, selfService bool, history ...bool) service.EvaluatePolicyInput {
 	return service.EvaluatePolicyInput{
-		Name:        service.PolicyPassword,
+		Name:        domain.PolicyPassword,
 		Config:      config,
 		PasswordSet: &service.PasswordSetEvaluation{Password: password, SelfService: selfService, HistoryMatches: history},
 	}
@@ -94,7 +94,7 @@ func TestPolicyService_EvaluateClientAdmit(t *testing.T) {
 	ctx := context.Background()
 	evaluate := func(config map[string]any, clientID string) service.EvaluatePolicyInput {
 		return service.EvaluatePolicyInput{
-			Name:        service.PolicyClientAdmission,
+			Name:        domain.PolicyClientAdmission,
 			Config:      config,
 			ClientAdmit: &service.ClientAdmitEvaluation{ClientID: clientID},
 		}
@@ -163,11 +163,11 @@ func TestPolicyService_EvaluateCoversEveryTemplate(t *testing.T) {
 		t.Run(operation, func(t *testing.T) {
 			in := service.EvaluatePolicyInput{Name: operation, Config: map[string]any{}}
 			switch operation {
-			case service.PolicyPassword:
+			case domain.PolicyPassword:
 				in.PasswordSet = &service.PasswordSetEvaluation{Password: "x", SelfService: true}
-			case service.PolicySignUp:
+			case domain.PolicySignUp:
 				in.UserCreate = &service.UserCreateEvaluation{SolvedChallenge: domain.SignupGateProvider}
-			case service.PolicyClientAdmission:
+			case domain.PolicyClientAdmission:
 				in.ClientAdmit = &service.ClientAdmitEvaluation{ClientID: "https://client.example.com/oauth/client-metadata.json"}
 			default:
 				t.Fatalf("no dry run input for %s: add its case to Evaluate and here", operation)

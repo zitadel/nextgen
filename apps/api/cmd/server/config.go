@@ -173,7 +173,7 @@ func (c OAuthConfig) validateClientDocumentHosts() error {
 	}
 	if err := engine.ValidateInstance(context.Background(), &policy.Instance{
 		Kind:   policy.KindPolicy,
-		Name:   service.PolicyClientAdmission,
+		Name:   domain.PolicyClientAdmission,
 		Config: service.ClientAdmissionConfig(c.ClientDocumentHosts),
 	}); err != nil {
 		return fmt.Errorf("oauth.client_document_hosts %q: each entry must be a host in lower case, such as claude.ai, "+

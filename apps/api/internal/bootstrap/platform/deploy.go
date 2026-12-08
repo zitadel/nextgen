@@ -197,7 +197,7 @@ func platformBundle(builtinBase string, oauth OAuth) (service.BuildReleaseInput,
 		// not published empty, which would admit none.
 		if len(oauth.ClientDocumentHosts) > 0 {
 			bundle.Policies = append(bundle.Policies, service.BuildPolicy{
-				Name:   service.PolicyClientAdmission,
+				Name:   domain.PolicyClientAdmission,
 				Config: service.ClientAdmissionConfig(oauth.ClientDocumentHosts),
 			})
 		}

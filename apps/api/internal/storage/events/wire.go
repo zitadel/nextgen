@@ -10,9 +10,9 @@ import (
 // The policy of each operation that had one while a policy event's payload
 // still held `operation`.
 var policyOfOperation = map[string]string{
-	"auth.factor.password.set": "password",
-	"user.create":              "sign_up",
-	"auth.client.admit":        "client_admission",
+	domain.OperationPasswordSet: domain.PolicyPassword,
+	domain.OperationUserCreate:  domain.PolicySignUp,
+	domain.OperationClientAdmit: domain.PolicyClientAdmission,
 }
 
 // MarshalWire encodes a domain event as the documented OpenAPI Event JSON

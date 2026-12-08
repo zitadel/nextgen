@@ -52,7 +52,7 @@ type fixedPolicy struct{ config map[string]any }
 
 func (f fixedPolicy) ResolvePolicy(context.Context, string, string) (service.ResolvedPolicy, error) {
 	return service.ResolvedPolicy{
-		Instance:   &policy.Instance{Kind: policy.KindPolicy, Name: service.PolicyPassword, Config: f.config},
+		Instance:   &policy.Instance{Kind: policy.KindPolicy, Name: domain.PolicyPassword, Config: f.config},
 		PolicyID:   "pol_1",
 		RevisionID: "polrev_1",
 	}, nil

@@ -47,8 +47,8 @@ func newGateFixture(t *testing.T, decisions service.PolicyDecisions, resolver se
 // evaluate decides on a candidate of the given length.
 func (f *gateFixture) evaluate(length int, in service.GateEvaluation) policy.Decision {
 	f.t.Helper()
-	in.Name = service.PolicyPassword
-	in.Operation = service.OperationPasswordSet
+	in.Name = domain.PolicyPassword
+	in.Operation = domain.OperationPasswordSet
 	in.ProjectID = "proj_1"
 	in.Context = map[string]any{
 		"candidate":       map[string]any{"length": length},
