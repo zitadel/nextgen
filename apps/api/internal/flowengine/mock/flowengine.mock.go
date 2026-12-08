@@ -813,6 +813,84 @@ func (c *MockSSOIdentityServiceUserHasPasskeyCall) DoAndReturn(f func(context.Co
 	return c
 }
 
+// UserHasPassword mocks base method.
+func (m *MockSSOIdentityService) UserHasPassword(ctx context.Context, projectID, userID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UserHasPassword", ctx, projectID, userID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UserHasPassword indicates an expected call of UserHasPassword.
+func (mr *MockSSOIdentityServiceMockRecorder) UserHasPassword(ctx, projectID, userID any) *MockSSOIdentityServiceUserHasPasswordCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UserHasPassword", reflect.TypeOf((*MockSSOIdentityService)(nil).UserHasPassword), ctx, projectID, userID)
+	return &MockSSOIdentityServiceUserHasPasswordCall{Call: call}
+}
+
+// MockSSOIdentityServiceUserHasPasswordCall wrap *gomock.Call
+type MockSSOIdentityServiceUserHasPasswordCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockSSOIdentityServiceUserHasPasswordCall) Return(arg0 bool, arg1 error) *MockSSOIdentityServiceUserHasPasswordCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockSSOIdentityServiceUserHasPasswordCall) Do(f func(context.Context, string, string) (bool, error)) *MockSSOIdentityServiceUserHasPasswordCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockSSOIdentityServiceUserHasPasswordCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockSSOIdentityServiceUserHasPasswordCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// UserLinkedConnectionIDs mocks base method.
+func (m *MockSSOIdentityService) UserLinkedConnectionIDs(ctx context.Context, projectID, userID string) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UserLinkedConnectionIDs", ctx, projectID, userID)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UserLinkedConnectionIDs indicates an expected call of UserLinkedConnectionIDs.
+func (mr *MockSSOIdentityServiceMockRecorder) UserLinkedConnectionIDs(ctx, projectID, userID any) *MockSSOIdentityServiceUserLinkedConnectionIDsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UserLinkedConnectionIDs", reflect.TypeOf((*MockSSOIdentityService)(nil).UserLinkedConnectionIDs), ctx, projectID, userID)
+	return &MockSSOIdentityServiceUserLinkedConnectionIDsCall{Call: call}
+}
+
+// MockSSOIdentityServiceUserLinkedConnectionIDsCall wrap *gomock.Call
+type MockSSOIdentityServiceUserLinkedConnectionIDsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockSSOIdentityServiceUserLinkedConnectionIDsCall) Return(arg0 []string, arg1 error) *MockSSOIdentityServiceUserLinkedConnectionIDsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockSSOIdentityServiceUserLinkedConnectionIDsCall) Do(f func(context.Context, string, string) ([]string, error)) *MockSSOIdentityServiceUserLinkedConnectionIDsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockSSOIdentityServiceUserLinkedConnectionIDsCall) DoAndReturn(f func(context.Context, string, string) ([]string, error)) *MockSSOIdentityServiceUserLinkedConnectionIDsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // MockSSORedirectIssuer is a mock of SSORedirectIssuer interface.
 type MockSSORedirectIssuer struct {
 	ctrl     *gomock.Controller

@@ -100,6 +100,26 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 	if notice, ok := purposeChangeNotices[outcome]; ok && pc.state.CurrentPurpose != prevPurpose {
 		step.Notice = &notice
 	}
+	// Passkey-only accounts: start the ceremony on arrival so the visitor
+	// is not asked to press "Sign in with a passkey" first. Needs the
+	// request's relying-party params (Origin), same as a passkey action.
+	if shouldAutoIssuePasskey(step.Fields, step.Actions, step.SSOProviders) &&
+		pc.in.PasskeyRP != nil &&
+		pc.in.ChallengeResponse == nil {
+		pc.currentStep = nextStep
+		resolvedNext, resolveErr := r.resolveInputs(pc)
+		if resolveErr != nil {
+			return StepResult{}, resolveErr
+		}
+		issued, issueErr := r.issueChallenge(pc, ChallengeMethodPasskey, resolvedNext, resolvedNext)
+		if issueErr != nil {
+			return StepResult{}, issueErr
+		}
+		if notice := step.Notice; notice != nil && issued.Step != nil {
+			issued.Step.Notice = notice
+		}
+		return issued, nil
+	}
 	return StepResult{State: pc.state, Step: step}, nil
 }
 
