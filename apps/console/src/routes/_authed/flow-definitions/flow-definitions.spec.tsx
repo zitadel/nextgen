@@ -107,6 +107,16 @@ describe("login flows list", () => {
     );
   });
 
+  it("leaves the schema cell empty for a flow whose schema does not resolve", async () => {
+    server.use(
+      http.get(FLOWS_URL, () => HttpResponse.json({ flow_definitions: [DETAIL_RESPONSE] })),
+    );
+    await renderAt("/flow-definitions");
+
+    expect(await screen.findByRole("link", { name: "Default login" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Minimal" })).not.toBeInTheDocument();
+  });
+
   it("asks for the embedded user schema", async () => {
     const seen: string[] = [];
     server.use(
