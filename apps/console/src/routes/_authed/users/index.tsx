@@ -47,7 +47,6 @@ import {
   parseUserStatus,
   pinnedColumns,
   toUserRow,
-  type UserRow,
 } from "@/features/users/list";
 import { Page } from "@/components/layout";
 import { searchTerm } from "@/lib/search-params";
@@ -136,7 +135,12 @@ function UsersScreen() {
 
   const [columns, setColumns] = useState(loaded.columns);
   const [teamsExpanded, setTeamsExpanded] = useState(loaded.teamsExpanded);
-  const [addingToTeam, setAddingToTeam] = useState<UserRow>();
+  // Set once per opening, so the dialog's picker sees one list of teams.
+  const [addingToTeam, setAddingToTeam] = useState<{
+    id: string;
+    name: string;
+    memberOf: string[];
+  }>();
   useEffect(() => {
     setColumns(loaded.columns);
     setTeamsExpanded(loaded.teamsExpanded);
@@ -387,7 +391,15 @@ function UsersScreen() {
                       <UserRowActions
                         userId={user.id}
                         name={user.name}
-                        onAddToTeam={() => setAddingToTeam(user)}
+                        onAddToTeam={() =>
+                          setAddingToTeam({
+                            id: user.id,
+                            name: user.name,
+                            memberOf: user.teams
+                              .filter((team) => team.status === "active")
+                              .map((team) => team.id),
+                          })
+                        }
                         onDeleted={() => router.invalidate()}
                       />
                     </TableCell>
@@ -404,9 +416,7 @@ function UsersScreen() {
       {addingToTeam && (
         <AddToTeamDialog
           user={addingToTeam}
-          memberOf={addingToTeam.teams
-            .filter((team) => team.status === "active")
-            .map((team) => team.id)}
+          memberOf={addingToTeam.memberOf}
           open
           onOpenChange={(open) => !open && setAddingToTeam(undefined)}
           onAdded={() => router.invalidate()}

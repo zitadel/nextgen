@@ -1,30 +1,24 @@
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 
-import {
-  Combobox,
-  ComboboxAnchor,
-  ComboboxContent,
-  ComboboxPlaceholder,
-  ComboboxTrigger,
-  ComboboxValue,
-} from "@/components/ui/combobox";
+import { type PickerItem, SearchPicker } from "@/components/search-picker";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
-import { TYPING_PAUSE_MS, useDebounced } from "@/hooks/use-debounced";
 
 import { queryActiveTeams } from "../api";
 
 /** As many teams as one opening of the picker lists; typing narrows them. */
 const TEAM_LIMIT = 50;
 
-export interface PickedTeam {
-  id: string;
-  name: string;
-}
+const EMPTY = {
+  loading: "Loading teams…",
+  failed: "Could not load teams.",
+  none: "No teams found.",
+  leftOut: (searching: boolean) =>
+    searching ? "Already on every matching team." : "Already on every team.",
+};
 
 /**
- * Picks one active team of the selected project. The rows are the server's
- * answer to what is typed, so the picker reaches every team and not only a
- * first page. `excludeIds` leaves teams out, for one the user is already on.
+ * Picks one active team of the selected project, by a part of its name.
+ * `excludeIds` leaves teams out, for one the user is already on.
  */
 export function TeamPicker({
   id,
@@ -34,74 +28,31 @@ export function TeamPicker({
 }: {
   id: string;
   excludeIds: string[];
-  selected: PickedTeam | undefined;
-  onSelect: (team: PickedTeam) => void;
+  selected: PickerItem | undefined;
+  onSelect: (team: PickerItem) => void;
 }) {
   const projectId = useRequiredProjectScope();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const typed = useDebounced(query.trim(), TYPING_PAUSE_MS);
-  const [found, setFound] = useState<PickedTeam[] | "failed">();
-
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    queryActiveTeams(projectId, { nameContains: typed || undefined, limit: TEAM_LIMIT }).then(
-      (teams) => {
-        if (!cancelled) setFound(teams);
-      },
-      () => {
-        if (!cancelled) setFound("failed");
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [open, projectId, typed]);
-
-  const all = found && found !== "failed" ? found : [];
-  const teams = all.filter((team) => !excludeIds.includes(team.id));
-  return (
-    <Combobox open={open} onOpenChange={setOpen}>
-      <ComboboxAnchor asChild>
-        <ComboboxTrigger
-          id={id}
-          label="Team"
-          open={open}
-          className="w-full"
-          onOpen={() => setOpen(true)}
-        >
-          {selected ? (
-            <ComboboxValue>{selected.name}</ComboboxValue>
-          ) : (
-            <ComboboxPlaceholder>Select team</ComboboxPlaceholder>
-          )}
-        </ComboboxTrigger>
-      </ComboboxAnchor>
-      <ComboboxContent
-        options={teams.map((team) => ({ value: team.id, label: team.name }))}
-        selected={selected ? [selected.id] : []}
-        searchPlaceholder="Search by name"
-        label="Teams"
-        emptyLabel={emptyLabel(found, teams.length < all.length, typed !== "")}
-        search={{ query, onQueryChange: setQuery }}
-        onSelect={(value) => {
-          const team = teams.find((candidate) => candidate.id === value);
-          if (team) onSelect(team);
-        }}
-        onClose={() => setOpen(false)}
-      />
-    </Combobox>
+  const search = useCallback(
+    async (typed: string) => {
+      const teams = await queryActiveTeams(projectId, {
+        nameContains: typed || undefined,
+        limit: TEAM_LIMIT,
+      });
+      const items = teams.filter((team) => !excludeIds.includes(team.id));
+      return { items, leftOut: items.length < teams.length };
+    },
+    [projectId, excludeIds],
   );
-}
-
-function emptyLabel(
-  found: PickedTeam[] | "failed" | undefined,
-  leftOut: boolean,
-  searching: boolean,
-): string {
-  if (found === undefined) return "Loading teams…";
-  if (found === "failed") return "Could not load teams.";
-  if (leftOut) return searching ? "Already on every matching team." : "Already on every team.";
-  return "No teams found.";
+  return (
+    <SearchPicker
+      id={id}
+      label="Team"
+      placeholder="Select team"
+      searchPlaceholder="Search by name"
+      empty={EMPTY}
+      search={search}
+      selected={selected}
+      onSelect={onSelect}
+    />
+  );
 }

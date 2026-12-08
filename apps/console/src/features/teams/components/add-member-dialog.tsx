@@ -4,12 +4,13 @@ import { toast } from "sonner";
 import { api } from "@/api/zitadel";
 import { FormError } from "@/components/form-error";
 import { FORM_DIALOG_BODY, FormDialog, FormDialogFooter } from "@/components/form-dialog";
+import type { PickerItem } from "@/components/search-picker";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { type PickedUser, UserPicker } from "@/features/users/components/user-picker";
+import { UserPicker } from "@/features/users/components/user-picker";
 import { useSubmit } from "@/hooks/use-submit";
 
-import { type PickedTeam, TeamPicker } from "./team-picker";
+import { TeamPicker } from "./team-picker";
 
 interface Named {
   id: string;
@@ -48,7 +49,7 @@ export function AddMemberDialog({
       description={`Add a user of this project to ${team.name}.`}
       width="sm"
     >
-      <MembershipForm<PickedUser>
+      <MembershipForm
         label="User"
         submitLabel="Add member"
         picker={(props) => <UserPicker {...props} excludeTeamId={team.id} />}
@@ -87,7 +88,7 @@ export function AddToTeamDialog({
       description={`Add ${user.name} to a team of this project.`}
       width="sm"
     >
-      <MembershipForm<PickedTeam>
+      <MembershipForm
         label="Team"
         submitLabel="Add to team"
         picker={(props) => <TeamPicker {...props} excludeIds={memberOf} />}
@@ -100,7 +101,7 @@ export function AddToTeamDialog({
 }
 
 /** One picker and the membership write, shared by both dialogs. */
-function MembershipForm<Picked>({
+function MembershipForm({
   label,
   submitLabel,
   picker,
@@ -112,16 +113,16 @@ function MembershipForm<Picked>({
   submitLabel: string;
   picker: (props: {
     id: string;
-    selected: Picked | undefined;
-    onSelect: (picked: Picked) => void;
+    selected: PickerItem | undefined;
+    onSelect: (picked: PickerItem) => void;
   }) => ReactNode;
   /** The team and the user a pick makes a membership of. */
-  membership: (picked: Picked) => { team: Named; user: Named };
+  membership: (picked: PickerItem) => { team: Named; user: Named };
   onAdded: () => void | Promise<void>;
   onClose: () => void;
 }) {
   const fieldId = useId();
-  const [picked, setPicked] = useState<Picked | undefined>(undefined);
+  const [picked, setPicked] = useState<PickerItem>();
   const add = useSubmit(async () => {
     // Unreachable from the form, whose submit is disabled until something is
     // picked; it narrows the type.
