@@ -342,7 +342,7 @@ func TestDeploymentServiceCreateScansPolicyConfig(t *testing.T) {
 	statements.EXPECT().GetReleaseByID(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{
 		ID: "rel_1",
 		Pointers: []domain.ReleasePointer{{
-			Kind: domain.ReleasePointerKindPolicy, Handle: service.OperationPasswordSet, RevisionID: "polrev_1",
+			Kind: domain.ReleasePointerKindPolicy, Handle: domain.PolicyPassword, RevisionID: "polrev_1",
 		}},
 	}, nil)
 	expectLiveVariables(statements, domain.DeploymentOriginKindPrimary)

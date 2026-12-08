@@ -41,3 +41,23 @@ func TestMarshalWire_SnakeCaseOmitsInsertHint(t *testing.T) {
 	assert.NotContains(t, got, "EventType")
 	assert.NotContains(t, got, "OccurredAtWait")
 }
+
+// The shipper sends what MarshalWire returns, so a sink gets the translated
+// payload too.
+func TestMarshalWire_PolicyEventStoredWithOperation(t *testing.T) {
+	t.Parallel()
+	raw, err := events.MarshalWire(&domain.Event{
+		ID:        "evt_1",
+		ProjectID: "proj_1",
+		EventType: domain.EventTypePolicyCreated,
+		Category:  domain.EventCategoryEntity,
+		Payload:   json.RawMessage(`{"operation":"user.create","revision_id":"rev_1","config":{}}`),
+	})
+	require.NoError(t, err)
+
+	var got struct {
+		Payload map[string]any `json:"payload"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &got))
+	assert.Equal(t, map[string]any{"policy": "sign_up", "revision_id": "rev_1", "config": map[string]any{}}, got.Payload)
+}
