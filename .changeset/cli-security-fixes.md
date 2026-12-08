@@ -21,3 +21,5 @@ The CLI reads a project file only when it is a regular file: a named pipe or a d
 `stop`, `reset` and a `start` that moves a project off Docker stop and remove only the container named for the project's folder, whatever `container_name` `.zitadel/local/runtime.json` holds, so a committed runtime record can no longer have the CLI remove another container.
 
 `console` and `setup` reach a project's local server at `http://localhost` on the port `.zitadel/local/runtime.json` records, whatever host its `server_url` names, so a committed runtime record can no longer send the local admin's password to another host.
+
+`setup` reuses a saved local admin's password only for the server its folder started while that server is running, and treats only `localhost`, `127.0.0.1` and `[::1]` as the same host, so a listener on another loopback address such as `127.0.0.2`, or one that took a stopped server's port, is never sent the password.

@@ -358,7 +358,10 @@ nothing; `data.skills` and `data.directories` say what it added where.
   malformed (`E_VALIDATION`). A Docker record's container is the one named for its folder,
   whatever `container_name` the record holds, so `stop` and `reset` remove no other container.
   A record's server is `http://localhost:<port>`, whatever host its `server_url` names, so
-  `console` and `setup` send the local admin's password to no other host.
+  `console` and `setup` send the local admin's password to no other host. `setup --server` reuses
+  a saved local admin only for `localhost`, `127.0.0.1` or `[::1]` on the recorded port, and only
+  while the server beside it is running; another loopback address or a stopped server's port gets
+  no password.
   `.env.local` and the other secret `.env*` files are written owner-only
   (`0600`). A project file that is a named pipe or a device is refused as
   `E_VALIDATION` with `details.original.code` `ENOTFILE`. `--file` follows a link the user typed, and reads a pipe, such as

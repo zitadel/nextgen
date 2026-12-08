@@ -9,7 +9,6 @@ import { Folder } from "@/lib/folder";
 import { parseJsonObject } from "@/lib/json";
 import { ancestors } from "@/lib/paths";
 import { EMPTY_SUMMARY, type EnvSummary, isEnvSummary, LOCAL_DEFAULTS } from "./env-vars";
-import { isLoopbackHost } from "@/lib/server/host";
 import { Runtime } from "@/lib/runtime";
 import { CliPackage } from "@/lib/upgrade";
 
@@ -315,17 +314,25 @@ async function isOwnFile(path: string): Promise<boolean> {
   }
 }
 
+/** The names a local server answers on: `start` records `localhost`, which is one of these. */
+const LOCAL_SERVER_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
 /**
- * Whether two URLs name the same local server. `localhost` and the loopback
- * addresses are one host here: `start` records `localhost`, and a developer
- * may pass `--server http://127.0.0.1:8080` for the same process.
+ * Whether two URLs name the same local server. `localhost`, `127.0.0.1` and `[::1]` are one host
+ * here: `start` records `localhost`, and a developer may pass `--server http://127.0.0.1:8080` for
+ * the same process. Any other loopback address, such as `127.0.0.2`, is another listener, which a
+ * local admin's password must never be sent to.
+ *
+ * @param a - One URL.
+ * @param b - The other URL.
+ * @returns Whether both name the same host, protocol and port.
  */
 export function sameLocalServer(a: string, b: string): boolean {
   try {
     const [left, right] = [new URL(a), new URL(b)];
     const sameHost =
       left.hostname === right.hostname ||
-      (isLoopbackHost(left.hostname) && isLoopbackHost(right.hostname));
+      (LOCAL_SERVER_HOSTS.has(left.hostname) && LOCAL_SERVER_HOSTS.has(right.hostname));
     return sameHost && left.protocol === right.protocol && left.port === right.port;
   } catch {
     return false;

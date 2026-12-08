@@ -16,6 +16,7 @@ import {
   LOCAL_RUNTIME_DIR,
   PLATFORM_PROJECT_ID,
   readRuntimeMetadata,
+  type RuntimeMetadata,
   sameLocalServer,
 } from "./runtime";
 import { SecretFile } from "@/lib/project/secret-file";
@@ -53,20 +54,29 @@ export function findLocalAdminDir(cwd: string): Promise<string | undefined> {
 
 /**
  * The local admin of the server at `serverUrl`: the nearest one, from `cwd`
- * upward, whose `start` recorded that server beside it. An admin beside another
- * server's metadata holds a password this server never imported, so it is
- * passed over.
+ * upward, whose `start` recorded that server beside it and whose recorded server
+ * is running. An admin beside another server's metadata holds a password this
+ * server never imported, so it is passed over; so is one whose server is not
+ * running, as whatever answers at its address then is not the server that
+ * imported the password.
+ *
+ * @param cwd - Where to start looking.
+ * @param serverUrl - The server the password would be sent to.
+ * @param running - Whether a record's own process or container is running, checked for identity.
+ * @returns The admin, or `undefined` when none belongs to a running server at that address.
+ * @throws {LocalServerError} `admin-unreadable` or `admin-malformed` when the admin found cannot be read.
  */
 export async function findLocalAdminFor(
   cwd: string,
   serverUrl: string,
+  running: (runtime: RuntimeMetadata) => Promise<boolean>,
 ): Promise<LocalAdmin | undefined> {
   for (const dir of ancestors(cwd, homedir())) {
     if ((await findLocalAdminDir(dir)) !== dir) continue;
     const runtime = await readRuntimeMetadata(dir).catch(() => {
       return undefined;
     });
-    if (runtime && sameLocalServer(runtime.server_url, serverUrl)) {
+    if (runtime && sameLocalServer(runtime.server_url, serverUrl) && (await running(runtime))) {
       return readLocalAdmin(dir);
     }
   }

@@ -679,14 +679,34 @@ export class LocalRuntime extends ZitadelRuntime {
   }
 
   /**
-   * The nearest admin, from a directory upward, of the server at an address.
+   * The nearest admin, from a directory upward, of the server at an address. The admin's own
+   * record must name that address and its server must be running, checked for identity: a
+   * listener that took a stopped server's port, or another loopback address, gets no password.
    *
    * @param cwd - Where to start looking.
    * @param serverUrl - The server.
-   * @returns The admin, or `undefined` when none belongs to that server.
+   * @returns The admin, or `undefined` when none belongs to a running server at that address.
+   * @throws {LocalServerError} When the admin found cannot be read.
    */
   static findAdminFor(cwd: string, serverUrl: string): Promise<LocalAdmin | undefined> {
-    return findLocalAdminFor(cwd, serverUrl);
+    return findLocalAdminFor(cwd, serverUrl, LocalRuntime.isRecordedServerRunning);
+  }
+
+  /**
+   * Whether a record's own server is running: its process, checked for identity and not by pid
+   * alone (see the launchers), or its container.
+   *
+   * @param runtime - The record.
+   * @returns Whether that server runs.
+   */
+  private static async isRecordedServerRunning(runtime: RuntimeMetadata): Promise<boolean> {
+    if (runtime.backend === "binary") {
+      return BinaryLauncher.isRecordRunning(runtime);
+    }
+    const container = await DockerLauncher.inspect(runtime.container_name).catch(() => {
+      return undefined;
+    });
+    return container?.running === true;
   }
 
   /** The levels a log line can have, from the most verbose. */
@@ -807,23 +827,11 @@ export class LocalRuntime extends ZitadelRuntime {
     // A record counts only for a server that runs, by identity and not by pid alone (see the
     // launchers), and answers.
     const { runtime } = nearest;
-    if (runtime.backend === "binary") {
-      if (
-        (await BinaryLauncher.isRecordRunning(runtime)) &&
-        (await checkLocalServerHealth(runtime.server_url, undefined, fetcher))
-      ) {
-        return runtime.server_url;
-      }
-    } else {
-      const container = await DockerLauncher.inspect(runtime.container_name).catch(() => {
-        return undefined;
-      });
-      if (
-        container?.running === true &&
-        (await checkLocalServerHealth(runtime.server_url, undefined, fetcher))
-      ) {
-        return runtime.server_url;
-      }
+    if (
+      (await LocalRuntime.isRecordedServerRunning(runtime)) &&
+      (await checkLocalServerHealth(runtime.server_url, undefined, fetcher))
+    ) {
+      return runtime.server_url;
     }
     throw localServerNotRunning({ serverUrl: runtime.server_url, directory: nearest.dir });
   }

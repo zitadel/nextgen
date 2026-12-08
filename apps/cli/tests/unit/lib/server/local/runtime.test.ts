@@ -431,6 +431,13 @@ describe("sameLocalServer", () => {
     expect(sameLocalServer("http://[::1]:8080", "http://localhost:8080")).toBe(true);
   });
 
+  it.each(["http://127.0.0.2:8080", "http://127.1.2.3:8080", "http://app.localhost:8080"])(
+    "tells localhost from another loopback listener at %s",
+    (other) => {
+      expect(sameLocalServer("http://localhost:8080", other)).toBe(false);
+    },
+  );
+
   it("tells servers apart by port and protocol", () => {
     expect(sameLocalServer("http://localhost:8080", "http://localhost:8081")).toBe(false);
     expect(sameLocalServer("http://localhost:8080", "https://localhost:8080")).toBe(false);

@@ -570,6 +570,29 @@ describe("LocalRuntime", () => {
       });
     });
 
+    it("has the admin of its server when that server runs", async ({ dir: cwd, daemon }) => {
+      const { admin } = await at(cwd).ensureAdmin();
+      await directoryWithARunningServer(cwd, daemon);
+
+      await expect(LocalRuntime.findAdminFor(cwd, url)).resolves.toEqual(admin);
+    });
+
+    it("has no admin for another loopback address on its port", async ({ dir: cwd, daemon }) => {
+      await at(cwd).ensureAdmin();
+      await directoryWithARunningServer(cwd, daemon);
+
+      await expect(
+        LocalRuntime.findAdminFor(cwd, "http://127.0.0.2:8099"),
+      ).resolves.toBeUndefined();
+    });
+
+    it("has no admin for its address once its server has stopped", async ({ dir: cwd }) => {
+      await at(cwd).ensureAdmin();
+      await directoryWithAGoneServer(cwd);
+
+      await expect(LocalRuntime.findAdminFor(cwd, url)).resolves.toBeUndefined();
+    });
+
     it("is the server of the nearest parent directory that started one", async ({
       dir: cwd,
       daemon,
