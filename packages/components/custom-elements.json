@@ -9289,7 +9289,7 @@
               "description": "The id of the user the session names now, or an empty string for nobody."
             }
           ],
-          "description": "Whether a tab reloads once another tab changed the session: it showed a user, and the session\nnow names nobody or someone else. The reload hands the page to the app's own route guard, so a\nsigned-out visitor leaves a protected page and nobody sees a page rendered for another user. A\ntab that showed nobody has nothing to hide and stays."
+          "description": "Whether a tab reloads after a read: it showed a user, and the session now names nobody or someone\nelse, because another tab signed out or in. The reload hands the page to the app's own route\nguard, so a signed-out visitor leaves a protected page and nobody sees a page rendered for another\nuser. A tab that showed nobody has nothing to hide and stays, so a page's first read never reloads."
         },
         {
           "kind": "class",
@@ -9343,7 +9343,8 @@
                 "text": "boolean"
               },
               "privacy": "private",
-              "default": "false"
+              "default": "false",
+              "description": "Whether the current read has started. The read waits until a project resolves, at connect time\nor once a framework assigns `project` after mounting, and starts again once the host is\nattached again or another tab changes the session."
             },
             {
               "kind": "field",
@@ -9360,7 +9361,12 @@
               "name": "onSessionChanged",
               "privacy": "private",
               "readonly": true,
-              "description": "Reads the identity again once another tab has changed the session."
+              "description": "Reads the identity again once another tab has changed the session. A sign-out running in this\ntab owns the page until it finishes, so the change is left to it.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              }
             },
             {
               "kind": "field",
@@ -9409,7 +9415,8 @@
                 "type": {
                   "text": "void"
                 }
-              }
+              },
+              "description": "Reads the identity and starts hearing other tabs' session changes."
             },
             {
               "kind": "method",
@@ -9418,7 +9425,8 @@
                 "type": {
                   "text": "void"
                 }
-              }
+              },
+              "description": "Stops hearing other tabs and drops the answer of a read still running, so a removed host never\nreloads the page an app moved on to. Attaching it again reads afresh."
             },
             {
               "kind": "method",
@@ -9427,7 +9435,8 @@
                 "type": {
                   "text": "void"
                 }
-              }
+              },
+              "description": "Starts the read once a project resolves after the host first rendered."
             },
             {
               "kind": "field",
@@ -9485,12 +9494,7 @@
                   "text": "void"
                 }
               },
-              "parameters": [
-                {
-                  "name": "fromOtherTab",
-                  "default": "false"
-                }
-              ]
+              "description": "Starts a read unless one has started or the host is detached; a host whose project does not\nresolve yet waits for its next update."
             },
             {
               "kind": "method",
@@ -9498,7 +9502,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "Promise<void>"
+                  "text": ""
                 }
               },
               "parameters": [
@@ -9509,12 +9513,11 @@
                   }
                 },
                 {
-                  "name": "fromOtherTab",
-                  "type": {
-                    "text": "boolean"
-                  }
+                  "description": "The host's API client and project.",
+                  "name": "resolved"
                 }
-              ]
+              ],
+              "description": "Reads who is signed in and shows it, reloading the page when the user it showed is gone. A read\nthat a newer read, a sign-out or the host's removal replaced drops its answer."
             }
           ],
           "events": [
@@ -11865,7 +11868,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`\nand optionally navigates to `post-sign-out-url`.\n\nIt renders only once `GET /sessions/me` names a user: while the request is\nin flight, when there is no session or it cannot be read, and once signed\nout without a `post-sign-out-url`, it renders nothing.\n\nWhen another tab of the site ends the session or signs in someone else, a\npage whose element showed a user reloads, so the app's own route guard decides\nwhere it goes. Anything typed on that page and not saved is lost. A page\nthat showed no user stays.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder element's contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
+          "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`\nand optionally navigates to `post-sign-out-url`.\n\nIt renders only once `GET /sessions/me` names a user: while the request is\nin flight, when there is no session or it cannot be read, and once signed\nout without a `post-sign-out-url`, it renders nothing.\n\nWhen another tab of the site ends the session or signs in someone else, a\npage whose element showed a user reloads, so the app's own route guard decides\nwhere it goes. Anything typed on that page and not saved is lost. A page\nthat showed no user stays, and so does one whose read fails: it keeps the\nuser and shows the load error.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder element's contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
           "name": "ZitadelLogout",
           "members": [
             {
@@ -12239,7 +12242,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "`<zitadel-session>` — the \"signed in\" card.\n\nRenders the post-sign-in confirmation surface: a\ncentred auth card reading \"Signed in as {identity}\" with a **Sign out**\naction. Composed from the same `<zl-page-shell>` / `<zl-card>` /\n`<zl-button>` atoms as the `<zitadel-login>` orchestrator, so it inherits\ntenant branding tokens with no hardcoded colour, radius, or shadow.\n\nLike `<zitadel-login>` it is widget-first: the default `variant=\"widget\"`\nis content-sized and transparent so the card drops into an app's own\npage; dedicated signed-in routes opt into `variant=\"page\"`, which claims\nthe viewport and paints the surface background (the page paint lives on\nthe internal `<zl-page-shell>`). `theme` resolves through the shared\nsurface base — explicit value, else `dark` for `page` / `auto` for\n`widget`.\n\nThis is the companion surface to `<zitadel-login>` for the \"go straight to\n/login\" flow: the orchestrator signs the user in and redirects here (or to\nthe consumer's own page); this element proves the session and offers a way\nback out. The in-app avatar menu lives in the separate `<zitadel-logout>`.\n\n- Identity is fetched from the typed `getMySession` operation\n  (`GET /sessions/me`), sent with credentials so the session cookie\n  authenticates it. The card shows `name`, then `email`, then the\n  always-present `user_id`. NOTE: the current server response includes only\n  the `user_id`, so the card displays the raw id until the backend returns a\n  human-readable `name`/`email` on `/sessions/me`. A failed or\n  unauthenticated request renders the card without an identity line rather\n  than throwing.\n- **Sign out** calls the typed `revokeMySession` operation\n  (`DELETE /sessions/me`); the server clears the session cookie. On success\n  the element fires `zitadel-signout` (detail `{ display, identifier }`, matching the\n  shared SPA contract) and optionally navigates to `post-sign-out-url`.\n\nA \"Continue\" action is intentionally omitted for now: the post-sign-in\ndestination contract is still being decided. Consumers redirect after\nsign-in via the `<zitadel-login>` `post-sign-in-url`.\n\nWhen another tab of the site ends the session or signs in someone else, a\npage whose card showed a user reloads, so the app's own route guard decides\nwhere it goes. Anything typed on that page and not saved is lost. A page\nthat showed no user stays.",
+          "description": "`<zitadel-session>` — the \"signed in\" card.\n\nRenders the post-sign-in confirmation surface: a\ncentred auth card reading \"Signed in as {identity}\" with a **Sign out**\naction. Composed from the same `<zl-page-shell>` / `<zl-card>` /\n`<zl-button>` atoms as the `<zitadel-login>` orchestrator, so it inherits\ntenant branding tokens with no hardcoded colour, radius, or shadow.\n\nLike `<zitadel-login>` it is widget-first: the default `variant=\"widget\"`\nis content-sized and transparent so the card drops into an app's own\npage; dedicated signed-in routes opt into `variant=\"page\"`, which claims\nthe viewport and paints the surface background (the page paint lives on\nthe internal `<zl-page-shell>`). `theme` resolves through the shared\nsurface base — explicit value, else `dark` for `page` / `auto` for\n`widget`.\n\nThis is the companion surface to `<zitadel-login>` for the \"go straight to\n/login\" flow: the orchestrator signs the user in and redirects here (or to\nthe consumer's own page); this element proves the session and offers a way\nback out. The in-app avatar menu lives in the separate `<zitadel-logout>`.\n\n- Identity is fetched from the typed `getMySession` operation\n  (`GET /sessions/me`), sent with credentials so the session cookie\n  authenticates it. The card shows `name`, then `email`, then the\n  always-present `user_id`. NOTE: the current server response includes only\n  the `user_id`, so the card displays the raw id until the backend returns a\n  human-readable `name`/`email` on `/sessions/me`. A failed or\n  unauthenticated request renders the card without an identity line rather\n  than throwing.\n- **Sign out** calls the typed `revokeMySession` operation\n  (`DELETE /sessions/me`); the server clears the session cookie. On success\n  the element fires `zitadel-signout` (detail `{ display, identifier }`, matching the\n  shared SPA contract) and optionally navigates to `post-sign-out-url`.\n\nA \"Continue\" action is intentionally omitted for now: the post-sign-in\ndestination contract is still being decided. Consumers redirect after\nsign-in via the `<zitadel-login>` `post-sign-in-url`.\n\nWhen another tab of the site ends the session or signs in someone else, a\npage whose card showed a user reloads, so the app's own route guard decides\nwhere it goes. Anything typed on that page and not saved is lost. A page\nthat showed no user stays, and so does one whose read fails: it keeps the\nuser and shows the load error.",
           "name": "ZitadelSession",
           "members": [
             {
@@ -12953,15 +12956,6 @@
           "description": "The name of the `BroadcastChannel` that tells the tabs of a site that the session changed."
         },
         {
-          "kind": "variable",
-          "name": "SESSION_CHANGED_EVENT",
-          "type": {
-            "text": "string"
-          },
-          "default": "\"zitadel-session-changed\"",
-          "description": "The event a SessionBroadcast fires on its target when another tab changed the session."
-        },
-        {
           "kind": "class",
           "description": "Carries session changes between the tabs of a site.",
           "name": "SessionBroadcast",
@@ -13083,14 +13077,6 @@
           "name": "SESSION_CHANNEL_NAME",
           "declaration": {
             "name": "SESSION_CHANNEL_NAME",
-            "module": "src/session/broadcast.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "SESSION_CHANGED_EVENT",
-          "declaration": {
-            "name": "SESSION_CHANGED_EVENT",
             "module": "src/session/broadcast.ts"
           }
         },

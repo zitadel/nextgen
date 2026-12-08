@@ -36,7 +36,8 @@ import "../atoms/zl-icon.js";
  * When another tab of the site ends the session or signs in someone else, a
  * page whose element showed a user reloads, so the app's own route guard decides
  * where it goes. Anything typed on that page and not saved is lost. A page
- * that showed no user stays.
+ * that showed no user stays, and so does one whose read fails: it keeps the
+ * user and shows the load error.
  *
  * ## Template-slot mode
  *

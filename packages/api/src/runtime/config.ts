@@ -100,6 +100,16 @@ export { DEFAULT_PROXY_PATH };
 export const ZITADEL_CONFIGURED_EVENT = "zitadel-configured";
 
 /**
+ * The event the components dispatch on `document` when another tab of the site signed in or out,
+ * and when the Back button restores the page from the browser's cache.
+ *
+ * @remarks
+ * The session elements of the components and the session store of the SDKs both read the session
+ * again on it, so both packages take its name from here.
+ */
+export const ZITADEL_SESSION_CHANGED_EVENT = "zitadel-session-changed";
+
+/**
  * Initializes app-wide SDK configuration and returns the frozen
  * {@link ZitadelProject} handle.
  *

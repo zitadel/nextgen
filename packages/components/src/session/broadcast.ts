@@ -1,18 +1,9 @@
+import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
+
 /**
  * The name of the `BroadcastChannel` that tells the tabs of a site that the session changed.
  */
 export const SESSION_CHANNEL_NAME = "zitadel-session";
-
-/**
- * The event a {@link SessionBroadcast} fires on its target when another tab changed the session.
- *
- * @remarks
- * The session elements and the SDK stores listen for it and read the session again. It carries a
- * {@link SessionChangeDetail} when another tab sent it. It fires with no detail when the Back button
- * restores the page from the browser's cache, which heard nothing while it was cached. A browser
- * with no `BroadcastChannel` hears no other tab. This is intentional: there is no fallback.
- */
-export const SESSION_CHANGED_EVENT = "zitadel-session-changed";
 
 /**
  * The changes one tab tells the others about.
@@ -25,7 +16,12 @@ const SESSION_CHANGES = ["signed-in", "signed-out"] as const;
 export type SessionChange = (typeof SESSION_CHANGES)[number];
 
 /**
- * The detail of a {@link SESSION_CHANGED_EVENT}.
+ * The detail of a {@link ZITADEL_SESSION_CHANGED_EVENT} that another tab sent.
+ *
+ * @remarks
+ * The event fires with no detail when the Back button restores the page from the browser's cache,
+ * which heard nothing while it was cached. A browser with no `BroadcastChannel` hears no other tab.
+ * This is intentional: there is no fallback.
  */
 export interface SessionChangeDetail {
   /**
@@ -43,7 +39,7 @@ export interface SessionBroadcastOptions {
    */
   readonly channel: BroadcastChannel | null;
   /**
-   * The event target that receives {@link SESSION_CHANGED_EVENT}. A page passes its `document`.
+   * The event target that receives {@link ZITADEL_SESSION_CHANGED_EVENT}. A page passes its `document`.
    */
   readonly target: EventTarget;
   /**
@@ -72,7 +68,7 @@ const slots = globalThis as Record<symbol, SessionBroadcast | undefined>;
  *
  * @remarks
  * A tab that signs in or out calls {@link SessionBroadcast.announce}. In every other tab the
- * broadcast turns the message into a {@link SESSION_CHANGED_EVENT} on its target. The message
+ * broadcast turns the message into a {@link ZITADEL_SESSION_CHANGED_EVENT} on its target. The message
  * carries no token and no identity, so a receiving tab reads the session from the server.
  *
  * @example
@@ -128,7 +124,7 @@ export class SessionBroadcast {
       channel:
         typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SESSION_CHANNEL_NAME),
       target: document,
-      view: window,
+      view: document.defaultView ?? undefined,
     });
     return slots[SHARED_SLOT] ?? null;
   }
@@ -170,7 +166,9 @@ export class SessionBroadcast {
   private readonly onMessage = (message: MessageEvent<unknown>): void => {
     const change = (message.data as Partial<SessionChangeDetail> | null)?.change;
     if (SESSION_CHANGES.some((known) => known === change)) {
-      this.target.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT, { detail: { change } }));
+      this.target.dispatchEvent(
+        new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT, { detail: { change } }),
+      );
     }
   };
 
@@ -208,7 +206,7 @@ export class SessionBroadcast {
       this.channel = new BroadcastChannel(this.channel.name);
       this.channel.addEventListener("message", this.onMessage);
     }
-    this.target.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT));
+    this.target.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
   };
 }
 

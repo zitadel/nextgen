@@ -1,11 +1,12 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
+import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
 import { getSession, revokeSession } from "./api-client.js";
 import type { resolveApi } from "./resolve-api.js";
 import { emit } from "../internal/emit.js";
-import { SESSION_CHANGED_EVENT, SessionBroadcast } from "../session/broadcast.js";
+import { SessionBroadcast } from "../session/broadcast.js";
 
 type Resolved = ReturnType<typeof resolveApi>;
 
@@ -29,10 +30,10 @@ function isNoSession(error: unknown): boolean {
 }
 
 /**
- * Whether a tab reloads once another tab changed the session: it showed a user, and the session
- * now names nobody or someone else. The reload hands the page to the app's own route guard, so a
- * signed-out visitor leaves a protected page and nobody sees a page rendered for another user. A
- * tab that showed nobody has nothing to hide and stays.
+ * Whether a tab reloads after a read: it showed a user, and the session now names nobody or someone
+ * else, because another tab signed out or in. The reload hands the page to the app's own route
+ * guard, so a signed-out visitor leaves a protected page and nobody sees a page rendered for another
+ * user. A tab that showed nobody has nothing to hide and stays, so a page's first read never reloads.
  *
  * @param shown - The id of the user this tab showed, or an empty string for nobody.
  * @param now - The id of the user the session names now, or an empty string for nobody.
@@ -91,8 +92,11 @@ export class SessionController implements ReactiveController {
 
   errorMessage = "";
 
-  // One-shot guard: the fetch runs once config is resolvable, at connect time
-  // or after a framework assigns `project` post-mount.
+  /**
+   * Whether the current read has started. The read waits until a project resolves, at connect time
+   * or once a framework assigns `project` after mounting, and starts again once the host is
+   * attached again or another tab changes the session.
+   */
   private identityRequested = false;
 
   /**
@@ -102,11 +106,17 @@ export class SessionController implements ReactiveController {
   private identityReads = 0;
 
   /**
-   * Reads the identity again once another tab has changed the session.
+   * Reads the identity again once another tab has changed the session. A sign-out running in this
+   * tab owns the page until it finishes, so the change is left to it.
+   *
+   * @returns Nothing; the read runs in the background.
    */
   private readonly onSessionChanged = (): void => {
+    if (this.loading) {
+      return;
+    }
     this.identityRequested = false;
-    this.maybeLoadIdentity(true);
+    this.maybeLoadIdentity();
   };
 
   /**
@@ -129,17 +139,27 @@ export class SessionController implements ReactiveController {
     host.addController(this);
   }
 
+  /**
+   * Reads the identity and starts hearing other tabs' session changes.
+   */
   hostConnected(): void {
     this.maybeLoadIdentity();
-    document.addEventListener(SESSION_CHANGED_EVENT, this.onSessionChanged);
+    document.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
   }
 
+  /**
+   * Stops hearing other tabs and drops the answer of a read still running, so a removed host never
+   * reloads the page an app moved on to. Attaching it again reads afresh.
+   */
   hostDisconnected(): void {
     this.identityReads++;
-    document.removeEventListener(SESSION_CHANGED_EVENT, this.onSessionChanged);
+    document.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
     this.identityRequested = false;
   }
 
+  /**
+   * Starts the read once a project resolves after the host first rendered.
+   */
   hostUpdated(): void {
     this.maybeLoadIdentity();
   }
@@ -175,6 +195,7 @@ export class SessionController implements ReactiveController {
    * sign-out completes and the other project's session stays.
    */
   async signOut(onRevoked?: () => void): Promise<boolean> {
+    this.identityReads++;
     this.loading = true;
     this.errorMessage = "";
     this.host.requestUpdate();
@@ -191,7 +212,6 @@ export class SessionController implements ReactiveController {
       return false;
     }
 
-    this.identityReads++;
     this.loading = false;
     this.host.requestUpdate();
     onRevoked?.();
@@ -205,7 +225,11 @@ export class SessionController implements ReactiveController {
     return true;
   }
 
-  private maybeLoadIdentity(fromOtherTab = false): void {
+  /**
+   * Starts a read unless one has started or the host is detached; a host whose project does not
+   * resolve yet waits for its next update.
+   */
+  private maybeLoadIdentity(): void {
     if (!this.host.isConnected || this.identityRequested) {
       return;
     }
@@ -216,10 +240,17 @@ export class SessionController implements ReactiveController {
       return;
     }
     this.identityRequested = true;
-    void this.loadIdentity(resolved, fromOtherTab);
+    void this.loadIdentity(resolved);
   }
 
-  private async loadIdentity({ client, project }: Resolved, fromOtherTab: boolean): Promise<void> {
+  /**
+   * Reads who is signed in and shows it, reloading the page when the user it showed is gone. A read
+   * that a newer read, a sign-out or the host's removal replaced drops its answer.
+   *
+   * @param resolved - The host's API client and project.
+   * @returns Once the read has settled.
+   */
+  private async loadIdentity({ client, project }: Resolved): Promise<void> {
     const read = ++this.identityReads;
     try {
       const session = await getSession(client, project.projectId).catch((error: unknown) => {
@@ -234,7 +265,7 @@ export class SessionController implements ReactiveController {
       if (this.errorMessage === FAILURE_MESSAGE.load) {
         this.errorMessage = "";
       }
-      if (fromOtherTab && shownUserLeft(this.userId, session?.user_id ?? "")) {
+      if (shownUserLeft(this.userId, session?.user_id ?? "")) {
         window.location.reload();
         return;
       }

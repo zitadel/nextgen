@@ -1,6 +1,10 @@
 import { atom, onMount } from "nanostores";
 
-import { ZITADEL_CONFIGURED_EVENT, type ZitadelProject } from "../config.js";
+import {
+  ZITADEL_CONFIGURED_EVENT,
+  ZITADEL_SESSION_CHANGED_EVENT,
+  type ZitadelProject,
+} from "../config.js";
 
 /**
  * The least a store's snapshot holds: where its read stands. `loading` means no answer has arrived.
@@ -410,7 +414,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
    * this tab ended the session, and `zitadel-session-changed` once another tab signed in or out.
    * The components fire both on the document.
    */
-  const sessionEvents = ["zitadel-signout", "zitadel-session-changed"] as const;
+  const sessionEvents = ["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT] as const;
 
   /**
    * Starts listening, once per store, for the events that change the answer. A sign-out fires once

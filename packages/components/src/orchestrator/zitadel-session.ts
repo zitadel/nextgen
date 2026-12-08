@@ -51,7 +51,8 @@ import "../atoms/index.js";
  * When another tab of the site ends the session or signs in someone else, a
  * page whose card showed a user reloads, so the app's own route guard decides
  * where it goes. Anything typed on that page and not saved is lost. A page
- * that showed no user stays.
+ * that showed no user stays, and so does one whose read fails: it keeps the
+ * user and shows the load error.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 

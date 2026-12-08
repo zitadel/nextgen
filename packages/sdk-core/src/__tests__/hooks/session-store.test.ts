@@ -1,6 +1,7 @@
 import {
   configureZitadel,
   ZITADEL_CONFIGURED_EVENT,
+  ZITADEL_SESSION_CHANGED_EVENT,
   type ZitadelProject,
 } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
@@ -123,7 +124,7 @@ describe("createSessionStore()", () => {
     await store.settled();
 
     applySession(null);
-    events.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    events.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
 
     await vi.waitFor(() => {
       expect(store.getSnapshot().status).toBe("unauthenticated");

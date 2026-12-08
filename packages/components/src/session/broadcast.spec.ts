@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  SESSION_CHANGED_EVENT,
-  SESSION_CHANNEL_NAME,
-  SessionBroadcast,
-  type SessionChangeDetail,
-} from "./broadcast.js";
+import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
+
+import { SESSION_CHANNEL_NAME, SessionBroadcast, type SessionChangeDetail } from "./broadcast.js";
 
 /**
  * Builds a target that stands in for the page's document.
@@ -24,7 +21,7 @@ function page(): EventTarget {
  */
 function heardOn(target: EventTarget): (SessionChangeDetail | undefined)[] {
   const heard: (SessionChangeDetail | undefined)[] = [];
-  target.addEventListener(SESSION_CHANGED_EVENT, (event) => {
+  target.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, (event) => {
     heard.push((event as CustomEvent<SessionChangeDetail | undefined>).detail ?? undefined);
   });
   return heard;

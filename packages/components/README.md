@@ -387,7 +387,8 @@ nothing. It reads the session when a project first resolves, and again when
 another tab of the site signs in or out, so a sign-in elsewhere shows in place.
 When another tab ends the session or signs in someone else, a page whose
 `<zitadel-logout>` or `<zitadel-session>` showed a user reloads, so anything
-typed on it and not saved is lost. A page that showed no user stays as it is.
+typed on it and not saved is lost. A page that showed no user stays as it is,
+and so does one whose read fails: it keeps the user and shows the load error.
 An app that signs out in place moves focus in its `zitadel-signout` listener,
 since the menu that held it is gone. Uses the same token adoption as
 `<zitadel-login>` (`applyBaseTokens`).
