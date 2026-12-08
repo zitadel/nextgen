@@ -22296,7 +22296,6 @@ type CreateFlowErrorResponse struct {
 	FlowInvalidPurpose       FlowInvalidPurpose
 	Internal                 Internal
 	TknInvalid               TknInvalid
-	TknInvalidTknid          TknInvalidTknid
 	NotImplemented           NotImplemented
 	ProjNotFound             ProjNotFound
 	ProjOriginNotAllowed     ProjOriginNotAllowed
@@ -22335,7 +22334,6 @@ const (
 	FlowInvalidPurposeCreateFlowErrorResponse       CreateFlowErrorResponseType = "flow.invalid_purpose"
 	InternalCreateFlowErrorResponse                 CreateFlowErrorResponseType = "internal"
 	TknInvalidCreateFlowErrorResponse               CreateFlowErrorResponseType = "tkn.invalid"
-	TknInvalidTknidCreateFlowErrorResponse          CreateFlowErrorResponseType = "tkn.invalid_tknid"
 	NotImplementedCreateFlowErrorResponse           CreateFlowErrorResponseType = "not_implemented"
 	ProjNotFoundCreateFlowErrorResponse             CreateFlowErrorResponseType = "proj.not_found"
 	ProjOriginNotAllowedCreateFlowErrorResponse     CreateFlowErrorResponseType = "proj.origin_not_allowed"
@@ -22441,11 +22439,6 @@ func (s CreateFlowErrorResponse) IsInternal() bool { return s.Type == InternalCr
 // IsTknInvalid reports whether CreateFlowErrorResponse is TknInvalid.
 func (s CreateFlowErrorResponse) IsTknInvalid() bool {
 	return s.Type == TknInvalidCreateFlowErrorResponse
-}
-
-// IsTknInvalidTknid reports whether CreateFlowErrorResponse is TknInvalidTknid.
-func (s CreateFlowErrorResponse) IsTknInvalidTknid() bool {
-	return s.Type == TknInvalidTknidCreateFlowErrorResponse
 }
 
 // IsNotImplemented reports whether CreateFlowErrorResponse is NotImplemented.
@@ -22904,27 +22897,6 @@ func (s CreateFlowErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
 func NewTknInvalidCreateFlowErrorResponse(v TknInvalid) CreateFlowErrorResponse {
 	var s CreateFlowErrorResponse
 	s.SetTknInvalid(v)
-	return s
-}
-
-// SetTknInvalidTknid sets CreateFlowErrorResponse to TknInvalidTknid.
-func (s *CreateFlowErrorResponse) SetTknInvalidTknid(v TknInvalidTknid) {
-	s.Type = TknInvalidTknidCreateFlowErrorResponse
-	s.TknInvalidTknid = v
-}
-
-// GetTknInvalidTknid returns TknInvalidTknid and true boolean if CreateFlowErrorResponse is TknInvalidTknid.
-func (s CreateFlowErrorResponse) GetTknInvalidTknid() (v TknInvalidTknid, ok bool) {
-	if !s.IsTknInvalidTknid() {
-		return v, false
-	}
-	return s.TknInvalidTknid, true
-}
-
-// NewTknInvalidTknidCreateFlowErrorResponse returns new CreateFlowErrorResponse from TknInvalidTknid.
-func NewTknInvalidTknidCreateFlowErrorResponse(v TknInvalidTknid) CreateFlowErrorResponse {
-	var s CreateFlowErrorResponse
-	s.SetTknInvalidTknid(v)
 	return s
 }
 

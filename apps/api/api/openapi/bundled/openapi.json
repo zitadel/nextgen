@@ -33871,9 +33871,6 @@
                   "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
-                  "$ref": "#/components/schemas/tkn-invalid_tknid"
-                },
-                {
                   "$ref": "#/components/schemas/not_implemented"
                 },
                 {
@@ -33932,7 +33929,6 @@
                   "flow.invalid_purpose": "#/components/schemas/flow-invalid_purpose",
                   "internal": "#/components/schemas/internal",
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
-                  "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
@@ -34005,9 +34001,6 @@
               },
               "tkn.invalid": {
                 "$ref": "#/components/examples/tkn-invalid"
-              },
-              "tkn.invalid_tknid": {
-                "$ref": "#/components/examples/tkn-invalid_tknid"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"

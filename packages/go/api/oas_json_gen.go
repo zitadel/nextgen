@@ -35356,22 +35356,6 @@ func (s CreateFlowErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case TknInvalidTknidCreateFlowErrorResponse:
-		e.FieldStart("code")
-		e.Str("tkn.invalid_tknid")
-		{
-			s := s.TknInvalidTknid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case NotImplementedCreateFlowErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
@@ -35647,9 +35631,6 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 				case "tkn.invalid":
 					s.Type = TknInvalidCreateFlowErrorResponse
 					found = true
-				case "tkn.invalid_tknid":
-					s.Type = TknInvalidTknidCreateFlowErrorResponse
-					found = true
 				case "not_implemented":
 					s.Type = NotImplementedCreateFlowErrorResponse
 					found = true
@@ -35774,10 +35755,6 @@ func (s *CreateFlowErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case TknInvalidCreateFlowErrorResponse:
 		if err := s.TknInvalid.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidTknidCreateFlowErrorResponse:
-		if err := s.TknInvalidTknid.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedCreateFlowErrorResponse:
