@@ -533,10 +533,13 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 	var claimService service.ClaimService = service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	if cellRT.Config().IsControlPlane() {
 		// A cell checks a claim's project secret, then asks the control
-		// plane, which keeps the claim next to the project's stub.
+		// plane, which keeps the claim next to the project's registry entry.
 		cellRT.SetClaimAnswerer(api.CellClaimAnswerer(claimService, projectService))
 	} else if cellRT.Config().IsCell() {
 		claimService = api.RemoteClaims(claimService, cellRT)
+		// The control plane's sweeper asks a cell to remove a project it
+		// reserved and never activated (D94).
+		cellRT.SetAbandoner(api.CellAbandoner(projectService))
 	}
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
@@ -760,7 +763,19 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 	if readOnly {
 		jobsEngine = jobs.New(jobs.PoolTransactor(serviceDBPool), cfg.Jobs)
 	} else {
-		jobsEngine, err = startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC)
+		var periodic []periodicJob
+		if cellRT.Config().IsControlPlane() {
+			// A create in a cell reserves the project's id first; the
+			// reservations nobody settled are swept here (D94).
+			if registry, ok := projectService.(service.ProjectRegistry); ok {
+				sweeper := api.NewProjectReservations(registry, cellRT)
+				periodic = append(periodic, periodicJob{
+					worker: "projects-reservations", name: api.JobNameProjectReservations,
+					period: api.ProjectReservationsPeriod, perform: sweeper.Perform,
+				})
+			}
+		}
+		jobsEngine, err = startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC, periodic...)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("start jobs engine: %w", err)
@@ -979,9 +994,34 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 // startJobsEngine builds the shared jobs.Engine, optionally registers
 // sessions.gc and SetPeriodic from config, and Start()s the poll loop when
 // jobs.trigger_secret is unset (self-hosted). RetentionJob is separate.
-func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig) (*jobs.Engine, error) {
+// periodicJob is a background job the server schedules beside sessions.gc.
+type periodicJob struct {
+	worker, name string
+	period       time.Duration
+	perform      func(context.Context) error
+}
+
+func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig, periodic ...periodicJob) (*jobs.Engine, error) {
 	gcCfg = service.ApplySessionsGCDefaults(gcCfg)
 	engine := jobs.New(jobs.PoolTransactor(pool), jobsCfg)
+	for _, job := range periodic {
+		perform := job.perform
+		if err := engine.RegisterWorker(job.worker, job.name, func(ctx context.Context, _ jobs.Work) error {
+			return perform(ctx)
+		}, jobs.WorkerOpts{}); err != nil {
+			return nil, err
+		}
+		schedule := func(ctx context.Context) error {
+			return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				_, err := tx.Statements().SetPeriodic(ctx, job.name, job.period, domain.PeriodicOpts{})
+				return err
+			})
+		}
+		if err := schedule(ctx); err != nil {
+			slog.Warn("jobs: could not SetPeriodic; retrying in background", slog.String("job", job.name), slogctx.Err(err))
+			go retrySetPeriodic(ctx, time.Second, 30*time.Second, schedule)
+		}
+	}
 	if gcCfg.Enabled {
 		reaper := service.NewSessionsGC(pool, gcCfg)
 		if err := engine.RegisterWorker("sessions-gc", service.JobNameSessionsGC, func(ctx context.Context, _ jobs.Work) error {
@@ -1034,13 +1074,13 @@ func retrySetPeriodic(ctx context.Context, initial, maxBackoff time.Duration, se
 		}
 		err := set(ctx)
 		if err == nil {
-			slog.Info("jobs: SetPeriodic sessions.gc succeeded after retry")
+			slog.Info("jobs: SetPeriodic succeeded after retry")
 			return
 		}
 		if ctx.Err() != nil {
 			return
 		}
-		slog.Warn("jobs: SetPeriodic sessions.gc retry failed", slogctx.Err(err))
+		slog.Warn("jobs: SetPeriodic retry failed", slogctx.Err(err))
 		if backoff < maxBackoff {
 			backoff *= 2
 			if backoff > maxBackoff {
@@ -1728,8 +1768,9 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery, rt *cell.
 			// Marked as the endpoint's own, so a token issued for the
 			// endpoint is taken on these calls and on no other. On the
 			// control plane a person's call about a cell project goes on to
-			// that cell as them, not to the control plane's stub. The path's
-			// project is in the context, as on a network request.
+			// that cell as them: the control plane holds only its registry
+			// entry. The path's project is in the context, as on a network
+			// request.
 			API: api.ThroughEndpoint(rt.ForwardPersons(chain(api.WithToolPathProjects(servers.API)))),
 			// The API says what the bearer is and which scopes it carries,
 			// by the rule it checks a scope with, so the endpoint holds no

@@ -12,9 +12,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Directory maps a project to the cell that holds it. It lives in the control
-// plane's own database, in a table Migrate creates (it only exists where a
-// control plane runs).
+// Directory maps a project to the cell that holds it, from the project
+// registry of the control plane's own database (D94): an active entry that
+// names a cell. The registry is the server's own table; a control plane's
+// entries for its cells' projects are written by its create.
 type Directory struct {
 	dsn   string
 	db    lazyPool
@@ -44,16 +45,39 @@ type dirEntry struct {
 	until time.Time
 }
 
-// directoryDDL creates the directory: a project's cell and the policy for its
-// data. Cells read it from their copy of the control plane's database.
-const directoryDDL = `CREATE TABLE IF NOT EXISTS zitadel_nextgen.cell_directory (
-	project_id TEXT PRIMARY KEY,
-	cell TEXT NOT NULL,
-	created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE zitadel_nextgen.cell_directory
-	ADD COLUMN IF NOT EXISTS jurisdiction TEXT NOT NULL DEFAULT '',
-	ADD COLUMN IF NOT EXISTS edge_cache TEXT NOT NULL DEFAULT 'jurisdiction'`
+// registryDDL moves what a control plane kept before the registry (D94) onto
+// it, once: the cell_directory table's placements and the stub of each
+// project a cell holds, whose name and origins the entry now keeps. The
+// stub's own rows go (its keys, origins and its secret's grant); its
+// project's members, invitations and claim stay, hanging off the entry.
+// Invitations lose the name they were sent to, which the stub's keys
+// encrypted. Without the registry or projects (a database the server never
+// migrated) it does nothing.
+const registryDDL = `DO $$
+BEGIN
+	IF to_regclass('zitadel_nextgen.project_registry') IS NULL OR to_regclass('zitadel_nextgen.projects') IS NULL THEN
+		RETURN;
+	END IF;
+	IF to_regclass('zitadel_nextgen.cell_directory') IS NOT NULL THEN
+		INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, jurisdiction, edge_cache)
+		SELECT d.project_id, COALESCE(p.name, d.project_id), d.cell, d.jurisdiction, d.edge_cache
+		FROM zitadel_nextgen.cell_directory d LEFT JOIN zitadel_nextgen.projects p ON p.id = d.project_id
+		ON CONFLICT (project_id) DO UPDATE
+		SET cell = EXCLUDED.cell, jurisdiction = EXCLUDED.jurisdiction, edge_cache = EXCLUDED.edge_cache;
+		DROP TABLE zitadel_nextgen.cell_directory;
+	END IF;
+	UPDATE zitadel_nextgen.project_registry r
+	SET origins = COALESCE((
+		SELECT jsonb_agg(jsonb_build_object('pattern', o.pattern, 'kind', o.kind) ORDER BY o.created_at, o.pattern)
+		FROM zitadel_nextgen.project_origins o WHERE o.project_id = r.project_id), '[]'::jsonb)
+	WHERE r.cell <> '' AND EXISTS (SELECT 1 FROM zitadel_nextgen.projects p WHERE p.id = r.project_id);
+	DELETE FROM zitadel_nextgen.authz_assignments a USING zitadel_nextgen.project_registry r
+	WHERE a.project_id = r.project_id AND r.cell <> '' AND a.principal_type = 'sk_proj';
+	UPDATE zitadel_nextgen.invitations i SET metadata = NULL FROM zitadel_nextgen.project_registry r
+	WHERE i.project_id = r.project_id AND r.cell <> '' AND i.metadata IS NOT NULL;
+	DELETE FROM zitadel_nextgen.projects p USING zitadel_nextgen.project_registry r
+	WHERE p.id = r.project_id AND r.cell <> '';
+END $$`
 
 func (d *Directory) open(ctx context.Context) (*pgxpool.Pool, error) {
 	return d.db.get(ctx, func(ctx context.Context) (*pgxpool.Pool, error) {
@@ -65,23 +89,13 @@ func (d *Directory) open(ctx context.Context) (*pgxpool.Pool, error) {
 	})
 }
 
-// Put records that projectID lives in cell.
-func (d *Directory) Put(ctx context.Context, projectID, cell string) error {
-	pool, err := d.open(ctx)
-	if err != nil {
-		return err
-	}
-	if _, err := pool.Exec(ctx,
-		`INSERT INTO zitadel_nextgen.cell_directory (project_id, cell, jurisdiction) VALUES ($1, $2, $3)
-		 ON CONFLICT (project_id) DO UPDATE SET cell = EXCLUDED.cell, jurisdiction = EXCLUDED.jurisdiction`,
-		projectID, cell, Jurisdiction(cell)); err != nil {
-		return fmt.Errorf("cell directory: put: %w", err)
-	}
+// Remember records that projectID lives in cell, as the registry entry this
+// server just activated says, so its next request goes there without a read.
+func (d *Directory) Remember(projectID, cell string) {
 	d.cache.Store(projectID, dirEntry{cell: cell, until: time.Now().Add(dirTTL)})
 	d.missMu.Lock()
 	delete(d.missing, projectID)
 	d.missMu.Unlock()
-	return nil
 }
 
 // Get returns the cell of projectID, "" for a project the control plane
@@ -104,7 +118,7 @@ func (d *Directory) Get(ctx context.Context, projectID string) (string, error) {
 		return "", err
 	}
 	var cell string
-	err = pool.QueryRow(ctx, `SELECT cell FROM zitadel_nextgen.cell_directory WHERE project_id = $1`, projectID).Scan(&cell)
+	err = pool.QueryRow(ctx, `SELECT cell FROM zitadel_nextgen.project_registry WHERE project_id = $1 AND state = 'active'`, projectID).Scan(&cell)
 	if errors.Is(err, pgx.ErrNoRows) {
 		d.missMu.Lock()
 		if d.missing == nil || len(d.missing) >= dirMissMax {

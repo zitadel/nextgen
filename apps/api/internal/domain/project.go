@@ -108,6 +108,11 @@ type Project struct {
 	// OwningTeamID is the team that owns the project (ADR 054 §2), empty
 	// while none does. Read only when a project read asks for it.
 	OwningTeamID string
+	// Cell is the cell that holds the project's data, empty where this
+	// server does. Only a control plane reads a project with a cell: its
+	// registry's entry for a project a cell holds (D94), with the name,
+	// origins and times the entry keeps and no settings of its own.
+	Cell string
 }
 
 func NewProject(name string, origins []Origin) (*Project, error) {

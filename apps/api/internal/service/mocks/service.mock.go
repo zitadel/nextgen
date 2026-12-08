@@ -209,6 +209,84 @@ func (m *MockAllStatements) EXPECT() *MockAllStatementsMockRecorder {
 	return m.recorder
 }
 
+// AbandonProjectReservation mocks base method.
+func (m *MockAllStatements) AbandonProjectReservation(ctx context.Context, id string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AbandonProjectReservation", ctx, id)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AbandonProjectReservation indicates an expected call of AbandonProjectReservation.
+func (mr *MockAllStatementsMockRecorder) AbandonProjectReservation(ctx, id any) *MockAllStatementsAbandonProjectReservationCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AbandonProjectReservation", reflect.TypeOf((*MockAllStatements)(nil).AbandonProjectReservation), ctx, id)
+	return &MockAllStatementsAbandonProjectReservationCall{Call: call}
+}
+
+// MockAllStatementsAbandonProjectReservationCall wrap *gomock.Call
+type MockAllStatementsAbandonProjectReservationCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsAbandonProjectReservationCall) Return(changed bool, err error) *MockAllStatementsAbandonProjectReservationCall {
+	c.Call = c.Call.Return(changed, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsAbandonProjectReservationCall) Do(f func(context.Context, string) (bool, error)) *MockAllStatementsAbandonProjectReservationCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsAbandonProjectReservationCall) DoAndReturn(f func(context.Context, string) (bool, error)) *MockAllStatementsAbandonProjectReservationCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ActivateProject mocks base method.
+func (m *MockAllStatements) ActivateProject(ctx context.Context, id, name string, origins []domain.Origin) (*domain.ProjectEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ActivateProject", ctx, id, name, origins)
+	ret0, _ := ret[0].(*domain.ProjectEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ActivateProject indicates an expected call of ActivateProject.
+func (mr *MockAllStatementsMockRecorder) ActivateProject(ctx, id, name, origins any) *MockAllStatementsActivateProjectCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ActivateProject", reflect.TypeOf((*MockAllStatements)(nil).ActivateProject), ctx, id, name, origins)
+	return &MockAllStatementsActivateProjectCall{Call: call}
+}
+
+// MockAllStatementsActivateProjectCall wrap *gomock.Call
+type MockAllStatementsActivateProjectCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsActivateProjectCall) Return(arg0 *domain.ProjectEntry, arg1 error) *MockAllStatementsActivateProjectCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsActivateProjectCall) Do(f func(context.Context, string, string, []domain.Origin) (*domain.ProjectEntry, error)) *MockAllStatementsActivateProjectCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsActivateProjectCall) DoAndReturn(f func(context.Context, string, string, []domain.Origin) (*domain.ProjectEntry, error)) *MockAllStatementsActivateProjectCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ActiveSystemCatalogID mocks base method.
 func (m *MockAllStatements) ActiveSystemCatalogID(ctx context.Context) (string, error) {
 	m.ctrl.T.Helper()
@@ -3043,6 +3121,83 @@ func (c *MockAllStatementsDeleteVariableCall) DoAndReturn(f func(context.Context
 	return c
 }
 
+// DescribeProjectEntry mocks base method.
+func (m *MockAllStatements) DescribeProjectEntry(ctx context.Context, id, name string, origins []domain.Origin) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DescribeProjectEntry", ctx, id, name, origins)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DescribeProjectEntry indicates an expected call of DescribeProjectEntry.
+func (mr *MockAllStatementsMockRecorder) DescribeProjectEntry(ctx, id, name, origins any) *MockAllStatementsDescribeProjectEntryCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DescribeProjectEntry", reflect.TypeOf((*MockAllStatements)(nil).DescribeProjectEntry), ctx, id, name, origins)
+	return &MockAllStatementsDescribeProjectEntryCall{Call: call}
+}
+
+// MockAllStatementsDescribeProjectEntryCall wrap *gomock.Call
+type MockAllStatementsDescribeProjectEntryCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDescribeProjectEntryCall) Return(arg0 error) *MockAllStatementsDescribeProjectEntryCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDescribeProjectEntryCall) Do(f func(context.Context, string, string, []domain.Origin) error) *MockAllStatementsDescribeProjectEntryCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDescribeProjectEntryCall) DoAndReturn(f func(context.Context, string, string, []domain.Origin) error) *MockAllStatementsDescribeProjectEntryCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// DropProjectReservation mocks base method.
+func (m *MockAllStatements) DropProjectReservation(ctx context.Context, id string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DropProjectReservation", ctx, id)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DropProjectReservation indicates an expected call of DropProjectReservation.
+func (mr *MockAllStatementsMockRecorder) DropProjectReservation(ctx, id any) *MockAllStatementsDropProjectReservationCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DropProjectReservation", reflect.TypeOf((*MockAllStatements)(nil).DropProjectReservation), ctx, id)
+	return &MockAllStatementsDropProjectReservationCall{Call: call}
+}
+
+// MockAllStatementsDropProjectReservationCall wrap *gomock.Call
+type MockAllStatementsDropProjectReservationCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDropProjectReservationCall) Return(changed bool, err error) *MockAllStatementsDropProjectReservationCall {
+	c.Call = c.Call.Return(changed, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDropProjectReservationCall) Do(f func(context.Context, string) (bool, error)) *MockAllStatementsDropProjectReservationCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDropProjectReservationCall) DoAndReturn(f func(context.Context, string) (bool, error)) *MockAllStatementsDropProjectReservationCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // EndUserGrants mocks base method.
 func (m *MockAllStatements) EndUserGrants(ctx context.Context, projectID, userID string) (int64, error) {
 	m.ctrl.T.Helper()
@@ -4908,6 +5063,45 @@ func (c *MockAllStatementsGetProjectByIDCall) Do(f func(context.Context, string)
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsGetProjectByIDCall) DoAndReturn(f func(context.Context, string) (*domain.Project, error)) *MockAllStatementsGetProjectByIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetProjectEntry mocks base method.
+func (m *MockAllStatements) GetProjectEntry(ctx context.Context, id string) (*domain.ProjectEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetProjectEntry", ctx, id)
+	ret0, _ := ret[0].(*domain.ProjectEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetProjectEntry indicates an expected call of GetProjectEntry.
+func (mr *MockAllStatementsMockRecorder) GetProjectEntry(ctx, id any) *MockAllStatementsGetProjectEntryCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetProjectEntry", reflect.TypeOf((*MockAllStatements)(nil).GetProjectEntry), ctx, id)
+	return &MockAllStatementsGetProjectEntryCall{Call: call}
+}
+
+// MockAllStatementsGetProjectEntryCall wrap *gomock.Call
+type MockAllStatementsGetProjectEntryCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetProjectEntryCall) Return(arg0 *domain.ProjectEntry, arg1 error) *MockAllStatementsGetProjectEntryCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetProjectEntryCall) Do(f func(context.Context, string) (*domain.ProjectEntry, error)) *MockAllStatementsGetProjectEntryCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetProjectEntryCall) DoAndReturn(f func(context.Context, string) (*domain.ProjectEntry, error)) *MockAllStatementsGetProjectEntryCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -8488,6 +8682,44 @@ func (c *MockAllStatementsRedeemAuthRequestCodeCall) DoAndReturn(f func(context.
 	return c
 }
 
+// ReserveProject mocks base method.
+func (m *MockAllStatements) ReserveProject(ctx context.Context, entry *domain.ProjectEntry) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReserveProject", ctx, entry)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// ReserveProject indicates an expected call of ReserveProject.
+func (mr *MockAllStatementsMockRecorder) ReserveProject(ctx, entry any) *MockAllStatementsReserveProjectCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReserveProject", reflect.TypeOf((*MockAllStatements)(nil).ReserveProject), ctx, entry)
+	return &MockAllStatementsReserveProjectCall{Call: call}
+}
+
+// MockAllStatementsReserveProjectCall wrap *gomock.Call
+type MockAllStatementsReserveProjectCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsReserveProjectCall) Return(arg0 error) *MockAllStatementsReserveProjectCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsReserveProjectCall) Do(f func(context.Context, *domain.ProjectEntry) error) *MockAllStatementsReserveProjectCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsReserveProjectCall) DoAndReturn(f func(context.Context, *domain.ProjectEntry) error) *MockAllStatementsReserveProjectCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ReviseApplication mocks base method.
 func (m *MockAllStatements) ReviseApplication(ctx context.Context, application *domain.Application, clients []*domain.ApplicationClient) error {
 	m.ctrl.T.Helper()
@@ -9294,6 +9526,45 @@ func (c *MockAllStatementsTakeCall) Do(f func(context.Context, int, string, time
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsTakeCall) DoAndReturn(f func(context.Context, int, string, time.Duration, []string) ([]domain.TakeResult, time.Time, error)) *MockAllStatementsTakeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// UnsettledProjectEntries mocks base method.
+func (m *MockAllStatements) UnsettledProjectEntries(ctx context.Context, before time.Time, limit int) ([]*domain.ProjectEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UnsettledProjectEntries", ctx, before, limit)
+	ret0, _ := ret[0].([]*domain.ProjectEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UnsettledProjectEntries indicates an expected call of UnsettledProjectEntries.
+func (mr *MockAllStatementsMockRecorder) UnsettledProjectEntries(ctx, before, limit any) *MockAllStatementsUnsettledProjectEntriesCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnsettledProjectEntries", reflect.TypeOf((*MockAllStatements)(nil).UnsettledProjectEntries), ctx, before, limit)
+	return &MockAllStatementsUnsettledProjectEntriesCall{Call: call}
+}
+
+// MockAllStatementsUnsettledProjectEntriesCall wrap *gomock.Call
+type MockAllStatementsUnsettledProjectEntriesCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsUnsettledProjectEntriesCall) Return(arg0 []*domain.ProjectEntry, arg1 error) *MockAllStatementsUnsettledProjectEntriesCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsUnsettledProjectEntriesCall) Do(f func(context.Context, time.Time, int) ([]*domain.ProjectEntry, error)) *MockAllStatementsUnsettledProjectEntriesCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsUnsettledProjectEntriesCall) DoAndReturn(f func(context.Context, time.Time, int) ([]*domain.ProjectEntry, error)) *MockAllStatementsUnsettledProjectEntriesCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

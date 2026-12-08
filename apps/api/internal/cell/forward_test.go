@@ -245,10 +245,10 @@ func TestHopServesOnlyTheRequestItWasSignedFor(t *testing.T) {
 	}
 }
 
-// TestUpdateInSendsThePersonsPatchOnAHop: a person's project update on the
+// TestHopInSendsThePersonsPatchOnAHop: a person's project update on the
 // control plane reaches the project's cell as a hop bound to that one PATCH,
 // so the cell's admitHop takes it and nothing else.
-func TestUpdateInSendsThePersonsPatchOnAHop(t *testing.T) {
+func TestHopInSendsThePersonsPatchOnAHop(t *testing.T) {
 	var gotPath, gotAuth, gotBody string
 	cellSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
@@ -260,9 +260,9 @@ func TestUpdateInSendsThePersonsPatchOnAHop(t *testing.T) {
 	cfg := Config{Secret: []byte("hop-secret"), Cells: []string{"eu1"}, Base: cellSrv.URL}
 	person := Person{User: "usr_1", Home: "proj_platform"}
 
-	status, body, err := updateIn(t.Context(), cfg, "eu1", "proj_eu", person, map[string]string{"name": "Renamed"})
+	status, body, err := hopIn(t.Context(), cfg, "eu1", "proj_eu", person, http.MethodPatch, map[string]string{"name": "Renamed"})
 	if err != nil || status != http.StatusOK || string(body) != `{"id":"proj_eu"}` {
-		t.Fatalf("updateIn = %d %q %v", status, body, err)
+		t.Fatalf("hopIn = %d %q %v", status, body, err)
 	}
 	if gotPath != "/eu1/api/v1/projects/proj_eu" || gotBody != `{"name":"Renamed"}` {
 		t.Fatalf("cell saw %q %q", gotPath, gotBody)

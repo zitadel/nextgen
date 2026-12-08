@@ -708,7 +708,7 @@ func (p *Platform) readPlacement(ctx context.Context, open func(context.Context)
 	}
 	pl := Placement{ProjectID: projectID}
 	err = pool.QueryRow(ctx,
-		`SELECT cell, jurisdiction, edge_cache FROM zitadel_nextgen.cell_directory WHERE project_id = $1`, projectID).
+		`SELECT cell, jurisdiction, edge_cache FROM zitadel_nextgen.project_registry WHERE project_id = $1 AND state = 'active' AND cell <> ''`, projectID).
 		Scan(&pl.Cell, &pl.Jurisdiction, &pl.EdgeCache)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Placement{}, false, nil

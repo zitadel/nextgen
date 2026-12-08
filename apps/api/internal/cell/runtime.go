@@ -30,6 +30,7 @@ type shared struct {
 	reader   http.Handler
 	events   EventAnswerer
 	outbox   *Outbox
+	abandon  Abandoner
 }
 
 // New builds the runtime of cfg: the control plane's directory when cfg is a
@@ -146,13 +147,33 @@ func (rt *Runtime) ForwardPersons(next http.Handler) http.Handler {
 func (rt *Runtime) ForwardToPlatform() http.Handler { return forwardToPlatform(rt.Config()) }
 
 // CreateIn creates a project in a cell (see createIn).
-func (rt *Runtime) CreateIn(ctx context.Context, cellID string, request any) (int, []byte, error) {
-	return createIn(ctx, rt.Config(), cellID, request)
+func (rt *Runtime) CreateIn(ctx context.Context, cellID, projectID string, request any) (int, []byte, error) {
+	return createIn(ctx, rt.Config(), cellID, projectID, request)
 }
 
-// UpdateIn sends a project update on to the project's cell (see updateIn).
+// UpdateIn sends a person's project update on to the project's cell (see
+// hopIn).
 func (rt *Runtime) UpdateIn(ctx context.Context, cellID, projectID string, person Person, request any) (int, []byte, error) {
-	return updateIn(ctx, rt.Config(), cellID, projectID, person, request)
+	return hopIn(ctx, rt.Config(), cellID, projectID, person, http.MethodPatch, request)
+}
+
+// GetIn reads a project's record from its cell for person (see hopIn).
+func (rt *Runtime) GetIn(ctx context.Context, cellID, projectID string, person Person) (int, []byte, error) {
+	return hopIn(ctx, rt.Config(), cellID, projectID, person, http.MethodGet, nil)
+}
+
+// AbandonIn asks a cell to remove a project the control plane reserved and
+// never saw created (see abandonIn).
+func (rt *Runtime) AbandonIn(ctx context.Context, cellID, projectID string) (int, []byte, error) {
+	return abandonIn(ctx, rt.Config(), cellID, projectID)
+}
+
+// SetAbandoner sets how a cell removes a project its control plane
+// abandoned.
+func (rt *Runtime) SetAbandoner(a Abandoner) {
+	rt.cfg.s.mu.Lock()
+	rt.cfg.s.abandon = a
+	rt.cfg.s.mu.Unlock()
 }
 
 // AskClaim sends a claim question from this cell to the control plane (see

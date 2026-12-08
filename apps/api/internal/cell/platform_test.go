@@ -246,14 +246,26 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 		DROP SEQUENCE IF EXISTS zitadel_nextgen.cell_directory_seq`
 	_, err = admin.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS zitadel_nextgen; `+drop)
 	require.NoError(t, err)
+	// The registry is the server's own table (its migrations make it); this
+	// database stands in with the columns the directory reads, unless the
+	// server's migrations ran here.
+	_, err = admin.Exec(ctx, `CREATE TABLE IF NOT EXISTS zitadel_nextgen.project_registry (
+		project_id TEXT PRIMARY KEY, name TEXT NOT NULL, origins JSONB NOT NULL DEFAULT '[]',
+		cell TEXT NOT NULL DEFAULT '', jurisdiction TEXT NOT NULL DEFAULT '', edge_cache TEXT NOT NULL DEFAULT 'jurisdiction',
+		state TEXT NOT NULL DEFAULT 'active', created_by TEXT,
+		created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DELETE FROM zitadel_nextgen.project_registry WHERE project_id IN ('proj_new', 'proj_held')`)
+	})
 	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), drop) })
 
 	cp := Config{Cells: []string{"eu1", "us1"}, Directory: dsn}
 	require.NoError(t, migrate(ctx, cp))
 	require.NoError(t, migrate(ctx, cp), "migrate runs again on every deploy")
 	var views int
-	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1' AND viewname = 'cell_directory'`).Scan(&views))
-	assert.Equal(t, 1, views, "the read contract covers the directory")
+	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1' AND viewname = 'project_registry'`).Scan(&views))
+	assert.Equal(t, 1, views, "the read contract covers the registry")
 	require.NoError(t, beforeMigrate(ctx, cp))
 	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1'`).Scan(&views))
 	assert.Zero(t, views, "no view holds a column a migration changes")
@@ -275,7 +287,8 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 	assert.False(t, found)
 	assert.False(t, p.confirm.allow("placement:proj_unknown", time.Now()), "the primary's no is remembered briefly")
 
-	require.NoError(t, dir.Put(ctx, "proj_new", "us1"))
+	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, jurisdiction) VALUES ('proj_new', 'New', 'us1', 'US')`)
+	require.NoError(t, err)
 	// A project no cell held is remembered briefly; a fresh reader finds it.
 	p.plMu.Lock()
 	delete(p.pl, "proj_new")
@@ -285,6 +298,19 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 	require.True(t, found)
 	assert.Equal(t, "us1", pl.Cell)
 	assert.Equal(t, "US", pl.Jurisdiction)
+
+	// An abandon removes only what the control plane never activated.
+	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, state) VALUES ('proj_held', 'Held', 'us1', 'abandoning')`)
+	require.NoError(t, err)
+	active, err := p.entryActive(ctx, "proj_new")
+	require.NoError(t, err)
+	assert.True(t, active)
+	active, err = p.entryActive(ctx, "proj_held")
+	require.NoError(t, err)
+	assert.False(t, active, "an abandoning entry is not active")
+	_, found, err = p.Placement(ctx, "proj_held")
+	require.NoError(t, err)
+	assert.False(t, found, "nothing routes to an entry that is not active")
 
 	// Without pg_cron the control plane beats; a row the database beats is
 	// left to it, and the copy's age of that row is the lag.

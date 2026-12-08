@@ -34,10 +34,11 @@ type ProjectService interface {
 	// RemoveOrigin deletes one origin pattern (idempotent when missing).
 	RemoveOrigin(ctx context.Context, projectID, pattern string) error
 
-	// CreateWithID is Create under a caller-supplied id, for the one project
+	// CreateWithID is Create under a caller-supplied id, for the projects
 	// whose id the server owns rather than mints: the platform project
-	// (domain.PlatformProjectID). Reports the same already-exists error as
-	// Create when the id is taken.
+	// (domain.PlatformProjectID), and a cell's project, whose id its control
+	// plane reserved (D94). Reports the same already-exists error as Create
+	// when the id is taken.
 	CreateWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
 
 	// CreateOwned is Create for a person (ADR 094 §5, ADR 054 §7): the
@@ -159,24 +160,6 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 	return s.createOwned(ctx, project, seedDefaults, platformProjectID, userID)
 }
 
-// CreateOwnedWithID is CreateOwned under a given id. Cells use it for
-// the control plane's stub of a project that a cell created and minted the
-// id for (internal/cell).
-func (s *projectService) CreateOwnedWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (_ *domain.Project, err error) {
-	ctx, end := startSpan(ctx, "ProjectService.CreateOwnedWithID")
-	defer end(&err)
-
-	project, err := domain.NewProject(name, origins)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
-		return nil, err
-	}
-	project.ID = id
-	return s.createOwned(ctx, project, seedDefaults, platformProjectID, userID)
-}
-
 func (s *projectService) createOwned(ctx context.Context, project *domain.Project, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error) {
 	// Without a platform project nobody has a personal team to own it.
 	if platformProjectID == "" || userID == "" {
@@ -203,10 +186,11 @@ func (s *projectService) createOwned(ctx context.Context, project *domain.Projec
 }
 
 // CreateWithID creates a project under a caller-supplied id rather than a
-// minted one, seeding exactly what Create seeds. Only the platform project
-// needs this: its id is well-known (domain.PlatformProjectID) so that every
-// deployment can address the same project, which is the whole point of a
-// bootstrap. Everything else must keep taking a minted id.
+// minted one, seeding exactly what Create seeds. The platform project needs
+// this, its id is well-known (domain.PlatformProjectID) so that every
+// deployment can address the same project; and so does a cell, which creates
+// a project under the id its control plane minted with the reservation
+// (D94). Everything else must keep taking a minted id.
 func (s *projectService) CreateWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool) (_ *domain.Project, err error) {
 	ctx, end := startSpan(ctx, "ProjectService.CreateWithID")
 	defer end(&err)

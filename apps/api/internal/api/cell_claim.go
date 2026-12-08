@@ -28,9 +28,11 @@ type cellClaimError struct {
 }
 
 // CellClaimAnswerer answers a cell's claim questions from the control
-// plane's claim service, which keeps claims next to the project stubs, and
-// renames a stub when a cell's project secret renamed its project.
+// plane's claim service, which keeps claims next to the projects' registry
+// entries, and writes a cell's word on a project's name and origins into its
+// entry (D94).
 func CellClaimAnswerer(claims service.ClaimService, projects service.ProjectService) cell.ClaimAnswerer {
+	registry, _ := projects.(service.ProjectRegistry)
 	return func(ctx context.Context, q cell.ClaimQuestion) (int, []byte) {
 		var reply cellClaimReply
 		var err error
@@ -39,9 +41,12 @@ func CellClaimAnswerer(claims service.ClaimService, projects service.ProjectServ
 			reply.Init, err = claims.Init(ctx, q.ProjectID, q.SecretHash)
 		case "status":
 			reply.Status, err = claims.Status(ctx, q.ProjectID, q.ChallengeID, q.SecretHash)
-		case "rename":
-			name := q.Name
-			_, err = projects.Update(ctx, service.UpdateProjectRequest{ID: q.ProjectID, Name: &name})
+		case "describe":
+			if registry == nil {
+				err = errors.New("the control plane keeps no project registry")
+				break
+			}
+			err = registry.Describe(ctx, q.ProjectID, q.Name, q.Origins)
 		default:
 			err = fmt.Errorf("unknown claim op %q", q.Op)
 		}
