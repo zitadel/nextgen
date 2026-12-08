@@ -46,6 +46,10 @@ operation lists. The gate of an operation looks up the operation in the
 template when the server starts, and the server does not start if the
 template does not list it.
 
+A rule and the setting it reads have the same name, so
+`auth.factor.password.set` enforces `min_length`, `max_length` and
+`history_depth`.
+
 Each of the three templates lists one operation with every rule. The engine
 does not read the lists when it evaluates yet: an evaluation runs every
 active rule of the policy.
