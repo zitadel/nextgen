@@ -18,7 +18,8 @@ export interface ZitadelStoreSnapshot {
  * One shared browser read: its answer, and the ways to read it again.
  *
  * The store reads when something first subscribes and keeps the answer for the store's life. It
- * reads again only on `refresh()`, on sign-out unless its definition opts out, and once
+ * reads again only on `refresh()`; on sign-out, when another tab of the site signs in or out and
+ * when the Back button restores the page, unless its definition opts out; and once
  * `configureZitadel()` supplies the project it lacked. A failed read is an answer too: a later
  * subscriber does not read again. A store whose definition sets `mounted` is released once nothing
  * subscribes, and its next subscriber reads again.
@@ -467,7 +468,8 @@ export function createStore<S extends ZitadelStoreSnapshot>(
 
   /**
    * Resolves with an answer, reading only when the store has never had one and no read runs. A
-   * failed read is an answer: only `refresh()`, a sign-out or the configuration reads again.
+   * failed read is an answer: only `refresh()`, a sign-out, another tab's sign-in or sign-out, a
+   * page the Back button restores or the configuration reads again.
    *
    * @returns The newest snapshot. It never rejects.
    */

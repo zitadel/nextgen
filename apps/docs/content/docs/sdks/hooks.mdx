@@ -37,7 +37,7 @@ A later SDK version may add statuses, so handle an unknown one with a default br
 
 ## Refreshing
 
-The store reads again on `refresh()`, on sign-out and once `configureZitadel()` supplies a missing project, so a hook that showed `session.no_project` moves to its real answer.
+The store reads again on `refresh()`, on sign-out, when another tab of the site signs in or out, when the Back button restores the page and once `configureZitadel()` supplies a missing project, so a hook that showed `session.no_project` moves to its real answer.
 
 A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. If your app completes a sign-in in place and exchanges the handoff itself, call `refresh()` once the exchange is done.
 

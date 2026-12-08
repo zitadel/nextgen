@@ -13,8 +13,9 @@ import type { ZitadelSessionResult } from "./types.js";
  * request. The
  * project comes from `configureZitadel()`. The answer is kept for the rest of the page's life, so a
  * component that mounts later reuses it instead of asking again; the store reads again on refresh, on
- * sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one
- * of these reads again.
+ * sign-out, when another tab of the site signs in or out, when the Back button restores the page and
+ * once `configureZitadel()` supplies a missing project. A failed read is kept until one of these
+ * reads again.
  *
  * On a server, and during hydration, the hook reports the `loading` status and reads nothing, so
  * the first client render matches the server markup. Treat `loading` as unknown, not as signed out.
