@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/pem"
 	"testing"
 
@@ -243,6 +244,25 @@ func TestParseMasterKey(t *testing.T) {
 	t.Run("an AES key of the wrong size", func(t *testing.T) {
 		_, err := ParseMasterKey(marshalJWK(t, make([]byte, 16)))
 		assert.Error(t, err)
+	})
+
+	t.Run("an AES key without alg or use", func(t *testing.T) {
+		material, err := ParseMasterKey(marshalJWK(t, make([]byte, AESMasterKeySize)))
+		require.NoError(t, err)
+		assert.Len(t, material.AES, AESMasterKeySize)
+	})
+
+	t.Run("a 32-byte key made for something else", func(t *testing.T) {
+		k := base64.RawURLEncoding.EncodeToString(make([]byte, AESMasterKeySize))
+		for _, jwk := range []string{
+			`{"kty":"oct","alg":"HS256","k":"` + k + `"}`,
+			`{"kty":"oct","alg":"A128KW","k":"` + k + `"}`,
+			`{"kty":"oct","use":"sig","k":"` + k + `"}`,
+			`{"kty":"oct","alg":"A256KW","use":"sig","k":"` + k + `"}`,
+		} {
+			_, err := ParseMasterKey(jwk)
+			assert.Errorf(t, err, "accepted %s", jwk)
+		}
 	})
 
 	t.Run("an EC key", func(t *testing.T) {

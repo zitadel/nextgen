@@ -821,6 +821,7 @@ func TestKeyService_MigrateToLatestMasterKey(t *testing.T) {
 		// Wrapped by a project KEK crypter, so its kid is not a master key.
 		kekCrypter := op.NewAES256GCMCrypto([32]byte([]byte("MasterkeyNeedsToHave32Characters")), "some-kek-id")
 		key, _ := newWrappedKEK(t, "tek-1", kekCrypter)
+		key.Purpose = domain.EncryptionKeyPurposeToken
 
 		statements.EXPECT().
 			ListEncryptionKeys(gomock.Any(), gomock.Any()).
@@ -828,6 +829,39 @@ func TestKeyService_MigrateToLatestMasterKey(t *testing.T) {
 
 		// ACT + ASSERT: no UpdateKey call expected.
 		require.NoError(t, svc.MigrateToLatestMasterKey(t.Context()))
+	})
+
+	// A project KEK under a master key that is no longer configured (say, a
+	// second rotation replaced the previous key before the first finished)
+	// is left behind, so the scan must fail rather than report it is done.
+	t.Run("fails on a project kek wrapped by an unconfigured master key", func(t *testing.T) {
+		t.Parallel()
+
+		// ARRANGE
+		oldMasterKey := newMasterKey(t, "old-master-key", false)
+		goneMasterKey := newMasterKey(t, "gone-master-key", false)
+		svc, statements := newMigrationKeyService(t, oldMasterKey, newMasterKey(t, "new-master-key", true))
+
+		stranded, _ := newWrappedKEK(t, "kek-stranded", &goneMasterKey)
+		migratable, _ := newWrappedKEK(t, "kek-old", &oldMasterKey)
+
+		statements.EXPECT().
+			ListEncryptionKeys(gomock.Any(), gomock.Any()).
+			Return(listResult(stranded, migratable), nil)
+		// The rest of the scan still runs.
+		statements.EXPECT().
+			UpdateKey(gomock.Any(), "kek-old", gomock.Any()).
+			Return(nil)
+
+		// ACT
+		err := svc.MigrateToLatestMasterKey(t.Context())
+
+		// ASSERT
+		require.Error(t, err)
+		var de domain.Error
+		require.ErrorAs(t, err, &de)
+		assert.ErrorContains(t, de.Parent, "kek-stranded")
+		assert.ErrorContains(t, de.Parent, `"gone-master-key"`)
 	})
 
 	// A key wrapped by a master key that is not configured cannot be

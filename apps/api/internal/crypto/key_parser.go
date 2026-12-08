@@ -75,6 +75,15 @@ func ParseMasterKey(s string) (MasterKeyMaterial, error) {
 		}
 		switch key := jwk.Key.(type) {
 		case []byte:
+			// A symmetric JWK says what it is for: refuse one made for
+			// something else (an HMAC signing secret, a 128-bit key wrap)
+			// rather than wrap every project key with it.
+			if jwk.Algorithm != "" && jwk.Algorithm != string(jose.A256KW) {
+				return MasterKeyMaterial{}, fmt.Errorf("an AES master key JWK must have alg %q, got %q", jose.A256KW, jwk.Algorithm)
+			}
+			if jwk.Use != "" && jwk.Use != "enc" {
+				return MasterKeyMaterial{}, fmt.Errorf("an AES master key JWK must have use %q, got %q", "enc", jwk.Use)
+			}
 			if len(key) != AESMasterKeySize {
 				return MasterKeyMaterial{}, fmt.Errorf("an AES master key must be %d bytes (AES-256), got %d", AESMasterKeySize, len(key))
 			}

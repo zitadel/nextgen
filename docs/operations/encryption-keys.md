@@ -271,7 +271,9 @@ Rotation is driven entirely by configuration; there is no API call or CLI comman
    start does not look): it pages through every row in `encryption_keys` (100 at a time, ordered by ID), and for each row
    whose `kid` points at a configured master key that is *not* the current encryption key, it unwraps with the old key,
    re-wraps with the new one, and updates the row. Rows already wrapped by the current key, and rows wrapped by a
-   project KEK rather than a master key, are skipped.
+   project KEK rather than a master key, are skipped. A project KEK whose `kid` names no configured master key (say,
+   a second rotation replaced the previous key before the first one finished) cannot be re-wrapped: it is reported
+   as an error naming the KEK and the missing key, and the scan does not log `master key migration done`.
 4. **Confirm** completion in the logs:
 
    ```

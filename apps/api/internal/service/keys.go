@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -420,8 +421,18 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 
 		masterKey := s.masterKeys.GetByKeyID(jweHeader.KeyID)
 		if masterKey == nil {
-			// the key is wrapped by a project KEK rather than a master key, so
-			// master key rotation does not touch it
+			if key.Purpose != domain.EncryptionKeyPurposeKEK || key.IsRemoved() {
+				// the key is wrapped by a project KEK rather than a master key,
+				// so master key rotation does not touch it
+				continue
+			}
+			// A project KEK is always wrapped by a master key. One that none
+			// of the configured master keys wrapped is left behind by this
+			// scan, so it must not end in the "done" line an operator waits
+			// for before removing the key being rotated out.
+			errs = append(errs, domain.ErrInternal(fmt.Errorf("project KEK %s is wrapped by master key %q, which is not configured", key.ID, jweHeader.KeyID)).
+				WithMessage("failed to migrate key").
+				WithDetails(map[string]any{"keyID": key.ID, "masterKeyID": jweHeader.KeyID}))
 			continue
 		}
 

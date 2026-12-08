@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
 	"errors"
 	"testing"
 
@@ -214,6 +216,22 @@ func TestMasterKey_AESRoundTrip(t *testing.T) {
 		other, err := NewAESMasterKey("aes", make([]byte, MasterKeySize), true)
 		require.NoError(t, err)
 		_, err = other.Decrypt(wrapped)
+		assert.Error(t, err)
+	})
+
+	t.Run("a key of the other type under the same kid cannot unwrap it", func(t *testing.T) {
+		rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+		require.NoError(t, err)
+		rsaMasterKey := NewMasterKey("aes", *rsaKey, true)
+
+		// RSA under the AES key's kid refuses the A256KW value...
+		_, err = rsaMasterKey.Decrypt(wrapped)
+		assert.Error(t, err)
+
+		// ...and the AES key refuses an RSA-OAEP value under its kid.
+		rsaWrapped, err := rsaMasterKey.Encrypt("project key material")
+		require.NoError(t, err)
+		_, err = key.Decrypt(rsaWrapped)
 		assert.Error(t, err)
 	})
 

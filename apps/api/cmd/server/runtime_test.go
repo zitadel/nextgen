@@ -519,3 +519,23 @@ func TestLoadConfigRejectsNegativeResolveTimeout(t *testing.T) {
 	_, err := loadConfig(configPath)
 	require.ErrorContains(t, err, "schema.resolve_timeout must not be negative")
 }
+
+// A data dir from before AES master keys holds master-key.pem (RSA). It keeps
+// being the key: the server must not generate a master-key.jwk beside it,
+// which would become the encryption key and leave nothing to rotate from.
+func TestEnsureServerMasterKeyKeepsLegacyPEM(t *testing.T) {
+	dataDir := t.TempDir()
+	masterKeyDir := filepath.Join(dataDir, defaultMasterKeyDirName)
+	require.NoError(t, os.MkdirAll(masterKeyDir, 0o700))
+	pemPath := filepath.Join(masterKeyDir, "master-key.pem")
+	require.NoError(t, os.WriteFile(pemPath, []byte("legacy-rsa-pem"), 0o600))
+
+	cfg := &ServerConfig{DataDir: dataDir, GenerateMasterKey: true}
+	require.NoError(t, ensureServerMasterKey(cfg))
+
+	assert.Equal(t, map[string]*MasterKeyConfig{
+		"master-key.pem": {File: pemPath, UseForEncryption: true},
+	}, cfg.MasterKeys)
+	_, err := os.Stat(filepath.Join(masterKeyDir, masterKeyFileName))
+	assert.ErrorIs(t, err, os.ErrNotExist, "no AES key is generated beside the legacy one")
+}
