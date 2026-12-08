@@ -73,7 +73,9 @@ model:
 
 - **Sidebar:** the team's pages: Overview (the rename), then Users (the
   team's members by the `team_id` filter, or the users it owns by
-  `lifecycle_owner_team_id`, and Add user). A refused member read costs the
+  `lifecycle_owner_team_id`, and Add user). Members also adds an existing
+  user of the project and removes a member; the server decides who may, and
+  its refusal is shown. A refused member read costs the
   Users page its list, not the team its pages. Access, Login flows, Branding
   and IdPs join as pages when they are built, never as tabs. Each
   configuration entry lists the project's resources and the team's overrides

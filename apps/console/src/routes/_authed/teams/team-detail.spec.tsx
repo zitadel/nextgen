@@ -342,4 +342,111 @@ describe("team detail", () => {
       );
     },
   );
+
+  /**
+   * Answers the members read with `members()` and every other users read, the
+   * picker's, with the project's users.
+   */
+  function stubMembers(members: () => unknown[], projectUsers: unknown[] = []) {
+    return stubUsers((body) => {
+      const filter = (body.filter ?? []) as { field: string }[];
+      return HttpResponse.json({
+        users: filter.some(({ field }) => field === "team_id") ? members() : projectUsers,
+      });
+    });
+  }
+
+  it("adds an existing user of the project as a member, and lists them", async () => {
+    const katherine = user("user_5", "Katherine Johnson");
+    let added: unknown;
+    const bodies = stubMembers(() => (added ? [katherine] : []), [katherine]);
+    server.use(
+      http.post(`${TEAM_URL}/memberships`, async ({ request }) => {
+        added = await request.json();
+        return HttpResponse.json({ team_id: TEAM_ID, user_id: "user_5", status: "active" });
+      }),
+    );
+    await renderDetail(USERS_PATH);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Add member" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add member" }));
+    const submit = dialog.getByRole("button", { name: "Add member" });
+    expect(submit).toBeDisabled();
+
+    await userEvent.click(dialog.getByRole("combobox", { name: "User" }));
+    // What is typed is the server's search, as on the Users list.
+    await userEvent.type(screen.getByPlaceholderText("Search by email or username"), "kat");
+    await waitFor(() =>
+      expect(bodies.at(-1)?.filter).toEqual([
+        { field: "identifier", operation: "starts_with", value: "kat" },
+      ]),
+    );
+    await userEvent.click(await screen.findByRole("option", { name: /Katherine Johnson/ }));
+    await userEvent.click(submit);
+
+    await waitFor(() => expect(added).toEqual({ user_id: "user_5" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await screen.findByRole("link", { name: "Katherine Johnson" })).toBeInTheDocument();
+  });
+
+  it("removes a member after a confirmation that the account stays", async () => {
+    let removed = false;
+    stubMembers(() => (removed ? [] : [user("user_1", "Ada Lovelace")]));
+    server.use(
+      http.delete(`${TEAM_URL}/memberships/user_1`, () => {
+        removed = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await renderDetail(USERS_PATH);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Ada Lovelace" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+    const dialog = within(
+      await screen.findByRole("alertdialog", { name: "Remove from Acme Web?" }),
+    );
+    expect(
+      dialog.getByText("Ada Lovelace loses the roles this team gives. Their account stays active."),
+    ).toBeInTheDocument();
+    expect(removed).toBe(false);
+    await userEvent.click(dialog.getByRole("button", { name: "Remove" }));
+
+    expect(await screen.findByText("No members yet.")).toBeInTheDocument();
+    expect(removed).toBe(true);
+  });
+
+  it("shows the server's refusal to remove a project owner's last member", async () => {
+    stubMembers(() => [user("user_1", "Ada Lovelace")]);
+    const message = "Acme Web owns project Acme and has no other member.";
+    server.use(
+      http.delete(`${TEAM_URL}/memberships/user_1`, () =>
+        HttpResponse.json({ code: "proj.last_owner", message }, { status: 409 }),
+      ),
+    );
+    await renderDetail(USERS_PATH);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Ada Lovelace" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Remove" }));
+
+    // The dialog stays open on the API's own words (ADR 030), the member listed.
+    expect(await dialog.findByText(message)).toBeInTheDocument();
+    // `hidden`: the open dialog hides the page behind it from the tree.
+    expect(screen.getByRole("link", { name: "Ada Lovelace", hidden: true })).toBeInTheDocument();
+  });
+
+  it("offers neither action on the users the team owns", async () => {
+    stubUsers(() =>
+      HttpResponse.json({
+        users: [user("user_3", "Alan Turing", { lifecycle_owner_team_id: TEAM_ID })],
+      }),
+    );
+    await renderDetail(`${USERS_PATH}?relation=owned`);
+
+    await screen.findByRole("link", { name: "Alan Turing" });
+    // No endpoint changes a lifecycle owner, so Owned adds and removes nobody.
+    expect(screen.queryByRole("button", { name: "Add member" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Actions for/ })).not.toBeInTheDocument();
+  });
 });

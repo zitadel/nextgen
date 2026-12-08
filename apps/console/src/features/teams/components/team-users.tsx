@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Box, Plus } from "lucide-react";
+import { Box, EllipsisVertical, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -9,11 +9,15 @@ import {
   RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
+  RESOURCE_MENU_CELL_NARROW,
   ResourceHeaderRow,
+  ResourceMenuHead,
   ResourceRow,
+  RowMenu,
 } from "@/components/resource-list";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
@@ -21,7 +25,9 @@ import { fetchTeamUsers, type TeamUserRelation, type TeamUsersPage } from "@/fea
 import { AddUserSheet } from "@/features/users/components/add-user-sheet";
 import { USER_CLAMP, UserIdCell, UserIdentityCell } from "@/features/users/components/user-cells";
 import { useLoadMore } from "@/hooks/use-load-more";
-import { type LifecycleOwner, toTeamUserRow } from "../model";
+import { type LifecycleOwner, type TeamUserRow, toTeamUserRow } from "../model";
+import { AddMemberDialog } from "./add-member-dialog";
+import { RemoveMemberDialog } from "./remove-member-dialog";
 
 const RELATIONS: { value: TeamUserRelation; label: string; denied: string; empty: string }[] = [
   {
@@ -48,8 +54,10 @@ const RELATIONS: { value: TeamUserRelation; label: string; denied: string; empty
  * team, or by nobody but themselves, reads as such, and the columns stay put
  * when the switch changes. On the owned view every row reads `This team`.
  *
- * Add user adds in the relation on screen: a member on Members, and on Owned
- * a user the team owns, who the server makes a member too.
+ * Add user creates a user in the relation on screen: a member on Members, and
+ * on Owned a user the team owns, who the server makes a member too. Members
+ * also adds an existing user of the project, and removes a member from a
+ * row's menu (#3413). Owned offers neither: no endpoint changes an owner.
  *
  * Members are `active` memberships only: the `team_id` filter does not match a
  * pending invite.
@@ -59,15 +67,15 @@ export function TeamUsers({
   relation,
   loaded,
   onRelationChange,
-  onAdded,
+  onChanged,
 }: {
   team: { id: string; name: string };
   relation: TeamUserRelation;
   /** The loader's first page of `relation`, `null` when it was refused. */
   loaded: TeamUsersPage | null;
   onRelationChange: (relation: TeamUserRelation) => void;
-  /** Called after a user was added to the team. */
-  onAdded: () => void | Promise<void>;
+  /** Called after a user was added to the team or removed from it. */
+  onChanged: () => void | Promise<void>;
 }) {
   return (
     // The switch changes the table under it, so the table is its panel, as on
@@ -86,19 +94,34 @@ export function TeamUsers({
             </TabsTrigger>
           ))}
         </TabsList>
-        <AddUserSheet team={{ ...team, relation }} onCreated={onAdded}>
-          {/* `px-2.5!`: `Button`'s `has-[>svg]:px-3` out-specifies a plain `px-2.5`. */}
-          <Button className="shrink-0 gap-1.5 px-2.5!">
-            <Plus aria-hidden />
-            Add user
-          </Button>
-        </AddUserSheet>
+        <div className="flex shrink-0 items-center gap-2">
+          {relation === "members" && (
+            <AddMemberDialog team={team} onAdded={onChanged}>
+              <Button variant="outline" className="px-2.5">
+                Add member
+              </Button>
+            </AddMemberDialog>
+          )}
+          <AddUserSheet team={{ ...team, relation }} onCreated={onChanged}>
+            {/* `px-2.5!`: `Button`'s `has-[>svg]:px-3` out-specifies a plain `px-2.5`. */}
+            <Button className="gap-1.5 px-2.5!">
+              <Plus aria-hidden />
+              Add user
+            </Button>
+          </AddUserSheet>
+        </div>
       </div>
 
       {RELATIONS.filter(({ value }) => value === relation).map(({ value, denied, empty }) => (
         <TabsContent key={value} value={value}>
           {loaded ? (
-            <UsersTable team={team} relation={value} loaded={loaded} empty={empty} />
+            <UsersTable
+              team={team}
+              relation={value}
+              loaded={loaded}
+              empty={empty}
+              onChanged={onChanged}
+            />
           ) : (
             <p className="text-sm text-muted-foreground">{denied}</p>
           )}
@@ -114,12 +137,14 @@ function UsersTable({
   relation,
   loaded,
   empty,
+  onChanged,
 }: {
   team: { id: string; name: string };
   relation: TeamUserRelation;
   /** The loader's first page; a new one resets Load more. */
   loaded: TeamUsersPage;
   empty: string;
+  onChanged: () => void | Promise<void>;
 }) {
   const projectId = useRequiredProjectScope();
   const [ownersExpanded, setOwnersExpanded] = useState(loaded.ownersExpanded);
@@ -141,6 +166,9 @@ function UsersTable({
     [loaded.items, paging.extra, team.id],
   );
 
+  // A membership is what a row's menu removes, so only Members has one.
+  const removable = relation === "members";
+
   return (
     <>
       <div className={RESOURCE_TABLE_WRAP}>
@@ -151,11 +179,12 @@ function UsersTable({
               <ResourceHeadCell>Status</ResourceHeadCell>
               <ResourceHeadCell>Lifecycle owner</ResourceHeadCell>
               <ResourceHeadCell>ID</ResourceHeadCell>
+              {removable && <ResourceMenuHead narrow />}
             </ResourceHeaderRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 ? (
-              <ResourceEmptyRow colSpan={4}>{empty}</ResourceEmptyRow>
+              <ResourceEmptyRow colSpan={removable ? 5 : 4}>{empty}</ResourceEmptyRow>
             ) : (
               rows.map((user) => (
                 <ResourceRow key={user.id} className="group">
@@ -167,6 +196,11 @@ function UsersTable({
                     <OwnerCell owner={user.owner} />
                   </TableCell>
                   <UserIdCell user={user} />
+                  {removable && (
+                    <TableCell className={RESOURCE_MENU_CELL_NARROW}>
+                      <MemberActions team={team} user={user} onRemoved={onChanged} />
+                    </TableCell>
+                  )}
                 </ResourceRow>
               ))
             )}
@@ -174,6 +208,35 @@ function UsersTable({
         </Table>
       </div>
       <LoadMore paging={paging} />
+    </>
+  );
+}
+
+/** A member row's one action. */
+function MemberActions({
+  team,
+  user,
+  onRemoved,
+}: {
+  team: { id: string; name: string };
+  user: TeamUserRow;
+  onRemoved: () => void | Promise<void>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <>
+      <RowMenu name={user.name} icon={EllipsisVertical} contentClassName="w-36">
+        <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
+          Remove
+        </DropdownMenuItem>
+      </RowMenu>
+      <RemoveMemberDialog
+        team={team}
+        user={user}
+        open={confirming}
+        onOpenChange={setConfirming}
+        onRemoved={onRemoved}
+      />
     </>
   );
 }

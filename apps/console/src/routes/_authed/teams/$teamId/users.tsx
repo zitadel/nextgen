@@ -57,7 +57,7 @@ function TeamUsersPage() {
       relation={relation}
       loaded={users}
       onRelationChange={(next) => void showRelation(next)}
-      onAdded={() => router.invalidate()}
+      onChanged={() => router.invalidate()}
     />
   );
 }
