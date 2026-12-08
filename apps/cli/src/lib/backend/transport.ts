@@ -8,7 +8,7 @@ import { translateFailure } from "./client";
  * function that honours a signal and a deadline, and the paging reader. Every
  * other call goes through a service.
  */
-export { API_PREFIX, apiBaseUrl } from "@zitadel/api/runtime/base-url";
+export { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
 export const CSRF_HEADER = "X-Zitadel-CSRF";
 export { Paging } from "@zitadel/api/runtime/paging";

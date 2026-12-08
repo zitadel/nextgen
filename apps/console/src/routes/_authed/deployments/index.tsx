@@ -5,12 +5,12 @@ import {
   LoadMore,
   RESOURCE_TABLE_FIXED,
   RESOURCE_TABLE_TOP,
-  RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
   ResourceHeaderRow,
   ResourceMenuHead,
   ResourceTitle,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { Page } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,11 @@ import { DeploymentRowItem } from "@/features/deployments/components/deployment-
  */
 export const Route = createFileRoute("/_authed/deployments/")({
   // After Branding, as the design's sidebar places it.
-  staticData: { scope: "project", nav: { label: "Deployments", order: 8, icon: Layers3 } },
+  staticData: {
+    view: "list",
+    scope: "project",
+    nav: { label: "Deployments", order: 8, icon: Layers3 },
+  },
   loaderDeps: projectScopeDeps,
   // The live primary deployment is read on its own: the newest page is not
   // guaranteed to hold the live primary row once previews outnumber it.
@@ -81,19 +85,20 @@ function DeploymentsScreen() {
         Deployments
       </ResourceTitle>
 
-      <div className={`${RESOURCE_TABLE_WRAP} ${RESOURCE_TABLE_TOP}`}>
+      <ResourceScrollCard className={RESOURCE_TABLE_TOP}>
         {/* The design draws five near-equal columns around a short id; a real
             release id is thirty characters, and it is the one thing in the row
-            that must not clip. Its column takes the width a full id needs at
-            the table's narrowest, and below that the table scrolls. */}
+            that must not clip. Its column takes what the others leave, the
+            width a full id needs at the table's narrowest, and below that the
+            table scrolls. */}
         <Table className={cn(RESOURCE_TABLE_FIXED, "min-w-[54rem]")}>
           <TableHeader>
             <ResourceHeaderRow>
-              <ResourceHeadCell className="w-[43%]">Release</ResourceHeadCell>
+              <ResourceHeadCell>Release</ResourceHeadCell>
               <ResourceHeadCell className="w-[15%]">Deployed to</ResourceHeadCell>
               <ResourceHeadCell className="w-[14%]">Status</ResourceHeadCell>
               <ResourceHeadCell className="w-[18%]">Deployed</ResourceHeadCell>
-              <ResourceMenuHead className="w-[10%]" />
+              <ResourceMenuHead narrow="phone" className="w-[10%]" />
             </ResourceHeaderRow>
           </TableHeader>
           <TableBody>
@@ -111,7 +116,7 @@ function DeploymentsScreen() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </ResourceScrollCard>
 
       <LoadMore paging={paging} />
     </Page>

@@ -17,7 +17,8 @@ import {
   stripAnsi,
 } from "@tests/helpers/run-cli";
 import { type Answer, answering } from "@tests/helpers/keyboard";
-import { asOneLine, asTerminal } from "@tests/fixtures/terminal";
+import { asTerminal } from "@tests/fixtures/terminal";
+import { asOneLine } from "@tests/helpers/one-line";
 import { PRIMARY_ORIGIN } from "@tests/helpers/records";
 
 const personAnswering = (...answers: Answer[]) => answering(...answers);
@@ -404,7 +405,7 @@ describe("env add", () => {
           `ZITADEL_URL=${SERVER}`,
           "ZITADEL_PROJECT_ID=proj_new",
           "ZITADEL_PROJECT_SECRET=sk_new_secret",
-          "ZITADEL_PREVIEW_TOKEN=pk_new_preview",
+          "ZITADEL_PUBLISHABLE_KEY=pk_new_preview",
           "NEXT_PUBLIC_ZITADEL_PROJECT_ID=proj_new",
           "",
         ].join("\n"),
@@ -552,7 +553,7 @@ describe("env add", () => {
           "NEXT_PUBLIC_ZITADEL_PROJECT_ID",
           "ZITADEL_ENV",
           "ZITADEL_ENVIRONMENT",
-          "ZITADEL_PREVIEW_TOKEN",
+          "ZITADEL_PUBLISHABLE_KEY",
         ],
       ],
       [
@@ -572,7 +573,7 @@ describe("env add", () => {
           "NUXT_PUBLIC_ZITADEL_PROJECT_ID",
           "ZITADEL_ENV",
           "ZITADEL_ENVIRONMENT",
-          "ZITADEL_PREVIEW_TOKEN",
+          "ZITADEL_PUBLISHABLE_KEY",
         ],
       ],
       ...["react", "vue", "svelte", "solid", "qwik"].map((framework) => [
@@ -583,13 +584,13 @@ describe("env add", () => {
           "ZITADEL_PROJECT_ID",
           "VITE_ZITADEL_PROJECT_ID",
           "ZITADEL_ENV",
-          "ZITADEL_PREVIEW_TOKEN",
+          "ZITADEL_PUBLISHABLE_KEY",
         ],
       ]),
       [
         "angular",
         ["ZITADEL_URL", "ZITADEL_PROJECT_ID", "ZITADEL_ENV"],
-        ["ZITADEL_URL", "ZITADEL_PROJECT_ID", "ZITADEL_ENV", "ZITADEL_PREVIEW_TOKEN"],
+        ["ZITADEL_URL", "ZITADEL_PROJECT_ID", "ZITADEL_ENV", "ZITADEL_PUBLISHABLE_KEY"],
       ],
     ] as Array<[string, string[], string[]]>)(
       "lists, for %s, the production and preview scopes",
@@ -632,9 +633,9 @@ describe("env add", () => {
         ...envelope.data.platform.pipeline,
       ].filter((variable) => variable.secret);
       expect(secrets.map((variable) => variable.name).sort()).toEqual([
-        "ZITADEL_PREVIEW_TOKEN",
         "ZITADEL_PROJECT_SECRET",
         "ZITADEL_PROJECT_SECRET",
+        "ZITADEL_PUBLISHABLE_KEY",
       ]);
       expect(secrets.every((variable) => variable.value === undefined)).toBe(true);
       expect(result.stdout).not.toContain("sk_new_secret");

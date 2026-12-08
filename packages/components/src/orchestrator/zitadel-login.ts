@@ -88,8 +88,8 @@ function isFieldAtom(el: Element): el is FieldAtom {
  * also delegates focus, and after each step swap focus moves to the first
  * field so screen-reader and keyboard users land in a sensible spot.
  *
- * Session/state: the server is stateless between requests — a `_zflow`
- * HttpOnly cookie carries orchestration state. We always run with
+ * Session/state: the server is stateless between requests — each flow's
+ * HttpOnly `_zflow_{flow_id}` cookie carries orchestration state. We always run with
  * `credentials: "include"` (set in `api-client.ts`). The flow handle (`id`)
  * may rotate on pivots/pops; we re-read it from every response.
  *
@@ -187,6 +187,7 @@ function clearFlowIdFromLocation(): void {
 /** API error codes the element words itself, by the text key it shows for each. */
 const KNOWN_ERROR_TEXT_KEYS: Readonly<Record<string, string>> = {
   "flow.auth_request_invalid": "error.auth_request_invalid",
+  "flow.cookie_invalid": "error.flow_cookie_missing",
 };
 
 /** Autocomplete tokens that mark a field's value as a credential. */
@@ -1058,7 +1059,8 @@ export class ZitadelLogin extends ZitadelSurface {
 
   /**
    * Set while a fresh flow replaces one the server refused to continue
-   * (`flow.restart_required`, or `flow.sso_user_schema_mismatch` for an SSO
+   * (`flow.restart_required`, `flow.cookie_expired` for a flow cookie that lapsed, or
+   * `flow.sso_user_schema_mismatch` for an SSO
    * sign-in the user's schema cannot complete). It bypasses the resume handle, puts the notice
    * on the new first step, and refuses a second restart until a step renders,
    * so a server that keeps refusing cannot loop the widget.
@@ -1087,15 +1089,12 @@ export class ZitadelLogin extends ZitadelSurface {
           wire = await getCurrentStep(client, resumeId);
         } catch (error) {
           // A handle can outlive its flow: the cookie window closed during
-          // the external sign-in, so the browser no longer sends the
-          // required cookie (400), the cookie names another flow (404), or
-          // the flow finished in another tab (410). This is still the
-          // sign-in page, and a startup error would leave it with no way
-          // forward, so start over. Logged so a host passing a wrong handle
-          // does not get a silent restart.
-          const gone =
-            error instanceof ApiError &&
-            (error.status === 400 || error.status === 404 || error.status === 410);
+          // the external sign-in, so the browser no longer sends the flow's
+          // cookie (404), or the flow finished in another tab (410). This is
+          // still the sign-in page, and a startup error would leave it with
+          // no way forward, so start over. Logged so a host passing a wrong
+          // handle does not get a silent restart.
+          const gone = error instanceof ApiError && (error.status === 404 || error.status === 410);
           if (!gone) throw error;
           console.warn(`[zitadel-login] flow ${resumeId} no longer resolves; starting a new flow.`);
         }
@@ -1159,17 +1158,24 @@ export class ZitadelLogin extends ZitadelSurface {
 
   /**
    * Start a fresh flow when the server says this one cannot continue (a
-   * parked identity whose connection no longer fits). Returns whether it did;
+   * parked identity whose connection no longer fits, or a flow cookie that
+   * expired while the step stood open). Returns whether it did;
    * a second refusal before any step rendered is reported as an ordinary
    * error instead. A provider identity linked to a user of another schema
    * also starts a fresh flow, but its notice does not ask the visitor to start
    * again, since the same provider can never succeed here.
+   *
+   * A missing flow cookie (`flow.cookie_invalid`) does not start a fresh flow:
+   * the browser did not send the cookie, as from a cross-site frame, and it
+   * would not send the fresh flow's cookie either. It is shown as an error.
    */
   private async restartIfRequired(error: unknown): Promise<boolean> {
     const code = apiErrorCode(error);
     if (
       this.restarting ||
-      (code !== "flow.restart_required" && code !== "flow.sso_user_schema_mismatch")
+      (code !== "flow.restart_required" &&
+        code !== "flow.cookie_expired" &&
+        code !== "flow.sso_user_schema_mismatch")
     ) {
       return false;
     }
@@ -1471,11 +1477,14 @@ export class ZitadelLogin extends ZitadelSurface {
       step.notice && !translations.isHidden(step.notice)
         ? stepNotice(step.notice, fields, this.resolveLocale())
         : undefined;
+    // The application the visitor signs in to, when the flow answers an OAuth
+    // client's authorization request.
+    const client = this.response?.client ?? null;
     const context: LiquidContext = {
       step: {
         name: step.name,
         complete: step.complete,
-        texts: stepTexts(step.texts ?? {}, fields, this.resolveLocale()),
+        texts: stepTexts(step.texts ?? {}, fields, translations, client !== null),
       },
       fields,
       actions,
@@ -1488,6 +1497,7 @@ export class ZitadelLogin extends ZitadelSurface {
       challenge: this.loading || this.preview ? null : (step.challenge ?? null),
       identifier: step.identifier ?? null,
       consent: step.consent ?? null,
+      client,
       messages:
         notice && !translations.isHidden(notice) ? [{ level: "info", text_key: notice }] : [],
       identity: this.deriveIdentity(),
@@ -1750,9 +1760,10 @@ export class ZitadelLogin extends ZitadelSurface {
     }
     // Schema field names are free-form (dots, quotes, `x-…#…`), so match by
     // attribute value instead of interpolating into a CSS selector.
-    for (const field of root.querySelectorAll<HTMLElement & { invalid?: boolean; error?: string }>(
-      "zl-field",
-    )) {
+    for (const field of this.fieldAtoms() as (FieldAtom & {
+      invalid?: boolean;
+      error?: string;
+    })[]) {
       if (field.getAttribute("name") !== fieldName || !field.invalid) continue;
       field.invalid = false;
       field.error = "";
@@ -2352,7 +2363,7 @@ export type LoginPreviewState = (typeof LOGIN_PREVIEW_STATES)[number];
  * without one renders it as `default`.
  */
 export function loginPreviewStatesFor(step: CreateFlow201Step): LoginPreviewState[] {
-  const flaggable = requiredFieldNames(step).length > 0;
+  const flaggable = fieldRuleErrorKeys(step, new Map()).length > 0;
   return LOGIN_PREVIEW_STATES.filter((state) => state !== "validation_error" || flaggable);
 }
 
@@ -2388,36 +2399,26 @@ function previewResponse(
   // banner.
   const error =
     state === "validation_error"
-      ? requiredFieldNames(base.step)
-          .map((name) => `error.${name}_required`)
-          .join("; ")
+      ? fieldRuleErrorKeys(base.step, new Map()).join("; ")
       : "error.sign_in_server";
   return { ...base, step: { ...base.step, error } };
 }
 
 /**
- * Names of the step's `required` fields. A checkbox always submits a real
- * boolean (`false` when unticked), so it is never required in this sense; a
- * must-accept boolean is enforced by the schema (`const: true`), not here.
- */
-function requiredFieldNames(step: CreateFlow201Step): string[] {
-  return (step.fields ?? [])
-    .filter((field) => field.type !== "checkbox" && field.required)
-    .map((field) => field.name);
-}
-
-/**
  * The error keys `values` earn against `step`'s required fields and length
  * bounds. Length counts code points, as the server does; an empty value is
- * judged only by `required`, and a checkbox not at all, since the server
- * applies no string rules to a boolean.
+ * judged only by `required`, and a checkbox only by whether the schema pins
+ * it to `const: true`, since the server applies no string rules to a boolean.
  */
 function fieldRuleErrorKeys(
   step: CreateFlow201Step,
   values: ReadonlyMap<string, string>,
 ): string[] {
   return (step.fields ?? []).flatMap((field) => {
-    if (field.type === "checkbox") return [];
+    if (field.type === "checkbox") {
+      const unticked = field.validation?.const === true && !values.get(field.name);
+      return unticked ? [`error.${field.name}_required`] : [];
+    }
     const value = values.get(field.name) ?? "";
     if (value === "") return field.required ? [`error.${field.name}_required`] : [];
     // A password is measured after NFC normalization, as the server and

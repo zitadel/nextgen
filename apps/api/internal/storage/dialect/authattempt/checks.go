@@ -4,6 +4,7 @@ package authattempt
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -16,6 +17,9 @@ type CheckCreate struct {
 	FactorPayload    json.RawMessage `json:"factor_payload,omitempty"`
 	IsChallenge      bool            `json:"is_challenge"`
 	IsFactor         bool            `json:"is_factor"`
+	// LastVerifiedAt is when a factor the attempt inherits from its session
+	// was verified. Absent, the statement stamps the factor as verified now.
+	LastVerifiedAt *time.Time `json:"last_verified_at,omitempty"`
 }
 
 // ChecksToJSON marshals domain checks into the create payload shape.
@@ -38,6 +42,10 @@ func ChecksToJSON(checks []domain.AuthCheck, ids []string) ([]byte, error) {
 		}
 		if factor, ok := check.(domain.AuthFactor); ok {
 			checkRow.IsFactor = true
+			if verifiedAt := factor.GetLastVerifiedAt(); !verifiedAt.IsZero() {
+				verifiedAt = verifiedAt.UTC()
+				checkRow.LastVerifiedAt = &verifiedAt
+			}
 			var err error
 			checkRow.FactorPayload, err = json.Marshal(factor.Payload())
 			if err != nil {

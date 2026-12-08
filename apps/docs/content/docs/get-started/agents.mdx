@@ -23,6 +23,8 @@ They land in `.agents/skills/`, and in `.claude/skills/` for Claude Code. Run it
 again after updating the CLI to keep them in step. To install them from the
 repository's `main` instead, run `npx skills add zitadel/nextgen --full-depth`.
 
+An agent that reaches your project only through the server's MCP endpoint, without a shell, gets its skill from the server: `zitadel-project` says how to work with the project through the endpoint's tools. Agents that read MCP's Skills extension, such as Claude Code and VS Code, offer it with the server's other tools; the server's version decides what it says.
+
 ## Ask your agent
 
 With the skills installed, ask in plain words. Each ask below is one the CLI can carry out today; the linked guide shows the commands the agent runs, so you can check its work or run them yourself.
@@ -43,6 +45,10 @@ With the skills installed, ask in plain words. Each ask below is one the CLI can
 | Who changed the password policy? | [Find out who changed the configuration](/docs/guides/investigate-with-events#find-out-who-changed-the-configuration) |
 
 A change to sign-in is a file under `.zitadel/`, so it reaches users only when it is deployed. Ask the agent to show you `deploy --dry-run` and to commit the change before it deploys; the diff is your review.
+
+## Connect an agent through MCP
+
+`setup` also writes `.mcp.json`, which connects Claude Code and the Copilot agent in VS Code to the server's MCP endpoint. There, each API operation is a tool, for an agent that works without a shell. [Connect an AI agent](/docs/guides/connect-an-agent) explains the file and how to connect other clients.
 
 ## Invocation contract
 

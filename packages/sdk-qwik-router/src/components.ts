@@ -9,6 +9,9 @@
  * this one. If the widgets ever move to another package, only this file changes and an app's
  * imports stay as they are.
  *
+ * {@link useSession} reads whether a user is signed in for your own UI, and {@link sessionStore}
+ * reads the same session outside components.
+ *
  * The sign-in form is drawn in the browser. Call {@link configureZitadel} before the widgets mount,
  * or pass a project handle to each one.
  *
@@ -32,6 +35,8 @@
 export {
   businessLocales,
   configureZitadel,
+  sessionStore,
+  useSession,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -49,4 +54,42 @@ export type {
   ZitadelLogoutProps,
   ZitadelSessionProps,
   ZitadelSignoutDetail,
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionResult,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+  ZitadelSessionErrorDetail,
+} from "@zitadel/sdk-qwik";
+
+/**
+ * The signed-in user read of `@zitadel/sdk-qwik`, re-exported by name: the hook that returns the user for a component, and
+ * the shared store it reads from. Browser only, like the session read.
+ *
+ * @example
+ * ```ts
+ * import { useUser } from "@zitadel/sdk-qwik-router/components";
+ * ```
+ */
+export { useUser, userStore } from "@zitadel/sdk-qwik";
+export type {
+  ZitadelUserResult,
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
+} from "@zitadel/sdk-qwik";
+
+export {
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+  useMyProjects,
 } from "@zitadel/sdk-qwik";

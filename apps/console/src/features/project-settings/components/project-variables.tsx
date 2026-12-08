@@ -1,12 +1,11 @@
 import { CLI_VARIABLE_SET, CliCommand } from "@/components/cli-hint";
+import { CopyableValue } from "@/components/copyable-value";
 import { DetailSection } from "@/components/detail-page";
 import {
-  MONO_VALUE,
-  PANEL_BODY_CELL,
-  PANEL_HEAD_CELL,
+  PANEL_BODY_CELL_INSET,
+  PANEL_HEAD_CELL_INSET,
   PANEL_TABLE_FIXED,
 } from "@/components/typography";
-import { CopyButton } from "@/components/ui/copy-button";
 import {
   Table,
   TableBody,
@@ -23,9 +22,8 @@ type Variables = Awaited<ReturnType<typeof api.listVariables>>;
 /** One kind's value: a scalar, or the mark that a secret is held. */
 type Value = NonNullable<Variables[string]["primary"]>;
 
-/** Cells past the name are inset 16px; the name sits on the content edge. */
-const CELL = `${PANEL_BODY_CELL} h-14 px-4 first:pl-0`;
-const HEAD = `${PANEL_HEAD_CELL} h-14 px-4 first:pl-0`;
+const CELL = PANEL_BODY_CELL_INSET;
+const HEAD = cn(PANEL_HEAD_CELL_INSET, "h-14");
 
 /**
  * The project's variables and secrets, read-only: one row per name, with the
@@ -64,7 +62,7 @@ export function ProjectVariables({ variables }: { variables: Variables }) {
         // nothing: it truncates in its cell.
         <Table className={PANEL_TABLE_FIXED}>
           <TableHeader>
-            <TableRow className="border-border hover:bg-transparent">
+            <TableRow className="border-border">
               <TableHead className={cn(HEAD, "w-[26%]")}>Name</TableHead>
               <TableHead className={cn(HEAD, "w-[21%]")}>Type</TableHead>
               <TableHead className={cn(HEAD, "w-[21%]")}>Primary</TableHead>
@@ -74,9 +72,9 @@ export function ProjectVariables({ variables }: { variables: Variables }) {
           {/* The last row keeps its rule: the design closes the table with one. */}
           <TableBody className="[&_tr:last-child]:border-b">
             {rows.map((row) => (
-              <TableRow key={row.name} className="border-border hover:bg-transparent">
+              <TableRow key={row.name} className="border-border">
                 <TableCell className={cn(CELL, "text-foreground")}>
-                  <Copyable text={row.name} label={`Copy ${row.name}`} />
+                  <CopyableValue text={row.name} label={`Copy ${row.name}`} />
                 </TableCell>
                 <TableCell className={cn(CELL, "text-muted-foreground")}>{row.type}</TableCell>
                 <TableCell className={CELL}>
@@ -137,18 +135,5 @@ function ValueCell({ name, kind, value }: { name: string; kind: string; value?: 
     return <span className="text-foreground">Configured</span>;
   }
   const text = String(value);
-  return <Copyable text={text} label={`Copy ${name} ${kind} value`} mono />;
-}
-
-/**
- * A cell's text with its copy beside it; the text truncates, the copy does not.
- * `mono` sets the text in the monospace face: a value takes it, a name does not.
- */
-function Copyable({ text, label, mono }: { text: string; label: string; mono?: boolean }) {
-  return (
-    <span className="flex items-center gap-1.5 text-foreground">
-      <span className={cn("truncate", mono && MONO_VALUE)}>{text}</span>
-      <CopyButton value={text} label={label} size="inline" />
-    </span>
-  );
+  return <CopyableValue text={text} label={`Copy ${name} ${kind} value`} mono />;
 }

@@ -1,14 +1,21 @@
 get:
   operationId: getMyUserSchema
+  x-zitadel-self: true
   summary: Get my user schema
   description: |
     Returns the schema that validates the signed-in user's own record.
 
     With `project_id`, the schema is returned only when the session belongs to
     that project.
+
+    A token issued for the person reads the schema too, when it carries
+    `schema.read`. A project secret is no person: it is answered `401`, as
+    a request without a credential.
   tags:
     - Users
   security:
+    - oauth2:
+        - schema.read
     - sessionCookie: []
   parameters:
     - $ref: ../../../../components/parameters/session-project-id.yaml
@@ -29,11 +36,16 @@ get:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
     '403':
-      description: The session belongs to a different project than `project_id`.
+      description: |
+        `sess.project_mismatch`: the session or the token belongs to a
+        different project than `project_id`.
+
+        `auth.scope_insufficient`: the token was not issued with `schema.read`.
+        Ask the person for it.
       content:
         application/json:
           schema:
-            $ref: ../../../../components/schemas/errors/sess-project_mismatch.yaml
+            $ref: ../../../../components/error-details.yaml
     '404':
       description: User referenced by the current session was not found.
       content:

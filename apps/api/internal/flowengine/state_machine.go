@@ -124,6 +124,14 @@ var purposeChangeNotices = map[string]string{
 // never touches cookies.
 type StateMachine interface {
 	Start(ctx context.Context, in StartInput) (StepResult, error)
+	// AnswerWithoutSignIn ends a flow for an authorization request as it
+	// starts, without a sign-in (ADR 081 §8): with the code, from the
+	// browser's live session, or with the refusal a request that says
+	// `prompt=none` gets. The flow needs no session of its own then.
+	// answered is false when the person must sign in, and Start runs the
+	// flow. in.Definition is nil when no definition serves the request:
+	// only a refusal can answer it then.
+	AnswerWithoutSignIn(ctx context.Context, in StartInput) (_ StepResult, answered bool, err error)
 	// Process and Render read the flow's definition through
 	// [ActiveDefinition] on defs.
 	Process(ctx context.Context, defs Definitions, state *State, in SubmitInput) (StepResult, error)
@@ -151,6 +159,8 @@ type StartInput struct {
 	ReleaseID    string
 	// CorrelationID is the chain of requests the flow belongs to.
 	CorrelationID string
+	// LoginHint is the identifier the flow pre-fills, empty for none.
+	LoginHint string
 }
 
 // SubmitInput carries a single client submission.
@@ -329,8 +339,26 @@ type SessionRef struct {
 // AuthRequestRef ties a flow to the OIDC authorization request it
 // is fulfilling.
 type AuthRequestRef struct {
-	ID           string
+	ID string
+	// ProjectID is the project the request belongs to: the definition's,
+	// and the one the request is answered in when no definition serves it.
+	ProjectID    string
 	RequestedACR *string
+	// Client is the client that sent the request.
+	Client RequestingClient
+	// None is whether the request says `prompt=none`: it is answered without
+	// a page or refused.
+	None bool
+	// LiveSession is the browser's session that may answer the request
+	// without a sign-in (ADR 081 §8). Nil when the browser holds none, or
+	// when the request asks for a new sign-in.
+	LiveSession *LiveSession
+}
+
+// LiveSession is a session a person is signed in to.
+type LiveSession struct {
+	ID     string
+	UserID string
 }
 
 // Runtime is the production [StateMachine].
@@ -391,41 +419,10 @@ func New(deps Deps) *Runtime {
 var _ StateMachine = (*Runtime)(nil)
 
 func (r *Runtime) Start(ctx context.Context, in StartInput) (StepResult, error) {
-	if in.Definition == nil {
-		return StepResult{}, fmt.Errorf("%w: start without definition", domain.ErrFlowIntegrity())
+	state, err := newState(in, r.now())
+	if err != nil {
+		return StepResult{}, err
 	}
-	initialStepName, ok := in.Definition.InitialStepFor(in.Purpose)
-	if !ok {
-		return StepResult{}, fmt.Errorf("%w: definition %q does not serve purpose %s", domain.ErrFlowIntegrity(), in.Definition.ID, in.Purpose)
-	}
-
-	state := &State{
-		ID:            in.ID,
-		ProjectID:     in.Definition.ProjectID,
-		UserSchemaURL: in.UserSchemaURL,
-		DeploymentID:  in.DeploymentID,
-		ReleaseID:     in.ReleaseID,
-		CorrelationID: in.CorrelationID,
-		Progress: Progress{
-			DefinitionID:   in.Definition.ID,
-			Purpose:        in.Purpose,
-			CurrentPurpose: in.Purpose,
-			CurrentStep:    initialStepName,
-			History:        nil,
-		},
-		IssuedAt:       r.now(),
-		SessionID:      in.Session.ID,
-		SessionVersion: in.Session.Version,
-	}
-	if in.AuthRequest != nil {
-		state.AuthRequestID = &in.AuthRequest.ID
-		state.RequestedACR = in.AuthRequest.RequestedACR
-	}
-	if in.RedirectURI != nil {
-		uri := *in.RedirectURI
-		state.RedirectURI = &uri
-	}
-
 	if r.authAttempts == nil {
 		return StepResult{}, fmt.Errorf("%w: auth-attempt service not wired", domain.ErrFlowIntegrity())
 	}
@@ -447,6 +444,49 @@ func (r *Runtime) Start(ctx context.Context, in StartInput) (StepResult, error) 
 	result := StepResult{State: state, Step: step}
 	announceSignupGate(in.Definition, &result)
 	return result, nil
+}
+
+// newState is the state a flow starts in: the entry step its definition
+// names for its purpose.
+func newState(in StartInput, now time.Time) (*State, error) {
+	if in.Definition == nil {
+		return nil, fmt.Errorf("%w: start without definition", domain.ErrFlowIntegrity())
+	}
+	initialStepName, ok := in.Definition.InitialStepFor(in.Purpose)
+	if !ok {
+		return nil, fmt.Errorf("%w: definition %q does not serve purpose %s", domain.ErrFlowIntegrity(), in.Definition.ID, in.Purpose)
+	}
+
+	state := &State{
+		ID:            in.ID,
+		ProjectID:     in.Definition.ProjectID,
+		UserSchemaURL: in.UserSchemaURL,
+		DeploymentID:  in.DeploymentID,
+		ReleaseID:     in.ReleaseID,
+		CorrelationID: in.CorrelationID,
+		Progress: Progress{
+			DefinitionID:   in.Definition.ID,
+			Purpose:        in.Purpose,
+			CurrentPurpose: in.Purpose,
+			CurrentStep:    initialStepName,
+			History:        nil,
+		},
+		IssuedAt:       now,
+		SessionID:      in.Session.ID,
+		SessionVersion: in.Session.Version,
+		LoginHint:      in.LoginHint,
+	}
+	if in.AuthRequest != nil {
+		state.AuthRequestID = &in.AuthRequest.ID
+		client := in.AuthRequest.Client
+		state.RequestingClient = &client
+		state.RequestedACR = in.AuthRequest.RequestedACR
+	}
+	if in.RedirectURI != nil {
+		uri := *in.RedirectURI
+		state.RedirectURI = &uri
+	}
+	return state, nil
 }
 
 // processCtx carries the per-submission context threaded through the

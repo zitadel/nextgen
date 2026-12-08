@@ -8,8 +8,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
@@ -20,6 +24,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
+	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
@@ -72,12 +77,21 @@ func echo(mount string) http.HandlerFunc {
 	}
 }
 
-// requireEmbeddedUI fails rather than skips: the server's test tasks depend on
-// @zitadel/console#build, so a missing dist means the tree was built wrong,
-// not that this case is inapplicable.
-func requireEmbeddedUI(t *testing.T) {
+// serveTheSourceConsole has the mux serve the console's source page in place
+// of its build: Vite copies the page's inline script into the build as it is,
+// so the policies match, and the cases test routing and headers, not the
+// build. The server's tests compile without the console (-tags noconsole), so
+// they wait for no console build. The swap is the package's, so a case that
+// makes it does not run in parallel.
+func serveTheSourceConsole(t *testing.T) {
 	t.Helper()
-	require.NoError(t, console.ValidateDist(), "run `turbo run build --filter=@zitadel/console`")
+	index, err := os.ReadFile(filepath.Join("..", "..", "..", "console", "index.html"))
+	require.NoError(t, err)
+	embedded := embeddedConsole
+	embeddedConsole = func(prefix string) (http.Handler, error) {
+		return console.HandlerFor(prefix, fstest.MapFS{"index.html": {Data: index}})
+	}
+	t.Cleanup(func() { embeddedConsole = embedded })
 }
 
 func idpCallbackEcho() http.Handler {
@@ -91,7 +105,7 @@ func newTestMux(t *testing.T, cfg ServerConfig) http.Handler {
 	t.Helper()
 	mux, err := buildHTTPMux(cfg, idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
 		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil),
-		nil, nil, nil)
+		nil, nil, nil, nil)
 	require.NoError(t, err)
 	return mux
 }
@@ -116,7 +130,7 @@ func serve(t *testing.T, mux http.Handler, method, path string) *httptest.Respon
 }
 
 func TestBuildHTTPMuxServesTheConsoleBesideTheAPI(t *testing.T) {
-	requireEmbeddedUI(t)
+	serveTheSourceConsole(t)
 	mux := newTestMux(t, uiConfig(true))
 
 	rec := get(t, mux, "/ui/console/")
@@ -139,7 +153,7 @@ func TestBuildHTTPMuxServesTheConsoleBesideTheAPI(t *testing.T) {
 // called: under no prefix the API serves, it is no operation of the root
 // alias either, and stays a 404.
 func TestBuildHTTPMuxRoutesThePrefixTheProbesAndTheRootAlias(t *testing.T) {
-	requireEmbeddedUI(t)
+	serveTheSourceConsole(t)
 	mux := newTestMux(t, uiConfig(true))
 
 	for _, tt := range []struct {
@@ -217,7 +231,7 @@ func TestBuildHTTPMuxMountsTheOAuthServer(t *testing.T) {
 	handlers := oauth.New(oauth.Config{PublicBase: publicBase, Admission: denyAll{}, Settings: notEnabled{}, SigningKeys: noKeys{}})
 	mux, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
 		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil),
-		nil, nil, handlers)
+		nil, nil, nil, handlers)
 	require.NoError(t, err)
 
 	for _, tt := range []struct {
@@ -250,10 +264,10 @@ func TestBuildHTTPMuxMountsTheOAuthServer(t *testing.T) {
 func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	resolver := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil)
 	mounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
-		resolver, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil))
+		resolver, nil, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil))
 	require.NoError(t, err)
 	unmounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
-		resolver, nil, nil, nil)
+		resolver, nil, nil, nil, nil)
 	require.NoError(t, err)
 
 	rec := serve(t, mounted, http.MethodPost, mcp.Path)
@@ -265,8 +279,16 @@ func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	assert.Equal(t, "/api/v1/mcp", mcp.Path, "the path clients store in their configuration")
 	assert.Equal(t, "api", serve(t, unmounted, http.MethodPost, mcp.Path).Header().Get("X-Test-Handler"))
 	assert.Equal(t, "api", get(t, mounted, mcp.Path+"-not").Header().Get("X-Test-Handler"))
-	assert.Equal(t, "api", get(t, mounted, mcp.Path+"/x").Header().Get("X-Test-Handler"))
 	assert.Equal(t, "root", serve(t, mounted, http.MethodPost, "/mcp").Header().Get("X-Test-Handler"))
+
+	// The URLs below the endpoint that choose its tool sets are its own, and
+	// one its grammar has no place for is its refusal, not the API's.
+	sets := serve(t, mounted, http.MethodPost, mcp.Path+"/x/users/readonly")
+	assert.Equal(t, http.StatusUnauthorized, sets.Code)
+	assert.Empty(t, sets.Header().Get("X-Test-Handler"))
+	stray := get(t, mounted, mcp.Path+"/x")
+	assert.Equal(t, http.StatusNotFound, stray.Code)
+	assert.Empty(t, stray.Header().Get("X-Test-Handler"))
 }
 
 // With something signing tokens for it, the MCP endpoint names its metadata in
@@ -284,10 +306,10 @@ func TestBuildHTTPMuxServesTheMCPEndpointsMetadata(t *testing.T) {
 		Scopes:               func() ([]string, error) { return []string{"user.read"}, nil },
 	}
 	discovering, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
-		resolver, nil, nil, handlers, mountMCP(api.NewSecurityHandler(nil), discovery))
+		resolver, nil, nil, nil, handlers, mountMCP(api.NewSecurityHandler(nil), discovery))
 	require.NoError(t, err)
 	silent, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
-		resolver, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil))
+		resolver, nil, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil))
 	require.NoError(t, err)
 
 	challenged := serve(t, discovering, http.MethodPost, mcp.Path)
@@ -304,6 +326,15 @@ func TestBuildHTTPMuxServesTheMCPEndpointsMetadata(t *testing.T) {
 		"bearer_methods_supported": ["header"]
 	}`, metadata.Body.String())
 	assert.NotEmpty(t, metadata.Header().Get("X-Request-Id"), "the request ID chain")
+
+	// A URL below the endpoint is a resource of its own: its challenge and
+	// its metadata name it (RFC 9728 §3.3).
+	narrowed := serve(t, discovering, http.MethodPost, mcp.Path+"/readonly")
+	assert.Equal(t, `Bearer resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/api/v1/mcp/readonly"`,
+		narrowed.Header().Get("WWW-Authenticate"))
+	below := get(t, discovering, mcp.MetadataPath+"/readonly")
+	require.Equal(t, http.StatusOK, below.Code, below.Body.String())
+	assert.Contains(t, below.Body.String(), `"resource":"https://api.example.com/api/v1/mcp/readonly"`)
 
 	assert.Equal(t, "root", get(t, silent, mcp.MetadataPath).Header().Get("X-Test-Handler"))
 }
@@ -353,7 +384,7 @@ func TestBuildHTTPMuxHandsTheCallbackItsConnectionSlug(t *testing.T) {
 		recorder := &slugRecorder{}
 		mux, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), api.NewIDPCallbackHandler(recorder),
 			staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil),
-			nil, nil, nil)
+			nil, nil, nil, nil)
 		require.NoError(t, err)
 
 		rec := get(t, mux, path+"?state=s&code=c")
@@ -389,7 +420,7 @@ func TestBuildHTTPMuxMountsTheRetentionTriggerOnlyWhenGiven(t *testing.T) {
 	})
 	mux, err := buildHTTPMux(cfg, idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
 		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil),
-		nil, trigger, nil)
+		nil, trigger, nil, nil)
 	require.NoError(t, err)
 
 	r := httptest.NewRequest(http.MethodGet, audit.RetentionTriggerPath, nil)
@@ -402,6 +433,30 @@ func TestBuildHTTPMuxMountsTheRetentionTriggerOnlyWhenGiven(t *testing.T) {
 	assert.Equal(t, "root", get(t, mux, audit.RetentionTriggerPath+"/x").Header().Get("X-Test-Handler"))
 
 	assert.Equal(t, "root", get(t, newTestMux(t, cfg), audit.RetentionTriggerPath).Header().Get("X-Test-Handler"),
+		"without a trigger the path falls through to the API's root alias")
+}
+
+// The jobs Cron drain is a mount only when jobs.trigger_secret is set;
+// otherwise its path falls through to the API like retention's.
+func TestBuildHTTPMuxMountsTheJobsTriggerOnlyWhenGiven(t *testing.T) {
+	cfg := ServerConfig{RequestIDHeader: "x-vercel-id"}
+	trigger := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Test-Handler", "jobs-trigger")
+	})
+	mux, err := buildHTTPMux(cfg, idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil),
+		nil, nil, trigger, nil)
+	require.NoError(t, err)
+
+	r := httptest.NewRequest(http.MethodGet, jobs.TriggerPath, nil)
+	r.Header.Set("x-vercel-id", "fra1::2vxlh-1792820352212-3ce3eb4ad630")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, r)
+	assert.Equal(t, "jobs-trigger", rec.Header().Get("X-Test-Handler"))
+	assert.Equal(t, "req_2vxlh-1792820352212-3ce3eb4ad630", rec.Header().Get("X-Request-Id"))
+	assert.Equal(t, "root", get(t, mux, jobs.TriggerPath+"/x").Header().Get("X-Test-Handler"))
+
+	assert.Equal(t, "root", get(t, newTestMux(t, cfg), jobs.TriggerPath).Header().Get("X-Test-Handler"),
 		"without a trigger the path falls through to the API's root alias")
 }
 
@@ -421,7 +476,7 @@ func TestBuildHTTPMuxRecordsCSRFRequestState(t *testing.T) {
 		}),
 		idpCallbackEcho(),
 		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil),
-		nil, nil, nil)
+		nil, nil, nil, nil)
 	require.NoError(t, err)
 
 	for _, path := range []string{"/api/v1/teams", "/teams", "/livez"} {
@@ -452,7 +507,7 @@ func TestBuildHTTPMuxHandsTheAPITheLoopbackSessionCookie(t *testing.T) {
 		}),
 		idpCallbackEcho(),
 		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil),
-		nil, nil, nil)
+		nil, nil, nil, nil)
 	require.NoError(t, err)
 
 	// Under the prefix and at the root alias (ADR 077).
@@ -472,11 +527,45 @@ func TestBuildHTTPMuxHandsTheAPITheLoopbackSessionCookie(t *testing.T) {
 	}
 }
 
+// The flow handlers read the browser's cookies only through
+// api.WithFlowCookies and api.WithBrowserSessionCookie: a chain without the
+// first refuses every flow but a new one, and without the second a signed-in
+// browser always gets the login page. The session cookie is read after
+// api.WithLoopbackSessionCookie gave a loopback cookie its canonical name.
+// Pinned so neither can drop out of the chain or move above it unnoticed.
+func TestBuildHTTPMuxHandsTheFlowsTheBrowsersCookies(t *testing.T) {
+	t.Parallel()
+	var flow, session string
+	mux, err := buildHTTPMux(uiConfig(false), idgen.NewULID(),
+		doubleServers(t, func(string) http.HandlerFunc {
+			return func(w http.ResponseWriter, r *http.Request) {
+				flow, session = api.FlowCookie(r.Context(), "flow_1"), api.BrowserSessionCookie(r.Context())
+				w.WriteHeader(http.StatusTeapot)
+			}
+		}),
+		idpCallbackEcho(),
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil),
+		nil, nil, nil, nil)
+	require.NoError(t, err)
+
+	// Under the prefix and at the root alias (ADR 077).
+	for _, path := range []string{"/api/v1/flows", "/flows"} {
+		flow, session = "", ""
+		req := httptest.NewRequest(http.MethodPost, "http://localhost:8080"+path, nil)
+		req.Header.Set("Cookie", api.FlowCookieName("flow_1")+"=sealed; zitadel_session=tok")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusTeapot, rec.Code, "%s must reach the API handler", path)
+		assert.Equal(t, "sealed", flow, "the flow's cookie reaches the handler at %s", path)
+		assert.Equal(t, "tok", session, "the loopback session cookie reaches the handler at %s", path)
+	}
+}
+
 // Every response carries the security headers, and each surface its own
 // policy: the console the pair its page needs, everything else the policy of
 // a response that is no page.
 func TestBuildHTTPMuxSendsTheSecurityHeaders(t *testing.T) {
-	requireEmbeddedUI(t)
+	serveTheSourceConsole(t)
 	mux := newTestMux(t, uiConfig(true))
 
 	for _, path := range []string{"/ui/console/", "/ui/console/assets/missing.js", "/api/v1/users", "/users", consoleRuntimePath} {
@@ -525,12 +614,11 @@ func TestBuildHTTPMuxLogsTheConsoleRuntimeRequest(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 	var record map[string]any
 	require.NoError(t, json.Unmarshal(logs.Bytes(), &record), "one line: %q", logs.String())
-	assert.Equal(t, "request served", record["msg"])
+	assert.Regexp(t, "^GET "+regexp.QuoteMeta(consoleRuntimePath)+" 200 ", record["msg"])
 	assert.NotEmpty(t, record["request_id"])
-	request, ok := record["request"].(map[string]any)
-	require.True(t, ok, "the request fields are grouped: %v", record)
-	assert.Equal(t, consoleRuntimePath, request["path"])
-	assert.EqualValues(t, http.StatusOK, request["status"])
+	assert.Equal(t, consoleRuntimePath, record["url.path"])
+	assert.Equal(t, consoleRuntimePath, record["http.route"], "the route the mux matched")
+	assert.EqualValues(t, http.StatusOK, record["http.response.status_code"])
 }
 
 // The platform issuer's login is the Console's sign-in page on the public

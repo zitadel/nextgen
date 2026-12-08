@@ -4,12 +4,19 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../components/schemas/errors/app-client_not_found.yaml'
         - $ref: '../../components/schemas/errors/att-invalid_request.yaml'
+        - $ref: '../../components/schemas/errors/authreq-code_not_issued.yaml'
+        - $ref: '../../components/schemas/errors/clientdoc-invalid.yaml'
+        - $ref: '../../components/schemas/errors/clientdoc-not_admitted.yaml'
+        - $ref: '../../components/schemas/errors/clientdoc-unavailable.yaml'
         - $ref: '../../components/schemas/errors/enc_key-decrypt_failed.yaml'
+        - $ref: '../../components/schemas/errors/dep-not_found.yaml'
         - $ref: '../../components/schemas/errors/enc_key-encrypt_failed.yaml'
         - $ref: '../../components/schemas/errors/enc_key-not_found.yaml'
         - $ref: '../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../components/schemas/errors/flow-auth_request_invalid.yaml'
+        - $ref: '../../components/schemas/errors/flow-consent_scopes_invalid.yaml'
         - $ref: '../../components/schemas/errors/flowdef-not_found.yaml'
         - $ref: '../../components/schemas/errors/flowdef-purpose_mismatch.yaml'
         - $ref: '../../components/schemas/errors/flow-integrity.yaml'
@@ -26,17 +33,25 @@ content:
         - $ref: '../../components/schemas/errors/rel-not_found.yaml'
         - $ref: '../../components/schemas/errors/rel-revoked.yaml'
         - $ref: '../../components/schemas/errors/req-invalid.yaml'
+        - $ref: '../../components/schemas/errors/sess-not_found.yaml'
         - $ref: '../../components/schemas/errors/enc_key-unknown_alg.yaml'
         - $ref: '../../components/schemas/errors/unavailable.yaml'
       discriminator:
         propertyName: code
         mapping:
+          app.client_not_found: '../../components/schemas/errors/app-client_not_found.yaml'
           att.invalid_request: '../../components/schemas/errors/att-invalid_request.yaml'
+          authreq.code_not_issued: '../../components/schemas/errors/authreq-code_not_issued.yaml'
+          clientdoc.invalid: '../../components/schemas/errors/clientdoc-invalid.yaml'
+          clientdoc.not_admitted: '../../components/schemas/errors/clientdoc-not_admitted.yaml'
+          clientdoc.unavailable: '../../components/schemas/errors/clientdoc-unavailable.yaml'
           enc_key.decrypt_failed: '../../components/schemas/errors/enc_key-decrypt_failed.yaml'
+          dep.not_found: '../../components/schemas/errors/dep-not_found.yaml'
           enc_key.encrypt_failed: '../../components/schemas/errors/enc_key-encrypt_failed.yaml'
           enc_key.not_found: '../../components/schemas/errors/enc_key-not_found.yaml'
           evt.invalid: '../../components/schemas/errors/evt-invalid.yaml'
           flow.auth_request_invalid: '../../components/schemas/errors/flow-auth_request_invalid.yaml'
+          flow.consent_scopes_invalid: '../../components/schemas/errors/flow-consent_scopes_invalid.yaml'
           flowdef.not_found: '../../components/schemas/errors/flowdef-not_found.yaml'
           flowdef.purpose_mismatch: '../../components/schemas/errors/flowdef-purpose_mismatch.yaml'
           flow.integrity: '../../components/schemas/errors/flow-integrity.yaml'
@@ -53,13 +68,26 @@ content:
           rel.not_found: '../../components/schemas/errors/rel-not_found.yaml'
           rel.revoked: '../../components/schemas/errors/rel-revoked.yaml'
           req.invalid: '../../components/schemas/errors/req-invalid.yaml'
+          sess.not_found: '../../components/schemas/errors/sess-not_found.yaml'
           enc_key.unknown_alg: '../../components/schemas/errors/enc_key-unknown_alg.yaml'
           unavailable: '../../components/schemas/errors/unavailable.yaml'
     examples:
+      app.client_not_found:
+        $ref: '../../components/examples/errors/app-client_not_found.yaml'
       att.invalid_request:
         $ref: '../../components/examples/errors/att-invalid_request.yaml'
+      authreq.code_not_issued:
+        $ref: '../../components/examples/errors/authreq-code_not_issued.yaml'
+      clientdoc.invalid:
+        $ref: '../../components/examples/errors/clientdoc-invalid.yaml'
+      clientdoc.not_admitted:
+        $ref: '../../components/examples/errors/clientdoc-not_admitted.yaml'
+      clientdoc.unavailable:
+        $ref: '../../components/examples/errors/clientdoc-unavailable.yaml'
       enc_key.decrypt_failed:
         $ref: '../../components/examples/errors/enc_key-decrypt_failed.yaml'
+      dep.not_found:
+        $ref: '../../components/examples/errors/dep-not_found.yaml'
       enc_key.encrypt_failed:
         $ref: '../../components/examples/errors/enc_key-encrypt_failed.yaml'
       enc_key.not_found:
@@ -68,6 +96,8 @@ content:
         $ref: '../../components/examples/errors/evt-invalid.yaml'
       flow.auth_request_invalid:
         $ref: '../../components/examples/errors/flow-auth_request_invalid.yaml'
+      flow.consent_scopes_invalid:
+        $ref: '../../components/examples/errors/flow-consent_scopes_invalid.yaml'
       flowdef.not_found:
         $ref: '../../components/examples/errors/flowdef-not_found.yaml'
       flowdef.purpose_mismatch:
@@ -100,6 +130,8 @@ content:
         $ref: '../../components/examples/errors/rel-revoked.yaml'
       req.invalid:
         $ref: '../../components/examples/errors/req-invalid.yaml'
+      sess.not_found:
+        $ref: '../../components/examples/errors/sess-not_found.yaml'
       enc_key.unknown_alg:
         $ref: '../../components/examples/errors/enc_key-unknown_alg.yaml'
       unavailable:

@@ -2,15 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
     "server": {
-      "root": "apps/cloud",
-      "framework": "node",
-      "entrypoint": "server/index.mjs",
-      "installCommand": "pnpm -w run install:cloud",
-      "buildCommand": "cd ../.. && . apps/cloud/install-go.sh && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/cloud-launcher/main.go",
+      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
       "functions": {
-        "server/index.mjs": {
-          "regions": ["fra1"],
-          "includeFiles": "dist/nextgen-launcher"
+        "cmd/cloud-launcher/main.go": {
+          "regions": ["fra1"]
         }
       }
     },
@@ -31,7 +29,7 @@
             },
             {
               "key": "Content-Security-Policy-Report-Only",
-              "value": "default-src 'self'; script-src 'self' 'sha256-8uazrJgLK9xksqbl8B40+OlfBNJOCmls8ZpXp3Pr0xk=' https://vercel.live; style-src 'self' 'unsafe-inline' https://vercel.live; img-src 'self' data: https: blob:; font-src 'self' https://vercel.live https://assets.vercel.com; connect-src 'self' https://vercel.live wss://ws-us3.pusher.com; frame-src https://vercel.live; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /csp-report"
+              "value": "default-src 'self'; script-src 'self' 'sha256-8uazrJgLK9xksqbl8B40+OlfBNJOCmls8ZpXp3Pr0xk=' https://vercel.live; style-src 'self' 'unsafe-inline' https://vercel.live; img-src 'self' data: https: blob:; font-src 'self' https://vercel.live https://assets.vercel.com; connect-src 'self' https://preview.zitadel.com https://vercel.live wss://ws-us3.pusher.com; frame-src https://vercel.live; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /csp-report"
             }
           ]
         }
@@ -207,8 +205,16 @@
       }
     },
     {
-      "source": "/telemetry/mixpanel/:path(.*)",
-      "destination": "https://api-eu.mixpanel.com/:path"
+      "source": "/telemetry/mixpanel/(.*)",
+      "destination": {
+        "service": "cloud-functions"
+      }
+    },
+    {
+      "source": "/telemetry/datadog/(.*)",
+      "destination": {
+        "service": "cloud-functions"
+      }
     },
     {
       "source": "/docs",
@@ -248,6 +254,12 @@
     },
     {
       "source": "/cron/events-retention",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/cron/jobs",
       "destination": {
         "service": "server"
       }
@@ -293,6 +305,10 @@
     {
       "path": "/cron/events-retention",
       "schedule": "17 * * * *"
+    },
+    {
+      "path": "/cron/jobs",
+      "schedule": "*/1 * * * *"
     }
   ],
   "regions": ["iad1", "sfo1", "fra1", "sin1", "hnd1"],

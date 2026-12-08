@@ -800,6 +800,8 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		// Enrollment for an existing user always rides a verified user factor
 		// on the attempt — every authenticated path persists one, including
 		// discoverable passkey login — so store-existence is never consulted.
+		// The user factor alone is an identifier; the domain also requires a
+		// verified credential beside it, or an internal attempt.
 		if provisional && userID != "" && !attempt.HasProvisionalRegistrationHandle(userID) {
 			userID = ""
 		}

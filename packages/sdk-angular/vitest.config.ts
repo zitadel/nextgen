@@ -60,6 +60,9 @@ export default defineConfig({
         test: {
           name: "browser",
           testTimeout: 60_000,
+          // A widget loads its template engine and locale on its first render, which on a cold
+          // run has taken seconds, so every wait allows 30 s, inside the 60 s per-test budget.
+          expect: { poll: { timeout: 30_000 } },
           globals: true,
           setupFiles: ["src/test-setup.ts"],
           include: ["src/**/*.test.{ts,tsx}"],

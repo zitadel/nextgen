@@ -139,6 +139,8 @@ func TestMetadataServesTheAuthorizationServerDocument(t *testing.T) {
 		"grant_types_supported": ["authorization_code", "refresh_token"],
 		"token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
 		"code_challenge_methods_supported": ["S256"],
+		"revocation_endpoint": "https://api.example.com/oauth/proj_123/revoke",
+		"revocation_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
 		"authorization_response_iss_parameter_supported": true
 	}`, rec.Body.String())
 	assertNoStore(t, rec)

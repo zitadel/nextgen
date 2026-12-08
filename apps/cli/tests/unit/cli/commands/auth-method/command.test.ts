@@ -28,7 +28,8 @@ import {
   writeJson,
 } from "@tests/helpers/local-project";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
-import { asOneLine, asTerminal } from "@tests/fixtures/terminal";
+import { asTerminal } from "@tests/fixtures/terminal";
+import { asOneLine } from "@tests/helpers/one-line";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /**

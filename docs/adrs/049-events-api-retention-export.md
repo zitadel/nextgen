@@ -531,8 +531,8 @@ project's are.
 - `GET /events` and `GET /events/{event_id}` read them, and the shipper exports
   them: one gate for reads and export, as §4 says.
 - The platform project is the one the server already names for claims and
-  grants: `platform.project_id`, or the built-in project under
-  `platform.bootstrap_project`. Without one, every project waits for its
+  grants: the built-in project under `platform.bootstrap_project`, or named
+  by `platform.project_id`. Without one, every project waits for its
   claim, as before.
 - Unclaimed customer projects stay hidden, except from platform operators
   ([next amendment](#amendment-2026-11-10-platform-operators-see-every-project)).

@@ -201,6 +201,14 @@ describe("NextPatcher.plan", () => {
     }
   });
 
+  it("warns in the request boundary that a protected route the matcher leaves out stays public", () => {
+    const boundary = writeContents(new NextPatcher().plan(ctxFor("app", 16)), "proxy.ts") ?? "";
+
+    expect(boundary).toContain(
+      "A protected route that a narrower matcher leaves out stays public.",
+    );
+  });
+
   it("uses the CLI prerelease tag for the SDK dependency", () => {
     const plan = new NextPatcher().plan(ctxFor("app"));
     const dep = plan.ops.find(
@@ -241,7 +249,7 @@ describe("NextPatcher.plan", () => {
       ZITADEL_URL: "https://preview.zitadel.com",
       ZITADEL_PROJECT_ID: "proj-1",
       ZITADEL_PROJECT_SECRET: "sk_proj_full",
-      ZITADEL_PREVIEW_TOKEN: "sk_proj_preview",
+      ZITADEL_PUBLISHABLE_KEY: "sk_proj_preview",
       ZITADEL_ISSUER: "http://localhost:3000",
     });
   });

@@ -22,7 +22,7 @@ test.describe.configure({ mode: "serial" });
 test.skip(onProductionDomain(), "each run leaves a project behind: previews only");
 
 const deployment = new URL(process.env.CLOUD_URL ?? "").origin;
-const PASSWORD_POLICY = ".zitadel/policies/auth.factor.password.set.json";
+const PASSWORD_POLICY = ".zitadel/policies/password.json";
 
 let app: string;
 let projectId: string;

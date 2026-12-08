@@ -8,7 +8,7 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 /** The values that grant access, never printed — only named and masked. */
 const SECRET_KEYS: ReadonlySet<EnvironmentKey> = new Set([
   "ZITADEL_PROJECT_SECRET",
-  "ZITADEL_PREVIEW_TOKEN",
+  "ZITADEL_PUBLISHABLE_KEY",
 ]);
 
 /**

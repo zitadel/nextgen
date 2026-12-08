@@ -43,6 +43,24 @@ func TestToFlowField_EmitsFormatLengths(t *testing.T) {
 	require.Equal(t, 200, v.MaxLength.Value)
 }
 
+// A must-accept checkbox reaches the client with `const: true`, the only
+// signal that the box has to be ticked.
+func TestToFlowField_EmitsConst(t *testing.T) {
+	t.Parallel()
+
+	got := toFlowField(domain.FlowField{
+		Type:     domain.FlowFieldTypeCheckbox,
+		TextKey:  "step.field.accept_terms",
+		Required: true,
+		Validation: &domain.FlowFieldValidation{
+			Const: true,
+		},
+	})
+
+	require.True(t, got.Validation.Set)
+	require.JSONEq(t, "true", string(got.Validation.Value.Const))
+}
+
 func TestToFlowField_DropsUnknownFormat(t *testing.T) {
 	t.Parallel()
 

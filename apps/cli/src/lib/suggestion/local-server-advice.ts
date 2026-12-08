@@ -8,6 +8,8 @@ export interface LocalServerAdvice {
   readonly hint: string;
   /** The hint when the failing record sits in another folder than the run's. */
   readonly elsewhere?: string;
+  /** The hint when a server another folder started is running. */
+  readonly running?: string;
   readonly next?: readonly Suggested[];
 }
 
@@ -22,6 +24,8 @@ export interface LocalServerAdvice {
 export const LOCAL_SERVER_ADVICE = {
   "not-running": {
     hint: "No local server has been started in this directory or a parent. Run `zitadel start`, or name a server another directory started with --server <url>.",
+    running:
+      "No local server has been started in this directory or a parent. The one started in {running_directory} answers at {running_url}: pass --server {running_url} to use it, or run `zitadel start` to give this directory its own.",
     next: [{ id: "start" }],
   },
   "not-responding": {

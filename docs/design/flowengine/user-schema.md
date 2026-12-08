@@ -124,6 +124,7 @@ Mapping rules:
 - `title` → `label`
 - `required[]` membership → `required: true`
 - `minLength`, `maxLength`, `pattern` → `validation` object
+- `const` → `validation.const`; on a boolean, `const: true` makes a must-accept checkbox, the only kind of checkbox that renders as required
 - Nested objects (e.g., `address.street`) are flattened into individual fields
 
 The schema is the **single source of truth** for field metadata. The flow definition only says _which_ fields to show and on _which_ step. Changing a field's label or validation in the schema automatically updates every flow that references it.

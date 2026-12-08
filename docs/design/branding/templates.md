@@ -42,6 +42,7 @@ Every render has access to the capability dictionaries from [`../flowengine/flow
 | `sso_providers` | Array of providers                                           | Flow payload            |
 | `challenge`     | The pending challenge, or `null`                             | Flow payload            |
 | `identifier`    | The account the step signs in to (`step.identifier`, `{ value, autocomplete }`), or `null` | Flow payload            |
+| `client`        | The OAuth client whose authorization request the flow answers (`{ client_id, application_id, name, redirect_host, document_host, first_party }`), or `null` | Flow payload            |
 | `errors`        | Array of errors, localised by the component                  | Flow payload            |
 | `identity`      | The known identity, or `null`                                | Component state         |
 | `messages`      | Always an empty array today                                  | Component               |

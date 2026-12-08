@@ -1,3 +1,5 @@
+# @zitadel/sdk-qwik
+
 Qwik components for the Zitadel sign-in, sign-out and signed-in-session widgets.
 The package wraps the `<zitadel-login>`, `<zitadel-logout>` and
 `<zitadel-session>` web components from `@zitadel/components` so a Qwik 2 app
@@ -7,20 +9,22 @@ users in through Zitadel.
 
 ## Main components
 
-- [[ZitadelLogin]] renders the sign-in (or register) flow. Use it on your login
+- {@link ZitadelLogin} renders the sign-in (or register) flow. Use it on your login
   and register pages; `purpose` picks which.
-- [[ZitadelLogout]] renders a sign-out button that ends the session and then
+- {@link ZitadelLogout} renders a sign-out button that ends the session and then
   navigates. Use it wherever a bare "Sign out" action is enough.
-- [[ZitadelSession]] renders the "signed in as" card with a sign-out button. Use
+- {@link ZitadelSession} renders the "signed in as" card with a sign-out button. Use
   it on pages that confirm who is signed in.
-- [[configureZitadel]], [[getApi]] and [[getZitadelConfig]] set, use and read
+- {@link useSession} tells your own components whether a user is signed in and who,
+  for header navigation, account menus and other UI. {@link sessionStore} reads the same session outside components. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.
+- {@link configureZitadel}, {@link getApi} and {@link getZitadelConfig} set, use and read
   back the project configuration shared by every widget, so you can configure the
   project once instead of passing it to each component.
-- [[businessLocales]] is the business-copy locale overlay, re-exported so an
+- {@link businessLocales} is the business-copy locale overlay, re-exported so an
   app does not need a direct `@zitadel/components` dependency.
 
-The props of each component are [[ZitadelLoginProps]], [[ZitadelLogoutProps]] and
-[[ZitadelSessionProps]].
+The props of each component are {@link ZitadelLoginProps}, {@link ZitadelLogoutProps} and
+{@link ZitadelSessionProps}.
 
 ## How it works
 
@@ -43,19 +47,15 @@ component's JSX, not built at render time from a tag name. What happens where:
 - **Same-origin proxy.** The widgets call the Zitadel API through `/__nextgen`
   on your own origin (change it with `proxyPath`). Your app, or its dev server,
   has to forward that path to the API.
-- **Events and the QRL callbacks.** Each `on...$` prop is a Qwik QRL, which loads
-  lazily and runs asynchronously. The widgets navigate right after
-  `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout`, so a
-  QRL that had not yet run could be cut off by the page unloading. The wrapper
-  therefore passes the promise the callback returns to the event's `waitUntil`
-  (the detail's `waitUntil` hook), and the widget waits for it, for at most two
-  seconds, before it navigates. A callback that returns nothing delays nothing.
-- **Early events.** Under SSR a widget that boots from `resume-flow-id` can reach
-  a terminal step before the wrapper's listeners are attached. A small buffer
-  installed before the elements register holds only the terminal events
-  (flow-complete, flow-redirect, flow-error, signout) and replays them in order
-  when the wrapper attaches, so a callback such as the handoff-token exchange is
-  never missed. Input events, which can carry passwords, are never stored.
+- **Events and the QRL callbacks.** Each `on...$` prop is a Qwik QRL. Qwik loads
+  the handler the first time it is needed and runs it asynchronously, and the widgets
+  navigate right after `zitadel-flow-complete`, `zitadel-flow-redirect` and
+  `zitadel-signout` without waiting for it. Async work in a callback, such as a
+  handoff-token exchange, can therefore be cut off when the page changes, and an
+  event that fires before the wrapper attaches its listeners can be missed.
+  This applies to every callback, including ones that only update state or run
+  synchronously, because each handler's QRL must load before it can run. This is
+  a known limit of this SDK and is not buffered yet.
 
 ## Edge runtimes
 
@@ -72,7 +72,7 @@ that each component renders its attributes.
 
 - The [README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-qwik#readme)
   has installation, setup and the proxy configuration.
-- Start with [[ZitadelLogin]] and [[ZitadelLoginProps]], then
-  [[ZitadelSession]] and [[ZitadelLogout]].
+- Start with {@link ZitadelLogin} and {@link ZitadelLoginProps}, then
+  {@link ZitadelSession} and {@link ZitadelLogout}.
 - In Qwik Router, `@zitadel/sdk-qwik-router` handles the server-side session and also
   re-exports these widgets from `@zitadel/sdk-qwik-router/components`, so that one package is enough.

@@ -339,7 +339,8 @@ Anonymous product analytics: a copy of each event to Vercel Web Analytics
   email, name, IP, URL, project id, file path, secret or free text. Allowed
   values are enums, booleans, counts and versions, and one exception:
   `invitation_journey_id`, a random id that only ties one invitation's events
-  together (ADR 086 §9).
+  together (ADR 086 §9). A second exception is `user_hash`, the SHA-256 of a
+  signed-in user's id, set on a run that holds a sign-in (ADR 096).
 - Send a product event of its own (`this.trackEvent`) only where an ADR names
   one, as ADR 086 does for its invitation events; `catalog.test.ts` holds its
   properties to the catalog. Anything else is a dimension (next section).
@@ -371,7 +372,8 @@ Anonymous product analytics: a copy of each event to Vercel Web Analytics
 - Without settings a run is production traffic; `ZITADEL_TELEMETRY_ENV=development`
   (`scripts/run-cli.mjs` sets it) is not, and CI sets `DO_NOT_TRACK=1`.
 - Mixpanel events for the EU region go through the cloud's
-  `/telemetry/mixpanel/*` rewrite in `vercel.json` (`config.test.ts`).
+  `/telemetry/mixpanel/*` relay, which `vercel.json` routes to `apps/cloud-functions`
+  (`src/telemetry.ts`, `config.test.ts`).
 - `ci_provider` and `host_agent` also travel in the HTTP `User-Agent`
   (`Runtime.userAgent()` in `src/lib/runtime`) and obey the same opt-out.
 - The docs' [telemetry page](../docs/content/docs/reference/cli/telemetry.mdx)
@@ -384,7 +386,7 @@ Anonymous product analytics: a copy of each event to Vercel Web Analytics
 
 1. Note it with `this.annotate({ … })` as the run learns it, or return it from `describe()`
    once the run is over. It reaches the events fired after it, so not `started`. Never
-   fetch data just to note it.
+   fetch data just to note it, except `user_hash`, which reads the sign-in file on a completed run (ADR 096).
 2. Name it `snake_case`; a boolean starts with `is_`, `has_`, `dry_` or
    `non_`. Leave out empty values; `compact()` drops them.
 3. List it under its command in the

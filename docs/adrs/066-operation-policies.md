@@ -27,6 +27,7 @@ Some work was planned as part of ([zitadel#11596](https://github.com/zitadel/zit
 ### Nextgen
 
 No defined settings / policy model. Some configuration is hard-coded, for example:
+
 - Password minimum length: [`MinLength: 8`](../../apps/api/internal/domain/flow_field_resolver_schema.go)
 - Failed authentication attempts are recorded "for rate-limiting purposes" with no threshold reading them.
 
@@ -38,7 +39,8 @@ The first priority is to introduce proper password policies ([#898](https://gith
 #### The flow-engine and auth-attempt already assume a policy engine
 
 Apart from the new password policy requirements, initial flow-engine design documents describe a policy engine as one of their five core concepts, for example in [`docs/design/flowengine/README.md`](../design/flowengine/README.md):
-> *"Policy Engine — the sole decision maker. Evaluates session state + context and determines what's required. **Design TBD** — not covered in these documents"*
+
+> _"Policy Engine — the sole decision maker. Evaluates session state + context and determines what's required. **Design TBD** — not covered in these documents"_
 
 In the design documents, these are some of the capabilities expected from the policy engine:
 
@@ -109,7 +111,7 @@ apply.
 - Template: the Zitadel-defined half of a policy for one operation: config schema, context schema, rules.
 - Instance (or just policy): the developer-authored half, the config values. A revisioned resource in the release, one per operation per project.
 - Setting: one value an instance may set. Omitted means off.
-- Rule: one named CEL expression in a template that must evaluate to `true`. It reads exactly one setting, carries that setting's name, and is active only when the setting is set.
+- Rule: one named CEL expression in a template that must evaluate to `true`. It reads exactly one setting, carries that setting's name, and is active only when the setting is set. Since the [amendment of 2026-12-07](#amendment-2026-12-07-a-policy-is-named-after-what-it-configures), the name of a rule can differ from the name of its setting.
 - Config rule: one named CEL expression over settings alone, checked whenever an instance is bound (on publish, in release validation and when it is resolved for an operation), never per evaluation.
 - Decision: what evaluating an instance against a request context returns, `allow` or `deny` with the violated rules.
 
@@ -124,22 +126,34 @@ One template per operation, defined by Zitadel and versioned with the server.
 {
   "operation": "auth.factor.password.set",
   "config": {
-    "min_length":    { "type": "integer", "minimum": 1, "maximum": 64 },
-    "max_length":    { "type": "integer", "minimum": 1, "maximum": 64 },
+    "min_length": { "type": "integer", "minimum": 1, "maximum": 64 },
+    "max_length": { "type": "integer", "minimum": 1, "maximum": 64 },
     "history_depth": { "type": "integer", "minimum": 1, "maximum": 4 }
   },
   "config_rules": [
-    { "name": "min_length_not_above_max_length", "expression": "config.min_length <= config.max_length" }
+    {
+      "name": "min_length_not_above_max_length",
+      "expression": "config.min_length <= config.max_length"
+    }
   ],
   "context": {
-    "candidate":       { "length": "int" },
-    "self_service":    "bool",
+    "candidate": { "length": "int" },
+    "self_service": "bool",
     "history_matches": "list<bool>"
   },
   "rules": [
-    { "name": "min_length",    "expression": "candidate.length >= config.min_length" },
-    { "name": "max_length",    "expression": "candidate.length <= config.max_length" },
-    { "name": "history_depth", "expression": "!self_service || !history_matches.slice(0, size(history_matches) < config.history_depth ? size(history_matches) : config.history_depth).exists(m, m)" }
+    {
+      "name": "min_length",
+      "expression": "candidate.length >= config.min_length"
+    },
+    {
+      "name": "max_length",
+      "expression": "candidate.length <= config.max_length"
+    },
+    {
+      "name": "history_depth",
+      "expression": "!self_service || !history_matches.slice(0, size(history_matches) < config.history_depth ? size(history_matches) : config.history_depth).exists(m, m)"
+    }
   ]
 }
 ```
@@ -156,7 +170,10 @@ bound, never per evaluation. `context` is the schema of the derived values the r
 setting and carries its name, so the name is at once the rule, the setting,
 the key of a violation and the key of a constraint; `policy.New()` refuses
 a template that breaks this, and the server calls it at startup, so it does
-not start. How a template is validated is in
+not start. Since the
+[amendment of 2026-12-07](#amendment-2026-12-07-a-policy-is-named-after-what-it-configures),
+the name of a rule can differ from the name of its setting, and the rule name
+is the key. How a template is validated is in
 [Template](../design/policies/1-template.md).
 
 A template is not release content: templates ship with the server and evolve with it,
@@ -230,10 +247,10 @@ The set of policy-guarded operations is closed and server-defined: the list
 of templates. A developer authors instances for any operation on the list and
 cannot add an operation to it. Templates ship with the server; today's list:
 
-| Operation | Rules | Context (derived in Go) |
-|---|---|---|
-| `auth.factor.password.set` | `min_length`, `max_length`, `history_depth` | candidate length, per-history-entry match |
-| `auth.check` (illustrative, not MVP) | failed-attempt limits | recent failed checks, factor |
+| Operation                            | Rules                                       | Context (derived in Go)                   |
+| ------------------------------------ | ------------------------------------------- | ----------------------------------------- |
+| `auth.factor.password.set`           | `min_length`, `max_length`, `history_depth` | candidate length, per-history-entry match |
+| `auth.check` (illustrative, not MVP) | failed-attempt limits                       | recent failed checks, factor              |
 
 #### Where the catalog lives and how an operation is added
 
@@ -293,12 +310,12 @@ The [catalog index](../design/policies/catalog.md) names the functions.
 
 A policy is evaluated before its operation, synchronously. Existing [wide events](048-wide-events-internal-audit-primitive.md) record what happened after, and cannot affect the outcome.
 
-| Operation (policy evaluated before) | Wide event (emitted after) |
-|---|---|
-| `auth.factor.password.set` | `auth.factor.password.set` |
-| `user.create` | `user.created`, `user.create.failed` |
-| `auth.check` | `auth.check.succeeded`, `auth.check.failed` |
-| `auth.attempt.hand_off` | `auth.attempt.handed_off` |
+| Operation (policy evaluated before) | Wide event (emitted after)                  |
+| ----------------------------------- | ------------------------------------------- |
+| `auth.factor.password.set`          | `auth.factor.password.set`                  |
+| `user.create`                       | `user.created`, `user.create.failed`        |
+| `auth.check`                        | `auth.check.succeeded`, `auth.check.failed` |
+| `auth.attempt.hand_off`             | `auth.attempt.handed_off`                   |
 
 #### Naming an operation
 
@@ -336,7 +353,7 @@ first.
 ```json
 // context — derived by Go for this one evaluation
 {
-  "candidate":       { "length": 9 },
+  "candidate": { "length": 9 },
   "history_matches": [false, false, true, false]
 }
 ```
@@ -349,8 +366,8 @@ first.
 }
 ```
 
-`violations` maps each failed rule to the value of the setting it is named
-after, which is what a client needs to render "at least 12 characters". It is
+`violations` maps each failed rule to the value of the setting it reads,
+which is what a client needs to render "at least 12 characters". It is
 the same flat shape as the flow field's `validation` object
 (`{ "min_length": 12, "max_length": 32 }`), which already keys rules by name
 and treats an absent key as no rule. No derived value (the candidate's
@@ -481,15 +498,15 @@ instead of by convention:
 
 Each rule is then one boolean expression, and CEL is the fit for exactly that:
 
-| | CEL (rule list) | Rego (one program) | Go (compiled) |
-|---|---|---|---|
-| Shape | list of named `bool` expressions | one module returning a decision document | a function per operation |
-| Sandbox | no I/O, no recursion, static cost estimate, runtime cost limit (best) | needs builtins such as `http.send` disabled, right after [ADR 061](061-egress-policy-user-injectable-urls.md) locked egress down | no customer code path (best) |
-| Latency | in-process, microseconds | in-process, microseconds; or a sidecar round-trip | native call (best) |
-| Second language in the product | none: OpenFGA conditions are already CEL, so a widened FGA profile ([ADR 032](032-permission-catalogs.md)) reuses it (best) | Rego alongside CEL | none |
-| Extensibility | developer-authored rules later, append-only, same evaluator | developer replaces the program | server release per change |
-| Tooling | no `opa test` equivalent: covered by a release-side test file and a server-side dry-run (see [Authoring](../design/policies/4-authoring.md#testing-not-built-yet)) | `opa test`, `opa fmt`, Regal, coverage (best) | Go tests |
-| Precedent | Kubernetes embedded CEL for in-tree policy and kept OPA as an external webhook; Google IAM Conditions, Firebase Rules, OpenFGA, SpiceDB, Envoy RBAC | CNCF-graduated, Gatekeeper, Conftest | n/a |
+|                                | CEL (rule list)                                                                                                                                                    | Rego (one program)                                                                                                               | Go (compiled)                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| Shape                          | list of named `bool` expressions                                                                                                                                   | one module returning a decision document                                                                                         | a function per operation     |
+| Sandbox                        | no I/O, no recursion, static cost estimate, runtime cost limit (best)                                                                                              | needs builtins such as `http.send` disabled, right after [ADR 061](061-egress-policy-user-injectable-urls.md) locked egress down | no customer code path (best) |
+| Latency                        | in-process, microseconds                                                                                                                                           | in-process, microseconds; or a sidecar round-trip                                                                                | native call (best)           |
+| Second language in the product | none: OpenFGA conditions are already CEL, so a widened FGA profile ([ADR 032](032-permission-catalogs.md)) reuses it (best)                                        | Rego alongside CEL                                                                                                               | none                         |
+| Extensibility                  | developer-authored rules later, append-only, same evaluator                                                                                                        | developer replaces the program                                                                                                   | server release per change    |
+| Tooling                        | no `opa test` equivalent: covered by a release-side test file and a server-side dry-run (see [Authoring](../design/policies/4-authoring.md#testing-not-built-yet)) | `opa test`, `opa fmt`, Regal, coverage (best)                                                                                    | Go tests                     |
+| Precedent                      | Kubernetes embedded CEL for in-tree policy and kept OPA as an external webhook; Google IAM Conditions, Firebase Rules, OpenFGA, SpiceDB, Envoy RBAC                | CNCF-graduated, Gatekeeper, Conftest                                                                                             | n/a                          |
 
 The evaluator is [cel-go](https://github.com/cel-expr/cel-go), the same
 implementation OpenFGA embeds. The environment is deliberately minimal: the CEL
@@ -741,9 +758,12 @@ A setting may therefore be an `array`: a list of distinct strings.
   Leaving the setting out switches the rule off, as for every setting.
 - **Nothing else changes.** A rule still reads exactly the setting it is
   named after, and a violation and a constraint carry that setting's value,
-  here the list. The compatibility record
-  (`internal/policy/testdata/settings_compat.json`) holds an array's bounds,
-  and lowering one is the same review signal as narrowing an integer's.
+  here the list. Since the
+  [amendment of 2026-12-07](#amendment-2026-12-07-a-policy-is-named-after-what-it-configures),
+  the name of a rule can differ from the name of its setting. The
+  compatibility record (`internal/policy/testdata/settings_compat.json`)
+  holds an array's bounds, and lowering one is the same review signal as
+  narrowing an integer's.
 
 This puts a list inline in the policy that uses it. Lists that several
 operations share, which
@@ -758,3 +778,169 @@ An evaluation by a live operation is recorded as a wide event,
 the operation's gate. [ADR 093](093-policy-decision-events.md) decides the
 events, their category and the server setting that selects them; they are the
 event type [Enforcement modes](#enforcement-modes) waits for.
+
+## Amendment (2026-12-07): a policy is named after what it configures
+
+A policy is named after what it configures, such as `password`, and more than
+one operation can evaluate it. Until now a policy belonged to one operation
+and carried the operation's name.
+
+The change comes from the MFA requirements of
+[#3166](https://github.com/zitadel/nextgen/issues/3166). They add an
+`authentication` policy with four settings: `mfa_enabled`,
+`phishing_resistance_enabled`, `max_age_seconds` and `recent_check_seconds`.
+The server compares all four when a sign-in attempt is handed off, and only
+`mfa_enabled` and `phishing_resistance_enabled` on a token refresh and on a
+session read. With one policy per operation, a project would repeat
+`mfa_enabled` and `phishing_resistance_enabled` in three policy files.
+
+The `operation` key of a policy file and of its template becomes `policy`,
+and the policy file is `.zitadel/policies/<policy>.json`. The policy name is
+also the discriminator on the wire and the handle that a release pins. A
+policy name is a noun for what the settings govern, written in `snake_case`
+and without dots, so it cannot be mistaken for an operation name. The
+existing policies get these names.
+
+| Policy until now           | Policy name        |
+| -------------------------- | ------------------ |
+| `auth.factor.password.set` | `password`         |
+| `user.create`              | `sign_up`          |
+| `auth.client.admit`        | `client_admission` |
+
+Operation names keep the grammar of
+[Naming an operation](#naming-an-operation), and an operation name now says
+where a policy is evaluated. The template has an `operations` key. It lists
+each operation with the names of the rules that the operation evaluates. The
+following example illustrates `operations` in the `authentication` template.
+
+```json
+{
+  "policy": "authentication",
+  "operations": {
+    "auth.attempt.hand_off": [
+      "mfa",
+      "phishing_resistance",
+      "max_age_seconds",
+      "recent_check_seconds"
+    ],
+    "token.refresh": ["mfa", "phishing_resistance"],
+    "session.read": ["mfa", "phishing_resistance"]
+  }
+}
+```
+
+An operation evaluates only the rules listed for it, and its request context
+needs only the fields that those rules read. The rule `mfa` reads the setting
+`mfa_enabled` and the rule `phishing_resistance` reads the setting
+`phishing_resistance_enabled`, so `token.refresh` enforces those two settings
+and no other. A template of an existing policy lists its one operation with
+every rule, so the three existing policies behave as before. `policy.New()`
+checks the lists when the server starts, so every listed name must be a rule
+of the template and every rule must be listed for at least one operation.
+
+A rule no longer has to have the name of the setting it reads. A setting is
+named after what the project sets, and a rule is named after what the server
+enforces. A boolean setting is a switch and its name ends in `_enabled`, and
+its rule has the name without the ending: the rule `mfa` reads the setting
+`mfa_enabled`. A setting that holds a limit and its rule keep one name, such
+as `max_age_seconds`, and so do the rules of the three existing policies.
+
+The server no longer checks that a rule and its setting have the same name.
+
+A client sees the rule name, not the setting name, in three places.
+
+- **A denial.** The rule name is the key in `violations`.
+- **The `constraints` projection.** The rule name is the key.
+- **The login text.** The login UI looks up the message for a failed rule by
+  a text key that ends with the rule name, such as
+  `error.x-auth-methods#password_min_length` for the rule `min_length`.
+
+The value beside the rule name is the value of the rule's setting. A project
+sets `mfa_enabled` to `true`, and a denial by the rule `mfa` has this body.
+
+```json
+{ "violations": { "mfa": true } }
+```
+
+Each gate looks up its operation in the template when the server starts, and
+the server does not start if the template does not list the operation. An
+evaluation therefore always runs a known list of rules, and the engine does
+not fall back to all rules or to none.
+
+The rename of the `operation` key to `policy` also covers the dry run and
+the policy test file: `policy` is the discriminator of the dry run body and
+the top-level key of a test file, and the test file is
+`.zitadel/policies/<policy>.test.json`.
+
+A dry run (`POST /policies/evaluate`) names the operation to evaluate in an
+`operation` key beside `policy`. The server evaluates only the rules listed
+for that operation, and `input` and `facts` have the shape of that
+operation. This dry run of the `authentication` policy evaluates `mfa` and
+`phishing_resistance`, the two rules that the template lists for
+`token.refresh`.
+
+```json
+{
+  "policy": "authentication",
+  "operation": "token.refresh",
+  "config": { "mfa_enabled": true, "phishing_resistance_enabled": true }
+}
+```
+
+In a policy test file each case has its own `operation` key, because one
+file holds the cases of all operations of its policy.
+
+The `operation` key is optional while the template lists one operation, so
+the dry runs and test files of the three existing policies need the rename
+to `policy` and no `operation` key. Once the template lists more than one
+operation, the key is required and must name an operation that the template
+lists.
+
+A server upgrade that gives a policy its second operation is therefore a
+breaking change: the dry runs and test cases of that policy must add the
+`operation` key.
+
+The `operations` lists get an upgrade rule of their own. A server upgrade
+never adds a rule that an earlier server version shipped to the list of an
+operation, whether the operation is new or not. A stored policy may already
+set the rule's setting, and the upgrade would enforce the setting in an
+operation that did not enforce it before. In the `authentication` template,
+`max_age_seconds` is listed only for `auth.attempt.hand_off`. If a later
+version listed it for `token.refresh` too, a project that set
+`max_age_seconds` for sign-in would have its token refreshes refused by the
+same limit after the upgrade, without a change to its policy file. The rule
+for a server upgrade in [Data model](#data-model) does not cover this case,
+because a longer list rejects no stored policy.
+
+A rule that is new in the upgrade and reads a setting that is new in the
+upgrade can be listed for any operation, because no stored policy sets the
+setting yet. A server upgrade also never removes a rule from a list. A
+project sets the rule's setting to have it enforced in the operations that
+list the rule, and a removal would stop the enforcement in one of them
+without a change to the policy file.
+
+The compatibility record (`internal/policy/testdata/settings_compat.json`)
+holds the `operations` lists of each policy beside its settings and config
+rules, and the test requires the lists in the record to equal the lists in
+the templates. Every change to a list therefore shows up in the diff of the
+record.
+
+The rest of the model stays as it is. An omitted setting switches its rule
+off, and a project has one policy of each name, pinned by a release. The
+`constraints` projection still covers the whole policy, and the path segment
+of the `constraints` endpoint is the policy name. A decision event
+([ADR 093](093-policy-decision-events.md)) records the policy name and the
+operation in which the policy was evaluated.
+
+This ADR rejected a policy grouped by subject. The concern was that one
+`password` policy for setting, verifying and expiring a password would mix
+settings that need different context. The `operations` key removes the
+concern, because each operation evaluates only its own rules and supplies
+only the context for those rules.
+
+This ADR also lists "Duplication across operations" as a risk. The risk is
+smaller now. The operations that list a rule from the server version that
+ships it share one setting: `mfa_enabled` is set once for the hand-off, the
+token refresh and the session read. An operation that needs the same control
+later cannot list the rule, because a server upgrade never adds an earlier
+rule to a list, and gets a setting of its own.

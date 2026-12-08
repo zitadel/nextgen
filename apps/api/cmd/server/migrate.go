@@ -30,9 +30,11 @@ func newMigrateCommand(configPath *string) *cobra.Command {
 func migrateDatabase(ctx context.Context, cfg Config) error {
 	metrics, err := zotel.NewOtelMetrics(ctx, zotel.MetricsConfig{
 		ServiceName:     cfg.Instrumentation.ServiceName,
+		ServiceVersion:  cfg.Instrumentation.ServiceVersion,
 		TraceIdFraction: cfg.Instrumentation.Trace.Fraction,
 		TraceExporter:   cfg.Instrumentation.Trace.Exporter,
 		MetricExporter:  cfg.Instrumentation.Metric.Exporter,
+		DropMetrics:     cfg.Instrumentation.Metric.Drop,
 		LogExporter:     cfg.Instrumentation.Log.Exporter,
 	})
 	if err != nil {
@@ -41,7 +43,7 @@ func migrateDatabase(ctx context.Context, cfg Config) error {
 	defer func() {
 		_ = metrics.Shutdown(context.WithoutCancel(ctx))
 	}()
-	setUpLogging(cfg.Instrumentation.Log, metrics.LoggerProvider())
+	setUpLogging(cfg.Instrumentation, metrics.LoggerProvider())
 	ctx = zlog.WithLoggingContext(ctx, zlog.WithStream(slog.Default(), zlog.StreamRuntime))
 
 	pool, err := startDatabase(ctx, cfg, true)

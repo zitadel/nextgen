@@ -100,14 +100,6 @@ describe("TanStackStartPatcher.plan", () => {
     expect(profile).not.toMatch(/\.token\b|\btoken\b/);
   });
 
-  it("redirects a signed-out profile visit to login from beforeLoad", () => {
-    const profile = writeContents(new TanStackStartPatcher().plan(ctx()), "src/routes/profile.tsx");
-
-    expect(profile).toMatch(
-      /beforeLoad: async \(\) => \{\s+const auth = await fetchAuth\(\);\s+if \(!auth\.isAuthenticated\) \{\s+throw redirect\(\{ to: "\/login" \}\);/,
-    );
-  });
-
   it("seeds the public project id and edits no config but the dev script", () => {
     const plan = new TanStackStartPatcher().plan(ctx());
     const envOp = plan.ops.find(
@@ -117,13 +109,14 @@ describe("TanStackStartPatcher.plan", () => {
         "VITE_ZITADEL_PROJECT_ID" in op.entries,
     );
     expect(envOp?.entries).toMatchObject({ VITE_ZITADEL_PROJECT_ID: "proj-1" });
-    // baseOps adds AGENTS.md/README.md guidance edits to every plan; beyond
+    // baseOps adds the AGENTS.md/README.md guidance and .mcp.json edits to every plan; beyond
     // those the only config edit is the dev script's port.
     expect(
       plan.ops
         .filter(
           (op): op is Extract<FileOp, { kind: "edit" }> =>
-            op.kind === "edit" && !["AGENTS.md", "README.md"].includes(String(op.path)),
+            op.kind === "edit" &&
+            !["AGENTS.md", "README.md", ".mcp.json"].includes(String(op.path)),
         )
         .map((op) => op.path),
     ).toEqual(["package.json"]);

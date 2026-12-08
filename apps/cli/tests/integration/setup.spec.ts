@@ -171,6 +171,17 @@ function brandingStep(app: { readonly path: string }): string {
 }
 
 /**
+ * An MCP client configuration a developer wrote before setup ran, which names
+ * the server setup would configure, pointed elsewhere.
+ */
+const HAND_WRITTEN_MCP_CONFIG = `{
+  "mcpServers": {
+    "zitadel": { "type": "http", "url": "https://zitadel.example.com/api/v1/mcp" }
+  }
+}
+`;
+
+/**
  * Every file setup writes into an app, in the order it reports them.
  */
 const FILES_WRITTEN = [
@@ -183,6 +194,7 @@ const FILES_WRITTEN = [
   ".zitadel/state.json",
   "AGENTS.md",
   "README.md",
+  ".mcp.json",
   "app/login/page.tsx",
   "app/register/page.tsx",
   "app/profile/page.tsx",
@@ -205,8 +217,8 @@ const FILES_WRITTEN = [
   ".zitadel/meta/project.json",
   ".zitadel/schemas/default-human-user.json",
   ".zitadel/flows/default-login.json",
-  ".zitadel/policies/auth.factor.password.set.json",
-  ".zitadel/policies/user.create.json",
+  ".zitadel/policies/password.json",
+  ".zitadel/policies/sign_up.json",
   ".zitadel/schemas/README.md",
   ".zitadel/flows/README.md",
   ".zitadel/policies/README.md",
@@ -216,7 +228,7 @@ const FILES_WRITTEN = [
  * The same, less the sign-up policy a server that predates it cannot take.
  */
 const FILES_WRITTEN_WITHOUT_SIGNUP_POLICY = FILES_WRITTEN.filter((file) => {
-  return file !== ".zitadel/policies/user.create.json";
+  return file !== ".zitadel/policies/sign_up.json";
 });
 
 /**
@@ -232,6 +244,7 @@ const FILES_WOULD_WRITE = [
   ".zitadel/state.json",
   "AGENTS.md",
   "README.md",
+  ".mcp.json",
   "app/login/page.tsx",
   "app/register/page.tsx",
   "app/profile/page.tsx",
@@ -270,6 +283,7 @@ const FILES = [
   { path: ".zitadel/state.json", kind: "file", action: "create" },
   { path: "AGENTS.md", kind: "file", action: "create" },
   { path: "README.md", kind: "file", action: "create" },
+  { path: ".mcp.json", kind: "file", action: "create" },
   { path: "app/login/page.tsx", kind: "file", action: "create" },
   { path: "app/register/page.tsx", kind: "file", action: "create" },
   { path: "app/profile/page.tsx", kind: "file", action: "create" },
@@ -306,6 +320,7 @@ const NEW_APP_FILES_WRITTEN = [
   ".zitadel/state.json",
   "AGENTS.md",
   "README.md",
+  ".mcp.json",
   "app/page.tsx",
   "app/login/page.tsx",
   "app/register/page.tsx",
@@ -332,8 +347,8 @@ const NEW_APP_FILES_WRITTEN = [
   ".zitadel/meta/project.json",
   ".zitadel/schemas/default-human-user.json",
   ".zitadel/flows/default-login.json",
-  ".zitadel/policies/auth.factor.password.set.json",
-  ".zitadel/policies/user.create.json",
+  ".zitadel/policies/password.json",
+  ".zitadel/policies/sign_up.json",
   ".zitadel/schemas/README.md",
   ".zitadel/flows/README.md",
   ".zitadel/policies/README.md",
@@ -355,6 +370,7 @@ const NEW_APP_FILES = [
   { path: ".zitadel/state.json", kind: "file", action: "create" },
   { path: "AGENTS.md", kind: "file", action: "create" },
   { path: "README.md", kind: "file", action: "create" },
+  { path: ".mcp.json", kind: "file", action: "create" },
   { path: "app/page.tsx", kind: "file", action: "update" },
   { path: "app/login/page.tsx", kind: "file", action: "create" },
   { path: "app/register/page.tsx", kind: "file", action: "create" },
@@ -667,6 +683,35 @@ describe("setup", () => {
         const data = await app.deployDryRunData();
 
         expect(data.diff?.files).toEqual([]);
+      });
+
+      describe("for an MCP client", () => {
+        it("commits the configuration that connects one", async () => {
+          const app = await anApp();
+
+          await app.setup();
+
+          expect(await app.trackedFiles()).toContain(".mcp.json");
+        });
+
+        it("keeps the project secret out of that configuration", async () => {
+          const app = await anApp();
+
+          await app.setup();
+
+          expect(await app.committed.mcpConfig()).not.toContain(
+            (await app.developmentValues()).ZITADEL_PROJECT_SECRET,
+          );
+        });
+
+        it("leaves a configuration the developer wrote as it was", async () => {
+          const app = await anApp();
+          await app.writeMcpConfig(HAND_WRITTEN_MCP_CONFIG);
+
+          await app.setup();
+
+          expect(await app.committed.mcpConfig()).toBe(HAND_WRITTEN_MCP_CONFIG);
+        });
       });
 
       it.each([SCHEMA_FILE, FLOW_FILE])("writes %s", async (file) => {
@@ -988,7 +1033,7 @@ describe("setup", () => {
           await app.setup();
 
           expect(await app.publishedPolicies()).toEqual([
-            expect.objectContaining({ operation: PASSWORD_POLICY, config: { min_length: 15 } }),
+            expect.objectContaining({ policy: PASSWORD_POLICY, config: { min_length: 15 } }),
             expect.objectContaining(DEFAULT_SIGNUP_POLICY),
           ]);
         });
@@ -999,7 +1044,7 @@ describe("setup", () => {
           await app.setup(["--password-min-length", "12"]);
 
           expect(await app.publishedPolicies()).toEqual([
-            expect.objectContaining({ operation: PASSWORD_POLICY, config: { min_length: 12 } }),
+            expect.objectContaining({ policy: PASSWORD_POLICY, config: { min_length: 12 } }),
             expect.objectContaining(DEFAULT_SIGNUP_POLICY),
           ]);
         });
@@ -1056,7 +1101,7 @@ describe("setup", () => {
           await app.setup(["--password-min-length", "0"]);
 
           expect(await app.publishedPolicies()).toEqual([
-            expect.objectContaining({ operation: PASSWORD_POLICY, config: {} }),
+            expect.objectContaining({ policy: PASSWORD_POLICY, config: {} }),
             expect.objectContaining(DEFAULT_SIGNUP_POLICY),
           ]);
         });
@@ -1790,7 +1835,7 @@ describe("setup", () => {
               ],
             },
             warnings: [
-              `The server does not take a sign-up policy yet, so setup wrote none. Upgrade the server, then add .zitadel/policies/user.create.json and run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))}.`,
+              `The server does not take a sign-up policy yet, so setup wrote none. Upgrade the server, then add .zitadel/policies/sign_up.json and run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))}.`,
             ],
           });
         });
@@ -1802,7 +1847,7 @@ describe("setup", () => {
           await app.setup();
 
           expect(await app.publishedPolicies()).toEqual([
-            expect.objectContaining({ operation: PASSWORD_POLICY }),
+            expect.objectContaining({ policy: PASSWORD_POLICY }),
           ]);
         });
 
@@ -1813,7 +1858,7 @@ describe("setup", () => {
           await app.setup();
 
           expect((await app.snapshot()).paths()).not.toContain(
-            app.policyFile(DEFAULT_SIGNUP_POLICY.operation),
+            app.policyFile(DEFAULT_SIGNUP_POLICY.policy),
           );
         });
 
@@ -1826,7 +1871,7 @@ describe("setup", () => {
 
           expect(result).toSucceed();
           expect((await app.snapshot()).paths()).toContain(
-            app.policyFile(DEFAULT_SIGNUP_POLICY.operation),
+            app.policyFile(DEFAULT_SIGNUP_POLICY.policy),
           );
           expect(await app.liveDeploymentCount()).toBe(0);
         });
@@ -2189,9 +2234,9 @@ describe("setup", () => {
             // in the probe's query as req.invalid, and the probe
             // (serverTakesSignupPolicy in src/cli/commands/setup/index.ts) reads any
             // req.invalid as a server without the sign-up policy, so setup
-            // drops user.create.json for a server that takes it.
+            // drops sign_up.json for a server that takes it.
             warnings: [
-              `The server does not take a sign-up policy yet, so setup wrote none. Upgrade the server, then add .zitadel/policies/user.create.json and run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))}.`,
+              `The server does not take a sign-up policy yet, so setup wrote none. Upgrade the server, then add .zitadel/policies/sign_up.json and run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))}.`,
               `The project was set up but its first deploy failed: request does not conform to spec. Run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))} to publish .zitadel/.`,
             ],
           });

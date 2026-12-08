@@ -49,10 +49,11 @@ var payloadByEventType = map[string]string{
 	"team.membership.updated": "team-membership-updated-payload.yaml",
 
 	"auth.token.issued":  "auth-token-issued-payload.yaml",
-	"auth.token.revoked": "empty-event-payload.yaml",
+	"auth.token.revoked": "auth-token-revoked-payload.yaml",
 
 	"session.established": "session-established-payload.yaml",
 	"session.deleted":     "session-deleted-payload.yaml",
+	"session.expired":     "empty-event-payload.yaml",
 
 	"flow.signup_challenge.issued":   "empty-event-payload.yaml",
 	"flow.signup_challenge.consumed": "empty-event-payload.yaml",
@@ -168,10 +169,14 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +
-		"Those events carry the session's `session_id` and no `entity_id`."},
+		"Those events carry the session's `session_id` and no `entity_id`. Setting a person's password " +
+		"ends their personal access tokens: that event carries the person's `user_id`, no `entity_id`, " +
+		"and a payload with the `reason`, the `type` and the `count` of tokens that ended."},
 
 	"session.established": {description: "A session was established, by a sign-in or by exchanging a session."},
 	"session.deleted":     {description: "A session was revoked."},
+	"session.expired": {description: "A session expired and was reaped by the background sweeper. " +
+		"The actor type is system."},
 
 	"flow.signup_challenge.issued":   {description: "A sign-up proof-of-work challenge was issued."},
 	"flow.signup_challenge.consumed": {description: "A signup proof was spent before attempting user creation."},
@@ -210,9 +215,9 @@ var webhookByEventType = map[string]webhookDoc{
 		"which say whether its OAuth authorization server answers. A release build publishes one when the " +
 		"bundle's `oauth` resource differs from every earlier revision."},
 
-	"policy.created": {description: "A project published the first revision of its policy for an operation. " +
+	"policy.created": {description: "A project published the first revision of a policy. " +
 		"A policy guards an operation, such as setting a password."},
-	"policy.updated": {description: "A project published a new revision of its policy for an operation. The " +
+	"policy.updated": {description: "A project published a new revision of a policy. The " +
 		"payload holds the new revision and its settings."},
 
 	"policy.evaluate.denied": {description: "A project's policy refused an operation, such as setting a password " +
@@ -232,9 +237,11 @@ var webhookByEventType = map[string]webhookDoc{
 	"application.updated": {description: "An application was revised, through the API or by a release build. " +
 		"The payload holds the new " +
 		"revision, the name when it changed, and the clients the revision added."},
-	"application.client_secret.rotated": {description: "A retry of `publishApplication` (`POST /applications`) with the " +
-		"same `Idempotency-Key` replaced the secrets of the clients the first request created. The payload holds " +
-		"those clients and the application's newest revision."},
+	"application.client_secret.rotated": {description: "A client's secret was replaced: by " +
+		"`rotateApplicationClientSecret` (`POST /applications/{application_id}/client_secret/rotate`), or by a retry " +
+		"of `publishApplication` (`POST /applications`) with the same `Idempotency-Key`, which replaces the secrets of " +
+		"the clients the first request created. The payload holds those clients, the application's newest revision " +
+		"and when the secrets they held before stop working; the event's actor is who replaced them."},
 
 	"idp.created": {description: "An identity provider (IdP) connection was created."},
 	"idp.updated": {description: "An IdP connection was revised. The payload holds the new " +

@@ -8,7 +8,6 @@ export const ENVIRONMENT_KEYS = [
   "ZITADEL_URL",
   "ZITADEL_PROJECT_ID",
   "ZITADEL_PROJECT_SECRET",
-  "ZITADEL_PREVIEW_TOKEN",
   "ZITADEL_PUBLISHABLE_KEY",
   "ZITADEL_RELEASE",
   "ZITADEL_ISSUER",
@@ -17,5 +16,5 @@ export const ENVIRONMENT_KEYS = [
 /** The values that grant access, prompted without echo and persisted at 0600. */
 export const SECRET_KEYS: ReadonlySet<(typeof ENVIRONMENT_KEYS)[number]> = new Set([
   "ZITADEL_PROJECT_SECRET",
-  "ZITADEL_PREVIEW_TOKEN",
+  "ZITADEL_PUBLISHABLE_KEY",
 ]);

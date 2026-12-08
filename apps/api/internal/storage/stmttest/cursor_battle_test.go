@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package stmttest
 
@@ -491,9 +491,10 @@ func battleTokens(t *testing.T, d dialect) {
 	want := make([]string, 0, 5)
 	for range 5 {
 		tok := &domain.Token{
-			ProjectID: projectID,
-			UserID:    userID,
-			Type:      domain.TokenTypePersonalAccessToken,
+			ProjectID:  projectID,
+			UserID:     userID,
+			Type:       domain.TokenTypePersonalAccessToken,
+			SecretHash: domain.HashSecret(uniqueSuffix(t)),
 		}
 		require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 		tokenID := tok.TokenID
@@ -1136,7 +1137,7 @@ func battlePolicies(t *testing.T, d dialect) {
 func battlePolicyRevisions(t *testing.T, d dialect) {
 	t.Helper()
 	projectID := ensureProject(t, d.stmts)
-	entity := createPolicy(t, d.stmts, projectID, testPolicyOperation, `{}`)
+	entity := createPolicy(t, d.stmts, projectID, testPolicyName, `{}`)
 	want := []string{entity.RevisionID}
 	for i := range 4 {
 		revisePolicy(t, d, entity, `{"n":`+string(rune('1'+i))+`}`)

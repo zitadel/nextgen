@@ -77,6 +77,8 @@ import {
   QueryGrantsQueryParams,
   QueryGrantsResponse,
   CreateInvitationBody,
+  CreateMyPersonalAccessTokenBody,
+  CreateMyPersonalAccessTokenResponse,
   CreateInvitationQueryParams,
   CreateInvitationResponse,
   CreateDeploymentBody,
@@ -167,6 +169,9 @@ import {
   SetVariablesBody,
   SetVariablesQueryParams,
   SetVariablesResponse,
+  ListMyPersonalAccessTokensQueryParams,
+  ListMyPersonalAccessTokensResponse,
+  RevokeMyPersonalAccessTokenParams,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { validateFlowDefinition } from "@zitadel/config/validate";
 import { getDefaultHumanUserSchema, getDefaultLoginFlow } from "@zitadel/config/defaults";
@@ -438,15 +443,15 @@ type ApplicationRevisionRecord = {
 /**
  * One operation policy (ADR 066), as the CLI's policy syncer publishes it.
  *
- * Keyed by `id`; `operation` is what dedupes a write. A project has one policy
+ * Keyed by `id`; `name` is what dedupes a write. A project has one policy
  * per operation, and every publish appends a revision beneath its id, so a
- * second `POST /policies` for the same operation revises it — which is what
+ * second `POST /policies` for the same name revises it — which is what
  * keeps the CLI's `plan`/`apply` idempotent. Revisions are oldest first.
  */
 type PolicyRecord = {
   id: string;
   projectId: string;
-  operation: string;
+  name: string;
   createdAt: string;
   seq: number;
   revisions: Array<{ revisionId: string; config: Record<string, unknown>; createdAt: string }>;
@@ -529,6 +534,22 @@ type PreviewRecord = {
  * An invitation as the server stores it: the token stays server-side, so no
  * read can return the link again.
  */
+/**
+ * A personal access token (ADR 095). The mock knows no people, so the owner is
+ * the bearer that created it: whoever presents the same bearer lists and
+ * revokes it, as the server answers a person's own.
+ */
+type PersonalAccessTokenRecord = {
+  id: string;
+  owner: string;
+  name: string;
+  scopes: string[];
+  createdAt: string;
+  expiresAt: string;
+  clientId: string | null;
+  seq: number;
+};
+
 type InvitationRecord = {
   id: string;
   projectId: string;
@@ -606,6 +627,7 @@ type Store = {
   previews: Map<string, PreviewRecord>;
   policies: Map<string, PolicyRecord>;
   invitations: Map<string, InvitationRecord>;
+  personalAccessTokens: Map<string, PersonalAccessTokenRecord>;
   teams: Map<string, TeamRecord>;
   users: Map<string, UserRecord>;
   grants: Map<string, GrantRecord>;
@@ -638,6 +660,7 @@ function makeStore(): Store {
     previews: new Map(),
     policies: new Map(),
     invitations: new Map(),
+    personalAccessTokens: new Map(),
     teams: new Map(),
     users: new Map(),
     grants: new Map(),
@@ -661,6 +684,42 @@ const CLAIM_WINDOW_EXPIRED_MESSAGE =
 
 function claimWindowClosed(createdAt: string): boolean {
   return Date.now() - new Date(createdAt).getTime() > CLAIM_WINDOW_MS;
+}
+
+/**
+ * Some of the scopes a person's token can be used with, as the MCP endpoint's
+ * metadata lists them: the server lists every one `api.PersonScopes` holds.
+ */
+const PERSON_SCOPES = [
+  "project.read",
+  "deployment.read",
+  "release.read",
+  "personal_access_token.create",
+  "personal_access_token.read",
+  "personal_access_token.delete",
+];
+
+/** How every personal access token starts (ADR 095 §4). */
+const PERSONAL_ACCESS_TOKEN_PREFIX = "zpat_";
+
+/** The longest a personal access token may live (ADR 095 §3). */
+const PERSONAL_ACCESS_TOKEN_MAX_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
+
+/**
+ * A personal access token as the API answers it: its record, never its token.
+ *
+ * @param token - The stored token.
+ * @returns The wire shape.
+ */
+function personalAccessTokenResponse(token: PersonalAccessTokenRecord) {
+  return {
+    id: token.id,
+    name: token.name,
+    scopes: token.scopes,
+    created_at: token.createdAt,
+    expires_at: token.expiresAt,
+    client_id: token.clientId,
+  };
 }
 
 /** Extract a bearer token from the Authorization header, or "" when absent. */
@@ -862,7 +921,7 @@ function policyResponse(
     id: record.id,
     revision_id: revision.revisionId,
     project_id: record.projectId,
-    operation: record.operation,
+    policy: record.name,
     config: revision.config,
     created_at: record.createdAt,
     updated_at: revision.createdAt,
@@ -872,7 +931,7 @@ function policyResponse(
 /** The newest revision of a policy; a stored policy always has one. */
 /**
  * The violation the template's config rule `min_length_not_above_max_length`
- * (internal/policy/templates/auth.factor.password.set.json) reports.
+ * (internal/policy/templates/password.json) reports.
  */
 const MIN_ABOVE_MAX_VIOLATION = {
   config_rule: "min_length_not_above_max_length",
@@ -890,18 +949,18 @@ function policyRuleViolated(config: Record<string, unknown>): boolean {
 }
 
 /**
- * Publish config as the operation's newest revision, creating the policy on
+ * Publish config as the newest revision of the named policy, creating the policy on
  * the first publish. With `reuseUnchanged`, a config equal to the newest
  * revision's reuses it, as a release build does.
  */
 function publishPolicyRevision(
   projectId: string,
-  operation: string,
+  name: string,
   config: Record<string, unknown>,
   { reuseUnchanged = false }: { reuseUnchanged?: boolean } = {},
 ): { record: PolicyRecord; revision: PolicyRecord["revisions"][number] } {
   const existing = [...store.policies.values()].find(
-    (record) => record.projectId === projectId && record.operation === operation,
+    (record) => record.projectId === projectId && record.name === name,
   );
   if (reuseUnchanged && existing) {
     const newest = newestRevision(existing);
@@ -916,7 +975,7 @@ function publishPolicyRevision(
     : {
         id: `pol_${shortId()}`,
         projectId,
-        operation,
+        name,
         createdAt: now,
         seq: ++store.lastSeq,
         revisions: [revision],
@@ -926,11 +985,11 @@ function publishPolicyRevision(
 }
 
 /**
- * The publish body as the server decodes it: one branch per operation, each
+ * The publish body as the server decodes it: one branch per policy, each
  * with its own closed config, while an extra top-level key (the file's
  * `$schema`) is ignored.
  */
-const PublishPolicyLooseBody = z.discriminatedUnion("operation", [
+const PublishPolicyLooseBody = z.discriminatedUnion("policy", [
   clientAdmitPolicyFileSchema.loose(),
   passwordSetPolicyFileSchema.loose(),
   userCreatePolicyFileSchema.loose(),
@@ -943,9 +1002,9 @@ const [clientAdmitEvaluateBody, passwordSetEvaluateBody, userCreateEvaluateBody]
  * The evaluate body as the server decodes it. The generated schema is not
  * strict (orval's `strict.body: false`), so it would drop an unknown key the
  * server refuses with `req.invalid`: `config`, `input` and `facts` are closed
- * here, per operation, while an extra top-level key is ignored, as on publish.
+ * here, per policy, while an extra top-level key is ignored, as on publish.
  */
-const EvaluatePolicyStrictBody = z.discriminatedUnion("operation", [
+const EvaluatePolicyStrictBody = z.discriminatedUnion("policy", [
   clientAdmitEvaluateBody.extend({
     config: clientAdmitPolicyFileSchema.shape.config,
     input: z.strictObject(clientAdmitEvaluateBody.shape.input.shape),
@@ -1431,7 +1490,7 @@ function bundleResourceHandle(kind: string, resource: Record<string, unknown>): 
     return typeof resource.slug === "string" ? resource.slug : "application";
   }
   if (kind === "policy") {
-    return typeof resource.operation === "string" ? resource.operation : "policy";
+    return typeof resource.policy === "string" ? resource.policy : "policy";
   }
   return "default";
 }
@@ -4033,7 +4092,7 @@ export function setupPlatformHandlers() {
       if (!body.ok) {
         return body.response;
       }
-      const { operation, config } = body.data;
+      const { policy, config } = body.data;
       if (policyRuleViolated(config)) {
         return HttpResponse.json(
           errorBody("pol.invalid", "policy: invalid", {
@@ -4042,7 +4101,7 @@ export function setupPlatformHandlers() {
           { status: 400 },
         );
       }
-      const { record, revision } = publishPolicyRevision(query.data.project_id, operation, config);
+      const { record, revision } = publishPolicyRevision(query.data.project_id, policy, config);
 
       const out = parseOut(PublishPolicyResponse, policyResponse(record, revision));
       if (!out.ok) {
@@ -4075,12 +4134,12 @@ export function setupPlatformHandlers() {
         );
       }
       const decision = ((evaluation) => {
-        switch (evaluation.operation) {
-          case "auth.client.admit":
+        switch (evaluation.policy) {
+          case "client_admission":
             return evaluateClientAdmit(evaluation.config, evaluation.input.client_id);
-          case "user.create":
+          case "sign_up":
             return evaluateUserCreate(evaluation.config, evaluation.input.solved_challenge);
-          case "auth.factor.password.set":
+          case "password":
             return evaluatePasswordSet(evaluation.config, evaluation.input.password, {
               self_service: evaluation.facts?.self_service ?? true,
               history_matches: evaluation.facts?.history_matches ?? [],
@@ -4102,7 +4161,7 @@ export function setupPlatformHandlers() {
       // First published first; `seq` stands in for created_at.
       const records = [...store.policies.values()]
         .filter((record) => record.projectId === query.data.project_id)
-        .filter((record) => !query.data.operation || record.operation === query.data.operation)
+        .filter((record) => !query.data.policy || record.name === query.data.policy)
         .sort((a, b) => a.seq - b.seq);
       const paged = pageOf(records, query.data.limit, query.data.page_token);
       if (!paged.ok) {
@@ -4497,6 +4556,138 @@ export function setupPlatformHandlers() {
       store.invitations.delete(invitation.id);
       return new HttpResponse(null, { status: 204 });
     }),
+
+    // The platform issuer as a client finds it (RFC 9728, RFC 8414): enough
+    // for `zitadel login` to know where to send the person. The mock signs
+    // nobody in; a browser that would is the CLI's own unit tests' to fake.
+    http.get("*/.well-known/oauth-protected-resource/api/v1/mcp", ({ request }) => {
+      const origin = new URL(request.url).origin;
+      return HttpResponse.json({
+        resource: `${origin}/api/v1/mcp`,
+        authorization_servers: [`${origin}/oauth`],
+        scopes_supported: PERSON_SCOPES,
+      });
+    }),
+    http.get("*/.well-known/oauth-authorization-server/oauth", ({ request }) => {
+      const issuer = `${new URL(request.url).origin}/oauth`;
+      return HttpResponse.json({
+        issuer,
+        authorization_endpoint: `${issuer}/authorize`,
+        token_endpoint: `${issuer}/token`,
+        response_types_supported: ["code"],
+        grant_types_supported: ["authorization_code", "refresh_token"],
+        code_challenge_methods_supported: ["S256"],
+        token_endpoint_auth_methods_supported: ["none", "client_secret_basic"],
+        authorization_response_iss_parameter_supported: true,
+        client_id_metadata_document_supported: true,
+      });
+    }),
+
+    http.post("*/users/me/personal_access_tokens", async ({ request }) => {
+      const owner = bearerToken(request);
+      if (owner === "") {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      // ADR 095 §5: a PAT never creates a PAT. The server's security handler
+      // refuses it before the operation, as it refuses any credential the
+      // operation does not take.
+      if (owner.startsWith(PERSONAL_ACCESS_TOKEN_PREFIX)) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const raw = await readJson(request);
+      if (raw === null) {
+        return HttpResponse.json(INVALID_JSON, { status: 400 });
+      }
+      const body = parse(CreateMyPersonalAccessTokenBody, raw);
+      if (!body.ok) {
+        return body.response;
+      }
+      // Mirrors domain.NewPersonalAccessToken: a future expiry at most 90 days
+      // away, and never the create scope.
+      const expiresAt = Date.parse(body.data.expires_at);
+      const now = Date.now();
+      if (
+        Number.isNaN(expiresAt) ||
+        expiresAt <= now ||
+        expiresAt > now + PERSONAL_ACCESS_TOKEN_MAX_LIFETIME_MS ||
+        body.data.scopes.includes("personal_access_token.create")
+      ) {
+        return HttpResponse.json(
+          errorBody("tkn.pat_invalid", "the personal access token cannot be created"),
+          { status: 400 },
+        );
+      }
+      const id = `tkn_${shortId()}`;
+      const record: PersonalAccessTokenRecord = {
+        id,
+        owner,
+        name: body.data.name.trim(),
+        scopes: [...new Set(body.data.scopes)].sort(),
+        createdAt: new Date(now).toISOString(),
+        expiresAt: new Date(expiresAt).toISOString(),
+        clientId: null,
+        seq: ++store.lastSeq,
+      };
+      store.personalAccessTokens.set(id, record);
+      const out = parseOut(CreateMyPersonalAccessTokenResponse, {
+        ...personalAccessTokenResponse(record),
+        token: `${PERSONAL_ACCESS_TOKEN_PREFIX}${id.slice("tkn_".length)}_${randomBytes(32).toString("base64url")}`,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data, { status: 201 });
+    }),
+
+    http.get("*/users/me/personal_access_tokens", ({ request }) => {
+      const owner = bearerToken(request);
+      if (owner === "") {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const query = parse(ListMyPersonalAccessTokensQueryParams, listQueryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const tokens = [...store.personalAccessTokens.values()]
+        .filter((token) => token.owner === owner)
+        .sort((a, b) => b.seq - a.seq);
+      const paged = pageOf(tokens, query.data.limit, query.data.page_token);
+      if (!paged.ok) {
+        return paged.response;
+      }
+      const out = parseOut(ListMyPersonalAccessTokensResponse, {
+        personal_access_tokens: paged.page.map(personalAccessTokenResponse),
+        next_page_token: paged.next ?? null,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.delete(
+      "*/users/me/personal_access_tokens/:personal_access_token_id",
+      ({ params, request }) => {
+        const owner = bearerToken(request);
+        if (owner === "") {
+          return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+        }
+        const path = parse(RevokeMyPersonalAccessTokenParams, params);
+        if (!path.ok) {
+          return path.response;
+        }
+        // Someone else's token is answered as no token at all.
+        const token = store.personalAccessTokens.get(path.data.personal_access_token_id);
+        if (token === undefined || token.owner !== owner) {
+          return HttpResponse.json(
+            errorBody("tkn.pat_not_found", "personal access token not found"),
+            { status: 404 },
+          );
+        }
+        store.personalAccessTokens.delete(token.id);
+        return new HttpResponse(null, { status: 204 });
+      },
+    ),
     http.post("*/teams", async ({ request }) => {
       const query = parse(CreateTeamQueryParams, queryRecord(request));
       if (!query.ok) {

@@ -632,6 +632,35 @@ describe("platform root", () => {
     expect(nav.getByRole("button", { name: "View: Audit events" })).toBeInTheDocument();
   });
 
+  it("searches every project from the platform project's Events, and says so when nothing matches", async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      http.post(SEARCH, ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("project_id"));
+        return HttpResponse.json({ results: [], incomplete_types: [], more_projects: false });
+      }),
+    );
+    renderShell("/events?project=proj_platform");
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const palette = await screen.findByRole("dialog", { name: "Go to" });
+    // The dialog's corners are 8px (D18).
+    expect(palette).toHaveClass("rounded-md");
+    expect(palette).not.toHaveClass("rounded-lg");
+    const dialog = within(palette);
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "ada",
+    );
+
+    expect(await dialog.findByText("Nothing matches “ada”")).toBeInTheDocument();
+    expect(
+      dialog.getByText("Searched users, teams and configuration in every project you can act on."),
+    ).toBeInTheDocument();
+    expect(dialog.queryByText(/selected project only/)).not.toBeInTheDocument();
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    expect(asked.every((projectId) => projectId === null)).toBe(true);
+  });
+
   it("finds the root's screens in search as above every project, never in a project named Platform", async () => {
     renderShell("/users?project=proj_platform");
     await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
@@ -1762,7 +1791,7 @@ describe("search", () => {
     expect(asked).toContainEqual({ query: "sup", types: ["user"], limit_per_type: 5 });
     expect(asked).toContainEqual({
       query: "sup",
-      types: ["team", "schema", "flow_definition", "idp"],
+      types: ["team", "application", "schema", "flow_definition", "idp"],
       limit_per_type: 5,
     });
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_s"));
@@ -1872,6 +1901,13 @@ describe("search", () => {
         return HttpResponse.json({
           results: [
             {
+              type: "application",
+              id: "app_1",
+              project_id: "proj_1",
+              title: "Partner Checkout",
+              subtitle: "partner-shop",
+            },
+            {
               type: "schema",
               id: "sch_1",
               project_id: "proj_1",
@@ -1907,6 +1943,9 @@ describe("search", () => {
 
     expect(await dialog.findByRole("option", { name: /Partner Staff/ })).toHaveTextContent(
       "partner-user · console-dev",
+    );
+    expect(dialog.getByRole("option", { name: /Partner Checkout/ })).toHaveTextContent(
+      "partner-shop · console-dev",
     );
     expect(dialog.getByRole("option", { name: /partner-sign-in/ })).toHaveTextContent(
       "login · console-dev",
@@ -2582,11 +2621,18 @@ describe("search", () => {
     // Too short for users: one request without them.
     await userEvent.type(field, "su");
     await waitFor(() => expect(asked).toHaveLength(1));
-    expect(asked[0]?.types).toEqual(["team", "schema", "flow_definition", "idp"]);
+    expect(asked[0]?.types).toEqual(["team", "application", "schema", "flow_definition", "idp"]);
 
     await userEvent.type(field, "pp");
     await waitFor(() => expect(asked).toHaveLength(2));
-    expect(asked[1]?.types).toEqual(["user", "team", "schema", "flow_definition", "idp"]);
+    expect(asked[1]?.types).toEqual([
+      "user",
+      "team",
+      "application",
+      "schema",
+      "flow_definition",
+      "idp",
+    ]);
   });
 
   it("says more may match when a kind has more than the server read", async () => {
