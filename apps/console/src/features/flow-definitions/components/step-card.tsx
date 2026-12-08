@@ -44,7 +44,7 @@ export function StepCard({
       )}
       style={{ ...style, left: card.x, top: card.y, width: CANVAS_CARD_WIDTH }}
     >
-      <div className="flex h-8 shrink-0 items-center border-b bg-muted px-3 font-mono text-xs text-muted-foreground">
+      <div className="flex h-8 shrink-0 items-center bg-muted px-3 font-mono text-xs text-foreground">
         <span className="truncate">{card.name}</span>
       </div>
       {(logo || sketch.rows.length > 0) && (
@@ -58,7 +58,7 @@ export function StepCard({
         </div>
       )}
       {sketch.footer && (
-        <div className="flex h-7 shrink-0 items-center gap-2 border-t bg-muted px-3 text-[11px] text-muted-foreground">
+        <div className="flex h-7 shrink-0 items-center gap-2 border-t bg-muted px-3 text-xs text-muted-foreground">
           {sketch.footer.label}
           <span className="font-mono text-foreground">{sketch.footer.value}</span>
         </div>
@@ -74,8 +74,8 @@ function SketchControl({ row }: { row: SketchRow }): ReactNode {
     case "field":
       return (
         <>
-          <div className="truncate text-[11px] leading-4 font-medium">{row.label}</div>
-          <div className="mt-1 h-8 rounded-md border border-input bg-background" />
+          <div className="truncate text-xs leading-4 font-medium">{row.label}</div>
+          <div className="mt-1 h-9 rounded-md border border-input bg-background shadow-xs" />
         </>
       );
     case "button":
@@ -104,7 +104,7 @@ function SketchControl({ row }: { row: SketchRow }): ReactNode {
       );
     case "divider":
       return (
-        <div className="flex h-4 items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="flex h-4 items-center gap-2 text-xs text-muted-foreground">
           <span className="h-px flex-1 bg-border" />
           {row.label}
           <span className="h-px flex-1 bg-border" />
@@ -112,7 +112,7 @@ function SketchControl({ row }: { row: SketchRow }): ReactNode {
       );
     case "link":
       return (
-        <div className="truncate text-center text-xs leading-5 text-link underline underline-offset-2">
+        <div className="truncate text-center text-xs leading-6 font-medium text-link">
           {row.label}
         </div>
       );

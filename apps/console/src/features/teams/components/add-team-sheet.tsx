@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
 import { FormSheet, FormSheetForm } from "@/components/form-sheet";
@@ -49,6 +50,9 @@ function AddTeamForm({
   // within the project.
   const create = useSubmit(async () => {
     const team = await api.createTeam({ name: name.trim() }, { project_id: projectId });
+    // Raised here, once per create, so every entry point (list, search palette,
+    // team switcher) toasts without each caller doing it.
+    toast.success(`${team.name} added`);
     await onCreated(team);
     onClose();
   }, "Could not create the team.");
