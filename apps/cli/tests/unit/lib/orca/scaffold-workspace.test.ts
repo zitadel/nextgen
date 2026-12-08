@@ -65,19 +65,15 @@ describe("ScaffoldWorkspace", () => {
     );
   });
 
-  it("refuses to back up a link the scaffold would replace, and replaces nothing", async ({
-    dir,
-  }) => {
+  it("backs up a link the scaffold replaces as the link itself", async ({ dir }) => {
     const cwd = await aProjectHolding(dir, {});
     await symlink(join(dir, "missing"), join(cwd, ".env"));
     const workspace = await ScaffoldWorkspace.open(cwd, [".env"]);
     await new Folder(workspace?.work ?? "").writeText(".env", "theirs");
 
-    await expect(workspace?.moveInto(cwd)).rejects.toMatchObject({
-      message: "symlink not allowed",
-    });
+    await workspace?.moveInto(cwd);
 
-    expect(await workspace?.replaced()).toEqual([]);
+    expect(await workspace?.replaced()).toEqual([".env"]);
   });
 
   it("puts back what the scaffold replaced", async ({ dir }) => {

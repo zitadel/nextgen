@@ -231,7 +231,7 @@ async function createExclusive(path: string): Promise<boolean> {
     await File.at(path).writeText("", { mode: 0o600, exclusive: true });
     return true;
   } catch (error) {
-    if (isErrno(error, "already-exists")) {
+    if (isErrno(error, "EEXIST")) {
       return false;
     }
     throw error;

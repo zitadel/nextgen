@@ -131,6 +131,6 @@ export class ProjectSecret {
    */
   async write(): Promise<void> {
     await new Folder(this.cwd).mkdir(dirname(PATH), { private: true });
-    await new SecretFile(join(this.cwd, PATH)).write(`${stableStringify(this.data)}\n`);
+    await new SecretFile(join(this.cwd, PATH), this.cwd).write(`${stableStringify(this.data)}\n`);
   }
 }

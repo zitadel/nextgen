@@ -3437,7 +3437,7 @@ describe("PatchApp", () => {
       });
 
       expect(error).toBeInstanceOf(Error);
-      expect(error).toMatchObject({ code: "not-file" });
+      expect(error).toMatchObject({ code: "EISDIR" });
     });
   });
 

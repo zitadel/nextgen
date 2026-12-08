@@ -1,4 +1,4 @@
-import { dirname } from "node:path";
+import { dirname, relative } from "node:path";
 
 import { File, Folder } from "@/lib/folder";
 import { warnings } from "@/lib/ui";
@@ -15,11 +15,16 @@ export class SecretFile {
   /** Where it is. */
   readonly path: string;
 
+  /** The folder it is written in, which a link below it may not leave. */
+  readonly root: string;
+
   /**
    * @param path - The file's path.
+   * @param root - The folder a link on the way to it may not leave. Defaults to the folder holding it.
    */
-  constructor(path: string) {
+  constructor(path: string, root: string = dirname(path)) {
     this.path = path;
+    this.root = root;
   }
 
   /**
@@ -108,9 +113,10 @@ export class SecretFile {
    * Writes the file, creating or overwriting it, held at `0600`.
    *
    * @param contents - What it holds.
+   * @throws `ELINK` when a link between the root and the file points outside the root.
    */
   async write(contents: string): Promise<void> {
-    await File.at(this.path).writeText(contents, {
+    await new Folder(this.root).writeText(relative(this.root, this.path), contents, {
       mode: SECRET_MODE,
     });
     await SecretFile.enforceMode(this.path, SECRET_MODE);

@@ -50,14 +50,14 @@ describe("Workspace", () => {
   });
 
   it.skipIf(process.platform === "win32")(
-    "reports a link as a link, without following it",
+    "reports a link as a link, and what it points to",
     async ({ dir }) => {
       await new Folder(dir).writeText("secret.txt", "x");
       await symlink(join(dir, "secret.txt"), join(dir, "link"));
 
       const entry = await workspaceIn(dir).inspect(join(dir, "link"));
 
-      expect(entry).toMatchObject({ isLink: true, isFile: false });
+      expect(entry).toMatchObject({ isLink: true, isFile: true });
     },
   );
 

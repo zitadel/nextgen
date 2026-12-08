@@ -1,15 +1,27 @@
 import { randomUUID } from "node:crypto";
-import { constants } from "node:fs";
-import { lstat, mkdir, open, realpath } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { constants, type Stats } from "node:fs";
+import {
+  copyFile,
+  link,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  rmdir,
+  stat,
+} from "node:fs/promises";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { FsSafeError, root as openRoot, type Root } from "@openclaw/fs-safe";
+import { isErrno } from "@/lib/errno";
 
-/** What {@link Folder.stat} reports about an entry, without following a link. */
+/** What {@link Folder.stat} reports about an entry. A link inside the folder is followed. */
 export type FolderEntry = Readonly<{
   isDirectory: boolean;
   isFile: boolean;
-  /** Whether the entry is a link. Its other fields then describe the link itself. */
+  /** Whether the entry is a link. Its other fields then describe what the link points to. */
   isLink: boolean;
   /** The permission bits, without the file-type bits. */
   mode: number;
@@ -21,13 +33,8 @@ export type FolderEntry = Readonly<{
   uid: number;
 }>;
 
-/** How {@link Folder.run} resolves a path before it calls the library. */
-type RunOptions = Readonly<{
-  /** Whether a link at the final segment is followed. Defaults to true. */
-  followLast?: boolean;
-  /** A second path to resolve. A link at its final segment is not followed. */
-  also?: string;
-}>;
+/** Opens a file for reading without following a final link. */
+const READ_NO_FOLLOW = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
 
 /**
  * A file system confined to one folder. Every path is relative to that folder.
@@ -35,7 +42,8 @@ type RunOptions = Readonly<{
  * Reads (`readIfExists`, `list`, `stat`) answer `undefined` when the path is missing.
  * Every other method throws when the path is missing, except `remove` with `force`.
  *
- * A link is followed when it points inside the folder, as `AGENTS.md` linked to
+ * The folder itself may be reached through a link: the caller named it. A link inside
+ * the folder is followed when it points inside the folder, as `AGENTS.md` linked to
  * `CLAUDE.md` does. A link that points outside the folder is refused, so nothing the
  * CLI reads or writes can be sent elsewhere by a link in the project.
  */
@@ -71,11 +79,16 @@ export class Folder {
    *
    * @param path - A path relative to the folder.
    * @returns The file's text, or `undefined` when it does not exist.
-   * @throws A refusal when the path leaves the folder or passes a link.
+   * @throws A refusal when the path leaves the folder, and `EISDIR` when it is a folder.
    */
   async readIfExists(path: string): Promise<string | undefined> {
     try {
-      return await this.run(path, (root, real) => root.readText(real));
+      const handle = await open(await this.resolved(path, true), READ_NO_FOLLOW);
+      try {
+        return await handle.readFile("utf8");
+      } finally {
+        await handle.close();
+      }
     } catch (error) {
       if (Folder.missing(error)) {
         return undefined;
@@ -91,23 +104,33 @@ export class Folder {
    * @param path - A path relative to the folder.
    * @param text - What to write.
    * @param options - The file's mode, and whether an existing file is refused. Without a mode, an existing file keeps its mode, and a new one gets the default for the umask.
-   * @throws When `exclusive` is set and the file exists, or on a refusal for a link or a path that leaves the folder.
+   * @throws `EEXIST` when `exclusive` is set and the file exists, and a refusal for a path that leaves the folder.
    */
   async writeText(
     path: string,
     text: string,
     options: { mode?: number; exclusive?: boolean } = {},
   ): Promise<void> {
-    const target = await this.inside(path, true);
-    const existing = await this.stat(target);
-    const mode = options.mode ?? existing?.mode ?? 0o666 & ~process.umask();
+    const target = await this.resolved(path, true);
+    const existing = await Folder.statIfExists(target);
+    const mode = options.mode ?? (existing?.mode ?? 0o666 & ~process.umask()) & 0o777;
+    await mkdir(dirname(target), { recursive: true });
     const temporary = `${target}.tmp-${randomUUID()}`;
     try {
-      await this.run(temporary, (root, real) => root.write(real, text, { mkdir: true, mode }));
-      await this.move(temporary, target, { overwrite: options.exclusive !== true });
-    } catch (error) {
-      await this.remove(temporary, { force: true });
-      throw error;
+      const handle = await open(temporary, "wx", mode);
+      try {
+        await handle.writeFile(text, "utf8");
+        await handle.chmod(mode);
+      } finally {
+        await handle.close();
+      }
+      if (options.exclusive === true) {
+        await link(temporary, target);
+      } else {
+        await rename(temporary, target);
+      }
+    } finally {
+      await rm(temporary, { force: true });
     }
   }
 
@@ -116,11 +139,11 @@ export class Folder {
    *
    * @param path - A path relative to the folder.
    * @returns The entry names, in no guaranteed order, or `undefined` when the folder does not exist.
-   * @throws A refusal when the path leaves the folder or passes a link.
+   * @throws A refusal when the path leaves the folder.
    */
   async list(path: string): Promise<string[] | undefined> {
     try {
-      return await this.run(path, (root, real) => root.list(real));
+      return await readdir(await this.resolved(path, true));
     } catch (error) {
       if (Folder.missing(error)) {
         return undefined;
@@ -130,25 +153,22 @@ export class Folder {
   }
 
   /**
-   * Describes what is at a path, without following a link.
+   * Describes what is at a path. A link that points inside the folder is followed, and
+   * `isLink` says it was one. A link that points outside the folder, or nowhere, is
+   * described itself, so it is neither a file nor a folder.
    *
    * @param path - A path relative to the folder.
    * @returns What the entry is, or `undefined` when nothing is there.
-   * @throws A refusal when the path leaves the folder through a link above its last segment.
+   * @throws A refusal when a folder on the path is a link that leaves the folder.
    */
   async stat(path: string): Promise<FolderEntry | undefined> {
     try {
-      const entry = await this.run(
-        path,
-        async (_root, real) => {
-          return lstat(join(this.rootDir, real));
-        },
-        { followLast: false },
-      );
+      const own = await lstat(await this.resolved(path, false));
+      const entry = own.isSymbolicLink() ? await this.linkTarget(path, own) : own;
       return {
         isDirectory: entry.isDirectory(),
         isFile: entry.isFile(),
-        isLink: entry.isSymbolicLink(),
+        isLink: own.isSymbolicLink(),
         mode: entry.mode & 0o777,
         size: entry.size,
         mtimeMs: entry.mtimeMs,
@@ -171,17 +191,15 @@ export class Folder {
    * @throws When the entry is missing or leaves the folder.
    */
   async chmod(path: string, mode: number): Promise<void> {
-    await this.run(path, async (_root, real) => {
-      const handle = await open(
-        join(this.rootDir, real),
-        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
-      );
-      try {
-        await handle.chmod(mode);
-      } finally {
-        await handle.close();
-      }
-    });
+    const handle = await open(
+      await this.resolved(path, true),
+      READ_NO_FOLLOW | (constants.O_NONBLOCK ?? 0),
+    );
+    try {
+      await handle.chmod(mode);
+    } finally {
+      await handle.close();
+    }
   }
 
   /**
@@ -190,16 +208,16 @@ export class Folder {
    *
    * @param path - A path relative to the folder.
    * @param options - Whether a new folder is private to its owner.
-   * @throws When a file is at the path, or the path leaves the folder or passes a link.
+   * @throws When a file is at the path, or the path leaves the folder.
    */
   async mkdir(path: string, options: { private?: boolean } = {}): Promise<void> {
-    const target = await this.inside(path, true);
-    const existing = await this.stat(target);
+    const target = await this.resolved(path, true);
+    const existing = await Folder.statIfExists(target);
     if (existing === undefined) {
-      await this.run(target, (root, real) => root.mkdir(real, options));
+      await mkdir(target, { recursive: true, mode: options.private === true ? 0o700 : 0o777 });
       return;
     }
-    if (!existing.isDirectory) {
+    if (!existing.isDirectory()) {
       throw new Error(`${path} exists and is not a folder`);
     }
   }
@@ -215,22 +233,30 @@ export class Folder {
     path: string,
     options: { recursive?: boolean; force?: boolean } = {},
   ): Promise<void> {
-    await this.run(path, (root, real) => root.remove(real, options), { followLast: false });
+    const target = await this.resolved(path, false);
+    const entry = await Folder.lstatIfExists(target);
+    if (entry?.isDirectory() === true && options.recursive !== true) {
+      await rmdir(target);
+      return;
+    }
+    await rm(target, { recursive: options.recursive === true, force: options.force === true });
   }
 
   /**
-   * Moves a file or folder inside the folder.
+   * Moves a file or folder inside the folder. A link is moved itself, never followed.
    *
    * @param from - The current path, relative to the folder.
    * @param to - The new path, relative to the folder.
    * @param options - Whether to replace something already at `to`.
-   * @throws A refusal when either path leaves the folder through a link above its last segment.
+   * @throws `EEXIST` when something is at `to` and `overwrite` is not set, and a refusal when either path leaves the folder.
    */
   async move(from: string, to: string, options: { overwrite?: boolean } = {}): Promise<void> {
-    await this.run(from, (root, real, realTo) => root.move(real, realTo, options), {
-      followLast: false,
-      also: to,
-    });
+    const source = await this.resolved(from, false);
+    const target = await this.resolved(to, false);
+    if (options.overwrite !== true && (await Folder.lstatIfExists(target)) !== undefined) {
+      throw Object.assign(new Error(`${to} already exists`), { code: "EEXIST" });
+    }
+    await rename(source, target);
   }
 
   /**
@@ -244,17 +270,16 @@ export class Folder {
    * @throws When the source holds a link.
    */
   async copyTreeFrom(source: Folder, from: string, to: string): Promise<void> {
-    const start = await source.inside(from, true);
-    const origin = await openRoot(source.rootDir);
+    const start = await source.resolved(from, true);
     const found: Array<{ path: string; isDirectory: boolean }> = [];
     const queue = [start];
     for (const folder of queue) {
-      for await (const entry of origin.entries(folder)) {
+      for (const entry of await readdir(folder, { withFileTypes: true })) {
         const path = join(folder, entry.name);
-        if (entry.isDirectory) {
+        if (entry.isDirectory()) {
           found.push({ path, isDirectory: true });
           queue.push(path);
-        } else if (entry.isFile) {
+        } else if (entry.isFile()) {
           found.push({ path, isDirectory: false });
         } else {
           throw new Error(`${path} is a link, and linked files are not copied`);
@@ -268,10 +293,28 @@ export class Folder {
       if (entry.isDirectory) {
         await this.mkdir(destination);
       } else {
-        await this.run(destination, (root, real) => {
-          return root.copyIn(real, { root: origin, relativePath: entry.path }, { mkdir: true });
-        });
+        await copyFile(entry.path, await this.resolved(destination, false));
       }
+    }
+  }
+
+  /**
+   * What a link at a path points to, or the link itself when it points outside the
+   * folder or nowhere.
+   *
+   * @param path - A path relative to the folder, whose final segment is a link.
+   * @param link - The link's own stats.
+   * @returns The stats of what the link points to, or `link` when it is not followed.
+   * @throws When the target cannot be inspected for a reason other than these.
+   */
+  private async linkTarget(path: string, link: Stats): Promise<Stats> {
+    try {
+      return await stat(await this.resolved(path, true));
+    } catch (error) {
+      if (Folder.missing(error) || isErrno(error, "ELINK")) {
+        return link;
+      }
+      throw error;
     }
   }
 
@@ -282,9 +325,6 @@ export class Folder {
    * @returns True when the error says the path does not exist.
    */
   private static missing(error: unknown): boolean {
-    if (error instanceof FsSafeError) {
-      return error.code === "not-found";
-    }
     return (
       typeof error === "object" &&
       error !== null &&
@@ -294,24 +334,21 @@ export class Folder {
   }
 
   /**
-   * The path with every link on it followed, relative to the folder, refused when a
-   * link points outside the folder. The part of the path that does not exist yet is
-   * kept as it is.
+   * The absolute path of an entry with every link on it followed, refused when a link
+   * points outside the folder. The part of the path that does not exist yet is kept as
+   * it is.
    *
    * @param path - A path relative to the folder.
    * @param followLast - Whether a link at the final segment is followed.
-   * @returns The same entry, as a path relative to the folder that passes no link.
-   * @throws When the path is absolute or climbs out with `..`, the folder is a link, a link points outside the folder, or a file sits where a folder is needed.
+   * @returns The same entry, as an absolute path that passes no link below the folder.
+   * @throws `EOUTSIDE` when the path is absolute or climbs out with `..`, `ELINK` when a link points outside the folder, and `ENOTDIR` when a file sits where a folder is needed.
    */
-  private async inside(path: string, followLast: boolean): Promise<string> {
+  private async resolved(path: string, followLast: boolean): Promise<string> {
     const segments = path.split(/[\\/]+/).filter((segment) => {
       return segment !== "" && segment !== ".";
     });
     if (segments.includes("..") || isAbsolute(path)) {
-      throw new FsSafeError("outside-workspace", `${path} is outside the folder`);
-    }
-    if ((await lstat(this.rootDir)).isSymbolicLink()) {
-      throw Folder.refusal(this.rootDir, "folder");
+      throw Object.assign(new Error(`${path} is outside the folder`), { code: "EOUTSIDE" });
     }
     const top = await realpath(this.rootDir);
     const walked = followLast ? segments : segments.slice(0, -1);
@@ -321,12 +358,17 @@ export class Folder {
       const candidate = join(top, ...reached, segment);
       const stats = await Folder.lstatIfExists(candidate);
       if (stats === undefined) {
-        return join(...reached, ...walked.slice(index), ...kept) || ".";
+        return join(top, ...reached, ...walked.slice(index), ...kept);
       }
       if (stats.isSymbolicLink()) {
         const target = await realpath(candidate);
         if (target !== top && !target.startsWith(`${top}${sep}`)) {
-          throw Folder.refusal(candidate, "outside");
+          throw Object.assign(
+            new Error(
+              `${candidate} is a link to a place outside the project, and the CLI does not follow it. Replace the link with a real folder or file`,
+            ),
+            { code: "ELINK" },
+          );
         }
         reached.splice(0, reached.length, ...relative(top, target).split(sep).filter(Boolean));
       } else if (stats.isFile() && index < segments.length - 1) {
@@ -335,25 +377,7 @@ export class Folder {
         reached.push(segment);
       }
     }
-    return join(...reached, ...kept) || ".";
-  }
-
-  /**
-   * The error for a link the folder does not follow.
-   *
-   * @param path - The link.
-   * @param where - Why it is not followed: it is the folder itself, or it leads outside the folder.
-   * @returns An error whose `code` is `ELINK`, whatever the wording.
-   */
-  private static refusal(path: string, where: "folder" | "outside"): Error {
-    const why =
-      where === "folder" ? "the folder the CLI works in" : "a link to a place outside the project";
-    return Object.assign(
-      new Error(
-        `${path} is ${why}, and the CLI does not follow symbolic links there. Replace the link with a real folder or file`,
-      ),
-      { code: "ELINK" },
-    );
+    return join(top, ...reached, ...kept);
   }
 
   /**
@@ -375,23 +399,20 @@ export class Folder {
   }
 
   /**
-   * The one path every method takes: follow the links on the path, refuse one that
-   * leaves the folder, then call the library with the resolved path. Each method calls
-   * this and nothing else touches the disk.
+   * What is at a path, following a link.
    *
-   * @param path - A path relative to the folder.
-   * @param action - The library call to make, given the resolved path and the resolved `also`.
-   * @param options - Whether a final link is followed, and a second path to resolve.
-   * @returns What the action returns.
-   * @throws A refusal for a link or a path that leaves the folder, and any failure of the action.
+   * @param path - An absolute path.
+   * @returns The entry's stats, or `undefined` when nothing is there.
+   * @throws When the path cannot be inspected for a reason other than being missing.
    */
-  private async run<T>(
-    path: string,
-    action: (root: Root, real: string, realAlso: string) => Promise<T>,
-    options: RunOptions = {},
-  ): Promise<T> {
-    const real = await this.inside(path, options.followLast ?? true);
-    const realAlso = options.also === undefined ? "" : await this.inside(options.also, false);
-    return action(await openRoot(this.rootDir), real, realAlso);
+  private static async statIfExists(path: string) {
+    try {
+      return await stat(path);
+    } catch (error) {
+      if (Folder.missing(error)) {
+        return undefined;
+      }
+      throw error;
+    }
   }
 }

@@ -211,7 +211,7 @@ async function writePrivateIfAbsent(cwd: string, content: string): Promise<boole
   try {
     await new Folder(cwd).writeText(LOCAL_ADMIN_FILE, content, { mode: 0o600, exclusive: true });
   } catch (error) {
-    if (isErrno(error, "already-exists")) {
+    if (isErrno(error, "EEXIST")) {
       return false;
     }
     throw error;

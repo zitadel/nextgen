@@ -1,7 +1,6 @@
 import { chmod, lstat, mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { FsSafeError } from "@openclaw/fs-safe";
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
@@ -100,7 +99,7 @@ describe("Folder", () => {
         return new Folder(dir).writeText("a.txt", "new", { exclusive: true });
       });
 
-      expect(error).toBeInstanceOf(FsSafeError);
+      expect(error).toMatchObject({ code: "EEXIST" });
       expect(await new Folder(dir).readIfExists("a.txt")).toBe("old");
     });
 
@@ -141,7 +140,7 @@ describe("Folder", () => {
         return new Folder(folder).writeText("../escape.txt", "x");
       });
 
-      expect(error).toBeInstanceOf(FsSafeError);
+      expect(error).toMatchObject({ code: "EOUTSIDE" });
       expect(await new Folder(dir).stat("escape.txt")).toBeUndefined();
     });
 
@@ -203,18 +202,13 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
-      "refuses a folder that is itself a link",
-      async ({ dir }) => {
-        const outside = join(dir, "outside");
-        await mkdir(outside);
-        await symlink(outside, join(dir, "linked"));
+      "writes into a folder that is itself reached through a link",
+      async ({ dir, other }) => {
+        await symlink(other, join(dir, "linked"));
 
-        const error = await rejectionOf(() => {
-          return new Folder(join(dir, "linked")).writeText("x.txt", "pwned");
-        });
+        await new Folder(join(dir, "linked")).writeText("x.txt", "written");
 
-        expect(error).toMatchObject({ code: "ELINK" });
-        expect(await readdir(outside)).toEqual([]);
+        expect(await readFile(join(other, "x.txt"), "utf8")).toBe("written");
       },
     );
 
@@ -289,13 +283,61 @@ describe("Folder", () => {
     });
 
     it.skipIf(process.platform === "win32")(
-      "describes a link itself, without following it",
+      "follows a link that stays inside the folder, and says it is a link",
+      async ({ dir }) => {
+        await writeFile(join(dir, "CLAUDE.md"), "x");
+        await symlink("CLAUDE.md", join(dir, "AGENTS.md"));
+
+        const entry = await new Folder(dir).stat("AGENTS.md");
+
+        expect(entry).toMatchObject({ isLink: true, isFile: true, isDirectory: false });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "follows a linked folder that stays inside the folder",
+      async ({ dir }) => {
+        await mkdir(join(dir, "real"));
+        await symlink("real", join(dir, "app"));
+
+        const entry = await new Folder(dir).stat("app");
+
+        expect(entry).toMatchObject({ isLink: true, isDirectory: true });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "describes a link that points outside the folder as the link itself",
       async ({ dir, other }) => {
+        await writeFile(join(other, "secret.txt"), "secret");
         await symlink(join(other, "secret.txt"), join(dir, "link"));
 
         const entry = await new Folder(dir).stat("link");
 
         expect(entry).toMatchObject({ isLink: true, isFile: false, isDirectory: false });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "describes a link that points nowhere as the link itself",
+      async ({ dir }) => {
+        await symlink(join(dir, "missing"), join(dir, "link"));
+
+        const entry = await new Folder(dir).stat("link");
+
+        expect(entry).toMatchObject({ isLink: true, isFile: false, isDirectory: false });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "describes an entry in a folder that is itself reached through a link",
+      async ({ dir, other }) => {
+        await writeFile(join(other, "a.txt"), "x");
+        await symlink(other, join(dir, "linked"));
+
+        const entry = await new Folder(join(dir, "linked")).stat("a.txt");
+
+        expect(entry).toMatchObject({ isLink: false, isFile: true });
       },
     );
   });
@@ -417,6 +459,14 @@ describe("Folder", () => {
 
     it("ignores a missing path when force is set", async ({ dir }) => {
       await expect(new Folder(dir).remove("missing", { force: true })).resolves.toBeUndefined();
+    });
+
+    it("removes an empty folder without recursive", async ({ dir }) => {
+      await mkdir(join(dir, "empty"));
+
+      await new Folder(dir).remove("empty");
+
+      expect(await new Folder(dir).stat("empty")).toBeUndefined();
     });
   });
 

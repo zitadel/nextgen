@@ -63,7 +63,7 @@ describe("SecretFile.write", () => {
       await symlink(outside, join(project, ".zitadel"));
 
       const error = await rejectionOf(() => {
-        return new SecretFile(join(project, ".zitadel", "secret")).write("s3cret");
+        return new SecretFile(join(project, ".zitadel", "secret"), project).write("s3cret");
       });
 
       expect(error).toMatchObject({ code: "ELINK" });

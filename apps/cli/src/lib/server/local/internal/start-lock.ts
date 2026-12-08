@@ -55,7 +55,7 @@ export async function tryLock(lockFile: string): Promise<(() => Promise<void>) |
         }
       };
     } catch (error) {
-      if (!isErrno(error, "already-exists")) {
+      if (!isErrno(error, "EEXIST")) {
         throw error;
       }
     }
@@ -74,7 +74,7 @@ export async function tryLock(lockFile: string): Promise<(() => Promise<void>) |
  * no one ever sees it empty.
  *
  * @param file - The path of the lock or guard.
- * @throws An error with the code `already-exists` when the file is there.
+ * @throws An error with the code `EEXIST` when the file is there.
  */
 async function createOwned(file: string): Promise<void> {
   await File.at(file).writeText(String(process.pid), {
@@ -151,7 +151,7 @@ async function takeGuard(guardFile: string): Promise<(() => Promise<void>) | und
         await File.at(file).remove({ force: true });
       };
     } catch (error) {
-      if (!isErrno(error, "already-exists")) {
+      if (!isErrno(error, "EEXIST")) {
         throw error;
       }
     }

@@ -6,8 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GitDidNotStartError, RepositoryError } from "@/lib/git/errors";
 import { Git, GitResult } from "@/lib/git/git";
 import { GitScratch, isolateGit, write } from "@tests/helpers/git-repo";
-import { rejectionOf } from "@tests/helpers/thrown-value";
-
 const scratch = new GitScratch();
 
 /** What git printed, through the module's runner. */
@@ -153,15 +151,11 @@ describe("Git", () => {
     expect(await new Git(join(root, "apps/web")).exists("../../a.txt")).toBe(true);
   });
 
-  it("refuses a path that passes a link", async () => {
+  it("finds a file behind a link that stays inside the directory", async () => {
     const root = await scratch.committed({ "real/a.txt": "a\n" });
     await symlink(join(root, "real"), join(root, "link"));
 
-    const error = await rejectionOf(() => {
-      return new Git(root).exists("link/a.txt");
-    });
-
-    expect(error).toMatchObject({ code: "ELINK" });
+    expect(await new Git(root).exists("link/a.txt")).toBe(true);
   });
 
   it("names git's message in its error", async () => {

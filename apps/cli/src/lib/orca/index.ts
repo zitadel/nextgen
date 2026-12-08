@@ -1,8 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { basename, dirname, relative, resolve } from "node:path";
 
-import { FsSafeError } from "@openclaw/fs-safe";
-
 import { ZitadelError } from "@/lib/errors";
 import { Folder } from "@/lib/folder";
 
@@ -448,15 +446,8 @@ export async function isDirectoryOrMissing(cwd: string): Promise<boolean> {
   if (parent === path) {
     return true;
   }
-  try {
-    const entry = await new Folder(parent).stat(basename(path));
-    return entry === undefined ? isDirectoryOrMissing(parent) : entry.isDirectory;
-  } catch (error) {
-    if (error instanceof FsSafeError && error.code === "invalid-path") {
-      return false;
-    }
-    throw error;
-  }
+  const entry = await new Folder(parent).stat(basename(path));
+  return entry === undefined ? isDirectoryOrMissing(parent) : entry.isDirectory;
 }
 
 /**

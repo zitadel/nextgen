@@ -812,7 +812,7 @@ describe("MetaSchemasCheck", () => {
           details: {
             missing: [],
             outdated: [],
-            unreadable: [{ path: META_BRANDING, reason: "not-file" }],
+            unreadable: [{ path: META_BRANDING, reason: "EISDIR" }],
           },
         }),
       );
@@ -838,7 +838,7 @@ describe("MetaSchemasCheck", () => {
       await new MetaSchemasCheck().fix(aCheckContext(dir));
 
       expect(await new MetaSchemasCheck().run(aCheckContext(dir))).toMatchObject({
-        details: { unreadable: [{ path: META_BRANDING, reason: "not-file" }] },
+        details: { unreadable: [{ path: META_BRANDING, reason: "EISDIR" }] },
       });
     });
   });
