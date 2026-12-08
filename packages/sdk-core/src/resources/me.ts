@@ -1,7 +1,11 @@
 import { operations } from "@zitadel/api/generated/operations";
 
 import { getApi, getZitadelConfig, ZITADEL_CONFIGURED_EVENT, type ZitadelApi } from "../config.js";
-import { defineResource, type ZitadelResourceFactory } from "./define.js";
+import {
+  defineResource,
+  type ZitadelResourceFactory,
+  type ZitadelResourceStore,
+} from "./define.js";
 
 /**
  * The operation names of the API that the caller's own session may read, with a store for each.
@@ -47,6 +51,32 @@ type Params<K extends SelfRead> = NonNullable<Parameters<Operation<K>>[0]>;
 type Data<K extends SelfRead> = Awaited<ReturnType<Operation<K>>>;
 
 /**
+ * The error a self-scoped read fails with when `configureZitadel()` has not run on the page. The
+ * configuration event retries exactly the stores that hold it.
+ */
+class MissingConfigurationError extends Error {
+  /**
+   * Builds the error with the message every unconfigured read reports.
+   */
+  constructor() {
+    super("configureZitadel() has not run on this page.");
+    this.name = "MissingConfigurationError";
+  }
+}
+
+/**
+ * The request options of every self-scoped read. The session cookie is sent even when `proxyPath`
+ * is an absolute URL on another origin, as `getSession()` sends it.
+ */
+const SELF_READ_INIT: RequestInit = { credentials: "include" };
+
+/**
+ * Every self-scoped store built on this page, so the configuration event can retry the ones that
+ * failed for want of a project.
+ */
+const builtStores = new Set<ZitadelResourceStore<unknown>>();
+
+/**
  * Calls one operation of the configured project's API, filling `project_id` when the operation takes it.
  *
  * A `project_id` the caller passes is sent as given and is not replaced. The server rejects a project
@@ -59,7 +89,7 @@ type Data<K extends SelfRead> = Awaited<ReturnType<Operation<K>>>;
 async function callOperation(op: SelfRead, params: unknown): Promise<unknown> {
   const project = getZitadelConfig();
   if (!project) {
-    throw new Error("configureZitadel() has not run on this page.");
+    throw new MissingConfigurationError();
   }
   const takesProject = operations
     .find((entry) => entry.id === op)
@@ -69,24 +99,33 @@ async function callOperation(op: SelfRead, params: unknown): Promise<unknown> {
     : params;
   const api = getApi(project) as unknown as Record<
     string,
-    ((p: unknown) => Promise<unknown>) | undefined
+    ((p: unknown, init: RequestInit) => Promise<unknown>) | undefined
   >;
   const call = api[op];
   if (!call) {
     throw new Error(`Unknown operation: ${op}`);
   }
-  return call(withProject);
+  return call(withProject, SELF_READ_INIT);
 }
 
 /**
- * Builds the store factory for one self-scoped read.
+ * Builds the store factory for one self-scoped read. Every store it returns is remembered, and the
+ * first one starts listening for the events that make an answer stale.
  *
  * @param op - The operation name.
+ * @returns The factory that returns the shared store for a set of parameters.
  */
 function selfResource<K extends SelfRead>(op: K): ZitadelResourceFactory<Params<K>, Data<K>> {
-  return defineResource<Params<K>, Data<K>>(
+  const factory = defineResource<Params<K>, Data<K>>(
     (params) => callOperation(op, params) as Promise<Data<K>>,
   );
+  const tracked = (params?: Params<K>): ZitadelResourceStore<Data<K>> => {
+    const store = factory(params);
+    builtStores.add(store);
+    listenForChanges();
+    return store;
+  };
+  return Object.assign(tracked, { refreshCached: factory.refreshCached });
 }
 
 /**
@@ -140,14 +179,13 @@ export const selfStores = {
 } satisfies Record<SelfRead, unknown>;
 
 /**
- * The events that make every self-scoped answer stale: a sign-out, and the project configuration
- * arriving on the page.
+ * Whether the self-scoped stores listen on `document` yet.
  */
-const STALE_EVENTS = ["zitadel-signout", ZITADEL_CONFIGURED_EVENT] as const;
+const lifecycle = { started: false };
 
 /**
- * Reads every self-scoped store built so far again, when the session changes. The session store
- * listens for the same events on `document`, so both stores agree.
+ * Reads every self-scoped store built so far again, when the session ends. The session store
+ * listens for the same event on `document`, so both stores agree.
  */
 function refreshSelfStores(): void {
   for (const factory of Object.values(selfStores)) {
@@ -155,8 +193,28 @@ function refreshSelfStores(): void {
   }
 }
 
-if (typeof document !== "undefined") {
-  for (const event of STALE_EVENTS) {
-    document.addEventListener(event, refreshSelfStores);
+/**
+ * Reads again, once a project is known, every store whose last read failed because none was. A
+ * store that started after `configureZitadel()` already read with the project, so the event, which
+ * fires a moment after the call, would only repeat that read.
+ */
+function readOnceConfigured(): void {
+  for (const store of builtStores) {
+    if (store.get().error instanceof MissingConfigurationError) {
+      void store.refresh();
+    }
   }
+}
+
+/**
+ * Starts listening on `document`, once per page, for a sign-out and for the project configuration
+ * arriving. It waits for the first store, and does nothing where there is no `document`.
+ */
+function listenForChanges(): void {
+  if (lifecycle.started || typeof document === "undefined") {
+    return;
+  }
+  lifecycle.started = true;
+  document.addEventListener("zitadel-signout", refreshSelfStores);
+  document.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
 }
