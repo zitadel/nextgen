@@ -169,6 +169,14 @@ func TestLifecycleOwnerIsAnOperatorsOnThePlatformProject(t *testing.T) {
 		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
 	})
 
+	t.Run("an operator creates one", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		f.stmts.operator = true
+		require.NoError(t, f.handler.requireLifecycleOwner(WithScopeContext(t.Context(), platformAdmin), domain.PlatformProjectID))
+	})
+
 	t.Run("a caller that is no person is refused", func(t *testing.T) {
 		t.Parallel()
 		f := newGateFixture(t, true)
