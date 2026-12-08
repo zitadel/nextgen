@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { resetPlatformStore, setupPlatformHandlers } from "@zitadel/api-mock/platform";
+import { ownProject, resetPlatformStore, setupPlatformHandlers } from "@zitadel/api-mock/platform";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll } from "vitest";
@@ -218,6 +218,54 @@ export async function aReleaseServedOn(
       return deployment;
     },
   };
+}
+
+/** The identifier of the one member {@link aTeamWithOneMember} adds. */
+export const MEMBER_IDENTIFIER = "ada@example.com";
+
+/** The name of the team {@link aTeamWithOneMember} makes. */
+export const TEAM_NAME = "Support";
+
+/**
+ * A project on the mock holding team {@link TEAM_NAME} with one member,
+ * {@link MEMBER_IDENTIFIER}, and its directory.
+ *
+ * @param prefix - The project's name, and the prefix of its directory.
+ * @param ownership - Whether the team owns its project, which makes its one
+ * member the last owner the server refuses to remove.
+ * @returns The directory, and the project's, the team's and the member's ids.
+ */
+export async function aTeamWithOneMember(
+  prefix: string,
+  ownership: { owning: boolean },
+): Promise<{ cwd: string; projectId: string; teamId: string; userId: string }> {
+  const { id, project_secret: secret } = CreatedProject.parse(
+    await callPlatform("/projects", "", { name: prefix }),
+  );
+  const schema = Created.parse(
+    await callPlatform(`/schemas?project_id=${id}`, secret, {
+      kind: "user-schema",
+      metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
+      objectType: prefix,
+      "x-auth-methods": { password: { enabled: true } },
+    }),
+  );
+  const [user, created] = await Promise.all([
+    callPlatform(`/users?project_id=${id}`, secret, {
+      schema: schema.id,
+      attributes: { email: MEMBER_IDENTIFIER },
+    }),
+    callPlatform(`/teams?project_id=${id}`, secret, { name: TEAM_NAME }),
+  ]);
+  const userId = Created.parse(user).id;
+  const teamId = Created.parse(created).id;
+  await callPlatform(`/teams/${teamId}/memberships`, secret, { user_id: userId });
+  if (ownership.owning) {
+    ownProject(teamId);
+  }
+  const cwd = await aProjectDirectory(prefix, { id, secret });
+
+  return { cwd, projectId: id, teamId, userId };
 }
 
 /**

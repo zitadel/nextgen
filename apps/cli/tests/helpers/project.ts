@@ -1350,6 +1350,68 @@ export class ScaffoldedApp {
     });
   }
 
+  /**
+   * Create a team with `team create`.
+   *
+   * @param name - The team's name.
+   * @returns The team's id.
+   */
+  async aTeam(name: string): Promise<string> {
+    const result = await this.cli([
+      "team",
+      "create",
+      "--name",
+      name,
+      "--non-interactive",
+      "--json",
+    ]);
+    expect(result, "team create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /**
+   * Create a user on the project's published schema with `user create`.
+   *
+   * @param identifier - The user's email, which the default schema makes their identifier.
+   * @returns The user's id.
+   */
+  async aUser(identifier: string): Promise<string> {
+    const { id } = await this.publishedSchema();
+    const result = await this.cli([
+      "user",
+      "create",
+      "--schema",
+      id,
+      "--attributes",
+      `email=${identifier}`,
+      "--non-interactive",
+      "--json",
+    ]);
+    expect(result, "user create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /**
+   * The ids of a team's active members, as `user list` filtered by the team reports them.
+   *
+   * @param teamId - The team.
+   * @returns The members' ids.
+   */
+  async teamMemberIds(teamId: string): Promise<string[]> {
+    const result = await this.cli([
+      "user",
+      "list",
+      "--all",
+      "--filter",
+      `team_id=equals:${teamId}`,
+      "--json",
+    ]);
+    expect(result, "user list should have succeeded").toSucceed();
+    return this.envelopeOf<{ items: { id: string }[] }>(result).data.items.map((user) => {
+      return user.id;
+    });
+  }
+
   /** Everything `invitation list --all --json` prints, for a value that must not be in it. */
   async invitationListing(): Promise<string> {
     const result = await this.cli(["invitation", "list", "--all", "--json"]);
@@ -1691,6 +1753,48 @@ export class ScaffoldedApp {
   /** Removes one origin pattern, non-interactively. */
   removeOrigin(pattern: string): Promise<CliResult> {
     return this.cli(["origin", "rm", pattern, "--force", "--json"]);
+  }
+
+  /**
+   * Deactivate a team with `team deactivate`.
+   *
+   * @param teamId - The team.
+   */
+  async aDeactivatedTeam(teamId: string): Promise<void> {
+    const result = await this.cli(["team", "deactivate", teamId, "--force", "--json"]);
+    expect(result, "team deactivate should have succeeded").toSucceed();
+  }
+
+  /**
+   * Add a user to a team with `team member add`.
+   *
+   * @param team - The team, by its name or id.
+   * @param user - The user, by their identifier or id.
+   */
+  async aTeamMember(team: string, user: string): Promise<void> {
+    const result = await this.addTeamMember(team, user);
+    expect(result, "team member add should have succeeded").toSucceed();
+  }
+
+  /**
+   * Remove a user from a team with `team member rm`.
+   *
+   * @param team - The team, by its name or id.
+   * @param user - The user, by their identifier or id.
+   */
+  async aRemovedTeamMember(team: string, user: string): Promise<void> {
+    const result = await this.removeTeamMember(team, user);
+    expect(result, "team member rm should have succeeded").toSucceed();
+  }
+
+  /** Adds a user to a team, each by any of its names. */
+  addTeamMember(team: string, user: string): Promise<CliResult> {
+    return this.cli(["team", "member", "add", team, user, "--json"]);
+  }
+
+  /** Removes a user from a team, each by any of its names, non-interactively. */
+  removeTeamMember(team: string, user: string): Promise<CliResult> {
+    return this.cli(["team", "member", "rm", team, user, "--force", "--json"]);
   }
 
   /**

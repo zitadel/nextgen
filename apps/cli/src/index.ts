@@ -52,6 +52,8 @@ import SkillsAdd from "./cli/commands/skills/add";
 import Start from "./cli/commands/server/start";
 import Status from "./cli/commands/server/status";
 import Stop from "./cli/commands/server/stop";
+import TeamMemberAdd from "./cli/commands/team/member/add";
+import TeamMemberRm from "./cli/commands/team/member/rm";
 import TestsAdd from "./cli/commands/tests/add";
 import Upgrade from "./cli/commands/upgrade";
 import VariableGet from "./cli/commands/variable/get";
@@ -126,6 +128,8 @@ export const WORKFLOW_COMMANDS = {
   "release:revoke": ReleaseRevoke,
   "settings:oauth:enable": SettingsOauthEnable,
   "skills:add": SkillsAdd,
+  "team:member:add": TeamMemberAdd,
+  "team:member:rm": TeamMemberRm,
   "tests:add": TestsAdd,
   "variable:set": VariableSet,
   "variable:get": VariableGet,

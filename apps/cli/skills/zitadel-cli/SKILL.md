@@ -83,15 +83,16 @@ nothing; `data.skills` and `data.directories` say what it added where.
   whose flag only the user may agree to (next rule).
 - **Ask the user before `--force` on anything destructive.** A command that
   deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`,
-  `invitation cancel`, `deployment rollback`, `reset`, `eject`, a destructive
-  `api` call, which includes `api createDeployment` and `api setUserPassword`) asks a person first. Non-interactive and without `--force`, it fails with
-  `E_CONFIRMATION_REQUIRED` and changes nothing; `next_commands` holds the
-  same command with `--force`, except for `api`, whose body may hold a secret
-  or come from a pipe: rerun that call yourself, with its `-F` fields or
-  `--file`, and add `--force`. Only the user can agree to that: unless they
-  already asked for this exact change, put `details.question` to them and run
-  the retry only once they say yes. `doctor --fix` reports a repair that
-  waited for such a yes in `warnings`.
+  `team member rm`, `invitation cancel`, `deployment rollback`, `reset`,
+  `eject`, a destructive `api` call, which includes `api createDeployment` and
+  `api setUserPassword`) asks a person first. Non-interactive and without
+  `--force`, it fails with `E_CONFIRMATION_REQUIRED` and changes nothing;
+  `next_commands` holds the same command with `--force`, except for `api`, whose
+  body may hold a secret or come from a pipe: rerun that call yourself, with its
+  `-F` fields or `--file`, and add `--force`. Only the user can agree to that:
+  unless they already asked for this exact change, put `details.question` to
+  them and run the retry only once they say yes. `doctor --fix` reports a repair
+  that waited for such a yes in `warnings`.
 - **A missing `.zitadel/secret` is restored by `doctor --fix`**, not by `setup`,
   which skips an app that is already set up. The repair rebuilds the file from
   `.env.development.local` and the origins the server reports; without those
@@ -262,6 +263,20 @@ nothing; `data.skills` and `data.directories` say what it added where.
     its `--dry-run` needs the id. An accepted one fails with `E_VALIDATION`.
   - A project nobody has claimed refuses invitations until it is claimed
     (`zitadel claim`). Existing members are read with `grant list`.
+- **Team members.** `zitadel team member add <team> <user>` adds an existing
+  user of the project to a team; `team member rm <team> <user>` removes one
+  and needs `--force` when non-interactive. Name the team by its name or id and
+  the user by their identifier or id; one the project does not hold fails with
+  `E_NOT_FOUND` before anything is asked.
+  - Adding to a deactivated team fails with `E_NOT_FOUND`, and adding a user
+    who is not active fails with `E_CONFLICT`: reactivate the user first.
+    Removing a member of a deactivated team works.
+  - Both are idempotent: adding a member again, or removing a user who is not a
+    member, changes nothing.
+  - Removing the last member of a team that owns a project fails with
+    `E_CONFLICT`: add another member with `team member add` (in
+    `next_commands`), then retry.
+  - A team's members are read with `user list --filter team_id=equals:<team_id>`.
 - **Telemetry.** The CLI sends anonymous usage telemetry by default, and
   agent-driven runs are exactly the ones worth learning from — leave it on.
   Don't add `--no-telemetry` to commands. An opt-out exists for users who need
