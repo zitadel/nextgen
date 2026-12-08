@@ -126,7 +126,8 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
           ...process.env,
           // Declared project variables ride the child's environment, never argv.
           ...env.values,
-          NEXTGEN_SERVER_ADDRESS: `:${String(target.port)}`,
+          // Loopback only, as Docker publishes its port: the network cannot reach the server.
+          NEXTGEN_SERVER_ADDRESS: `127.0.0.1:${String(target.port)}`,
           NEXTGEN_SERVER_DATA_DIR: spec.dataDir,
           // Browser-facing URLs (claim, dashboard) must point at this local
           // server, not the cloud default the server config falls back to.

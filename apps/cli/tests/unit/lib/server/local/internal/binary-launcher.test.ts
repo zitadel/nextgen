@@ -63,9 +63,26 @@ describe("local server binary helpers", () => {
     expect(command).toBe("/tmp/fake-nextgen-server");
     expect(args).toEqual(["--migrate"]);
     expect(runtime.command).toBe("/tmp/fake-nextgen-server --migrate");
-    expect(options.env.NEXTGEN_SERVER_ADDRESS).toBe(":8091");
+    expect(options.env.NEXTGEN_SERVER_ADDRESS).toBe("127.0.0.1:8091");
     expect(options.env.NEXTGEN_SERVER_PUBLIC_BASE).toBe("http://localhost:8091");
     expect(runtime.env).toEqual({ injected: [] });
+  });
+
+  it("binds the server to loopback only, so no other machine can reach it", async ({ dir }) => {
+    vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
+
+    await new BinaryLauncher({
+      cliVersion: "0.0.0-test",
+      dataDir: join(dir, "data"),
+      logPath: join(dir, "logs", "server.log"),
+    }).launch({ port: 8092, serverUrl: "http://localhost:8092" });
+
+    const [, , options] = vi.mocked(spawn).mock.calls[0] as unknown as [
+      string,
+      string[],
+      { env: NodeJS.ProcessEnv },
+    ];
+    expect(options.env.NEXTGEN_SERVER_ADDRESS).toBe("127.0.0.1:8092");
   });
 
   it("passes resolved project variables through the child environment, never argv", async ({
