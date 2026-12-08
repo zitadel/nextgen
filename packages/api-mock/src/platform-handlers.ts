@@ -630,6 +630,10 @@ type GrantRecord = {
 const INVITATION_TTL_MS = 72 * 60 * 60 * 1000;
 
 const INVITATION_NOT_FOUND = errorBody("inv.not_found", "invitation not found");
+const PROJECT_LAST_OWNER = errorBody(
+  "proj.last_owner",
+  "This user is the last active member of the team that owns a project. Add another member to that team, then try again.",
+);
 const TEAM_NOT_FOUND = errorBody("team.team_not_found", "team not found");
 const TEAM_OWNS_PROJECT = errorBody(
   "team.owns_project",
@@ -643,10 +647,6 @@ const USER_NOT_FOUND = errorBody("user.not_found", "user not found");
 const GRANT_NOT_FOUND = errorBody("grant.not_found", "grant not found");
 const SESSION_NOT_FOUND = errorBody("sess.not_found", "The session was not found");
 const UNAUTHORIZED = errorBody("auth.unauthorized", "missing or invalid credentials");
-const LAST_OWNER = errorBody(
-  "proj.last_owner",
-  "This user is the last active member of the team that owns a project. Add another member to that team, then try again.",
-);
 
 type Store = {
   projects: Map<string, ProjectRecord>;
@@ -2668,12 +2668,12 @@ function userField(user: UserRecord, field: string): string | null {
  */
 function teamField(team: TeamRecord, field: string): string {
   switch (field) {
+    case "created_at":
+      return team.createdAt;
     case "name":
       return team.name;
-    case "status":
-      return team.status;
     default:
-      return team.createdAt;
+      return team.status;
   }
 }
 
@@ -4957,8 +4957,7 @@ export function setupPlatformHandlers() {
       if (!path.ok) {
         return path.response;
       }
-      const projectId = bearerProjectId(request);
-      if (projectId === undefined) {
+      if (bearerProjectId(request) === undefined) {
         return HttpResponse.json(UNAUTHORIZED, { status: 401 });
       }
       const body = parse(CreateTeamMembershipBody, await readJson(request));
@@ -4966,11 +4965,15 @@ export function setupPlatformHandlers() {
         return body.response;
       }
       const team = store.teams.get(path.data.team_id);
-      if (team === undefined || team.projectId !== projectId || team.status !== "active") {
+      if (
+        team === undefined ||
+        team.projectId !== bearerProjectId(request) ||
+        team.status !== "active"
+      ) {
         return HttpResponse.json(TEAM_NOT_FOUND, { status: 404 });
       }
       const user = store.users.get(body.data.user_id);
-      if (user === undefined || user.projectId !== projectId) {
+      if (user === undefined || user.projectId !== bearerProjectId(request)) {
         return HttpResponse.json(USER_NOT_FOUND, { status: 404 });
       }
       if (user.status !== "active") {
@@ -5008,16 +5011,15 @@ export function setupPlatformHandlers() {
       if (!path.ok) {
         return path.response;
       }
-      const projectId = bearerProjectId(request);
-      if (projectId === undefined) {
+      if (bearerProjectId(request) === undefined) {
         return HttpResponse.json(UNAUTHORIZED, { status: 401 });
       }
       const team = store.teams.get(path.data.team_id);
-      if (team === undefined || team.projectId !== projectId) {
+      if (team === undefined || team.projectId !== bearerProjectId(request)) {
         return HttpResponse.json(TEAM_NOT_FOUND, { status: 404 });
       }
       const user = store.users.get(path.data.user_id);
-      if (user === undefined || user.projectId !== projectId) {
+      if (user === undefined || user.projectId !== bearerProjectId(request)) {
         return HttpResponse.json(USER_NOT_FOUND, { status: 404 });
       }
       const key = membershipKey(team.id, user.id);
@@ -5026,7 +5028,7 @@ export function setupPlatformHandlers() {
         return new HttpResponse(null, { status: 204 });
       }
       if (leavesNoOwner(user.id, team.id)) {
-        return HttpResponse.json(LAST_OWNER, { status: 409 });
+        return HttpResponse.json(PROJECT_LAST_OWNER, { status: 409 });
       }
       store.memberships.set(key, { ...membership, status: "inactive", updatedAt: nowIso() });
       return new HttpResponse(null, { status: 204 });
@@ -5172,7 +5174,7 @@ export function setupPlatformHandlers() {
         return new HttpResponse(null, { status: 204 });
       }
       if (leavesNoOwner(user.id)) {
-        return HttpResponse.json(LAST_OWNER, { status: 409 });
+        return HttpResponse.json(PROJECT_LAST_OWNER, { status: 409 });
       }
       store.users.delete(user.id);
       for (const membership of store.memberships.values()) {
