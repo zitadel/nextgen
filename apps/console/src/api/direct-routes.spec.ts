@@ -230,6 +230,15 @@ describe("DirectRoutes", () => {
     expect(routes.cellFor("POST platform")).toBeUndefined();
   });
 
+  it("learns no route from a failure", async () => {
+    const { routes, sent } = routesAnswering([fromCell("us1", "eu1", 502)]);
+
+    await routes.fetch("/api/v1/platform/users/me");
+    await routes.fetch("/api/v1/platform/users/me");
+
+    expect(sent).toEqual(Array(2).fill("GET /api/v1/platform/users/me"));
+  });
+
   it("takes nothing but a cell's id from the header", async () => {
     const { routes, sent } = routesAnswering([fromCell("eu1", "../evil"), fromCell("eu1", "EU1")]);
 

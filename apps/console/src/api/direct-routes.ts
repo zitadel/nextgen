@@ -211,8 +211,13 @@ export class DirectRoutes {
     return res;
   };
 
-  /** Keeps the direct cell an answer names, when it is not the one in use. */
+  /**
+   * Keeps the direct cell an answer names, when it is not the one in use. A
+   * server's failure teaches nothing: the detour failed, and the cell it names
+   * may be why.
+   */
   private learn(key: string, res: Response, used: string | undefined): void {
+    if (res.status >= 500) return;
     const named = res.headers.get(DIRECT_CELL_HEADER);
     if (named && named !== used && CELL_ID.test(named)) this.remember(key, named);
   }
