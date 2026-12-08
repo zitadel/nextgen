@@ -138,6 +138,26 @@ const PROJECT_MEMBER_FLAGS_REFUSAL: Refusal = {
   next: [{ id: "invitation:create", help: true }],
 };
 
+/**
+ * How a `--replaces` whose type the new invitation would not keep is refused.
+ * Annotated like {@link USER_REQUIRED_REFUSAL}.
+ */
+const REPLACES_TYPE_REFUSAL: Refusal = {
+  message: "{id} is a {replaced} invitation; a replacement must keep that type",
+  hint: "Omit --type, or pass --type {replaced}. Create a new invitation instead of replacing when the type should change.",
+  next: [{ id: "invitation:create", help: true }],
+};
+
+/**
+ * How a user-activation `--replaces` with a different `--user` is refused.
+ * Annotated like {@link USER_REQUIRED_REFUSAL}.
+ */
+const REPLACES_USER_REFUSAL: Refusal = {
+  message: "{id} invites {original} to activate; a replacement must keep that user",
+  hint: "Omit --user, or pass --user {original}. Create a new invitation for a different user.",
+  next: [{ id: "invitation:create", help: true }],
+};
+
 /** Says the link cannot be read again, in the console's words. */
 const SHOWN_ONCE = "This link is shown only once. Copy it now.";
 
@@ -353,13 +373,33 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
           ? "user_activation"
           : "project_member");
 
+    // A replacement must keep the original's type (and, for user_activation,
+    // its user). The server should refuse a mismatch too; refuse here so dry
+    // runs and interactive prompts never claim otherwise.
+    if (replaced !== undefined && type !== replaced.type) {
+      throw refusalError(REPLACES_TYPE_REFUSAL, {
+        id: replaced.id,
+        replaced: replaced.type,
+      });
+    }
+
     if (type === "user_activation") {
       if (flags.relation !== undefined || flags.name !== undefined) {
         throw refusalError(USER_ACTIVATION_FLAGS_REFUSAL, {});
       }
-      const userId =
-        flags.user ??
-        (replaced?.type === "user_activation" ? replaced.user_activation.user_id : undefined);
+      const originalUserId =
+        replaced?.type === "user_activation" ? replaced.user_activation.user_id : undefined;
+      if (
+        flags.user !== undefined &&
+        originalUserId !== undefined &&
+        flags.user !== originalUserId
+      ) {
+        throw refusalError(REPLACES_USER_REFUSAL, {
+          id: replaced?.id ?? flags.replaces ?? "",
+          original: originalUserId,
+        });
+      }
+      const userId = flags.user ?? originalUserId;
       if (userId === undefined) {
         if (this.nonInteractive) {
           throw refusalError(USER_REQUIRED_REFUSAL, {});
@@ -422,7 +462,10 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
               id: "invitation:create",
               help: true,
             }),
-            initialValue: "viewer",
+            initialValue:
+              replaced?.type === "project_member"
+                ? replaced.project_member.relation
+                : "viewer",
             options: RELATIONS.map((relationOption) => {
               return {
                 value: relationOption,

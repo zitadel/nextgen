@@ -85,7 +85,12 @@ function stub({
         ? HttpResponse.json(password)
         : new HttpResponse(null, { status: passwordStatus }),
     ),
-    // Activation invite copy reads the project for its name and login URL.
+  );
+}
+
+/** Activation invite copy reads the project for its name and login URL. */
+function stubProject() {
+  server.use(
     http.get("*/api/v1/projects/:projectId", ({ params }) =>
       HttpResponse.json({
         id: params.projectId,
@@ -99,6 +104,9 @@ function stub({
 }
 
 async function renderDetail(project?: string) {
+  // Every detail load reads the selected project; stub here so tests that
+  // bypass `stub()` still get a handler (and forgotten mocks elsewhere fail).
+  stubProject();
   const router = createAppRouter({
     history: createMemoryHistory({ initialEntries: [scopedPath(`/users/${USER_ID}`, project)] }),
   });
