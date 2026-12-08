@@ -303,6 +303,18 @@ describe("LocalRuntime", () => {
       await expect(stat(join(cwd, LOCAL_RUNTIME_FILE))).resolves.toBeDefined();
     });
 
+    it("treats a record it cannot open as no record when the machine's processes cannot be listed", async ({
+      dir: cwd,
+    }) => {
+      await mkdir(join(cwd, LOCAL_RUNTIME_FILE), { recursive: true });
+
+      await at(cwd, {
+        servers: { current: async () => ({ supported: false, processes: [], error: "no ps" }) },
+      }).reset(DestroyPermit.forFolder(cwd));
+
+      await expect(stat(join(cwd, LOCAL_DATA_DIR))).rejects.toMatchObject({ code: "ENOENT" });
+    });
+
     it("deletes nothing when the record cannot be read and the machine's processes cannot be listed", async ({
       dir: cwd,
     }) => {

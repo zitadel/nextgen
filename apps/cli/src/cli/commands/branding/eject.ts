@@ -12,6 +12,7 @@ import {
 } from "@zitadel/config/defaults";
 import { BRANDING_FILE_SCHEMA_REF, META_SCHEMA_DIR } from "@zitadel/config/meta-schemas";
 
+import { isErrno } from "@/lib/errno";
 import { ZitadelError } from "@/lib/errors";
 import { Folder } from "@/lib/folder";
 import { MetaSchemas } from "@/lib/meta-schemas";
@@ -267,19 +268,22 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
      * @throws {ZitadelError} E_CONFLICT when the file exists and may not be replaced.
      */
     const write = async (relPath: string, content: string, overwrite: boolean): Promise<void> => {
-      const present = (await folder.stat(relPath)) !== undefined;
       if (dryRun) {
-        if (overwrite || !present) {
+        if (overwrite || (await folder.stat(relPath)) === undefined) {
           filesWritten.push(relPath);
         }
         return;
       }
-      if (present && !overwrite) {
-        throw new ZitadelError("E_CONFLICT", `${relPath} already exists`, {
-          hint: "Rerun with --force to replace it, or edit the existing file directly.",
-        });
+      try {
+        await folder.writeText(relPath, content, { exclusive: !overwrite });
+      } catch (error) {
+        if (isErrno(error, "EEXIST")) {
+          throw new ZitadelError("E_CONFLICT", `${relPath} already exists`, {
+            hint: "Rerun with --force to replace it, or edit the existing file directly.",
+          });
+        }
+        throw error;
       }
-      await folder.writeText(relPath, content);
       filesWritten.push(relPath);
     };
 

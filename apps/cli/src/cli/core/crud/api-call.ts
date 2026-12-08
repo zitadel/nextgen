@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { text } from "node:stream/consumers";
 
 import { ZitadelError } from "@/lib/errors";
-import { File, Folder } from "@/lib/folder";
+import { Folder } from "@/lib/folder";
 import { read } from "@/cli/core/flags";
 import { SAFE_ID } from "./shared";
 import { parseJsonObject } from "@/lib/json";
@@ -94,7 +94,7 @@ export class ApiCall {
    */
   static async readFile(path: string): Promise<string> {
     const real = await realpath(resolve(path));
-    const file = File.at(real);
+    const file = Folder.file(real);
     const found = await file.stat();
     if (found !== undefined && !found.isFile && !found.isDirectory) {
       return text(createReadStream(real));

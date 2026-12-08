@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { execa } from "execa";
 
-import { File } from "@/lib/folder";
+import { Folder } from "@/lib/folder";
 
 import { GitDidNotStartError, RepositoryError } from "./errors";
 
@@ -205,14 +205,14 @@ export class Git {
    *
    * @param path - A path relative to the directory, as git prints one, so it may climb out of it.
    * @returns Whether something is there.
-   * @throws A refusal when the folder holding it, or the entry itself, is a link.
+   * @throws A refusal when a folder on the way to it is a link that points outside its directory.
    */
   async exists(path: string): Promise<boolean> {
     if (path === "") {
       return false;
     }
     const absolute = resolve(this.dir, path);
-    const entry = await File.at(absolute).stat();
+    const entry = await Folder.file(absolute).stat();
 
     return entry !== undefined;
   }

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import {
+  access,
   copyFile,
   link,
   lstat,
@@ -13,7 +14,7 @@ import {
   rmdir,
   stat,
 } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { isErrno } from "@/lib/errno";
 
@@ -75,6 +76,16 @@ export class Folder {
   }
 
   /**
+   * The file at a full path, confined to the folder that holds it.
+   *
+   * @param path - The file's full path.
+   * @returns The file.
+   */
+  static file(path: string): File {
+    return File.at(path);
+  }
+
+  /**
    * Reads a UTF-8 text file.
    *
    * @param path - A path relative to the folder.
@@ -125,7 +136,7 @@ export class Folder {
         await handle.close();
       }
       if (options.exclusive === true) {
-        await link(temporary, target);
+        await Folder.publishExclusive(temporary, target, text, mode);
       } else {
         await rename(temporary, target);
       }
@@ -249,6 +260,8 @@ export class Folder {
    * @param to - The new path, relative to the folder.
    * @param options - Whether to replace something already at `to`.
    * @throws `EEXIST` when something is at `to` and `overwrite` is not set, and a refusal when either path leaves the folder.
+   * @remarks Without `overwrite`, the check and the move are two steps: something created at `to`
+   *   in between is replaced. Callers move to names only they write, so the race is accepted.
    */
   async move(from: string, to: string, options: { overwrite?: boolean } = {}): Promise<void> {
     const source = await this.resolved(from, false);
@@ -267,7 +280,7 @@ export class Folder {
    * @param source - The folder to copy from.
    * @param from - The folder inside `source` to copy.
    * @param to - The folder inside this one to copy into.
-   * @throws When the source holds a link.
+   * @throws When the source holds anything other than files and folders, a link included.
    */
   async copyTreeFrom(source: Folder, from: string, to: string): Promise<void> {
     const start = await source.resolved(from, true);
@@ -282,7 +295,7 @@ export class Folder {
         } else if (entry.isFile()) {
           found.push({ path, isDirectory: false });
         } else {
-          throw new Error(`${path} is a link, and linked files are not copied`);
+          throw new Error(`${path} is not a regular file or folder, so it is not copied`);
         }
       }
     }
@@ -315,6 +328,58 @@ export class Folder {
         return link;
       }
       throw error;
+    }
+  }
+
+  /**
+   * Checks that an entry can be written to.
+   *
+   * @param path - A path relative to the folder.
+   * @throws When the entry is missing, cannot be written, or leaves the folder.
+   */
+  async assertWritable(path: string): Promise<void> {
+    await access(await this.resolved(path, true), constants.W_OK);
+  }
+
+  /**
+   * Puts a written temporary file at `target` unless something is there. A hard link does it in
+   * one step, so no reader sees the file empty; a file system without hard links gets the file
+   * created exclusively and written in place instead. There a reader can see it empty while it is
+   * written, and a run killed in between leaves it empty: a caller that cannot accept that treats
+   * an empty file as absent. A write that fails removes the file it created.
+   *
+   * @param temporary - The written temporary file.
+   * @param target - Where it goes.
+   * @param text - What the temporary file holds.
+   * @param mode - The file's mode.
+   * @throws `EEXIST` when something is at `target`.
+   */
+  private static async publishExclusive(
+    temporary: string,
+    target: string,
+    text: string,
+    mode: number,
+  ): Promise<void> {
+    try {
+      await link(temporary, target);
+    } catch (error) {
+      if (isErrno(error, "EEXIST")) {
+        throw error;
+      }
+      const handle = await open(
+        target,
+        constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | (constants.O_NOFOLLOW ?? 0),
+        mode,
+      );
+      try {
+        await handle.writeFile(text, "utf8");
+        await handle.chmod(mode);
+      } catch (writeError) {
+        await handle.close();
+        await rm(target, { force: true });
+        throw writeError;
+      }
+      await handle.close();
     }
   }
 
@@ -362,7 +427,8 @@ export class Folder {
       }
       if (stats.isSymbolicLink()) {
         const target = await realpath(candidate);
-        if (target !== top && !target.startsWith(`${top}${sep}`)) {
+        const fromTop = relative(top, target);
+        if (fromTop === ".." || fromTop.startsWith(`..${sep}`) || isAbsolute(fromTop)) {
           throw Object.assign(
             new Error(
               `${candidate} is a link to a place outside the project, and the CLI does not follow it. Replace the link with a real folder or file`,
@@ -370,7 +436,7 @@ export class Folder {
             { code: "ELINK" },
           );
         }
-        reached.splice(0, reached.length, ...relative(top, target).split(sep).filter(Boolean));
+        reached.splice(0, reached.length, ...fromTop.split(sep).filter(Boolean));
       } else if (stats.isFile() && index < segments.length - 1) {
         throw Object.assign(new Error(`${candidate} is a file, not a folder`), { code: "ENOTDIR" });
       } else {
@@ -414,5 +480,89 @@ export class Folder {
       }
       throw error;
     }
+  }
+}
+
+/**
+ * One file, named by its full path, as {@link Folder.file} gives it. Every call goes through a {@link Folder} on the
+ * file's own directory, so it gets the same rules: a link that stays in that directory is
+ * followed, and one that points outside it is refused.
+ */
+export class File {
+  /** The folder that holds the file. */
+  private readonly folder: Folder;
+
+  /** The file's name inside {@link File.folder}. */
+  private readonly name: string;
+
+  /**
+   * @param path - The file's full path.
+   */
+  private constructor(path: string) {
+    this.folder = new Folder(dirname(path));
+    this.name = basename(path);
+  }
+
+  /**
+   * The file at a path.
+   *
+   * @param path - The file's full path.
+   * @returns The file.
+   */
+  static at(path: string): File {
+    return new File(path);
+  }
+
+  /**
+   * Reads the file as UTF-8 text.
+   *
+   * @returns The text, or `undefined` when the file does not exist.
+   * @throws A refusal when the file is a link that points outside its directory.
+   */
+  async readIfExists(): Promise<string | undefined> {
+    return this.folder.readIfExists(this.name);
+  }
+
+  /**
+   * Writes the file atomically, as {@link Folder.writeText} does.
+   *
+   * @param text - What to write.
+   * @param options - The file's mode, and whether an existing file is refused.
+   * @throws When `exclusive` is set and the file exists, or the file is a link that points outside its directory.
+   */
+  async writeText(
+    text: string,
+    options: { mode?: number; exclusive?: boolean } = {},
+  ): Promise<void> {
+    await this.folder.writeText(this.name, text, options);
+  }
+
+  /**
+   * Describes the file, as {@link Folder.stat} does: a link that stays in its directory is
+   * followed, and `isLink` says it was one.
+   *
+   * @returns What the entry is, or `undefined` when nothing is there.
+   */
+  async stat(): Promise<FolderEntry | undefined> {
+    return this.folder.stat(this.name);
+  }
+
+  /**
+   * Sets the file's permission bits.
+   *
+   * @param mode - The permission bits to set.
+   * @throws When the file is missing, or is a link that points outside its directory.
+   */
+  async chmod(mode: number): Promise<void> {
+    await this.folder.chmod(this.name, mode);
+  }
+
+  /**
+   * Removes the file. A link is removed itself, never followed.
+   *
+   * @param options - Whether a missing file is ignored.
+   */
+  async remove(options: { force?: boolean } = {}): Promise<void> {
+    await this.folder.remove(this.name, options);
   }
 }

@@ -343,6 +343,12 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `${{ NAME }}` reference to a project variable is not a secret and may stay on
   argv (a connection's `client_secret` takes nothing else); write it in single
   quotes, since inside double quotes the shell reads `${` as its own expansion.
+- **Links.** A command follows a symbolic link in the project that points
+  to another place in the project, such as `AGENTS.md` linked to `CLAUDE.md`.
+  It refuses to read or write through a link that points outside the project,
+  as `E_VALIDATION` with `details.original.code` `ELINK`: replace the link with a real file or
+  folder. `--file` follows a link the user typed, and reads a pipe, such as
+  `--file <(cmd)` or `--file /dev/stdin`, as a stream.
 - **Streams.** Capture stdout and stderr separately when scripting, into files
   outside the app directory: `setup` scaffolds a new app only into an empty
   directory. The machine contract is one parseable JSON object on stdout;

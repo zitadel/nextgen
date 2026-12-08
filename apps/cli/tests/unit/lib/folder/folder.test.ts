@@ -1,5 +1,15 @@
-import { chmod, lstat, mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { join, parse, relative } from "node:path";
 
 import { describe, expect } from "vitest";
 
@@ -7,7 +17,7 @@ import { it } from "@tests/fixtures";
 
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
-import { Folder } from "@/lib/folder";
+import { Folder, type FolderEntry } from "@/lib/folder";
 
 describe("Folder", () => {
   describe("readIfExists", () => {
@@ -60,6 +70,8 @@ describe("Folder", () => {
           return new Folder(dir).readIfExists("link");
         });
 
+        expect(error).toBeInstanceOf(Error);
+
         expect(error).toMatchObject({ code: "ELINK" });
       },
     );
@@ -99,6 +111,8 @@ describe("Folder", () => {
         return new Folder(dir).writeText("a.txt", "new", { exclusive: true });
       });
 
+      expect(error).toBeInstanceOf(Error);
+
       expect(error).toMatchObject({ code: "EEXIST" });
       expect(await new Folder(dir).readIfExists("a.txt")).toBe("old");
     });
@@ -115,21 +129,19 @@ describe("Folder", () => {
 
       await new Folder(dir).writeText("a.sh", "new");
 
-      expect(await new Folder(dir).stat("a.sh")).toMatchObject({ mode: 0o755 });
+      expect((await new Folder(dir).stat("a.sh"))?.mode).toBe(0o755);
     });
 
     it("gives a file the mode it is asked for", async ({ dir }) => {
       await new Folder(dir).writeText("a.txt", "x", { mode: 0o600 });
 
-      expect(await new Folder(dir).stat("a.txt")).toMatchObject({ mode: 0o600 });
+      expect((await new Folder(dir).stat("a.txt"))?.mode).toBe(0o600);
     });
 
     it("gives a new file the default mode for the umask", async ({ dir }) => {
       await new Folder(dir).writeText("new.txt", "x");
 
-      expect(await new Folder(dir).stat("new.txt")).toMatchObject({
-        mode: 0o666 & ~process.umask(),
-      });
+      expect((await new Folder(dir).stat("new.txt"))?.mode).toBe(0o666 & ~process.umask());
     });
 
     it("refuses a path that leaves its folder", async ({ dir }) => {
@@ -139,6 +151,8 @@ describe("Folder", () => {
       const error = await rejectionOf(() => {
         return new Folder(folder).writeText("../escape.txt", "x");
       });
+
+      expect(error).toBeInstanceOf(Error);
 
       expect(error).toMatchObject({ code: "EOUTSIDE" });
       expect(await new Folder(dir).stat("escape.txt")).toBeUndefined();
@@ -157,6 +171,8 @@ describe("Folder", () => {
           return new Folder(folder).writeText("link/x.txt", "pwned");
         });
 
+        expect(error).toBeInstanceOf(Error);
+
         expect(error).toMatchObject({ code: "ELINK" });
         expect(await new Folder(outside).stat("x.txt")).toBeUndefined();
       },
@@ -171,6 +187,8 @@ describe("Folder", () => {
         const error = await rejectionOf(() => {
           return new Folder(dir).writeText("a.txt", "new");
         });
+
+        expect(error).toBeInstanceOf(Error);
 
         expect(error).toMatchObject({ code: "ELINK" });
         expect(await readFile(join(other, "secret.txt"), "utf8")).toBe("original");
@@ -240,6 +258,8 @@ describe("Folder", () => {
         return new Folder(dir).writeText("f/x", "y");
       });
 
+      expect(error).toBeInstanceOf(Error);
+
       expect(error).toMatchObject({ code: "ENOTDIR" });
     });
   });
@@ -265,8 +285,17 @@ describe("Folder", () => {
 
       const folder = new Folder(dir);
 
-      expect(await folder.stat("f")).toMatchObject({ isFile: true, isDirectory: false, size: 3 });
-      expect(await folder.stat("d")).toMatchObject({ isFile: false, isDirectory: true });
+      expect(kindOf(await folder.stat("f"))).toEqual({
+        isLink: false,
+        isFile: true,
+        isDirectory: false,
+      });
+      expect((await folder.stat("f"))?.size).toBe(3);
+      expect(kindOf(await folder.stat("d"))).toEqual({
+        isLink: false,
+        isFile: false,
+        isDirectory: true,
+      });
     });
 
     it("reports the modification time and owner of an entry", async ({ dir }) => {
@@ -275,7 +304,7 @@ describe("Folder", () => {
 
       const entry = await new Folder(dir).stat("f");
 
-      expect(entry).toMatchObject({ mtimeMs: native.mtimeMs, uid: native.uid });
+      expect([entry?.mtimeMs, entry?.uid]).toEqual([native.mtimeMs, native.uid]);
     });
 
     it("answers undefined for a missing path", async ({ dir }) => {
@@ -290,7 +319,7 @@ describe("Folder", () => {
 
         const entry = await new Folder(dir).stat("AGENTS.md");
 
-        expect(entry).toMatchObject({ isLink: true, isFile: true, isDirectory: false });
+        expect(kindOf(entry)).toEqual({ isLink: true, isFile: true, isDirectory: false });
       },
     );
 
@@ -302,7 +331,7 @@ describe("Folder", () => {
 
         const entry = await new Folder(dir).stat("app");
 
-        expect(entry).toMatchObject({ isLink: true, isDirectory: true });
+        expect(kindOf(entry)).toEqual({ isLink: true, isFile: false, isDirectory: true });
       },
     );
 
@@ -314,7 +343,7 @@ describe("Folder", () => {
 
         const entry = await new Folder(dir).stat("link");
 
-        expect(entry).toMatchObject({ isLink: true, isFile: false, isDirectory: false });
+        expect(kindOf(entry)).toEqual({ isLink: true, isFile: false, isDirectory: false });
       },
     );
 
@@ -325,7 +354,7 @@ describe("Folder", () => {
 
         const entry = await new Folder(dir).stat("link");
 
-        expect(entry).toMatchObject({ isLink: true, isFile: false, isDirectory: false });
+        expect(kindOf(entry)).toEqual({ isLink: true, isFile: false, isDirectory: false });
       },
     );
 
@@ -337,7 +366,56 @@ describe("Folder", () => {
 
         const entry = await new Folder(join(dir, "linked")).stat("a.txt");
 
-        expect(entry).toMatchObject({ isLink: false, isFile: true });
+        expect(kindOf(entry)).toEqual({ isLink: false, isFile: true, isDirectory: false });
+      },
+    );
+  });
+
+  describe("at the top of the disk", () => {
+    it.skipIf(process.platform === "win32")(
+      "follows a link that stays on the disk",
+      async ({ dir }) => {
+        await writeFile(join(dir, "f"), "x");
+        await symlink("f", join(dir, "l"));
+        const real = await realpath(dir);
+
+        const entry = await new Folder(parse(real).root).stat(
+          relative(parse(real).root, join(real, "l")),
+        );
+
+        expect(kindOf(entry)).toEqual({ isLink: true, isFile: true, isDirectory: false });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "follows a link to a folder whose name starts with two dots",
+      async ({ dir }) => {
+        await mkdir(join(dir, "..data"));
+        await writeFile(join(dir, "..data", "a.txt"), "x");
+        await symlink("..data", join(dir, "data"));
+
+        expect(await new Folder(dir).readIfExists("data/a.txt")).toBe("x");
+      },
+    );
+  });
+
+  describe("assertWritable", () => {
+    it("accepts a folder it can write to", async ({ dir }) => {
+      await expect(new Folder(dir).assertWritable(".")).resolves.toBeUndefined();
+    });
+
+    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+      "refuses a folder it cannot write to",
+      async ({ dir }) => {
+        await mkdir(join(dir, "locked"));
+        await chmod(join(dir, "locked"), 0o500);
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).assertWritable("locked");
+        });
+
+        expect(error).toBeInstanceOf(Error);
+        expect(error).toMatchObject({ code: "EACCES" });
       },
     );
   });
@@ -350,7 +428,7 @@ describe("Folder", () => {
 
         await new Folder(dir).chmod("a.txt", 0o600);
 
-        expect(await new Folder(dir).stat("a.txt")).toMatchObject({ mode: 0o600 });
+        expect((await new Folder(dir).stat("a.txt"))?.mode).toBe(0o600);
       },
     );
 
@@ -365,8 +443,10 @@ describe("Folder", () => {
           return new Folder(dir).chmod("link", 0o600);
         });
 
+        expect(error).toBeInstanceOf(Error);
+
         expect(error).toMatchObject({ code: "ELINK" });
-        expect(await new Folder(other).stat("secret.txt")).toMatchObject({ mode: 0o644 });
+        expect((await new Folder(other).stat("secret.txt"))?.mode).toBe(0o644);
       },
     );
 
@@ -374,6 +454,8 @@ describe("Folder", () => {
       const error = await rejectionOf(() => {
         return new Folder(dir).chmod("missing", 0o600);
       });
+
+      expect(error).toBeInstanceOf(Error);
 
       expect(error).toMatchObject({ code: "ENOENT" });
     });
@@ -383,7 +465,7 @@ describe("Folder", () => {
     it("creates a folder, and the folders above it", async ({ dir }) => {
       await new Folder(dir).mkdir("a/b");
 
-      expect(await new Folder(dir).stat("a/b")).toMatchObject({ isDirectory: true });
+      expect((await new Folder(dir).stat("a/b"))?.isDirectory).toBe(true);
     });
 
     it("leaves a folder that already exists alone, with its mode", async ({ dir }) => {
@@ -392,7 +474,7 @@ describe("Folder", () => {
 
       await new Folder(dir).mkdir("existing", { private: true });
 
-      expect(await new Folder(dir).stat("existing")).toMatchObject({ mode: 0o755 });
+      expect((await new Folder(dir).stat("existing"))?.mode).toBe(0o755);
     });
 
     it("refuses to create a folder where a file already is", async ({ dir }) => {
@@ -401,6 +483,8 @@ describe("Folder", () => {
       const error = await rejectionOf(() => {
         return new Folder(dir).mkdir("f");
       });
+
+      expect(error).toBeInstanceOf(Error);
 
       expect(error).toMatchObject({ message: "f exists and is not a folder" });
     });
@@ -413,6 +497,8 @@ describe("Folder", () => {
         const error = await rejectionOf(() => {
           return new Folder(dir).mkdir("dangling");
         });
+
+        expect(error).toBeInstanceOf(Error);
 
         expect(error).toMatchObject({ code: "ENOENT" });
         expect(await readdir(dir)).toEqual(["dangling"]);
@@ -427,7 +513,7 @@ describe("Folder", () => {
       const folder = await Folder.create(target);
 
       expect(folder.rootDir).toBe(target);
-      expect(await new Folder(dir).stat("x/y")).toMatchObject({ isDirectory: true });
+      expect((await new Folder(dir).stat("x/y"))?.isDirectory).toBe(true);
     });
 
     it("leaves a folder that already exists in place", async ({ dir }) => {
@@ -526,7 +612,9 @@ describe("Folder", () => {
           return new Folder(project).copyTreeFrom(new Folder(bundle), "skill", "skill");
         });
 
-        expect(error).toMatchObject({ message: expect.stringContaining("link") });
+        expect(error).toBeInstanceOf(Error);
+
+        expect(error).toMatchObject({ message: expect.stringContaining("not a regular file") });
         expect(await new Folder(project).stat("skill/leak.txt")).toBeUndefined();
       },
     );
@@ -544,6 +632,8 @@ describe("Folder", () => {
         const error = await rejectionOf(() => {
           return new Folder(project).copyTreeFrom(new Folder(bundle), "skill", "linked/skill");
         });
+
+        expect(error).toBeInstanceOf(Error);
 
         expect(error).toMatchObject({ code: "ELINK" });
         expect(await readdir(other)).toEqual([]);
@@ -564,9 +654,26 @@ describe("Folder", () => {
           return new Folder(project).copyTreeFrom(new Folder(bundle), "skill", "skill");
         });
 
-        expect(error).toMatchObject({ message: expect.stringContaining("link") });
+        expect(error).toBeInstanceOf(Error);
+
+        expect(error).toMatchObject({ message: expect.stringContaining("not a regular file") });
         expect(await new Folder(project).readIfExists("skill/installed.txt")).toBe("installed");
       },
     );
   });
 });
+
+/**
+ * The kind of an entry, so a test compares the three flags whole.
+ *
+ * @param entry - What {@link Folder.stat} answered.
+ * @returns Whether it is a link, a file and a folder.
+ */
+function kindOf(
+  entry: FolderEntry | undefined,
+): Pick<FolderEntry, "isLink" | "isFile" | "isDirectory"> | undefined {
+  if (entry === undefined) {
+    return undefined;
+  }
+  return { isLink: entry.isLink, isFile: entry.isFile, isDirectory: entry.isDirectory };
+}

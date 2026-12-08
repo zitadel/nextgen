@@ -33,13 +33,15 @@ export async function detectDevPort(cwd: string, pkg: PackageJson): Promise<numb
  *
  * @param cwd - The project folder.
  * @returns The port, or `undefined` when neither file sets one.
- * @throws A refusal when either file is a link, and any failure to read other than the file missing.
  */
 async function portFromEnvFile(cwd: string): Promise<number | undefined> {
   const folder = new Folder(cwd);
   for (const candidate of [".env.local", ".env"]) {
-    const contents = (await folder.readIfExists(candidate)) ?? "";
-    const rawPort = contents.match(/^\s*PORT\s*=\s*(\d+)/m)?.[1];
+    const contents = await folder.readIfExists(candidate).catch(() => {
+      // A file that cannot be read sets no port: detection falls back to the default.
+      return undefined;
+    });
+    const rawPort = contents?.match(/^\s*PORT\s*=\s*(\d+)/m)?.[1];
     if (rawPort) {
       return Number.parseInt(rawPort, 10);
     }

@@ -2,7 +2,7 @@ import { dirname } from "node:path";
 
 import { LocalServerError } from "../local-server-error";
 import { isErrno } from "@/lib/errno";
-import { File, Folder } from "@/lib/folder";
+import { Folder } from "@/lib/folder";
 import { type Clock, SystemClock } from "@/lib/clock";
 
 type LockOptions = Readonly<{
@@ -51,7 +51,7 @@ export async function tryLock(lockFile: string): Promise<(() => Promise<void>) |
         // Only the owner's own lock is removed, so a release that comes after
         // someone else has taken the lock over cannot remove theirs.
         if ((await readOwner(lockFile)) === process.pid) {
-          await File.at(lockFile).remove({ force: true });
+          await Folder.file(lockFile).remove({ force: true });
         }
       };
     } catch (error) {
@@ -77,7 +77,7 @@ export async function tryLock(lockFile: string): Promise<(() => Promise<void>) |
  * @throws An error with the code `EEXIST` when the file is there.
  */
 async function createOwned(file: string): Promise<void> {
-  await File.at(file).writeText(String(process.pid), {
+  await Folder.file(file).writeText(String(process.pid), {
     mode: 0o600,
     exclusive: true,
   });
@@ -92,7 +92,7 @@ export const UNWRITTEN_LOCK_MS = 10_000;
  * is left alone; one that stays so is a start that died between the two.
  */
 async function isUnwritten(lockFile: string): Promise<boolean> {
-  const entry = await File.at(lockFile).stat();
+  const entry = await Folder.file(lockFile).stat();
   return entry !== undefined && Date.now() - entry.mtimeMs > UNWRITTEN_LOCK_MS;
 }
 
@@ -114,7 +114,7 @@ export async function clearStale(
   }
   try {
     if ((await readOwner(lockFile)) === staleOwner) {
-      await File.at(lockFile).remove({ force: true });
+      await Folder.file(lockFile).remove({ force: true });
     }
   } finally {
     await release();
@@ -148,7 +148,7 @@ async function takeGuard(guardFile: string): Promise<(() => Promise<void>) | und
     try {
       await createOwned(file);
       return async () => {
-        await File.at(file).remove({ force: true });
+        await Folder.file(file).remove({ force: true });
       };
     } catch (error) {
       if (!isErrno(error, "EEXIST")) {
@@ -194,7 +194,7 @@ async function acquireLock(lockFile: string, options: LockOptions): Promise<() =
  */
 async function readOwner(lockFile: string): Promise<number | undefined> {
   try {
-    const text = await File.at(lockFile).readIfExists();
+    const text = await Folder.file(lockFile).readIfExists();
     const pid = Number.parseInt(text ?? "", 10);
     if (Number.isInteger(pid) && pid > 0) {
       return pid;

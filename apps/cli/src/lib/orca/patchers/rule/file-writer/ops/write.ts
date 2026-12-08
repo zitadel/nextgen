@@ -39,7 +39,6 @@ export class WriteOp extends Operation<"write"> {
 
     return this.file(source, this.op.contents, {
       mode: this.op.mode,
-      atomic: true,
     });
   }
 }

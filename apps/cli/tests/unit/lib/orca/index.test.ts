@@ -211,6 +211,16 @@ describe("Orca detection", () => {
     });
   });
 
+  it("treats a .gitignore it cannot read as not fresh, rather than failing", async ({ dir }) => {
+    await mkdir(join(dir, ".gitignore"));
+
+    await expect(inspectScaffoldTarget(dir, LocalRuntime.DIR)).resolves.toEqual({
+      scaffoldable: false,
+      reason: "Directory is not empty (contains .gitignore).",
+      entries: [".gitignore"],
+    });
+  });
+
   it("rejects project state and arbitrary files as fresh scaffold targets", async ({ dir }) => {
     const withSecret = join(dir, "secret");
     await mkdir(join(withSecret, ".zitadel"), { recursive: true });

@@ -200,7 +200,8 @@ async function createLocalAdmin(cwd: string): Promise<LocalAdmin> {
 
 /**
  * Writes the admin file owner-only, reporting `false` when another run got there first. The file
- * is created exclusively, so only one run can create it and no one ever reads it half written.
+ * is created exclusively, so only one run can create it. A file system without hard links writes
+ * it in place, so there a run killed mid-write can leave it empty (see `Folder.writeText`).
  *
  * @param cwd - The directory the admin lives in.
  * @param content - What the admin file holds.

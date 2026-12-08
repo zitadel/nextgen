@@ -3,7 +3,7 @@ import { copyFile, realpath, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-import { File, Folder } from "@/lib/folder";
+import { Folder } from "@/lib/folder";
 import { Git } from "./git";
 import type { Check } from "./operation";
 import { CurrentCommit } from "./operations/current-commit";
@@ -98,7 +98,7 @@ export class StagingArea {
       developers.dir,
       (await developers.run(["rev-parse", "--git-path", "index"])).text(),
     );
-    if ((await File.at(index).stat()) !== undefined) {
+    if ((await Folder.file(index).stat()) !== undefined) {
       await copyFile(index, this.index);
       const { atime, mtime } = await stat(index);
       await utimes(this.index, atime, mtime);

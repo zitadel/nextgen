@@ -5,7 +5,7 @@ import { text } from "node:stream/consumers";
 import { Flags, type Command, type Interfaces, Parser } from "@oclif/core";
 
 import { ZitadelError } from "@/lib/errors";
-import { File } from "@/lib/folder";
+import { Folder } from "@/lib/folder";
 import { parseJsonObject, wordOf } from "@/lib/json";
 import { kebab } from "@/lib/names";
 import { environmentFlags } from "./environment-flags";
@@ -517,7 +517,7 @@ export class Input {
     }
     const path = trimmed.replace(/^@|^file:\/\//u, "");
     try {
-      const file = File.at(await realpath(resolve(path)));
+      const file = Folder.file(await realpath(resolve(path)));
       const found = await file.stat();
       if (found === undefined) {
         throw new Error(`ENOENT: no such file or directory, open '${path}'`);

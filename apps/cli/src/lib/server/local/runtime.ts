@@ -1,11 +1,11 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "./local-server-error";
 
-import { File, Folder } from "@/lib/folder";
+import { Folder } from "@/lib/folder";
 import { parseJsonObject } from "@/lib/json";
 import { ancestors } from "@/lib/paths";
 import { EMPTY_SUMMARY, type EnvSummary, isEnvSummary, LOCAL_DEFAULTS } from "./env-vars";
@@ -206,20 +206,17 @@ export async function ensureLocalState(cwd: string): Promise<LocalRuntimePaths> 
 }
 
 /**
- * Checks that the server's data directory can be created, by writing and removing a probe file
- * in the closest directory above it that exists.
+ * Checks that the server's data directory can be created, by checking that the closest
+ * directory above it that exists can be written to.
  *
  * @param cwd - The directory the server runs from.
- * @returns The directory the state goes in and the directory the probe was written to.
+ * @returns The directory the state goes in and the directory that was checked.
  * @throws When that directory cannot be written, or something that is not a directory is in the way.
  */
 export async function assertLocalStateWritable(cwd: string): Promise<WritablePathProbe> {
   const paths = localRuntimePaths(cwd);
   const checkedPath = await nearestExistingDirectory(paths.dataDir);
-  const folder = new Folder(checkedPath);
-  const probe = `.writable-probe-${randomUUID()}`;
-  await folder.writeText(probe, "", { exclusive: true });
-  await folder.remove(probe, { force: true });
+  await new Folder(checkedPath).assertWritable(".");
   return { targetPath: paths.dataDir, checkedPath };
 }
 
@@ -297,7 +294,7 @@ export async function findUpward(
  */
 async function isOwnFile(path: string): Promise<boolean> {
   try {
-    const entry = await File.at(path).stat();
+    const entry = await Folder.file(path).stat();
     if (entry === undefined) {
       return false;
     }
@@ -595,7 +592,7 @@ function normalizeRuntimeMetadata(
  */
 async function nearestExistingDirectory(path: string): Promise<string> {
   for (const current of ancestors(path)) {
-    const info = await File.at(current).stat();
+    const info = await Folder.file(current).stat();
     if (info === undefined) {
       continue;
     }

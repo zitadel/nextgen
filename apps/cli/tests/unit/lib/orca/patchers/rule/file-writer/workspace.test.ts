@@ -61,24 +61,19 @@ describe("Workspace", () => {
     },
   );
 
-  for (const atomic of [false, true]) {
-    it(`keeps the mode of a file a plain edit rewrites (atomic: ${String(atomic)})`, async ({
-      dir,
-    }) => {
-      await new Folder(dir).writeText("run.sh", "old");
-      await new Folder(dir).chmod("run.sh", 0o755);
+  it("keeps the mode of a file a plain edit rewrites", async ({ dir }) => {
+    await new Folder(dir).writeText("run.sh", "old");
+    await new Folder(dir).chmod("run.sh", 0o755);
 
-      await workspaceIn(dir).commit({
-        kind: "file",
-        path: join(dir, "run.sh"),
-        before: "old",
-        next: "new",
-        atomic,
-      });
-
-      expect((await new Folder(dir).stat("run.sh"))?.mode).toBe(0o755);
+    await workspaceIn(dir).commit({
+      kind: "file",
+      path: join(dir, "run.sh"),
+      before: "old",
+      next: "new",
     });
-  }
+
+    expect((await new Folder(dir).stat("run.sh"))?.mode).toBe(0o755);
+  });
 
   it("locates the first candidate that exists, in order", async ({ dir }) => {
     await new Folder(dir).writeText("second", "x");
@@ -163,7 +158,6 @@ describe("Workspace", () => {
       path,
       before: undefined,
       next: "n",
-      atomic: true,
     });
 
     expect(await new Folder(dir).list(".")).toEqual(["x"]);

@@ -1,4 +1,3 @@
-import { readdir } from "node:fs/promises";
 import { basename, dirname, relative, resolve } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
@@ -438,7 +437,7 @@ export async function inspectScaffoldTarget(
  *
  * @param cwd - The project directory.
  * @returns Whether the directory can be scaffolded into, or created.
- * @throws A refusal when the folder above it is a link, and any other failure to look.
+ * @throws A refusal when a link above it points outside its folder, and any other failure to look.
  */
 export async function isDirectoryOrMissing(cwd: string): Promise<boolean> {
   const path = resolve(cwd);
@@ -467,21 +466,25 @@ async function isLocalRuntimeEntry(
   localDirectory: string,
 ): Promise<boolean> {
   const folder = new Folder(cwd);
-  if (name === dirname(localDirectory)) {
-    const inside = await folder.list(name);
-    return (
-      inside?.every((entry) => {
-        return entry === basename(localDirectory);
-      }) === true
-    );
-  }
-  if (name === ".gitignore") {
-    const text = await folder.readIfExists(name);
-    return (
-      text?.split(/\r?\n/).every((line) => {
-        return ["", `${localDirectory}/`].includes(line.trim());
-      }) === true
-    );
+  try {
+    if (name === dirname(localDirectory)) {
+      const inside = await folder.list(name);
+      return (
+        inside?.every((entry) => {
+          return entry === basename(localDirectory);
+        }) === true
+      );
+    }
+    if (name === ".gitignore") {
+      const text = await folder.readIfExists(name);
+      return (
+        text?.split(/\r?\n/).every((line) => {
+          return ["", `${localDirectory}/`].includes(line.trim());
+        }) === true
+      );
+    }
+  } catch {
+    // Not a directory, or not a readable file: not what `start` wrote.
   }
   return false;
 }
@@ -501,14 +504,14 @@ type DirectoryListing = ReadonlyMap<string, ReadonlySet<string> | undefined>;
  */
 async function listEntries(cwd: string): Promise<DirectoryListing> {
   const folder = new Folder(cwd);
-  // `Folder` has no answer for "is this a link", and `stat` refuses one, so the
-  // kind of each entry is read here, without following links.
-  const entries = await readdir(cwd, { withFileTypes: true });
+  const names = (await folder.list(".")) ?? [];
   return new Map(
     await Promise.all(
-      entries.map(async (entry) => {
-        const inside = entry.isDirectory() ? await folder.list(entry.name) : undefined;
-        return [entry.name, inside === undefined ? undefined : new Set(inside)] as const;
+      names.map(async (name) => {
+        const entry = await folder.stat(name);
+        const isFolder = entry?.isDirectory === true && !entry.isLink;
+        const inside = isFolder ? await folder.list(name) : undefined;
+        return [name, inside === undefined ? undefined : new Set(inside)] as const;
       }),
     ),
   );

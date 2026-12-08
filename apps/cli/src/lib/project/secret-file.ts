@@ -1,6 +1,6 @@
 import { dirname, relative } from "node:path";
 
-import { File, Folder } from "@/lib/folder";
+import { Folder } from "@/lib/folder";
 import { warnings } from "@/lib/ui";
 
 /** A file that may carry a credential is owner read/write only. */
@@ -44,7 +44,7 @@ export class SecretFile {
    */
   static async enforceMode(path: string, mode: number): Promise<void> {
     try {
-      await File.at(path).chmod(mode);
+      await Folder.file(path).chmod(mode);
     } catch (error) {
       warnings.report(
         `Wrote ${path} but could not set it to ${mode.toString(8).padStart(4, "0")} (${(error as NodeJS.ErrnoException).code ?? "unknown"}); its permissions may be broader than intended.`,
@@ -61,7 +61,7 @@ export class SecretFile {
    * @throws Any `stat` error, such as the file being missing.
    */
   static async isSecure(path: string): Promise<boolean> {
-    const entry = await File.at(path).stat();
+    const entry = await Folder.file(path).stat();
     if (entry === undefined) {
       throw new Error(`${path} does not exist`);
     }

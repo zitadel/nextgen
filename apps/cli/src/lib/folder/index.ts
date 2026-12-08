@@ -1,2 +1,1 @@
-export { File } from "./file";
-export { Folder, type FolderEntry } from "./folder";
+export { type File, Folder, type FolderEntry } from "./folder";
