@@ -9487,6 +9487,17 @@
             },
             {
               "kind": "method",
+              "name": "readIdentityAgain",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Forgets the last read and starts a new one, for when what the page shows may be out of date."
+            },
+            {
+              "kind": "method",
               "name": "maybeLoadIdentity",
               "privacy": "private",
               "return": {

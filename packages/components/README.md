@@ -384,7 +384,8 @@ another tab or by expiring, signs out without an error. It renders only once
 the read names a user: while it loads, when there is no session or it cannot
 be read, and once signed out without a `post-sign-out-url`, it renders
 nothing. It reads the session when a project first resolves, and again when
-another tab of the site signs in or out, so a sign-in elsewhere shows in place.
+another tab of the site signs in or out, when it is attached again, and when
+the Back button restores the page, so a sign-in elsewhere shows in place.
 When another tab ends the session or signs in someone else, a page whose
 `<zitadel-logout>` or `<zitadel-session>` showed a user reloads, so anything
 typed on it and not saved is lost. A page that showed no user stays as it is,

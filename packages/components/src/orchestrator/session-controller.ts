@@ -115,8 +115,7 @@ export class SessionController implements ReactiveController {
     if (this.loading) {
       return;
     }
-    this.identityRequested = false;
-    this.maybeLoadIdentity();
+    this.readIdentityAgain();
   };
 
   /**
@@ -209,6 +208,7 @@ export class SessionController implements ReactiveController {
       this.loading = false;
       this.host.requestUpdate();
       void emit(this.host, "zitadel-session-error", detail);
+      this.readIdentityAgain();
       return false;
     }
 
@@ -223,6 +223,14 @@ export class SessionController implements ReactiveController {
       { waitForListeners: true },
     );
     return true;
+  }
+
+  /**
+   * Forgets the last read and starts a new one, for when what the page shows may be out of date.
+   */
+  private readIdentityAgain(): void {
+    this.identityRequested = false;
+    this.maybeLoadIdentity();
   }
 
   /**

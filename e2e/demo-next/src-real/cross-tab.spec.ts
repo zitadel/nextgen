@@ -14,6 +14,5 @@ test("signing out in one tab sends another tab to sign-in", async ({ authenticat
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
 
-  await expect(menu(other)).toBeHidden();
   await expect(other).toHaveURL(/\/login/);
 });

@@ -3,6 +3,7 @@ import { it as base, describe, expect, vi } from "vitest";
 import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
 
 import { SESSION_CHANNEL_NAME, SessionBroadcast, type SessionChangeDetail } from "./broadcast.js";
+import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
 
 /**
  * Builds a target that stands in for the page's document.
@@ -37,32 +38,9 @@ function heardOn(target: EventTarget): (SessionChangeDetail | null)[] {
 type Listening = (target: EventTarget, view?: EventTarget) => SessionBroadcast;
 
 /**
- * Another tab of the site, open on the session channel.
- */
-interface OtherTab {
-  /**
-   * Every message this tab has heard on the channel so far, in order.
-   */
-  readonly heard: readonly unknown[];
-
-  /**
-   * Posts a message on the channel, as another tab does.
-   *
-   * @param message - The message to post.
-   */
-  post(message: unknown): void;
-}
-
-/**
  * The fixtures of this spec.
  */
-interface BroadcastFixtures {
-  /**
-   * Another tab of the site, open on the session channel for the length of the test, and closed
-   * once the test is done.
-   */
-  otherTab: OtherTab;
-
+interface BroadcastFixtures extends OtherTabFixtures {
   /**
    * Starts broadcasts on real channels, and closes every one of them once the test is done.
    */
@@ -70,21 +48,7 @@ interface BroadcastFixtures {
 }
 
 const it = base.extend<BroadcastFixtures>({
-  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-  otherTab: async ({}, use) => {
-    const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    const heard: unknown[] = [];
-    channel.addEventListener("message", (message) => {
-      heard.push(message.data);
-    });
-    await use({
-      heard,
-      post: (message) => {
-        channel.postMessage(message);
-      },
-    });
-    channel.close();
-  },
+  otherTab,
   // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
   listening: async ({}, use) => {
     const started: SessionBroadcast[] = [];

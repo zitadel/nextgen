@@ -4,9 +4,9 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 
-import { SESSION_CHANNEL_NAME } from "../session/broadcast.js";
 import "./zitadel-session.js";
 import type { ZitadelSession } from "./zitadel-session.js";
+import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
 
 /**
  * jsdom-friendly behaviour for `<zitadel-session>`. Identity is fetched from
@@ -134,23 +134,6 @@ afterAll(() => {
 });
 
 /**
- * Another tab of the site, open on the session channel.
- */
-interface OtherTab {
-  /**
-   * Every message this tab has heard on the channel so far, in order.
-   */
-  readonly heard: readonly unknown[];
-
-  /**
-   * Posts a message on the channel, as another tab does.
-   *
-   * @param message - The message to post.
-   */
-  post(message: unknown): void;
-}
-
-/**
  * A session read the server holds until the test lets it go.
  */
 interface HeldRead {
@@ -163,13 +146,7 @@ interface HeldRead {
 /**
  * The fixtures of this spec.
  */
-interface SessionFixtures {
-  /**
-   * Another tab of the site, open on the session channel for the length of the test, and closed
-   * once the test is done.
-   */
-  otherTab: OtherTab;
-
+interface SessionFixtures extends OtherTabFixtures {
   /**
    * Holds the next session read until the test releases it, and releases it once the test is
    * done if the test has not.
@@ -178,21 +155,7 @@ interface SessionFixtures {
 }
 
 const it = base.extend<SessionFixtures>({
-  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-  otherTab: async ({}, use) => {
-    const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    const heard: unknown[] = [];
-    channel.addEventListener("message", (message) => {
-      heard.push(message.data);
-    });
-    await use({
-      heard,
-      post: (message) => {
-        channel.postMessage(message);
-      },
-    });
-    channel.close();
-  },
+  otherTab,
   // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
   heldRead: async ({}, use) => {
     let release = (): void => {};
@@ -308,6 +271,22 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".error")).toBeNull();
     expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
       "alice@acme.com",
+    );
+  });
+
+  it("keeps the user and shows the load error when a later read fails", async () => {
+    const element = mount();
+    await flush(element);
+
+    sessionStatus = 500;
+    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    await flush(element);
+
+    expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
+      "alice@acme.com",
+    );
+    expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
+      "Could not load the session. Please try again.",
     );
   });
 
@@ -453,6 +432,21 @@ describe("<zitadel-session>", () => {
     expect(otherTab.heard).toEqual([]);
     expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
       "Sign-out failed. Please try again.",
+    );
+  });
+
+  it("reads the session again once a sign-out fails", async ({ heldRead }) => {
+    revokeStatus = 500;
+    const element = mount();
+    await element.updateComplete;
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await flush(element);
+    heldRead.release();
+    await flush(element);
+
+    expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
+      "alice@acme.com",
     );
   });
 

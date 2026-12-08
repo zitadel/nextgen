@@ -1,5 +1,4 @@
 import { webcrypto } from "node:crypto";
-import { SESSION_CHANNEL_NAME } from "../session/broadcast.js";
 import {
   applyBranding,
   applyPasskey,
@@ -38,6 +37,7 @@ import {
   type MockInstance,
 } from "vitest";
 
+import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
 import "./zitadel-login.js";
 import type { ZlAlert } from "../atoms/zl-alert.js";
 import type { ZlField } from "../atoms/zl-field.js";
@@ -48,50 +48,8 @@ import { en } from "./locales/en.js";
 
 const API_BASE = "https://flow.test.invalid";
 
-/**
- * Another tab of the site, open on the session channel.
- */
-interface OtherTab {
-  /**
-   * Every message this tab has heard on the channel so far, in order.
-   */
-  readonly heard: readonly unknown[];
-
-  /**
-   * Posts a message on the channel, as another tab does.
-   *
-   * @param message - The message to post.
-   */
-  post(message: unknown): void;
-}
-
-/**
- * The fixtures every test of this spec can use.
- */
-interface OtherTabFixtures {
-  /**
-   * Another tab of the site, open on the session channel for the length of the test, and closed
-   * once the test is done.
-   */
-  otherTab: OtherTab;
-}
-
 const it = base.extend<OtherTabFixtures>({
-  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-  otherTab: async ({}, use) => {
-    const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    const heard: unknown[] = [];
-    channel.addEventListener("message", (message) => {
-      heard.push(message.data);
-    });
-    await use({
-      heard,
-      post: (message) => {
-        channel.postMessage(message);
-      },
-    });
-    channel.close();
-  },
+  otherTab,
 });
 
 let mock: MockHandle = setupMockHandlers();
