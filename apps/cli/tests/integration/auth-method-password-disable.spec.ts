@@ -305,7 +305,8 @@ describe("auth-method password disable", () => {
                 {
                   path: FLOW_FILE,
                   rule: "schema/fields-resolve",
-                  message: 'step "invite-password": "password" is not an enabled authentication method',
+                  message:
+                    'step "invite-password": "password" is not an enabled authentication method',
                   step: "invite-password",
                 },
               ],
