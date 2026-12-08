@@ -1,7 +1,8 @@
 # Software Catalog datastores for one environment's Aurora clusters: the cp
 # (its global writer and the read-only copies cells read) and one per cell.
-# zitadel.server depends on each, declared from the datastore side so the
-# service's own catalog entry stays untouched.
+# The catalog API takes no dependsOn/dependencyOf on datastores (only
+# componentOf, lifecycle, tier, type); the zitadel.server -> datastore edge
+# comes from APM once the remapping rule below names the inferred entities.
 #
 # APM names an inferred datastore by peer.db.name alone, the database name,
 # which on preview is one per branch (preview_<branch>_<hash>). The DB spans
@@ -72,10 +73,9 @@ resource "datadog_software_catalog" "datastore" {
       ]
     }
     spec = {
-      lifecycle    = var.stage
-      tier         = var.tier
-      type         = "postgres"
-      dependencyOf = ["service:${var.service}"]
+      lifecycle = var.stage
+      tier      = var.tier
+      type      = "postgres"
     }
     datadog = {
       logs = [{

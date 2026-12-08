@@ -172,7 +172,12 @@ jobs:
           rc=0
           tofu -chdir="infra/${{ matrix.root }}" init -input=false >/dev/null
           tofu -chdir="infra/${{ matrix.root }}" apply -auto-approve -no-color >apply.log 2>&1 || rc=$?
-          grep -E '^(Apply complete|Error|│ Error)|: (Creating|Modifying|Destroying|Creation complete|Modifications complete|Destruction complete)' apply.log \
+          # Resource ids are dropped. Errors come last in the log; from the
+          # first one on every non-blank line is kept, so the provider's
+          # detail (the API's answer) shows.
+          awk '/^(│ )?Error/ { err = 1 }
+               err && !/^[[:space:]│]*$/ { print; next }
+               /^Apply complete|: (Creating|Modifying|Destroying|Creation complete|Modifications complete|Destruction complete)/ { print }' apply.log \
             | sed -E 's/\[id=[^]]*\]//' || true
           rm -f apply.log
           exit "$rc"
