@@ -12,12 +12,6 @@ variable "cell_cluster_ids" {
   type        = object({ eu1 = string, us1 = string })
 }
 
-variable "service" {
-  description = "The APM service that depends on the datastores."
-  type        = string
-  default     = "zitadel.server"
-}
-
 variable "stage" {
   description = "Catalog lifecycle: development for preview, production for prod."
   type        = string

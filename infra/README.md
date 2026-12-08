@@ -34,7 +34,7 @@ infra/
   datadog/
     modules/aws-integration   the Datadog role and account registration
     modules/aurora-monitors   replication lag, RPO lag, writer changes, commit latency, connections, fail closed
-    modules/aurora-catalog    Software Catalog datastores per database (cp, eu1, us1), zitadel.server depends on them
+    modules/aurora-catalog    Software Catalog datastores per database (cp, eu1, us1); APM links zitadel.server to them
     preview/, prod/
 ```
 
