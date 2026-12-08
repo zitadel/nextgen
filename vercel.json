@@ -978,6 +978,22 @@
     {
       "path": "/cron/jobs",
       "schedule": "*/1 * * * *"
+    },
+    {
+      "path": "/eu1/cron/events-retention",
+      "schedule": "17 * * * *"
+    },
+    {
+      "path": "/eu1/cron/jobs",
+      "schedule": "*/1 * * * *"
+    },
+    {
+      "path": "/us1/cron/events-retention",
+      "schedule": "17 * * * *"
+    },
+    {
+      "path": "/us1/cron/jobs",
+      "schedule": "*/1 * * * *"
     }
   ],
   "regions": ["iad1", "sfo1", "fra1", "sin1", "hnd1"],

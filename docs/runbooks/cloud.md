@@ -946,6 +946,11 @@ the root admin.
   at 17 minutes past every hour, with `CRON_SECRET` as its bearer token, and
   the server deletes the audit events older than 30 days
   ([ADR 049](../adrs/049-events-api-retention-export.md#amendment-2026-10-27-who-starts-the-purge-and-as-which-role)).
+  - Each database gets its own jobs: the bare paths (`/cron/jobs`,
+    `/cron/events-retention`) are the control plane's, which the nearest
+    cell passes on, and `/<cell>/cron/...` runs that cell's, in its
+    function. Without cells, a cell's path reaches the control plane too,
+    which then runs once per path; both jobs tolerate that.
   - Each run logs one line, `event retention: purged events` with the number
     it deleted or `event retention: purge failed` with the cause; a failed
     run answers 500. Settings → Cron Jobs lists the job: View Logs shows its

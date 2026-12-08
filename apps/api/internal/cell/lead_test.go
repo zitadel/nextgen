@@ -246,3 +246,32 @@ func TestTheControlPlaneAloneTakesTheLeadsPath(t *testing.T) {
 	assert.Equal(t, "/api/v1/users/me", got.URL.Path)
 	assert.Equal(t, "app.example", got.Host)
 }
+
+// TestACellRunsItsOwnCronJobs: the cron path under a cell's prefix runs
+// that cell's jobs; the bare path is the control plane's.
+func TestACellRunsItsOwnCronJobs(t *testing.T) {
+	var atLead string
+	lead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atLead = r.URL.Path
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer lead.Close()
+	var local string
+	h := wrap(regionalCell(lead.URL), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		local = r.URL.Path
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	r := httptest.NewRequest(http.MethodGet, "/us1/cron/jobs", nil)
+	r.Header.Set("Authorization", "Bearer cron-secret")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "/cron/jobs", local)
+	assert.Empty(t, atLead)
+
+	local = ""
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/cron/jobs", nil))
+	assert.Empty(t, local)
+	assert.Equal(t, "/eu1/cp/cron/jobs", atLead)
+}

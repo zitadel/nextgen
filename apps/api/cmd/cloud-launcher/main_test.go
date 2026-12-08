@@ -624,13 +624,18 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	require.Len(t, config.Crons, 2)
-	assert.Equal(t, audit.RetentionTriggerPath, config.Crons[0].Path)
-	assert.Equal(t, "17 * * * *", config.Crons[0].Schedule, "hourly, as a self-hosted server purges")
-	assert.Equal(t, jobs.TriggerPath, config.Crons[1].Path)
-	assert.Equal(t, "*/1 * * * *", config.Crons[1].Schedule, "every minute for sessions.gc")
+	// The control plane's (the unprefixed path, which the nearest cell
+	// passes on) and each cell's own: a cell's jobs and events are in its
+	// database, and the control plane drains only its own.
+	require.Len(t, config.Crons, 6)
+	for i, prefix := range []string{"", "/eu1", "/us1"} {
+		assert.Equal(t, prefix+audit.RetentionTriggerPath, config.Crons[2*i].Path)
+		assert.Equal(t, "17 * * * *", config.Crons[2*i].Schedule, "hourly, as a self-hosted server purges")
+		assert.Equal(t, prefix+jobs.TriggerPath, config.Crons[2*i+1].Path)
+		assert.Equal(t, "*/1 * * * *", config.Crons[2*i+1].Schedule, "every minute for sessions.gc")
+	}
 
-	for _, path := range []string{audit.RetentionTriggerPath, jobs.TriggerPath} {
+	for _, path := range []string{audit.RetentionTriggerPath, jobs.TriggerPath, "/eu1" + jobs.TriggerPath, "/us1" + jobs.TriggerPath} {
 		for _, redirect := range config.Redirects {
 			assert.False(t, routeMatches(redirect.Source, path), "%s redirected by %s", path, redirect.Source)
 		}
@@ -648,7 +653,11 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 				break
 			}
 		}
-		assert.Equal(t, "cell-eu", service, "the first rewrite that matches %s: the nearest region, whose function passes it to the control plane", path)
+		want := "cell-eu"
+		if strings.HasPrefix(path, "/us1/") {
+			want = "cell-us"
+		}
+		assert.Equal(t, want, service, "the first rewrite that matches %s: the cell's own function, or the nearest region's, which passes it to the control plane", path)
 	}
 }
 
