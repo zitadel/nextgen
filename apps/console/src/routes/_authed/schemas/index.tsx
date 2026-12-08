@@ -9,7 +9,6 @@ import {
   RESOURCE_ROW_LINK,
   RESOURCE_TABLE_FIXED,
   RESOURCE_TABLE_TOP,
-  RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
   ResourceHeaderRow,
@@ -17,6 +16,8 @@ import {
   ResourceRow,
   ResourceTitle,
   RowMenu,
+  ResourceMenuCell,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table";
@@ -93,7 +94,7 @@ function SchemasScreen() {
         nextPageToken: page.next_page_token ?? undefined,
       };
     },
-    "Could not load more schemas.",
+    "Could not load more user schemas.",
   );
   const schemas = [...loaded.schemas, ...paging.extra];
 
@@ -103,7 +104,7 @@ function SchemasScreen() {
           everywhere it appears, which is also what the sidebar entry says. */}
       <ResourceTitle>User schemas</ResourceTitle>
 
-      <div className={`${RESOURCE_TABLE_WRAP} ${RESOURCE_TABLE_TOP}`}>
+      <ResourceScrollCard className={RESOURCE_TABLE_TOP}>
         {/* Four equal columns, as the design lays them out (D17); the trailing
             one carries the row menu. */}
         <Table className={RESOURCE_TABLE_FIXED}>
@@ -112,7 +113,7 @@ function SchemasScreen() {
               <ResourceHeadCell className={COLUMN}>Name</ResourceHeadCell>
               <ResourceHeadCell className={COLUMN}>Sign-in methods</ResourceHeadCell>
               <ResourceHeadCell className={COLUMN}>Created</ResourceHeadCell>
-              <ResourceMenuHead className={COLUMN} />
+              <ResourceMenuHead narrow="phone" className={COLUMN} />
             </ResourceHeaderRow>
           </TableHeader>
           <TableBody>
@@ -123,13 +124,15 @@ function SchemasScreen() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </ResourceScrollCard>
       <LoadMore paging={paging} />
     </Page>
   );
 }
 
-const COLUMN = "w-1/4";
+// Quarters from `sm` up. On a phone the pinned menu column is its button's
+// width and the three data columns share the rest.
+const COLUMN = "sm:w-1/4";
 
 /**
  * One row of the schema directory: the name, its enabled sign-in methods, when
@@ -162,15 +165,15 @@ function SchemaRow({
       </TableCell>
       <TableCell className={RESOURCE_CELL_MUTED}>{signIn}</TableCell>
       <TableCell className={RESOURCE_CELL_MUTED}>{formatDate(createdAt)}</TableCell>
-      <TableCell className={`${RESOURCE_CELL} text-right`}>
+      <ResourceMenuCell narrow="phone">
         <RowMenu name={name}>
           <DropdownMenuItem asChild>
             <Link to="/schemas/$schemaId" params={{ schemaId: id }}>
-              View schema
+              View user schema
             </Link>
           </DropdownMenuItem>
         </RowMenu>
-      </TableCell>
+      </ResourceMenuCell>
     </ResourceRow>
   );
 }

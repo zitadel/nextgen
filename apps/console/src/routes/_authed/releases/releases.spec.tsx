@@ -453,7 +453,7 @@ describe("release actions", () => {
     await renderAt("/releases/rel_1");
 
     await pick("Revoke release");
-    const dialog = await screen.findByRole("alertdialog", { name: "Revoke release" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Revoke release?" });
     expect(
       within(dialog).getByText(
         "This release will no longer be available for use after revocation.",
@@ -513,7 +513,7 @@ describe("release actions", () => {
     await renderAt("/releases/rel_1");
 
     await pick("Revoke release");
-    const dialog = await screen.findByRole("alertdialog", { name: "Revoke release" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Revoke release?" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Revoke release" }));
     expect(
       await screen.findByRole("alertdialog", { name: "Release cannot be revoked" }),
