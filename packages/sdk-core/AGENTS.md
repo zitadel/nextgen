@@ -12,6 +12,8 @@ project configuration from `@zitadel/sdk-core/config`.
   with the OpenAPI document; an SDK must not change with it.
 - **Declare a name an app can see by hand,** never re-export a generated type
   (`ZitadelFlowStep`, or `ZitadelProject` in `config.ts`).
+- **Keep the generated data types for self data** (`useMy<Resource>` and
+  `getMe()`), so the SDK does not track the OpenAPI document by hand.
 - **Add a check next to every hand-written type** that the generated type still
   fits it (`types.spec.ts`, `config.spec.ts`), and keep the field set small.
 - **Keep a field out of `ZitadelFlowStep` unless an app needs it.** A

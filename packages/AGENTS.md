@@ -166,10 +166,10 @@ shared cases once" above).
 A browser hook inside a component is `use<Resource>` in React, Vue, Qwik, Solid and Svelte,
 and `inject<Resource>` in Angular, with the same resource word everywhere.
 
-- Outside a component, browser code uses `<resource>Store`, which every UI SDK
-  exports.
-- A server read is `get<Resource>` and runs only on the server, so the session
-  read is `getAuth`.
+- Outside a component, browser code uses `sessionStore` or `userStore`, which every
+  UI SDK exports; the self-data stores behind `useMy<Resource>` stay internal.
+- A server read runs only on the server: the session read is `getAuth`, and the
+  signed-in person's own data comes from one signed-in client, `getMe()`.
 - No UI or meta-framework SDK exports a browser one-shot read, and no two functions
   share a name; `sdk-core/session` keeps `getSession`, the read its stores run.
 - Write each hook as one call of its SDK's `bindResource` (`hooks/bind-resource.ts`;

@@ -2109,6 +2109,28 @@ export interface ZitadelSessionRequest extends ZitadelBrowserRequest {
 }
 
 /**
+ * The backend and the project that a server SDK judged the session of a request by.
+ *
+ * A server SDK's middleware keeps it on the request beside the auth result, with the values it
+ * passed to {@link resolveSession}, so the server read of the signed-in user's own data asks the
+ * same backend about the same project. Where the middleware did not run, the request has none, and
+ * that read answers as signed out.
+ *
+ * @internal
+ */
+export interface ZitadelServerConnection {
+  /**
+   * The full URL of the Zitadel backend, for example `"http://localhost:8080"`.
+   */
+  readonly url: string;
+  /**
+   * The project a session counts in, or `undefined` when none is configured. With no project,
+   * nobody is signed in.
+   */
+  readonly projectId: string | undefined;
+}
+
+/**
  * The settings that {@link resolveSession} judges the session of a request by.
  *
  * The server SDKs build it from {@link ZitadelMiddlewareOptions} after they apply the defaults, so

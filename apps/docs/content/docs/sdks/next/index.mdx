@@ -153,6 +153,25 @@ async function Greeting() {
 
 `getAuth()` sees a session only on routes the middleware's `matcher` covers. The `matcher` that setup writes covers every page; a narrower one has to include the page's route, for example `"/dashboard/:path*"`.
 
+## Read the signed-in user's data on the server
+
+`getMe` is the server counterpart of the account hooks. It resolves to `null` when nobody is signed in. Otherwise it resolves to an object with one method per hook: `profile()`, `userSchema()`, `sessionDetails()`, `sessions()`, `passkeys()`, `identityLinks()`, `consents()`, `passwordState()`, `accessTokens()`, `teams()` and `projects()`. Each method takes the same options as its hook and resolves with the same data as the hook's `data`. Each call is one request to Zitadel, made with the session that `getAuth()` verified. A method rejects when Zitadel refuses the read or cannot be reached.
+
+```tsx
+import { getMe } from "@zitadel/sdk-next/server";
+
+async function AccountName() {
+  const me = await getMe();
+  if (me === null) {
+    return <p>Not signed in</p>;
+  }
+  const profile = await me.profile();
+  return <p>{profile.display}</p>;
+}
+```
+
+`getMe()` reads the request like `getAuth()`, so render the component that calls it inside `<Suspense>`, and pass `getMe()` the same options you pass `getAuth()`.
+
 ## Component events
 
 Each component event reaches the callback in the last column. The callback receives the event's `detail` payload.
