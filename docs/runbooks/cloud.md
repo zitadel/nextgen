@@ -271,16 +271,6 @@ names the function that also runs the control plane:
   function runs no control plane. The caller reads the API's `unavailable`;
   `details.reason` names what happened between the servers
   (`cell.platform_loop` here), as it does on every such error.
-- **A caller can skip the detour.** An answer a function fetched from
-  another one (a project in the other region's cell, anything the control
-  plane serves) names the cell that gives it directly in
-  `X-Zitadel-Direct-Cell`. The cell's id in front of the same path
-  (`/eu1/api/v1/...`) goes straight to that function, and the console calls
-  that way once it has read the header. The prefix only picks the function:
-  it routes an API call as it does without the prefix, so a prefix that is
-  out of date still gets the right answer, and names the cell to use next.
-  What is not an API call under a cell's prefix (its probes, its cron jobs)
-  is that cell's own.
 - **A deployment without cells** (no `CLOUD_<LEAD>_DATABASE_URL`, the lead
   not in `NEXTGEN_CELLS`; production today): the lead's function runs the
   control plane alone, as the single server did, and the other functions
