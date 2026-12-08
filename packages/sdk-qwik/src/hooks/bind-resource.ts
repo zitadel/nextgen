@@ -43,6 +43,10 @@ function insideComponent(): boolean {
  * connects at once. The disconnect is kept after it runs, so a task that runs after the component is
  * gone finds the binding attached and connects nothing.
  *
+ * A QRL can capture only serializable values, so the hook passes the resource's kind and its options
+ * as plain data, and this task looks the store up in sdk-core's table. A resumed page therefore
+ * reads the same store.
+ *
  * @param kind - Which resource's store to connect.
  * @param options - The options of the read, for a resource that takes them.
  * @param detach - The component's disconnect, once the binding is attached.
@@ -99,10 +103,6 @@ export function useBindResource<K extends ZitadelResourceKind>(
   kind: K,
   options?: ZitadelResourceOptions[K],
 ): ZitadelResourceResult<ZitadelResourceSnapshots[K]> {
-  // A QRL can capture only serializable values, so the hook names its resource by kind and passes
-  // its options as plain data; the browser-only tasks and `refresh` look the store up in sdk-core's
-  // table, so a resumed page reads the same store. Qwik's tasks are the framework's lifecycle: they
-  // start the binding's connection in the browser and stop it when the component goes.
   requireHookContext(hook, insideComponent());
   const binding = createResourceBinding(resourceStore(kind, options));
   // The binding's disconnect, kept out of serialization so only the browser holds it.
