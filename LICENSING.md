@@ -77,6 +77,7 @@ packages/client-sdk-contract/
 packages/server-sdk-contract/
 conformance/
 patches/
+.github/claude-review/rubric.md
 ```
 
 These exceptions cover code and contracts that are intended to be imported,
