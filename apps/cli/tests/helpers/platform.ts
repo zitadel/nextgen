@@ -2,6 +2,7 @@ import {
   acceptInvitation,
   expireInvitation,
   ownProject,
+  deactivateUser,
   rejectInvitation,
   completeClaimChallenge,
   resetPlatformStore,
@@ -294,6 +295,14 @@ export interface PlatformMock {
    * @param teamId - The team to make an owner.
    */
   teamOwnsAProject(teamId: string): void;
+
+  /**
+   * Deactivates the user, as deactivating the team that owns their lifecycle
+   * would, so the server refuses to add them to a team.
+   *
+   * @param userId - The user to deactivate.
+   */
+  userIsDeactivated(userId: string): void;
 
   /** Drops any arranged failure, so the platform answers normally again. */
   recovers(): void;
@@ -845,6 +854,10 @@ export function usePlatformMock(): PlatformMock {
 
     teamOwnsAProject(teamId) {
       ownProject(teamId);
+    },
+
+    userIsDeactivated(userId) {
+      deactivateUser(userId);
     },
 
     recovers() {

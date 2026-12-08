@@ -221,6 +221,17 @@ describe("team member add", () => {
         expect(result).toFailWith("E_NOT_FOUND");
       });
 
+      it("refuses a user who is not active", async () => {
+        const app = await aSetUpApp();
+        await app.aTeam(TEAM);
+        const userId = await app.aUser(IDENTIFIER);
+        platform.userIsDeactivated(userId);
+
+        const result = await app.addTeamMember(TEAM, IDENTIFIER);
+
+        expect(result).toFailWith("E_CONFLICT");
+      });
+
       it("answers a dry run with the user it would add and the command to run for real", async () => {
         const app = await aSetUpApp();
 
@@ -273,6 +284,18 @@ describe("team member add", () => {
         const result = await app.run(["team", "member", "add", TEAM, IDENTIFIER]);
 
         expect(result.stdout.split("\n")[0]).toBe(`Added ${IDENTIFIER} to team ${TEAM}`);
+      });
+
+      it("suggests listing the team's members once", async () => {
+        const app = await aSetUpApp();
+        const teamId = await app.aTeam(TEAM);
+        await app.aUser(IDENTIFIER);
+
+        const result = await app.run(["team", "member", "add", TEAM, IDENTIFIER]);
+
+        expect(result).toSayOnce(
+          expectedPublicCliCommand(app.againAsRun(`user list --filter team_id=equals:${teamId}`)),
+        );
       });
 
       it("draws the dry run's headline", async () => {
