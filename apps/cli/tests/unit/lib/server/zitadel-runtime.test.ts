@@ -563,9 +563,81 @@ describe("LocalRuntime", () => {
     }) => {
       const fetcher = answeringAt("http://localhost:8080");
 
-      await expect(LocalRuntime.resolveUrl(dir, fetcher)).rejects.toMatchObject({
+      await expect(
+        LocalRuntime.resolveUrl(dir, fetcher, {
+          docker: aDockerEngine(),
+          servers: { current: async () => ({ supported: true, processes: [] }) },
+        }),
+      ).rejects.toMatchObject({
         code: "E_LOCAL_SERVER_NOT_RUNNING",
         kind: "not-running",
+      });
+    });
+
+    it.for([
+      {
+        started: "a process",
+        machine: (other: string) => {
+          return {
+            docker: aDockerEngine(),
+            servers: {
+              current: async () => ({
+                supported: true,
+                processes: [
+                  {
+                    command: "nextgen",
+                    data_dir: localRuntimePaths(other).dataDir,
+                    kind: "server-binary" as const,
+                    pid: 4242,
+                  },
+                ],
+              }),
+            },
+          };
+        },
+      },
+      {
+        started: "a container",
+        machine: (other: string) => {
+          return {
+            docker: aDockerEngine({
+              running: async () => [localRuntimePaths(other).dataDir],
+            }),
+            servers: { current: async () => ({ supported: true, processes: [] }) },
+          };
+        },
+      },
+    ])(
+      "names the server $started another directory started, when this one started none",
+      async ({ machine }, { dir, other }) => {
+        await writeRuntimeMetadata(other, aBinaryRecord());
+
+        await expect(
+          LocalRuntime.resolveUrl(dir, answeringAt(url), machine(other)),
+        ).rejects.toMatchObject({
+          kind: "not-running",
+          details: { running_directory: other, running_url: url },
+        });
+      },
+    );
+
+    it("names a server another directory started only when it answers", async ({ dir, other }) => {
+      const answering = join(other, "answering");
+      await writeRuntimeMetadata(other, aBinaryRecord());
+      await writeRuntimeMetadata(answering, aBinaryRecord({ port: 8100 }));
+
+      await expect(
+        LocalRuntime.resolveUrl(dir, answeringAt("http://localhost:8100"), {
+          docker: aDockerEngine({
+            running: async () => [
+              localRuntimePaths(other).dataDir,
+              localRuntimePaths(answering).dataDir,
+            ],
+          }),
+          servers: { current: async () => ({ supported: true, processes: [] }) },
+        }),
+      ).rejects.toMatchObject({
+        details: { running_directory: answering, running_url: "http://localhost:8100" },
       });
     });
 

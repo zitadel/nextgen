@@ -1,0 +1,33 @@
+---
+title: useUser
+description: Read who is signed in from Next.js components.
+---
+
+`useUser()` reads who is signed in, for your own UI that needs only the user. It shares the read of the session hook, so a page that uses both causes one request.
+
+## Usage
+
+```tsx
+"use client";
+
+import { useUser } from "@zitadel/sdk-next/components";
+
+export function Greeting() {
+  const { status, user } = useUser();
+  return status === "authenticated" ? <p>Hello, {user?.display ?? user?.identifier}</p> : null;
+}
+```
+
+Call it inside a client component (a file that starts with `"use client"`) and read the fields from the result.
+
+## Setup
+
+Set up the SDK as the [session hook's setup](/docs/sdks/next/hooks/use-session#setup) shows. Both hooks read the same configuration.
+
+## Result
+
+The hook returns `status`, `user`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.
+
+## Server and hydration
+
+On a server, and during hydration, the hook reports `loading` and reads nothing, as [Session and user hooks](/docs/sdks/hooks#server-and-hydration) explains. To check the session in server code, use `getAuth()`. Enforce access on the server as well.

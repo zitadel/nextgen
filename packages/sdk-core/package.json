@@ -55,6 +55,11 @@
       "@zitadel/source": "./src/config.ts",
       "types": "./dist/config.d.mts",
       "import": "./dist/config.mjs"
+    },
+    "./me": {
+      "@zitadel/source": "./src/me.ts",
+      "types": "./dist/me.d.mts",
+      "import": "./dist/me.mjs"
     }
   },
   "publishConfig": {
