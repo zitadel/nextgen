@@ -231,13 +231,14 @@ export const TEAM_NAME = "Support";
  * {@link MEMBER_IDENTIFIER}, and its directory.
  *
  * @param prefix - The project's name, and the prefix of its directory.
- * @param ownership - Whether the team owns its project, which makes its one
- * member the last owner the server refuses to remove.
+ * @param options - Whether the team owns its project, which makes its one
+ * member the last owner the server refuses to remove, and whether that member
+ * has an identifier; one made with `identified: false` has none.
  * @returns The directory, and the project's, the team's and the member's ids.
  */
 export async function aTeamWithOneMember(
   prefix: string,
-  ownership: { owning: boolean },
+  options: Readonly<{ owning: boolean; identified?: boolean }>,
 ): Promise<{ cwd: string; projectId: string; teamId: string; userId: string }> {
   const { id, project_secret: secret } = CreatedProject.parse(
     await callPlatform("/projects", "", { name: prefix }),
@@ -253,14 +254,14 @@ export async function aTeamWithOneMember(
   const [user, created] = await Promise.all([
     callPlatform(`/users?project_id=${id}`, secret, {
       schema: schema.id,
-      attributes: { email: MEMBER_IDENTIFIER },
+      attributes: options.identified === false ? {} : { email: MEMBER_IDENTIFIER },
     }),
     callPlatform(`/teams?project_id=${id}`, secret, { name: TEAM_NAME }),
   ]);
   const userId = Created.parse(user).id;
   const teamId = Created.parse(created).id;
   await callPlatform(`/teams/${teamId}/memberships`, secret, { user_id: userId });
-  if (ownership.owning) {
+  if (options.owning) {
     ownProject(teamId);
   }
   const cwd = await aProjectDirectory(prefix, { id, secret });

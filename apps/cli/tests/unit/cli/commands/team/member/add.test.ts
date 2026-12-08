@@ -49,6 +49,22 @@ describe("team member add", () => {
     });
   });
 
+  it("titles the run with the id of a user who has no identifier", async () => {
+    const { cwd, teamId, userId } = await aTeamWithOneMember(
+      "zitadel-team-member-add-no-identifier-",
+      {
+        owning: false,
+        identified: false,
+      },
+    );
+
+    const result = await runCliForTest(addArgumentsIn(cwd, teamId, userId));
+
+    expect(parseJson(result.stdout)).toMatchObject({
+      data: { title: `Added ${userId} to team ${TEAM_NAME}` },
+    });
+  });
+
   it("titles a dry run with the user it would add and the team", async () => {
     const { cwd } = await aTeamWithOneMember("zitadel-team-member-add-dry-run-", {
       owning: false,

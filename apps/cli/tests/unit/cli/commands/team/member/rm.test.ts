@@ -96,6 +96,21 @@ describe("team member rm run by a script", () => {
       data: { title: `Removed ${MEMBER_IDENTIFIER} from team ${TEAM_NAME}` },
     });
   });
+  it("titles the run with the id of a user who has no identifier", async () => {
+    const { cwd, teamId, userId } = await aTeamWithOneMember(
+      "zitadel-team-member-rm-no-identifier-",
+      {
+        owning: false,
+        identified: false,
+      },
+    );
+
+    const result = await runCliForTest(removeArgumentsIn(cwd, teamId, userId));
+
+    expect(parseJson(result.stdout)).toMatchObject({
+      data: { title: `Removed ${userId} from team ${TEAM_NAME}` },
+    });
+  });
 });
 
 describe("team member rm refused for the last member of an owning team", () => {
@@ -143,6 +158,19 @@ describe("team member rm refused for the last member of an owning team", () => {
     expect(result).toSuggestOnly(
       `team member add ${TEAM_NAME} '<user>' --server ${PLATFORM_URL} --cwd ${cwd}`,
     );
+  });
+
+  it("says a user who has no identifier is the last member by their id", async () => {
+    const { cwd, teamId, userId } = await aTeamWithOneMember("zitadel-team-member-rm-owner-id-", {
+      owning: true,
+      identified: false,
+    });
+
+    const result = await runCliForTest(removeArgumentsIn(cwd, teamId, userId));
+
+    expect(parseJson(result.stdout)).toMatchObject({
+      message: `${userId} is the last member of team ${TEAM_NAME}, which owns a project`,
+    });
   });
 
   it("names the team and the member in the details", async () => {

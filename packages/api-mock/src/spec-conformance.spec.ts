@@ -5086,6 +5086,72 @@ describe("api-mock teams, users and grants", () => {
     ).toEqual([teamId]);
   });
 
+  test("finds the teams of one status", async () => {
+    const project = await newProject("teams-by-status");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await created(project, `/teams?project_id=${project.id}`, { name: "Billing" });
+    await fetch(`${API}/teams/${teamId}`, { method: "DELETE", headers: project.auth });
+
+    const res = await listed<{ teams: { id: string }[] }>(
+      project,
+      `/teams/query?project_id=${project.id}`,
+      { filter: [{ field: "status", operation: "equals", value: "deactivated" }] },
+    );
+
+    expect(
+      res.body.teams.map((team) => {
+        return team.id;
+      }),
+    ).toEqual([teamId]);
+  });
+
+  test("finds the teams created since a time", async () => {
+    const project = await newProject("teams-by-created-at");
+    const support = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    const billing = await created(project, `/teams?project_id=${project.id}`, { name: "Billing" });
+
+    const res = await listed<{ teams: { id: string }[] }>(
+      project,
+      `/teams/query?project_id=${project.id}`,
+      {
+        filter: [
+          { field: "created_at", operation: "greater_than_or_equal", value: "2000-01-01T00:00:00Z" },
+        ],
+      },
+    );
+
+    expect(
+      res.body.teams.map((team) => {
+        return team.id;
+      }),
+    ).toEqual([support, billing]);
+  });
+
+  test("pages teams in the order a sort asks for", async () => {
+    const project = await newProject("teams-sorted");
+    const accounts = await created(project, `/teams?project_id=${project.id}`, { name: "Accounts" });
+    const billing = await created(project, `/teams?project_id=${project.id}`, { name: "Billing" });
+    const support = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    const query = { limit: 2, sorting: { field: "name", direction: "desc" } };
+    const first = await listed<{ teams: { id: string }[]; next_page_token: string }>(
+      project,
+      `/teams/query?project_id=${project.id}`,
+      query,
+    );
+
+    const second = await listed<{ teams: { id: string }[]; next_page_token: string | null }>(
+      project,
+      `/teams/query?project_id=${project.id}`,
+      { ...query, page_token: first.body.next_page_token },
+    );
+
+    expect(
+      [...first.body.teams, ...second.body.teams].map((team) => {
+        return team.id;
+      }),
+    ).toEqual([support, billing, accounts]);
+  });
+
   test("lists a user added to a team among its members", async () => {
     const { project, ada } = await twoUsers("memberships-add");
     const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
@@ -5269,6 +5335,83 @@ describe("api-mock teams, users and grants", () => {
           body: JSON.stringify({
             filter: [{ field: "status", operation: "less_than", value: "active" }],
           }),
+        });
+      },
+    },
+    {
+      refused: "a team query for another project",
+      status: 401,
+      send: async (project: Project) => {
+        const other = await newProject("memberships-refused-other");
+        return fetch(`${API}/teams/query?project_id=${other.id}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...project.auth },
+          body: JSON.stringify({}),
+        });
+      },
+    },
+    {
+      refused: "a team query whose filter is not a list",
+      status: 400,
+      send: (project: Project) => {
+        return fetch(`${API}/teams/query?project_id=${project.id}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...project.auth },
+          body: JSON.stringify({ filter: "name" }),
+        });
+      },
+    },
+    {
+      refused: "a team query with a page token no query gave",
+      status: 400,
+      send: (project: Project) => {
+        return fetch(`${API}/teams/query?project_id=${project.id}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...project.auth },
+          body: JSON.stringify({ page_token: "not-a-token" }),
+        });
+      },
+    },
+    {
+      refused: "an add that names no user",
+      status: 400,
+      send: (project: Project, teamId: string) => {
+        return fetch(`${API}/teams/${teamId}/memberships`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...project.auth },
+          body: JSON.stringify({}),
+        });
+      },
+    },
+    {
+      refused: "a team query for a malformed project id",
+      status: 400,
+      send: (project: Project) => {
+        return fetch(`${API}/teams/query?project_id=proj.1`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...project.auth },
+          body: JSON.stringify({}),
+        });
+      },
+    },
+    {
+      refused: "an add to a malformed team id",
+      status: 400,
+      send: (project: Project, _teamId: string, userId: string) => {
+        return fetch(`${API}/teams/team.1/memberships`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...project.auth },
+          body: JSON.stringify({ user_id: userId }),
+        });
+      },
+    },
+    {
+      refused: "a removal of a malformed user id",
+      status: 400,
+      send: (project: Project, teamId: string) => {
+        return fetch(`${API}/teams/${teamId}/memberships/ada`, {
+          method: "DELETE",
+          headers: project.auth,
         });
       },
     },
