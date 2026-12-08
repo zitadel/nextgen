@@ -37,6 +37,7 @@ import OriginRm from "./cli/commands/origin/rm";
 import PatCreate from "./cli/commands/personal-access-token/create";
 import PatList from "./cli/commands/personal-access-token/list";
 import PatRevoke from "./cli/commands/personal-access-token/revoke";
+import ProjectUse from "./cli/commands/project/use";
 import Preview from "./cli/commands/preview/index";
 import PreviewList from "./cli/commands/preview/list";
 import PreviewRm from "./cli/commands/preview/rm";
@@ -120,6 +121,7 @@ export const WORKFLOW_COMMANDS = {
   "personal-access-token:list": PatList,
   "personal-access-token:revoke": PatRevoke,
   "policy:test": PolicyTest,
+  "project:use": ProjectUse,
   "preview:list": PreviewList,
   "preview:rm": PreviewRm,
   "release:create": ReleaseCreate,

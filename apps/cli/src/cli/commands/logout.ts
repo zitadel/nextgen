@@ -17,7 +17,7 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 export default class Logout extends Telemetered(PersonChangeCommand) {
   static override description =
     "Forget your sign-in at a Zitadel server on this machine.\n\nYour personal access tokens keep working; revoke them with personal-access-token revoke.";
-  static override group = CommandGroups.usersAndAccess;
+  static override group = CommandGroups.you;
   static override groupOrder = 14;
 
   static override examples = [

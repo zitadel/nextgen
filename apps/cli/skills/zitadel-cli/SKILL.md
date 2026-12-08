@@ -160,11 +160,13 @@ nothing; `data.skills` and `data.directories` say what it added where.
 - **Server and project.** `--server` is a flag of each command that takes a server,
   not a global one. A command that talks to a project reads
   `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, each from the
-  first source that has it: `--server` (the URL only), `--env-file <path>`, the
-  process environment, `.env.<env>.local`, `.env.local`, `.env.<env>`, `.env`,
-  then `.zitadel/secret`. Only the default `development` environment reads
-  `.env.local` and `.zitadel/secret` (setup's project); `--env-file` reads that
-  file and the process environment only.
+  first source that has it: `--server` (the URL only), `--project <id>` (the
+  project only), `--env-file <path>`, the process environment,
+  `.env.<env>.local`, `.env.local`, `.env.<env>`, `.env`, then
+  `.zitadel/secret`, then the project `zitadel project use` chose (with its
+  server, and only where nothing else names a project). Only the default
+  `development` environment reads `.env.local` and `.zitadel/secret` (setup's
+  project); `--env-file` reads that file and the process environment only.
   `<env>` is `--env`, else `ZITADEL_ENV`, else a hosting platform's own signal
   (`VERCEL_ENV`, or Netlify's `CONTEXT` inside a Netlify build), else
   `development`. A missing value fails with `E_VALIDATION` naming the variable
@@ -182,6 +184,22 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `ZITADEL_URL` and `--server` are the server's origin: the API lives under
   `/api/v1` there, which the CLI adds (and drops from a URL that already ends
   in it).
+- **Project commands and platform commands.** The root help is split in two.
+  A *project command* (`user`, `team`, `variable`, `deploy`, `api`, …) acts on
+  one project: the one the folder is linked to, or the one `--project <id>`
+  names. It sends the folder's `ZITADEL_PROJECT_SECRET` only to the project the
+  secret is for (a secret `zsk_<project>.…` names it); any other project it
+  acts on as the person, with `ZITADEL_TOKEN` (a personal access token) or the
+  sign-in `zitadel login` keeps, and fails with `E_CREDENTIAL_MISSING` when
+  there is neither. A *platform command* (`login`, `personal-access-token`,
+  `project`, `platform user|team|session`) always acts as the person and takes
+  no `--env` or `--env-file`. `zitadel project list` lists the projects the
+  person can act on; `zitadel project use <id>` sets the default for a person's
+  own terminal, and you must not rely on it: a project command an agent runs
+  on that default alone is refused, so pass `--project <id>` every time you act
+  on a project the folder is not linked to. `proj_platform` is the platform,
+  not a project: `--project proj_platform` and `project use proj_platform` are
+  refused; use `zitadel platform …` for its accounts.
 - **Data residency.** A command that creates a project (`setup`, `env add`
   without `--project`) asks Zitadel Cloud where to keep its data: pass
   `--residency` (`eu`, `us`). Your runs are never asked; without the flag they

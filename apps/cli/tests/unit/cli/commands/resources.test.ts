@@ -11,7 +11,6 @@ import {
   QueryGrantsBodyFilterItemOperation,
   QueryApplicationsBodyFilterItemOperation,
   QueryIdpsBodyFilterItemOperation,
-  QueryProjectsBodyFilterItemOperation,
   QuerySessionsBodyFilterItemOperation,
   QueryTeamsBodyFilterItemOperation,
   type QueryUsers200,
@@ -156,10 +155,14 @@ describe("resource registry", () => {
   });
 
   it("gives every generated project command --env and --env-file, and no --environment flag", () => {
-    // The platform's own accounts act as you and name no project's
-    // environment; "the platform's own accounts act as you" covers them.
+    // Your projects and the platform's own accounts act as you and name no
+    // project's environment; "the platform's own accounts act as you" covers
+    // them.
     const generated = Object.entries(COMMANDS).filter(
-      ([id, command]) => definitionOf(command) !== undefined && !id.startsWith("platform:"),
+      ([id, command]) =>
+        definitionOf(command) !== undefined &&
+        !id.startsWith("platform:") &&
+        !id.startsWith("project:"),
     );
     expect(generated.length).toBeGreaterThan(0);
     for (const [id, command] of generated) {
@@ -268,7 +271,7 @@ describe("resource registry", () => {
     }
     // Guard against this check quietly covering nothing, which is what it did
     // when the registry shape changed underneath it.
-    expect(checked.length).toBe(10);
+    expect(checked.length).toBe(9);
   });
 });
 
@@ -1834,7 +1837,6 @@ describe("nested bodies", () => {
   });
 
   it("sets a project's hashing method through its nested fields", async ({ server, dir: cwd }) => {
-    await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
       http.patch(`${SERVER}/api/v1/projects/prj_1`, async ({ request }) => {
@@ -1843,15 +1845,25 @@ describe("nested bodies", () => {
       }),
     );
 
-    const res = await run(cwd, [
-      "project",
-      "update",
-      "prj_1",
-      "--password-hash-algorithm",
-      "bcrypt",
-      "--password-hash-params-cost",
-      "12",
-    ]);
+    // A project is updated as you, as every project command of yours is.
+    const res = await runCliForTest(
+      [
+        "project",
+        "update",
+        "prj_1",
+        "--password-hash-algorithm",
+        "bcrypt",
+        "--password-hash-params-cost",
+        "12",
+        "--cwd",
+        cwd,
+        "--server",
+        SERVER,
+        "--json",
+        "--non-interactive",
+      ],
+      { XDG_CONFIG_HOME: join(cwd, ".config"), ZITADEL_TOKEN: "zpat_test" },
+    );
 
     expect(res.exitCode).toBe(0);
     expect(bodies.at(-1)).toEqual({ password_hash: { algorithm: "bcrypt", params: { cost: 12 } } });
@@ -2495,7 +2507,6 @@ describe("the query resources' filters", () => {
     ["grant", QueryGrantsBodyFilterItemOperation],
     ["idp", QueryIdpsBodyFilterItemOperation],
     ["application", QueryApplicationsBodyFilterItemOperation],
-    ["project", QueryProjectsBodyFilterItemOperation],
   ] as const)("offer the operations the %s query takes, and no other", (topic, operations) => {
     const offered = new Set<string>(
       (RESOURCES[topic].list?.filters ?? []).flatMap((filter) => filter.operations),
@@ -2942,7 +2953,7 @@ describe("the paged resources' lists", () => {
     ["grant", pagedFunctions.queryGrants],
     ["idp", pagedFunctions.queryIdps],
     ["application", pagedFunctions.queryApplications],
-    ["project", pagedFunctions.queryProjects],
+    ["project", pagedFunctions.listMyProjects],
     ["release", pagedFunctions.listReleases],
   ] as const)("read %s's pages with the readers the client generates", (topic, readers) => {
     const list = RESOURCES[topic].list;

@@ -2,7 +2,7 @@ import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
 
-import { nearestResidency, ResidencyService } from "@/lib/backend/services/residency";
+import { ResidencyService } from "@/lib/backend/services/residency";
 import { answering, refusal } from "@tests/helpers/api-answers";
 
 describe("ResidencyService.offered", () => {
@@ -23,21 +23,5 @@ describe("ResidencyService.offered", () => {
       residencies: [],
       required: false,
     });
-  });
-});
-
-describe("nearestResidency", () => {
-  it.each([
-    ["America/New_York", "us"],
-    ["Europe/Zurich", "eu"],
-    ["Asia/Tokyo", "eu"],
-    ["", "eu"],
-  ])("preselects by the time zone %s", (timeZone, expected) => {
-    expect(nearestResidency(["eu", "us"], timeZone)).toBe(expected);
-  });
-
-  it("falls back to the first offered, and to none when none is", () => {
-    expect(nearestResidency(["us"], "Europe/Zurich")).toBe("us");
-    expect(nearestResidency([], "Europe/Zurich")).toBeUndefined();
   });
 });

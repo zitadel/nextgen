@@ -1,15 +1,62 @@
+import { detectAgent } from "agent-cli-detector";
+
 import { createZitadelClient } from "@/lib/backend";
+import { DefaultProject } from "@/lib/default-project";
 import { Environment, type ServerAddresses } from "@/lib/environment";
 import { resolveCwd } from "@/lib/paths";
+import { SignIn } from "@/lib/sign-in";
+import { ZitadelRuntime } from "@/lib/server";
 import { BaseCommand, type Facts, type MetaOptions } from "./base";
-import { CREDENTIALS, type CredentialKind } from "./credentials";
+import {
+  CREDENTIALS,
+  type CredentialKind,
+  projectOfSecret,
+  refusePlatformProject,
+} from "./credentials";
 import { environmentFlags } from "./environment-flags";
 import { byName } from "@/lib/names";
+import { type Refusal, refusalError } from "./refusal";
 import type { Connection, ConnectOptions, GlobalOptions } from "./types";
 
 export type { Connection } from "./types";
 
 import { Runtime } from "@/lib/runtime";
+
+/**
+ * How a project command is refused when it would act on a project as you, and
+ * nobody signed in: the project came from `--project` or from
+ * `zitadel project use`, and the folder holds no secret at all.
+ */
+const NOT_SIGNED_IN_FOR_PROJECT_REFUSAL = {
+  code: "E_CREDENTIAL_MISSING",
+  message: "You are not signed in to {server}, so {project} cannot be acted on as you",
+  hint: "Run `zitadel login` in a terminal first, or set ZITADEL_TOKEN to a personal access token.",
+  next: [{ id: "login" }],
+} as const satisfies Refusal;
+
+/**
+ * How a project command is refused when the folder's secret is for another
+ * project than the one it would act on, and nobody signed in to act as.
+ */
+const SECRET_FOR_ANOTHER_PROJECT_REFUSAL = {
+  code: "E_CREDENTIAL_MISSING",
+  message:
+    "The project secret here is for {secretProject}, not {project}, and you are not signed in to {server}",
+  hint: "Run `zitadel login` in a terminal to act on {project} as yourself, or set ZITADEL_TOKEN to a personal access token. Without --project the command acts on {secretProject}.",
+  next: [{ id: "login" }],
+} as const satisfies Refusal;
+
+/**
+ * How an agent is refused a project only `zitadel project use` named: the
+ * choice is the person's, made for their own terminal, and an agent acting as
+ * them names the project it acts on every time.
+ */
+const AGENT_NAMES_THE_PROJECT_REFUSAL = {
+  code: "E_VALIDATION",
+  message:
+    "Name the project with --project: {project} is only the default chosen with `zitadel project use`",
+  hint: "An agent acting as you names the project on every command, so a default chosen in another terminal never decides where it acts. Add `--project {project}` if that is the one.",
+} as const satisfies Refusal;
 
 /**
  * A command that talks to a project. The server, the project and the
@@ -20,11 +67,23 @@ import { Runtime } from "@/lib/runtime";
  *
  * Which credential it authenticates with is `static credential`; the project
  * secret unless a subclass says otherwise.
+ *
+ * A command that takes `--project` (`static targetsProject`) may act on
+ * another project than the folder's: the one `--project` names, else the one
+ * the folder names, else the one `zitadel project use` chose. It sends the
+ * folder's secret only to the project the secret is for, and acts as you
+ * everywhere else: with `ZITADEL_TOKEN`, else with your sign-in.
  */
 export abstract class EnvironmentCommand extends BaseCommand {
   static override baseFlags = { ...BaseCommand.baseFlags, ...environmentFlags };
 
   static credential: CredentialKind = "project";
+
+  /**
+   * Whether the command takes `--project`, and so may act on a project the
+   * folder is not linked to, as you. Set by `OnAProject`, which adds the flag.
+   */
+  static targetsProject = false;
 
   private readonly connections = new Map<string, Promise<Connection>>();
   private credentialUsed: { credential: string; hasEnvFile: boolean } | undefined;
@@ -77,14 +136,32 @@ export abstract class EnvironmentCommand extends BaseCommand {
     if (options.environment === false) {
       return super.toMeta(given, { source: options.source });
     }
-    this.environment = await Environment.resolve({
-      servers: this.servers(),
-      cwd: resolveCwd(text(flags.cwd)),
-      env: process.env,
-      serverFlag: options.source ?? text(flags.server),
-      envName: text(flags.env),
-      envFile: text(flags.envFile),
-    });
+    const { targetsProject } = this.constructor as typeof EnvironmentCommand;
+    const projectFlag = targetsProject ? text(flags.project) : undefined;
+    refusePlatformProject(projectFlag);
+    const chosen = targetsProject ? await DefaultProject.of(process.env)?.read() : undefined;
+    const resolve = (serverFlag: string | undefined): Promise<Environment> => {
+      return Environment.resolve({
+        servers: this.servers(),
+        cwd: resolveCwd(text(flags.cwd)),
+        env: process.env,
+        serverFlag,
+        envName: text(flags.env),
+        envFile: text(flags.envFile),
+        projectFlag,
+        chosenProject:
+          chosen === undefined
+            ? undefined
+            : { server: chosen.server, projectId: chosen.project_id },
+      });
+    };
+    const serverFlag = options.source ?? text(flags.server);
+    this.environment = await resolve(serverFlag);
+    // A project named outright, in a folder that names no server, is on the
+    // cloud, as everything that acts as you is.
+    if (projectFlag !== undefined && this.environment.values.ZITADEL_URL === undefined) {
+      this.environment = await resolve(ZitadelRuntime.DEFAULT);
+    }
 
     return super.toMeta(given, {
       source: this.environment.values.ZITADEL_URL?.value ?? "",
@@ -191,8 +268,12 @@ export abstract class EnvironmentCommand extends BaseCommand {
       ask: this.ui.questions(),
     };
     const server = await environment.requireInteractive("ZITADEL_URL", ask);
+    const named = environment.values.ZITADEL_PROJECT_ID;
+    if (named?.source === Environment.CHOSEN_PROJECT && this.ranByAgent()) {
+      throw refusalError(AGENT_NAMES_THE_PROJECT_REFUSAL, { project: named.value });
+    }
     const projectId = await environment.requireInteractive("ZITADEL_PROJECT_ID", ask);
-    const token = await environment.requireInteractive(CREDENTIALS[credential], ask);
+    const token = await this.credentialFor(projectId, server, ask);
     this.ui.ranAgainst(projectId, server);
 
     return {
@@ -211,6 +292,76 @@ export abstract class EnvironmentCommand extends BaseCommand {
       server,
       environment,
     };
+  }
+
+  /**
+   * Whether a coding agent runs the command, as its variables say. A variable
+   * set blank says nothing, so it is not read as a sign of one.
+   *
+   * @returns Whether an agent runs it.
+   */
+  private ranByAgent(): boolean {
+    const set = Object.fromEntries(
+      Object.entries(this.env).filter(([, value]) => {
+        return value !== undefined && value !== "";
+      }),
+    );
+    return detectAgent({ env: set }).detected;
+  }
+
+  /**
+   * The token the run sends to `projectId`. The folder's secret goes only to
+   * the project it is for: where the secret names its project, that one, and
+   * where it names none, the project the folder itself names. Any other
+   * project, a command that takes `--project` acts on as you, with
+   * `ZITADEL_TOKEN` or your sign-in; so does one whose folder holds no secret,
+   * once you signed in. With neither, a project the folder names is asked for
+   * its secret as before, and one only `--project` or `zitadel project use`
+   * named is refused: its secret must never be asked for, nor kept, in a
+   * folder that is not its own.
+   *
+   * @param projectId - The project the run acts on.
+   * @param server - The server it is on.
+   * @param ask - How a missing secret is asked for.
+   * @returns The token.
+   * @throws {ZitadelError} When there is no credential for the project.
+   */
+  private async credentialFor(
+    projectId: string,
+    server: string,
+    ask: Parameters<Environment["requireInteractive"]>[1],
+  ): Promise<string> {
+    const { credential, targetsProject } = this.constructor as typeof EnvironmentCommand;
+    const { environment } = this;
+    const key = CREDENTIALS[credential];
+    if (!targetsProject || credential !== "project") {
+      return environment.requireInteractive(key, ask);
+    }
+    const source = environment.values.ZITADEL_PROJECT_ID?.source;
+    const namedElsewhere =
+      source === Environment.PROJECT_FLAG || source === Environment.CHOSEN_PROJECT;
+    const secret = environment.values[key]?.value;
+    const secretProject = secret === undefined ? undefined : projectOfSecret(secret);
+    const secretFits = secretProject === undefined ? !namedElsewhere : secretProject === projectId;
+    if (secret !== undefined && secretFits) {
+      return secret;
+    }
+    const person = await SignIn.personToken(server, { env: this.env, signal: this.signal });
+    if (person !== undefined) {
+      this.credentialUsed = { credential: "person", hasEnvFile: environment.envFile !== undefined };
+      return person.token;
+    }
+    if (!namedElsewhere) {
+      return environment.requireInteractive(key, ask);
+    }
+    if (secretProject !== undefined) {
+      throw refusalError(SECRET_FOR_ANOTHER_PROJECT_REFUSAL, {
+        secretProject,
+        project: projectId,
+        server,
+      });
+    }
+    throw refusalError(NOT_SIGNED_IN_FOR_PROJECT_REFUSAL, { server, project: projectId });
   }
 }
 

@@ -2,21 +2,12 @@ import { createZitadelClient, type ZitadelClient } from "@/lib/backend";
 import { Environment } from "@/lib/environment";
 import { Runtime } from "@/lib/runtime";
 import { ZitadelRuntime } from "@/lib/server";
-import { SignIn } from "@/lib/sign-in";
+import { PERSON_TOKEN_VARIABLE, SignIn } from "@/lib/sign-in";
 import type { BaseCommand, EnvironmentCommand } from "@/cli/core";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import type { Connection, ConnectOptions } from "@/cli/core/types";
 import type { CommandClass } from "@/lib/oclif/command-class";
 import { ServerCommand } from "./server-command";
-
-/**
- * The variable a person's token is read from, ahead of the sign-in
- * `zitadel login` keeps: a personal access token, for a CI job or an agent
- * with no person to sign in. It is read from the process environment alone,
- * never from a project's `.env` files, because the token is the person's and
- * not the project's.
- */
-const PERSON_TOKEN_VARIABLE = "ZITADEL_TOKEN";
 
 /** How a command that acts as you is refused when nobody signed in at the server. */
 const NOT_SIGNED_IN_REFUSAL = {
@@ -93,14 +84,14 @@ export function SignedIn<
      */
     protected async yourClient(timeoutMs?: number): Promise<ZitadelClient> {
       const server = this.meta.source;
-      const token = this.givenToken() ?? (await this.signIn().accessToken());
-      if (token === undefined) {
+      const person = await SignIn.personToken(server, { env: this.env, signal: this.signal });
+      if (person === undefined) {
         throw refusalError(NOT_SIGNED_IN_REFUSAL, { server });
       }
       return createZitadelClient({
         userAgent: Runtime.current().userAgent(),
         baseUrl: server,
-        token,
+        token: person.token,
         signal: this.signal,
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
       });
