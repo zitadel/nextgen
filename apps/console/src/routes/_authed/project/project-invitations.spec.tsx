@@ -83,9 +83,7 @@ function stubPage(
       }),
     ),
     http.get(`${API}/projects/:id/members`, () => HttpResponse.json({ members: [] })),
-    http.post(`${API}/projects/:projectId/grants/query`, () =>
-      HttpResponse.json({ grants: [] }),
-    ),
+    http.post(`${API}/projects/:projectId/grants/query`, () => HttpResponse.json({ grants: [] })),
     http.get(INVITATIONS_URL, ({ request }) => {
       const params = scopedParams(request.url);
       const read = { projectId: params.get("project_id"), pageToken: params.get("page_token") };

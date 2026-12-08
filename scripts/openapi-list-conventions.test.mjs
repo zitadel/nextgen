@@ -37,6 +37,7 @@ const KNOWN_VIOLATIONS = {
   "query-sort-field": {
     queryProjects: "sorts by the shared `filter-field`",
     queryTeams: "sorts by `team-filter-field`, its filter's enum",
+    queryPlatformTeams: "queryTeams for the platform's teams, with its schemas",
     queryIdps: "sorts by `idp-filter-field`, its filter's enum",
     queryGrants: "names its enum `grant-sorting-field`",
   },
@@ -54,7 +55,8 @@ const EXEMPT = {
   "list-response-shape": MAP_LISTS,
   "list-pagination": MAP_LISTS,
   "collection-plural": {
-    "/branding": "the project's one branding; `{branding_id}` names a revision of it",
+    "/projects/{project_id}/branding":
+      "the project's one branding; `{branding_id}` names a revision of it",
   },
 };
 

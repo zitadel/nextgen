@@ -362,9 +362,7 @@ describe("claim", () => {
   it("keeps waiting after the platform rate-limits a status check", async ({ dir: cwd }) => {
     const project = await makeProject(cwd);
     const rateLimited = vi.fn(() => new HttpResponse(null, { status: 429 }));
-    server.use(
-      http.get("*/projects/:project_id/claim/status", rateLimited, { once: true }),
-    );
+    server.use(http.get("*/projects/:project_id/claim/status", rateLimited, { once: true }));
 
     const [res] = await Promise.all([
       claim(cwd),

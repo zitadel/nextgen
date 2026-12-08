@@ -155,6 +155,7 @@ const REMOVALS_ON_A_WRITE_SCOPE = {
   revokeRelease: "marks the release revoked and keeps it",
   revokeUserConsents:
     "ends the user's grants and keeps the user, under the credential tier setUserPassword takes with user.write, since a password set ends the same grants",
+  revokePlatformUserConsents: "revokeUserConsents for the platform's users, with its scopes",
 };
 
 test("an operation that removes names its resource's own `.delete` scope", async () => {

@@ -605,9 +605,7 @@ describe("platform root", () => {
       http.get("*/api/v1/projects/:project_id/variables", () =>
         HttpResponse.json({ variables: [] }),
       ),
-      http.get("*/api/v1/projects/proj_platform/members", () =>
-        HttpResponse.json({ members: [] }),
-      ),
+      http.get("*/api/v1/projects/proj_platform/members", () => HttpResponse.json({ members: [] })),
       http.post("*/api/v1/projects/:project_id/grants/query", () =>
         HttpResponse.json({ grants: [] }),
       ),
