@@ -187,6 +187,7 @@ function clearFlowIdFromLocation(): void {
 /** API error codes the element words itself, by the text key it shows for each. */
 const KNOWN_ERROR_TEXT_KEYS: Readonly<Record<string, string>> = {
   "flow.auth_request_invalid": "error.auth_request_invalid",
+  "flow.cookie_invalid": "error.flow_cookie_missing",
 };
 
 /** Autocomplete tokens that mark a field's value as a credential. */
@@ -1069,6 +1070,14 @@ export class ZitadelLogin extends ZitadelSurface {
   /** The step error the fresh flow opens with, set by the refusal that restarted it. */
   private restartNotice = "error.flow_restart_required";
 
+  /**
+   * Set once a missing flow cookie (`flow.cookie_invalid`) started a fresh flow, and cleared once a
+   * submit goes through. While it is set, a missing cookie is shown as an error instead of starting
+   * another flow: a browser that never sends the cookie, as in a cross-site frame, would otherwise
+   * send the user round the same restart forever.
+   */
+  private cookieRestarted = false;
+
   private async startFlow(): Promise<void> {
     this.loading = true;
     this.startupError = null;
@@ -1160,7 +1169,8 @@ export class ZitadelLogin extends ZitadelSurface {
    * parked identity whose connection no longer fits, or a flow cookie that
    * expired or went missing while the step stood open). Returns whether it did;
    * a second refusal before any step rendered is reported as an ordinary
-   * error instead. A provider identity linked to a user of another schema
+   * error instead, and so is a missing cookie after one fresh flow already
+   * replaced a missing cookie (see {@link cookieRestarted}). A provider identity linked to a user of another schema
    * also starts a fresh flow, but its notice does not ask the visitor to start
    * again, since the same provider can never succeed here.
    */
@@ -1174,6 +1184,12 @@ export class ZitadelLogin extends ZitadelSurface {
         code !== "flow.sso_user_schema_mismatch")
     ) {
       return false;
+    }
+    if (code === "flow.cookie_invalid") {
+      if (this.cookieRestarted) {
+        return false;
+      }
+      this.cookieRestarted = true;
     }
     this.restartNotice =
       code === "flow.sso_user_schema_mismatch"
@@ -2098,6 +2114,7 @@ export class ZitadelLogin extends ZitadelSurface {
         checking = false;
       }
       wire ??= await apiSubmitStep(client, id, body);
+      this.cookieRestarted = false;
       void this.applyResponse(wire);
       emit(this, "zitadel-flow-step", { step: wire.step });
     } catch (error) {

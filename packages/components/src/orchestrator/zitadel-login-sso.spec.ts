@@ -628,6 +628,89 @@ describe("<zitadel-login> with identity providers", () => {
     },
   );
 
+  it("tells the user to allow cookies when the restarted flow misses its cookie again", async () => {
+    const element = await mountLogin();
+    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+    const started: string[] = [];
+    const record = ({ request }: { request: Request }) => {
+      if (apiCall(request) === "POST /api/v1/flows") {
+        started.push(request.url);
+      }
+    };
+    server.events.on("request:start", record);
+    server.use(
+      http.post("*/flows/:id/submit", () =>
+        HttpResponse.json(
+          { code: "flow.cookie_invalid", message: "the flow cookie is gone" },
+          { status: 401 },
+        ),
+      ),
+    );
+    const submit = () => {
+      element.shadowRoot?.dispatchEvent(
+        new CustomEvent("zl-submit", {
+          bubbles: true,
+          composed: true,
+          detail: { action: "submit" },
+        }),
+      );
+    };
+    try {
+      submit();
+      await waitFor(() =>
+        element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
+          ? true
+          : null,
+      );
+      submit();
+      await waitFor(() =>
+        element.shadowRoot?.textContent?.includes("Allow cookies for this site") ? true : null,
+      );
+    } finally {
+      server.events.removeListener("request:start", record);
+    }
+
+    expect(started).toHaveLength(1);
+  });
+
+  it("starts a fresh flow again for a lost cookie once a submit has gone through", async () => {
+    const element = await mountLogin();
+    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+    const lost = () =>
+      HttpResponse.json(
+        { code: "flow.cookie_invalid", message: "the flow cookie is gone" },
+        { status: 401 },
+      );
+    const submit = () => {
+      element.shadowRoot?.dispatchEvent(
+        new CustomEvent("zl-submit", {
+          bubbles: true,
+          composed: true,
+          detail: { action: "submit" },
+        }),
+      );
+    };
+    server.use(http.post("*/flows/:id/submit", lost, { once: true }));
+    submit();
+    await waitFor(() =>
+      element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
+        ? true
+        : null,
+    );
+    const shown = element.shadowRoot?.querySelector("zl-field");
+    submit();
+    await waitFor(() => (element.shadowRoot?.querySelector("zl-field") !== shown ? true : null));
+    server.use(http.post("*/flows/:id/submit", lost, { once: true }));
+    submit();
+    await waitFor(() =>
+      element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
+        ? true
+        : null,
+    );
+
+    expect(element.shadowRoot?.textContent).not.toContain("Allow cookies for this site");
+  });
+
   // What the server answers when the browser holds no cookie for the flow.
   const notFound = { code: "flow.not_found", message: "flow not found" };
 

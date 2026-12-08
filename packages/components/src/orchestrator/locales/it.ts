@@ -236,6 +236,8 @@ export const it: Locale = {
   "error.sso_creation_disabled":
     "Non esiste un account per questo accesso e con questo provider non è possibile creare nuovi account.",
   "error.flow_restart_required": "Non è stato possibile proseguire l'accesso. Ricomincia da capo.",
+  "error.flow_cookie_missing":
+    "Non è stato possibile proseguire l'accesso perché questo browser non ha conservato il cookie di accesso. Consenti i cookie per questo sito e ricarica la pagina.",
   "error.passkey_registration_invalid":
     "Non è stato possibile verificare la nuova passkey. Riprova a registrarla.",
   "error.sso_user_schema_mismatch":

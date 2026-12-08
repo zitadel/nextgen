@@ -242,6 +242,8 @@ export const de: Locale = {
     "Für diese Anmeldung gibt es kein Konto, und mit diesem Anbieter können keine neuen Konten erstellt werden.",
   "error.flow_restart_required":
     "Ihre Anmeldung konnte nicht fortgesetzt werden. Bitte beginnen Sie erneut.",
+  "error.flow_cookie_missing":
+    "Ihre Anmeldung konnte nicht fortgesetzt werden, weil dieser Browser das Anmelde-Cookie nicht behalten hat. Erlauben Sie Cookies für diese Website und laden Sie die Seite neu.",
   "error.passkey_registration_invalid":
     "Der neue Passkey konnte nicht bestätigt werden. Bitte registriere ihn erneut.",
   "error.sso_user_schema_mismatch":
