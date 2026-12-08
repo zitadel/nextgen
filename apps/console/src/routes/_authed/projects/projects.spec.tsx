@@ -179,6 +179,25 @@ describe("projects screen", () => {
     expect(within(second).getByText("EU")).toBeInTheDocument();
   });
 
+  // The same words as the choice at creation and the project's header.
+  it("names a residency as the server names it", async () => {
+    server.use(
+      http.get(PROJECTS_URL, () =>
+        HttpResponse.json({ projects: [{ ...listed("proj_1", "River"), residency: "us" }] }),
+      ),
+      http.get("*/api/v1/platform/residencies", () =>
+        HttpResponse.json({
+          residencies: [{ id: "us", name: "United States", jurisdiction: "US" }],
+          required: true,
+        }),
+      ),
+    );
+    await renderProjects();
+
+    const table = within(await screen.findByRole("table"));
+    expect(await table.findByText("United States")).toBeInTheDocument();
+  });
+
   it("has no residency column on a server without residencies", async () => {
     server.use(
       http.get(PROJECTS_URL, () => HttpResponse.json({ projects: [listed("proj_1", "River")] })),

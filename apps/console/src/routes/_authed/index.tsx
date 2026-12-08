@@ -7,6 +7,7 @@ import { loadProjectOverview } from "@/features/overview/api";
 import { ProductionCard } from "@/features/overview/components/production-card";
 import { RecentActivityCard } from "@/features/overview/components/recent-activity-card";
 import { primaryHost } from "@/features/projects/model";
+import { useResidencyName } from "@/features/projects/residencies";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { formatDate } from "@/lib/date";
 
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/_authed/")({
 
 function OverviewScreen() {
   const { project, live, activity } = Route.useLoaderData();
+  const residencyName = useResidencyName();
 
   return (
     <Page>
@@ -52,6 +54,11 @@ function OverviewScreen() {
         meta={[
           { label: "Project ID", value: project.id, copyable: true },
           { label: "Created", value: formatDate(project.created_at) },
+          // Where the project's data is kept, as its Settings header says it,
+          // on a server that offers a choice (Zitadel Cloud).
+          ...(project.residency
+            ? [{ label: "Data residency", value: residencyName(project.residency) ?? "" }]
+            : []),
         ]}
       />
 

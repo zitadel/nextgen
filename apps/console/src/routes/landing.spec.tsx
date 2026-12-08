@@ -94,6 +94,51 @@ describe("landing routes", () => {
     expect(await screen.findByRole("heading", { name: "Projects" })).toBeInTheDocument();
   });
 
+  // On a deployment with a platform project a landing needs the person's
+  // projects and their access to the platform, a redirect apart. Each is a
+  // round trip, so the guard starts both at once.
+  it("reads the person's projects and their platform access together", async () => {
+    _setRuntimeForTesting({
+      mode: "standalone",
+      console_project_id: "proj_platform",
+      platform_project_id: "proj_platform",
+    });
+    const asked: string[] = [];
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("http://localhost/api/v1/platform/me/projects", async () => {
+        asked.push("projects");
+        await held;
+        return HttpResponse.json({
+          projects: [project("proj_1", "Acme"), project("proj_2", "Globex")],
+        });
+      }),
+      http.get("http://localhost/api/v1/projects/proj_platform", async () => {
+        asked.push("platform");
+        await held;
+        return HttpResponse.json({
+          ...project("proj_platform", "Platform"),
+          origins: [],
+          owning_team_id: null,
+        });
+      }),
+    );
+    const router = await renderAt("/");
+
+    // All of them are out while none has answered: the person's projects for
+    // the guard and the shell, the platform, and the list Projects will show.
+    await waitFor(() => expect(asked.sort()).toEqual(["platform", "projects", "projects"]));
+    release?.();
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" });
+    expect(await screen.findByRole("link", { name: "Globex" })).toBeInTheDocument();
+    // The guard, the shell and the screen share the answers: nothing is read again.
+    expect(asked.sort()).toEqual(["platform", "projects", "projects"]);
+  });
+
   it("keeps a scoped deep link's target while the person picks a project", async () => {
     // A link shared before the selection was part of the URL: several projects
     // to choose from, so the guard asks, and choosing one ends on the link.

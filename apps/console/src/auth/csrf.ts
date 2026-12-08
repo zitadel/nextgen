@@ -34,6 +34,9 @@ export class SessionCsrf {
   /** The session's token, once loaded. */
   private current: string | undefined;
 
+  /** A read of the token under way, which an unsafe request waits for. */
+  private pending: Promise<unknown> | undefined;
+
   /** What re-checks the session after a refusal, once the session code set it. */
   private recheck: (() => Promise<string | undefined>) | undefined;
 
@@ -61,10 +64,36 @@ export class SessionCsrf {
   }
 
   /**
-   * Drops the token, for a sign-out or a session that changed.
+   * Drops the token, for a sign-out or a session that changed. A read under
+   * way is for the session that just ended, so nothing waits for it either.
    */
   forget(): void {
     this.current = undefined;
+    this.pending = undefined;
+  }
+
+  /**
+   * Names a read of the token that is under way. The session starts it and
+   * does not wait: a screen's reads go out beside it. A write sent before it
+   * lands waits for it here, so it never goes out without the token only to
+   * be refused and sent again.
+   *
+   * @param read - The read; it stores the token itself ({@link remember}).
+   */
+  awaiting(read: Promise<unknown>): void {
+    this.pending = read;
+    const done = () => {
+      if (this.pending === read) this.pending = undefined;
+    };
+    read.then(done, done);
+  }
+
+  /**
+   * Resolves once no read of the token is under way: at once when there is
+   * none. It never rejects; a failed read leaves no token.
+   */
+  async settled(): Promise<void> {
+    await this.pending?.catch(() => undefined);
   }
 
   /**
@@ -106,6 +135,7 @@ export class SessionCsrf {
     if (SAFE_METHODS.has(method) || headers.has(CSRF_HEADER) || url.origin !== this.origin) {
       return fetch(input, init);
     }
+    if (!this.current) await this.settled();
     const sent = this.current;
     if (sent) {
       headers.set(CSRF_HEADER, sent);
