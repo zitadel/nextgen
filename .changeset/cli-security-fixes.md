@@ -15,3 +15,5 @@ The CLI reads a project file only when it is a regular file: a named pipe or a d
 `logs` reads the project's own `.zitadel/local/server.log`, whatever `log_path` `.zitadel/local/runtime.json` holds, so a committed runtime record can no longer point it at another file or a device. `logs --follow` refuses a log that is a link or not a regular file.
 
 `claim`, `login` and `console` open a page in the browser only when it is an absolute `http:` or `https:` URL, so a server cannot have the CLI launch a local program or file through the desktop's opener; anything else is still printed for the reader to judge.
+
+`stop`, `reset` and `start` signal the process a `.zitadel/local/runtime.json` names only when the process list shows it serving the project's own data directory: the record's `data_dir` is no longer trusted, a record with no `command`, a process whose environment names no data directory or a process list that cannot be read now leave the process alone as `stale`, and a pid of 1, whose process group is every process, makes the record malformed.

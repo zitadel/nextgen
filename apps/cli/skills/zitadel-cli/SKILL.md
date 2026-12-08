@@ -352,6 +352,10 @@ nothing; `data.skills` and `data.directories` say what it added where.
   refused the same way, as is a local server log `.zitadel/local/server.log` that is a link.
   `logs` reads only that log, whatever `log_path` `.zitadel/local/runtime.json` holds, and
   `logs --follow` refuses it when it is a link.
+  `stop`, `reset` and `start` signal the process a binary record names only when `ps` shows it
+  serving that folder's own `.zitadel/local/nextgen-data`, whatever `data_dir` the record holds;
+  otherwise the record is `stale` and nothing is signalled. A record with a pid of 1 or less is
+  malformed (`E_VALIDATION`).
   `.env.local` and the other secret `.env*` files are written owner-only
   (`0600`). A project file that is a named pipe or a device is refused as
   `E_VALIDATION` with `details.original.code` `ENOTFILE`. `--file` follows a link the user typed, and reads a pipe, such as

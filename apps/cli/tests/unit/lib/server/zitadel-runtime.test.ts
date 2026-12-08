@@ -60,6 +60,23 @@ async function directoryWithAGoneServer(cwd: string): Promise<void> {
 }
 
 /**
+ * Starts a process that stands in for a directory's server: Node, so `ps` shows its environment
+ * on a Mac too, naming the directory's data directory as the server's.
+ *
+ * @param daemon - The test's processes.
+ * @param cwd - The directory whose server it stands in for.
+ * @returns The process.
+ */
+async function aServerOf(
+  daemon: Daemons,
+  cwd: string,
+): Promise<{ pid: number; stop(): Promise<void> }> {
+  return daemon.spawn(process.execPath, ["-e", "setTimeout(() => undefined, 60000)"], {
+    env: { ...process.env, NEXTGEN_SERVER_DATA_DIR: localRuntimePaths(cwd).dataDir },
+  });
+}
+
+/**
  * Records a binary server in a directory that has data.
  *
  * @param cwd - The directory.
@@ -198,8 +215,8 @@ describe("LocalRuntime", () => {
     it.skipIf(process.platform === "win32")(
       "is stopped when it is the recorded server",
       async ({ dir: cwd, daemon }) => {
-        const child = await daemon.spawn("sleep", ["60"]);
-        await directoryRecording(cwd, child.pid, "/bin/sleep 60");
+        const child = await aServerOf(daemon, cwd);
+        await directoryRecording(cwd, child.pid, process.execPath);
 
         await expect(at(cwd).stop()).resolves.toMatchObject({ stopped: true });
         await child.stop();
@@ -500,8 +517,8 @@ describe("LocalRuntime", () => {
     }
 
     async function directoryWithARunningServer(cwd: string, daemon: Daemons): Promise<void> {
-      const child = await daemon.spawn("sleep", ["60"]);
-      await directoryRecording(cwd, child.pid, "/bin/sleep 60");
+      const child = await aServerOf(daemon, cwd);
+      await directoryRecording(cwd, child.pid, process.execPath);
     }
 
     it("is the URL the directory's record names, when that server runs and answers", async ({
@@ -927,9 +944,13 @@ describe("ZitadelRuntime.resolve", () => {
     });
   });
 
-  it("resolves --server local from healthy local runtime metadata", async ({ dir, serve }) => {
+  it("resolves --server local from healthy local runtime metadata", async ({
+    dir,
+    serve,
+    daemon,
+  }) => {
     const serverUrl = await startHealthServer(serve);
-    await writeLocalRuntime(dir, serverUrl);
+    await writeLocalRuntime(dir, serverUrl, (await aServerOf(daemon, dir)).pid);
 
     const resolved = await ZitadelRuntime.resolve({ cwd: dir, serverFlag: "local" });
 
@@ -939,7 +960,7 @@ describe("ZitadelRuntime.resolve", () => {
   it("fails --server local when runtime metadata points at an unhealthy server", async ({
     dir,
   }) => {
-    await writeLocalRuntime(dir, "http://localhost:9");
+    await writeLocalRuntime(dir, "http://localhost:9", process.pid);
 
     await expect(ZitadelRuntime.resolve({ cwd: dir, serverFlag: "local" })).rejects.toMatchObject({
       code: "E_LOCAL_SERVER_NOT_RUNNING",
@@ -947,14 +968,22 @@ describe("ZitadelRuntime.resolve", () => {
   });
 });
 
-async function writeLocalRuntime(dir: string, serverUrl: string): Promise<void> {
+/**
+ * Records a binary server in a directory.
+ *
+ * @param dir - The directory.
+ * @param serverUrl - The address the record names.
+ * @param pid - The process the record names.
+ * @returns Once the record is written.
+ */
+async function writeLocalRuntime(dir: string, serverUrl: string, pid: number): Promise<void> {
   const paths = localRuntimePaths(dir);
   await mkdir(paths.runtimeDir, { recursive: true });
   await writeFile(
     paths.runtimeFile,
     JSON.stringify(
       aBinaryRecord({
-        pid: process.pid,
+        pid,
         command: process.execPath,
         log_path: paths.logFile,
         port: Number(new URL(serverUrl).port),

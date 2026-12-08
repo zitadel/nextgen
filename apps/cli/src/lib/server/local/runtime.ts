@@ -518,12 +518,16 @@ async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
 
 /**
  * A runtime record as the CLI uses it, checked field by field. A binary server's log is
- * the directory's own `.zitadel/local/server.log`, never the path the record holds.
+ * the directory's own `.zitadel/local/server.log`, and its data directory the directory's own
+ * `.zitadel/local/nextgen-data`, never the paths the record holds: the data directory is what a
+ * server's identity is checked against before it is stopped, so a planted record must not choose
+ * it. A pid of 1 or less is malformed: signalling the group of pid 1 reaches every process.
  *
  * @param input - The record as parsed from the file.
  * @param directory - The directory the record was read from.
  * @returns The record.
- * @throws {LocalServerError} `record-malformed` when a field is missing or has the wrong type.
+ * @throws {LocalServerError} `record-malformed` when a field is missing or has the wrong type,
+ *   or a binary record's pid is 1 or less.
  */
 function normalizeRuntimeMetadata(
   input: Record<string, unknown>,
@@ -550,7 +554,7 @@ function normalizeRuntimeMetadata(
     schema_version: 1 as const,
     port: input.port,
     server_url: input.server_url,
-    data_dir: input.data_dir,
+    data_dir: localRuntimePaths(directory).dataDir,
     created_at: input.created_at,
     cli_version: input.cli_version,
     env,
@@ -560,7 +564,7 @@ function normalizeRuntimeMetadata(
     if (
       typeof input.pid !== "number" ||
       !Number.isInteger(input.pid) ||
-      input.pid <= 0 ||
+      input.pid <= 1 ||
       typeof input.command !== "string" ||
       typeof input.log_path !== "string" ||
       typeof input.server_package !== "string" ||

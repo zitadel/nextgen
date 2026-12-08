@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect } from "vitest";
 
 import { it, type Serve } from "@tests/fixtures";
+import { aBinaryRecord } from "@tests/helpers/runtime-record";
 
 import {
   LOCAL_RUNTIME_FILE,
@@ -101,6 +102,22 @@ describe("local server runtime metadata", () => {
     const read = await readRuntimeMetadata(cwd);
 
     expect(read).toEqual({ ...metadata, log_path: paths.logFile });
+  });
+
+  it("reads a record's data directory as the directory's own, whatever path the record holds", async ({
+    dir: cwd,
+  }) => {
+    await writeRuntimeMetadata(cwd, aBinaryRecord({ data_dir: "/elsewhere/nextgen-data" }));
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read?.data_dir).toBe(localRuntimePaths(cwd).dataDir);
+  });
+
+  it.for([0, 1])("refuses a binary record whose pid is %i", async (pid, { dir: cwd }) => {
+    await writeRuntimeMetadata(cwd, aBinaryRecord({ pid }));
+
+    await expect(readRuntimeMetadata(cwd)).rejects.toMatchObject({ kind: "record-malformed" });
   });
 
   it("treats legacy runtime metadata without backend as Docker metadata", async ({ dir: cwd }) => {

@@ -174,18 +174,19 @@ describe("local server binary helpers", () => {
   it("recognises its server when the process list cuts long commands short", async ({ daemon }) => {
     vi.stubEnv("COLUMNS", "40");
     const real = await vi.importActual<typeof import("node:child_process")>("node:child_process");
+    const record = aBinaryRecord();
     const child = real.spawn(
       process.execPath,
       ["-e", "setTimeout(() => undefined, 30000)", `${"x".repeat(120)}/nextgen`],
-      { stdio: "ignore" },
+      { stdio: "ignore", env: { ...process.env, NEXTGEN_SERVER_DATA_DIR: record.data_dir } },
     );
     daemon.adopt(child.pid ?? 0);
-    const record = aBinaryRecord({ pid: child.pid ?? 0 });
 
     await expect(
-      new BinaryLauncher({ cliVersion: "0.0.0-test", dataDir: "/d", logPath: "/l" }).isAlive(
-        record,
-      ),
+      new BinaryLauncher({ cliVersion: "0.0.0-test", dataDir: "/d", logPath: "/l" }).isAlive({
+        ...record,
+        pid: child.pid ?? 0,
+      }),
     ).resolves.toBe(true);
   });
 
@@ -253,6 +254,39 @@ describe("local server binary helpers", () => {
       await expect(
         launcher.isAlive(recordFor(child.pid ?? 0, "/projects/a/.zitadel/local/nextgen-data")),
       ).resolves.toBe(false);
+    });
+
+    /**
+     * A process that is no server: it names no data directory in its environment.
+     */
+    async function anUnrelatedProcess(daemon: Daemons) {
+      const child = (await real()).spawn(
+        process.execPath,
+        ["-e", "setTimeout(() => undefined, 30000)"],
+        { stdio: "ignore" },
+      );
+      daemon.adopt(child.pid ?? 0);
+      return child;
+    }
+
+    it("stops nothing for a record with no command, whatever process its pid names", async ({
+      daemon,
+    }) => {
+      const child = await anUnrelatedProcess(daemon);
+      const record = aBinaryRecord({ pid: child.pid ?? 0, command: "" });
+
+      await expect(BinaryLauncher.stopRecord(record)).resolves.toMatchObject({ status: "stale" });
+      expect(BinaryLauncher.isPidRunning(child.pid ?? 0)).toBe(true);
+    });
+
+    it("stops nothing whose environment does not name the record's data directory", async ({
+      daemon,
+    }) => {
+      const child = await anUnrelatedProcess(daemon);
+      const record = aBinaryRecord({ pid: child.pid ?? 0, command: process.execPath });
+
+      await expect(BinaryLauncher.stopRecord(record)).resolves.toMatchObject({ status: "stale" });
+      expect(BinaryLauncher.isPidRunning(child.pid ?? 0)).toBe(true);
     });
 
     it("does not take a data directory that only starts like the record's for the same one", async ({

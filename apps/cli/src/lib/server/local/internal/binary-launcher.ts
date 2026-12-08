@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { constants, readFileSync, readdirSync } from "node:fs";
-import { type FileHandle, open } from "node:fs/promises";
+import { type FileHandle, open, realpath } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname } from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -518,8 +518,15 @@ export class AppendedLog {
  * started or the server itself (which is what a launcher that died leaves
  * behind), and must be serving this record's data directory: every directory's
  * server runs the same program, so the data directory in its environment is
- * what tells them apart. Where the process list or a process's environment
- * cannot be read (no `ps`, Windows) the pid is trusted, as it was before.
+ * what tells them apart. The record's data directory is the directory's own
+ * (see `readRuntimeMetadata`), so a record cannot choose what it is checked
+ * against. A record with no command, a process list that cannot be read, or a
+ * process whose environment does not name the data directory is not the
+ * server's: nothing is signalled on an identity that could not be established.
+ * Windows has no process list to check, and the pid is trusted there.
+ *
+ * @param record - The record of the server that was started.
+ * @returns Whether the pid, or its group, is that server.
  */
 async function ownsProcess(record: BinaryRuntimeMetadata): Promise<boolean> {
   if (process.platform === "win32") {
@@ -527,7 +534,7 @@ async function ownsProcess(record: BinaryRuntimeMetadata): Promise<boolean> {
   }
   const started = basename(record.command.split(" ")[0] ?? "");
   if (started === "") {
-    return true;
+    return false;
   }
   const programs = [started, SERVER_PROGRAM];
   // `ww`: without it `ps` cuts the command column to `COLUMNS` (which tools
@@ -536,7 +543,7 @@ async function ownsProcess(record: BinaryRuntimeMetadata): Promise<boolean> {
     return undefined;
   });
   if (listing === undefined) {
-    return true;
+    return false;
   }
   const candidates = listing.split(/\r?\n/).flatMap((line) => {
     const match = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/);
@@ -563,23 +570,42 @@ async function ownsProcess(record: BinaryRuntimeMetadata): Promise<boolean> {
 
 const DATA_DIR_VARIABLE = "NEXTGEN_SERVER_DATA_DIR=";
 
-/** Whether a process serves a data directory, or its environment does not say. */
+/**
+ * Whether a process's environment names a data directory as the server's. The two are compared
+ * as written and with links resolved, as the server may have been started through a path
+ * spelled another way than the directory's.
+ *
+ * @param pid - The process.
+ * @param dataDir - The data directory it must serve.
+ * @returns `true` only when its environment can be read and names that directory.
+ */
 async function servesDataDir(pid: number, dataDir: string): Promise<boolean> {
   const command = await ps(["eww", "-p", String(pid), "-o", "command="]).catch(() => {
     return undefined;
   });
   if (command === undefined) {
-    return true;
+    return false;
   }
   const at = command.indexOf(DATA_DIR_VARIABLE);
   if (at === -1) {
-    return true;
+    return false;
   }
   const rest = command.slice(at + DATA_DIR_VARIABLE.length);
-  return (
+  if (
     rest.startsWith(dataDir) &&
     (rest.length === dataDir.length || /\s/.test(rest[dataDir.length] ?? ""))
+  ) {
+    return true;
+  }
+  const served = rest.match(/^(.*?)(?=\s[A-Z_][A-Z0-9_]*=|$)/)?.[1] ?? "";
+  const [servedReal, dataDirReal] = await Promise.all(
+    [served, dataDir].map((path) => {
+      return realpath(path).catch(() => {
+        return undefined;
+      });
+    }),
   );
+  return servedReal !== undefined && servedReal === dataDirReal;
 }
 
 /**
