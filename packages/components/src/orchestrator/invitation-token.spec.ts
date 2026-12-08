@@ -30,9 +30,9 @@ describe("INVITATION_FIELD", () => {
 describe("captureLoginInvitationToken", () => {
   it("moves the token into storage and drops the fragment", () => {
     const h = history();
-    expect(
-      captureLoginInvitationToken(page("/login", "?purpose=invite", "#token=tok_1"), h),
-    ).toBe(true);
+    expect(captureLoginInvitationToken(page("/login", "?purpose=invite", "#token=tok_1"), h)).toBe(
+      true,
+    );
     expect(readLoginInvitationToken()).toBe("tok_1");
     expect(h.replaceState).toHaveBeenCalledWith({ key: "k" }, "", "/login?purpose=invite");
   });
