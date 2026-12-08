@@ -47,6 +47,14 @@ const server = setupServer(
     sessionRequests.push(recordSessionRequest(request));
     return new HttpResponse(null, { status: 204 });
   }),
+  http.get(`${API_BASE}/api/v1/platform/sessions/me/csrf`, ({ request }) => {
+    sessionRequests.push(recordSessionRequest(request));
+    return HttpResponse.json({ csrf_token: "csrf_test" });
+  }),
+  http.delete(`${API_BASE}/api/v1/platform/sessions/me`, ({ request }) => {
+    sessionRequests.push(recordSessionRequest(request));
+    return new HttpResponse(null, { status: 204 });
+  }),
 );
 
 beforeAll(() => {
@@ -79,11 +87,26 @@ describe("revokeSession", () => {
       "test",
     );
 
-    await revokeSession(client, PROJECT_ID);
+    await revokeSession(client, { projectId: PROJECT_ID });
 
     expect(sessionRequests).toStrictEqual([
       { method: "GET", credentials: "include", projectId: PROJECT_ID },
       { method: "DELETE", credentials: "include", projectId: PROJECT_ID },
+    ]);
+  });
+
+  it("revokes a platform session at the platform's own session paths", async () => {
+    const { client } = resolveApi(
+      configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID }),
+      { projectId: "", proxyPath: "", url: "", publishableKey: "" },
+      "test",
+    );
+
+    await revokeSession(client, { projectId: PROJECT_ID, platform: true });
+
+    expect(sessionRequests).toStrictEqual([
+      { method: "GET", credentials: "include", projectId: null },
+      { method: "DELETE", credentials: "include", projectId: null },
     ]);
   });
 });

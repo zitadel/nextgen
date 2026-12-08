@@ -145,7 +145,7 @@ export class SessionController implements ReactiveController {
 
     try {
       const { client, project } = this.resolve();
-      await revokeSession(client, project.projectId);
+      await revokeSession(client, project);
     } catch (error) {
       const detail = sessionErrorDetail(error, "signout");
       this.errorMessage = detail.message;
@@ -181,7 +181,7 @@ export class SessionController implements ReactiveController {
 
   private async loadIdentity({ client, project }: Resolved): Promise<void> {
     try {
-      const session = await getSession(client, project.projectId);
+      const session = await getSession(client, project);
       // A live session of another project: nobody to show here.
       if (session === null) return;
       this.display = session.user?.display ?? "";

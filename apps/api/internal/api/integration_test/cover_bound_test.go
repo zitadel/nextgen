@@ -66,7 +66,7 @@ func TestCoverCheckIsBounded(t *testing.T) {
 	reidentify := func(t *testing.T, caller *http.Cookie, userID string) (int, string) {
 		t.Helper()
 		start := time.Now()
-		status, body := consoleCall(t, caller, http.MethodPatch, "/projects/"+platform.ID+"/users/"+userID,
+		status, body := consoleCall(t, caller, http.MethodPatch, "/platform/users/"+userID,
 			`{"dry_run":true,"attributes":{"email":"bounded-`+helpers.RandString(6)+`@example.com"}}`)
 		t.Logf("answered %d in %v", status, time.Since(start))
 		return status, body

@@ -27,7 +27,7 @@ const stubbed =
   /^\/api\/v1\/projects\/[^/]*\/(?:sessions\/me|teams(?:\/query)?|users\/me|grants\/[^/]+)$/;
 
 /** Where the page reads the reader's session: the platform's project. */
-const sessionRead = "/api/v1/projects/proj_platform/sessions/me";
+const sessionRead = "/api/v1/platform/sessions/me";
 
 /** A sent path with its project left out, which the operation's example fills. */
 function inProject(path: string): string {

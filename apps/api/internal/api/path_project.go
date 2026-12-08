@@ -46,7 +46,8 @@ func pathProject(path string) (string, bool) {
 }
 
 // withPathProjects puts the path's project into the request's context (see
-// PathProject), after putting a request for the platform's own accounts on
+// PathProject), after refusing a platform account named by the platform
+// project's path and putting a request for the platform's own accounts on
 // the platform project's path (see platformProjectPath).
 func withPathProjects(next Router, platformProjectID string) Router {
 	return pathProjectRouter{Router: next, platformProjectID: platformProjectID}
@@ -58,6 +59,9 @@ type pathProjectRouter struct {
 }
 
 func (p pathProjectRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if refusePlatformAccountPath(w, r, p.platformProjectID) {
+		return
+	}
 	r = onPlatformProjectPath(r, p.platformProjectID)
 	if id, ok := pathProject(r.URL.Path); ok {
 		r = r.WithContext(withPathProject(r.Context(), id))

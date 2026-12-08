@@ -58,7 +58,7 @@ test("/api/v1/* is the server's API, under /platform and /projects/{project_id}"
   // vercel.json sends /api/* to the server ahead of every other service
   // (ADR 077). Every operation is either the platform's or one project's, and
   // the path says which. Signed out, both refuse with the API's envelope.
-  for (const route of ["/api/v1/platform/me/projects", "/api/v1/projects/proj_platform/users/me"]) {
+  for (const route of ["/api/v1/platform/me/projects", "/api/v1/projects/proj_platform"]) {
     const response = await request.get(route, { headers: { accept: "application/json" } });
     expect(response.status(), route).toBe(401);
     expect(await response.json(), route).toMatchObject({ code: "auth.unauthorized" });

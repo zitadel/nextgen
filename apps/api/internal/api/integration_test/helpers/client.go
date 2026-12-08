@@ -120,6 +120,13 @@ func (c browserTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			req.URL.RawPath = strings.Replace(req.URL.RawPath, "/projects//", "/projects/"+c.source.Project+"/", 1)
 		}
 	}
+	// A call for the platform's own users, teams and sessions goes to their
+	// /platform paths, as the console and the CLI send it: those are not
+	// project paths.
+	if use, ok := PlatformAccountPath(req.URL.Path); ok {
+		req = req.Clone(req.Context())
+		req.URL.Path, req.URL.RawPath = use, ""
+	}
 	switch req.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 	default:

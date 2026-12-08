@@ -224,7 +224,7 @@ func TestAControlPlaneTripThroughTheEdgeHappensOnce(t *testing.T) {
 	}))
 	defer lead.Close()
 	h := wrap(regionalCell(lead.URL), http.NotFoundHandler())
-	for _, path := range []string{"/cp/api/v1/projects/proj_platform/users/me", "/api/v1/projects"} {
+	for _, path := range []string{"/cp/api/v1/platform/me", "/api/v1/projects"} {
 		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader("{}"))
 		r.Header.Set(platformForwardedHeader, "1")
 		w := httptest.NewRecorder()

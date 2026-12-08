@@ -118,6 +118,11 @@ export interface ZitadelProject {
    * The publishable key of the project, sent as the bearer on the public calls when it is set.
    */
   readonly publishableKey?: string;
+  /**
+   * Whether the project is the platform. Its sessions are at `/platform/sessions`, not under the
+   * project's path. Only Zitadel's own console signs in to it.
+   */
+  readonly platform?: boolean;
 }
 
 /**

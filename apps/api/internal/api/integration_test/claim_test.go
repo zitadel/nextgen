@@ -42,7 +42,7 @@ func exchangeForSessionCookie(t *testing.T, projectID, projectSecret, handoffTok
 	body, err := json.Marshal(map[string]string{"handoff_token": handoffToken})
 	require.NoError(t, err)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/projects/"+projectID+"/sessions/exchange", bytes.NewReader(body))
+		harness.APIBaseURL(t)+helpers.ProjectPath(projectID, "/sessions/exchange"), bytes.NewReader(body))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+projectSecret)

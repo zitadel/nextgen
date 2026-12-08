@@ -193,7 +193,7 @@ func TestAccessTokenReadsWhatIsThePersonsOwn(t *testing.T) {
 			platformRead := strings.HasPrefix(read.path, "/platform/")
 			path := read.path
 			if !platformRead {
-				path = "/projects/" + session.ProjectID + read.path
+				path = helpers.ProjectPath(session.ProjectID, read.path)
 			}
 			cookieStatus, cookieBody := consoleCall(t, cookie, http.MethodGet, path, "")
 			require.Equal(t, http.StatusOK, cookieStatus, cookieBody)
@@ -231,7 +231,7 @@ func TestAccessTokenReadsWhatIsThePersonsOwn(t *testing.T) {
 
 	t.Run("the person is the one the token was issued to, and their projects are theirs", func(t *testing.T) {
 		t.Parallel()
-		status, body := bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "user.read"), http.MethodGet, "/projects/"+session.ProjectID+"/users/me", "")
+		status, body := bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "user.read"), http.MethodGet, helpers.ProjectPath(session.ProjectID, "/users/me"), "")
 		require.Equal(t, http.StatusOK, status, body)
 		var me struct {
 			ID string `json:"id"`
@@ -261,7 +261,7 @@ func TestAccessTokenListsThePersonsOwnSessions(t *testing.T) {
 		}
 	})
 
-	status, body := bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "session.read"), http.MethodGet, "/projects/"+session.ProjectID+"/users/me/sessions?limit=100", "")
+	status, body := bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "session.read"), http.MethodGet, helpers.ProjectPath(session.ProjectID, "/users/me/sessions")+"?limit=100", "")
 	require.Equal(t, http.StatusOK, status, body)
 	var listed struct {
 		Sessions []struct {
@@ -499,7 +499,7 @@ func TestAccessTokenExpandsWithinItsScopes(t *testing.T) {
 			ID string `json:"id"`
 		} `json:"grants"`
 	}
-	status, body := bearerCall(t, token("grant.read"), http.MethodPost, "/platform"+scoped+"/grants/query", `{}`)
+	status, body := bearerCall(t, token("grant.read"), http.MethodPost, scoped+"/grants/query", `{}`)
 	require.Equal(t, http.StatusOK, status, body)
 	require.NoError(t, json.Unmarshal([]byte(body), &listed))
 	require.NotEmpty(t, listed.Grants)
@@ -510,8 +510,8 @@ func TestAccessTokenExpandsWithinItsScopes(t *testing.T) {
 		own, read                string
 		shows                    string
 	}{
-		{name: "the principals of a grant list", method: http.MethodPost, path: "/platform" + scoped + "/grants/query", body: `{"expand":["principal"]}`, own: "grant.read", read: "user.read", shows: `"attributes"`},
-		{name: "the principal of a grant", method: http.MethodGet, path: "/platform" + scoped + "/grants/" + listed.Grants[0].ID + "?expand=principal", own: "grant.read", read: "user.read", shows: `"attributes"`},
+		{name: "the principals of a grant list", method: http.MethodPost, path: scoped + "/grants/query", body: `{"expand":["principal"]}`, own: "grant.read", read: "user.read", shows: `"attributes"`},
+		{name: "the principal of a grant", method: http.MethodGet, path: scoped + "/grants/" + listed.Grants[0].ID + "?expand=principal", own: "grant.read", read: "user.read", shows: `"attributes"`},
 		{name: "whether a schema is in use", method: http.MethodGet, path: scoped + "/schemas?expand=in_use", own: "schema.read", read: "user.read"},
 		{name: "the user schema of a flow definition", method: http.MethodGet, path: scoped + "/flow_definitions?expand=user_schema", own: "flow_definition.read", read: "schema.read"},
 	} {

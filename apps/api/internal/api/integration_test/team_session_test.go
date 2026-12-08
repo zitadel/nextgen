@@ -179,7 +179,7 @@ func TestTeamReadsAcceptSession(t *testing.T) {
 		cookie := platformSessionCookie(t, claimerID).Value
 		base := harness.APIBaseURL(t)
 
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, base+"/projects/"+harness.EnsurePlatformProject(t).ID+"/teams/"+claimerTeamID, nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, base+"/platform/teams/"+claimerTeamID, nil)
 		require.NoError(t, err)
 		req.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: cookie})
 

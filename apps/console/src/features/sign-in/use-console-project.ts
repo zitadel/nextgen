@@ -3,7 +3,7 @@ import { useMemo } from "react";
 
 import { addon } from "@/addon";
 import { apiBase } from "@/api/zitadel";
-import { getConsoleProjectId, getPublishableKey } from "@/runtime/runtime";
+import { getConsoleProjectId, getPlatformProjectId, getPublishableKey } from "@/runtime/runtime";
 
 /**
  * The per-element `ZitadelProject` handle the sign-in screen hands to the
@@ -22,6 +22,10 @@ import { getConsoleProjectId, getPublishableKey } from "@/runtime/runtime";
  * (`signInApiBase`, Console ADR 0006 §2); the hosted cloud's puts its bot check
  * in front of the server there.
  *
+ * When the console signs in to the platform, the handle says so (`platform`),
+ * and the widget exchanges and reads its session at the platform's own
+ * session paths.
+ *
  * Stable per config tuple: a fresh object every render would re-set the
  * element property and miss the SDK's per-handle client cache. `undefined`
  * until discovery has produced a project id.
@@ -29,11 +33,17 @@ import { getConsoleProjectId, getPublishableKey } from "@/runtime/runtime";
 export function useConsoleProject(): ZitadelProject | undefined {
   const projectId = getConsoleProjectId();
   const publishableKey = getPublishableKey();
+  const platform = projectId !== undefined && projectId === getPlatformProjectId();
   return useMemo<ZitadelProject | undefined>(
     () =>
       projectId
-        ? Object.freeze({ projectId, proxyPath: addon.signInApiBase ?? apiBase, publishableKey })
+        ? Object.freeze({
+            projectId,
+            proxyPath: addon.signInApiBase ?? apiBase,
+            publishableKey,
+            ...(platform ? { platform } : {}),
+          })
         : undefined,
-    [projectId, publishableKey],
+    [projectId, publishableKey, platform],
   );
 }

@@ -576,9 +576,9 @@ func writeUnavailable(w http.ResponseWriter, code, message string) {
 }
 
 // sessionPerson is the person the request's session cookie signs in, as the
-// control plane's own GET /projects/proj_platform/users/me answers.
+// control plane's own GET /platform/me answers.
 func (c *controlPlane) sessionPerson(r *http.Request) (string, error) {
-	sub, err := http.NewRequestWithContext(r.Context(), http.MethodGet, apiPrefix+"/projects/"+domain.PlatformProjectID+"/users/me", nil)
+	sub, err := http.NewRequestWithContext(r.Context(), http.MethodGet, apiPrefix+"/platform/me", nil)
 	if err != nil {
 		return "", err
 	}

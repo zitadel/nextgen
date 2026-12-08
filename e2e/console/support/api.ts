@@ -4,9 +4,6 @@ import type { Page } from "@playwright/test";
 import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 import type { ConnectedZitadel } from "@zitadel/testing/playwright";
 
-/** The platform project, whose session the console signs a person in to. */
-const PLATFORM_PROJECT_ID = "proj_platform";
-
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
 const CSRF_HEADER = "X-Zitadel-CSRF";
 
@@ -61,9 +58,7 @@ export async function claimProject(zitadel: ConnectedZitadel, page: Page): Promi
   // No bearer on this client: claim/complete authenticates by the cookie.
   const browser = createZitadelApi(new ZitadelClient({ baseUrl }));
   const headers = { origin, cookie: `${session.name}=${session.value}` };
-  const { csrf_token } = await withErrorBody(
-    browser.getMySessionCsrfToken(PLATFORM_PROJECT_ID, { headers }),
-  );
+  const { csrf_token } = await withErrorBody(browser.getMyPlatformSessionCsrfToken({ headers }));
   await withErrorBody(
     browser.completeProjectClaim(
       projectId,

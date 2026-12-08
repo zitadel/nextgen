@@ -1131,7 +1131,7 @@ func TestPatchMyUser(t *testing.T) {
 		// The generated client refuses to send an unauthenticated request, so
 		// exercise the server's missing-credential path with a raw request.
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPatch,
-			harness.APIBaseURL(t)+"/projects/"+harness.EnsurePlatformProject(t).ID+"/users/me", strings.NewReader(`{"attributes":{"nickname":"Nobody"}}`))
+			harness.APIBaseURL(t)+"/platform/me", strings.NewReader(`{"attributes":{"nickname":"Nobody"}}`))
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
 
@@ -1318,7 +1318,7 @@ func TestGetMyUser(t *testing.T) {
 
 		// The generated client refuses to send an unauthenticated request, so
 		// exercise the server's missing-credential path with a raw request.
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/projects/"+harness.EnsurePlatformProject(t).ID+"/users/me", nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/platform/me", nil)
 		require.NoError(t, err)
 
 		resp, err := harness.EnsureHttpClient(t).Do(req)

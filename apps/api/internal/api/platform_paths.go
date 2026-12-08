@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/zitadel/nextgen/api/client"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 )
 
 // The platform's own accounts have their own paths (api/cmd/gen_platform_paths):
@@ -59,6 +61,48 @@ func templateMatches(template string, segs []string) bool {
 			return false
 		}
 	}
+	return true
+}
+
+// PlatformAccountPath is the platform path for path, a request path under
+// client.PathPrefix, when path names one of the platform's own accounts by
+// the platform project's path (/projects/proj_platform/users/...): those
+// have only their /platform path, and the project path is refused.
+func PlatformAccountPath(path, platformProjectID string) (string, bool) {
+	if platformProjectID == "" {
+		return "", false
+	}
+	rest, ok := strings.CutPrefix(path, client.PathPrefix+"/projects/"+platformProjectID+"/")
+	if !ok {
+		return "", false
+	}
+	rest = "/" + rest
+	segs := strings.Split(strings.TrimSuffix(rest, "/"), "/")
+	for _, r := range platformRoutes {
+		if !templateMatches(r.Project, segs) {
+			continue
+		}
+		from, to := "", "/platform"
+		if rest == "/users/me" || strings.HasPrefix(rest, "/users/me/") {
+			from, to = "/users/me", "/platform/me"
+		}
+		return client.PathPrefix + to + strings.TrimPrefix(rest, from), true
+	}
+	return "", false
+}
+
+// refusePlatformAccountPath answers a request that names one of the
+// platform's own accounts by the platform project's path with
+// req.not_found, naming the platform path to use instead.
+func refusePlatformAccountPath(w http.ResponseWriter, r *http.Request, platformProjectID string) bool {
+	use, ok := PlatformAccountPath(r.URL.Path, platformProjectID)
+	if !ok {
+		return false
+	}
+	notFound := domain.ErrRequestNotFound().WithMessage(
+		"The platform's own users, teams and sessions are not project paths: use " + use + ".")
+	errlog.Log(r.Context(), notFound)
+	writeErrorResponse(r.Context(), w, errorResponse(notFound))
 	return true
 }
 

@@ -4,9 +4,13 @@ package helpers
 
 import (
 	"context"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/zitadel/nextgen/api/client"
+	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -113,8 +117,38 @@ func (h *Harness) EnsurePlatformProject(t testing.TB) *domain.Project {
 			require.NoError(t, err)
 			h.platformProject.value = project
 		}
+		platformProjects.Store(h.platformProject.value.ID, true)
 	}
 	return h.platformProject.value
+}
+
+// platformProjects are the harnesses' platform projects, whose own accounts
+// a client calls at their /platform paths (browserTransport).
+var platformProjects sync.Map
+
+// PlatformAccountPath is the /platform path of path, an API path that names
+// one of a platform project's own users, teams or sessions by the project's
+// path: the only path the server serves them at.
+func PlatformAccountPath(path string) (string, bool) {
+	rest, ok := strings.CutPrefix(path, client.PathPrefix+"/projects/")
+	if !ok {
+		return "", false
+	}
+	id, _, _ := strings.Cut(rest, "/")
+	if _, ok := platformProjects.Load(id); !ok {
+		return "", false
+	}
+	return internalapi.PlatformAccountPath(path, id)
+}
+
+// ProjectPath is the path, under client.PathPrefix, of rest in project: the
+// /platform path when it names one of the platform's own accounts.
+func ProjectPath(projectID, rest string) string {
+	path := "/projects/" + projectID + rest
+	if use, ok := PlatformAccountPath(client.PathPrefix + path); ok {
+		return strings.TrimPrefix(use, client.PathPrefix)
+	}
+	return path
 }
 
 // ensureReservedPlatformProject creates the reserved platform project for

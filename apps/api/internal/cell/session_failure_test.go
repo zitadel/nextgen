@@ -11,9 +11,9 @@ import (
 )
 
 // TestCreateTellsAFailedSessionCheckFromARefusedSession: creating a project
-// with the console's cookie asks the control plane's own users/me who the
+// with the console's cookie asks the control plane's own /platform/me who the
 // person is. Its database moving in a switchover made that a 500, which was
-// answered 401, and the console dropped its cookies. A users/me that could
+// answered 401, and the console dropped its cookies. A /platform/me that could
 // not answer is now 503 (retried); only one that refused the session is 401.
 func TestCreateTellsAFailedSessionCheckFromARefusedSession(t *testing.T) {
 	for _, c := range []struct {
@@ -27,7 +27,7 @@ func TestCreateTellsAFailedSessionCheckFromARefusedSession(t *testing.T) {
 	} {
 		created := false
 		cp := &controlPlane{cfg: Config{Cells: []string{"eu1"}}, next: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path == apiPrefix+"/projects/proj_platform/users/me" {
+			if r.URL.Path == apiPrefix+"/platform/me" {
 				w.WriteHeader(c.me)
 				return
 			}

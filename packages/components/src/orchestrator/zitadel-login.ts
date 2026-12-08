@@ -1412,7 +1412,7 @@ export class ZitadelLogin extends ZitadelSurface {
         this.projectAttrs,
         "<zitadel-login>",
       );
-      await exchangeSession(client, cfg.projectId, { handoff_token: handoffToken });
+      await exchangeSession(client, cfg, { handoff_token: handoffToken });
       this.navigateTo(target());
     } catch (error) {
       this.handleTransportError(error);
