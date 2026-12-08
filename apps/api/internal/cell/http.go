@@ -417,6 +417,10 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c.serveClaim(w, r)
 		return
 	}
+	if r.URL.Path == EventsPath && r.Method == http.MethodPost {
+		c.serveEvents(w, r)
+		return
+	}
 	span := trace.SpanFromContext(r.Context())
 	span.SetAttributes(attribute.String("zitadel.cell", "control-plane"), attribute.String("cloud.region", c.region))
 	// A cell-issued secret the edge did not route (no prefix rule matched):
@@ -781,8 +785,14 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	}
 	toPlatform := cellID == ControlPlanePath
 	var local http.Handler
+	// reading: this region's copy answers, and the lead is asked only when
+	// the copy says no (readsHere).
+	reading := false
 	if toPlatform && cfg.Bases[ControlPlanePath] == "" {
 		local = cfg.localPlatform()
+		if local == nil && asCame && readsHere(r, cfg) {
+			local, reading = cfg.platformReader(), true
+		}
 	}
 	if toPlatform {
 		// What the edge used to send the control plane itself: every header
@@ -858,7 +868,7 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 		// In memory: the control plane writes its answer here, through
 		// what the HTTP answer below goes through.
 		in := serverRequest(out, r, "/"+ControlPlanePath+r.URL.EscapedPath())
-		local.ServeHTTP(&answerWriter{ResponseWriter: w, before: func(h http.Header) {
+		answer := &answerWriter{ResponseWriter: w, before: func(h http.Header) {
 			h.Del("Strict-Transport-Security")
 			if !asCame {
 				h.Del("Set-Cookie")
@@ -867,7 +877,25 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 			limitEdgeCaching(r, h, policy, jurisdiction)
 			h.Set(ServedByHeader, cellID)
 			h.Set("X-Zitadel-Hop-Ms", fmt.Sprint(time.Since(start).Milliseconds()))
-		}}, in)
+			if reading {
+				h.Set(PlatformReadHeader, cfg.Self)
+			}
+		}}
+		if !reading {
+			local.ServeHTTP(answer, in)
+			return
+		}
+		read := &readAnswer{header: http.Header{}}
+		local.ServeHTTP(read, in)
+		if read.final() {
+			span.SetAttributes(attribute.String("zitadel.cell.platform_read", "copy"))
+			read.writeTo(answer)
+			return
+		}
+		// The copy said no, or could not say: only the lead's word counts.
+		span.SetAttributes(attribute.String("zitadel.cell.platform_read", "lead"), attribute.Int("zitadel.cell.platform_read.copy_status", read.status))
+		span.End()
+		relay(w, r.WithContext(context.WithValue(r.Context(), leadOnlyKey{}, true)), cfg, cellID, authorization, asCame, attrs...)
 		return
 	}
 	resp, err := relayClient.Do(out)
@@ -897,6 +925,11 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	// it, by the policy the home cell stamped on it ("none" without one).
 	policy, jurisdiction := policyFromAnswer(resp.Header)
 	limitEdgeCaching(r, w.Header(), policy, jurisdiction)
+	if toPlatform && asCame && wroteToPlatform(r, resp.StatusCode) && cfg.platformReader() != nil {
+		// The caller's next reads see this write: they go to the lead
+		// until the region's copy has it (readsHere).
+		w.Header().Add("Set-Cookie", freshCookie(r))
+	}
 	w.Header().Set(ServedByHeader, cellID)
 	w.Header().Set("X-Zitadel-Hop-Ms", fmt.Sprint(time.Since(start).Milliseconds()))
 	w.WriteHeader(resp.StatusCode)
