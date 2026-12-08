@@ -1,0 +1,19 @@
+---
+title: Platform accounts
+description: Manage the people who sign in to Zitadel to manage projects, with their teams and sessions.
+---
+
+The platform's accounts are the people who sign in to the console, the CLI and
+the API to manage projects. Adding a person to the platform makes a Zitadel
+account, which is not the same as adding an end user to one of your projects,
+so these operations live under `/api/v1/platform` and name no project:
+`/platform/users`, `/platform/teams`, `/platform/sessions`, and `/platform/me`
+for the person who is signed in.
+
+Each operation takes the same request and answers the same way as its project
+twin under [Users](/docs/reference/api/users), [Teams](/docs/reference/api/teams)
+and [Sessions](/docs/reference/api/sessions). The CLI manages these accounts
+with `zitadel platform user`, `zitadel platform team` and
+`zitadel platform session`.
+
+<Operations />
