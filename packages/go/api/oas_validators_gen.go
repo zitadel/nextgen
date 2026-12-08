@@ -7090,6 +7090,8 @@ func (s CreateFlowRequestPurpose) Validate() error {
 		return nil
 	case "link_account":
 		return nil
+	case "invite":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -10651,6 +10653,8 @@ func (s FlowDefinitionStepOnSuccess) Validate() error {
 		return nil
 	case "create_user_with_sso":
 		return nil
+	case "reset_credential":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -10780,6 +10784,8 @@ func (s FlowDefinitionStepTransitionsItemPurpose) Validate() error {
 	case "reauth":
 		return nil
 	case "link_account":
+		return nil
+	case "invite":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -11553,6 +11559,8 @@ func (s FlowStepPurpose) Validate() error {
 	case "reauth":
 		return nil
 	case "link_account":
+		return nil
+	case "invite":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -15714,6 +15722,8 @@ func (s ListFlowDefinitionsPurpose) Validate() error {
 	case "reauth":
 		return nil
 	case "link_account":
+		return nil
+	case "invite":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

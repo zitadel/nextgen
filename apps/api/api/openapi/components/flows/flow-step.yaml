@@ -57,7 +57,7 @@ properties:
     $ref: step-texts.yaml
   purpose:
     type: string
-    enum: [login, register, recovery, profiling, reauth, link_account]
+    enum: [login, register, recovery, profiling, reauth, link_account, invite]
     description: |
       What the flow does on this step. A login moves between `login` and
       `register` by itself: an identifier with no account continues as a

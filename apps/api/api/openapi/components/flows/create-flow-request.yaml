@@ -6,7 +6,7 @@ properties:
     $ref: ../schemas/project-id.yaml
   purpose:
     type: string
-    enum: [login, register, recovery, profiling, reauth, link_account]
+    enum: [login, register, recovery, profiling, reauth, link_account, invite]
     description: What the user is doing. It selects the entry step the flow definition lists for this purpose.
   flow_definition_name:
     type: string

@@ -300,6 +300,45 @@ func (c *MockAuthAttemptServiceSubmitIdentifierCall) DoAndReturn(f func(context.
 	return c
 }
 
+// SubmitInvitation mocks base method.
+func (m *MockAuthAttemptService) SubmitInvitation(ctx context.Context, in flowengine.SubmitInvitationInput) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SubmitInvitation", ctx, in)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SubmitInvitation indicates an expected call of SubmitInvitation.
+func (mr *MockAuthAttemptServiceMockRecorder) SubmitInvitation(ctx, in any) *MockAuthAttemptServiceSubmitInvitationCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubmitInvitation", reflect.TypeOf((*MockAuthAttemptService)(nil).SubmitInvitation), ctx, in)
+	return &MockAuthAttemptServiceSubmitInvitationCall{Call: call}
+}
+
+// MockAuthAttemptServiceSubmitInvitationCall wrap *gomock.Call
+type MockAuthAttemptServiceSubmitInvitationCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthAttemptServiceSubmitInvitationCall) Return(userID string, err error) *MockAuthAttemptServiceSubmitInvitationCall {
+	c.Call = c.Call.Return(userID, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthAttemptServiceSubmitInvitationCall) Do(f func(context.Context, flowengine.SubmitInvitationInput) (string, error)) *MockAuthAttemptServiceSubmitInvitationCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthAttemptServiceSubmitInvitationCall) DoAndReturn(f func(context.Context, flowengine.SubmitInvitationInput) (string, error)) *MockAuthAttemptServiceSubmitInvitationCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // SubmitPassword mocks base method.
 func (m *MockAuthAttemptService) SubmitPassword(ctx context.Context, in flowengine.SubmitPasswordInput) error {
 	m.ctrl.T.Helper()

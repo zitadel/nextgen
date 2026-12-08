@@ -122,6 +122,11 @@ func UserAgentFromStoredInfo(info map[string]any) *domain.UserAgent {
 // promoted enrollment lands as a passkey factor and never coexists with a
 // login factor for the same class.
 func AppendFactor(sess *domain.Session, factor domain.AuthFactor) {
+	// Invitation redeem pins the user on the attempt; it is not a session
+	// authentication method and has no FactorMethod on the wire.
+	if factor.Type() == domain.AuthCheckTypeInvitation {
+		return
+	}
 	normalized, ok := NormalizeSessionFactor(factor).(domain.AuthFactor)
 	if !ok {
 		return
@@ -230,6 +235,19 @@ func DecodeAuthChecks(
 			}
 		}
 		checks = append(checks, ssoCheck)
+	case domain.AuthCheckTypeInvitation:
+		if !verifiedAt.IsZero() {
+			invitationFactor := domain.SetAuthFactorInvitation(verifiedAt)
+			if len(factor) > 0 {
+				if err := json.Unmarshal(factor, invitationFactor); err != nil {
+					return nil, fmt.Errorf("failed to unmarshal invitation auth check factor payload: %w", err)
+				}
+			}
+			checks = append(checks, invitationFactor)
+		}
+		if !lastChallengedAt.IsZero() {
+			checks = append(checks, domain.SetAuthChallengeInvitation(id, lastChallengedAt, lastFailedAt, failureCount))
+		}
 	default:
 		return nil, fmt.Errorf("unsupported auth check type %v", checkType)
 	}

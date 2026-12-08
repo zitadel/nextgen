@@ -285,6 +285,16 @@ func mergeCollected(state *State, fields map[string]any) error {
 				}
 				state.CollectedData.AuthMethods[domain.AuthMethodPassword] = pwd
 				continue
+			case domain.FlowFieldInvitation:
+				token, ok := v.(string)
+				if !ok {
+					return errors.New("invitation token is not a string")
+				}
+				if state.CollectedData.AuthMethods == nil {
+					state.CollectedData.AuthMethods = map[string]string{}
+				}
+				state.CollectedData.AuthMethods[domain.AuthMethodInvitation] = token
+				continue
 			}
 			return fmt.Errorf("unknown auth method %s", k)
 		}

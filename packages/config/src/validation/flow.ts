@@ -47,6 +47,7 @@ export const FLOW_PURPOSES = [
   "profiling",
   "reauth",
   "link_account",
+  "invite",
 ] as const;
 
 /**
@@ -102,9 +103,10 @@ const AUTH_METHOD_PREFIX = "x-auth-methods#";
 /** Mirrors the `Manifest` entries of `flowOnSuccessSpecs` in flow_on_success.go. */
 const ON_SUCCESS_MANIFESTS: Readonly<Record<string, readonly FieldChallenge[]>> = {
   create_user: ["identifier", "password"],
+  reset_credential: ["password"],
 };
 
-type FieldChallenge = "identifier" | "password";
+type FieldChallenge = "identifier" | "password" | "invitation";
 
 /**
  * Validate a flow-definition config body (the `.zitadel/flows/*.json`
@@ -772,7 +774,10 @@ function resolveFieldChallenge(
 ): { challenge: FieldChallenge | null } | { message: string } {
   if (field.startsWith(AUTH_METHOD_PREFIX)) {
     const method = field.slice(AUTH_METHOD_PREFIX.length);
-    // Mirrors deriveAuthMethodType: only password is field-shaped today.
+    // Mirrors deriveAuthMethodType / resolveAuthMethodField.
+    if (method === "invitation") {
+      return { challenge: "invitation" };
+    }
     if (method !== "password") {
       return { message: `unknown field type for ${q(field)}` };
     }

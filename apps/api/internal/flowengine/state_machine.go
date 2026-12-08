@@ -78,6 +78,9 @@ const (
 	// `error.<field>_<rule>` shape so it cannot read as a field's validation
 	// error.
 	StepErrorSignInFirst = "error.sign_in_first"
+	// StepErrorInvalidInvitation reports a missing, expired, finished, or
+	// wrong-type invitation redeem token on the invite purpose.
+	StepErrorInvalidInvitation = "error.invalid_invitation"
 )
 
 // unwiredOutcomeErrors maps an implicit outcome the current step does not
@@ -363,32 +366,34 @@ type LiveSession struct {
 
 // Runtime is the production [StateMachine].
 type Runtime struct {
-	schemas       domain.SchemaResolver
-	schemaStore   domain.JSONSchemaStore
-	fields        domain.FlowFieldResolver
-	userCreater   OnSuccessHandler
-	authAttempts  AuthAttemptService
-	ssoProviders  SSOProviderResolver
-	ssoIdentities SSOIdentityService
-	ssoRedirects  SSORedirectIssuer
-	passwords     PasswordPolicy
-	authRequests  AuthRequestService
-	now           func() time.Time
+	schemas         domain.SchemaResolver
+	schemaStore     domain.JSONSchemaStore
+	fields          domain.FlowFieldResolver
+	userCreater     OnSuccessHandler
+	resetCredential OnSuccessHandler
+	authAttempts    AuthAttemptService
+	ssoProviders    SSOProviderResolver
+	ssoIdentities   SSOIdentityService
+	ssoRedirects    SSORedirectIssuer
+	passwords       PasswordPolicy
+	authRequests    AuthRequestService
+	now             func() time.Time
 }
 
 // Deps are the services the runtime calls. Now is injectable
 // so tests can produce deterministic [State.IssuedAt] values; nil
 // means [time.Now].
 type Deps struct {
-	Schemas       domain.SchemaResolver
-	SchemaStore   domain.JSONSchemaStore
-	Fields        domain.FlowFieldResolver
-	CreateUser    OnSuccessHandler
-	AuthAttempts  AuthAttemptService
-	SSOProviders  SSOProviderResolver
-	SSOIdentities SSOIdentityService
-	SSORedirects  SSORedirectIssuer
-	Passwords     PasswordPolicy
+	Schemas         domain.SchemaResolver
+	SchemaStore     domain.JSONSchemaStore
+	Fields          domain.FlowFieldResolver
+	CreateUser      OnSuccessHandler
+	ResetCredential OnSuccessHandler
+	AuthAttempts    AuthAttemptService
+	SSOProviders    SSOProviderResolver
+	SSOIdentities   SSOIdentityService
+	SSORedirects    SSORedirectIssuer
+	Passwords       PasswordPolicy
 	// AuthRequests answers the authorization request a flow was started
 	// for. Nil, such a flow cannot complete.
 	AuthRequests AuthRequestService
@@ -402,17 +407,18 @@ func New(deps Deps) *Runtime {
 		now = time.Now
 	}
 	return &Runtime{
-		schemas:       deps.Schemas,
-		schemaStore:   deps.SchemaStore,
-		fields:        deps.Fields,
-		userCreater:   deps.CreateUser,
-		authAttempts:  deps.AuthAttempts,
-		ssoProviders:  deps.SSOProviders,
-		ssoIdentities: deps.SSOIdentities,
-		ssoRedirects:  deps.SSORedirects,
-		passwords:     deps.Passwords,
-		authRequests:  deps.AuthRequests,
-		now:           now,
+		schemas:         deps.Schemas,
+		schemaStore:     deps.SchemaStore,
+		fields:          deps.Fields,
+		userCreater:     deps.CreateUser,
+		resetCredential: deps.ResetCredential,
+		authAttempts:    deps.AuthAttempts,
+		ssoProviders:    deps.SSOProviders,
+		ssoIdentities:   deps.SSOIdentities,
+		ssoRedirects:    deps.SSORedirects,
+		passwords:       deps.Passwords,
+		authRequests:    deps.AuthRequests,
+		now:             now,
 	}
 }
 
