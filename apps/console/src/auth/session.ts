@@ -74,9 +74,16 @@ export function refreshSession(): void {
  */
 export function invalidateSessionCache(): void {
   cachedSession = null;
+  dropped += 1;
   csrf.forget();
   clearSessionCaches();
 }
+
+/**
+ * How many times the session was dropped. A token read that started before a
+ * drop belongs to the session that ended, and is not kept when it lands.
+ */
+let dropped = 0;
 
 /**
  * Reloads the page, once. Returns a promise that never settles, for callers to
@@ -163,8 +170,10 @@ export async function fetchSession(): Promise<ConsoleSession | null> {
   // a cookie, so it is read only when there is none yet, and only once the
   // session is known to be active: a signed-out check never asks for one. Only
   // the session decides whether someone is signed in, and a failed token read
-  // never replaces a token that works.
-  if (!csrf.token) await loadCsrfToken();
+  // never replaces a token that works. Nothing waits for the read but a write
+  // (`SessionCsrf.awaiting`): the screen's own reads go out beside it rather
+  // than a round trip later.
+  if (!csrf.token) csrf.awaiting(loadCsrfToken());
   return session;
 }
 
@@ -181,8 +190,9 @@ function readCsrfToken(): Promise<string | undefined> {
  * read failed. Returns the token it stored, if any.
  */
 async function loadCsrfToken(pending?: Promise<string | undefined>): Promise<string | undefined> {
+  const before = dropped;
   const token = await (pending ?? readCsrfToken());
-  if (!token) return undefined;
+  if (!token || before !== dropped) return undefined;
   // The console's client adds it to every unsafe request to the API from here on.
   csrf.remember(token);
   return token;

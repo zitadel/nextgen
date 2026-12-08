@@ -144,7 +144,7 @@ func (b *beside) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Retry-After", "5")
 		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write([]byte(`{"code":"cell.platform_unavailable","message":"the control plane is starting"}`))
+		_, _ = w.Write(cell.PublicErrorJSON("cell.platform_unavailable", "the control plane is starting"))
 		return
 	}
 	ctx, done := crossApp(r.Context())

@@ -30,11 +30,6 @@ export function toProjectRef({ id, name, origins, residency }: ProjectRead): Pro
   return { id, name, ...(host ? { host } : {}), ...(residency ? { residency } : {}) };
 }
 
-/** A residency as the chrome shows it: `US`, `EU`. */
-export function residencyLabel(residency: string | undefined): string | undefined {
-  return residency ? residency.toUpperCase() : undefined;
-}
-
 /**
  * The host of the first primary origin that parses and is not loopback
  * (`shop.example.com`). Preview patterns are left out: one may hold a `*`,

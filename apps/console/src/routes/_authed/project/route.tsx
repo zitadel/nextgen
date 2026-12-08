@@ -6,6 +6,7 @@ import { DETAIL_BODY, DetailHeader } from "@/components/detail-page";
 import { Page } from "@/components/layout";
 import { formatDate } from "@/lib/date";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
+import { useResidencyName } from "@/features/projects/residencies";
 
 /**
  * The selected project's Settings: a list of its own in the sidebar, as the
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/_authed/project")({
 
 function ProjectSettingsLayout() {
   const { project } = Route.useLoaderData();
+  const residencyName = useResidencyName();
 
   return (
     <Page>
@@ -53,7 +55,7 @@ function ProjectSettingsLayout() {
           // Where the project's data is kept, on a server that offers a choice
           // (Zitadel Cloud); it is fixed at creation, so it is shown, not edited.
           ...(project.residency
-            ? [{ label: "Data residency", value: project.residency.toUpperCase() }]
+            ? [{ label: "Data residency", value: residencyName(project.residency) ?? "" }]
             : []),
         ]}
       />

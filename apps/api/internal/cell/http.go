@@ -40,7 +40,14 @@ const (
 	ControlPlanePath = "cp"
 	// RouteHeader says how a request reached the cell that answered it:
 	// "edge" (the edge routed it), "relay" (another server relayed it).
-	RouteHeader  = "X-Zitadel-Cell-Route"
+	RouteHeader = "X-Zitadel-Cell-Route"
+	// DirectHeader names, on an answer this cell had to fetch from another
+	// one, the cell whose path prefix ("/<cell>/...") reaches that answer
+	// without the detour: the project's cell, or the lead for what the
+	// control plane serves. A client that calls again may put the prefix in
+	// front of the same path. It is a hint: every cell still routes what
+	// reaches it.
+	DirectHeader = "X-Zitadel-Direct-Cell"
 	bypassHeader = "x-vercel-protection-bypass"
 	apiPrefix    = "/api/v1"
 	// oauthLoginPathHeader is oauth.LoginPathHeader (the oauth package
@@ -137,8 +144,12 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// With the control plane in the lead's function, a create the
 			// edge sent here is the control plane's to place: it goes there
 			// as it came. A signed create is the control plane's answer.
-			if route == "edge" && !prefixed && cfg.Regional() && isProjectCreate(r) && r.Header.Get(CreateHeader) == "" {
+			// A cell's prefix in front of it changes nothing: the prefix
+			// picks the function that takes the request, not the cell the
+			// project is placed in.
+			if route == "edge" && cfg.Regional() && isProjectCreate(r) && r.Header.Get(CreateHeader) == "" {
 				trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"))
+				hintDirect(w, cfg, ControlPlanePath)
 				relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
 				return
 			}
@@ -202,7 +213,7 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				// An older secret names its cell (zsk_<cell>_...): this cell
 				// sends no request to a cell a caller names.
 				if route == "relay" || secretProject == "" {
-					writeError(w, http.StatusMisdirectedRequest, "cell.misdirected", "the secret belongs to another cell")
+					writeError(w, http.StatusMisdirectedRequest, "cell.misdirected", "the secret belongs to a project in another region")
 					return
 				}
 				span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
@@ -235,6 +246,7 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				// control plane's: it goes there, as it came.
 				if isPlatformPath(r.URL.Path) {
 					span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"))
+					hintDirect(w, cfg, ControlPlanePath)
 					relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
 					return
 				}
@@ -264,6 +276,7 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 							attribute.String("zitadel.cell.jurisdiction", pl.Jurisdiction), attribute.String("zitadel.cell.edge_cache", pl.EdgeCache))
 						// relay holds the answer to the policy the home
 						// cell stamps on it (limitEdgeCaching).
+						hintDirect(w, cfg, pl.Cell)
 						relay(w, r, cfg, pl.Cell, r.Header.Get("Authorization"), true, attribute.String("zitadel.project_id", projectID))
 						return
 					}
@@ -273,9 +286,15 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				// before this cell's copy caught up, a flow the control plane
 				// started) is the control plane's: it goes there once, on its
 				// explicit path, and the control plane passes it on if its
-				// directory names a cell.
-				if !prefixed && !known {
+				// directory names a cell. So does an API call sent to this
+				// cell by name: a client that learnt the lead's prefix
+				// (DirectHeader) calls the control plane through it, and one
+				// that names a cell for a project it does not hold is still
+				// answered. Anything else under the prefix is this cell's own
+				// (its probes, its cron jobs).
+				if !known && (!prefixed || isAPIPath(r.URL.Path)) {
 					span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"), attribute.String("zitadel.project_id", projectID))
+					hintDirect(w, cfg, ControlPlanePath)
 					relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true, attribute.String("zitadel.project_id", projectID))
 					return
 				}
@@ -684,7 +703,7 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 			c.next.ServeHTTP(w, r)
 			return
 		}
-		writeError(w, http.StatusForbidden, "cell.not_forwarded", "only a person's request is forwarded to the project's cell")
+		writeError(w, http.StatusForbidden, "cell.not_forwarded", "only a person's session or token can make this call for a project in another region")
 		return
 	}
 	r, body, ok := bufferBody(w, r)
@@ -901,6 +920,26 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	w.Header().Set("X-Zitadel-Hop-Ms", fmt.Sprint(time.Since(start).Milliseconds()))
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
+}
+
+// hintDirect names, on the answer to a request this cell is about to relay,
+// the cell whose prefix reaches the answer directly (DirectHeader): target
+// itself, or the lead for the control plane. It names none where the prefix
+// would not help: the control plane runs in this process, or the target has
+// a base of its own (NEXTGEN_CELL_BASES), which no path under this origin
+// reaches.
+func hintDirect(w http.ResponseWriter, cfg Config, target string) {
+	cellID := target
+	if target == ControlPlanePath {
+		if cfg.Bases[ControlPlanePath] != "" || cfg.localPlatform() != nil {
+			return
+		}
+		cellID = cfg.Lead
+	}
+	if cellID == "" || cellID == cfg.Self || cfg.Bases[cellID] != "" {
+		return
+	}
+	w.Header().Set(DirectHeader, cellID)
 }
 
 // isControlPlanePath reports whether path is under the control plane's
@@ -1148,16 +1187,85 @@ func updateIn(ctx context.Context, cfg Config, cellID, projectID string, person 
 	return resp.StatusCode, b, err
 }
 
+// writeError answers with the API's error shape. code and message are this
+// package's own, which name cells, hops and the control plane: an error a
+// caller can meet goes out in the words the rest of the API uses
+// (PublicError), with code kept as details.reason for whoever reads the
+// answer with the runbook open. A server that could not answer (502, 503)
+// says when to try again.
 func writeError(w http.ResponseWriter, status int, code, message string) {
+	body := map[string]any{"code": code, "message": message}
+	if pub, ok := PublicError(code); ok {
+		body = map[string]any{"code": pub.Code, "message": pub.Message, "details": map[string]string{"reason": code}}
+	}
+	if (status == http.StatusServiceUnavailable || status == http.StatusBadGateway) && w.Header().Get("Retry-After") == "" {
+		w.Header().Set("Retry-After", "1")
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message})
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+// PublicErrorBody is what a caller reads in place of one of this package's
+// codes.
+type PublicErrorBody struct {
+	Code    string
+	Message string
+}
+
+// The API's own codes for the two things a caller can do something about:
+// wait (domain.ErrUnavailable's) and sign in again (domain's unauthorized).
+const (
+	publicUnavailable  = "unavailable"
+	publicUnauthorized = "auth.unauthorized"
+)
+
+var publicErrors = map[string]PublicErrorBody{
+	// The servers could not reach or believe each other. Nothing in it is
+	// the caller's to fix, and nothing in it names how regions are wired.
+	"cell.hop_unavailable":       {publicUnavailable, "The service could not complete the request right now. Try again shortly."},
+	"cell.directory_unavailable": {publicUnavailable, "The service could not find the project's region right now. Try again shortly."},
+	"cell.session_unavailable":   {publicUnavailable, "The session could not be checked right now. Try again shortly."},
+	"cell.platform_elsewhere":    {publicUnavailable, "The service could not complete the request right now. Try again shortly."},
+	"cell.platform_unavailable":  {publicUnavailable, "The service is starting. Try again shortly."},
+	"cell.platform_loop":         {publicUnavailable, "The service could not complete the request right now. Try again shortly."},
+	"cell.forward_failed":        {publicUnavailable, "The project's region did not answer. Try again shortly."},
+	"cell.not_provisioned":       {publicUnavailable, "This region is not available in this deployment."},
+	// The credential no longer signs anyone in.
+	"cell.session":         {publicUnauthorized, "The session is no longer valid. Sign in again."},
+	"cell.unauthenticated": {publicUnauthorized, "The session or token is no longer valid. Sign in again."},
+}
+
+// PublicError is what a caller reads for one of this package's codes: ok is
+// false for a code that goes out as it is (a refusal between servers, which
+// no caller of the API meets).
+func PublicError(code string) (PublicErrorBody, bool) {
+	pub, ok := publicErrors[code]
+	return pub, ok
+}
+
+// PublicErrorJSON is the error body for one of this package's codes, for a
+// server that answers before this package's handler is built (the launcher,
+// the control plane beside a cell while it starts).
+func PublicErrorJSON(code, message string) []byte {
+	body := map[string]any{"code": code, "message": message}
+	if pub, ok := PublicError(code); ok {
+		body = map[string]any{"code": pub.Code, "message": pub.Message, "details": map[string]string{"reason": code}}
+	}
+	b, _ := json.Marshal(body)
+	return b
 }
 
 // isMCPPath reports whether path is the MCP endpoint or a URL below it that
 // chooses its tool sets.
 func isMCPPath(path string) bool {
 	rest, ok := strings.CutPrefix(path, apiPrefix+"/mcp")
+	return ok && (rest == "" || rest[0] == '/')
+}
+
+// isAPIPath reports whether path is under /api/v1.
+func isAPIPath(path string) bool {
+	rest, ok := strings.CutPrefix(path, apiPrefix)
 	return ok && (rest == "" || rest[0] == '/')
 }
 

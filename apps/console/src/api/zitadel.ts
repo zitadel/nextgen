@@ -1,6 +1,7 @@
 import { createZitadelApi } from "@zitadel/api/client";
 import { configureZitadel, getClient } from "@zitadel/api/config";
 
+import { DirectRoutes } from "@/api/direct-routes";
 import { withPlatformAccounts } from "@/api/platform-accounts";
 import { SessionCsrf } from "@/auth/csrf";
 import { getPlatformProjectId } from "@/runtime/runtime";
@@ -72,13 +73,23 @@ const apiOrigin = new URL(apiBase || "/", window.location.href).origin;
 export const csrf = new SessionCsrf(apiOrigin);
 
 /**
+ * The regions this browser learnt to call directly, on a deployment that runs
+ * in several (`src/api/direct-routes.ts`). It follows a route only where the
+ * API is at the root of an origin: a cell's name goes in front of the path.
+ */
+const routes = new DirectRoutes(
+  apiBase === "" || apiBase === apiOrigin ? apiOrigin : "",
+  csrf.fetch,
+);
+
+/**
  * Typed Zitadel API client: the project's client (base URL, no client-held
- * token), sending through {@link csrf}. A call for the platform project's
- * users, teams or sessions goes to the platform's own paths
- * (`withPlatformAccounts`).
+ * token), sending through {@link csrf} to the region that answers
+ * ({@link routes}). A call for the platform project's users, teams or
+ * sessions goes to the platform's own paths (`withPlatformAccounts`).
  */
 export const api = withPlatformAccounts(
-  createZitadelApi(getClient(project).with({ fetch: csrf.fetch })),
+  createZitadelApi(getClient(project).with({ fetch: routes.fetch })),
   // Read at call time: the runtime document arrives after this module runs.
   () => getPlatformProjectId(),
 );
