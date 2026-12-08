@@ -240,7 +240,7 @@ export async function ensureContainerIdentity(
   }
   const gid = user.gid ?? user.uid;
   const paths = localRuntimePaths(cwd);
-  const folder = new Folder(cwd);
+  const folder = await Folder.create(cwd);
   await folder.mkdir(LOCAL_RUNTIME_DIR, { private: true });
   await folder.writeText(
     LOCAL_CONTAINER_PASSWD_FILE,
@@ -407,7 +407,7 @@ export async function readRuntimeMetadata(cwd: string): Promise<RuntimeMetadata 
 }
 
 export async function writeRuntimeMetadata(cwd: string, metadata: RuntimeMetadata): Promise<void> {
-  const folder = new Folder(cwd);
+  const folder = await Folder.create(cwd);
   await folder.mkdir(LOCAL_RUNTIME_DIR, { private: true });
   await folder.writeText(LOCAL_RUNTIME_FILE, `${JSON.stringify(metadata, null, 2)}\n`, {
     mode: 0o600,
@@ -452,13 +452,23 @@ export async function checkLocalServerHealth(
  * `serverUrl` there is a record whose server is not running, and `directory`
  * is the folder that holds the record (a parent, when `start` ran there);
  * without one there is no record in the directory or a parent. Nothing falls
- * back to another directory's server on its own.
+ * back to another directory's server on its own: a server another folder
+ * started is only named, as `running`, so the reader can choose it.
  *
- * @param serverUrl - The address the record names, when there is a record.
- * @param directory - The folder that holds the record.
+ * @param found - What was found instead of a running server.
+ * @param found.serverUrl - The address the record names, when there is a record.
+ * @param found.directory - The folder that holds the record.
+ * @param found.running - A server another folder started that answers, when there is no record.
  * @returns The error.
  */
-export function localServerNotRunning(serverUrl?: string, directory?: string): LocalServerError {
+export function localServerNotRunning(
+  found: Readonly<{
+    serverUrl?: string;
+    directory?: string;
+    running?: Readonly<{ directory: string; server_url: string }>;
+  }> = {},
+): LocalServerError {
+  const { serverUrl, directory, running } = found;
   if (serverUrl) {
     return new LocalServerError(
       "not-responding",
@@ -471,7 +481,13 @@ export function localServerNotRunning(serverUrl?: string, directory?: string): L
       "not-running",
       "E_LOCAL_SERVER_NOT_RUNNING",
       "Local Zitadel server is not running",
-      { server_url: serverUrl },
+      {
+        server_url: serverUrl,
+        ...(running && {
+          running_directory: running.directory,
+          running_url: running.server_url,
+        }),
+      },
     );
   }
 }

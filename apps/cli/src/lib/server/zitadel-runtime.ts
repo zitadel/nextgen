@@ -1,5 +1,5 @@
 import { realpath } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 import { SERVER } from "@/constants";
 import type { Parsed } from "@zitadel/config/idp";
@@ -15,6 +15,7 @@ import {
   CONTAINER_DATA_DIR,
   DEFAULT_LOCAL_SERVER_PORT,
   DEFAULT_LOCAL_SERVER_URL,
+  LOCAL_DATA_DIR,
   defaultLocalServerImageForCliVersion,
   type DestroyPermit,
   DockerLauncher,
@@ -155,7 +156,13 @@ export abstract class ZitadelRuntime {
       return { value: ZitadelRuntime.DEFAULT, origin: "default" };
     }
     if (input.serverFlag === "local") {
-      return { value: await LocalRuntime.resolveUrl(input.cwd), origin: "local" };
+      return {
+        value: await LocalRuntime.resolveUrl(input.cwd, fetch, {
+          docker: DockerLauncher,
+          servers: new PsLocalServers(),
+        }),
+        origin: "local",
+      };
     }
     return { value: ZitadelRuntime.origin(input.serverFlag), origin: "flag" };
   }
@@ -357,7 +364,7 @@ const NO_PROGRESS = (): void => {
  */
 export type DockerEngine = Pick<
   typeof DockerLauncher,
-  "available" | "followLogs" | "inspect" | "readLogs" | "remove"
+  "available" | "followLogs" | "inspect" | "readLogs" | "remove" | "running"
 >;
 
 /**
@@ -759,15 +766,41 @@ export class LocalRuntime extends ZitadelRuntime {
    * There is no fallback to a default port, for the same reason.
    *
    * The record is looked up from `cwd` upwards because `start` may have run in a
-   * parent of the app directory.
+   * parent of the app directory. With no record there, a server another folder
+   * started is named in the error, never used: the reader picks it with
+   * `--server`, or starts one here.
    *
    * @param cwd - The directory the run addresses.
    * @param fetcher - What asks whether the server answers (`fetch` by default).
+   * @param machine - What lists the servers other folders started; without it none is named.
    * @returns The address of the server running there.
    * @throws {LocalServerError} `not-running` when no server was started there, or `not-responding` when the recorded one is not running.
    */
-  static async resolveUrl(cwd: string, fetcher: typeof fetch = fetch): Promise<string> {
+  static async resolveUrl(
+    cwd: string,
+    fetcher: typeof fetch = fetch,
+    machine?: Pick<LocalDirectory, "docker" | "servers">,
+  ): Promise<string> {
     const nearest = await readNearestRuntimeMetadata(cwd);
+    if (!nearest && machine) {
+      const [discovery, containers] = await Promise.all([
+        machine.servers.current(),
+        machine.docker.running(),
+      ]);
+      const dataDirs = [
+        ...discovery.processes.flatMap((found) => {
+          return found.data_dir ?? [];
+        }),
+        ...containers,
+      ];
+      for (const dataDir of dataDirs) {
+        const directory = resolve(dataDir, relative(LOCAL_DATA_DIR, "."));
+        const record = await peekRuntimeMetadata(directory);
+        if (record && (await checkLocalServerHealth(record.server_url, undefined, fetcher))) {
+          throw localServerNotRunning({ running: { directory, server_url: record.server_url } });
+        }
+      }
+    }
     if (!nearest) {
       throw localServerNotRunning();
     }
@@ -792,7 +825,7 @@ export class LocalRuntime extends ZitadelRuntime {
         return runtime.server_url;
       }
     }
-    throw localServerNotRunning(runtime.server_url, nearest.dir);
+    throw localServerNotRunning({ serverUrl: runtime.server_url, directory: nearest.dir });
   }
 
   /**
@@ -926,7 +959,7 @@ export class LocalRuntime extends ZitadelRuntime {
    * @throws {LocalServerError} `not-running` when no folder from here up started a server, or `not-responding` when the recorded one is not running.
    */
   runningUrl(): Promise<string> {
-    return LocalRuntime.resolveUrl(this.cwd, this.directory.fetcher);
+    return LocalRuntime.resolveUrl(this.cwd, this.directory.fetcher, this.directory);
   }
 
   /**

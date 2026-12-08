@@ -1,28 +1,28 @@
-import { passwordState } from "@/features/authentication/model";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { DETAIL_VALUE, DetailRow, DetailRows } from "@/components/detail-page";
+import { Badge } from "@/components/ui/badge";
 import { formatDate, formatDateTime } from "@/lib/date";
 import type { IdpConnection, UserIdentityLink } from "@/features/authentication/model";
 
-/** How the user signs in: their password, their passkeys, each linked provider account. */
+/**
+ * How the user signs in besides their passkeys, which have a card of their
+ * own: their password and each linked provider account.
+ */
 export function UserAuthentication({
   passwordSetAt,
-  passkeys,
   identityLinks,
   idps,
 }: {
   /** `null`: the user has no password; `undefined`: it could not be read. */
   passwordSetAt: string | null | undefined;
-  passkeys: { created_at: string }[] | undefined;
   identityLinks: UserIdentityLink[] | undefined;
   idps: IdpConnection[] | null;
 }) {
   return (
     <AuthenticationRows
       rows={[
-        { key: "password", label: "Password", value: passwordState(passwordSetAt) },
-        { key: "passkey", label: "Passkey", value: passkeyState(passkeys) },
+        { key: "password", label: "Password", value: <PasswordState setAt={passwordSetAt} /> },
         ...identityLinkRows(identityLinks, idps),
       ]}
     />
@@ -49,19 +49,17 @@ function AuthenticationRows({ rows }: { rows: AuthenticationRow[] }) {
 }
 
 /**
- * A passkey is stored once its registration's attestation verifies, so its
- * `created_at` is when it was verified.
+ * Whether the user has a password, as a badge, and when it was set. The API
+ * records when it was set, not when it was last checked.
  */
-function passkeyState(passkeys: { created_at: string }[] | undefined): string {
-  if (passkeys === undefined) return "Could not be loaded";
-  if (passkeys.length === 0) return "Not set up";
-  const latest = passkeys
-    .map((passkey) => passkey.created_at)
-    .sort()
-    .at(-1) as string;
-  return passkeys.length === 1
-    ? `Verified ${formatDateTime(latest)}`
-    : `${passkeys.length} registered, last verified ${formatDateTime(latest)}`;
+function PasswordState({ setAt }: { setAt: string | null | undefined }) {
+  if (setAt === undefined) return "Could not be loaded";
+  return (
+    <span className="flex flex-wrap items-center gap-x-2">
+      <Badge variant="secondary">{setAt === null ? "Not set" : "Set"}</Badge>
+      {setAt !== null && <time dateTime={setAt}>{formatDateTime(setAt)}</time>}
+    </span>
+  );
 }
 
 /**
