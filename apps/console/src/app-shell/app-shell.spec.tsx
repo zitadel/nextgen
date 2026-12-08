@@ -1110,6 +1110,33 @@ describe("team switcher", () => {
     await waitFor(() =>
       expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_b/users"),
     );
+    // Members is the absence of `relation`.
+    expect(router.state.resolvedLocation?.search).not.toHaveProperty("relation");
+  });
+
+  it("keeps the relation a team's Users shows when switching to another team", async () => {
+    server.use(
+      http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
+      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+        HttpResponse.json(TEAMS.find((team) => team.id === params.teamId)),
+      ),
+      http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })),
+    );
+    const router = renderShell(scopedPath("/teams/team_a/users?relation=owned", "proj_1"));
+    const switcher = await screen.findByRole("button", { name: "Switch team" });
+    await waitFor(() => expect(switcher).toHaveTextContent("Acme Inc"));
+
+    await userEvent.click(switcher);
+    const list = within(await screen.findByRole("list", { name: "Switch team" }));
+    await userEvent.click(list.getByRole("link", { name: "Acme Billing" }));
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_b/users"),
+    );
+    expect(router.state.resolvedLocation?.search).toMatchObject({
+      relation: "owned",
+      project: "proj_1",
+    });
   });
 
   it("adds a team from beneath the list and opens it", async () => {

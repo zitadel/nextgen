@@ -63,18 +63,16 @@ export function AddMemberDialog({
 
 /**
  * The same write from the user's side: adds one user to a team picked from
- * the project's active teams. `memberOf` are the teams the user is known to
- * be on, which the picker leaves out.
+ * the project's active teams. The picker leaves out the teams the user is
+ * already on.
  */
 export function AddToTeamDialog({
   user,
-  memberOf,
   open,
   onOpenChange,
   onAdded,
 }: {
   user: Named;
-  memberOf: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Runs after the user was added. */
@@ -91,7 +89,7 @@ export function AddToTeamDialog({
       <MembershipForm
         label="Team"
         submitLabel="Add to team"
-        picker={(props) => <TeamPicker {...props} excludeIds={memberOf} />}
+        picker={(props) => <TeamPicker {...props} excludeTeamsOf={user.id} />}
         membership={(team) => ({ team, user })}
         onAdded={onAdded}
         onClose={() => onOpenChange(false)}

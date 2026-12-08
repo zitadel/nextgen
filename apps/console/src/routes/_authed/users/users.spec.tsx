@@ -1203,6 +1203,8 @@ describe("users screen", () => {
   });
 
   it("adds a user to a team picked from the row's menu, leaving out their own", async () => {
+    // The row's embedded teams stop at a cap, so the picker reads the user's
+    // memberships itself, to the last page: Acme Web is on the second.
     recordQueries(() =>
       HttpResponse.json({
         users: [
@@ -1211,7 +1213,8 @@ describe("users screen", () => {
             identifier: "maya@acme.com",
             identifier_property: "email",
             attributes: { email: "maya@acme.com" },
-            teams: [{ id: "team_1", name: "Acme Web", membership_status: "active" }],
+            teams: [{ id: "team_0", name: "Acme Ops", membership_status: "active" }],
+            teams_truncated: true,
           },
         ],
       }),
@@ -1219,6 +1222,20 @@ describe("users screen", () => {
     const teamQueries: Record<string, unknown>[] = [];
     let added: { url: string; body: unknown } | undefined;
     server.use(
+      http.get("*/api/v1/users/user_1/teams", ({ request }) =>
+        new URL(request.url).searchParams.get("page_token") === "next"
+          ? HttpResponse.json({
+              teams: [
+                { id: "team_1", name: "Acme Web", membership_status: "active" },
+                // Not active: adding makes it so, so it stays on offer.
+                { id: "team_2", name: "Platform", membership_status: "inactive" },
+              ],
+            })
+          : HttpResponse.json({
+              teams: [{ id: "team_0", name: "Acme Ops", membership_status: "active" }],
+              next_page_token: "next",
+            }),
+      ),
       http.post("*/api/v1/teams/query", async ({ request }) => {
         teamQueries.push((await request.json()) as Record<string, unknown>);
         return HttpResponse.json({
@@ -1258,6 +1275,13 @@ describe("users screen", () => {
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    // Opening it again starts blank.
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for maya@acme.com" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add to team" }));
+    const reopened = within(await screen.findByRole("dialog", { name: "Add to team" }));
+    expect(reopened.getByRole("combobox", { name: "Team" })).toHaveTextContent("Select team");
+    expect(reopened.getByRole("button", { name: "Add to team" })).toBeDisabled();
   });
 
   it("says so when the user is already on every team to pick from", async () => {
@@ -1276,6 +1300,9 @@ describe("users screen", () => {
     server.use(
       http.post("*/api/v1/teams/query", () =>
         HttpResponse.json({ teams: [{ ...team, status: "active" }] }),
+      ),
+      http.get("*/api/v1/users/user_1/teams", () =>
+        HttpResponse.json({ teams: [{ ...team, membership_status: "active" }] }),
       ),
     );
     await renderUsers();

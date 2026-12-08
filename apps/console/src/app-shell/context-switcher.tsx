@@ -361,9 +361,11 @@ function TeamSwitcher({ projectId, teamId }: { projectId: string; teamId: string
   );
   const [adding, setAdding] = useState(false);
   const navigate = useNavigate();
-  // Switching team keeps the page of the team's list (Console ADR 0005 §2).
+  // Switching team keeps the page of the team's list (Console ADR 0005 §2),
+  // and on Users the relation it shows.
   const onUsers = useMatch({ from: "/_authed/teams/$teamId/users", shouldThrow: false });
   const to = onUsers ? "/teams/$teamId/users" : "/teams/$teamId";
+  const search = onUsers?.search.relation ? { relation: onUsers.search.relation } : undefined;
 
   return (
     <>
@@ -375,7 +377,7 @@ function TeamSwitcher({ projectId, teamId }: { projectId: string; teamId: string
         options={teams?.map((team) => ({
           id: team.id,
           label: team.name,
-          link: { to, params: { teamId: team.id } },
+          link: { to, params: { teamId: team.id }, search },
         }))}
         emptyLabel="No teams"
         ariaLabel="Switch team"

@@ -135,12 +135,10 @@ function UsersScreen() {
 
   const [columns, setColumns] = useState(loaded.columns);
   const [teamsExpanded, setTeamsExpanded] = useState(loaded.teamsExpanded);
-  // Set once per opening, so the dialog's picker sees one list of teams.
-  const [addingToTeam, setAddingToTeam] = useState<{
-    id: string;
-    name: string;
-    memberOf: string[];
-  }>();
+  // The user the Add to team dialog is for. It outlives the dialog's closing,
+  // so the dialog stays mounted and animates out.
+  const [teamCandidate, setTeamCandidate] = useState<{ id: string; name: string }>();
+  const [addingToTeam, setAddingToTeam] = useState(false);
   useEffect(() => {
     setColumns(loaded.columns);
     setTeamsExpanded(loaded.teamsExpanded);
@@ -391,15 +389,10 @@ function UsersScreen() {
                       <UserRowActions
                         userId={user.id}
                         name={user.name}
-                        onAddToTeam={() =>
-                          setAddingToTeam({
-                            id: user.id,
-                            name: user.name,
-                            memberOf: user.teams
-                              .filter((team) => team.status === "active")
-                              .map((team) => team.id),
-                          })
-                        }
+                        onAddToTeam={() => {
+                          setTeamCandidate({ id: user.id, name: user.name });
+                          setAddingToTeam(true);
+                        }}
                         onDeleted={() => router.invalidate()}
                       />
                     </TableCell>
@@ -413,12 +406,11 @@ function UsersScreen() {
       {/* Full width and `secondary`, 24px under the table, not a centred pill. */}
       <LoadMore paging={paging} />
       {/* One dialog for the list, opened by a row's menu. */}
-      {addingToTeam && (
+      {teamCandidate && (
         <AddToTeamDialog
-          user={addingToTeam}
-          memberOf={addingToTeam.memberOf}
-          open
-          onOpenChange={(open) => !open && setAddingToTeam(undefined)}
+          user={teamCandidate}
+          open={addingToTeam}
+          onOpenChange={setAddingToTeam}
           onAdded={() => router.invalidate()}
         />
       )}
