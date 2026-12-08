@@ -79,6 +79,8 @@ function inviteStep(name: "invite" | "invite-password" | "done", error?: string)
             purpose: "invite",
             complete: "show",
             texts: { title_key: "done.title" },
+            fields: [],
+            actions: [],
             gates: {},
           };
   return {

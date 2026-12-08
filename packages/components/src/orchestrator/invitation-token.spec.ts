@@ -16,7 +16,9 @@ function history() {
 }
 
 beforeEach(() => {
+  vi.restoreAllMocks();
   window.sessionStorage.clear();
+  clearLoginInvitationToken();
 });
 
 describe("INVITATION_FIELD", () => {
@@ -77,11 +79,55 @@ describe("captureLoginInvitationToken", () => {
     captureLoginInvitationToken(page("/login", "?purpose=invite", "#token=tok_2"), history());
     expect(readLoginInvitationToken()).toBe("tok_2");
   });
+
+  it("keeps the token in memory when sessionStorage throws", () => {
+    const h = history();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("QuotaExceededError");
+    });
+    expect(
+      captureLoginInvitationToken(page("/login", "?purpose=invite", "#token=tok_mem"), h),
+    ).toBe(true);
+    expect(readLoginInvitationToken()).toBe("tok_mem");
+    expect(h.replaceState).toHaveBeenCalledWith({ key: "k" }, "", "/login?purpose=invite");
+  });
+
+  it("prefers the memory token over a stale stored value after a failed overwrite", () => {
+    window.sessionStorage.setItem("zitadel.login.invitation_token", "tok_old");
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("QuotaExceededError");
+    });
+    captureLoginInvitationToken(page("/login", "?purpose=invite", "#token=tok_new"), history());
+    expect(readLoginInvitationToken()).toBe("tok_new");
+  });
+
+  it("leaves the fragment when a reload follows and storage failed", () => {
+    const h = history();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("QuotaExceededError");
+    });
+    expect(
+      captureLoginInvitationToken(page("/login", "?purpose=invite", "#token=tok_reload"), h, {
+        reloadFollows: true,
+      }),
+    ).toBe(true);
+    expect(readLoginInvitationToken()).toBe("tok_reload");
+    expect(h.replaceState).not.toHaveBeenCalled();
+  });
 });
 
 describe("clearLoginInvitationToken", () => {
   it("forgets the token", () => {
     captureLoginInvitationToken(page("/login", "?purpose=invite", "#token=tok_1"), history());
+    clearLoginInvitationToken();
+    expect(readLoginInvitationToken()).toBeUndefined();
+  });
+
+  it("forgets a memory-only token", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("QuotaExceededError");
+    });
+    captureLoginInvitationToken(page("/login", "?purpose=invite", "#token=tok_mem"), history());
     clearLoginInvitationToken();
     expect(readLoginInvitationToken()).toBeUndefined();
   });
