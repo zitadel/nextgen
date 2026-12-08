@@ -15,9 +15,14 @@ export const SESSION_CHANNEL_NAME = "zitadel-session";
 export const SESSION_CHANGED_EVENT = "zitadel-session-changed";
 
 /**
+ * The changes one tab tells the others about.
+ */
+const SESSION_CHANGES = ["signed-in", "signed-out"] as const;
+
+/**
  * What happened to the session in the tab that sent the message.
  */
-export type SessionChange = "signed-in" | "signed-out";
+export type SessionChange = (typeof SESSION_CHANGES)[number];
 
 /**
  * The detail of a {@link SESSION_CHANGED_EVENT}.
@@ -30,11 +35,6 @@ export interface SessionChangeDetail {
 }
 
 /**
- * Where a {@link SessionBroadcast} fires its event.
- */
-export type SessionBroadcastTarget = EventTarget;
-
-/**
  * The parts a {@link SessionBroadcast} works with.
  */
 export interface SessionBroadcastOptions {
@@ -45,7 +45,7 @@ export interface SessionBroadcastOptions {
   /**
    * The event target that receives {@link SESSION_CHANGED_EVENT}. A page passes its `document`.
    */
-  readonly target: SessionBroadcastTarget;
+  readonly target: EventTarget;
   /**
    * The page's window, watched for a restore from the back-forward cache. A page passes `window`.
    */
@@ -61,6 +61,11 @@ export interface SessionBroadcastOptions {
  * reaches the page once.
  */
 const SHARED_SLOT = Symbol.for("@zitadel/components/session-broadcast");
+
+/**
+ * The page's globals, read as the slots that hold the shared broadcast.
+ */
+const slots = globalThis as Record<symbol, SessionBroadcast | undefined>;
 
 /**
  * Carries session changes between the tabs of a site.
@@ -89,7 +94,7 @@ export class SessionBroadcast {
   /**
    * Where the changed event fires.
    */
-  private readonly target: SessionBroadcastTarget;
+  private readonly target: EventTarget;
 
   /**
    * The window watched for a restore from the back-forward cache, if any.
@@ -119,7 +124,6 @@ export class SessionBroadcast {
     if (typeof document === "undefined") {
       return null;
     }
-    const slots = globalThis as Record<symbol, SessionBroadcast | undefined>;
     slots[SHARED_SLOT] ??= new SessionBroadcast({
       channel:
         typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SESSION_CHANNEL_NAME),
@@ -148,7 +152,6 @@ export class SessionBroadcast {
    * next {@link SessionBroadcast.shared} makes a new one instead of handing out a closed channel.
    */
   close(): void {
-    const slots = globalThis as Record<symbol, SessionBroadcast | undefined>;
     if (slots[SHARED_SLOT] === this) {
       slots[SHARED_SLOT] = undefined;
     }
@@ -165,11 +168,9 @@ export class SessionBroadcast {
    * @param message - The message the channel delivered.
    */
   private readonly onMessage = (message: MessageEvent<unknown>): void => {
-    const data = message.data as Partial<SessionChangeDetail> | null;
-    if (data?.change === "signed-in" || data?.change === "signed-out") {
-      this.target.dispatchEvent(
-        new CustomEvent(SESSION_CHANGED_EVENT, { detail: { change: data.change } }),
-      );
+    const change = (message.data as Partial<SessionChangeDetail> | null)?.change;
+    if (SESSION_CHANGES.some((known) => known === change)) {
+      this.target.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT, { detail: { change } }));
     }
   };
 
@@ -211,4 +212,6 @@ export class SessionBroadcast {
   };
 }
 
+// Open the page's channel as soon as the components load, not at the first sign-in or sign-out:
+// a tab hears another tab's change, and a Back-button restore, before any element has read.
 SessionBroadcast.shared();

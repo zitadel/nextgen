@@ -4,7 +4,6 @@ import {
   SESSION_CHANGED_EVENT,
   SESSION_CHANNEL_NAME,
   SessionBroadcast,
-  type SessionBroadcastTarget,
   type SessionChangeDetail,
 } from "./broadcast.js";
 
@@ -13,7 +12,7 @@ import {
  *
  * @returns The target.
  */
-function page(): SessionBroadcastTarget {
+function page(): EventTarget {
   return new EventTarget();
 }
 
@@ -40,7 +39,7 @@ const outside: BroadcastChannel[] = [];
  * @param target - The target the broadcast fires on.
  * @returns The broadcast.
  */
-function listening(target: SessionBroadcastTarget, view?: EventTarget): SessionBroadcast {
+function listening(target: EventTarget, view?: EventTarget): SessionBroadcast {
   const broadcast = new SessionBroadcast({
     channel: new BroadcastChannel(SESSION_CHANNEL_NAME),
     target,

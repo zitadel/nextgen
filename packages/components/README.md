@@ -385,11 +385,12 @@ the read names a user: while it loads, when there is no session or it cannot
 be read, and once signed out without a `post-sign-out-url`, it renders
 nothing. It reads the session when a project first resolves, and again when
 another tab of the site signs in or out, so a sign-in elsewhere shows in place.
-When another tab ends the session or signs in someone else, a page whose `<zitadel-logout>` or
-`<zitadel-session>` showed a user reloads, so anything typed on it and not
-saved is lost; a page that showed no user stays as it is. An app that signs out in place moves focus in
-its `zitadel-signout` listener, since the menu that held it is gone. Uses the
-same token adoption as `<zitadel-login>` (`applyBaseTokens`).
+When another tab ends the session or signs in someone else, a page whose
+`<zitadel-logout>` or `<zitadel-session>` showed a user reloads, so anything
+typed on it and not saved is lost. A page that showed no user stays as it is.
+An app that signs out in place moves focus in its `zitadel-signout` listener,
+since the menu that held it is gone. Uses the same token adoption as
+`<zitadel-login>` (`applyBaseTokens`).
 
 When loading the session or signing out fails with anything other than the
 backend's no-session answer, it fires `zitadel-session-error` with `{ status?,
