@@ -53,6 +53,11 @@ const SECOND_PRIMARY = { origin: "https://www.acme.com" };
 const PREVIEW = { origin: "https://pr-7.acme.com" };
 
 /**
+ * An OSC 52 sequence, which writes the reader's clipboard when a terminal prints it.
+ */
+const CLIPBOARD_WRITE = "\u001b]52;c;cHduZWQ=\u0007";
+
+/**
  * A commit that is in no repository.
  */
 const FOREIGN_SHA = "0123456789abcdef";
@@ -221,6 +226,20 @@ describe("diffStep", () => {
 
       expect(shown(result)).toContain('+{ "type": "string" }');
     });
+
+    it.for([false, true])(
+      "never prints an escape sequence a changed file carries, coloured: %s",
+      async (color, { dir, server }) => {
+        const sha = await aLiveCommit(dir);
+        await write(dir, { [SCHEMA]: `{ "title": "${CLIPBOARD_WRITE}" }\n` });
+
+        const result = await diffStep.run(
+          aRunIn(server, dir, [{ targets: [PRIMARY], sha }], { color }),
+        );
+
+        expect(shown(result)).not.toContain(CLIPBOARD_WRITE);
+      },
+    );
 
     it("says when nothing changed since the live commit", async ({ dir, server }) => {
       const sha = await aLiveCommit(dir);
