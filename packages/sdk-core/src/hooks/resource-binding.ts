@@ -4,14 +4,13 @@ import {
   type ZitadelUserSnapshot,
 } from "./session-store.js";
 import { userStore } from "./user-store.js";
-import { bindableResource } from "../resources/bindable.js";
 import { selfStores } from "../resources/me.js";
 
 /**
  * The snapshot a self-data store holds.
  */
-type SelfSnapshot<F extends (...args: never[]) => { get: () => unknown }> = ReturnType<
-  ReturnType<F>["get"]
+type SelfSnapshot<F extends (...args: never[]) => { getSnapshot: () => unknown }> = ReturnType<
+  ReturnType<F>["getSnapshot"]
 >;
 
 /**
@@ -217,17 +216,17 @@ const STORES: {
 } = {
   session: sessionStore,
   user: userStore,
-  myProfile: (options) => bindableResource(selfStores.getMyUser(options)),
-  myUserSchema: (options) => bindableResource(selfStores.getMyUserSchema(options)),
-  mySessionDetails: (options) => bindableResource(selfStores.getMySession(options)),
-  mySessions: (options) => bindableResource(selfStores.listMySessions(options)),
-  myPasskeys: (options) => bindableResource(selfStores.listMyPasskeys(options)),
-  myIdentityLinks: (options) => bindableResource(selfStores.listMyIdentityLinks(options)),
-  myConsents: (options) => bindableResource(selfStores.listMyConsents(options)),
-  myPasswordState: (options) => bindableResource(selfStores.getMyPasswordState(options)),
-  myAccessTokens: (options) => bindableResource(selfStores.listMyPersonalAccessTokens(options)),
-  myTeams: (options) => bindableResource(selfStores.listMyTeams(options)),
-  myProjects: (options) => bindableResource(selfStores.listMyProjects(options)),
+  myProfile: selfStores.getMyUser,
+  myUserSchema: selfStores.getMyUserSchema,
+  mySessionDetails: selfStores.getMySession,
+  mySessions: selfStores.listMySessions,
+  myPasskeys: selfStores.listMyPasskeys,
+  myIdentityLinks: selfStores.listMyIdentityLinks,
+  myConsents: selfStores.listMyConsents,
+  myPasswordState: selfStores.getMyPasswordState,
+  myAccessTokens: selfStores.listMyPersonalAccessTokens,
+  myTeams: selfStores.listMyTeams,
+  myProjects: selfStores.listMyProjects,
 };
 
 /**

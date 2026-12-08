@@ -40,6 +40,10 @@ project configuration from `@zitadel/sdk-core/config`.
 A store is one shared browser read, like `sessionStore`: a `create<Name>Store()` factory in
 `src/hooks/<name>-store.ts`, and the page's one store built from it, kept for the life of the page.
 
+- **Build every store on `createStore()` in `src/hooks/store.ts`,** the session and each account read;
+  a kind supplies only its read and snapshot shapes, never an engine of its own.
+- **Account stores are the exception:** `src/resources/me.ts` keeps one internal store per kind and
+  options, keyed by the sorted options; they take options and are never exported.
 - **Keep a store's state inside its factory,** read on the first subscribe, `settled()` or `refresh()`
   and never reset; never key, reference-count or time a store by hand.
 - **Give the page's store function no arguments.** It builds its store from `configureZitadel()` and

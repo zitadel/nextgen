@@ -1,11 +1,42 @@
 import { operations } from "@zitadel/api/generated/operations";
+import { ApiError } from "@zitadel/api/runtime/fetch";
 
-import { getApi, getZitadelConfig, ZITADEL_CONFIGURED_EVENT, type ZitadelApi } from "../config.js";
+import { getApi, getZitadelConfig, type ZitadelApi, type ZitadelProject } from "../config.js";
 import {
-  defineResource,
-  type ZitadelResourceFactory,
-  type ZitadelResourceStore,
-} from "./define.js";
+  createStore,
+  loadingStore,
+  onPage,
+  type ZitadelStore,
+  type ZitadelStoreDefinition,
+  type ZitadelStoreFailure,
+} from "../hooks/store.js";
+
+/**
+ * Where an account read stands: `loading` until the first answer, `ready` once it has data, and
+ * `error` when the last read failed.
+ */
+export type ZitadelResourceStatus = "loading" | "ready" | "error";
+
+/**
+ * What an account read holds at one moment.
+ *
+ * @typeParam T - The data the read returns.
+ */
+export interface ZitadelResourceSnapshot<T> {
+  /**
+   * Where the read stands.
+   */
+  status: ZitadelResourceStatus;
+  /**
+   * The newest answer, or `null` before the first one. A failed read keeps the last answer, except
+   * when the server answers that nobody is signed in.
+   */
+  data: T | null;
+  /**
+   * The error of the last failed read, or `null`.
+   */
+  error: unknown;
+}
 
 /**
  * The operation names of the API that the caller's own session may read, with a store for each.
@@ -45,14 +76,28 @@ export const excludedOperations: Readonly<Record<string, string>> = {
   getMySessionCsrfToken: "Returns a request token, not data to render.",
 };
 
+/**
+ * The name of a self-scoped read.
+ */
 type SelfRead = (typeof selfReadOperations)[number] & keyof ZitadelApi;
+
+/**
+ * The client function of a self-scoped read.
+ */
 type Operation<K extends SelfRead> = Extract<ZitadelApi[K], (...args: never[]) => unknown>;
+
+/**
+ * The options a self-scoped read takes.
+ */
 type Params<K extends SelfRead> = NonNullable<Parameters<Operation<K>>[0]>;
+
+/**
+ * The data a self-scoped read answers with.
+ */
 type Data<K extends SelfRead> = Awaited<ReturnType<Operation<K>>>;
 
 /**
- * The error a self-scoped read fails with when `configureZitadel()` has not run on the page. The
- * configuration event retries exactly the stores that hold it.
+ * The error a self-scoped read reports when `configureZitadel()` has not run on the page.
  */
 class MissingConfigurationError extends Error {
   /**
@@ -71,32 +116,92 @@ class MissingConfigurationError extends Error {
 const SELF_READ_INIT: RequestInit = { credentials: "include" };
 
 /**
- * Every self-scoped store built on this page, so the configuration event can retry the ones that
- * failed for want of a project.
+ * The snapshot of every account read before any answer, which is also what a server renders.
  */
-const builtStores = new Set<ZitadelResourceStore<unknown>>();
+const loading: ZitadelResourceSnapshot<never> = Object.freeze({
+  status: "loading",
+  data: null,
+  error: null,
+});
 
 /**
- * Calls one operation of the configured project's API, filling `project_id` when the operation takes it.
+ * Whether a failed read means nobody is signed in. A store then drops its answer, so the previous
+ * person's data does not stay on the page after a sign-out.
  *
- * A `project_id` the caller passes is sent as given and is not replaced. The server rejects a project
- * that is not the signed-in session's, so a caller cannot read another project through these stores.
+ * @param error - The error the read rejected with.
+ * @returns `true` when the server answered 401.
+ */
+function signedOut(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
+/**
+ * Builds the snapshot of a failed account read. It keeps the last data, unless the server answered
+ * that nobody is signed in.
+ *
+ * @typeParam T - The data the read returns.
+ * @param previous - The snapshot the store holds.
+ * @param failure - Why the read gave no answer.
+ * @returns The snapshot to publish.
+ */
+function failedRead<T>(
+  previous: ZitadelResourceSnapshot<T>,
+  failure: ZitadelStoreFailure,
+): ZitadelResourceSnapshot<T> {
+  if (failure.reason === "no_project") {
+    return { status: "error", data: previous.data, error: new MissingConfigurationError() };
+  }
+  return {
+    status: "error",
+    data: signedOut(failure.error) ? null : previous.data,
+    error: failure.error,
+  };
+}
+
+/**
+ * Serializes options with their object keys sorted, so `{ a, b }` and `{ b, a }` share one store.
+ *
+ * @param options - The options of the read, or `undefined` for none.
+ * @returns The key that identifies the store for these options.
+ */
+function stableKey(options: unknown): string {
+  return JSON.stringify(options ?? null, (_key, value: unknown) => {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      return value;
+    }
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((name) => [name, (value as Record<string, unknown>)[name]]),
+    );
+  });
+}
+
+/**
+ * Calls one operation of the project's API, filling `project_id` when the operation takes it.
+ *
+ * A `project_id` the caller passes is sent as given. One the caller leaves out, `undefined` or
+ * `null` takes the configured project, so a read never goes out without one. The server rejects a
+ * project that is not the signed-in session's, so a caller cannot read another project through
+ * these stores.
  *
  * @param op - The operation name.
- * @param params - The parameters the caller passed.
- * @returns The operation's answer. It rejects when `configureZitadel()` has not run on this page, so a store reports that as an error.
+ * @param project - The configured project.
+ * @param options - The options of the read, as the store copied them.
+ * @returns The operation's answer.
+ * @throws {Error} When the API client has no such operation.
  */
-async function callOperation(op: SelfRead, params: unknown): Promise<unknown> {
-  const project = getZitadelConfig();
-  if (!project) {
-    throw new MissingConfigurationError();
-  }
+async function callOperation(
+  op: SelfRead,
+  project: ZitadelProject,
+  options: Readonly<Record<string, unknown>> | undefined,
+): Promise<unknown> {
   const takesProject = operations
     .find((entry) => entry.id === op)
     ?.parameters.some((parameter) => parameter.name === "project_id");
   const withProject = takesProject
-    ? { project_id: project.projectId, ...(params as object) }
-    : params;
+    ? { ...options, project_id: options?.project_id ?? project.projectId }
+    : options;
   const api = getApi(project) as unknown as Record<
     string,
     ((p: unknown, init: RequestInit) => Promise<unknown>) | undefined
@@ -109,112 +214,100 @@ async function callOperation(op: SelfRead, params: unknown): Promise<unknown> {
 }
 
 /**
- * Builds the store factory for one self-scoped read. Every store it returns is remembered, and the
- * first one starts listening for the events that make an answer stale.
+ * The function that returns the shared store of one account read for a set of options.
+ *
+ * @typeParam P - The options of the read.
+ * @typeParam T - The data the read returns.
+ */
+type AccountStores<P, T> = (options?: P) => ZitadelStore<ZitadelResourceSnapshot<T>>;
+
+/**
+ * Builds the store function of one self-scoped read: one store per set of options, shared by every
+ * caller with the same options, built on the same engine as the session store.
+ *
+ * A store copies the options it is built with, and every read sends that copy, so a caller that
+ * changes its object afterwards changes nothing. The options are flat query values, so a shallow
+ * copy is a full one. On a server it builds nothing and keeps nothing: every call returns one store
+ * that stays `loading`, so distinct options do not fill a cache for the life of the process.
  *
  * @param op - The operation name.
- * @returns The factory that returns the shared store for a set of parameters.
+ * @returns The function that returns the shared store for a set of options.
  */
-function selfResource<K extends SelfRead>(op: K): ZitadelResourceFactory<Params<K>, Data<K>> {
-  const factory = defineResource<Params<K>, Data<K>>(
-    (params) => callOperation(op, params) as Promise<Data<K>>,
-  );
-  const tracked = (params?: Params<K>): ZitadelResourceStore<Data<K>> => {
-    const store = factory(params);
-    builtStores.add(store);
-    listenForChanges();
+function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<K>> {
+  const stores = new Map<string, ZitadelStore<ZitadelResourceSnapshot<Data<K>>>>();
+  const server = loadingStore<ZitadelResourceSnapshot<Data<K>>>(loading);
+  return (options) => {
+    if (!onPage()) {
+      return server;
+    }
+    const copy: Readonly<Record<string, unknown>> | undefined = options
+      ? { ...(options as Record<string, unknown>) }
+      : undefined;
+    const key = stableKey(copy);
+    const known = stores.get(key);
+    if (known) {
+      return known;
+    }
+    const definition: ZitadelStoreDefinition<ZitadelResourceSnapshot<Data<K>>> = {
+      loading,
+      read: async (project) => {
+        const data = (await callOperation(op, project, copy)) as Data<K>;
+        return { status: "ready", data, error: null };
+      },
+      failed: failedRead,
+    };
+    const store = createStore(definition, { config: getZitadelConfig, events: document });
+    stores.set(key, store);
     return store;
   };
-  return Object.assign(tracked, { refreshCached: factory.refreshCached });
 }
 
 /**
- * The store factory of each self-scoped read, keyed by operation name.
+ * The store function of each self-scoped read, keyed by operation name.
  */
 export const selfStores = {
   /**
-   * The signed-in user's own profile. Returns the shared store for the given parameters.
+   * The signed-in user's own profile. Returns the shared store for the given options.
    */
   getMyUser: selfResource("getMyUser"),
   /**
-   * The user schema that applies to the signed-in user. Returns the shared store for the given parameters.
+   * The user schema that applies to the signed-in user. Returns the shared store for the given options.
    */
   getMyUserSchema: selfResource("getMyUserSchema"),
   /**
-   * The details of the signed-in user's current session. Returns the shared store for the given parameters.
+   * The details of the signed-in user's current session. Returns the shared store for the given options.
    */
   getMySession: selfResource("getMySession"),
   /**
-   * The signed-in user's sessions. Returns the shared store for the given parameters.
+   * The signed-in user's sessions. Returns the shared store for the given options.
    */
   listMySessions: selfResource("listMySessions"),
   /**
-   * The signed-in user's passkeys. Returns the shared store for the given parameters.
+   * The signed-in user's passkeys. Returns the shared store for the given options.
    */
   listMyPasskeys: selfResource("listMyPasskeys"),
   /**
-   * The identity provider accounts linked to the signed-in user. Returns the shared store for the given parameters.
+   * The identity provider accounts linked to the signed-in user. Returns the shared store for the given options.
    */
   listMyIdentityLinks: selfResource("listMyIdentityLinks"),
   /**
-   * The consents the signed-in user has granted. Returns the shared store for the given parameters.
+   * The consents the signed-in user has granted. Returns the shared store for the given options.
    */
   listMyConsents: selfResource("listMyConsents"),
   /**
-   * Whether the signed-in user has a password, and its state. Returns the shared store for the given parameters.
+   * Whether the signed-in user has a password, and its state. Returns the shared store for the given options.
    */
   getMyPasswordState: selfResource("getMyPasswordState"),
   /**
-   * The signed-in user's personal access tokens. Returns the shared store for the given parameters.
+   * The signed-in user's personal access tokens. Returns the shared store for the given options.
    */
   listMyPersonalAccessTokens: selfResource("listMyPersonalAccessTokens"),
   /**
-   * The teams the signed-in user belongs to. Returns the shared store for the given parameters.
+   * The teams the signed-in user belongs to. Returns the shared store for the given options.
    */
   listMyTeams: selfResource("listMyTeams"),
   /**
-   * The projects the signed-in user can reach. Returns the shared store for the given parameters.
+   * The projects the signed-in user can reach. Returns the shared store for the given options.
    */
   listMyProjects: selfResource("listMyProjects"),
 } satisfies Record<SelfRead, unknown>;
-
-/**
- * Whether the self-scoped stores listen on `document` yet.
- */
-const lifecycle = { started: false };
-
-/**
- * Reads every self-scoped store built so far again, when the session ends. The session store
- * listens for the same event on `document`, so both stores agree.
- */
-function refreshSelfStores(): void {
-  for (const factory of Object.values(selfStores)) {
-    void factory.refreshCached();
-  }
-}
-
-/**
- * Reads again, once a project is known, every store whose last read failed because none was. A
- * store that started after `configureZitadel()` already read with the project, so the event, which
- * fires a moment after the call, would only repeat that read.
- */
-function readOnceConfigured(): void {
-  for (const store of builtStores) {
-    if (store.get().error instanceof MissingConfigurationError) {
-      void store.refresh();
-    }
-  }
-}
-
-/**
- * Starts listening on `document`, once per page, for a sign-out and for the project configuration
- * arriving. It waits for the first store, and does nothing where there is no `document`.
- */
-function listenForChanges(): void {
-  if (lifecycle.started || typeof document === "undefined") {
-    return;
-  }
-  lifecycle.started = true;
-  document.addEventListener("zitadel-signout", refreshSelfStores);
-  document.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
-}

@@ -12,7 +12,9 @@ import {
 } from "./me.js";
 
 const selfOperations = operations.filter(
-  (entry) => entry.auth === "session" && /^\/(users|sessions)\/me(\/|$)/.test(entry.path),
+  (entry) =>
+    (entry.auth === "session" || entry.auth === "person") &&
+    /^\/(users|sessions)\/me(\/|$)/.test(entry.path),
 );
 
 describe("self-scoped operations", () => {
@@ -37,12 +39,6 @@ describe("self-scoped operations", () => {
     expect(entry?.method).toBe("GET");
   });
 
-  it("reports a read as an error, not a throw, before configureZitadel() runs", async () => {
-    const store = selfStores.getMyUser();
-    const snapshot = await store.refresh();
-    expect(snapshot.status).toBe("error");
-  });
-
   it.each(pendingWriteOperations.map((id) => [id]))("%s changes data", (id) => {
     const entry = operations.find((op) => op.id === id);
     expect(entry?.method).not.toBe("GET");
@@ -61,11 +57,15 @@ const API_ORIGIN = "https://api.example.test";
 const PROJECT = { projectId: "proj-self", proxyPath: API_ORIGIN };
 
 /**
- * `it` with the mock server answering every read under {@link API_ORIGIN}, a page `document` for
- * the configuration event, no project configured when the test starts, and every request the
- * server saw.
+ * `it` with the mock server answering every read under {@link API_ORIGIN}, a page `window` and
+ * `document` for the configuration event, no project configured when the test starts, and every
+ * request the server saw.
  */
-const onPage = mockIt.extend<{ pageDocument: EventTarget; requests: Request[] }>({
+const onPage = mockIt.extend<{
+  pageDocument: EventTarget;
+  pageWindow: object;
+  requests: Request[];
+}>({
   pageDocument: [
     // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
     async ({}, use) => {
@@ -75,6 +75,16 @@ const onPage = mockIt.extend<{ pageDocument: EventTarget; requests: Request[] }>
       Reflect.deleteProperty(globalThis, "document");
     },
     { auto: true, scope: "file" },
+  ],
+  pageWindow: [
+    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+    async ({}, use) => {
+      const pageWindow = {};
+      Reflect.set(globalThis, "window", pageWindow);
+      await use(pageWindow);
+      Reflect.deleteProperty(globalThis, "window");
+    },
+    { auto: true },
   ],
   requests: [
     async ({ server, mock }, use) => {
@@ -100,9 +110,9 @@ describe("self-scoped stores on a page", () => {
   onPage("send the session cookie to an API on another origin", async ({ requests }) => {
     configureZitadel(PROJECT);
     const store = selfStores.getMyPasswordState();
-    const unsubscribe = store.$state.subscribe(() => {});
+    const unsubscribe = store.subscribe(() => {});
     await vi.waitFor(() => {
-      expect(store.get().status).toBe("ready");
+      expect(store.getSnapshot().status).toBe("ready");
     });
     unsubscribe();
 
@@ -115,9 +125,9 @@ describe("self-scoped stores on a page", () => {
   onPage("read once when mounted right after configureZitadel()", async ({ requests }) => {
     configureZitadel(PROJECT);
     const store = selfStores.listMyTeams();
-    const unsubscribe = store.$state.subscribe(() => {});
+    const unsubscribe = store.subscribe(() => {});
     await vi.waitFor(() => {
-      expect(store.get().status).toBe("ready");
+      expect(store.getSnapshot().status).toBe("ready");
     });
     unsubscribe();
 
@@ -129,16 +139,120 @@ describe("self-scoped stores on a page", () => {
 
   onPage("read again once configured after failing for want of a project", async () => {
     const store = selfStores.listMyProjects();
-    const unsubscribe = store.$state.subscribe(() => {});
+    const unsubscribe = store.subscribe(() => {});
     await vi.waitFor(() => {
-      expect(store.get().status).toBe("error");
+      expect(store.getSnapshot().status).toBe("error");
     });
     configureZitadel(PROJECT);
     await vi.waitFor(() => {
-      expect(store.get().status).toBe("ready");
+      expect(store.getSnapshot().status).toBe("ready");
     });
     unsubscribe();
 
-    expect(store.get().status).toBe("ready");
+    expect(store.getSnapshot().status).toBe("ready");
+  });
+});
+
+describe("self-scoped stores on a page, by options", () => {
+  onPage("report a read as an error, not a throw, before configureZitadel() runs", async () => {
+    const store = selfStores.getMyUser();
+
+    const snapshot = await store.refresh();
+
+    expect(snapshot.status).toBe("error");
+  });
+
+  onPage("share one store for options whose keys are in a different order", () => {
+    const first = selfStores.listMyPasskeys({ limit: 1, page_token: "x" });
+
+    const second = selfStores.listMyPasskeys({ page_token: "x", limit: 1 });
+
+    expect(second).toBe(first);
+  });
+
+  onPage("read with the options the store was built with", async ({ requests }) => {
+    configureZitadel(PROJECT);
+    const options = { page_token: "first" };
+    const store = selfStores.listMyIdentityLinks(options);
+    options.page_token = "changed";
+
+    await store.refresh();
+
+    const reads = requests.filter(
+      (request) => new URL(request.url).pathname === "/api/v1/users/me/identity_links",
+    );
+    expect(reads.map((request) => new URL(request.url).searchParams.get("page_token"))).toEqual([
+      "first",
+    ]);
+  });
+
+  onPage("read the configured project when project_id is undefined", async ({ requests }) => {
+    configureZitadel(PROJECT);
+    const store = selfStores.getMySession({ project_id: undefined });
+
+    await store.refresh();
+
+    const reads = requests.filter(
+      (request) => new URL(request.url).pathname === "/api/v1/sessions/me",
+    );
+    expect(reads.map((request) => new URL(request.url).searchParams.get("project_id"))).toEqual([
+      PROJECT.projectId,
+    ]);
+  });
+});
+
+describe("self-scoped stores on a page, after an answer", () => {
+  onPage("drop the data when the server says nobody is signed in", async ({ server }) => {
+    configureZitadel(PROJECT);
+    const store = selfStores.getMyUserSchema();
+    await store.refresh();
+    server.use(
+      http.get(`${API_ORIGIN}/api/v1/users/me/schema`, () => {
+        return HttpResponse.json({ error: "unauthenticated" }, { status: 401 });
+      }),
+    );
+
+    const snapshot = await store.refresh();
+
+    expect(snapshot).toMatchObject({ status: "error", data: null });
+  });
+
+  onPage("keep the data when a read fails for another reason", async ({ server }) => {
+    configureZitadel(PROJECT);
+    const store = selfStores.listMyConsents();
+    await store.refresh();
+    server.use(
+      http.get(`${API_ORIGIN}/api/v1/users/me/consents`, () => {
+        return HttpResponse.json({ error: "unavailable" }, { status: 503 });
+      }),
+    );
+
+    const snapshot = await store.refresh();
+
+    expect(snapshot).toMatchObject({ status: "error", data: {} });
+  });
+
+  onPage("read again on a sign-out", async ({ pageDocument, requests }) => {
+    configureZitadel(PROJECT);
+    const store = selfStores.listMySessions();
+    await store.refresh();
+
+    pageDocument.dispatchEvent(new Event("zitadel-signout"));
+    await store.settled();
+
+    const reads = requests.filter(
+      (request) => new URL(request.url).pathname === "/api/v1/users/me/sessions",
+    );
+    expect(reads).toHaveLength(2);
+  });
+});
+
+describe("self-scoped stores on a server", () => {
+  it("return one loading store whatever the options", () => {
+    const first = selfStores.listMyPersonalAccessTokens({ page_token: "a" });
+
+    const second = selfStores.listMyPersonalAccessTokens({ page_token: "b" });
+
+    expect(second).toBe(first);
   });
 });
