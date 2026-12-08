@@ -114,14 +114,18 @@ describe("<zitadel-logout> announces a sign-out to other tabs (chromium)", () =>
 });
 
 describe("<zitadel-logout> follows a session change in another tab (chromium)", () => {
-  it("disappears once another tab signs the visitor out", async () => {
-    await expect.element(trigger()).toBeVisible();
-
+  it("appears once another tab signs the visitor in", async () => {
+    const element = logout();
     applySession(null);
+    element.remove();
+    document.body.appendChild(element);
+    await expect.element(trigger()).not.toBeInTheDocument();
+
+    applySession({ project_id: PROJECT_ID, user_id: "user_test" });
     const other = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    other.postMessage({ change: "signed-out" });
+    other.postMessage({ change: "signed-in" });
     other.close();
 
-    await expect.element(trigger()).not.toBeInTheDocument();
+    await expect.element(trigger()).toBeVisible();
   });
 });
