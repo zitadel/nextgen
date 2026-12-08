@@ -45,11 +45,11 @@ async function pickSeededSchema(
   drawer: Locator,
   zitadel: Parameters<typeof signIn>[1],
 ) {
-  await drawer.getByRole("combobox", { name: "User Schema" }).click();
+  await drawer.getByRole("combobox", { name: "User schema" }).click();
   await page.getByRole("option", { name: (await projectSchema(zitadel)).name }).click();
   // Closed before a test reopens it, so its options never pass for the new list.
   await expect(page.getByRole("option")).toHaveCount(0);
-  // One fetch gates the form: the drawer shows "Loading schemas…" until the
+  // One fetch gates the form: the drawer shows "Loading user schemas…" until the
   // list — which carries each schema's document (#921) — resolves and the
   // fields mount. Locator actions auto-wait through it, but one-shot reads
   // (`renderedFields`) and raw key presses don't — so only hand tests a drawer
@@ -83,7 +83,7 @@ test("renders exactly the properties the API's schema defines", async ({ page, z
   const drawer = await openDrawer(page, zitadel, await seed.user());
 
   // The picker names the seeded schema, so the fields below are its own.
-  const picker = drawer.getByRole("combobox", { name: "User Schema" });
+  const picker = drawer.getByRole("combobox", { name: "User schema" });
   await expect(picker).toContainText(schema.name);
 
   // Polled rather than read once: `evaluateAll` takes a single snapshot and does
@@ -150,9 +150,9 @@ test("discards the draft when cancelled", async ({ page, zitadel, seed }) => {
   // specs decide how many schemas the drawer offers. With several, a discarded
   // draft leaves none picked; with one, the drawer picks it again and its
   // fields start empty. A kept draft fails either check.
-  const picker = drawer.getByRole("combobox", { name: "User Schema" });
+  const picker = drawer.getByRole("combobox", { name: "User schema" });
   await expect(picker).not.toHaveAttribute("aria-disabled", "true");
-  if ((await picker.textContent())?.includes("Select schema")) {
+  if ((await picker.textContent())?.includes("Select user schema")) {
     await expect(drawer.getByLabel("Email")).toHaveCount(0);
   } else {
     await expect(drawer.getByLabel("Email")).toHaveValue("");
@@ -206,10 +206,10 @@ test("can be completed with the keyboard alone", async ({ page, zitadel, seed })
   const drawer = page.getByRole("dialog", { name: "Add user" });
   await expect(drawer).toBeVisible();
   // The seeded schema, picked without a pointer (see `pickSeededSchema`).
-  const picker = drawer.getByRole("combobox", { name: "User Schema" });
+  const picker = drawer.getByRole("combobox", { name: "User schema" });
   await expect(picker).not.toHaveAttribute("aria-disabled", "true");
   await picker.press("ArrowDown");
-  await expect(page.getByPlaceholder("Search schemas")).toBeFocused();
+  await expect(page.getByPlaceholder("Search user schemas")).toBeFocused();
   await page.keyboard.type(schema.name);
   // Enter acts on the highlighted option, which the filter moves after typing.
   await expect(page.getByRole("option", { name: schema.name })).toHaveAttribute(
@@ -242,7 +242,7 @@ test("opens and selects in the schema picker with the keyboard", async ({
 }) => {
   // Not picked on open, so only the keyboard selection below can name it.
   const drawer = await openDrawer(page, zitadel, await seed.user(), { pick: false });
-  const picker = drawer.getByRole("combobox", { name: "User Schema" });
+  const picker = drawer.getByRole("combobox", { name: "User schema" });
   // The trigger is disabled until the schema list resolves; pressing before then
   // is a race the component correctly ignores.
   await expect(picker).not.toHaveAttribute("aria-disabled", "true");
@@ -251,7 +251,7 @@ test("opens and selects in the schema picker with the keyboard", async ({
   await picker.press("ArrowDown");
   await expect(page.getByRole("option").first()).toBeVisible();
   // The search field takes focus so typing filters immediately.
-  expect(await focused(page)).toBe("Search schemas");
+  expect(await focused(page)).toBe("Search user schemas");
 
   // Filtered to the seeded schema, since parallel specs can add others.
   const { name } = await projectSchema(zitadel);
@@ -265,7 +265,7 @@ test("opens and selects in the schema picker with the keyboard", async ({
 
 test("Escape closes the open list first, then the drawer", async ({ page, zitadel, seed }) => {
   const drawer = await openDrawer(page, zitadel, await seed.user());
-  const picker = drawer.getByRole("combobox", { name: "User Schema" });
+  const picker = drawer.getByRole("combobox", { name: "User schema" });
   await expect(picker).not.toHaveAttribute("aria-disabled", "true");
 
   await picker.press("Enter");

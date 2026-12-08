@@ -2236,7 +2236,7 @@ describe("api-mock releases and deployments", () => {
       fetch(`${BASE}/policies/evaluate?project_id=${project.id}`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-        body: JSON.stringify({ operation: "auth.factor.password.set", ...body }),
+        body: JSON.stringify({ policy: "password", ...body }),
       });
     const decision = async (body: object) => {
       const res = await evaluate(body);
@@ -2318,7 +2318,7 @@ describe("api-mock releases and deployments", () => {
       fetch(`${BASE}/policies/evaluate?project_id=${project.id}`, {
         method: "POST",
         headers: { authorization: `Bearer ${project.secret}`, "content-type": "application/json" },
-        body: JSON.stringify({ operation: "auth.client.admit", ...body }),
+        body: JSON.stringify({ policy: "client_admission", ...body }),
       });
     const decision = async (hosts: string[] | undefined, client_id: string): Promise<unknown> => {
       const config = hosts === undefined ? {} : { document_hosts: hosts };
@@ -2391,7 +2391,7 @@ describe("api-mock releases and deployments", () => {
   test("builds a release whose bundle carries a policy, revising it only when it changes", async () => {
     const project = await newProject("release-build-policies");
     const policy = (min_length: number) => ({
-      operation: "auth.factor.password.set",
+      policy: "password",
       config: { min_length },
     });
     const build = (body: object) =>
@@ -2414,7 +2414,7 @@ describe("api-mock releases and deployments", () => {
     const pointers = ((await first.json()) as { pointers: { kind: string; handle: string }[] })
       .pointers;
     expect(pointers).toContainEqual(
-      expect.objectContaining({ kind: "policy", handle: "auth.factor.password.set" }),
+      expect.objectContaining({ kind: "policy", handle: "password" }),
     );
     const [published] = await listed();
     expect(published?.config).toEqual({ min_length: 12 });
@@ -2445,9 +2445,7 @@ describe("api-mock releases and deployments", () => {
 
     const contradicting = await build({
       bundle: {
-        policies: [
-          { operation: "auth.factor.password.set", config: { min_length: 20, max_length: 10 } },
-        ],
+        policies: [{ policy: "password", config: { min_length: 20, max_length: 10 } }],
       },
     });
     expect(contradicting.status).toBe(400);
@@ -2460,7 +2458,7 @@ describe("api-mock releases and deployments", () => {
       expect.objectContaining({ kind: "policy", code: "pol.invalid" }),
     ]);
 
-    const once = { operation: "auth.factor.password.set", config: {} };
+    const once = { policy: "password", config: {} };
     const twice = await build({ bundle: { policies: [once, once] } });
     expect(twice.status).toBe(400);
     expect(
@@ -3827,17 +3825,17 @@ describe("api-mock error paths — each refusal a handler names", () => {
 
   test("a policy publishes, reads back by id and revision, and refuses what it does not hold", async () => {
     const { id } = await newProject("error-paths-policy");
-    const operation = "auth.factor.password.set";
+    const name = "password";
     await expectRefusal(
       await send("POST", `/policies?project_id=${id}`, {
-        operation,
+        policy: name,
         config: { min_length: 20, max_length: 10 },
       }),
       400,
       "pol.invalid",
     );
     const published = await send("POST", `/policies?project_id=${id}`, {
-      operation,
+      policy: name,
       config: { min_length: 12 },
     });
     expect(published.status).toBe(201);
