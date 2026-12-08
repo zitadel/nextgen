@@ -19,7 +19,7 @@ description: |
      `flow_definition`, `branding`, `idp`, `oauth`, `policy` or
      `application`, and `handle` set to the schema's `objectType`, the flow
      definition's `name`, `default` for branding and oauth, the identity
-     provider's `slug`, the policy's `operation` or the application's `slug`.
+     provider's `slug`, the policy's name (`policy`) or the application's `slug`.
      A `schema-url` entry's content is the entry as written, and its handle
      is the `objectType` of the document the URL serves.
   2. Build the JSON document

@@ -1,11 +1,11 @@
 x-meta-schema: true
 title: Policy
 description: |
-  A `.zitadel/policies/<operation>.json` file: one operation's policy, as
+  A `.zitadel/policies/<policy>.json` file: one policy, as
   `zitadel deploy` carries it in the release bundle, in the shape of a
-  publish (`POST /policies`). `operation` selects the operation's template and
+  publish (`POST /policies`). `policy` selects the template and
   `config` sets its settings. A setting left out is off, and `{}` switches
-  every rule off. The file is named after its `operation`.
+  every rule off. The file is named after its `policy`.
 type: object
 properties:
   $schema:

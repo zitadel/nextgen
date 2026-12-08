@@ -1,5 +1,8 @@
 {
-  "auth.client.admit": {
+  "client_admission": {
+    "operations": {
+      "auth.client.admit": ["document_hosts"]
+    },
     "settings": {
       "document_hosts": { "type": "array", "max_items": 64, "max_length": 64 }
     },
@@ -7,7 +10,10 @@
       "document_hosts_are_hosts": "config.document_hosts.all(h, h.matches('^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$'))"
     }
   },
-  "auth.factor.password.set": {
+  "password": {
+    "operations": {
+      "auth.factor.password.set": ["min_length", "max_length", "history_depth"]
+    },
     "settings": {
       "min_length": { "type": "integer", "minimum": 1, "maximum": 64 },
       "max_length": { "type": "integer", "minimum": 1, "maximum": 64 },
@@ -17,7 +23,10 @@
       "min_length_not_above_max_length": "config.min_length <= config.max_length"
     }
   },
-  "user.create": {
+  "sign_up": {
+    "operations": {
+      "user.create": ["challenge"]
+    },
     "settings": {
       "challenge": { "type": "string", "enum": ["zitadel_pow"] }
     },

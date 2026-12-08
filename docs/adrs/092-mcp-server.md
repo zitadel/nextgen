@@ -310,7 +310,7 @@ its tools may change, and on by default.
 
   It was one budget of 142,000 bytes on the whole list, which held 141,500.
 
-  The `webhooks` set (ADR 097) adds six tools to these counts: a credential
+  The `webhooks` set (ADR 098) adds six tools to these counts: a credential
   with every scope is then listed 104, four over the ceiling, and one with
   every `.read` scope 56, 72,143 bytes. It is the addition this ceiling
   binds at, and the choice between a smaller plain list and narrowing is
@@ -647,7 +647,7 @@ takes an access token the platform project's issuer signed for a person
   redirects carry it too, and the metadata advertises it
   (`authorization_response_iss_parameter_supported`, RFC 9207).
 - **A policy that names the admitted hosts.** `auth.client.admit`
-  ([catalog](../design/policies/catalog.md#authclientadmit)) lists the
+  ([catalog](../design/policies/catalog.md#client_admission)) lists the
   hosts whose client documents an issuer admits. The server asks it before
   it fetches a document, so a host it does not name is never contacted,
   and at every refresh, so a client it stops naming is refused at the next

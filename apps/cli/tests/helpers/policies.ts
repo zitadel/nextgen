@@ -28,5 +28,5 @@ export const TOO_SHORT_CASE = {
  * @returns The test file's body.
  */
 export function aPolicyTest(cases: readonly JsonObject[] = [TOO_SHORT_CASE]): JsonObject {
-  return { operation: PASSWORD_POLICY, cases };
+  return { policy: PASSWORD_POLICY, cases };
 }

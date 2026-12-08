@@ -11613,8 +11613,8 @@ type ListPoliciesParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// Only the policy of this operation.
-	Operation OptPolicyOperation `json:",omitempty,omitzero"`
+	// Only the policy of this name.
+	Policy OptPolicyName `json:",omitempty,omitzero"`
 }
 
 func unpackListPoliciesParams(packed middleware.Parameters) (params ListPoliciesParams) {
@@ -11645,11 +11645,11 @@ func unpackListPoliciesParams(packed middleware.Parameters) (params ListPolicies
 	}
 	{
 		key := middleware.ParameterKey{
-			Name: "operation",
+			Name: "policy",
 			In:   "query",
 		}
 		if v, ok := packed[key]; ok {
-			params.Operation = v.(OptPolicyOperation)
+			params.Policy = v.(OptPolicyName)
 		}
 	}
 	return params
@@ -11824,17 +11824,17 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 			Err:  err,
 		}
 	}
-	// Decode query: operation.
+	// Decode query: policy.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "operation",
+			Name:    "policy",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOperationVal PolicyOperation
+				var paramsDotPolicyVal PolicyName
 				if err := func() error {
 					val, err := d.DecodeValue()
 					if err != nil {
@@ -11846,18 +11846,18 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 						return err
 					}
 
-					paramsDotOperationVal = PolicyOperation(c)
+					paramsDotPolicyVal = PolicyName(c)
 					return nil
 				}(); err != nil {
 					return err
 				}
-				params.Operation.SetTo(paramsDotOperationVal)
+				params.Policy.SetTo(paramsDotPolicyVal)
 				return nil
 			}); err != nil {
 				return err
 			}
 			if err := func() error {
-				if value, ok := params.Operation.Get(); ok {
+				if value, ok := params.Policy.Get(); ok {
 					if err := func() error {
 						if err := value.Validate(); err != nil {
 							return err
@@ -11875,7 +11875,7 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 		return nil
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
-			Name: "operation",
+			Name: "policy",
 			In:   "query",
 			Err:  err,
 		}

@@ -20,12 +20,12 @@ const MARKER = ".zitadel/schemas/marker.json";
 /**
  * The password policy's file, which a release carries.
  */
-const POLICY = ".zitadel/policies/auth.factor.password.set.json";
+const POLICY = ".zitadel/policies/password.json";
 
 /**
  * The password policy's test file, which no release carries.
  */
-const POLICY_TEST = ".zitadel/policies/auth.factor.password.set.test.json";
+const POLICY_TEST = ".zitadel/policies/password.test.json";
 
 /**
  * A commit that is in no repository.
@@ -355,8 +355,8 @@ describe("diffConfigFilesAgainst", () => {
   }) => {
     await aCleanCommit(dir);
     await write(dir, {
-      ".zitadel/policies/a.json": '{ "operation": "a" }\n',
-      ".zitadel/policies/b.test.json": '{ "operation": "b" }\n',
+      ".zitadel/policies/a.json": '{ "policy": "a" }\n',
+      ".zitadel/policies/b.test.json": '{ "policy": "b" }\n',
     });
     await commitAll(dir, "policies");
     const sha = await headOf(dir);
