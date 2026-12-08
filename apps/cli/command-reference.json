@@ -1892,17 +1892,6 @@
           "type": "option"
         },
         {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
-        },
-        {
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
@@ -1936,17 +1925,6 @@
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
         },
         {
@@ -1988,17 +1966,6 @@
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
         }
       ],
@@ -2063,17 +2030,6 @@
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
         }
       ],
@@ -2143,17 +2099,6 @@
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
         },
         {
@@ -2312,17 +2257,6 @@
           "type": "option"
         },
         {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
-        },
-        {
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
@@ -2356,17 +2290,6 @@
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
         },
         {
@@ -2408,17 +2331,6 @@
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
         }
       ],
@@ -2484,17 +2396,6 @@
           "char": "s",
           "description": "Override the resolved server URL.",
           "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
         }
       ],
       "examples": [
@@ -2556,17 +2457,6 @@
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
         },
         {
@@ -2653,17 +2543,6 @@
           "char": "s",
           "description": "Override the resolved server URL.",
           "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
         }
       ],
       "examples": [
@@ -2728,17 +2607,6 @@
           "char": "s",
           "description": "Override the resolved server URL.",
           "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
         }
       ],
       "examples": [
@@ -2769,17 +2637,6 @@
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
         },
         {

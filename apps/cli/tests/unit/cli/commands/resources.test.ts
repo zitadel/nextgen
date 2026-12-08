@@ -60,6 +60,9 @@ import {
 } from "@/cli/core/crud";
 import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpers/run-cli";
 import { projectOf } from "@tests/helpers/api-answers";
+import { aSignIn } from "@tests/helpers/sign-in";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
 
 const SERVER = "https://preview.zitadel.com";
 const OPERATIONS = ["equals", "greater_than"] as const;
@@ -152,9 +155,11 @@ describe("resource registry", () => {
     });
   });
 
-  it("gives every generated command --env and --env-file, and no --environment flag", () => {
+  it("gives every generated project command --env and --env-file, and no --environment flag", () => {
+    // The platform's own accounts act as you and name no project's
+    // environment; "the platform's own accounts act as you" covers them.
     const generated = Object.entries(COMMANDS).filter(
-      ([, command]) => definitionOf(command) !== undefined,
+      ([id, command]) => definitionOf(command) !== undefined && !id.startsWith("platform:"),
     );
     expect(generated.length).toBeGreaterThan(0);
     for (const [id, command] of generated) {
@@ -3189,5 +3194,163 @@ describe("an update that removes fields", () => {
     const res = await run(cwd, ["user", "update", "user_1", "--set", "attributes.givenName=Ada"]);
 
     expect(res.exitCode).toBe(0);
+  });
+});
+
+describe("the platform's own accounts act as you", () => {
+  /** A personal access token, as `ZITADEL_TOKEN` carries one. */
+  const TOKEN = "zpat_test";
+
+  /**
+   * Runs a command with a config home of the test's own, so no sign-in kept on
+   * the machine running the tests is read.
+   *
+   * @param cwd - The project directory.
+   * @param argv - The command line.
+   * @param env - The variables the run sees.
+   * @returns The run's result.
+   */
+  async function runAsYou(cwd: string, argv: string[], env: NodeJS.ProcessEnv = {}) {
+    return runCliForTest(
+      [...argv, "--cwd", cwd, "--server", SERVER, "--json", "--non-interactive"],
+      { XDG_CONFIG_HOME: join(cwd, ".config"), ZITADEL_TOKEN: "", ...env },
+    );
+  }
+
+  /**
+   * Keeps a sign-in for the test's server, as `zitadel login` leaves one.
+   *
+   * @param cwd - The project directory, whose config home the run reads.
+   * @param accessToken - The sign-in's access token.
+   * @returns Once it is written.
+   */
+  async function signInAt(cwd: string, accessToken: string): Promise<void> {
+    const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: join(cwd, ".config") }) ?? "";
+    await new SignInStore(signInsPath(configDir)).write(
+      SERVER,
+      aSignIn({ access_token: accessToken }),
+    );
+  }
+
+  /**
+   * Answers the platform's user query, keeping each request's credential.
+   *
+   * @param server - The test's mock server.
+   * @returns The credentials the requests carried, in order.
+   */
+  function platformUsers(server: SetupServer): (string | null)[] {
+    const credentials: (string | null)[] = [];
+    server.use(
+      http.post(`${SERVER}/api/v1/platform/users/query`, ({ request }) => {
+        credentials.push(request.headers.get("authorization"));
+        return HttpResponse.json({ users: [user("user_1")], next_page_token: null });
+      }),
+    );
+    return credentials;
+  }
+
+  it("sends ZITADEL_TOKEN, never the project's secret", async ({ server, dir: cwd }) => {
+    await makeProject(cwd);
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"], { ZITADEL_TOKEN: TOKEN });
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual([`Bearer ${TOKEN}`]);
+  });
+
+  it("needs no project to run in", async ({ server, dir: cwd }) => {
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"], { ZITADEL_TOKEN: TOKEN });
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual([`Bearer ${TOKEN}`]);
+  });
+
+  it("sends the sign-in when no ZITADEL_TOKEN is set", async ({ server, dir: cwd }) => {
+    await makeProject(cwd);
+    await signInAt(cwd, "person_signed_in");
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"]);
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual(["Bearer person_signed_in"]);
+  });
+
+  it("sends ZITADEL_TOKEN ahead of the sign-in", async ({ server, dir: cwd }) => {
+    await signInAt(cwd, "person_signed_in");
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"], { ZITADEL_TOKEN: TOKEN });
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual([`Bearer ${TOKEN}`]);
+  });
+
+  it("refuses a run with neither, naming both ways to act as you", async ({ server, dir: cwd }) => {
+    await makeProject(cwd);
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"], { ZITADEL_TOKEN: "  " });
+
+    expect(res.exitCode).toBe(3);
+    expect(credentials).toEqual([]);
+    expect(parseJson(res.stdout)).toMatchObject({
+      code: "E_CREDENTIAL_MISSING",
+      message: "You are not signed in to https://preview.zitadel.com",
+      hint: expect.stringMatching(/login.*ZITADEL_TOKEN/),
+    });
+  });
+
+  it.for(["--env", "--env-file"])(
+    "refuses %s, which names a project's environment",
+    async (flag, { dir: cwd }) => {
+      const res = await runAsYou(cwd, ["platform", "user", "list", flag, "prod"], {
+        ZITADEL_TOKEN: TOKEN,
+      });
+
+      expect(res.exitCode).toBe(3);
+      expect((parseJson(res.stdout) as { message: string }).message).toContain("Nonexistent flag");
+    },
+  );
+
+  it.for(["platform:user", "platform:team", "platform:session"])(
+    "gives %s --server but not --env or --env-file",
+    (topic) => {
+      const { baseFlags } = COMMANDS[`${topic}:list`] as unknown as {
+        baseFlags: Record<string, unknown>;
+      };
+
+      expect(Object.keys(baseFlags)).toContain("server");
+      expect(Object.keys(baseFlags)).not.toContain("env");
+      expect(Object.keys(baseFlags)).not.toContain("env-file");
+    },
+  );
+
+  it("leaves a project's resources their --env and --env-file", () => {
+    const { baseFlags } = COMMANDS["user:list"] as unknown as {
+      baseFlags: Record<string, unknown>;
+    };
+
+    expect(Object.keys(baseFlags)).toEqual(expect.arrayContaining(["env", "env-file", "server"]));
+  });
+
+  it("deletes on the platform's path as you", async ({ server, dir: cwd }) => {
+    const credentials: (string | null)[] = [];
+    server.use(
+      http.delete(`${SERVER}/api/v1/platform/users/user_1`, ({ request }) => {
+        credentials.push(request.headers.get("authorization"));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const res = await runAsYou(cwd, ["platform", "user", "delete", "user_1", "--force"], {
+      ZITADEL_TOKEN: TOKEN,
+    });
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual([`Bearer ${TOKEN}`]);
   });
 });

@@ -94,9 +94,7 @@ export abstract class DeleteOperation<Ctx> extends Destructive(Previewable(Resou
       verb,
       name: `${verb} ${resource.singular} ${id}`,
       message: async () => {
-        const { projectId, server } = await this.connect();
-
-        return `${capitalize(verb)} ${resource.singular} ${id} in project ${projectId} on ${server.replace(/^https?:\/\//, "")}?`;
+        return `${capitalize(verb)} ${resource.singular} ${id} in ${await this.projectOnServer()}?`;
       },
       prepare: () => {
         return this.context<Ctx>();
