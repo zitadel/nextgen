@@ -115,7 +115,13 @@ test("a platform operator reaches every management screen without an error", asy
   const field = page.getByLabel("Project name");
   const renamed = `${await field.inputValue()} (platform)`;
   await field.fill(renamed);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  // Invitation login URL adds a second Save on General; keep to the rename card.
+  await page
+    .locator('[data-slot="card"]', {
+      has: page.getByRole("heading", { name: "Project details", exact: true }),
+    })
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
   await expect(page.getByRole("heading", { name: renamed, exact: true })).toBeVisible();
   await expectNoErrorBoundary(page);
 });

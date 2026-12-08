@@ -28,7 +28,11 @@ test("renames the project and the change survives a reload", async ({ page, zita
 
   const renamed = `${original}-renamed`;
   const field = page.getByLabel("Project name");
-  const save = page.getByRole("button", { name: "Save", exact: true });
+  // Invitation login URL adds a second Save on this page; keep to the rename card.
+  const renameCard = page.locator('[data-slot="card"]', {
+    has: page.getByRole("heading", { name: "Project details", exact: true }),
+  });
+  const save = renameCard.getByRole("button", { name: "Save", exact: true });
 
   await expect(save).toBeDisabled();
   await field.fill(renamed);
@@ -46,6 +50,11 @@ test("renames the project and the change survives a reload", async ({ page, zita
 
   // Leave the instance as it was found: every other spec reads this project.
   await page.getByLabel("Project name").fill(original);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .locator('[data-slot="card"]', {
+      has: page.getByRole("heading", { name: "Project details", exact: true }),
+    })
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
   await expect(page.getByRole("heading", { name: original, exact: true })).toBeVisible();
 });

@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { scopedPath } from "@/test/project-scope.fixture";
+import { scopedPath, TEST_PROJECT_ID } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "@/router";
 
@@ -53,6 +53,17 @@ function stubSchemas(schemas: Record<string, Record<string, unknown>>) {
           schema: body,
           metadata: { created_at: "2026-07-01T00:00:00Z" },
         })),
+      }),
+    ),
+    // After create the sheet reads the project for its name and invitation
+    // login URL before offering the activation step.
+    http.get(`http://localhost/api/v1/projects/${TEST_PROJECT_ID}`, () =>
+      HttpResponse.json({
+        id: TEST_PROJECT_ID,
+        name: "Test project",
+        origins: [],
+        created_at: "2026-07-01T00:00:00Z",
+        updated_at: "2026-07-01T00:00:00Z",
       }),
     ),
   );

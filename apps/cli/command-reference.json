@@ -1925,22 +1925,46 @@
     {
       "id": "invitation create",
       "group": "Users and access",
-      "description": "Invite someone into the project with a link to share.",
+      "description": "Invite someone into the project, or invite a user to activate, with a link to share.",
       "args": [],
       "flags": [
         {
+          "name": "type",
+          "description": "The invitation type. Defaults to project_member, or user_activation when --user is set.",
+          "type": "option",
+          "options": [
+            "project_member",
+            "user_activation"
+          ]
+        },
+        {
+          "name": "user",
+          "description": "The existing user a user_activation invitation is for.",
+          "type": "option",
+          "exclusive": [
+            "relation",
+            "name"
+          ]
+        },
+        {
           "name": "name",
           "description": "Who the invitation is for, shown to other administrators. Never matched.",
-          "type": "option"
+          "type": "option",
+          "exclusive": [
+            "user"
+          ]
         },
         {
           "name": "relation",
-          "description": "The project role whoever accepts receives.",
+          "description": "The project role whoever accepts receives (project_member).",
           "type": "option",
           "options": [
             "viewer",
             "editor",
             "admin"
+          ],
+          "exclusive": [
+            "user"
           ]
         },
         {
@@ -1977,6 +2001,9 @@
         },
         {
           "command": "invitation create --name \"John Doe\" --relation editor"
+        },
+        {
+          "command": "invitation create --type user_activation --user user_01JCQK5R7T9V1X3Z5B7D9F1H3J"
         },
         {
           "command": "invitation create --replaces inv_01JCQK5R7T9V1X3Z5B7D9F1H3J --relation editor"

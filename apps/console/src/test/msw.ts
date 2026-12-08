@@ -29,15 +29,24 @@ import { TEST_PROJECT_ID } from "./project-scope.fixture";
  * through the account menu. A spec about the switcher or
  * the guard overrides it with `server.use(...)`.
  *
- * `GET /projects/{id}` is deliberately not defaulted: the switcher reads it only
- * for a selection the list does not carry, which is a spec opening under another
- * project, and a catch-all there would answer a forgotten mock with made-up data
- * instead of erroring. The two specs that do this (`app-shell`, `branding`) add
- * the handler themselves.
+ * `GET /projects/{id}` is defaulted to a bare record: user detail always reads
+ * the selected project for activation-invite copy (`invitation_login_url`), and
+ * a missing handler would fail every user screen. Specs that need a real name,
+ * origins or URL override with `server.use(...)`. The switcher still only hits
+ * this for a selection the list does not carry (`app-shell`, `branding`).
  */
 const shellHandlers = [
   http.get("*/api/v1/users/me/projects", () =>
     HttpResponse.json({ projects: [{ id: TEST_PROJECT_ID, name: "Test project" }] }),
+  ),
+  http.get("*/api/v1/projects/:projectId", ({ params }) =>
+    HttpResponse.json({
+      id: params.projectId,
+      name: String(params.projectId),
+      origins: [],
+      created_at: "2026-07-01T00:00:00Z",
+      updated_at: "2026-07-01T00:00:00Z",
+    }),
   ),
   // The signed-in person's own schema (account settings' profile): the shipped
   // default, email only, nothing designated for display.
@@ -66,6 +75,11 @@ const shellHandlers = [
   // lineages for its filter (#1669). None by default: the filter stays off
   // the title row, and a spec about it serves its own list.
   http.get("*/api/v1/schemas", () => HttpResponse.json({ schemas: [] })),
+  // User detail's Authentication tab looks up a pending user_activation invite
+  // for the open user. Empty by default: a spec about invites serves its own.
+  http.get("*/api/v1/invitations", () =>
+    HttpResponse.json({ invitations: [], next_page_token: null }),
+  ),
 ];
 
 export const server = setupServer(...shellHandlers);

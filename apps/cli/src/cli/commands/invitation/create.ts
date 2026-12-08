@@ -118,6 +118,26 @@ const RELATION_REQUIRED_REFUSAL: Refusal = {
   next: [{ id: "invitation:create", help: true }],
 };
 
+/**
+ * How project-member flags on a user-activation create are refused. Annotated
+ * like {@link USER_REQUIRED_REFUSAL}.
+ */
+const USER_ACTIVATION_FLAGS_REFUSAL: Refusal = {
+  message: "A user-activation invitation cannot take --relation or --name",
+  hint: "Pass --type user_activation --user <user_id>, or create a project-member invitation with --relation.",
+  next: [{ id: "invitation:create", help: true }],
+};
+
+/**
+ * How `--user` on a project-member create is refused. Annotated like
+ * {@link USER_REQUIRED_REFUSAL}.
+ */
+const PROJECT_MEMBER_FLAGS_REFUSAL: Refusal = {
+  message: "A project-member invitation cannot take --user",
+  hint: "Pass --relation viewer, editor or admin, or create a user-activation invitation with --type user_activation --user.",
+  next: [{ id: "invitation:create", help: true }],
+};
+
 /** Says the link cannot be read again, in the console's words. */
 const SHOWN_ONCE = "This link is shown only once. Copy it now.";
 
@@ -334,6 +354,9 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
           : "project_member");
 
     if (type === "user_activation") {
+      if (flags.relation !== undefined || flags.name !== undefined) {
+        throw refusalError(USER_ACTIVATION_FLAGS_REFUSAL, {});
+      }
       const userId =
         flags.user ??
         (replaced?.type === "user_activation" ? replaced.user_activation.user_id : undefined);
@@ -355,6 +378,10 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
         return { kind: "user_activation", userId: answered, replaced };
       }
       return { kind: "user_activation", userId, replaced };
+    }
+
+    if (flags.user !== undefined) {
+      throw refusalError(PROJECT_MEMBER_FLAGS_REFUSAL, {});
     }
 
     const answer =
