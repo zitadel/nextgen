@@ -230,7 +230,7 @@ func (c ReleaseContent) pointers() ([]ReleasePointer, error) {
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindApplication, Handle: application.Slug, RevisionID: application.RevisionID})
 	}
 	for _, policy := range c.Policies {
-		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindPolicy, Handle: policy.Operation, RevisionID: policy.RevisionID})
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindPolicy, Handle: policy.Name, RevisionID: policy.RevisionID})
 	}
 	if c.Branding != nil {
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindBranding, Handle: ReleaseBrandingHandle, RevisionID: c.Branding.ID})

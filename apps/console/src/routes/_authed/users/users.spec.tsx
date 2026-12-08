@@ -1139,6 +1139,47 @@ describe("users screen", () => {
     expect(screen.getByText("email: page1-2@x.com")).toBeInTheDocument();
   });
 
+  it("opens the user from the row's empty space, not from its links or menu", async () => {
+    recordQueries(() =>
+      HttpResponse.json({
+        users: [
+          {
+            id: "user_1",
+            identifier: "maya@acme.com",
+            identifier_property: "email",
+            attributes: { email: "maya@acme.com" },
+            metadata: { status: "active" },
+            teams: [{ id: "team_1", name: "Acme Web", membership_status: "active" }],
+          },
+        ],
+      }),
+    );
+    server.use(
+      http.get("*/api/v1/users/user_1", () =>
+        HttpResponse.json({ id: "user_1", identifier: "maya@acme.com", attributes: {} }),
+      ),
+      // The detail the row opens reads these; this spec only checks where it lands.
+      http.get("*/api/v1/users/user_1/:section", () => HttpResponse.json({})),
+      http.get("*/api/v1/teams/team_1", () =>
+        HttpResponse.json({ id: "team_1", name: "Acme Web", status: "active" }),
+      ),
+      http.post("*/api/v1/teams/query", () => HttpResponse.json({ teams: [] })),
+    );
+    const router = await renderUsers();
+    const table = within(await screen.findByRole("table"));
+
+    await userEvent.click(table.getByText("Active").closest("td") as HTMLElement);
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/users/user_1"));
+    await act(() => router.navigate({ to: "/users", search: { project: "proj_test" } }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for maya@acme.com" }));
+    await userEvent.keyboard("{Escape}");
+    expect(router.state.resolvedLocation?.pathname).toBe("/users");
+
+    await userEvent.click(screen.getByRole("link", { name: "Acme Web" }));
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_1"));
+  });
+
   it("asks for the memberships and lists every team a user is on", async () => {
     // One request, not a roster read per row: `expand: ["teams"]` embeds the
     // memberships on the list response (ADR 059), and each entry carries the

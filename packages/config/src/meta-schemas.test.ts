@@ -142,7 +142,7 @@ describe("meta-schemas", () => {
     }
   });
 
-  // A policy file is the publish body plus `$schema`: the operation picks the
+  // A policy file is the publish body plus `$schema`: the policy name picks the
   // branch, the branch's config is closed, and nothing else may sit beside
   // them, so a typo fails in the editor as it fails `plan`.
   it("validates a policy file and refuses what the API refuses", () => {
@@ -155,24 +155,24 @@ describe("meta-schemas", () => {
 
     const file = {
       $schema: POLICY_FILE_SCHEMA_REF,
-      operation: "auth.factor.password.set",
+      policy: "password",
       config: { min_length: 15 },
     };
     expect(check(file), JSON.stringify(check.errors)).toBe(true);
     expect(check({ ...file, config: {} }), "{} switches every rule off").toBe(true);
 
     for (const [name, bad] of Object.entries({
-      "unknown operation": { ...file, operation: "auth.check" },
+      "unknown policy": { ...file, policy: "auth_check" },
       "unknown setting": { ...file, config: { min_lenght: 15 } },
       "out of bounds": { ...file, config: { min_length: 65 } },
       "unknown top-level key": { ...file, kind: "policy" },
-      "missing config": { operation: "auth.factor.password.set" },
+      "missing config": { policy: "password" },
     })) {
       expect(check(bad), name).toBe(false);
     }
   });
 
-  // A policy test file names its operation and lists cases in the evaluate
+  // A policy test file has its policy name and lists cases in the evaluate
   // body's terms; a typo in a case fails in the editor as it fails the CLI.
   it("validates a policy test file", () => {
     expect(join(".zitadel/policies", POLICY_TEST_FILE_SCHEMA_REF)).toBe(
@@ -189,13 +189,13 @@ describe("meta-schemas", () => {
     };
     const file = {
       $schema: POLICY_TEST_FILE_SCHEMA_REF,
-      operation: "auth.factor.password.set",
+      policy: "password",
       cases: [testCase, { ...testCase, facts: { self_service: false, history_matches: [true] } }],
     };
     expect(check(file), JSON.stringify(check.errors)).toBe(true);
 
     for (const [name, bad] of Object.entries({
-      "unknown operation": { ...file, operation: "auth.check" },
+      "unknown policy": { ...file, policy: "auth_check" },
       "no cases": { ...file, cases: [] },
       "unknown input": { ...file, cases: [{ ...testCase, input: { passwd: "x" } }] },
       "unknown fact": { ...file, cases: [{ ...testCase, facts: { admin: true } }] },

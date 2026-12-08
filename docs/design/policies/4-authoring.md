@@ -2,15 +2,15 @@
 
 ## `.zitadel/policies/` and the CLI
 
-Instances are files the developer owns: `.zitadel/policies/<operation>.json`,
-one per guarded operation and named after it. A file is the publish body
+Instances are files the developer owns: `.zitadel/policies/<policy>.json`,
+one per policy and named after it. A file is the publish body
 (`POST /policies`) plus the editor `$schema`, which points at the
 `policy.json` meta-schema generated from the OpenAPI publish union:
 
 ```json
 {
   "$schema": "../meta/policy.json",
-  "operation": "auth.factor.password.set",
+  "policy": "password",
   "config": { "min_length": 12 }
 }
 ```
@@ -32,13 +32,13 @@ one per guarded operation and named after it. A file is the publish body
   server without the policy endpoints, setup warns and writes no policy.
 - `zitadel deploy` carries the files in the release bundle (`policies`,
   [ADR 035](../../adrs/035-configuration-environments.md)). The release build
-  publishes a changed config as a new revision of the operation's policy and
+  publishes a changed config as a new revision of the policy and
   pins it; an unchanged one reuses the newest revision. Like an IdP
   connection, a policy keeps one id while the server keeps its revisions.
-- `zitadel policy test [operation]` evaluates the cases in
-  `<operation>.test.json` against the sibling policy file, or with
+- `zitadel policy test [policy]` evaluates the cases in
+  `<policy>.test.json` against the sibling policy file, or with
   `--release <id>` against the revision a release pins (see [Testing](#testing)).
-- `zitadel policy list` and `zitadel policy get <id|operation>` read
+- `zitadel policy list` and `zitadel policy get <id|policy>` read
   policies back at their newest revision. Per
   [ADR 064](../../adrs/064-cli-resource-commands.md) a configuration resource
   gets `list` and `get` only; the file is the writer.
@@ -52,9 +52,9 @@ one per guarded operation and named after it. A file is the publish body
   the newest primary deployment's for the console or a caller with no `Origin`
   ([ADR 085](../../adrs/085-which-release-serves-a-request.md#amendment-2026-11-05-setuserpassword-follows-its-callers-origin)).
 
-A file is validated locally against the operation-typed schema before
+A file is validated locally against the schema typed by `policy` before
 anything is sent: an unknown setting, a value outside the template's bounds or
-a file not named after its operation fails `deploy`, and the server's config
+a file not named after its policy fails `deploy`, and the server's config
 rules (a minimum above the maximum) fail the release build with `rel.invalid`.
 There are no warnings: a value within the bounds is the project's choice, and
 neither the CLI nor the console grades it afterwards (no badge or note that
@@ -67,7 +67,7 @@ TypeScript, there is no official CEL implementation for JavaScript, and a
 second evaluator would drift. The server evaluates instead.
 
 - `POST /policies/evaluate` is a dry run, a pure function of its body: it
-  reads and writes nothing of the project. It takes `operation`, `config`
+  reads and writes nothing of the project. It takes `policy`, `config`
   (required, checked exactly as a publish checks it), `input` and `facts`,
   and answers `allowed`, plus on a refusal the live operation's error `code`
   and `violations`. The decision and the failed rules hold wherever the
@@ -85,7 +85,7 @@ second evaluator would drift. The server evaluates instead.
 - Which policy applies is not the endpoint's question. A caller that wants
   to test what a release enforces reads the revision it pins and passes that
   config; a release that pins none enforces nothing.
-- `.zitadel/policies/<operation>.test.json` holds the cases (input, facts,
+- `.zitadel/policies/<policy>.test.json` holds the cases (input, facts,
   expected decision), against `.zitadel/meta/policy-test.json`.
   `zitadel policy test` runs them against the sibling policy file or,
   with `--release`, against a built release
