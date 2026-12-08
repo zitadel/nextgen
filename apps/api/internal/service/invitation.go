@@ -178,7 +178,7 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 		var replaced *domain.Invitation
 		if input.ReplacesInvitationID != "" {
 			var err error
-			replaced, err = s.releaseReplaced(ctx, stmts, input.ProjectID, input.ReplacesInvitationID)
+			replaced, err = s.releaseReplaced(ctx, stmts, entity, input.ReplacesInvitationID)
 			if err != nil {
 				return err
 			}
@@ -187,6 +187,13 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 			if moved != nil && moved.Metadata != nil && replaced.EncryptedMetadata != nil {
 				entity.EncryptedMetadata = replaced.EncryptedMetadata
 				metadata = moved.Metadata
+			}
+		}
+		// One pending activation link per user. Replace deletes the original
+		// first, so renewing that user's link still succeeds.
+		if entity.Type == domain.InvitationTypeUserActivation {
+			if err := refuseDuplicatePendingActivation(ctx, stmts, entity.ProjectID, entity.UserActivation.UserID, now); err != nil {
+				return err
 			}
 		}
 
@@ -326,8 +333,16 @@ func userHasDurableSignInMethod(ctx context.Context, stmts AllStatements, projec
 }
 
 // releaseReplaced deletes the original a replace names, unless it was accepted.
-func (s *InvitationService) releaseReplaced(ctx context.Context, stmts AllStatements, projectID, id string) (*domain.Invitation, error) {
-	original, err := stmts.GetInvitationByID(ctx, projectID, id)
+// The replacement must keep the original's type, and for user_activation the
+// same user: otherwise a member invite's journey can be reused for an
+// activation link, or one user's link can move to another.
+func (s *InvitationService) releaseReplaced(
+	ctx context.Context,
+	stmts AllStatements,
+	replacement *domain.Invitation,
+	id string,
+) (*domain.Invitation, error) {
+	original, err := stmts.GetInvitationByID(ctx, replacement.ProjectID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -335,11 +350,62 @@ func (s *InvitationService) releaseReplaced(ctx context.Context, stmts AllStatem
 	if original.Status == domain.InvitationStatusAccepted {
 		return nil, domain.ErrInvitationNotPending()
 	}
+	if err := matchInvitationReplacement(original, replacement); err != nil {
+		return nil, err
+	}
 	// A miss here means it was accepted after the read.
-	if err := stmts.DeleteUnacceptedInvitation(ctx, projectID, id); err != nil {
+	if err := stmts.DeleteUnacceptedInvitation(ctx, replacement.ProjectID, id); err != nil {
 		return nil, notPendingOnMiss(err)
 	}
 	return original, nil
+}
+
+func matchInvitationReplacement(original, replacement *domain.Invitation) error {
+	if original.Type != replacement.Type {
+		return domain.ErrInvitationInvalid().WithDetails("replacement must keep the original invitation type")
+	}
+	if original.Type != domain.InvitationTypeUserActivation {
+		return nil
+	}
+	var originalUser, replacementUser string
+	if original.UserActivation != nil {
+		originalUser = original.UserActivation.UserID
+	}
+	if replacement.UserActivation != nil {
+		replacementUser = replacement.UserActivation.UserID
+	}
+	if originalUser == "" || originalUser != replacementUser {
+		return domain.ErrInvitationInvalid().WithDetails("replacement must keep the original user_activation user")
+	}
+	return nil
+}
+
+// refuseDuplicatePendingActivation refuses a second live activation link for
+// the same user. Call it after any replace has deleted the original so a
+// renew of that user's link still succeeds.
+func refuseDuplicatePendingActivation(
+	ctx context.Context,
+	stmts AllStatements,
+	projectID, userID string,
+	now time.Time,
+) error {
+	typ := domain.InvitationTypeUserActivation
+	result, err := stmts.ListInvitations(ctx, invitation.ListOptions(
+		projectID,
+		[]domain.InvitationStatus{domain.InvitationStatusPending},
+		&typ,
+		now,
+		MaxPendingInvitations,
+	))
+	if err != nil {
+		return err
+	}
+	for _, inv := range result.Items {
+		if inv.UserActivation != nil && inv.UserActivation.UserID == userID {
+			return domain.ErrInvitationInvalid().WithDetails("a pending user_activation invitation already exists for this user")
+		}
+	}
+	return nil
 }
 
 func (s *InvitationService) Get(ctx context.Context, projectID, id string) (_ *Invitation, err error) {

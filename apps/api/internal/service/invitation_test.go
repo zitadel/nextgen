@@ -185,6 +185,13 @@ func expectInvitationInsert(s *servicemocks.MockAllStatements, pending int64) *d
 	return written
 }
 
+// expectActivationInsert is expectInvitationInsert plus the duplicate-pending
+// scan Create runs for user_activation.
+func expectActivationInsert(s *servicemocks.MockAllStatements, pending int64) *domain.Invitation {
+	s.EXPECT().ListInvitations(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Invitation]{}, nil)
+	return expectInvitationInsert(s, pending)
+}
+
 func TestInvitationService_Create(t *testing.T) {
 	t.Parallel()
 
@@ -319,7 +326,7 @@ func TestInvitationService_CreateUserActivation(t *testing.T) {
 		svc, s, _, events := newMockedInvitationService(t, invitationProjectID)
 		s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(activationProject(), nil)
 		expectActivationUser(s, "user_inactive")
-		written := expectInvitationInsert(s, 0)
+		written := expectActivationInsert(s, 0)
 
 		got, err := svc.Create(t.Context(), userActivationInput("user_inactive"))
 		require.NoError(t, err)
@@ -422,6 +429,24 @@ func TestInvitationService_CreateUserActivation(t *testing.T) {
 				}, nil)
 			},
 			wantErr: domain.ErrInvitationUserAlreadyActive(),
+		},
+		{
+			name:  "pending activation already exists for the user",
+			input: userActivationInput("user_inactive"),
+			setup: func(s *servicemocks.MockAllStatements) {
+				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(activationProject(), nil)
+				expectActivationUser(s, "user_inactive")
+				s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
+				s.EXPECT().ListInvitations(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Invitation]{
+					Items: []*domain.Invitation{{
+						ID:             "inv_existing",
+						Type:           domain.InvitationTypeUserActivation,
+						UserActivation: &domain.InvitationUserActivation{UserID: "user_inactive"},
+						Status:         domain.InvitationStatusPending,
+					}},
+				}, nil)
+			},
+			wantErr: domain.ErrInvitationInvalid(),
 		},
 	}
 	for _, tc := range refusals {
@@ -553,6 +578,7 @@ func TestInvitationService_Replace(t *testing.T) {
 		name    string
 		setup   func(s *servicemocks.MockAllStatements)
 		wantErr error
+		input   func() service.CreateInvitationInput
 	}{
 		{
 			name: "accepted original",
@@ -582,6 +608,45 @@ func TestInvitationService_Replace(t *testing.T) {
 			},
 			wantErr: domain.ErrInvitationNotFound(),
 		},
+		{
+			name: "activation cannot replace a project_member original",
+			setup: func(s *servicemocks.MockAllStatements) {
+				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(activationProject(), nil)
+				expectActivationUser(s, "user_inactive")
+				s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
+				s.EXPECT().GetInvitationByID(gomock.Any(), invitationProjectID, "inv_old").
+					Return(original(domain.InvitationStatusPending, now.Add(time.Hour), nil), nil).Times(2)
+			},
+			wantErr: domain.ErrInvitationInvalid(),
+			input: func() service.CreateInvitationInput {
+				in := userActivationInput("user_inactive")
+				in.ReplacesInvitationID = "inv_old"
+				return in
+			},
+		},
+		{
+			name: "user_activation replace cannot change the user",
+			setup: func(s *servicemocks.MockAllStatements) {
+				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(activationProject(), nil)
+				expectActivationUser(s, "user_b")
+				s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
+				s.EXPECT().GetInvitationByID(gomock.Any(), invitationProjectID, "inv_old").Return(&domain.Invitation{
+					ProjectID:         invitationProjectID,
+					ID:                "inv_old",
+					Type:              domain.InvitationTypeUserActivation,
+					UserActivation:    &domain.InvitationUserActivation{UserID: "user_a"},
+					Status:            domain.InvitationStatusPending,
+					ExpiresAt:         now.Add(time.Hour),
+					JourneyID:         "journey_old",
+				}, nil).Times(2)
+			},
+			wantErr: domain.ErrInvitationInvalid(),
+			input: func() service.CreateInvitationInput {
+				in := userActivationInput("user_b")
+				in.ReplacesInvitationID = "inv_old"
+				return in
+			},
+		},
 	}
 	for _, tc := range refusals {
 		t.Run(tc.name, func(t *testing.T) {
@@ -589,7 +654,11 @@ func TestInvitationService_Replace(t *testing.T) {
 			svc, s, _, _ := newMockedInvitationService(t, grantPlatformProjID)
 			expectClaimedProject(s, invitationProjectID)
 			tc.setup(s)
-			got, err := svc.Create(t.Context(), replaceInput())
+			input := replaceInput()
+			if tc.input != nil {
+				input = tc.input()
+			}
+			got, err := svc.Create(t.Context(), input)
 			require.ErrorIs(t, err, tc.wantErr)
 			assert.Nil(t, got)
 		})
