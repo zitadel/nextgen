@@ -466,6 +466,11 @@ type TeamStatements interface {
 	// An unknown or already-deactivated team is therefore a no-op;
 	// updated_at records when the team was first deactivated.
 	DeactivateTeam(ctx context.Context, projectID, id string) (changed bool, err error)
+	// DeactivateTeamCascade is DeactivateTeam that reports the rows its
+	// cascade changed, read from the writes themselves, so the events of a
+	// deactivation name exactly what it removed. Nil when the team was not
+	// active.
+	DeactivateTeamCascade(ctx context.Context, projectID, id string) (*domain.TeamDeactivation, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -712,6 +717,12 @@ type UserStatements interface {
 	ListUsers(ctx context.Context, filter *database.ListOptions[domain.UserField], opts UserQueryOptions) (*database.ListResult[*domain.User], error)
 	DeactivateUser(ctx context.Context, projectID, userID string) error
 	DeleteUserByID(ctx context.Context, projectID, userID string) error
+	// LockUserAccess reads what deleting the user removes with them, their
+	// sessions and active memberships, and holds it until the transaction
+	// ends where the dialect locks rows: no session or membership of the
+	// user is written, and none of these is removed, before the delete
+	// commits. The events of the delete then name exactly what it removed.
+	LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error)
 	UserExists(ctx context.Context, projectID, userID string) (bool, error)
 }
 

@@ -263,7 +263,7 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "ok",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
 			},
 		},
@@ -271,7 +271,7 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "already deactivated does not emit",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(false, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(nil, nil)
 				// InsertEvent must not be required; AnyTimes helper still allows zero calls.
 			},
 		},
@@ -279,14 +279,14 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "unknown team",
 			teamID: "missing",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "missing").Return(false, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "missing").Return(nil, nil)
 			},
 		},
 		{
 			name:   "deactivate fails",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(false, assert.AnError)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(nil, assert.AnError)
 			},
 			wantErr: domain.ErrInternal(assert.AnError),
 		},
@@ -296,7 +296,7 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "team that owns a project is refused",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(true, nil)
 				// No event: the transaction rolls back, so nothing is recorded.
 			},
@@ -306,7 +306,7 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "ownership lookup fails",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, assert.AnError)
 			},
 			wantErr: domain.ErrInternal(assert.AnError),
@@ -320,7 +320,7 @@ func TestTeamService_Delete(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				lifecycleUser(s, "user_owner")
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(true, nil)
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
 				s.EXPECT().HasActiveTeamMember(gomock.Any(), "proj_1", "team_owner").Return(false, nil)
 				s.EXPECT().ListActiveAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeTeam, "team_owner").
@@ -334,7 +334,7 @@ func TestTeamService_Delete(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				lifecycleUser(s, "user_owner")
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(true, nil)
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
 				s.EXPECT().HasActiveTeamMember(gomock.Any(), "proj_1", "team_owner").Return(true, nil)
 			},
@@ -350,9 +350,6 @@ func TestTeamService_Delete(t *testing.T) {
 				// No user's lifecycle is the team's unless the case says so.
 				s.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(&database.ListResult[*domain.User]{}, nil).AnyTimes()
-				// Nor has the team a member.
-				s.EXPECT().ListTeamMemberships(gomock.Any(), gomock.Any()).
-					Return(&database.ListResult[*domain.TeamMembership]{}, nil).AnyTimes()
 			})
 
 			err := svc.Delete(t.Context(), "proj_1", tc.teamID)
@@ -365,11 +362,8 @@ func TestTeamService_Delete(t *testing.T) {
 	}
 }
 
-// Deactivating a team records its cascade: each membership it removed, the
-// team's own and those of the users whose lifecycle it owns, and each of those
-// users it deactivated. A membership removed already and a user deactivated
-// already are not recorded again, but the active memberships of a user
-// deactivated already are, since the cascade removes them.
+// Deactivating a team records its cascade from the rows the storage
+// changed: each membership it removed and each user it deactivated.
 func TestTeamService_DeleteRecordsTheCascade(t *testing.T) {
 	t.Parallel()
 	var events []*domain.Event
@@ -378,43 +372,15 @@ func TestTeamService_DeleteRecordsTheCascade(t *testing.T) {
 			events = append(events, ev)
 			return nil
 		}).AnyTimes()
-		owned := &database.ListResult[*domain.User]{Items: []*domain.User{
-			{ID: "user_owned"},
-			{ID: "user_gone", Metadata: domain.UserMetadata{Status: domain.UserStatusDeactivated}},
-		}}
-		// owningTeamsOfLifecycleUsers reads them, then the trail does.
-		s.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).Return(owned, nil).Times(2)
-		s.EXPECT().ListAuthzMembershipEdgesByMember(gomock.Any(), "proj_1", domain.AuthzMemberTypeUser, gomock.Any()).
-			Return(nil, nil).AnyTimes()
-		inTeam := database.And(
-			database.Equal(database.Col(domain.TeamMembershipFieldProjectID), "proj_1"),
-			database.Equal(database.Col(domain.TeamMembershipFieldTeamID), "team_1"),
-		)
-		ofUser := database.And(
-			database.Equal(database.Col(domain.TeamMembershipFieldProjectID), "proj_1"),
-			database.Equal(database.Col(domain.TeamMembershipFieldUserID), "user_owned"),
-		)
-		ofGoneUser := database.And(
-			database.Equal(database.Col(domain.TeamMembershipFieldProjectID), "proj_1"),
-			database.Equal(database.Col(domain.TeamMembershipFieldUserID), "user_gone"),
-		)
-		s.EXPECT().ListTeamMemberships(gomock.Any(), &database.ListOptions[domain.TeamMembershipField]{Filter: inTeam}).
-			Return(&database.ListResult[*domain.TeamMembership]{Items: []*domain.TeamMembership{
-				{TeamID: "team_1", UserID: "user_owned", Status: domain.MembershipStatusActive},
-				{TeamID: "team_1", UserID: "user_left", Status: domain.MembershipStatusRemoved},
-				{TeamID: "team_1", UserID: "user_other", Status: domain.MembershipStatusActive},
-			}}, nil)
-		s.EXPECT().ListTeamMemberships(gomock.Any(), &database.ListOptions[domain.TeamMembershipField]{Filter: ofUser}).
-			Return(&database.ListResult[*domain.TeamMembership]{Items: []*domain.TeamMembership{
-				{TeamID: "team_1", UserID: "user_owned", Status: domain.MembershipStatusActive},
-				{TeamID: "team_2", UserID: "user_owned", Status: domain.MembershipStatusActive},
-			}}, nil)
-		// The cascade removes a deactivated user's memberships too.
-		s.EXPECT().ListTeamMemberships(gomock.Any(), &database.ListOptions[domain.TeamMembershipField]{Filter: ofGoneUser}).
-			Return(&database.ListResult[*domain.TeamMembership]{Items: []*domain.TeamMembership{
-				{TeamID: "team_3", UserID: "user_gone", Status: domain.MembershipStatusActive},
-			}}, nil)
-		s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+		s.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.User]{}, nil)
+		s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{
+			RemovedMemberships: []domain.TeamMembership{
+				{TeamID: "team_1", UserID: "user_owned"},
+				{TeamID: "team_1", UserID: "user_other"},
+				{TeamID: "team_3", UserID: "user_gone"},
+			},
+			DeactivatedUserIDs: []string{"user_owned"},
+		}, nil)
 		s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
 	})
 
@@ -439,7 +405,6 @@ func TestTeamService_DeleteRecordsTheCascade(t *testing.T) {
 		{eventType: "team.deactivated", entityID: "team_1", payload: "{}"},
 		removed("team_1", "user_owned"),
 		removed("team_1", "user_other"),
-		removed("team_2", "user_owned"),
 		removed("team_3", "user_gone"),
 		{"user.deactivated", "user_owned", "user_owned", `{"reason":"team_deactivated"}`},
 	}, got)

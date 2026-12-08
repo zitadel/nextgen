@@ -1690,48 +1690,28 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 // have to record: the sessions the delete cascades to, with their tokens, and
 // the teams the user was a member of and not yet removed from.
 type deletedUserTrail struct {
-	sessions []*domain.Session
-	teamIDs  []string
+	access *domain.UserAccess
 }
 
 // endUserAccess ends what a deleted user could still sign in or act with
 // before their row goes, so each ending is recorded as the person's own
 // revokes are: their refresh grants, unredeemed codes and consents, and their
 // personal access tokens, each one auth.token.revoked with reason
-// user_deleted when any ended. It reads the sessions and memberships the
-// delete then removes, for [deletedUserTrail.emit] to record once it has.
+// user_deleted when any ended. It first locks the user's sessions and
+// memberships, which the delete then removes, for [deletedUserTrail.emit]
+// to record once it has.
 func endUserAccess(ctx context.Context, stmts AllStatements, projectID, userID string) (*deletedUserTrail, error) {
+	access, err := stmts.LockUserAccess(ctx, projectID, userID)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the user's sessions and memberships")
+	}
 	if err := endUserGrants(ctx, stmts, projectID, userID, domain.AuthTokenRevokedReasonUserDeleted); err != nil {
 		return nil, err
 	}
 	if err := endPersonalAccessTokens(ctx, stmts, projectID, userID, domain.AuthTokenRevokedReasonUserDeleted, time.Now().UTC()); err != nil {
 		return nil, err
 	}
-	sessions, err := stmts.ListSessions(ctx, &database.ListOptions[domain.SessionField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.SessionFieldProjectID), projectID),
-			database.Equal(database.Col(domain.SessionFieldUserID), userID),
-		),
-	})
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to list the user's sessions")
-	}
-	memberships, err := stmts.ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.TeamMembershipFieldProjectID), projectID),
-			database.Equal(database.Col(domain.TeamMembershipFieldUserID), userID),
-		),
-	})
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to list the user's team memberships")
-	}
-	trail := &deletedUserTrail{sessions: sessions.Items}
-	for _, membership := range memberships.Items {
-		if membership.Status != domain.MembershipStatusRemoved {
-			trail.teamIDs = append(trail.teamIDs, membership.TeamID)
-		}
-	}
-	return trail, nil
+	return &deletedUserTrail{access: access}, nil
 }
 
 // emit records what the delete removed with the user: for each session, its
@@ -1742,8 +1722,8 @@ func (t *deletedUserTrail) emit(ctx context.Context, stmts AllStatements, projec
 	if t == nil {
 		return nil
 	}
-	for _, session := range t.sessions {
-		sid := session.ID
+	for _, sessionID := range t.access.SessionIDs {
+		sid := sessionID
 		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 			Type:       domain.EventTypeAuthTokenRevoked,
 			Category:   domain.EventCategoryAuth,
@@ -1760,7 +1740,7 @@ func (t *deletedUserTrail) emit(ctx context.Context, stmts AllStatements, projec
 			Category:   domain.EventCategorySession,
 			ProjectID:  projectID,
 			EntityType: "session",
-			EntityID:   session.ID,
+			EntityID:   sessionID,
 			UserID:     userID,
 			SessionID:  &sid,
 			Payload:    domain.SessionDeletedPayload{Reason: domain.SessionDeletedReasonUserDeleted},
@@ -1768,7 +1748,7 @@ func (t *deletedUserTrail) emit(ctx context.Context, stmts AllStatements, projec
 			return err
 		}
 	}
-	for _, teamID := range t.teamIDs {
+	for _, teamID := range t.access.TeamIDs {
 		if err := emitMembershipUpdated(ctx, stmts, projectID, teamID, userID, domain.MembershipStatusRemoved); err != nil {
 			return err
 		}

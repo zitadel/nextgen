@@ -1152,10 +1152,9 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 		gomock.InOrder(
 			stmts.EXPECT().UserExists(gomock.Any(), "proj_platform", "user_1").Return(true, nil),
 			stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", ""),
+			stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_platform", "user_1").Return(&domain.UserAccess{}, nil),
 			stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_platform", "user_1"),
 			stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_platform", "user_1", gomock.Any()),
-			stmts.EXPECT().ListSessions(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Session]{}, nil),
-			stmts.EXPECT().ListTeamMemberships(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.TeamMembership]{}, nil),
 			stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_platform", "user_1"),
 			stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1").
 				Return([]*domain.AuthzAssignment{
@@ -1201,20 +1200,12 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 		).AnyTimes()
 		stmts.EXPECT().UserExists(gomock.Any(), "proj_1", "user_1").Return(true, nil)
 		stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", "")
+		stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_1", "user_1").Return(&domain.UserAccess{
+			SessionIDs: []string{"sess_1"},
+			TeamIDs:    []string{"team_1"},
+		}, nil)
 		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(2), nil)
 		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(1), nil)
-		stmts.EXPECT().ListSessions(gomock.Any(), &database.ListOptions[domain.SessionField]{
-			Filter: database.And(
-				database.Equal(database.Col(domain.SessionFieldProjectID), "proj_1"),
-				database.Equal(database.Col(domain.SessionFieldUserID), "user_1"),
-			),
-		}).Return(&database.ListResult[*domain.Session]{Items: []*domain.Session{{ID: "sess_1"}}}, nil)
-		stmts.EXPECT().ListTeamMemberships(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.TeamMembership]{
-			Items: []*domain.TeamMembership{
-				{TeamID: "team_1", UserID: "user_1", Status: domain.MembershipStatusActive},
-				{TeamID: "team_old", UserID: "user_1", Status: domain.MembershipStatusRemoved},
-			},
-		}, nil)
 		stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_1", "user_1")
 		stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1")
 
