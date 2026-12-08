@@ -45,7 +45,6 @@ import type {
   ListMyTeams200,
   ListMyTeamsParams,
 } from "@zitadel/api/generated/model";
-import { operations } from "@zitadel/api/generated/operations";
 import { ZitadelClient } from "@zitadel/api/runtime/client";
 
 import { isJwtShaped } from "./jwt.js";
@@ -54,6 +53,7 @@ import {
   type ZitadelAuthResult,
   type ZitadelServerConnection,
 } from "./middleware.js";
+import { projectScopedReads } from "./resources/self-reads.js";
 
 /**
  * The signed-in user's own data, read on the server with the session of the current request.
@@ -269,8 +269,9 @@ export function createMe(
  *
  * A JWT goes as the bearer token, and any other token as the server's session cookie, the
  * credential the backend takes for each. The project goes as `project_id` on every read whose
- * operation takes it, and a `project_id` in the options is sent as given. The backend refuses a
- * project that is not the session's.
+ * operation takes it, and a `project_id` in the options is sent as given. One the options leave
+ * out, `undefined` or `null` takes the session's project, so a read never goes out without one, as
+ * the browser stores do. The backend refuses a project that is not the session's.
  *
  * @param token - The verified session token of the request.
  * @param url - The full URL of the Zitadel backend.
@@ -295,13 +296,11 @@ function selfReader(
     call: SelfRead<P, D>,
     params: P | undefined,
   ): Promise<D> {
-    const takesProject = operations
-      .find((entry) => entry.id === operation)
-      ?.parameters.some((parameter) => parameter.name === "project_id");
-    if (!takesProject) {
+    if (!projectScopedReads.has(operation)) {
       return call(client, params, init);
     }
-    const withProject = { project_id: projectId, ...(params as object | undefined) };
+    const given = params as Readonly<Record<string, unknown>> | undefined;
+    const withProject = { ...given, project_id: given?.project_id ?? projectId };
     return call(client, withProject as P, init);
   };
 }

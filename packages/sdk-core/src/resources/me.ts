@@ -1,4 +1,3 @@
-import { operations } from "@zitadel/api/generated/operations";
 import { ApiError } from "@zitadel/api/runtime/fetch";
 
 import { getApi, getZitadelConfig, type ZitadelApi, type ZitadelProject } from "../config.js";
@@ -10,6 +9,7 @@ import {
   type ZitadelStoreDefinition,
   type ZitadelStoreFailure,
 } from "../hooks/store.js";
+import { projectScopedReads } from "./self-reads.js";
 
 /**
  * Where an account read stands: `loading` until the first answer, `ready` once it has data, and
@@ -26,16 +26,17 @@ export interface ZitadelResourceSnapshot<T> {
   /**
    * Where the read stands.
    */
-  status: ZitadelResourceStatus;
+  readonly status: ZitadelResourceStatus;
   /**
    * The newest answer, or `null` before the first one. A failed read keeps the last answer, except
-   * when the server answers that nobody is signed in.
+   * when the server answers that nobody is signed in. It is frozen, nested objects and arrays
+   * included, so no caller can change what another one reads.
    */
-  data: T | null;
+  readonly data: T | null;
   /**
    * The error of the last failed read, or `null`.
    */
-  error: unknown;
+  readonly error: unknown;
 }
 
 /**
@@ -178,6 +179,23 @@ function stableKey(options: unknown): string {
 }
 
 /**
+ * Freezes an answer and every object and array inside it, so a caller that changes the data it
+ * reads throws in strict code and changes nothing otherwise. The answers are parsed JSON, so they
+ * hold no cycles; an object already frozen was frozen here whole and is skipped.
+ *
+ * @param value - The answer, or a value inside it.
+ */
+function deepFreeze(value: unknown): void {
+  if (value === null || typeof value !== "object" || Object.isFrozen(value)) {
+    return;
+  }
+  Object.freeze(value);
+  for (const child of Object.values(value)) {
+    deepFreeze(child);
+  }
+}
+
+/**
  * Calls one operation of the project's API, filling `project_id` when the operation takes it.
  *
  * A `project_id` the caller passes is sent as given. One the caller leaves out, `undefined` or
@@ -196,10 +214,7 @@ async function callOperation(
   project: ZitadelProject,
   options: Readonly<Record<string, unknown>> | undefined,
 ): Promise<unknown> {
-  const takesProject = operations
-    .find((entry) => entry.id === op)
-    ?.parameters.some((parameter) => parameter.name === "project_id");
-  const withProject = takesProject
+  const withProject = projectScopedReads.has(op)
     ? { ...options, project_id: options?.project_id ?? project.projectId }
     : options;
   const api = getApi(project) as unknown as Record<
@@ -227,7 +242,10 @@ type AccountStores<P, T> = (options?: P) => ZitadelStore<ZitadelResourceSnapshot
  *
  * A store copies the options it is built with, and every read sends that copy, so a caller that
  * changes its object afterwards changes nothing. The options are flat query values, so a shallow
- * copy is a full one. On a server it builds nothing and keeps nothing: every call returns one store
+ * copy is a full one. An option set to `undefined` is left out of the copy, so no options, `{}` and
+ * `{ limit: undefined }` share one store and one read. Each answer's data is deep-frozen before it
+ * is published, as the session store freezes its session, so no caller can change what another
+ * reads. On a server it builds nothing and keeps nothing: every call returns one store
  * that stays `loading`, so distinct options do not fill a cache for the life of the process.
  *
  * @param op - The operation name.
@@ -240,9 +258,11 @@ function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<
     if (!onPage()) {
       return server;
     }
-    const copy: Readonly<Record<string, unknown>> | undefined = options
-      ? { ...(options as Record<string, unknown>) }
-      : undefined;
+    const given = Object.entries((options ?? {}) as Record<string, unknown>).filter(([, value]) => {
+      return value !== undefined;
+    });
+    const copy: Readonly<Record<string, unknown>> | undefined =
+      given.length > 0 ? Object.fromEntries(given) : undefined;
     const key = stableKey(copy);
     const known = stores.get(key);
     if (known) {
@@ -255,6 +275,10 @@ function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<
         return { status: "ready", data, error: null };
       },
       failed: failedRead,
+      published: (_previous, next) => {
+        deepFreeze(next.data);
+        return next;
+      },
     };
     const store = createStore(definition, { config: getZitadelConfig, events: document });
     stores.set(key, store);

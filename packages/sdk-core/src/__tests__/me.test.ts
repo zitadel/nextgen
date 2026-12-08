@@ -163,6 +163,19 @@ describe("createMe()", () => {
     ]);
   });
 
+  withBackend(
+    "names the project when the options set project_id to undefined",
+    async ({ requests }) => {
+      const me = createMe(signedIn(OPAQUE_TOKEN), CONNECTION);
+
+      await me?.profile({ project_id: undefined });
+
+      expect(
+        requests.map((request) => new URL(request.url).searchParams.get("project_id")),
+      ).toEqual([PROJECT]);
+    },
+  );
+
   withBackend("rejects when the backend refuses the session", async ({ server }) => {
     server.use(
       http.get(`${BACKEND}/api/v1/users/me`, () => {

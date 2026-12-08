@@ -9,7 +9,7 @@ import {
   pendingWriteOperations,
   selfReadOperations,
   selfStores,
-} from "./me.js";
+} from "../../resources/me.js";
 
 const selfOperations = operations.filter(
   (entry) =>
@@ -170,6 +170,17 @@ describe("self-scoped stores on a page, by options", () => {
     expect(second).toBe(first);
   });
 
+  onPage("share one store for no options, empty options and options set to undefined", () => {
+    const none = selfStores.listMyPersonalAccessTokens();
+
+    const stores = [
+      selfStores.listMyPersonalAccessTokens({}),
+      selfStores.listMyPersonalAccessTokens({ limit: undefined }),
+    ];
+
+    expect(new Set([none, ...stores]).size).toBe(1);
+  });
+
   onPage("read with the options the store was built with", async ({ requests }) => {
     configureZitadel(PROJECT);
     const options = { page_token: "first" };
@@ -230,6 +241,40 @@ describe("self-scoped stores on a page, after an answer", () => {
     const snapshot = await store.refresh();
 
     expect(snapshot).toMatchObject({ status: "error", data: {} });
+  });
+
+  onPage("freeze the data so no caller can change what another reads", async ({ server }) => {
+    configureZitadel(PROJECT);
+    server.use(
+      http.get(`${API_ORIGIN}/api/v1/users/me/passkeys`, () => {
+        return HttpResponse.json({ passkeys: [] });
+      }),
+    );
+    const store = selfStores.listMyPasskeys({ limit: 5 });
+    const snapshot = await store.refresh();
+
+    expect(() => {
+      snapshot.data?.passkeys.push({
+        id: "passkey-added",
+        name: "Added",
+        created_at: "2026-01-01T00:00:00Z",
+      });
+    }).toThrow(TypeError);
+  });
+
+  onPage("keep the data unchanged when a caller tries to replace it", async ({ server }) => {
+    configureZitadel(PROJECT);
+    server.use(
+      http.get(`${API_ORIGIN}/api/v1/users/me/passkeys`, () => {
+        return HttpResponse.json({ passkeys: [], next_page_token: "next" });
+      }),
+    );
+    const store = selfStores.listMyPasskeys({ limit: 6 });
+    const snapshot = await store.refresh();
+
+    Reflect.set(snapshot.data ?? {}, "next_page_token", "changed");
+
+    expect(store.getSnapshot().data).toEqual({ passkeys: [], next_page_token: "next" });
   });
 
   onPage("read again on a sign-out", async ({ pageDocument, requests }) => {

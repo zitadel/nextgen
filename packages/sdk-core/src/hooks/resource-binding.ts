@@ -137,11 +137,24 @@ export interface ZitadelResourceSnapshots {
 }
 
 /**
- * The options each resource's read takes, by name. The session and the user take none.
+ * The options each resource hook takes, by resource name. Every `useMy<Resource>` hook (and
+ * `injectMy<Resource>` in Angular) takes the entry of its resource as its one optional argument,
+ * and `getMe()` takes the same options for the server read of the same name.
  *
- * `Options` here names the options of {@link resourceStore}, one entry per resource.
+ * The options are the query parameters of the API read, such as `limit` and `page_token` for a
+ * list. Leave them out to read with the server's defaults. The hooks of the session and the user
+ * take no options, so their entries are `undefined`.
  *
- * @internal
+ * Hooks with the same options share one read: the order of the keys does not matter, and a key set
+ * to `undefined` counts as left out. A `project_id` that is left out, `undefined` or `null` takes
+ * the configured project, and the server refuses a project that is not the signed-in session's.
+ *
+ * @example
+ * ```ts
+ * import type { ZitadelResourceOptions } from "@zitadel/sdk-core/session";
+ *
+ * const firstPage: ZitadelResourceOptions["mySessions"] = { limit: 20 };
+ * ```
  */
 export interface ZitadelResourceOptions {
   /**
