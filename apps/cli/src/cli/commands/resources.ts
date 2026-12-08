@@ -79,6 +79,7 @@ import {
   type GetSpec,
   type Json,
   type ListSpec,
+  type ResourceCommandOptions,
   type ResourceDescriptor,
   type ResourceRegistry,
   type Schema,
@@ -87,8 +88,11 @@ import {
   type WriteShape,
 } from "@/cli/core/crud";
 import { CommandGroups } from "@/cli/commands/groups";
+import type { EnvironmentCommand } from "@/cli/core";
 import type { Tabulate } from "@/cli/core/tabulatable";
+import type { Connection } from "@/cli/core/types";
 import { ServerCommand } from "@/cli/commands/server-command";
+import { PlatformAsYou } from "@/cli/commands/signed-in";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /** A user update's body as its flags write it: `--dry-run` sets `dry_run`. */
@@ -1248,7 +1252,9 @@ const onThePlatform = (platform: Platform): Platform => {
       ];
     }),
   );
-  return { ...platform, client: Object.assign(Object.create(client) as ZitadelClient, twins) };
+  // The client is frozen, so the twins go on a copy: assigning them on an
+  // object made from it throws, because each name is read-only up the chain.
+  return { ...platform, client: Object.freeze({ ...client, ...twins }) as ZitadelClient };
 };
 
 /** A verb's spec, run on the platform's paths. */
@@ -1320,35 +1326,45 @@ export const RESOURCES = {
   ...PLATFORM_ACCOUNTS,
 } satisfies CheckedRegistry;
 
+/** How every generated command opens the connection its verbs call through. */
+const COMMAND_OPTIONS = {
+  operations: OPERATIONS,
+  references: {
+    matches: isVariableReference,
+    example: "'${{ NAME }}'",
+  },
+  connect: async (open: () => Promise<Connection>): Promise<Platform> => {
+    const { client, projectId } = await open();
+    return {
+      client,
+      projectId,
+    };
+  },
+} satisfies ResourceCommandOptions<Platform>;
+
 /**
- * The `<resource> <verb>` commands, ready for the explicit command table. They
- * connect like every command that talks to a project (see
- * `EnvironmentCommand`), so they take `--env` and `--env-file` too. A
+ * The `<resource> <verb>` commands, ready for the explicit command table.
+ *
+ * A project's resources connect like every command that talks to a project
+ * (see `EnvironmentCommand`), so they take `--env` and `--env-file` too. A
  * `${{ NAME }}` reference to a project variable (ADR 062) names a credential
  * without revealing it, and is the only form a connection's `client_secret`
  * takes, so it may stand on a command line.
+ *
+ * The platform's own accounts act as you, as `personal-access-token` does:
+ * your personal access token in `ZITADEL_TOKEN`, else your sign-in. They name
+ * no project, so they never read a project secret and take no `--env` or
+ * `--env-file`.
  */
-export const RESOURCE_COMMANDS = buildResourceCommands<Platform>(
-  RESOURCES,
-  {
-    operations: OPERATIONS,
-    references: {
-      matches: isVariableReference,
-      example: "'${{ NAME }}'",
-    },
-    connect: async (open) => {
-      const { client, projectId } = await open();
-      return {
-        client,
-        projectId,
-      };
-    },
-  },
-  // Every generated command connects to a server and reports on its own run.
-  (Base) => {
+export const RESOURCE_COMMANDS = {
+  ...buildResourceCommands<Platform>(PROJECT_RESOURCES, COMMAND_OPTIONS, (Base) => {
     return Telemetered(ServerCommand(Base));
-  },
-);
+  }),
+  ...buildResourceCommands<Platform>(PLATFORM_ACCOUNTS, COMMAND_OPTIONS, (Base) => {
+    // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.
+    return Telemetered(PlatformAsYou(Base as typeof Base & typeof EnvironmentCommand));
+  }),
+};
 
 /**
  * A generated resource command as a suggestion is checked against it. Its

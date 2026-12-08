@@ -1420,9 +1420,14 @@ owner alone; no token is ever printed. The consent page ticks only reads: the
 person ticks each change, and `personal_access_token.create` to let the CLI
 create tokens.
 
-The `pat` commands act as the signed-in person, take no project, and refuse
-with `E_CREDENTIAL_MISSING` and `next_commands` naming `login` when nobody
-signed in at `--server`, or `E_AUTH` when the sign-in ended:
+The `pat` commands and the platform's own accounts (`platform user`,
+`platform team`, `platform session`) act as the person, take no project and no
+`--env` or `--env-file`, and never read a project secret. They send the
+personal access token in `ZITADEL_TOKEN` when the process environment sets one
+(never read from a `.env` file), else the sign-in `login` kept for `--server`.
+They refuse with `E_CREDENTIAL_MISSING` and `next_commands` naming `login`
+when there is neither, or `E_AUTH` when the token or the sign-in ended. An
+agent or a CI job with no person to sign in sets `ZITADEL_TOKEN`:
 
 - `personal-access-token create --name <name> --scope <scope> [--scope …] [--expires-in <days>]`
   creates a personal access token for a CI job or an agent with no person at
@@ -1445,7 +1450,7 @@ signed in at `--server`, or `E_AUTH` when the sign-in ended:
 the grant yet, so `data.revoked` is `false` and the refresh token lives until
 it expires. Personal access tokens are untouched: revoke them with
 `personal-access-token revoke`. An agent with no person to sign in uses a token the person
-created for it.
+created for it, in `ZITADEL_TOKEN`.
 
 ## Reference files
 
