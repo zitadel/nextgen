@@ -9,7 +9,7 @@ import { answering } from "@tests/helpers/api-answers";
 
 const CLOUD = {
   residencies: [
-    { id: "eu", name: "Europe (EU + UK)", jurisdiction: "EU" },
+    { id: "eu", name: "European Union", jurisdiction: "EU" },
     { id: "us", name: "United States", jurisdiction: "US" },
   ],
   required: true,
@@ -83,7 +83,7 @@ describe("chooseResidency", () => {
       expect.objectContaining({
         name: "residency",
         options: [
-          { value: "eu", label: "Europe (EU + UK) (eu)" },
+          { value: "eu", label: "European Union (eu)" },
           { value: "us", label: "United States (us)" },
         ],
       }),

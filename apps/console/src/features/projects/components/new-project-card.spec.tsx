@@ -38,7 +38,7 @@ describe("NewProjectCard", () => {
     http.get("*/api/v1/platform/residencies", () =>
       HttpResponse.json({
         residencies: [
-          { id: "eu", name: "Europe (EU + UK)", jurisdiction: "EU" },
+          { id: "eu", name: "European Union", jurisdiction: "EU" },
           { id: "us", name: "United States", jurisdiction: "US" },
         ].filter(({ id }) => ids.includes(id as "eu" | "us")),
         required: true,
