@@ -1682,20 +1682,31 @@ func buildMasterKey(keyConfigs map[string]*MasterKeyConfig) (*domain.MasterKeys,
 			raw = string(bs)
 		}
 
-		key, err := crypto.ParseRSAKey(raw)
+		material, err := crypto.ParseMasterKey(raw)
 		if err != nil {
-			return nil, fmt.Errorf("server: %w", err)
+			return nil, fmt.Errorf("server: master key %q: %w", id, err)
 		}
-		ks = append(ks, domain.NewMasterKey(
-			id,
-			*key,
-			cfg.UseForEncryption,
-		))
+		if material.RSA != nil {
+			ks = append(ks, domain.NewMasterKey(id, *material.RSA, cfg.UseForEncryption))
+			continue
+		}
+		key, err := domain.NewAESMasterKey(id, material.AES, cfg.UseForEncryption)
+		if err != nil {
+			return nil, fmt.Errorf("server: master key %q: %w", id, err)
+		}
+		ks = append(ks, key)
 	}
 
 	masterKeys, err := domain.NewMasterKeys(ks)
 	if err != nil {
 		return nil, fmt.Errorf("server: %w", err)
+	}
+
+	// An RSA key that only decrypts is a rotation away from it in progress;
+	// one that still wraps new keys is what the warning is for.
+	if masterKeys.EncryptionKey.QuantumVulnerable() {
+		slog.Warn("the master key that wraps project keys is an RSA key, which a quantum computer could break; rotate to an AES-256 master key (docs/operations/encryption-keys.md, \"Rotating from an RSA master key\")",
+			slog.String("master_key_id", masterKeys.EncryptionKey.ID))
 	}
 
 	return masterKeys, nil
