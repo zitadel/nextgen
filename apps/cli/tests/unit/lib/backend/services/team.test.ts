@@ -42,11 +42,23 @@ describe("TeamService.get", () => {
     ]);
   });
 
-  it("reads a reference no team is named as an id", async ({ server, client }) => {
-    answering(server, "queryTeams", { teams: [] });
+  it("reads a reference spelled as a team id as one", async ({ server, client }) => {
     answering(server, "getTeam", SUPPORT);
 
     await expect(new TeamService(client, "proj_1").get("team_1")).resolves.toEqual(SUPPORT);
+  });
+
+  it("finds a team named like an id by its name when no team has that id", async ({
+    server,
+    client,
+  }) => {
+    answering(server, "getTeam", refusal(404, "team.team_not_found"));
+    answering(server, "queryTeams", { teams: [{ ...SUPPORT, name: "team_support" }] });
+
+    await expect(new TeamService(client, "proj_1").get("team_support")).resolves.toEqual({
+      ...SUPPORT,
+      name: "team_support",
+    });
   });
 
   it("finds a deactivated team", async ({ server, client }) => {
@@ -62,7 +74,6 @@ describe("TeamService.get", () => {
     server,
     client,
   }) => {
-    answering(server, "queryTeams", { teams: [] });
     answering(server, "getTeam", refusal(403, "team.permission_denied"));
 
     const error = await rejectionOf(() => {

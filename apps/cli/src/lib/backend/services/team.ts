@@ -3,12 +3,11 @@ import type { CreateTeamMembership201, GetTeam200 } from "@zitadel/api/generated
 import { ApiService } from "@/lib/backend/api-service";
 import type { ZitadelClient } from "@/lib/backend/client";
 import { ConflictError, NotFoundError } from "@/lib/backend/errors";
-import { GetTeamParams } from "@/lib/backend/schemas";
 
-/** One team, as reading it answers it. */
+/** A team, as a read returns it. */
 export type TeamRecord = GetTeam200;
 
-/** A user's membership of a team, as adding them answers it. */
+/** A team membership, as adding a member returns it. */
 export type TeamMembership = CreateTeamMembership201;
 
 /**
@@ -16,9 +15,14 @@ export type TeamMembership = CreateTeamMembership201;
  * the last active member of a team that owns a project, which the server
  * refuses so the project keeps an owner.
  */
-export type RemoveMemberOutcome = Readonly<{
-  outcome: "removed" | "last-owner";
-}>;
+export type RemoveMemberOutcome = Readonly<
+  | {
+      outcome: "removed";
+    }
+  | {
+      outcome: "last-owner";
+    }
+>;
 
 /**
  * The teams of one project: reading one by its name or id, and adding a user
@@ -45,22 +49,28 @@ export class TeamService extends ApiService {
   }
 
   /**
-   * Read the team a reference names: its name, or its id.
+   * Read the team a reference names: its id, or its name. `team_…` is read as
+   * an id first, and a 404 reads as "that was a name", so a team whose name is
+   * spelled like an id is still found. Anything else is a name, which the
+   * server matches case-insensitively and holds once per project, so the first
+   * row is the team. A deactivated team is found like any other, because the
+   * server decides what it allows of one.
    *
-   * @remarks
-   * A name is matched first, because the server matches a team's name
-   * case-insensitively and holds one team per name, so the first row is the
-   * team. A reference no team is named is read as an id, and only when it is
-   * spelled as one: a name with a space would be refused as a malformed path
-   * rather than answered as unknown. A deactivated team is found like any
-   * other, because the server decides what it allows of one.
-   *
-   * @param reference - The team's name or id.
+   * @param reference - The team's id or name.
    * @returns The team.
-   * @throws NotFoundError when the project holds no team of that name or id.
+   * @throws NotFoundError when the project holds no team of that id or name.
    */
   async get(reference: string): Promise<TeamRecord> {
-    const named = await this.client.queryTeams(
+    if (reference.startsWith("team_")) {
+      try {
+        return await this.client.getTeam(reference);
+      } catch (error) {
+        if (!(error instanceof NotFoundError) || error.status !== 404) {
+          throw error;
+        }
+      }
+    }
+    const first = await this.client.queryTeams(
       {
         limit: 1,
         filter: [
@@ -73,22 +83,13 @@ export class TeamService extends ApiService {
       },
       { project_id: this.projectId },
     );
-    const match = named.teams[0];
-    if (match !== undefined) {
-      return match;
+    const current = first.teams[0];
+    if (current === undefined) {
+      throw new NotFoundError(`No team named "${reference}"`, {
+        hint: "Run `team list` to see the teams this project has.",
+      });
     }
-    if (GetTeamParams.shape.team_id.safeParse(reference).success) {
-      try {
-        return await this.client.getTeam(reference);
-      } catch (error) {
-        if (!(error instanceof NotFoundError) || error.status !== 404) {
-          throw error;
-        }
-      }
-    }
-    throw new NotFoundError(`No team named "${reference}"`, {
-      hint: "Run `team list` to see the teams this project has.",
-    });
+    return current;
   }
 
   /**

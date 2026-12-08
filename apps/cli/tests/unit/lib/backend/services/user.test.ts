@@ -18,28 +18,6 @@ function answeringCredentials(server: SetupServer): void {
   answering(server, "listUserIdentityLinks", { identity_links: [{ id: "lnk_1" }] });
 }
 
-describe("UserService.exists", () => {
-  it("is true for a project that has a user", async ({ server, client }) => {
-    answering(server, "queryUsers", { users: [{ id: "usr_1" }] });
-
-    await expect(new UserService(client).exists()).resolves.toBe(true);
-  });
-
-  it("is false for a project that has none", async ({ server, client }) => {
-    answering(server, "queryUsers", { users: [] });
-
-    await expect(new UserService(client).exists()).resolves.toBe(false);
-  });
-
-  it("asks for one user, since that settles it", async ({ server, client }) => {
-    const queried = answering(server, "queryUsers", { users: [] });
-
-    await new UserService(client).exists();
-
-    expect(queried.map(({ body }) => body)).toEqual([{ limit: 1 }]);
-  });
-});
-
 describe("UserService.get", () => {
   it("finds a user by their identifier, ignoring case", async ({ server, client }) => {
     answering(server, "queryUsers", { users: [ADA] });
@@ -77,7 +55,11 @@ describe("UserService.get", () => {
     ]);
   });
 
-  it("finds an identifier spelled as a user id by the identifier", async ({ server, client }) => {
+  it("finds an identifier spelled as a user id by the identifier when no user has that id", async ({
+    server,
+    client,
+  }) => {
+    answering(server, "getUser", refusal(404, "user.not_found"));
     answering(server, "queryUsers", { users: [{ id: "user_1", identifier: "user_alice" }] });
 
     await expect(new UserService(client).get("user_alice")).resolves.toEqual({
@@ -86,8 +68,7 @@ describe("UserService.get", () => {
     });
   });
 
-  it("reads a reference no identifier is as a user id", async ({ server, client }) => {
-    answering(server, "queryUsers", { users: [] });
+  it("reads a reference spelled as a user id as one", async ({ server, client }) => {
     answering(server, "getUser", ADA);
 
     await expect(new UserService(client).get("user_1")).resolves.toEqual(ADA);
@@ -97,7 +78,6 @@ describe("UserService.get", () => {
     server,
     client,
   }) => {
-    answering(server, "queryUsers", { users: [] });
     answering(server, "getUser", refusal(403, "user.permission_denied"));
 
     const error = await rejectionOf(() => {
@@ -195,6 +175,28 @@ describe("UserService.get", () => {
 
       await expect(new UserService(client).get(reference)).resolves.toEqual({ id: reference });
     });
+  });
+});
+
+describe("UserService.exists", () => {
+  it("is true for a project that has a user", async ({ server, client }) => {
+    answering(server, "queryUsers", { users: [{ id: "usr_1" }] });
+
+    await expect(new UserService(client).exists()).resolves.toBe(true);
+  });
+
+  it("is false for a project that has none", async ({ server, client }) => {
+    answering(server, "queryUsers", { users: [] });
+
+    await expect(new UserService(client).exists()).resolves.toBe(false);
+  });
+
+  it("asks for one user, since that settles it", async ({ server, client }) => {
+    const queried = answering(server, "queryUsers", { users: [] });
+
+    await new UserService(client).exists();
+
+    expect(queried.map(({ body }) => body)).toEqual([{ limit: 1 }]);
   });
 });
 

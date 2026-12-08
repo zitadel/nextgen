@@ -4,7 +4,6 @@ import { Paging } from "@zitadel/api/runtime/paging";
 import { ApiService, type Page, type PageOptions } from "@/lib/backend/api-service";
 import { pagedFunctions, type ZitadelClient } from "@/lib/backend/client";
 import { ConflictError, InvalidError, NotFoundError } from "@/lib/backend/errors";
-import { GetUserParams } from "@/lib/backend/schemas";
 
 /** What narrows a query of the project's users: its filters, sorts and page size. */
 export type UserQuery = Readonly<QueryUsersBody>;
@@ -58,66 +57,35 @@ export class UserService extends ApiService {
   }
 
   /**
-   * Read the user a reference names: their identifier, or their id.
+   * Read the user a reference names: their id, or their identifier.
    *
    * @remarks
-   * An identifier is matched first, because any text can be one, an id-shaped
-   * `user_alice` included. The server finds an identifier only by its start,
-   * folding case as sign-in does, and orders what it finds by identifier, so
-   * the first user it answers is the one whose identifier is the reference
-   * when any is. That user is told from one whose identifier merely starts
-   * with it by folding both in full, lower then upper then lower, so
-   * `STRASSE` and `ẞ` are `straße` and `ß` as the server's Unicode folding
-   * has them. An identifier is unique only within its schema, so the first
-   * two users are read: when both are the reference, it names neither, as
-   * the server's own lookup refuses it. A reference that folds to as many
-   * characters as the server searches by is not looked up as an identifier:
-   * the server cuts every identifier to that length, so other identifiers
-   * can come before a second user of it and two users would read as one. A
-   * reference no user's identifier is, spelled as a user id, is then read as
-   * one.
+   * `user_…` is read as an id first, and a 404 reads as "that was an
+   * identifier", so an identifier spelled like an id, `user_alice`, is still
+   * found. The server finds an identifier only by its start, folding case as
+   * sign-in does, and orders what it finds by the folded identifier, so the
+   * first user it answers is the one whose identifier is the reference when
+   * any is. That user is told from one whose identifier merely starts with it
+   * by folding both in full, lower then upper then lower, so `STRASSE` and
+   * `ẞ` are `straße` and `ß` as the server's Unicode folding has them. An
+   * identifier is unique only within its schema, so the first two users are
+   * read: when both are the reference, it names neither, as the server's own
+   * lookup refuses it. A reference that folds to as many characters as the
+   * server searches by is not looked up as an identifier: the server cuts
+   * every identifier to that length, so other identifiers can come before a
+   * second user of it and two users would read as one.
    *
-   * @param reference - The user's identifier or id.
+   * @param reference - The user's id or identifier.
    * @returns The user.
-   * @throws NotFoundError when the project holds no user of that identifier
-   * or id.
+   * @throws NotFoundError when the project holds no user of that id or
+   * identifier.
    * @throws ConflictError when users of more than one schema have that
    * identifier.
    * @throws InvalidError when the reference is too long to look up as an
    * identifier and no user has it as their id.
    */
   async get(reference: string): Promise<QueriedUser> {
-    const folded = reference.toLowerCase().toUpperCase().toLowerCase();
-    const searchable = Array.from(folded).length < SEARCHED_RUNES;
-    const first = searchable
-      ? await this.page({
-          limit: 2,
-          filter: [
-            {
-              field: "identifier",
-              operation: "starts_with",
-              value: reference,
-            },
-          ],
-        })
-      : { items: [] };
-    const named = first.items.filter((user) => {
-      return user.identifier?.toLowerCase().toUpperCase().toLowerCase() === folded;
-    });
-    const [user, other] = named;
-    if (user !== undefined && other !== undefined) {
-      throw new ConflictError(`More than one user is named "${reference}"`, {
-        hint: "Name the user by their id instead. Run `user list` to find it.",
-        details: {
-          reference,
-          users: [user.id, other.id],
-        },
-      });
-    }
-    if (user !== undefined) {
-      return user;
-    }
-    if (GetUserParams.shape.user_id.safeParse(reference).success) {
+    if (reference.startsWith("user_")) {
       try {
         return await this.client.getUser(reference);
       } catch (error) {
@@ -126,7 +94,8 @@ export class UserService extends ApiService {
         }
       }
     }
-    if (!searchable) {
+    const folded = reference.toLowerCase().toUpperCase().toLowerCase();
+    if (Array.from(folded).length >= SEARCHED_RUNES) {
       throw new InvalidError(`"${reference}" is too long to find a user by`, {
         hint: "Name the user by their id instead. Run `user list` to find it.",
         details: {
@@ -134,9 +103,34 @@ export class UserService extends ApiService {
         },
       });
     }
-    throw new NotFoundError(`No user named "${reference}"`, {
-      hint: "Run `user list` to see the users this project has.",
+    const first = await this.page({
+      limit: 2,
+      filter: [
+        {
+          field: "identifier",
+          operation: "starts_with",
+          value: reference,
+        },
+      ],
     });
+    const [current, other] = first.items.filter((user) => {
+      return user.identifier?.toLowerCase().toUpperCase().toLowerCase() === folded;
+    });
+    if (current !== undefined && other !== undefined) {
+      throw new ConflictError(`More than one user is named "${reference}"`, {
+        hint: "Name the user by their id instead. Run `user list` to find it.",
+        details: {
+          reference,
+          users: [current.id, other.id],
+        },
+      });
+    }
+    if (current === undefined) {
+      throw new NotFoundError(`No user named "${reference}"`, {
+        hint: "Run `user list` to see the users this project has.",
+      });
+    }
+    return current;
   }
 
   /**
