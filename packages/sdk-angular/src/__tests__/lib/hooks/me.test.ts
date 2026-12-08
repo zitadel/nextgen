@@ -24,7 +24,7 @@ import {
 configureZitadel({ projectId: "angular-me", proxyPath: "/__nextgen" });
 
 const PROFILE: GetMyUser200 = {
-  id: "user_ada",
+  id: "ada-lovelace",
   schema: "schema_person",
   attributes: { name: "Ada Lovelace" },
   metadata: {
@@ -32,7 +32,6 @@ const PROFILE: GetMyUser200 = {
     updated_at: "2026-01-01T00:00:00Z",
     status: "active",
   },
-  display: "Ada Lovelace",
 };
 
 const HOOKS = {
@@ -53,7 +52,7 @@ const HOOKS = {
   selector: "test-profile",
   template: `
     <span data-testid="status">{{ profile.status() }}</span>
-    <span data-testid="name">{{ profile.data()?.display ?? "none" }}</span>
+    <span data-testid="id">{{ profile.data()?.id ?? "none" }}</span>
     <button type="button" (click)="profile.refresh()">Refresh</button>
   `,
 })
@@ -75,7 +74,7 @@ const it = mockIt.extend<{ resetTestBed: undefined }>({
   ],
 });
 
-describe("self-scoped hooks", () => {
+describe("self-scoped resource hooks", () => {
   it.each(Object.entries(HOOKS))("exports %s as a function", (_name, hook) => {
     expect(typeof hook).toBe("function");
   });
@@ -103,7 +102,7 @@ describe("injectMyProfile()", () => {
     release();
     await waitFor(() => {
       fixture.detectChanges();
-      expect(screen.getByTestId("name").textContent).toBe("Ada Lovelace");
+      expect(screen.getByTestId("id").textContent).toBe("ada-lovelace");
     });
   });
 
@@ -116,7 +115,7 @@ describe("injectMyProfile()", () => {
     const { fixture } = await render(Profile);
     await waitFor(() => {
       fixture.detectChanges();
-      expect(screen.getByTestId("name").textContent).toBe("Ada Lovelace");
+      expect(screen.getByTestId("id").textContent).toBe("ada-lovelace");
     });
 
     worker.use(
@@ -133,6 +132,6 @@ describe("injectMyProfile()", () => {
       fixture.detectChanges();
       expect(screen.getByTestId("status").textContent).toBe("error");
     });
-    expect(screen.getByTestId("name").textContent).toBe("none");
+    expect(screen.getByTestId("id").textContent).toBe("none");
   });
 });

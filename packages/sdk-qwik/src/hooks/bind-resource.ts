@@ -86,24 +86,23 @@ function attachConnection<K extends ZitadelResourceKind>(
 }
 
 /**
- * Binds one resource to Qwik: its fields as a Qwik store, and `refresh` as a QRL.
- *
- * A QRL can capture only serializable values, so the hook names its resource by kind, and the
- * browser-only tasks and `refresh` look the store up in sdk-core's table. Qwik's tasks are the
- * framework's lifecycle: they start the binding's connection in the browser and stop it when the
- * component goes.
+ * Binds a resource, named by kind, to the framework's reactivity. Every hook of this SDK is one call
+ * of it, so a new resource needs no binding code of its own.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param kind - Which resource to bind, such as `session` or `myProfile`.
- * @param options - The options of the read, for a resource that takes them. They are plain data, so
- *   a resumed page reads the same store.
- * @returns The snapshot's fields and `refresh`, in the form the framework reads.
+ * @param options - The options of the read, for a resource that takes them.
+ * @returns The resource's fields and `refresh`, in the form this framework reads.
  */
 export function useBindResource<K extends ZitadelResourceKind>(
   hook: string,
   kind: K,
   options?: ZitadelResourceOptions[K],
 ): ZitadelResourceResult<ZitadelResourceSnapshots[K]> {
+  // A QRL can capture only serializable values, so the hook names its resource by kind and passes
+  // its options as plain data; the browser-only tasks and `refresh` look the store up in sdk-core's
+  // table, so a resumed page reads the same store. Qwik's tasks are the framework's lifecycle: they
+  // start the binding's connection in the browser and stop it when the component goes.
   requireHookContext(hook, insideComponent());
   const binding = createResourceBinding(resourceStore(kind, options));
   // The binding's disconnect, kept out of serialization so only the browser holds it.

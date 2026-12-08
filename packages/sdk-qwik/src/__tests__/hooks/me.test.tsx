@@ -6,24 +6,24 @@ import { HttpResponse, http } from "msw";
 import { describe, expect } from "vitest";
 
 import {
-  useMyAccessTokens,
-  useMyConsents,
-  useMyIdentityLinks,
-  useMyPasskeys,
-  useMyPasswordState,
   useMyProfile,
-  useMyProjects,
+  useMyUserSchema,
   useMySessionDetails,
   useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
   useMyTeams,
-  useMyUserSchema,
+  useMyProjects,
 } from "../../index";
 import { ProfileHarness } from "./profile-harness";
 
 configureZitadel({ projectId: "qwik-me", proxyPath: "/__nextgen" });
 
 const PROFILE: GetMyUser200 = {
-  id: "user_ada",
+  id: "ada-lovelace",
   schema: "schema_person",
   attributes: { name: "Ada Lovelace" },
   metadata: {
@@ -31,7 +31,20 @@ const PROFILE: GetMyUser200 = {
     updated_at: "2026-01-01T00:00:00Z",
     status: "active",
   },
-  display: "Ada Lovelace",
+};
+
+const HOOKS = {
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+  useMyProjects,
 };
 
 type RenderPage = Awaited<ReturnType<typeof render>>;
@@ -49,8 +62,8 @@ const status = (host: HTMLElement): string => {
   return host.querySelector("[data-status]")?.textContent ?? "";
 };
 
-const name = (host: HTMLElement): string => {
-  return host.querySelector("[data-name]")?.textContent ?? "";
+const id = (host: HTMLElement): string => {
+  return host.querySelector("[data-id]")?.textContent ?? "";
 };
 
 /**
@@ -71,19 +84,7 @@ const it = mockIt.extend<{ removePages: undefined }>({
 });
 
 describe("self-scoped resource hooks", () => {
-  it.each([
-    ["useMyProfile", useMyProfile],
-    ["useMyUserSchema", useMyUserSchema],
-    ["useMySessionDetails", useMySessionDetails],
-    ["useMySessions", useMySessions],
-    ["useMyPasskeys", useMyPasskeys],
-    ["useMyIdentityLinks", useMyIdentityLinks],
-    ["useMyConsents", useMyConsents],
-    ["useMyPasswordState", useMyPasswordState],
-    ["useMyAccessTokens", useMyAccessTokens],
-    ["useMyTeams", useMyTeams],
-    ["useMyProjects", useMyProjects],
-  ])("exports %s as a function", (_name, hook) => {
+  it.each(Object.entries(HOOKS))("exports %s as a function", (_name, hook) => {
     expect(typeof hook).toBe("function");
   });
 });
@@ -105,7 +106,7 @@ describe("useMyProfile()", () => {
 
     await expect.poll(() => status(host)).toBe("loading");
     release();
-    await expect.poll(() => name(host)).toBe("Ada Lovelace");
+    await expect.poll(() => id(host)).toBe("ada-lovelace");
   });
 
   it("renders the error and drops the profile when the API answers 401", async ({ worker }) => {
@@ -116,7 +117,7 @@ describe("useMyProfile()", () => {
     );
     const refreshes = createSignal(0);
     const host = await mount(refreshes);
-    await expect.poll(() => name(host)).toBe("Ada Lovelace");
+    await expect.poll(() => id(host)).toBe("ada-lovelace");
 
     worker.use(
       http.get("*/users/me", () => {
@@ -129,6 +130,6 @@ describe("useMyProfile()", () => {
     refreshes.value = 1;
 
     await expect.poll(() => status(host)).toBe("error");
-    expect(name(host)).toBe("none");
+    expect(id(host)).toBe("none");
   });
 });

@@ -22,7 +22,7 @@ import {
 configureZitadel({ projectId: "solid-me", proxyPath: "/__nextgen" });
 
 const PROFILE: GetMyUser200 = {
-  id: "user_ada",
+  id: "ada-lovelace",
   schema: "schema_person",
   attributes: { name: "Ada Lovelace" },
   metadata: {
@@ -30,7 +30,6 @@ const PROFILE: GetMyUser200 = {
     updated_at: "2026-01-01T00:00:00Z",
     status: "active",
   },
-  display: "Ada Lovelace",
 };
 
 const HOOKS = {
@@ -52,7 +51,7 @@ function Profile() {
   return (
     <div>
       <span>{profile.status}</span>
-      <span>{profile.data?.display ?? "none"}</span>
+      <span>{profile.data?.id ?? "none"}</span>
       <button
         type="button"
         onClick={() => {
@@ -88,7 +87,7 @@ describe("useMyProfile()", () => {
 
     expect(await findByText("loading")).toBeTruthy();
     release();
-    expect(await findByText("Ada Lovelace")).toBeTruthy();
+    expect(await findByText("ada-lovelace")).toBeTruthy();
     unmount();
   });
 
@@ -99,7 +98,7 @@ describe("useMyProfile()", () => {
       }),
     );
     const { findByText, getByRole, queryByText, unmount } = render(() => <Profile />);
-    expect(await findByText("Ada Lovelace")).toBeTruthy();
+    expect(await findByText("ada-lovelace")).toBeTruthy();
 
     worker.use(
       http.get("*/users/me", () => {
@@ -112,7 +111,7 @@ describe("useMyProfile()", () => {
     fireEvent.click(getByRole("button", { name: "Refresh" }));
 
     expect(await findByText("error")).toBeTruthy();
-    expect(queryByText("Ada Lovelace")).toBeNull();
+    expect(queryByText("ada-lovelace")).toBeNull();
     unmount();
   });
 });

@@ -124,13 +124,13 @@ function useBindStore<S extends object>(
 }
 
 /**
- * Binds a resource, named by kind, to React. Every hook of this SDK is one call of it, so a new
- * resource needs no binding code of its own.
+ * Binds a resource, named by kind, to the framework's reactivity. Every hook of this SDK is one call
+ * of it, so a new resource needs no binding code of its own.
  *
  * @param hook - The hook's name, for the guard's message.
  * @param kind - Which resource to bind, such as `session` or `myProfile`.
  * @param options - The options of the read, for a resource that takes them.
- * @returns The resource's fields and `refresh`.
+ * @returns The resource's fields and `refresh`, in the form this framework reads.
  */
 export function useBindResource<K extends ZitadelResourceKind>(
   hook: string,

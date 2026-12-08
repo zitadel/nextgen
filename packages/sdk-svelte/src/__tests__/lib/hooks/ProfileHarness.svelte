@@ -6,7 +6,7 @@
 
 <div>
   <span data-status>{$profile.status}</span>
-  <span data-name>{$profile.data?.display ?? "none"}</span>
+  <span data-id>{$profile.data?.id ?? "none"}</span>
   <button
     type="button"
     onclick={() => {

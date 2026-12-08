@@ -10,7 +10,7 @@ import { useBindResource } from "./bind-resource.js";
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The snapshot of the read and a refresh function, in the form the framework reads.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
  */
 export function useMyProfile(options?: ZitadelResourceOptions["myProfile"]) {
   return useBindResource("useMyProfile", "myProfile", options);
@@ -24,7 +24,7 @@ export function useMyProfile(options?: ZitadelResourceOptions["myProfile"]) {
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The snapshot of the read and a refresh function, in the form the framework reads.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
  */
 export function useMyUserSchema(options?: ZitadelResourceOptions["myUserSchema"]) {
   return useBindResource("useMyUserSchema", "myUserSchema", options);
@@ -38,7 +38,7 @@ export function useMyUserSchema(options?: ZitadelResourceOptions["myUserSchema"]
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The snapshot of the read and a refresh function, in the form the framework reads.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
  */
 export function useMySessionDetails(options?: ZitadelResourceOptions["mySessionDetails"]) {
   return useBindResource("useMySessionDetails", "mySessionDetails", options);
@@ -52,7 +52,7 @@ export function useMySessionDetails(options?: ZitadelResourceOptions["mySessionD
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The snapshot of the read and a refresh function, in the form the framework reads.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
  */
 export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
   return useBindResource("useMySessions", "mySessions", options);
@@ -66,7 +66,7 @@ export function useMySessions(options?: ZitadelResourceOptions["mySessions"]) {
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The snapshot of the read and a refresh function, in the form the framework reads.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
  */
 export function useMyPasskeys(options?: ZitadelResourceOptions["myPasskeys"]) {
   return useBindResource("useMyPasskeys", "myPasskeys", options);
@@ -80,7 +80,7 @@ export function useMyPasskeys(options?: ZitadelResourceOptions["myPasskeys"]) {
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The snapshot of the read and a refresh function, in the form the framework reads.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
  */
 export function useMyIdentityLinks(options?: ZitadelResourceOptions["myIdentityLinks"]) {
   return useBindResource("useMyIdentityLinks", "myIdentityLinks", options);
@@ -94,7 +94,7 @@ export function useMyIdentityLinks(options?: ZitadelResourceOptions["myIdentityL
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The snapshot of the read and a refresh function, in the form the framework reads.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
  */
 export function useMyConsents(options?: ZitadelResourceOptions["myConsents"]) {
   return useBindResource("useMyConsents", "myConsents", options);
@@ -108,7 +108,7 @@ export function useMyConsents(options?: ZitadelResourceOptions["myConsents"]) {
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The snapshot of the read and a refresh function, in the form the framework reads.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
  */
 export function useMyPasswordState(options?: ZitadelResourceOptions["myPasswordState"]) {
   return useBindResource("useMyPasswordState", "myPasswordState", options);
@@ -122,7 +122,7 @@ export function useMyPasswordState(options?: ZitadelResourceOptions["myPasswordS
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The snapshot of the read and a refresh function, in the form the framework reads.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
  */
 export function useMyAccessTokens(options?: ZitadelResourceOptions["myAccessTokens"]) {
   return useBindResource("useMyAccessTokens", "myAccessTokens", options);
@@ -136,7 +136,7 @@ export function useMyAccessTokens(options?: ZitadelResourceOptions["myAccessToke
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The snapshot of the read and a refresh function, in the form the framework reads.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
  */
 export function useMyTeams(options?: ZitadelResourceOptions["myTeams"]) {
   return useBindResource("useMyTeams", "myTeams", options);
@@ -150,7 +150,7 @@ export function useMyTeams(options?: ZitadelResourceOptions["myTeams"]) {
  * component on the page shares that one read, so several components cause one request.
  *
  * @param options - Optional parameters of the read.
- * @returns The snapshot of the read and a refresh function, in the form the framework reads.
+ * @returns The read's `status`, `data` and `error` as a snapshot, and `refresh`.
  */
 export function useMyProjects(options?: ZitadelResourceOptions["myProjects"]) {
   return useBindResource("useMyProjects", "myProjects", options);

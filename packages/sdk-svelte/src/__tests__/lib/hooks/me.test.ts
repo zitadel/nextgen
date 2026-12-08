@@ -23,7 +23,7 @@ import ProfileHarness from "./ProfileHarness.svelte";
 configureZitadel({ projectId: "svelte-me", proxyPath: "/__nextgen" });
 
 const PROFILE: GetMyUser200 = {
-  id: "user_ada",
+  id: "ada-lovelace",
   schema: "schema_person",
   attributes: { name: "Ada Lovelace" },
   metadata: {
@@ -31,7 +31,6 @@ const PROFILE: GetMyUser200 = {
     updated_at: "2026-01-01T00:00:00Z",
     status: "active",
   },
-  display: "Ada Lovelace",
 };
 
 const HOOKS = {
@@ -52,8 +51,8 @@ const status = (host: HTMLElement): string => {
   return host.querySelector("[data-status]")?.textContent ?? "";
 };
 
-const name = (host: HTMLElement): string => {
-  return host.querySelector("[data-name]")?.textContent ?? "";
+const id = (host: HTMLElement): string => {
+  return host.querySelector("[data-id]")?.textContent ?? "";
 };
 
 describe("self-scoped resource hooks", () => {
@@ -81,7 +80,7 @@ describe("useMyProfile()", () => {
 
     await expect.poll(() => status(host)).toBe("loading");
     release();
-    await expect.poll(() => name(host)).toBe("Ada Lovelace");
+    await expect.poll(() => id(host)).toBe("ada-lovelace");
     unmount(app);
     host.remove();
   });
@@ -95,7 +94,7 @@ describe("useMyProfile()", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const app = mount(ProfileHarness, { target: host, props: {} });
-    await expect.poll(() => name(host)).toBe("Ada Lovelace");
+    await expect.poll(() => id(host)).toBe("ada-lovelace");
 
     worker.use(
       http.get("*/users/me", () => {
@@ -108,7 +107,7 @@ describe("useMyProfile()", () => {
     host.querySelector("button")?.click();
 
     await expect.poll(() => status(host)).toBe("error");
-    expect(name(host)).toBe("none");
+    expect(id(host)).toBe("none");
     unmount(app);
     host.remove();
   });
