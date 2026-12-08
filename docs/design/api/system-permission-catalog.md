@@ -144,7 +144,7 @@ the target catalog for the planned paths in
 | `signing_key.read` | Read/list `/projects/{id}/signing_keys` | Public/status metadata only; never exposes private key material. |
 | `signing_key.delete` | Delete a signing key | Includes emergency removal after a successor exists. Keep `create`/`delete`; do not fold rotation into a single rotate verb. |
 | `webhook.read` | `GET /webhooks`, `GET /webhooks/{webhook_id}` | A session needs the project's viewer role. Never returns the signing secret. |
-| `webhook.write` | `POST /webhooks`, `PATCH /webhooks/{webhook_id}`, `POST /webhooks/{webhook_id}/rotate_secret` | Create + manage. A session needs the editor role. Create and rotate return the secret once. |
+| `webhook.write` | `POST /webhooks`, `PATCH /webhooks/{webhook_id}`, `POST /webhooks/{webhook_id}/rotate_secret` | Create + manage. A session needs the admin role: a webhook is a standing export of the project's events. Create and rotate return the secret once. |
 | `webhook.delete` | `DELETE /webhooks/{webhook_id}` | A session needs the admin role. |
 
 Some configuration may continue to be delivered through `zitadel push` rather
