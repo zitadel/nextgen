@@ -116,16 +116,23 @@ export async function exchangeSession(
  * same server, which the server refuses (`403 sess.project_mismatch`) or a
  * server that predates the parameter answers for, resolves to `null`: it is
  * live, but not this app's. Any other failure rejects.
+ *
+ * @param client - The API client to send the read with.
+ * @param projectId - The project whose session to read; empty reads any.
+ * @param signal - Cancels the request once the caller no longer needs the answer.
+ * @returns The session, or `null` when it belongs to another project.
  */
 export async function getSession(
   client: ZitadelClient,
   projectId: string,
+  signal?: AbortSignal,
 ): Promise<SessionIdentity | null> {
+  const init = { ...apiRequestInit, signal };
   if (!projectId) {
-    return getMySession(client, undefined, apiRequestInit);
+    return getMySession(client, undefined, init);
   }
   try {
-    const session = await getMySession(client, { project_id: projectId }, apiRequestInit);
+    const session = await getMySession(client, { project_id: projectId }, init);
     return session.project_id === projectId ? session : null;
   } catch (error) {
     if (apiErrorCode(error) === "sess.project_mismatch") {

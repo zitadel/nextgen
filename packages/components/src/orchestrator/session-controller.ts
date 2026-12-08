@@ -93,17 +93,11 @@ export class SessionController implements ReactiveController {
   errorMessage = "";
 
   /**
-   * Whether the current read has started. The read waits until a project resolves, at connect time
-   * or once a framework assigns `project` after mounting, and starts again once the host is
-   * attached again or another tab changes the session.
+   * The read of who is signed in for this attachment of the host. A stopped read drops its answer,
+   * and no other starts until it is reset. A read waits until a project resolves, at connect time
+   * or once a framework assigns `project` after mounting.
    */
-  private identityRequested = false;
-
-  /**
-   * Counts the identity reads started, so a read that a newer read, a
-   * sign-out or the host's removal replaces drops its answer.
-   */
-  private identityReads = 0;
+  private currentRead?: AbortController;
 
   /**
    * Reads the identity again once another tab has changed the session. A sign-out running in this
@@ -115,7 +109,7 @@ export class SessionController implements ReactiveController {
     if (this.loading) {
       return;
     }
-    this.readIdentityAgain();
+    this.restartRead();
   };
 
   /**
@@ -142,7 +136,7 @@ export class SessionController implements ReactiveController {
    * Reads the identity and starts hearing other tabs' session changes.
    */
   hostConnected(): void {
-    this.maybeLoadIdentity();
+    this.startRead();
     document.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
   }
 
@@ -151,16 +145,15 @@ export class SessionController implements ReactiveController {
    * reloads the page an app moved on to. Attaching it again reads afresh.
    */
   hostDisconnected(): void {
-    this.identityReads++;
+    this.resetRead();
     document.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
-    this.identityRequested = false;
   }
 
   /**
    * Starts the read once a project resolves after the host first rendered.
    */
   hostUpdated(): void {
-    this.maybeLoadIdentity();
+    this.startRead();
   }
 
   /** Single identity line: human-readable name, then identifier, then user id. */
@@ -194,7 +187,7 @@ export class SessionController implements ReactiveController {
    * sign-out completes and the other project's session stays.
    */
   async signOut(onRevoked?: () => void): Promise<boolean> {
-    this.identityReads++;
+    this.stopRead();
     this.loading = true;
     this.errorMessage = "";
     this.host.requestUpdate();
@@ -208,7 +201,7 @@ export class SessionController implements ReactiveController {
       this.loading = false;
       this.host.requestUpdate();
       void emit(this.host, "zitadel-session-error", detail);
-      this.readIdentityAgain();
+      this.restartRead();
       return false;
     }
 
@@ -226,19 +219,34 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Forgets the last read and starts a new one, for when what the page shows may be out of date.
+   * Stops the current read: its answer is dropped and no other read starts until a reset.
    */
-  private readIdentityAgain(): void {
-    this.identityRequested = false;
-    this.maybeLoadIdentity();
+  private stopRead(): void {
+    this.currentRead?.abort();
   }
 
   /**
-   * Starts a read unless one has started or the host is detached; a host whose project does not
+   * Stops the current read and lets the next start begin a fresh one.
+   */
+  private resetRead(): void {
+    this.stopRead();
+    this.currentRead = undefined;
+  }
+
+  /**
+   * Starts a fresh read, for when what the page shows may be out of date.
+   */
+  private restartRead(): void {
+    this.resetRead();
+    this.startRead();
+  }
+
+  /**
+   * Starts a read unless one is running or the host is detached; a host whose project does not
    * resolve yet waits for its next update.
    */
-  private maybeLoadIdentity(): void {
-    if (!this.host.isConnected || this.identityRequested) {
+  private startRead(): void {
+    if (!this.host.isConnected || this.currentRead) {
       return;
     }
     let resolved: Resolved;
@@ -247,27 +255,29 @@ export class SessionController implements ReactiveController {
     } catch {
       return;
     }
-    this.identityRequested = true;
-    void this.loadIdentity(resolved);
+    this.currentRead = new AbortController();
+    void this.loadIdentity(resolved, this.currentRead.signal);
   }
 
   /**
    * Reads who is signed in and shows it, reloading the page when the user it showed is gone. A read
-   * that a newer read, a sign-out or the host's removal replaced drops its answer.
+   * that was stopped drops its answer.
    *
    * @param resolved - The host's API client and project.
+   * @param signal - Aborts once the read is stopped.
    * @returns Once the read has settled.
    */
-  private async loadIdentity({ client, project }: Resolved): Promise<void> {
-    const read = ++this.identityReads;
+  private async loadIdentity({ client, project }: Resolved, signal: AbortSignal): Promise<void> {
     try {
-      const session = await getSession(client, project.projectId).catch((error: unknown) => {
-        if (isNoSession(error)) {
-          return null;
-        }
-        throw error;
-      });
-      if (read !== this.identityReads) {
+      const session = await getSession(client, project.projectId, signal).catch(
+        (error: unknown) => {
+          if (isNoSession(error)) {
+            return null;
+          }
+          throw error;
+        },
+      );
+      if (signal.aborted) {
         return;
       }
       if (this.errorMessage === FAILURE_MESSAGE.load) {
@@ -287,7 +297,7 @@ export class SessionController implements ReactiveController {
       this.userId = session.user_id ?? "";
       this.host.requestUpdate();
     } catch (error) {
-      if (read !== this.identityReads) {
+      if (signal.aborted) {
         return;
       }
       const detail = sessionErrorDetail(error, "load");

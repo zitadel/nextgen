@@ -7055,7 +7055,7 @@
           "name": "getSession",
           "return": {
             "type": {
-              "text": "Promise<SessionIdentity | null>"
+              "text": ""
             }
           },
           "parameters": [
@@ -7063,13 +7063,23 @@
               "name": "client",
               "type": {
                 "text": "ZitadelClient"
-              }
+              },
+              "description": "The API client to send the read with."
             },
             {
               "name": "projectId",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The project whose session to read; empty reads any."
+            },
+            {
+              "name": "signal",
+              "optional": true,
+              "type": {
+                "text": "AbortSignal"
+              },
+              "description": "Cancels the request once the caller no longer needs the answer."
             }
           ],
           "description": "Reads the current session (`GET /sessions/me`) with credentials so the\nsession cookie authenticates the request. Used by the\norchestrator's signed-in surfaces to render the user's identity.\n\nThe read names the element's project. A session of another project on the\nsame server, which the server refuses (`403 sess.project_mismatch`) or a\nserver that predates the parameter answers for, resolves to `null`: it is\nlive, but not this app's. Any other failure rejects."
@@ -9338,23 +9348,12 @@
             },
             {
               "kind": "field",
-              "name": "identityRequested",
+              "name": "currentRead",
               "type": {
-                "text": "boolean"
+                "text": "AbortController | undefined"
               },
               "privacy": "private",
-              "default": "false",
-              "description": "Whether the current read has started. The read waits until a project resolves, at connect time\nor once a framework assigns `project` after mounting, and starts again once the host is\nattached again or another tab changes the session."
-            },
-            {
-              "kind": "field",
-              "name": "identityReads",
-              "type": {
-                "text": "number"
-              },
-              "privacy": "private",
-              "default": "0",
-              "description": "Counts the identity reads started, so a read that a newer read, a\nsign-out or the host's removal replaces drops its answer."
+              "description": "The read of who is signed in for this attachment of the host. A stopped read drops its answer,\nand no other starts until it is reset. A read waits until a project resolves, at connect time\nor once a framework assigns `project` after mounting."
             },
             {
               "kind": "field",
@@ -9487,25 +9486,47 @@
             },
             {
               "kind": "method",
-              "name": "readIdentityAgain",
+              "name": "stopRead",
               "privacy": "private",
               "return": {
                 "type": {
                   "text": "void"
                 }
               },
-              "description": "Forgets the last read and starts a new one, for when what the page shows may be out of date."
+              "description": "Stops the current read: its answer is dropped and no other read starts until a reset."
             },
             {
               "kind": "method",
-              "name": "maybeLoadIdentity",
+              "name": "resetRead",
               "privacy": "private",
               "return": {
                 "type": {
                   "text": "void"
                 }
               },
-              "description": "Starts a read unless one has started or the host is detached; a host whose project does not\nresolve yet waits for its next update."
+              "description": "Stops the current read and lets the next start begin a fresh one."
+            },
+            {
+              "kind": "method",
+              "name": "restartRead",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Starts a fresh read, for when what the page shows may be out of date."
+            },
+            {
+              "kind": "method",
+              "name": "startRead",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Starts a read unless one is running or the host is detached; a host whose project does not\nresolve yet waits for its next update."
             },
             {
               "kind": "method",
@@ -9524,11 +9545,18 @@
                   }
                 },
                 {
+                  "name": "signal",
+                  "type": {
+                    "text": "AbortSignal"
+                  },
+                  "description": "Aborts once the read is stopped."
+                },
+                {
                   "description": "The host's API client and project.",
                   "name": "resolved"
                 }
               ],
-              "description": "Reads who is signed in and shows it, reloading the page when the user it showed is gone. A read\nthat a newer read, a sign-out or the host's removal replaced drops its answer."
+              "description": "Reads who is signed in and shows it, reloading the page when the user it showed is gone. A read\nthat was stopped drops its answer."
             }
           ],
           "events": [
