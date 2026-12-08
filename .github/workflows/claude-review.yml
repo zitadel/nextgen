@@ -182,28 +182,30 @@ jobs:
 
             Start the lenses below whose paths the diff touches, all in one
             message so they run in parallel. Give each the PR number, the
-            focus, and its brief, plus: "Read the `AGENTS.md` files above the
-            changed paths first. Return each finding as `path:line`, the
+            focus, and its brief, plus: "The repository's rules, as they are
+            on main, are under `${{ runner.temp }}/claude-review/rules/`;
+            read the ones your brief names there, plus the `AGENTS.md` files
+            above the changed paths. Return each finding as `path:line`, the
             claim, and the concrete case that triggers it. No case, no
             finding. Post nothing."
 
             - Security, any path: the security brief above.
             - API contract, when `apps/api/api/`, `packages/` or `apps/cli/`
-              change: the OpenAPI spec and generated Go/TS code agree (never
-              hand-edited generated output), wire names are `snake_case`,
-              errors use the stable code catalog, SDKs keep their widget
-              re-exports, and the CLI's `--json` envelope and `SKILL.md`
-              match its behavior.
-            - Storage, when `apps/api/internal/` changes: statements stay
-              tx-passive, transactions go through `withTransaction`, audit
-              events are emitted in the same transaction as the write, IDs
-              are minted as the storage rules say, and no change loses data
-              or races under concurrent requests.
-            - Tests and build, any path: risky logic has a test at the
-              lowest layer that proves it, without duplicates upward;
-              Turborepo tasks write no committed file; the PR title type and
-              changeset follow `CONTRIBUTING.md` and
-              `.changeset/README.md`; versions follow the dependency rules.
+              change: spec, generated code, wire format, SDK surface and the
+              CLI contract, by `apps/api/api/openapi/AGENTS.md`,
+              `packages/AGENTS.md`, `packages/go/AGENTS.md`,
+              `apps/cli/AGENTS.md` and the matching
+              `.github/instructions/` files.
+            - Storage, when `apps/api/internal/` changes: statements,
+              transactions, audit and IDs by `apps/api/internal/AGENTS.md`,
+              `apps/api/internal/storage/AGENTS.md` and
+              `apps/api/internal/service/AGENTS.md`; and any change that
+              loses data or races under concurrent requests.
+            - Tests and build, any path: test placement by
+              `packages/testing/AGENTS.md`; the root `AGENTS.md` hard rules;
+              title, changeset and versions by
+              `.github/instructions/release-docs.instructions.md` and
+              `.github/copilot-instructions.md`.
 
             Then do your own pass over the diff. Last, start one verifier
             subagent with every finding (theirs and yours) and this brief:
