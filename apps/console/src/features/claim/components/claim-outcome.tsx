@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ExternalLink } from "lucide-react";
 
 import { STANDALONE_BODY, StandaloneMessage } from "@/components/standalone-screen";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,10 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
           <p className={STANDALONE_BODY}>{outcome.message}</p>
           {dashboardUrl && (
             <Button asChild variant="outline" className="mx-auto w-fit">
-              <a href={dashboardUrl}>Open the owning team&rsquo;s dashboard</a>
+              <a href={dashboardUrl}>
+                Open the owning team&rsquo;s dashboard
+                <ExternalLink aria-hidden strokeWidth={1.5} className="size-3.5" />
+              </a>
             </Button>
           )}
         </StandaloneMessage>

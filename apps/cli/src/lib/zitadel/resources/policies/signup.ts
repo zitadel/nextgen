@@ -4,28 +4,25 @@ import { DEFAULT_USER_CREATE_POLICY } from "@zitadel/config/schemas";
 import type { BrokenFile } from "@/lib/zitadel/resources/broken";
 import type { DocumentFile, ReadableFile } from "@/lib/zitadel/resources/document";
 import { Policy } from "@/lib/zitadel/resources/policies/policy";
-import {
-  POLICY_FILE_SUFFIX,
-  USER_CREATE_POLICY_OPERATION,
-} from "@/lib/zitadel/resources/policies/types";
+import { POLICY_FILE_SUFFIX, SIGN_UP_POLICY_NAME } from "@/lib/zitadel/resources/policies/types";
 import { CONFIG_DIRECTORIES } from "@/lib/zitadel/types";
 
 /**
- * The sign-up policy under `.zitadel/policies/`: the policy of the operation
- * that creates a user, which `setup` writes and keeps (ADR 088 §5).
+ * The sign-up policy under `.zitadel/policies/`: the policy a sign-up is
+ * checked against, which `setup` writes and keeps (ADR 088 §5).
  */
 export class SignupPolicy extends Policy {
   /**
-   * The operation the sign-up policy guards.
+   * The name of the sign-up policy.
    */
-  static readonly OPERATION = USER_CREATE_POLICY_OPERATION;
+  static readonly NAME = SIGN_UP_POLICY_NAME;
 
   /**
    * Where the sign-up policy lives, relative to the project root: the file
-   * {@link Policy.fileName} names for its operation.
+   * {@link Policy.fileName} names for its policy name.
    */
   static readonly PATH =
-    `${CONFIG_DIRECTORIES.policies}/${USER_CREATE_POLICY_OPERATION}${POLICY_FILE_SUFFIX}` as const;
+    `${CONFIG_DIRECTORIES.policies}/${SIGN_UP_POLICY_NAME}${POLICY_FILE_SUFFIX}` as const;
 
   /**
    * Read a sign-up policy file: the policy, or the broken file it is.
@@ -77,7 +74,7 @@ export class SignupPolicy extends Policy {
       path: SignupPolicy.PATH,
       body: {
         $schema: POLICY_FILE_SCHEMA_REF,
-        operation: DEFAULT_USER_CREATE_POLICY.operation,
+        policy: DEFAULT_USER_CREATE_POLICY.policy,
         config: { ...DEFAULT_USER_CREATE_POLICY.config },
       },
     });

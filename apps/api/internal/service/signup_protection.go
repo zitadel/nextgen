@@ -19,7 +19,7 @@ import (
 // SignupProtection is deliberately limited to sign-ups from a flow: a
 // password sign-up's create_user, and a passkey registration that creates its
 // user. A proof buys one such attempt in its flow, not an authentication
-// factor. It is the guard, and the project's user.create policy chooses its
+// factor. It is the guard, and the project's sign_up policy chooses its
 // challenge.
 type SignupProtection interface {
 	Challenge(context.Context, *flowengine.State) (*pow.PublicChallenge, error)
@@ -46,7 +46,7 @@ type signupProtection struct {
 	sweep  func() bool
 }
 
-// NewSignupProtection builds the guard over the project's user.create policy,
+// NewSignupProtection builds the guard over the project's sign_up policy,
 // which names the challenge a sign-up must solve.
 func NewSignupProtection(db StatementPool, keys KeyService, policy *UserCreatePolicy) SignupProtection {
 	return &signupProtection{db: db, keys: keys, policy: policy, now: time.Now,

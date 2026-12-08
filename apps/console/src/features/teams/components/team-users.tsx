@@ -1,18 +1,18 @@
-import { Link } from "@tanstack/react-router";
-import { Box, EllipsisVertical, Plus } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Box, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import {
   LoadMore,
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
+  RESOURCE_CLAMP,
+  RESOURCE_TABLE,
   RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
-  RESOURCE_MENU_CELL_NARROW,
-  RESOURCE_STICKY_BODY,
-  RESOURCE_STICKY_END,
   ResourceHeaderRow,
+  ResourceMenuCell,
   ResourceMenuHead,
   ResourceRow,
   RowMenu,
@@ -25,9 +25,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import { fetchTeamUsers, type TeamUserRelation, type TeamUsersPage } from "@/features/users/api";
 import { AddUserSheet } from "@/features/users/components/add-user-sheet";
-import { USER_CLAMP, UserIdCell, UserIdentityCell } from "@/features/users/components/user-cells";
+import { UserIdCell, UserIdentityCell } from "@/features/users/components/user-cells";
 import { useLoadMore } from "@/hooks/use-load-more";
-import { cn } from "@/lib/utils";
 import { type LifecycleOwner, type TeamUserRow, toTeamUserRow } from "../model";
 import { AddMemberDialog } from "./add-member-dialog";
 import { RemoveMemberDialog } from "./remove-member-dialog";
@@ -151,6 +150,7 @@ function UsersTable({
   onChanged: () => void | Promise<void>;
 }) {
   const projectId = useRequiredProjectScope();
+  const navigate = useNavigate();
   const [ownersExpanded, setOwnersExpanded] = useState(loaded.ownersExpanded);
   useEffect(() => setOwnersExpanded(loaded.ownersExpanded), [loaded]);
 
@@ -176,14 +176,14 @@ function UsersTable({
   return (
     <>
       <div className={RESOURCE_TABLE_WRAP}>
-        <Table className="text-xs">
+        <Table className={RESOURCE_TABLE}>
           <TableHeader>
             <ResourceHeaderRow>
               <ResourceHeadCell>User</ResourceHeadCell>
               <ResourceHeadCell>Status</ResourceHeadCell>
               <ResourceHeadCell>Lifecycle owner</ResourceHeadCell>
               <ResourceHeadCell>ID</ResourceHeadCell>
-              {removable && <ResourceMenuHead narrow className={RESOURCE_STICKY_END} />}
+              {removable && <ResourceMenuHead narrow />}
             </ResourceHeaderRow>
           </TableHeader>
           <TableBody>
@@ -191,29 +191,24 @@ function UsersTable({
               <ResourceEmptyRow colSpan={removable ? 5 : 4}>{empty}</ResourceEmptyRow>
             ) : (
               rows.map((user) => (
-                <ResourceRow key={user.id} className="group">
+                <ResourceRow
+                  key={user.id}
+                  onOpen={() =>
+                    void navigate({ to: "/users/$userId", params: { userId: user.id } })
+                  }
+                >
                   <UserIdentityCell user={user} />
                   <TableCell className={RESOURCE_CELL}>
                     <StatusBadge status={user.status} />
                   </TableCell>
-                  <TableCell className={`${RESOURCE_CELL_MUTED} ${USER_CLAMP}`}>
+                  <TableCell className={`${RESOURCE_CELL_MUTED} ${RESOURCE_CLAMP}`}>
                     <OwnerCell owner={user.owner} />
                   </TableCell>
                   <UserIdCell user={user} />
                   {removable && (
-                    // Pinned, as on the Users list: the menu stays in reach
-                    // where a phone scrolls the columns under it.
-                    <TableCell
-                      className={cn(
-                        RESOURCE_MENU_CELL_NARROW,
-                        RESOURCE_STICKY_BODY,
-                        RESOURCE_STICKY_END,
-                        RESOURCE_STICKY_END,
-                        RESOURCE_STICKY_BODY,
-                      )}
-                    >
+                    <ResourceMenuCell narrow>
                       <MemberActions team={team} user={user} onRemoved={onChanged} />
-                    </TableCell>
+                    </ResourceMenuCell>
                   )}
                 </ResourceRow>
               ))
@@ -239,7 +234,7 @@ function MemberActions({
   const [confirming, setConfirming] = useState(false);
   return (
     <>
-      <RowMenu name={user.name} icon={EllipsisVertical} contentClassName="w-36">
+      <RowMenu name={user.name} contentClassName="w-36">
         <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
           Remove
         </DropdownMenuItem>

@@ -220,6 +220,20 @@ describe("team detail", () => {
     ]);
   });
 
+  it("opens a member from the row's empty space", async () => {
+    server.use(
+      http.get("*/api/v1/users/user_1", () => HttpResponse.json({ id: "user_1", attributes: {} })),
+      // The detail the row opens reads these; this spec only checks where it lands.
+      http.get("*/api/v1/users/user_1/:section", () => HttpResponse.json({})),
+    );
+    stubUsers(() => HttpResponse.json({ users: [user("user_1", "Ada Lovelace")] }));
+    const router = await renderDetail(USERS_PATH);
+
+    const row = (await screen.findByRole("link", { name: "Ada Lovelace" })).closest("tr");
+    await userEvent.click(within(row as HTMLElement).getByText("Active"));
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/users/user_1"));
+  });
+
   it("asks for the users the team owns when the switch is set to Owned", async () => {
     const bodies = stubUsers((body) => {
       const [filter] = body.filter as { field: string }[];

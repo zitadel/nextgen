@@ -8,24 +8,24 @@ A policy test checks what a policy decides for inputs you choose. You write the 
 ## Before you start
 
 - **A project from `zitadel setup`** ([Quickstart](/docs/get-started/quickstart)). The server evaluates every case, so the command needs the server, project and credentials setup wrote, the same connection `deploy` uses.
-- **A policy file.** Setup writes the password policy to `.zitadel/policies/auth.factor.password.set.json`, with a minimum length of 15 characters unless you chose another:
+- **A policy file.** Setup writes the password policy to `.zitadel/policies/password.json`, with a minimum length of 15 characters unless you chose another:
 
 ```json
 {
   "$schema": "../meta/policy.json",
-  "operation": "auth.factor.password.set",
+  "policy": "password",
   "config": { "min_length": 15 }
 }
 ```
 
 ## Write the test cases
 
-The cases go in `<operation>.test.json` beside the policy, here `.zitadel/policies/auth.factor.password.set.test.json`. Each case has a `name`, the `input` the operation receives, and the decision you `expect`. One password is refused for being too short, one is allowed:
+The cases go in `<policy>.test.json` beside the policy, here `.zitadel/policies/password.test.json`. Each case has a `name`, the `input` the operation receives, and the decision you `expect`. One password is refused for being too short, one is allowed:
 
 ```json
 {
   "$schema": "../meta/policy-test.json",
-  "operation": "auth.factor.password.set",
+  "policy": "password",
   "cases": [
     {
       "name": "too short",
@@ -55,7 +55,7 @@ npx @zitadel/cli@latest policy test
 It prints each case under the policy file it ran against:
 
 ```text
-auth.factor.password.set  (.zitadel/policies/auth.factor.password.set.json)
+password  (.zitadel/policies/password.json)
   ✓ too short
   ✓ long enough
 
@@ -66,14 +66,14 @@ A case that does not hold fails the command with `E_VALIDATION`. The output show
 
 ```text
 Error: 1 of 2 policy test cases failed (E_VALIDATION)
-auth.factor.password.set  (.zitadel/policies/auth.factor.password.set.json)
+password  (.zitadel/policies/password.json)
   ✗ too short: expected refused (min_length), got allowed
   ✓ long enough
 
 1 passed, 1 failed
 ```
 
-- `policy test auth.factor.password.set` runs only that operation's cases.
+- `policy test password` runs only the cases of the password policy.
 - `--json` returns the results as one envelope, for CI.
 
 ## Test a release

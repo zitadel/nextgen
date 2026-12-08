@@ -1,6 +1,6 @@
 type: object
 description: |
-  A page of the project's policies, one per operation, each as its newest
+  A page of the project's policies, one per policy name, each as its newest
   revision.
 required:
   - policies

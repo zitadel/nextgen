@@ -119,7 +119,7 @@ export class WriteConfiguration extends WizardStep<"configuration", Fact<"scaffo
         project.id,
       )
         .evaluate({
-          operation: SignupPolicy.OPERATION,
+          policy: SignupPolicy.NAME,
           config: {},
           input: { solved_challenge: "zitadel_pow" },
         })
