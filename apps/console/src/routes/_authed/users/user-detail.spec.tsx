@@ -85,6 +85,16 @@ function stub({
         ? HttpResponse.json(password)
         : new HttpResponse(null, { status: passwordStatus }),
     ),
+    // Activation invite copy reads the project for its name and login URL.
+    http.get("*/api/v1/projects/:projectId", ({ params }) =>
+      HttpResponse.json({
+        id: params.projectId,
+        name: "Test project",
+        origins: [],
+        created_at: "2026-07-01T00:00:00Z",
+        updated_at: "2026-07-01T00:00:00Z",
+      }),
+    ),
   );
 }
 

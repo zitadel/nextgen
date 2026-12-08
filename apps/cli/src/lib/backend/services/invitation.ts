@@ -35,23 +35,19 @@ export type InvitationRelation = Extract<
   { type: "project_member" }
 >["project_member"]["relation"];
 
-/** What {@link InvitationService.create} makes for a project-member invite. */
-export type ProjectMemberInvitationInput = Readonly<{
-  type?: "project_member";
-  relation: InvitationRelation;
-  name?: string;
-  replaces?: string;
-}>;
-
-/** What {@link InvitationService.create} makes for a user-activation invite. */
-export type UserActivationInvitationInput = Readonly<{
-  type: "user_activation";
-  userId: string;
-  replaces?: string;
-}>;
-
 /** What {@link InvitationService.create} makes. */
-export type InvitationInput = ProjectMemberInvitationInput | UserActivationInvitationInput;
+export type InvitationInput =
+  | Readonly<{
+      type?: "project_member";
+      relation: InvitationRelation;
+      name?: string;
+      replaces?: string;
+    }>
+  | Readonly<{
+      type: "user_activation";
+      userId: string;
+      replaces?: string;
+    }>;
 
 /** The filters, page size and cursor {@link InvitationService.page} takes. */
 export type InvitationPageQuery = Omit<ListInvitationsParams, "project_id">;

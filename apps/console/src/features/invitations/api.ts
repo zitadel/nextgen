@@ -141,23 +141,31 @@ export async function createUserActivationInvitation(
 
 /**
  * The newest pending `user_activation` invitation for a user, if any. Listing
- * has no user filter, so this reads one page of pending activation invites and
- * picks the matching row (newest first from the API).
+ * has no user filter, so this walks every page of pending activation invites
+ * until it finds the matching row (newest first from the API) or the list ends.
  */
 export async function readPendingUserActivation(
   projectId: string,
   userId: string,
 ): Promise<Invitation | undefined> {
-  const page = await api.listInvitations({
-    project_id: projectId,
-    limit: LIST_PAGE_SIZE,
-    status: ["pending"],
-    type: "user_activation",
-  });
-  return page.invitations.find(
-    (invitation) =>
-      invitation.type === "user_activation" && invitation.user_activation.user_id === userId,
-  );
+  let pageToken: string | undefined;
+  for (;;) {
+    const page = await api.listInvitations({
+      project_id: projectId,
+      limit: LIST_PAGE_SIZE,
+      status: ["pending"],
+      type: "user_activation",
+      ...(pageToken ? { page_token: pageToken } : {}),
+    });
+    const match = page.invitations.find(
+      (invitation) =>
+        invitation.type === "user_activation" && invitation.user_activation.user_id === userId,
+    );
+    if (match) return match;
+    const next = page.next_page_token ?? undefined;
+    if (!next) return undefined;
+    pageToken = next;
+  }
 }
 
 /**

@@ -72,7 +72,21 @@ export function FormSheet({
  * the drawer's edge. `actions` sit before the close, 8px apart (Events' event
  * panel steps to the previous and next event there).
  */
-export function FormSheetHeader({ title, actions }: { title: string; actions?: ReactNode }) {
+export function FormSheetHeader({
+  title,
+  actions,
+  onClose,
+}: {
+  title: string;
+  actions?: ReactNode;
+  /**
+   * Closes through the form's own path (post-create completion, discard). When
+   * omitted, the stock `SheetClose` dismisses the drawer directly.
+   */
+  onClose?: () => void;
+}) {
+  const closeClassName =
+    "cursor-pointer opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
   return (
     <SheetHeader className="h-14 shrink-0 flex-row items-center justify-between gap-3 border-b border-border px-6 py-0">
       <SheetTitle className="min-w-0 truncate font-serif text-xl leading-none font-normal">
@@ -80,12 +94,15 @@ export function FormSheetHeader({ title, actions }: { title: string; actions?: R
       </SheetTitle>
       <div className="flex shrink-0 items-center gap-2">
         {actions}
-        <SheetClose
-          className="cursor-pointer opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-          aria-label="Close"
-        >
-          <X className="size-5" aria-hidden />
-        </SheetClose>
+        {onClose ? (
+          <button type="button" className={closeClassName} aria-label="Close" onClick={onClose}>
+            <X className="size-5" aria-hidden />
+          </button>
+        ) : (
+          <SheetClose className={closeClassName} aria-label="Close">
+            <X className="size-5" aria-hidden />
+          </SheetClose>
+        )}
       </div>
     </SheetHeader>
   );
@@ -121,7 +138,7 @@ export function FormSheetForm({
 
   return (
     <form onSubmit={submit} noValidate={noValidate} className="flex min-h-0 flex-1 flex-col">
-      <FormSheetHeader title={title} />
+      <FormSheetHeader title={title} onClose={onClose} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
         {children}

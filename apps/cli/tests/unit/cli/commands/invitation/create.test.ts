@@ -324,6 +324,99 @@ function create(cwd: string, ...extra: string[]): Promise<unknown> {
   ]);
 }
 
+describe("invitation create incompatible flags", () => {
+  it("refuses --replaces of a user_activation with --relation on a dry run", async ({ server }) => {
+    posted.length = 0;
+    server.use(
+      http.get(`${SERVER}/api/v1/invitations/:id`, () => {
+        return HttpResponse.json({
+          id: INVITATION,
+          project_id: "proj_unit",
+          type: "user_activation",
+          user_activation: { user_id: USER },
+          status: "pending",
+          created_at: "2026-11-10T10:00:00Z",
+          expires_at: "2026-11-13T10:00:00Z",
+          journey_id: "journey_1",
+        });
+      }),
+      http.post(`${SERVER}/api/v1/invitations`, async ({ request }) => {
+        posted.push(await request.json());
+        return HttpResponse.json({ id: INVITATION }, { status: 201 });
+      }),
+    );
+    const cwd = await anApp(dirs);
+
+    const result = await runCliForTest([
+      "invitation",
+      "create",
+      "--replaces",
+      INVITATION,
+      "--relation",
+      "admin",
+      "--dry-run",
+      "--json",
+      "--cwd",
+      cwd,
+      "--server",
+      SERVER,
+    ]);
+
+    expect(parseJson(result.stdout)).toMatchObject({ code: "E_VALIDATION" });
+    expect(posted).toEqual([]);
+  });
+
+  it("refuses --type project_member with --user on create and dry-run", async ({ server }) => {
+    answeringReads(server, "pending");
+    const cwd = await anApp(dirs);
+
+    for (const extra of [[], ["--dry-run"]] as const) {
+      const result = await runCliForTest([
+        "invitation",
+        "create",
+        "--type",
+        "project_member",
+        "--user",
+        USER,
+        ...extra,
+        "--json",
+        "--cwd",
+        cwd,
+        "--server",
+        SERVER,
+      ]);
+
+      expect(parseJson(result.stdout)).toMatchObject({ code: "E_VALIDATION" });
+    }
+    expect(posted).toEqual([]);
+  });
+
+  it("refuses --type user_activation with --name", async ({ server }) => {
+    answeringReads(server, "pending");
+    const cwd = await anApp(dirs);
+
+    const result = await runCliForTest([
+      "invitation",
+      "create",
+      "--type",
+      "user_activation",
+      "--user",
+      USER,
+      "--name",
+      "Someone",
+      "--json",
+      "--cwd",
+      cwd,
+      "--server",
+      SERVER,
+    ]);
+
+    // `--user` and `--name` are exclusive at the flag layer.
+    expect(parseJson(result.stdout).code).toBeTruthy();
+    expect(posted).toEqual([]);
+  });
+});
+
 describe("invitation create --type user_activation", () => {
   it("posts a user_activation body and reports the activation line", async ({ server }) => {
     answeringReads(server, "pending");
