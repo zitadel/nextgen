@@ -39,6 +39,7 @@ content:
         - $ref: '../../../components/schemas/errors/idp-scopes_missing_openid.yaml'
         - $ref: '../../../components/schemas/errors/internal.yaml'
         - $ref: '../../../components/schemas/errors/tkn-invalid.yaml'
+        - $ref: '../../../components/schemas/errors/inv-not_found.yaml'
         - $ref: '../../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../../components/schemas/errors/proj-last_owner.yaml'
         - $ref: '../../../components/schemas/errors/proj-origin_not_allowed.yaml'
@@ -95,6 +96,7 @@ content:
           idp.scopes_missing_openid: '../../../components/schemas/errors/idp-scopes_missing_openid.yaml'
           internal: '../../../components/schemas/errors/internal.yaml'
           tkn.invalid: '../../../components/schemas/errors/tkn-invalid.yaml'
+          inv.not_found: '../../../components/schemas/errors/inv-not_found.yaml'
           not_implemented: '../../../components/schemas/errors/not_implemented.yaml'
           proj.last_owner: '../../../components/schemas/errors/proj-last_owner.yaml'
           proj.origin_not_allowed: '../../../components/schemas/errors/proj-origin_not_allowed.yaml'
@@ -184,6 +186,8 @@ content:
         $ref: '../../../components/examples/errors/internal.yaml'
       tkn.invalid:
         $ref: '../../../components/examples/errors/tkn-invalid.yaml'
+      inv.not_found:
+        $ref: '../../../components/examples/errors/inv-not_found.yaml'
       not_implemented:
         $ref: '../../../components/examples/errors/not_implemented.yaml'
       proj.last_owner:

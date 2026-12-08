@@ -391,13 +391,22 @@ func (a *AuthAttempt) PreparePasskeyRegistrationChallenge(requestedUserID string
 // the credential that completes the sign-in: whoever typed someone's login
 // name could add their own passkey to that account and be signed in as its
 // owner. So a non-provisional enrollment takes a verified credential on the
-// attempt (password, passkey or SSO), or an internal attempt, whose
-// management caller vouched for the target user.
+// attempt (password, passkey or SSO), a verified invitation redeem (ADR 086
+// user_activation: the token addressed that user), or an internal attempt,
+// whose management caller vouched for the target user.
 func (a *AuthAttempt) requireProvenUserForEnrollment() error {
-	if a.Internal || a.hasVerifiedCredential() {
+	if a.Internal || a.hasVerifiedCredential() || a.hasVerifiedInvitation() {
 		return nil
 	}
 	return ErrAuthAttemptInvalidRequest().WithMessage("A passkey can be added to an existing user only after the user signed in.")
+}
+
+// hasVerifiedInvitation reports whether the attempt redeemed an invitation
+// that pins the user. Invitation is not credential-class, but redeeming the
+// addressed token is enough proof to enrol a passkey for that user.
+func (a *AuthAttempt) hasVerifiedInvitation() bool {
+	_, ok := CheckAs[*AuthFactorInvitation](a, AuthCheckTypeInvitation)
+	return ok
 }
 
 // HasProvisionalRegistrationHandle reports whether the attempt's current
@@ -424,6 +433,29 @@ func (a *AuthAttempt) SetUserChallenge() *AuthChallengeUser {
 // SetPasswordChallenge registers a new password challenge on the attempt, replacing any existing challenge of the same type.
 func (a *AuthAttempt) SetPasswordChallenge() *AuthChallengePassword {
 	challenge := &AuthChallengePassword{}
+	a.SetCheck(challenge)
+	return challenge
+}
+
+// PrepareInvitationChallenge validates that an invitation redeem challenge can
+// be issued. The token pins the user, so no prior identifier is required.
+func (a *AuthAttempt) PrepareInvitationChallenge() error {
+	if err := a.PrepareChallenge(AuthCheckTypeInvitation); err != nil {
+		return err
+	}
+	// Once a credential is on the attempt, the subject must not change via a
+	// different invitation token.
+	for _, check := range a.Checks {
+		if factor, ok := check.(AuthFactor); ok && factor.Type().IsCredential() {
+			return ErrAuthAttemptInvalidRequest().WithMessage("The user must not be changed after it was authenticated.")
+		}
+	}
+	return nil
+}
+
+// SetInvitationChallenge registers a new invitation redeem challenge on the attempt.
+func (a *AuthAttempt) SetInvitationChallenge() *AuthChallengeInvitation {
+	challenge := &AuthChallengeInvitation{}
 	a.SetCheck(challenge)
 	return challenge
 }
@@ -492,6 +524,23 @@ func (a *AuthAttempt) PreparePasswordVerification(challengeID string) (AuthChall
 	userCheck, ok := CheckAs[*AuthFactorUser](a, AuthCheckTypeUser)
 	if !ok {
 		return nil, nil, ErrAuthAttemptInvalidRequest()
+	}
+	return challenge, userCheck, nil
+}
+
+// PrepareInvitationVerification validates that an invitation redeem proof can
+// be submitted. A differing pinned user is refused so a token cannot switch
+// the subject after identification.
+func (a *AuthAttempt) PrepareInvitationVerification(challengeID string) (AuthChallenge, *AuthFactorUser, error) {
+	challenge, err := a.PrepareVerification(challengeID, AuthCheckTypeInvitation)
+	if err != nil {
+		return nil, nil, err
+	}
+	userCheck, _ := CheckAs[*AuthFactorUser](a, AuthCheckTypeUser)
+	for _, check := range a.Checks {
+		if factor, ok := check.(AuthFactor); ok && factor.Type().IsCredential() {
+			return nil, nil, ErrAuthAttemptInvalidRequest().WithMessage("The user must not be changed after it was authenticated.")
+		}
 	}
 	return challenge, userCheck, nil
 }
@@ -566,6 +615,13 @@ func (a *AuthAttempt) SetUserFactor(user *User) *AuthFactorUser {
 // SetPasswordFactor registers a verified password factor on the attempt, overwriting existing factors of the same type and clearing any associated challenges.
 func (a *AuthAttempt) SetPasswordFactor() *AuthFactorPassword {
 	factor := &AuthFactorPassword{}
+	a.SetCheck(factor)
+	return factor
+}
+
+// SetInvitationFactor registers a verified invitation redeem on the attempt.
+func (a *AuthAttempt) SetInvitationFactor(invitationID string) *AuthFactorInvitation {
+	factor := &AuthFactorInvitation{InvitationID: invitationID}
 	a.SetCheck(factor)
 	return factor
 }

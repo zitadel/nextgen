@@ -33757,6 +33757,22 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) encodeFields(e *jx.Encoder
 				}
 			}
 		}
+	case InvNotFoundCompleteUserPasskeyRegistrationErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.not_found")
+		{
+			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case NotImplementedCompleteUserPasskeyRegistrationErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
@@ -33973,6 +33989,9 @@ func (s *CompleteUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) err
 				case "internal":
 					s.Type = InternalCompleteUserPasskeyRegistrationErrorResponse
 					found = true
+				case "inv.not_found":
+					s.Type = InvNotFoundCompleteUserPasskeyRegistrationErrorResponse
+					found = true
 				case "not_implemented":
 					s.Type = NotImplementedCompleteUserPasskeyRegistrationErrorResponse
 					found = true
@@ -34055,6 +34074,10 @@ func (s *CompleteUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) err
 		}
 	case InternalCompleteUserPasskeyRegistrationErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case InvNotFoundCompleteUserPasskeyRegistrationErrorResponse:
+		if err := s.InvNotFound.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedCompleteUserPasskeyRegistrationErrorResponse:
@@ -39221,6 +39244,8 @@ func (s *CreateFlowRequestPurpose) Decode(d *jx.Decoder) error {
 		*s = CreateFlowRequestPurposeReauth
 	case CreateFlowRequestPurposeLinkAccount:
 		*s = CreateFlowRequestPurposeLinkAccount
+	case CreateFlowRequestPurposeInvite:
+		*s = CreateFlowRequestPurposeInvite
 	default:
 		*s = CreateFlowRequestPurpose(v)
 	}
@@ -72406,6 +72431,8 @@ func (s *FlowDefinitionStepOnSuccess) Decode(d *jx.Decoder) error {
 		*s = FlowDefinitionStepOnSuccessCreateUser
 	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
 		*s = FlowDefinitionStepOnSuccessCreateUserWithSSO
+	case FlowDefinitionStepOnSuccessResetCredential:
+		*s = FlowDefinitionStepOnSuccessResetCredential
 	default:
 		*s = FlowDefinitionStepOnSuccess(v)
 	}
@@ -72645,6 +72672,8 @@ func (s *FlowDefinitionStepTransitionsItemPurpose) Decode(d *jx.Decoder) error {
 		*s = FlowDefinitionStepTransitionsItemPurposeReauth
 	case FlowDefinitionStepTransitionsItemPurposeLinkAccount:
 		*s = FlowDefinitionStepTransitionsItemPurposeLinkAccount
+	case FlowDefinitionStepTransitionsItemPurposeInvite:
+		*s = FlowDefinitionStepTransitionsItemPurposeInvite
 	default:
 		*s = FlowDefinitionStepTransitionsItemPurpose(v)
 	}
@@ -77238,6 +77267,8 @@ func (s *FlowStepPurpose) Decode(d *jx.Decoder) error {
 		*s = FlowStepPurposeReauth
 	case FlowStepPurposeLinkAccount:
 		*s = FlowStepPurposeLinkAccount
+	case FlowStepPurposeInvite:
+		*s = FlowStepPurposeInvite
 	default:
 		*s = FlowStepPurpose(v)
 	}
@@ -190391,6 +190422,22 @@ func (s SubmitFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvNotFoundSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.not_found")
+		{
+			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case NotImplementedSubmitFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
@@ -190810,6 +190857,9 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "tkn.invalid":
 					s.Type = TknInvalidSubmitFlowStepErrorResponse
 					found = true
+				case "inv.not_found":
+					s.Type = InvNotFoundSubmitFlowStepErrorResponse
+					found = true
 				case "not_implemented":
 					s.Type = NotImplementedSubmitFlowStepErrorResponse
 					found = true
@@ -191016,6 +191066,10 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case TknInvalidSubmitFlowStepErrorResponse:
 		if err := s.TknInvalid.Decode(d); err != nil {
+			return err
+		}
+	case InvNotFoundSubmitFlowStepErrorResponse:
+		if err := s.InvNotFound.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedSubmitFlowStepErrorResponse:
@@ -210928,6 +210982,22 @@ func (s VerifyAuthAttemptChallengeErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvNotFoundVerifyAuthAttemptChallengeErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.not_found")
+		{
+			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case NotImplementedVerifyAuthAttemptChallengeErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
@@ -211144,6 +211214,9 @@ func (s *VerifyAuthAttemptChallengeErrorResponse) Decode(d *jx.Decoder) error {
 				case "internal":
 					s.Type = InternalVerifyAuthAttemptChallengeErrorResponse
 					found = true
+				case "inv.not_found":
+					s.Type = InvNotFoundVerifyAuthAttemptChallengeErrorResponse
+					found = true
 				case "not_implemented":
 					s.Type = NotImplementedVerifyAuthAttemptChallengeErrorResponse
 					found = true
@@ -211226,6 +211299,10 @@ func (s *VerifyAuthAttemptChallengeErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case InternalVerifyAuthAttemptChallengeErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case InvNotFoundVerifyAuthAttemptChallengeErrorResponse:
+		if err := s.InvNotFound.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedVerifyAuthAttemptChallengeErrorResponse:

@@ -57,6 +57,11 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 			deps.SchemaStore,
 			deps.DB,
 			deps.Protection),
+		ResetCredential: NewFlowResetCredentialHandler(
+			deps.Hashers,
+			deps.Passwords,
+			deps.Users,
+			deps.DB),
 		AuthAttempts:  NewFlowAuthAttempts(deps.AuthAttempts, deps.DB, deps.SchemaStore, deps.Protection),
 		SSOProviders:  NewFlowSSOProviderResolver(deps.IDPConnections),
 		SSOIdentities: NewFlowSSOIdentityResolver(deps.DB, deps.IDPConnections, deps.Users, deps.SchemaStore, deps.Hashers, deps.Passwords),

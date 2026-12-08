@@ -231,6 +231,13 @@ func (PasswordChallenge) ChallengeCheckType() domain.AuthCheckType {
 	return domain.AuthCheckTypePassword
 }
 
+// InvitationChallenge starts an invitation-redeem ceremony.
+type InvitationChallenge struct{}
+
+func (InvitationChallenge) ChallengeCheckType() domain.AuthCheckType {
+	return domain.AuthCheckTypeInvitation
+}
+
 // PasskeyChallenge carries the raw WebAuthn assertion response bytes.
 // UserSchemaURL is the user schema revision of the flow that asks; empty
 // outside a flow.
@@ -296,6 +303,13 @@ type PasswordProof struct {
 }
 
 func (PasswordProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheckTypePassword }
+
+// InvitationProof carries the plaintext invitation redeem token.
+type InvitationProof struct {
+	Token string
+}
+
+func (InvitationProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheckTypeInvitation }
 
 // PasskeyProof carries the raw WebAuthn assertion response bytes.
 type PasskeyProof struct {
@@ -841,6 +855,12 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		}
 		return attempt.SetPasswordChallenge(), nil
 
+	case InvitationChallenge:
+		if err := attempt.PrepareInvitationChallenge(); err != nil {
+			return nil, err
+		}
+		return attempt.SetInvitationChallenge(), nil
+
 	case PasskeyChallenge:
 		userID, err := attempt.PreparePasskeyChallenge()
 		if err != nil {
@@ -966,6 +986,44 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			return userChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
 		}
 		return userChallenge, attempt.SetUserFactor(user), nil, nil
+
+	case InvitationProof:
+		invitationChallenge, pinnedUser, err := attempt.PrepareInvitationVerification(challengeID)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		now := time.Now().UTC()
+		invite, err := pendingInvitationByToken(ctx, s.stmts.Statements(), p.Token, now)
+		if err != nil {
+			return invitationChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
+		}
+		if invite.ProjectID != attempt.ProjectID {
+			return invitationChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(domain.ErrInvitationNotFound())
+		}
+		if invite.Type != domain.InvitationTypeUserActivation || invite.UserActivation == nil || invite.UserActivation.UserID == "" {
+			// Only user_activation redeems in the invite flow; other types keep
+			// the console accept path and look like an unknown token here.
+			return invitationChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(domain.ErrInvitationNotFound())
+		}
+		userID := invite.UserActivation.UserID
+		if pinnedUser != nil && pinnedUser.UserID != userID {
+			return invitationChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(
+				domain.ErrAuthAttemptInvalidRequest().WithMessage("The invitation does not match the identified user."),
+			)
+		}
+		// Invitation stays pending until a credential mutation accepts it.
+		// Pin the user factor in the same success transaction as the
+		// invitation factor (discoverable passkey does the same for user).
+		invitationFactor := attempt.SetInvitationFactor(invite.ID)
+		userFactor := attempt.SetUserFactor(&domain.User{ID: userID})
+		txExtra := func(ctx context.Context, stmts AllStatements) error {
+			if pinnedUser != nil {
+				return nil
+			}
+			_, err := recordDirectAuthFactor(ctx, stmts, attempt, userFactor)
+			return err
+		}
+		return invitationChallenge, invitationFactor, txExtra, nil
 
 	case PasswordProof:
 		passwordChallenge, userFactor, err := attempt.PreparePasswordVerification(challengeID)
@@ -1120,6 +1178,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		// only). Re-enrolling on an authenticated attempt must not rewrite
 		// the proof-backed user check or emit a synthetic check event.
 		_, hadUserFactor := domain.CheckAs[*domain.AuthFactorUser](attempt, domain.AuthCheckTypeUser)
+		invitation, hasInvitation := domain.CheckAs[*domain.AuthFactorInvitation](attempt, domain.AuthCheckTypeInvitation)
 		factor := attempt.SetPasskeyRegistrationFactor(newPasskey)
 		userFactor := attempt.SetUserFactor(&domain.User{ID: registrationChallenge.UserID})
 		txExtra := func(ctx context.Context, stmts AllStatements) error {
@@ -1137,6 +1196,17 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			factor.Name = newPasskey.Name
 			if !hadUserFactor {
 				if _, err := recordDirectAuthFactor(ctx, stmts, attempt, userFactor); err != nil {
+					return err
+				}
+			}
+			if hasInvitation && !registrationChallenge.Provisional {
+				// Invite passkey path: accepting the invitation is the same
+				// credential-establishment moment as reset_credential.
+				if err := (&acceptInvitationAction{
+					projectID:    attempt.ProjectID,
+					invitationID: invitation.InvitationID,
+					userID:       registrationChallenge.UserID,
+				}).Apply(ctx, stmts); err != nil {
 					return err
 				}
 			}

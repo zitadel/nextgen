@@ -21084,6 +21084,7 @@ type CompleteUserPasskeyRegistrationErrorResponse struct {
 	AuthUnauthorized            AuthUnauthorized
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
+	InvNotFound                 InvNotFound
 	NotImplemented              NotImplemented
 	ReqInvalid                  ReqInvalid
 	Unavailable                 Unavailable
@@ -21111,6 +21112,7 @@ const (
 	AuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse            CompleteUserPasskeyRegistrationErrorResponseType = "auth.unauthorized"
 	EvtInvalidCompleteUserPasskeyRegistrationErrorResponse                  CompleteUserPasskeyRegistrationErrorResponseType = "evt.invalid"
 	InternalCompleteUserPasskeyRegistrationErrorResponse                    CompleteUserPasskeyRegistrationErrorResponseType = "internal"
+	InvNotFoundCompleteUserPasskeyRegistrationErrorResponse                 CompleteUserPasskeyRegistrationErrorResponseType = "inv.not_found"
 	NotImplementedCompleteUserPasskeyRegistrationErrorResponse              CompleteUserPasskeyRegistrationErrorResponseType = "not_implemented"
 	ReqInvalidCompleteUserPasskeyRegistrationErrorResponse                  CompleteUserPasskeyRegistrationErrorResponseType = "req.invalid"
 	UnavailableCompleteUserPasskeyRegistrationErrorResponse                 CompleteUserPasskeyRegistrationErrorResponseType = "unavailable"
@@ -21171,6 +21173,11 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) IsEvtInvalid() bool {
 // IsInternal reports whether CompleteUserPasskeyRegistrationErrorResponse is Internal.
 func (s CompleteUserPasskeyRegistrationErrorResponse) IsInternal() bool {
 	return s.Type == InternalCompleteUserPasskeyRegistrationErrorResponse
+}
+
+// IsInvNotFound reports whether CompleteUserPasskeyRegistrationErrorResponse is InvNotFound.
+func (s CompleteUserPasskeyRegistrationErrorResponse) IsInvNotFound() bool {
+	return s.Type == InvNotFoundCompleteUserPasskeyRegistrationErrorResponse
 }
 
 // IsNotImplemented reports whether CompleteUserPasskeyRegistrationErrorResponse is NotImplemented.
@@ -21430,6 +21437,27 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) GetInternal() (v Internal,
 func NewInternalCompleteUserPasskeyRegistrationErrorResponse(v Internal) CompleteUserPasskeyRegistrationErrorResponse {
 	var s CompleteUserPasskeyRegistrationErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetInvNotFound sets CompleteUserPasskeyRegistrationErrorResponse to InvNotFound.
+func (s *CompleteUserPasskeyRegistrationErrorResponse) SetInvNotFound(v InvNotFound) {
+	s.Type = InvNotFoundCompleteUserPasskeyRegistrationErrorResponse
+	s.InvNotFound = v
+}
+
+// GetInvNotFound returns InvNotFound and true boolean if CompleteUserPasskeyRegistrationErrorResponse is InvNotFound.
+func (s CompleteUserPasskeyRegistrationErrorResponse) GetInvNotFound() (v InvNotFound, ok bool) {
+	if !s.IsInvNotFound() {
+		return v, false
+	}
+	return s.InvNotFound, true
+}
+
+// NewInvNotFoundCompleteUserPasskeyRegistrationErrorResponse returns new CompleteUserPasskeyRegistrationErrorResponse from InvNotFound.
+func NewInvNotFoundCompleteUserPasskeyRegistrationErrorResponse(v InvNotFound) CompleteUserPasskeyRegistrationErrorResponse {
+	var s CompleteUserPasskeyRegistrationErrorResponse
+	s.SetInvNotFound(v)
 	return s
 }
 
@@ -25550,6 +25578,7 @@ const (
 	CreateFlowRequestPurposeProfiling   CreateFlowRequestPurpose = "profiling"
 	CreateFlowRequestPurposeReauth      CreateFlowRequestPurpose = "reauth"
 	CreateFlowRequestPurposeLinkAccount CreateFlowRequestPurpose = "link_account"
+	CreateFlowRequestPurposeInvite      CreateFlowRequestPurpose = "invite"
 )
 
 // AllValues returns all CreateFlowRequestPurpose values.
@@ -25561,6 +25590,7 @@ func (CreateFlowRequestPurpose) AllValues() []CreateFlowRequestPurpose {
 		CreateFlowRequestPurposeProfiling,
 		CreateFlowRequestPurposeReauth,
 		CreateFlowRequestPurposeLinkAccount,
+		CreateFlowRequestPurposeInvite,
 	}
 }
 
@@ -25578,6 +25608,8 @@ func (s CreateFlowRequestPurpose) MarshalText() ([]byte, error) {
 	case CreateFlowRequestPurposeReauth:
 		return []byte(s), nil
 	case CreateFlowRequestPurposeLinkAccount:
+		return []byte(s), nil
+	case CreateFlowRequestPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -25604,6 +25636,9 @@ func (s *CreateFlowRequestPurpose) UnmarshalText(data []byte) error {
 		return nil
 	case CreateFlowRequestPurposeLinkAccount:
 		*s = CreateFlowRequestPurposeLinkAccount
+		return nil
+	case CreateFlowRequestPurposeInvite:
+		*s = CreateFlowRequestPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -42081,6 +42116,8 @@ type FlowDefinitionStep struct {
 	//  - create_user_with_sso: creates the user record from the identity an external provider returned and
 	//    the values the step collected, and links it to that identity. A unique value another user holds
 	//    binds that user and routes user_already_exists instead.
+	//  - reset_credential: sets a password on the resolved user (invite / recovery) and records the
+	//    password factor on the auth attempt.
 	OnSuccess OptFlowDefinitionStepOnSuccess `json:"on_success"`
 	// Marks this as a terminal step. Tells the frontend what to do:
 	//
@@ -42254,11 +42291,14 @@ func (s *FlowDefinitionStepGates) init() FlowDefinitionStepGates {
 //   - create_user_with_sso: creates the user record from the identity an external provider returned and
 //     the values the step collected, and links it to that identity. A unique value another user holds
 //     binds that user and routes user_already_exists instead.
+//   - reset_credential: sets a password on the resolved user (invite / recovery) and records the
+//     password factor on the auth attempt.
 type FlowDefinitionStepOnSuccess string
 
 const (
 	FlowDefinitionStepOnSuccessCreateUser        FlowDefinitionStepOnSuccess = "create_user"
 	FlowDefinitionStepOnSuccessCreateUserWithSSO FlowDefinitionStepOnSuccess = "create_user_with_sso"
+	FlowDefinitionStepOnSuccessResetCredential   FlowDefinitionStepOnSuccess = "reset_credential"
 )
 
 // AllValues returns all FlowDefinitionStepOnSuccess values.
@@ -42266,6 +42306,7 @@ func (FlowDefinitionStepOnSuccess) AllValues() []FlowDefinitionStepOnSuccess {
 	return []FlowDefinitionStepOnSuccess{
 		FlowDefinitionStepOnSuccessCreateUser,
 		FlowDefinitionStepOnSuccessCreateUserWithSSO,
+		FlowDefinitionStepOnSuccessResetCredential,
 	}
 }
 
@@ -42275,6 +42316,8 @@ func (s FlowDefinitionStepOnSuccess) MarshalText() ([]byte, error) {
 	case FlowDefinitionStepOnSuccessCreateUser:
 		return []byte(s), nil
 	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
+		return []byte(s), nil
+	case FlowDefinitionStepOnSuccessResetCredential:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -42289,6 +42332,9 @@ func (s *FlowDefinitionStepOnSuccess) UnmarshalText(data []byte) error {
 		return nil
 	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
 		*s = FlowDefinitionStepOnSuccessCreateUserWithSSO
+		return nil
+	case FlowDefinitionStepOnSuccessResetCredential:
+		*s = FlowDefinitionStepOnSuccessResetCredential
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -42430,6 +42476,7 @@ const (
 	FlowDefinitionStepTransitionsItemPurposeProfiling   FlowDefinitionStepTransitionsItemPurpose = "profiling"
 	FlowDefinitionStepTransitionsItemPurposeReauth      FlowDefinitionStepTransitionsItemPurpose = "reauth"
 	FlowDefinitionStepTransitionsItemPurposeLinkAccount FlowDefinitionStepTransitionsItemPurpose = "link_account"
+	FlowDefinitionStepTransitionsItemPurposeInvite      FlowDefinitionStepTransitionsItemPurpose = "invite"
 )
 
 // AllValues returns all FlowDefinitionStepTransitionsItemPurpose values.
@@ -42441,6 +42488,7 @@ func (FlowDefinitionStepTransitionsItemPurpose) AllValues() []FlowDefinitionStep
 		FlowDefinitionStepTransitionsItemPurposeProfiling,
 		FlowDefinitionStepTransitionsItemPurposeReauth,
 		FlowDefinitionStepTransitionsItemPurposeLinkAccount,
+		FlowDefinitionStepTransitionsItemPurposeInvite,
 	}
 }
 
@@ -42458,6 +42506,8 @@ func (s FlowDefinitionStepTransitionsItemPurpose) MarshalText() ([]byte, error) 
 	case FlowDefinitionStepTransitionsItemPurposeReauth:
 		return []byte(s), nil
 	case FlowDefinitionStepTransitionsItemPurposeLinkAccount:
+		return []byte(s), nil
+	case FlowDefinitionStepTransitionsItemPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -42484,6 +42534,9 @@ func (s *FlowDefinitionStepTransitionsItemPurpose) UnmarshalText(data []byte) er
 		return nil
 	case FlowDefinitionStepTransitionsItemPurposeLinkAccount:
 		*s = FlowDefinitionStepTransitionsItemPurposeLinkAccount
+		return nil
+	case FlowDefinitionStepTransitionsItemPurposeInvite:
+		*s = FlowDefinitionStepTransitionsItemPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -44987,6 +45040,7 @@ const (
 	FlowStepPurposeProfiling   FlowStepPurpose = "profiling"
 	FlowStepPurposeReauth      FlowStepPurpose = "reauth"
 	FlowStepPurposeLinkAccount FlowStepPurpose = "link_account"
+	FlowStepPurposeInvite      FlowStepPurpose = "invite"
 )
 
 // AllValues returns all FlowStepPurpose values.
@@ -44998,6 +45052,7 @@ func (FlowStepPurpose) AllValues() []FlowStepPurpose {
 		FlowStepPurposeProfiling,
 		FlowStepPurposeReauth,
 		FlowStepPurposeLinkAccount,
+		FlowStepPurposeInvite,
 	}
 }
 
@@ -45015,6 +45070,8 @@ func (s FlowStepPurpose) MarshalText() ([]byte, error) {
 	case FlowStepPurposeReauth:
 		return []byte(s), nil
 	case FlowStepPurposeLinkAccount:
+		return []byte(s), nil
+	case FlowStepPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -45041,6 +45098,9 @@ func (s *FlowStepPurpose) UnmarshalText(data []byte) error {
 		return nil
 	case FlowStepPurposeLinkAccount:
 		*s = FlowStepPurposeLinkAccount
+		return nil
+	case FlowStepPurposeInvite:
+		*s = FlowStepPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -68402,6 +68462,7 @@ const (
 	ListFlowDefinitionsPurposeProfiling   ListFlowDefinitionsPurpose = "profiling"
 	ListFlowDefinitionsPurposeReauth      ListFlowDefinitionsPurpose = "reauth"
 	ListFlowDefinitionsPurposeLinkAccount ListFlowDefinitionsPurpose = "link_account"
+	ListFlowDefinitionsPurposeInvite      ListFlowDefinitionsPurpose = "invite"
 )
 
 // AllValues returns all ListFlowDefinitionsPurpose values.
@@ -68413,6 +68474,7 @@ func (ListFlowDefinitionsPurpose) AllValues() []ListFlowDefinitionsPurpose {
 		ListFlowDefinitionsPurposeProfiling,
 		ListFlowDefinitionsPurposeReauth,
 		ListFlowDefinitionsPurposeLinkAccount,
+		ListFlowDefinitionsPurposeInvite,
 	}
 }
 
@@ -68430,6 +68492,8 @@ func (s ListFlowDefinitionsPurpose) MarshalText() ([]byte, error) {
 	case ListFlowDefinitionsPurposeReauth:
 		return []byte(s), nil
 	case ListFlowDefinitionsPurposeLinkAccount:
+		return []byte(s), nil
+	case ListFlowDefinitionsPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -68456,6 +68520,9 @@ func (s *ListFlowDefinitionsPurpose) UnmarshalText(data []byte) error {
 		return nil
 	case ListFlowDefinitionsPurposeLinkAccount:
 		*s = ListFlowDefinitionsPurposeLinkAccount
+		return nil
+	case ListFlowDefinitionsPurposeInvite:
+		*s = ListFlowDefinitionsPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -129426,6 +129493,7 @@ type SubmitFlowStepErrorResponse struct {
 	IdpScopesMissingOpenid      IdpScopesMissingOpenid
 	Internal                    Internal
 	TknInvalid                  TknInvalid
+	InvNotFound                 InvNotFound
 	NotImplemented              NotImplemented
 	ProjLastOwner               ProjLastOwner
 	ProjOriginNotAllowed        ProjOriginNotAllowed
@@ -129486,6 +129554,7 @@ const (
 	IdpScopesMissingOpenidSubmitFlowStepErrorResponse      SubmitFlowStepErrorResponseType = "idp.scopes_missing_openid"
 	InternalSubmitFlowStepErrorResponse                    SubmitFlowStepErrorResponseType = "internal"
 	TknInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "tkn.invalid"
+	InvNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "inv.not_found"
 	NotImplementedSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "not_implemented"
 	ProjLastOwnerSubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "proj.last_owner"
 	ProjOriginNotAllowedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "proj.origin_not_allowed"
@@ -129679,6 +129748,11 @@ func (s SubmitFlowStepErrorResponse) IsInternal() bool {
 // IsTknInvalid reports whether SubmitFlowStepErrorResponse is TknInvalid.
 func (s SubmitFlowStepErrorResponse) IsTknInvalid() bool {
 	return s.Type == TknInvalidSubmitFlowStepErrorResponse
+}
+
+// IsInvNotFound reports whether SubmitFlowStepErrorResponse is InvNotFound.
+func (s SubmitFlowStepErrorResponse) IsInvNotFound() bool {
+	return s.Type == InvNotFoundSubmitFlowStepErrorResponse
 }
 
 // IsNotImplemented reports whether SubmitFlowStepErrorResponse is NotImplemented.
@@ -130503,6 +130577,27 @@ func (s SubmitFlowStepErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
 func NewTknInvalidSubmitFlowStepErrorResponse(v TknInvalid) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetTknInvalid(v)
+	return s
+}
+
+// SetInvNotFound sets SubmitFlowStepErrorResponse to InvNotFound.
+func (s *SubmitFlowStepErrorResponse) SetInvNotFound(v InvNotFound) {
+	s.Type = InvNotFoundSubmitFlowStepErrorResponse
+	s.InvNotFound = v
+}
+
+// GetInvNotFound returns InvNotFound and true boolean if SubmitFlowStepErrorResponse is InvNotFound.
+func (s SubmitFlowStepErrorResponse) GetInvNotFound() (v InvNotFound, ok bool) {
+	if !s.IsInvNotFound() {
+		return v, false
+	}
+	return s.InvNotFound, true
+}
+
+// NewInvNotFoundSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from InvNotFound.
+func NewInvNotFoundSubmitFlowStepErrorResponse(v InvNotFound) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetInvNotFound(v)
 	return s
 }
 
@@ -142373,6 +142468,7 @@ type VerifyAuthAttemptChallengeErrorResponse struct {
 	AuthUnauthorized            AuthUnauthorized
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
+	InvNotFound                 InvNotFound
 	NotImplemented              NotImplemented
 	ReqInvalid                  ReqInvalid
 	Unavailable                 Unavailable
@@ -142400,6 +142496,7 @@ const (
 	AuthUnauthorizedVerifyAuthAttemptChallengeErrorResponse            VerifyAuthAttemptChallengeErrorResponseType = "auth.unauthorized"
 	EvtInvalidVerifyAuthAttemptChallengeErrorResponse                  VerifyAuthAttemptChallengeErrorResponseType = "evt.invalid"
 	InternalVerifyAuthAttemptChallengeErrorResponse                    VerifyAuthAttemptChallengeErrorResponseType = "internal"
+	InvNotFoundVerifyAuthAttemptChallengeErrorResponse                 VerifyAuthAttemptChallengeErrorResponseType = "inv.not_found"
 	NotImplementedVerifyAuthAttemptChallengeErrorResponse              VerifyAuthAttemptChallengeErrorResponseType = "not_implemented"
 	ReqInvalidVerifyAuthAttemptChallengeErrorResponse                  VerifyAuthAttemptChallengeErrorResponseType = "req.invalid"
 	UnavailableVerifyAuthAttemptChallengeErrorResponse                 VerifyAuthAttemptChallengeErrorResponseType = "unavailable"
@@ -142460,6 +142557,11 @@ func (s VerifyAuthAttemptChallengeErrorResponse) IsEvtInvalid() bool {
 // IsInternal reports whether VerifyAuthAttemptChallengeErrorResponse is Internal.
 func (s VerifyAuthAttemptChallengeErrorResponse) IsInternal() bool {
 	return s.Type == InternalVerifyAuthAttemptChallengeErrorResponse
+}
+
+// IsInvNotFound reports whether VerifyAuthAttemptChallengeErrorResponse is InvNotFound.
+func (s VerifyAuthAttemptChallengeErrorResponse) IsInvNotFound() bool {
+	return s.Type == InvNotFoundVerifyAuthAttemptChallengeErrorResponse
 }
 
 // IsNotImplemented reports whether VerifyAuthAttemptChallengeErrorResponse is NotImplemented.
@@ -142719,6 +142821,27 @@ func (s VerifyAuthAttemptChallengeErrorResponse) GetInternal() (v Internal, ok b
 func NewInternalVerifyAuthAttemptChallengeErrorResponse(v Internal) VerifyAuthAttemptChallengeErrorResponse {
 	var s VerifyAuthAttemptChallengeErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetInvNotFound sets VerifyAuthAttemptChallengeErrorResponse to InvNotFound.
+func (s *VerifyAuthAttemptChallengeErrorResponse) SetInvNotFound(v InvNotFound) {
+	s.Type = InvNotFoundVerifyAuthAttemptChallengeErrorResponse
+	s.InvNotFound = v
+}
+
+// GetInvNotFound returns InvNotFound and true boolean if VerifyAuthAttemptChallengeErrorResponse is InvNotFound.
+func (s VerifyAuthAttemptChallengeErrorResponse) GetInvNotFound() (v InvNotFound, ok bool) {
+	if !s.IsInvNotFound() {
+		return v, false
+	}
+	return s.InvNotFound, true
+}
+
+// NewInvNotFoundVerifyAuthAttemptChallengeErrorResponse returns new VerifyAuthAttemptChallengeErrorResponse from InvNotFound.
+func NewInvNotFoundVerifyAuthAttemptChallengeErrorResponse(v InvNotFound) VerifyAuthAttemptChallengeErrorResponse {
+	var s VerifyAuthAttemptChallengeErrorResponse
+	s.SetInvNotFound(v)
 	return s
 }
 

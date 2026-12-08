@@ -708,7 +708,7 @@ func TestValidateFlowDefinition(t *testing.T) {
 					Name:          "login",
 					SchemaVersion: "1.0.0",
 					UserSchema:    "https://tenant.com/schemas/my-user.json",
-					Purposes:      map[domain.FlowDefinitionPurpose]string{6: "step_1"},
+					Purposes:      map[domain.FlowDefinitionPurpose]string{99: "step_1"},
 					Audience: domain.FlowDefinitionAudience{
 						AppIDs:  []string{"app1"},
 						TeamIDs: []string{"team1"},
@@ -731,7 +731,7 @@ func TestValidateFlowDefinition(t *testing.T) {
 					},
 				},
 			},
-			wantErr: domain.ErrFlowDefinitionInvalid(`'FlowDefinitionPurpose(6)' is not a valid purpose`, nil),
+			wantErr: domain.ErrFlowDefinitionInvalid(`'FlowDefinitionPurpose(99)' is not a valid purpose`, nil),
 		},
 		{
 			name: "invalid flow with no entry step",

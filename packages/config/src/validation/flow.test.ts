@@ -1285,8 +1285,9 @@ describe("drift audit (Go validator)", () => {
     // Mirrors ON_SUCCESS_MANIFESTS in validate.ts (keys and kinds): an
     // on_success gaining a manifest in Go without a port here skips its
     // collected-upstream check at plan time.
-    expect(cases).toEqual(["create_user"]);
+    expect(cases).toEqual(["create_user", "reset_credential"]);
     expect(body).toContain("FlowFieldChallengeIdentifier, FlowFieldChallengePassword");
+    expect(body).toContain("FlowFieldChallengePassword");
   });
 });
 
