@@ -47,6 +47,7 @@ import {
   parseUserStatus,
   pinnedColumns,
   toUserRow,
+  type UserRow,
 } from "@/features/users/list";
 import { Page } from "@/components/layout";
 import { searchTerm } from "@/lib/search-params";
@@ -59,6 +60,7 @@ import {
   keepLinkPress,
 } from "@/features/users/components/columns-context-menu";
 import { TeamCell } from "@/features/users/components/team-cell";
+import { AddToTeamDialog } from "@/features/teams/components/add-member-dialog";
 import { UserRowActions } from "@/features/users/components/user-row-actions";
 
 /** The filter's earlier `Latest only` choice; the newest revision is picked by its id now. */
@@ -134,6 +136,7 @@ function UsersScreen() {
 
   const [columns, setColumns] = useState(loaded.columns);
   const [teamsExpanded, setTeamsExpanded] = useState(loaded.teamsExpanded);
+  const [addingToTeam, setAddingToTeam] = useState<UserRow>();
   useEffect(() => {
     setColumns(loaded.columns);
     setTeamsExpanded(loaded.teamsExpanded);
@@ -384,6 +387,7 @@ function UsersScreen() {
                       <UserRowActions
                         userId={user.id}
                         name={user.name}
+                        onAddToTeam={() => setAddingToTeam(user)}
                         onDeleted={() => router.invalidate()}
                       />
                     </TableCell>
@@ -396,6 +400,18 @@ function UsersScreen() {
       </ColumnsContextMenu>
       {/* Full width and `secondary`, 24px under the table, not a centred pill. */}
       <LoadMore paging={paging} />
+      {/* One dialog for the list, opened by a row's menu. */}
+      {addingToTeam && (
+        <AddToTeamDialog
+          user={addingToTeam}
+          memberOf={addingToTeam.teams
+            .filter((team) => team.status === "active")
+            .map((team) => team.id)}
+          open
+          onOpenChange={(open) => !open && setAddingToTeam(undefined)}
+          onAdded={() => router.invalidate()}
+        />
+      )}
     </Page>
   );
 }

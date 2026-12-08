@@ -9,6 +9,13 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { type PickedUser, UserPicker } from "@/features/users/components/user-picker";
 import { useSubmit } from "@/hooks/use-submit";
 
+import { type PickedTeam, TeamPicker } from "./team-picker";
+
+interface Named {
+  id: string;
+  name: string;
+}
+
 /**
  * Adds an existing user of the project to a team (#3413), where Add user
  * creates a new one in it.
@@ -41,26 +48,85 @@ export function AddMemberDialog({
       description={`Add a user of this project to ${team.name}.`}
       width="sm"
     >
-      <AddMemberForm team={team} onAdded={onAdded} onClose={() => setOpen(false)} />
+      <MembershipForm<PickedUser>
+        label="User"
+        submitLabel="Add member"
+        picker={(props) => <UserPicker {...props} excludeTeamId={team.id} />}
+        membership={(user) => ({ team, user })}
+        onAdded={onAdded}
+        onClose={() => setOpen(false)}
+      />
     </FormDialog>
   );
 }
 
-function AddMemberForm({
-  team,
+/**
+ * The same write from the user's side: adds one user to a team picked from
+ * the project's active teams. `memberOf` are the teams the user is known to
+ * be on, which the picker leaves out.
+ */
+export function AddToTeamDialog({
+  user,
+  memberOf,
+  open,
+  onOpenChange,
+  onAdded,
+}: {
+  user: Named;
+  memberOf: string[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Runs after the user was added. */
+  onAdded: () => void | Promise<void>;
+}) {
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Add to team"
+      description={`Add ${user.name} to a team of this project.`}
+      width="sm"
+    >
+      <MembershipForm<PickedTeam>
+        label="Team"
+        submitLabel="Add to team"
+        picker={(props) => <TeamPicker {...props} excludeIds={memberOf} />}
+        membership={(team) => ({ team, user })}
+        onAdded={onAdded}
+        onClose={() => onOpenChange(false)}
+      />
+    </FormDialog>
+  );
+}
+
+/** One picker and the membership write, shared by both dialogs. */
+function MembershipForm<Picked>({
+  label,
+  submitLabel,
+  picker,
+  membership,
   onAdded,
   onClose,
 }: {
-  team: { id: string; name: string };
+  label: string;
+  submitLabel: string;
+  picker: (props: {
+    id: string;
+    selected: Picked | undefined;
+    onSelect: (picked: Picked) => void;
+  }) => ReactNode;
+  /** The team and the user a pick makes a membership of. */
+  membership: (picked: Picked) => { team: Named; user: Named };
   onAdded: () => void | Promise<void>;
   onClose: () => void;
 }) {
-  const userId = useId();
-  const [user, setUser] = useState<PickedUser | undefined>(undefined);
+  const fieldId = useId();
+  const [picked, setPicked] = useState<Picked | undefined>(undefined);
   const add = useSubmit(async () => {
-    // Unreachable from the form, whose submit is disabled until a user is
+    // Unreachable from the form, whose submit is disabled until something is
     // picked; it narrows the type.
-    if (!user) return;
+    if (picked === undefined) return;
+    const { team, user } = membership(picked);
     await api.createTeamMembership(team.id, { user_id: user.id });
     toast.success(`${user.name} added to ${team.name}`);
     await onAdded();
@@ -77,16 +143,15 @@ function AddMemberForm({
     <form className="contents" onSubmit={submit}>
       <div className={FORM_DIALOG_BODY}>
         <Field>
-          <FieldLabel htmlFor={userId}>User</FieldLabel>
-          <UserPicker
-            id={userId}
-            excludeTeamId={team.id}
-            selected={user}
-            onSelect={(picked) => {
-              setUser(picked);
+          <FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
+          {picker({
+            id: fieldId,
+            selected: picked,
+            onSelect: (next) => {
+              setPicked(next);
               add.clearError();
-            }}
-          />
+            },
+          })}
         </Field>
         <FormError message={add.error} />
       </div>
@@ -100,8 +165,13 @@ function AddMemberForm({
         >
           Cancel
         </Button>
-        <Button type="submit" className="px-2.5" loading={add.pending} disabled={!user}>
-          Add member
+        <Button
+          type="submit"
+          className="px-2.5"
+          loading={add.pending}
+          disabled={picked === undefined}
+        >
+          {submitLabel}
         </Button>
       </FormDialogFooter>
     </form>

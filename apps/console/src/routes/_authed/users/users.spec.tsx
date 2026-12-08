@@ -1202,6 +1202,64 @@ describe("users screen", () => {
     expect(soloCells.at(-3)).toHaveTextContent("—");
   });
 
+  it("adds a user to a team picked from the row's menu, leaving out their own", async () => {
+    recordQueries(() =>
+      HttpResponse.json({
+        users: [
+          {
+            id: "user_1",
+            identifier: "maya@acme.com",
+            identifier_property: "email",
+            attributes: { email: "maya@acme.com" },
+            teams: [{ id: "team_1", name: "Acme Web", membership_status: "active" }],
+          },
+        ],
+      }),
+    );
+    const teamQueries: Record<string, unknown>[] = [];
+    let added: { url: string; body: unknown } | undefined;
+    server.use(
+      http.post("*/api/v1/teams/query", async ({ request }) => {
+        teamQueries.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({
+          teams: [
+            { id: "team_1", name: "Acme Web", status: "active" },
+            { id: "team_2", name: "Platform", status: "active" },
+          ],
+        });
+      }),
+      http.post("*/api/v1/teams/:teamId/memberships", async ({ request }) => {
+        added = { url: new URL(request.url).pathname, body: await request.json() };
+        return HttpResponse.json({ team_id: "team_2", user_id: "user_1", status: "active" });
+      }),
+    );
+    await renderUsers();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for maya@acme.com" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add to team" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add to team" }));
+    const submit = dialog.getByRole("button", { name: "Add to team" });
+    expect(submit).toBeDisabled();
+
+    await userEvent.click(dialog.getByRole("combobox", { name: "Team" }));
+    // Only active teams are asked for, and the one Maya is on is left out.
+    expect(await screen.findByRole("option", { name: "Platform" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Acme Web" })).not.toBeInTheDocument();
+    expect(teamQueries.at(-1)?.filter).toEqual([
+      { field: "status", operation: "equals", value: "active" },
+    ]);
+    await userEvent.click(screen.getByRole("option", { name: "Platform" }));
+    await userEvent.click(submit);
+
+    await waitFor(() =>
+      expect(added).toEqual({
+        url: "/api/v1/teams/team_2/memberships",
+        body: { user_id: "user_1" },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   it("says when a user is on more teams than the row carries", async () => {
     // The embedded list is capped and cannot be paged, so the cap must not read
     // as the whole roster.
