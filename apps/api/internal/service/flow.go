@@ -211,21 +211,11 @@ func (s *flowService) resolveFlowSession(ctx context.Context, req StartFlowReque
 	if err != nil {
 		return "", fmt.Errorf("flow service: create anonymous session: %w", err)
 	}
-	// CreateSession mints a session token; record both as SessionService.Create
-	// does, in one transaction with the row.
-	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		if err := tx.Statements().CreateSession(ctx, session); err != nil {
-			return err
-		}
-		if err := emitSessionEstablished(ctx, tx.Statements(), session); err != nil {
-			return err
-		}
-		if session.TokenID != "" {
-			return emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, "")
-		}
-		return nil
-	})
-	if err != nil {
+	// A building shell only links the attempt to a session id for in-place
+	// exchange. Its token never reaches a client, so it writes no
+	// session.established / auth.token.issued — those belong to the exchange
+	// (and to SessionService.Create when a client holds the token).
+	if err := s.v2Pool.Statements().CreateBuildingSession(ctx, session); err != nil {
 		return "", fmt.Errorf("flow service: persist anonymous session: %w", err)
 	}
 	return session.ID, nil

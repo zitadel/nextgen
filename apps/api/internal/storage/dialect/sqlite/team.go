@@ -197,9 +197,9 @@ func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, i
 			changed.DeactivatedUserIDs = append(changed.DeactivatedUserIDs, userID)
 			return nil
 		}
-		// Users before memberships: LockUserAccess locks a deleted user's row
-		// then their memberships, so locking owned users here first keeps the
-		// two cascades from deadlocking when Postgres is the dialect.
+		// Users before memberships: keep the step order in step with Postgres
+		// (LockUserAccess locks users then memberships). SQLite itself cannot
+		// deadlock here with one writer.
 		if err := query(deactivateTeamOwnedUsersStmt, user, userDeactivated, now, projectID, id, userDeactivated); err != nil {
 			return err
 		}

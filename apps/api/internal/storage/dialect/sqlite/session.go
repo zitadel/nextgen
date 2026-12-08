@@ -37,6 +37,18 @@ func newSessionStatements(client queryExecutor) sessionStatements {
 // CreateSession implements [service.SessionStatements].
 func (ss sessionStatements) CreateSession(ctx context.Context, session *domain.Session) error {
 	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
+		inner := sessionStatements{statement: statement{client: tx}}
+		if err := inner.InsertSession(ctx, session); err != nil {
+			return err
+		}
+		_, err := inner.CreateSessionToken(ctx, session, "")
+		return err
+	})
+}
+
+// CreateBuildingSession implements [service.SessionStatements].
+func (ss sessionStatements) CreateBuildingSession(ctx context.Context, session *domain.Session) error {
+	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
 		return sessionStatements{statement: statement{client: tx}}.InsertSession(ctx, session)
 	})
 }
@@ -259,9 +271,6 @@ func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.S
 	session.CreatedAt = timeFromUnixNano(createdNano)
 	session.UpdatedAt = timeFromUnixNano(updatedNano)
 	session.ExpiresAt = timeFromUnixNano(expiresNano)
-	if _, err := ss.CreateSessionToken(ctx, session, ""); err != nil {
-		return err
-	}
 	rsi := newResourceScopeStatements(ss.client)
 	return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSession, session.ProjectID, session.ID))
 }

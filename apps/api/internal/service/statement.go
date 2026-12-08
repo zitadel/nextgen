@@ -521,6 +521,10 @@ type SessionStatements interface {
 	// CreateSession inserts user_agent (optional), session, and session token.
 	// It wraps the multi-write steps in withTransaction.
 	CreateSession(ctx context.Context, entity *domain.Session) error
+	// CreateBuildingSession inserts user_agent (optional) and session with no
+	// token. Used for a login-flow shell whose id only links the attempt;
+	// ExchangeSession mints the first token a client can hold.
+	CreateBuildingSession(ctx context.Context, entity *domain.Session) error
 	// ExchangeSession promotes verified auth-attempt checks onto a session
 	// (create or upgrade), rotates the session token, and deletes the attempt.
 	// It wraps the multi-write steps in withTransaction.

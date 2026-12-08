@@ -47,6 +47,17 @@ func newSessionStatements(client queryExecutor) sessionStatements {
 
 func (ss sessionStatements) CreateSession(ctx context.Context, session *domain.Session) error {
 	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
+		inner := sessionStatements{statement: statement{client: tx}}
+		if err := inner.InsertSession(ctx, session); err != nil {
+			return err
+		}
+		_, err := inner.CreateSessionToken(ctx, session, "")
+		return err
+	})
+}
+
+func (ss sessionStatements) CreateBuildingSession(ctx context.Context, session *domain.Session) error {
+	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
 		return sessionStatements{statement: statement{client: tx}}.InsertSession(ctx, session)
 	})
 }
@@ -264,9 +275,6 @@ func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.S
 		Scan(&session.CreatedAt, &session.UpdatedAt, &session.ExpiresAt)
 	if err != nil {
 		return fmt.Errorf("failed to insert session: %w", wrapError(err))
-	}
-	if _, err := ss.CreateSessionToken(ctx, session, ""); err != nil {
-		return err
 	}
 	rsi := newResourceScopeStatements(ss.client)
 	return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSession, session.ProjectID, session.ID))

@@ -37,7 +37,7 @@ func stubDBWithSchemas(t *testing.T, schemas ...*domain.JSONSchema) *service.DB 
 	stmts.EXPECT().NewManagedID(gomock.Any()).DoAndReturn(func(prefix string) (string, error) {
 		return ids.New(prefix)
 	}).AnyTimes()
-	stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, sess *domain.Session) error {
+	stmts.EXPECT().CreateBuildingSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, sess *domain.Session) error {
 		if sess.ID == "" {
 			sess.ID = "sess_1" // storage assigns the id; simulate it here
 		}
@@ -45,20 +45,7 @@ func stubDBWithSchemas(t *testing.T, schemas ...*domain.JSONSchema) *service.DB 
 	}).AnyTimes()
 	stubUserSchemas(stmts, schemas...)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
-	allowAnonymousSessionTransaction(ctrl, pool, stmts)
 	return service.NewPool(pool)
-}
-
-// allowAnonymousSessionTransaction lets resolveFlowSession create a session
-// inside a transaction and write session.established / auth.token.issued.
-func allowAnonymousSessionTransaction(ctrl *gomock.Controller, pool *servicemocks.MockPool, stmts *servicemocks.MockAllStatements) {
-	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
-	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
-	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
-			return fn(ctx, statementer)
-		}).AnyTimes()
-	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 }
 
 // testUserSchema is the schema newDef's definitions name.
@@ -521,7 +508,7 @@ func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
 		pool := servicemocks.NewMockPool(ctrl)
 		stmts := servicemocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().NewManagedID(gomock.Any()).Return("flow_1", nil).AnyTimes()
-		stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+		stmts.EXPECT().CreateBuildingSession(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 		stubUserSchemas(stmts, testUserSchema)
 		if authRequestID != nil {
 			read := stmts.EXPECT().GetAuthRequest(gomock.Any(), def.ProjectID, *authRequestID)
@@ -532,7 +519,6 @@ func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
 			}
 		}
 		pool.EXPECT().Statements().Return(stmts).AnyTimes()
-		allowAnonymousSessionTransaction(ctrl, pool, stmts)
 		svc := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, requestClients{
 			"client_1": {ApplicationID: "app_1", Name: "Acme Reports", FirstParty: true},
 		})
@@ -693,7 +679,7 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 			pool := servicemocks.NewMockPool(ctrl)
 			stmts := servicemocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().NewManagedID(gomock.Any()).Return("flow_1", nil).AnyTimes()
-			stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+			stmts.EXPECT().CreateBuildingSession(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 			stubUserSchemas(stmts, testUserSchema)
 			if tt.session != nil || tt.sessionErr != nil {
 				stmts.EXPECT().GetSessionByID(gomock.Any(), def.ProjectID, "sess_live").Return(tt.session, tt.sessionErr)
@@ -707,7 +693,6 @@ func TestFlowService_Start_TheBrowsersSessionAnswers(t *testing.T) {
 				}
 			}
 			pool.EXPECT().Statements().Return(stmts).AnyTimes()
-			allowAnonymousSessionTransaction(ctrl, pool, stmts)
 
 			_, err := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil).Start(
 				withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{
@@ -795,8 +780,8 @@ func TestFlowService_Start_PreservesProvidedSessionID(t *testing.T) {
 	state := &flowengine.State{ProjectID: def.ProjectID}
 	sm := &fakeStateMachine{startResult: flowengine.StepResult{State: state, Step: &flowengine.Step{}}}
 
-	// No CreateSession is wired: supplying a session must reuse it, so any call
-	// to CreateSession fails the test (proving no new session is created and the
+	// No CreateBuildingSession is wired: supplying a session must reuse it, so any
+	// call to CreateBuildingSession fails the test (proving no new session is created and the
 	// existing session's user agent is left untouched).
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
@@ -828,7 +813,7 @@ func TestFlowService_Start_PersistsSession(t *testing.T) {
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	stmts.EXPECT().NewManagedID(gomock.Any()).Return("flow_1", nil).AnyTimes()
 	stubUserSchemas(stmts, testUserSchema)
-	stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, sess *domain.Session) error {
+	stmts.EXPECT().CreateBuildingSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, sess *domain.Session) error {
 		// With no supplied session, Start persists one for the flow's project.
 		// The anonymous/building nature of a new session is domain.NewSession's
 		// contract, covered by the domain and stmttest suites.
@@ -837,7 +822,6 @@ func TestFlowService_Start_PersistsSession(t *testing.T) {
 		return nil
 	}).Times(1)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
-	allowAnonymousSessionTransaction(ctrl, pool, stmts)
 
 	svc := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil)
 
@@ -859,7 +843,7 @@ func TestFlowService_Start_RecordsUserAgent(t *testing.T) {
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	stmts.EXPECT().NewManagedID(gomock.Any()).Return("flow_1", nil).AnyTimes()
 	stubUserSchemas(stmts, testUserSchema)
-	stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, sess *domain.Session) error {
+	stmts.EXPECT().CreateBuildingSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, sess *domain.Session) error {
 		// The request's user agent is recorded on the session the flow creates.
 		require.NotNil(t, sess.UserAgent)
 		assert.Equal(t, "203.0.113.9", sess.UserAgent.IP)
@@ -867,7 +851,6 @@ func TestFlowService_Start_RecordsUserAgent(t *testing.T) {
 		return nil
 	}).Times(1)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
-	allowAnonymousSessionTransaction(ctrl, pool, stmts)
 
 	svc := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil)
 
@@ -1167,7 +1150,7 @@ func TestFlowService_Start_CreatesASessionOnlyForASignIn(t *testing.T) {
 			stmts := servicemocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().NewManagedID(gomock.Any()).Return("flow_1", nil).AnyTimes()
 			// Storage mints the session's id.
-			created := stmts.EXPECT().CreateSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, session *domain.Session) error {
+			created := stmts.EXPECT().CreateBuildingSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, session *domain.Session) error {
 				session.ID = "sess_anonymous"
 				return nil
 			})
@@ -1176,7 +1159,6 @@ func TestFlowService_Start_CreatesASessionOnlyForASignIn(t *testing.T) {
 			}
 			stubUserSchemas(stmts, testUserSchema)
 			pool.EXPECT().Statements().Return(stmts).AnyTimes()
-			allowAnonymousSessionTransaction(ctrl, pool, stmts)
 
 			result, err := service.NewFlowService(service.NewPool(pool), sm, domain.BuiltinSchemaBases{}, nil, nil).Start(
 				withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{

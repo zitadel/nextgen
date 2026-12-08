@@ -58,14 +58,16 @@ func TestSessionStatements_ExchangeUpgradesSessionInPlace(t *testing.T) {
 		require.NoError(t, d.stmts.CreateUser(t.Context(), user))
 
 		// The anonymous building session persisted when the flow started, with the
-		// request's device context recorded on it.
+		// request's device context recorded on it. No token yet: the shell's id
+		// only links the attempt until exchange mints the first client-held token.
 		session, err := domain.NewSession(projectID, &domain.UserAgent{
 			IP:   "203.0.113.9",
 			Info: map[string]any{"user_agent": "agent/1"},
 		})
 		require.NoError(t, err)
-		require.NoError(t, d.stmts.CreateSession(t.Context(), session))
+		require.NoError(t, d.stmts.CreateBuildingSession(t.Context(), session))
 		require.NotEmpty(t, session.ID)
+		assert.Empty(t, session.TokenID)
 		require.Equal(t, domain.SessionStateBuilding, session.State())
 		assert.Equal(t, domain.SessionAnonymousTTL, session.TimeToLive)
 		sessionID := session.ID
@@ -90,6 +92,7 @@ func TestSessionStatements_ExchangeUpgradesSessionInPlace(t *testing.T) {
 		require.NotNil(t, exchanged.UserID)
 		assert.Equal(t, user.ID, *exchanged.UserID)
 		assert.Equal(t, domain.SessionStateActive, exchanged.State())
+		assert.Empty(t, exchanged.PreviousTokenID, "a building shell had no client-held token to revoke")
 		// The user agent recorded at creation survives the in-place upgrade.
 		require.NotNil(t, exchanged.UserAgent, "user agent must survive exchange")
 		assert.Equal(t, "203.0.113.9", exchanged.UserAgent.IP)
@@ -102,7 +105,7 @@ func TestSessionStatements_ExchangeUpgradesSessionInPlace(t *testing.T) {
 		assert.Equal(t, "203.0.113.9", got.UserAgent.IP)
 
 		// The upgrade drops the shell's short lifetime for the exchange's, and
-		// the rotated session token expires with the session, not the shell.
+		// the first session token expires with the session.
 		assert.Equal(t, time.Hour, got.TimeToLive)
 		assert.WithinDuration(t, got.UpdatedAt.Add(time.Hour), got.ExpiresAt, 2*time.Second)
 		token, err := d.stmts.GetTokenByID(t.Context(), projectID, got.TokenID)
