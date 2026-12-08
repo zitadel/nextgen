@@ -507,7 +507,7 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 	if cellRT.Config().IsControlPlane() {
 		// A cell checks a claim's project secret, then asks the control
 		// plane, which keeps the claim next to the project's stub.
-		cellRT.SetClaimAnswerer(api.CellClaimAnswerer(claimService))
+		cellRT.SetClaimAnswerer(api.CellClaimAnswerer(claimService, projectService))
 	} else if cellRT.Config().IsCell() {
 		claimService = api.RemoteClaims(claimService, cellRT)
 	}

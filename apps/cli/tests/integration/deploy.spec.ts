@@ -154,11 +154,11 @@ describe("deploy", () => {
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/platform\/projects\/proj-[0-9a-f]+ returned 404/,
+            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+ returned 404/,
           ),
           details: {
             status: 404,
-            url: expect.stringMatching(/\/api\/v1\/platform\/projects\/proj-[0-9a-f]+$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+$/),
             body: { raw: "<html>not here</html>" },
           },
         });
@@ -181,7 +181,7 @@ describe("deploy", () => {
           message: "down",
           details: {
             status: 503,
-            url: expect.stringMatching(/\/api\/v1\/platform\/projects\/proj-[0-9a-f]+$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+$/),
             body: { code: "unavailable", message: "down" },
           },
         });

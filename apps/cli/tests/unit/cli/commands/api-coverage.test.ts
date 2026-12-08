@@ -57,6 +57,8 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   // history is that command's to read. Registry CRUD would offer a `create`
   // that skips the release construction the command exists to do.
   deployments: "created and read through `zitadel deploy` orchestration, not registry CRUD (#529)",
+  members: "who can act on a project; no command reads them yet",
+  claim: "the browser claim flow, driven by `zitadel claim`",
   search: "finds resources across types (ADR 087); a `zitadel search` command is not built yet",
   // OAuth settings are written only through a release, so there is nothing to
   // create or update here; reading them is `zitadel oauth`'s, which comes with
@@ -187,7 +189,7 @@ type ClientOperations = ReadonlyMap<string, string>;
  */
 /**
  * The collection a path reads: its first segment past the scope, so
- * `/projects/{project_id}/users/query` and `/platform/projects` read `users`
+ * `/projects/{project_id}/users/query` and `/projects` read `users`
  * and `projects`.
  *
  * @param path - The operation's path.

@@ -1567,7 +1567,7 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/platform/projects/:projectId/grants`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/grants`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "asgn_1" }, { status: 201 });
       }),
@@ -1832,7 +1832,7 @@ describe("nested bodies", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/platform/projects/prj_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/prj_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "prj_1", name: "p" });
       }),

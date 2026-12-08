@@ -273,7 +273,7 @@ func TestInitClaimAlreadyClaimed(t *testing.T) {
 	harness.SeedOwningTeam(t, project.ID, team.ID)
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/platform/projects/"+project.ID+"/claim/init", nil)
+		harness.APIBaseURL(t)+"/projects/"+project.ID+"/claim/init", nil)
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer "+harness.ProjectSecret(t, project))
 
@@ -625,7 +625,7 @@ func TestClaimAuthNegatives(t *testing.T) {
 
 	t.Run("init without bearer", func(t *testing.T) {
 		t.Parallel()
-		status, details := do(t, http.MethodPost, serverURL+"/platform/projects/"+project.ID+"/claim/init", nil)
+		status, details := do(t, http.MethodPost, serverURL+"/projects/"+project.ID+"/claim/init", nil)
 		assert.Equal(t, http.StatusUnauthorized, status)
 		assert.Equal(t, api.ErrorCode("auth.unauthorized"), details.Code)
 	})
@@ -633,7 +633,7 @@ func TestClaimAuthNegatives(t *testing.T) {
 	t.Run("status without bearer", func(t *testing.T) {
 		t.Parallel()
 		status, details := do(t, http.MethodGet,
-			serverURL+"/platform/projects/"+project.ID+"/claim/status?challenge_id=ch_x", nil)
+			serverURL+"/projects/"+project.ID+"/claim/status?challenge_id=ch_x", nil)
 		assert.Equal(t, http.StatusUnauthorized, status)
 		assert.Equal(t, api.ErrorCode("auth.unauthorized"), details.Code)
 	})
@@ -641,7 +641,7 @@ func TestClaimAuthNegatives(t *testing.T) {
 	t.Run("complete without cookie", func(t *testing.T) {
 		t.Parallel()
 		status, details := do(t, http.MethodPost,
-			serverURL+"/platform/projects/"+project.ID+"/claim/complete",
+			serverURL+"/projects/"+project.ID+"/claim/complete",
 			strings.NewReader(`{"challenge_id":"ch_x"}`))
 		assert.Equal(t, http.StatusUnauthorized, status)
 		assert.Equal(t, api.ErrorCode("auth.unauthorized"), details.Code)

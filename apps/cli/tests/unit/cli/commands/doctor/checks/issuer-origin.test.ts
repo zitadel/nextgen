@@ -27,7 +27,7 @@ const ISSUER = "http://localhost:3000";
 /**
  * Where the mock serves one project.
  */
-const PROJECT_ROUTE = `${SERVER}/api/v1/platform/projects/:project_id`;
+const PROJECT_ROUTE = `${SERVER}/api/v1/projects/:project_id`;
 
 /**
  * The issuer held as a preview origin, as `zitadel setup` 0.1.0 left it.

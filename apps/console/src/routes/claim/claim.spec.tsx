@@ -55,8 +55,8 @@ const PROJECT_ID = "proj_claimme";
 const CHALLENGE_ID = "chal_1";
 const CLAIM_PATH = `/claim?challenge_id=${CHALLENGE_ID}&project_id=${PROJECT_ID}`;
 
-const COMPLETE_PATTERN = `*/api/v1/platform/projects/${PROJECT_ID}/claim/complete`;
-const WINDOW_PATTERN = `*/api/v1/platform/projects/${PROJECT_ID}/claim/window`;
+const COMPLETE_PATTERN = `*/api/v1/projects/${PROJECT_ID}/claim/complete`;
+const WINDOW_PATTERN = `*/api/v1/projects/${PROJECT_ID}/claim/window`;
 
 beforeEach(() => {
   fetchSession.mockReset();
@@ -152,7 +152,7 @@ describe("claim page", () => {
         }),
       ),
       // The claimed project's Overview, where the console opens (D35).
-      http.get(`*/api/v1/platform/projects/${PROJECT_ID}`, () =>
+      http.get(`*/api/v1/projects/${PROJECT_ID}`, () =>
         HttpResponse.json({
           id: PROJECT_ID,
           name: "Claimed",

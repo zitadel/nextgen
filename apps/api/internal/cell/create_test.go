@@ -34,7 +34,7 @@ func TestOnlyTheControlPlaneCreatesInACell(t *testing.T) {
 		header string
 		want   int
 	}{{"", http.StatusForbidden}, {us, http.StatusForbidden}, {v, http.StatusOK}} {
-		r := httptest.NewRequest(http.MethodPost, "/api/v1/platform/projects", strings.NewReader(string(body)))
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/projects", strings.NewReader(string(body)))
 		if c.header != "" {
 			r.Header.Set(CreateHeader, c.header)
 		}
@@ -51,7 +51,7 @@ func TestOnlyTheControlPlaneCreatesInACell(t *testing.T) {
 		got, _ := io.ReadAll(r2.Body)
 		assert.Equal(t, body, got, "the body is read again downstream")
 	}
-	assert.False(t, isProjectCreate(httptest.NewRequest(http.MethodGet, "/api/v1/platform/projects", nil)))
+	assert.False(t, isProjectCreate(httptest.NewRequest(http.MethodGet, "/api/v1/projects", nil)))
 	assert.False(t, isProjectCreate(httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_1/users", nil)))
 }
 
@@ -75,7 +75,7 @@ func TestSignedCreateWithoutPrefixIsServedByTheCell(t *testing.T) {
 		assert.Empty(t, r.Header.Get(CreateHeader))
 		w.WriteHeader(http.StatusCreated)
 	}))
-	r := httptest.NewRequest(http.MethodPost, "/api/v1/platform/projects", strings.NewReader(string(body)))
+	r := httptest.NewRequest(http.MethodPost, "/api/v1/projects", strings.NewReader(string(body)))
 	r.Header.Set(CreateHeader, signed)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, r)

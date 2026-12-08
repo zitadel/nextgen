@@ -109,14 +109,14 @@ func TestPlatformOperatorConsoleSession(t *testing.T) {
 	platformAdmin := platformSessionCookie(t, adminID)
 
 	t.Run("an operator manages a project nobody granted it", func(t *testing.T) {
-		status, body := consoleCall(t, operator, http.MethodGet, "/platform/projects/"+customer.ID, "")
+		status, body := consoleCall(t, operator, http.MethodGet, "/projects/"+customer.ID, "")
 		assert.Equal(t, http.StatusOK, status, body)
 
 		status, body = consoleCall(t, operator, http.MethodPost, "/projects/"+customer.ID+"/users/query", `{}`)
 		require.Equal(t, http.StatusOK, status, body)
 		assert.Contains(t, body, customerUserID)
 
-		status, body = consoleCall(t, operator, http.MethodPatch, "/platform/projects/"+customer.ID, `{"name":"renamed by an operator"}`)
+		status, body = consoleCall(t, operator, http.MethodPatch, "/projects/"+customer.ID, `{"name":"renamed by an operator"}`)
 		assert.Equal(t, http.StatusOK, status, body)
 	})
 
@@ -144,7 +144,7 @@ func TestPlatformOperatorConsoleSession(t *testing.T) {
 		"an administrator of the platform project": platformAdmin,
 	} {
 		t.Run(name+" gets none of it", func(t *testing.T) {
-			status, body := consoleCall(t, cookie, http.MethodGet, "/platform/projects/"+customer.ID, "")
+			status, body := consoleCall(t, cookie, http.MethodGet, "/projects/"+customer.ID, "")
 			assert.Equal(t, http.StatusNotFound, status, body)
 			assert.False(t, listsProject(t, cookie, customer.ID))
 		})
@@ -154,11 +154,11 @@ func TestPlatformOperatorConsoleSession(t *testing.T) {
 		goneID := platformUser(t)
 		grantPlatformOperator(t, goneID)
 		gone := platformSessionCookie(t, goneID)
-		status, body := consoleCall(t, gone, http.MethodGet, "/platform/projects/"+customer.ID, "")
+		status, body := consoleCall(t, gone, http.MethodGet, "/projects/"+customer.ID, "")
 		require.Equal(t, http.StatusOK, status, body)
 
 		require.NoError(t, harness.EnsureServiceDB(t).Statements().DeactivateUser(t.Context(), platform.ID, goneID))
-		status, body = consoleCall(t, gone, http.MethodGet, "/platform/projects/"+customer.ID, "")
+		status, body = consoleCall(t, gone, http.MethodGet, "/projects/"+customer.ID, "")
 		assert.Equal(t, http.StatusNotFound, status, body)
 	})
 }
@@ -241,7 +241,7 @@ func TestPlatformProjectReadGatesTheRoot(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	path := "/platform/projects/" + platform.ID
+	path := "/projects/" + platform.ID
 
 	operatorID := platformUser(t)
 	grantPlatformOperator(t, operatorID)

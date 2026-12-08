@@ -199,24 +199,27 @@ func TestPlatformRemoteConfirmsADenialOnThePrimary(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrUnavailable(), "neither database: fail closed")
 }
 
-// TestCellProjectIsThePathPrefix: a cell serves /projects/{id}/... and
-// nothing else; the platform's own surface is the control plane's.
+// TestCellProjectIsThePathPrefix: the project a path names is
+// /projects/{id}/...; the platform's own surface names none. Which of a
+// project's operations the control plane serves is the method's and the
+// spec's (controlPlaneServes), not the path's alone.
 func TestCellProjectIsThePathPrefix(t *testing.T) {
 	for rest, want := range map[string]string{
-		"/projects/proj_1/applications":          "proj_1",
-		"/projects/proj_1/deployments/x":         "proj_1",
-		"/projects/proj_1/users/me":              "proj_1",
-		"/projects/proj_1":                       "",
-		"/platform/projects/proj_1/members":      "",
-		"/platform/projects/proj_1/grants/query": "",
-		"/platform/me/projects":                  "",
-		"/projects/not-a-project/users":          "",
+		"/projects/proj_1/applications":  "proj_1",
+		"/projects/proj_1/deployments/x": "proj_1",
+		"/projects/proj_1/users/me":      "proj_1",
+		"/projects/proj_1":               "",
+		"/projects/proj_1/members":       "proj_1",
+		"/projects/proj_1/grants/query":  "proj_1",
+		"/platform/me/projects":          "",
+		"/projects/not-a-project/users":  "",
 	} {
 		got, ok := cellProjectOf(rest)
 		assert.Equal(t, want != "", ok, rest)
 		assert.Equal(t, want, got, rest)
 	}
-	assert.True(t, isPlatformPath("/api/v1/platform/projects"))
+	assert.True(t, isPlatformPath("/api/v1/platform/me"))
+	assert.False(t, isPlatformPath("/api/v1/projects"))
 	assert.False(t, isPlatformPath("/api/v1/platformx"))
 	assert.False(t, isPlatformPath("/api/v1/projects/proj_1/users"))
 }

@@ -118,7 +118,8 @@ async function aGrant(app: ScaffoldedApp): Promise<string> {
  */
 async function aSession(app: ScaffoldedApp): Promise<string> {
   const { ZITADEL_PROJECT_ID } = await app.developmentValues();
-  const result = await app.api("createSession", ZITADEL_PROJECT_ID);
+  expect(ZITADEL_PROJECT_ID, "the app should have a project").toBeDefined();
+  const result = await app.api("createSession", ZITADEL_PROJECT_ID ?? "");
   expect(result, "arranging the session should have succeeded").toSucceed();
   return app.envelopeOf<{ session: { session_id: string } }>(result).data.session.session_id;
 }

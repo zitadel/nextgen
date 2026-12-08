@@ -2698,7 +2698,7 @@ function identifierOf(user: UserRecord): string | undefined {
 
 export function setupPlatformHandlers() {
   return [
-    http.post("*/platform/projects", async ({ request }) => {
+    http.post("*/projects", async ({ request }) => {
       const raw = await readJson(request);
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
@@ -2734,7 +2734,7 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(responseBody, { status: 201 });
     }),
 
-    http.get("*/platform/projects/:project_id", ({ params }) => {
+    http.get("*/projects/:project_id", ({ params }) => {
       const path = parse(GetProjectParams, params);
       if (!path.ok) {
         return path.response;
@@ -3444,7 +3444,7 @@ export function setupPlatformHandlers() {
     // POST /projects/:project_id/claim/init — mint a claim challenge. Auth
     // mirrors the real server: the project secret is the bearer (as in GET
     // /users). First-claim-wins is a 409 derived from the existing claim.
-    http.post("*/platform/projects/:project_id/claim/init", ({ params, request }) => {
+    http.post("*/projects/:project_id/claim/init", ({ params, request }) => {
       const path = parse(CreateProjectClaimParams, params);
       if (!path.ok) {
         return path.response;
@@ -3502,7 +3502,7 @@ export function setupPlatformHandlers() {
     // must be a valid project secret (401 otherwise) and specifically the one
     // that initiated the challenge (403 otherwise). Outbound-validated like
     // GET /projects/:id so the mock cannot lie about its own output.
-    http.get("*/platform/projects/:project_id/claim/status", ({ params, request }) => {
+    http.get("*/projects/:project_id/claim/status", ({ params, request }) => {
       const path = parse(GetProjectClaimStatusParams, params);
       if (!path.ok) {
         return path.response;
@@ -3598,7 +3598,7 @@ export function setupPlatformHandlers() {
     // developer signs in, and the challenge from the claim URL is the
     // capability. An unknown challenge is the only refusal, so a caller
     // learns nothing about which project ids exist.
-    http.get("*/platform/projects/:project_id/claim/window", ({ params, request }) => {
+    http.get("*/projects/:project_id/claim/window", ({ params, request }) => {
       const path = parse(GetProjectClaimWindowParams, params);
       if (!path.ok) {
         return path.response;
@@ -4364,7 +4364,7 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(out.data);
     }),
     // Invitations (ADR 086), as `internal/service/invitation.go` keeps them.
-    http.post("*/platform/projects/:project_id/invitations", async ({ params, request }) => {
+    http.post("*/projects/:project_id/invitations", async ({ params, request }) => {
       const raw = await readJson(request);
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
@@ -4424,7 +4424,7 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(out.data, { status: 201 });
     }),
 
-    http.get("*/platform/projects/:project_id/invitations", ({ params, request }) => {
+    http.get("*/projects/:project_id/invitations", ({ params, request }) => {
       // `status` repeats, one per status, so every value is read, not the last.
       const statuses = new URL(request.url).searchParams.getAll("status");
       const query = parse(ListInvitationsQueryParams, {
@@ -4458,7 +4458,7 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(out.data);
     }),
 
-    http.get("*/platform/projects/:project_id/invitations/:invitation_id", ({ params }) => {
+    http.get("*/projects/:project_id/invitations/:invitation_id", ({ params }) => {
       const path = parse(GetInvitationParams, params);
       if (!path.ok) {
         return path.response;
@@ -4474,7 +4474,7 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(out.data);
     }),
 
-    http.delete("*/platform/projects/:project_id/invitations/:invitation_id", ({ params }) => {
+    http.delete("*/projects/:project_id/invitations/:invitation_id", ({ params }) => {
       const path = parse(CancelInvitationParams, params);
       if (!path.ok) {
         return path.response;
@@ -4854,7 +4854,7 @@ export function setupPlatformHandlers() {
       return new HttpResponse(null, { status: 204 });
     }),
 
-    http.post("*/platform/projects/:project_id/grants/query", async ({ params, request }) => {
+    http.post("*/projects/:project_id/grants/query", async ({ params, request }) => {
       const auth = projectRefusal(request, pathProject(params));
       if (auth !== undefined) {
         return auth;
@@ -4898,7 +4898,7 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(out.data);
     }),
 
-    http.post("*/platform/projects/:project_id/grants", async ({ params, request }) => {
+    http.post("*/projects/:project_id/grants", async ({ params, request }) => {
       const refusal = projectRefusal(request, pathProject(params));
       if (refusal !== undefined) {
         return refusal;
@@ -4991,7 +4991,7 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(out.data, { status: 201 });
     }),
 
-    http.delete("*/platform/projects/:project_id/grants/:grant_id", ({ params, request }) => {
+    http.delete("*/projects/:project_id/grants/:grant_id", ({ params, request }) => {
       const path = parse(DeleteGrantParams, params);
       if (!path.ok) {
         return path.response;

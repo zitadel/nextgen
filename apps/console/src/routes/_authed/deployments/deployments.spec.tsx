@@ -23,7 +23,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 const API = "http://localhost/api/v1";
 const DEPLOYMENTS_URL = `${API}/projects/:projectId/deployments`;
 const RELEASES_URL = `${API}/projects/:projectId/releases`;
-const PROJECT_URL = `${API}/platform/projects/proj_test`;
+const PROJECT_URL = `${API}/projects/proj_test`;
 
 const DEPLOYED_AT = "2026-10-02T14:52:00Z";
 

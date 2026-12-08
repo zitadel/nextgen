@@ -24,7 +24,7 @@ func getLoggingContext(ctx context.Context) *slog.Logger {
 
 // WithLogging logs one Info line per request, whatever the status. The line
 // is written when the handler returns or panics. Its message reads like an
-// access log line, "POST /api/v1/platform/projects 201 12ms", so a log viewer that
+// access log line, "POST /api/v1/projects 201 12ms", so a log viewer that
 // shows only the message tells requests apart; the same values are fields
 // too, to search and group by. The path is logged without its query, so no
 // query value (an authorization code, a single-use state) reaches the log,

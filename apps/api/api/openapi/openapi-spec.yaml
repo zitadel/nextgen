@@ -233,23 +233,23 @@ paths:
     $ref: endpoints/auth_attempts/by_id/challenges/by_id/methods.yaml
   /projects/{project_id}/auth_attempts/{attempt_id}/handoff:
     $ref: endpoints/auth_attempts/by_id/handoff/methods.yaml
-  /platform/projects:
+  /projects:
     $ref: endpoints/projects/methods.yaml
   /platform/residencies:
     $ref: endpoints/residencies/methods.yaml
-  /platform/projects/query:
+  /projects/query:
     $ref: endpoints/projects/query/methods.yaml
-  /platform/projects/{project_id}:
+  /projects/{project_id}:
     $ref: endpoints/projects/by_id/methods.yaml
-  /platform/projects/{project_id}/members:
+  /projects/{project_id}/members:
     $ref: endpoints/projects/by_id/members/methods.yaml
-  /platform/projects/{project_id}/claim/init:
+  /projects/{project_id}/claim/init:
     $ref: endpoints/projects/by_id/claim/init/methods.yaml
-  /platform/projects/{project_id}/claim/status:
+  /projects/{project_id}/claim/status:
     $ref: endpoints/projects/by_id/claim/status/methods.yaml
-  /platform/projects/{project_id}/claim/complete:
+  /projects/{project_id}/claim/complete:
     $ref: endpoints/projects/by_id/claim/complete/methods.yaml
-  /platform/projects/{project_id}/claim/window:
+  /projects/{project_id}/claim/window:
     $ref: endpoints/projects/by_id/claim/window/methods.yaml
   /projects/{project_id}/origins:
     $ref: endpoints/projects/by_id/origins/methods.yaml
@@ -335,13 +335,13 @@ paths:
     $ref: endpoints/releases/by_id/methods.yaml
   /projects/{project_id}/releases/{release_id}/revoke:
     $ref: endpoints/releases/by_id/revoke/methods.yaml
-  /platform/projects/{project_id}/grants:
+  /projects/{project_id}/grants:
     $ref: endpoints/grants/methods.yaml
-  /platform/projects/{project_id}/grants/query:
+  /projects/{project_id}/grants/query:
     $ref: endpoints/grants/query/methods.yaml
-  /platform/projects/{project_id}/grants/{grant_id}:
+  /projects/{project_id}/grants/{grant_id}:
     $ref: endpoints/grants/by_id/methods.yaml
-  /platform/projects/{project_id}/invitations:
+  /projects/{project_id}/invitations:
     $ref: endpoints/invitations/methods.yaml
   /platform/invitations/lookup:
     $ref: endpoints/invitations/lookup/methods.yaml
@@ -349,7 +349,7 @@ paths:
     $ref: endpoints/invitations/accept/methods.yaml
   /platform/invitations/reject:
     $ref: endpoints/invitations/reject/methods.yaml
-  /platform/projects/{project_id}/invitations/{invitation_id}:
+  /projects/{project_id}/invitations/{invitation_id}:
     $ref: endpoints/invitations/by_id/methods.yaml
   /projects/{project_id}/events:
     $ref: endpoints/events/methods.yaml

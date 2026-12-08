@@ -90,10 +90,10 @@ const posted: unknown[] = [];
 function answeringReads(server: SetupServer, status: "pending" | "accepted"): void {
   posted.length = 0;
   server.use(
-    http.get(`${SERVER}/api/v1/platform/projects/:projectId/invitations/:id`, () => {
+    http.get(`${SERVER}/api/v1/projects/:projectId/invitations/:id`, () => {
       return HttpResponse.json(stored(status));
     }),
-    http.post(`${SERVER}/api/v1/platform/projects/:projectId/invitations`, async ({ request }) => {
+    http.post(`${SERVER}/api/v1/projects/:projectId/invitations`, async ({ request }) => {
       posted.push(await request.json());
       return HttpResponse.json(
         { ...stored("pending"), link: "https://x/#token=t" },
@@ -345,7 +345,7 @@ describe("invitation create's invitation_created event", () => {
   it("is not sent when the create fails", async ({ server }) => {
     answeringReads(server, "pending");
     server.use(
-      http.post(`${SERVER}/api/v1/platform/projects/:projectId/invitations`, () => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/invitations`, () => {
         return HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 });
       }),
     );

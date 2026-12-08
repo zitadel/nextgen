@@ -34,7 +34,7 @@ func (s *stubClaims) Init(_ context.Context, _ string, secretHash string) (*serv
 func TestCellClaimAnswersCarryResultsAndRefusals(t *testing.T) {
 	ctx := context.Background()
 	claims := &stubClaims{init: &service.ClaimInitResult{ClaimURL: "https://console.example.com/claim", ChallengeID: "ch_1", ExpiresAt: time.Unix(1700000000, 0).UTC()}}
-	answer := CellClaimAnswerer(claims)
+	answer := CellClaimAnswerer(claims, nil)
 
 	status, body := answer(ctx, cell.ClaimQuestion{Op: "init", ProjectID: "proj_1", SecretHash: "h"})
 	require.Equal(t, http.StatusOK, status)
@@ -60,4 +60,30 @@ func TestCellClaimAnswersCarryResultsAndRefusals(t *testing.T) {
 	claims.initErr = domain.ErrInternal(errors.New("db down"))
 	status, _ = answer(ctx, cell.ClaimQuestion{Op: "init", ProjectID: "proj_1", SecretHash: "h"})
 	assert.Equal(t, http.StatusServiceUnavailable, status, "a fault stays a fault, never a refusal")
+}
+
+type renamingProjects struct {
+	service.ProjectService
+	got service.UpdateProjectRequest
+}
+
+func (p *renamingProjects) Update(_ context.Context, req service.UpdateProjectRequest) (*domain.Project, error) {
+	p.got = req
+	return &domain.Project{ID: req.ID, Name: *req.Name}, nil
+}
+
+// TestCellRenameRenamesTheStub: a cell's word that its project secret renamed
+// the project renames the control plane's stub, and nothing else.
+func TestCellRenameRenamesTheStub(t *testing.T) {
+	projects := &renamingProjects{}
+	answer := CellClaimAnswerer(&stubClaims{}, projects)
+	status, body := answer(context.Background(), cell.ClaimQuestion{Op: "rename", ProjectID: "proj_1", Name: "Renamed"})
+	require.Equal(t, http.StatusOK, status)
+	var reply cellClaimReply
+	require.NoError(t, json.Unmarshal(body, &reply))
+	assert.Nil(t, reply.Error)
+	assert.Equal(t, "proj_1", projects.got.ID)
+	require.NotNil(t, projects.got.Name)
+	assert.Equal(t, "Renamed", *projects.got.Name)
+	assert.Nil(t, projects.got.PasswordHashPolicy)
 }

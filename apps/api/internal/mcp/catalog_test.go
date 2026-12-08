@@ -553,7 +553,7 @@ func TestCreateProjectToolTakesTheSpecsBody(t *testing.T) {
 			} `json:"content"`
 		} `json:"requestBody"`
 	}
-	require.NoError(t, json.Unmarshal(doc.Paths["/platform/projects"]["post"], &declared))
+	require.NoError(t, json.Unmarshal(doc.Paths["/projects"]["post"], &declared))
 	name := strings.TrimPrefix(declared.RequestBody.Content["application/json"].Schema.Ref, schemaRefPrefix)
 	spec, ok := doc.Components.Schemas[name]
 	require.True(t, ok, "createProject's body is the component %q", name)

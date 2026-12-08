@@ -18,7 +18,7 @@ afterAll(() => server.close());
 
 const failProjects = () =>
   server.use(
-    http.post(`${BASE}/api/v1/platform/projects`, () =>
+    http.post(`${BASE}/api/v1/projects`, () =>
       HttpResponse.json({ code: "req.invalid", message: "nope" }, { status: 400 }),
     ),
   );

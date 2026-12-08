@@ -1274,14 +1274,14 @@ func TestConsoleSessionDeactivatedUserStopsAuthorizing(t *testing.T) {
 		"a platform user granted on it": {foreign, platform.ID, foreignID, customer.ID},
 	} {
 		t.Run(name, func(t *testing.T) {
-			status, body := consoleCall(t, tc.cookie, http.MethodGet, "/platform/projects/"+tc.projectID, "")
+			status, body := consoleCall(t, tc.cookie, http.MethodGet, "/projects/"+tc.projectID, "")
 			require.Equal(t, http.StatusOK, status, body)
 
 			require.NoError(t, stmts.DeactivateUser(t.Context(), tc.homeID, tc.userID))
 
-			status, body = consoleCall(t, tc.cookie, http.MethodGet, "/platform/projects/"+tc.projectID, "")
+			status, body = consoleCall(t, tc.cookie, http.MethodGet, "/projects/"+tc.projectID, "")
 			assert.Equal(t, http.StatusNotFound, status, body)
-			unknownStatus, unknownBody := consoleCall(t, tc.cookie, http.MethodGet, "/platform/projects/"+unknownLike(tc.projectID), "")
+			unknownStatus, unknownBody := consoleCall(t, tc.cookie, http.MethodGet, "/projects/"+unknownLike(tc.projectID), "")
 			assert.Equal(t, unknownStatus, status, "same status as an unknown project")
 			assert.Equal(t, unknownBody, body, "same body as an unknown project")
 		})
@@ -1382,7 +1382,7 @@ func TestPersonalTeamOwnerRenamesTheirTeam(t *testing.T) {
 	}{
 		"cannot rename another user's team": {http.MethodPatch, "/projects/" + platform.ID + "/teams/" + otherTeamID, `{"name":"Not mine"}`, http.StatusNotFound, "team.team_not_found"},
 		"cannot read another platform user": {http.MethodGet, "/projects/" + platform.ID + "/users/" + otherUserID, "", http.StatusNotFound, "user.not_found"},
-		"cannot read the platform project":  {http.MethodGet, "/platform/projects/" + platform.ID, "", http.StatusForbidden, "proj.permission_denied"},
+		"cannot read the platform project":  {http.MethodGet, "/projects/" + platform.ID, "", http.StatusForbidden, "proj.permission_denied"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			status, body := consoleCall(t, cookie, tc.method, tc.path, tc.body)

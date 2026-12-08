@@ -288,7 +288,7 @@ describe("projects screen", () => {
   it("never asks the scope-pinned project query", async () => {
     let pinned = 0;
     server.use(
-      http.post("http://localhost/api/v1/platform/projects/query", () => {
+      http.post("http://localhost/api/v1/projects/query", () => {
         pinned += 1;
         return HttpResponse.json({ projects: [] });
       }),
@@ -660,7 +660,7 @@ describe("projects screen", () => {
         }),
       ),
       // The root's pages ask whether the person may act on it; here they may not.
-      http.get("*/api/v1/platform/projects/proj_platform", () =>
+      http.get("*/api/v1/projects/proj_platform", () =>
         HttpResponse.json({ code: "proj.not_found", message: "Not found" }, { status: 404 }),
       ),
     );

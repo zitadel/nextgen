@@ -44,7 +44,7 @@ type Project = { id: string; project_secret: string };
  * fetch) so its secret and the store agree — `claim/init` checks that.
  */
 async function createProjectOnMock(): Promise<Project> {
-  const response = await fetch(`${SERVER}/api/v1/platform/projects`, {
+  const response = await fetch(`${SERVER}/api/v1/projects`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ name: "demo", origins: [] }),
@@ -363,7 +363,7 @@ describe("claim", () => {
     const project = await makeProject(cwd);
     const rateLimited = vi.fn(() => new HttpResponse(null, { status: 429 }));
     server.use(
-      http.get("*/platform/projects/:project_id/claim/status", rateLimited, { once: true }),
+      http.get("*/projects/:project_id/claim/status", rateLimited, { once: true }),
     );
 
     const [res] = await Promise.all([
@@ -400,7 +400,7 @@ describe("claim", () => {
       }),
     );
     server.use(
-      http.post("*/platform/projects/:project_id/claim/init", () =>
+      http.post("*/projects/:project_id/claim/init", () =>
         HttpResponse.json(
           {
             claim_url: "https://example.test/claim/ch_expired",
@@ -410,7 +410,7 @@ describe("claim", () => {
           { status: 201 },
         ),
       ),
-      http.get("*/platform/projects/:project_id/claim/status", statusChecks),
+      http.get("*/projects/:project_id/claim/status", statusChecks),
     );
 
     const res = await claim(cwd);
@@ -425,7 +425,7 @@ describe("claim", () => {
     vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
     await makeProject(cwd);
     const statusChecks = vi.fn(() => new HttpResponse(null, { status: 429 }));
-    server.use(http.get("*/platform/projects/:project_id/claim/status", statusChecks));
+    server.use(http.get("*/projects/:project_id/claim/status", statusChecks));
 
     const running = claim(cwd);
     await vi.waitFor(() => expect(statusChecks).toHaveBeenCalledOnce(), { timeout: 30_000 });
@@ -447,7 +447,7 @@ describe("claim", () => {
     await makeProject(cwd);
     const askedAt: number[] = [];
     server.use(
-      http.get("*/platform/projects/:project_id/claim/status", () => {
+      http.get("*/projects/:project_id/claim/status", () => {
         askedAt.push(Date.now());
         return new HttpResponse(null, { status: 429 });
       }),

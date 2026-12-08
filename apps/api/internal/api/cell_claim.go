@@ -28,8 +28,9 @@ type cellClaimError struct {
 }
 
 // CellClaimAnswerer answers a cell's claim questions from the control
-// plane's claim service, which keeps claims next to the project stubs.
-func CellClaimAnswerer(claims service.ClaimService) cell.ClaimAnswerer {
+// plane's claim service, which keeps claims next to the project stubs, and
+// renames a stub when a cell's project secret renamed its project.
+func CellClaimAnswerer(claims service.ClaimService, projects service.ProjectService) cell.ClaimAnswerer {
 	return func(ctx context.Context, q cell.ClaimQuestion) (int, []byte) {
 		var reply cellClaimReply
 		var err error
@@ -38,6 +39,9 @@ func CellClaimAnswerer(claims service.ClaimService) cell.ClaimAnswerer {
 			reply.Init, err = claims.Init(ctx, q.ProjectID, q.SecretHash)
 		case "status":
 			reply.Status, err = claims.Status(ctx, q.ProjectID, q.ChallengeID, q.SecretHash)
+		case "rename":
+			name := q.Name
+			_, err = projects.Update(ctx, service.UpdateProjectRequest{ID: q.ProjectID, Name: &name})
 		default:
 			err = fmt.Errorf("unknown claim op %q", q.Op)
 		}

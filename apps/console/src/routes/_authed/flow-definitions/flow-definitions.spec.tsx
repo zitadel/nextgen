@@ -222,7 +222,7 @@ describe("login flow detail", () => {
     const queries: URLSearchParams[] = [];
     server.use(
       http.get(FLOW_URL, () => HttpResponse.json(DETAIL_RESPONSE)),
-      http.get("*/api/v1/platform/projects/proj_other", () =>
+      http.get("*/api/v1/projects/proj_other", () =>
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
       http.get(SCHEMAS_URL, ({ request }) => {

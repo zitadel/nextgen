@@ -433,7 +433,7 @@ async function aCapturingPlatform(
   const url = await serve(async (req, res) => {
     const path = new URL(req.url ?? "/", "http://localhost").pathname;
     requests.push(`${req.method ?? "GET"} ${path}`);
-    if (req.method === "POST" && path === "/api/v1/platform/projects") {
+    if (req.method === "POST" && path === "/api/v1/projects") {
       createBodies.push(await bodyOf(req));
       await options.onCreateProject?.(projects.length);
       const n = String(projects.length + 1);
@@ -753,13 +753,13 @@ function signingInTheAdmin(serverUrl: string) {
         headers: { "set-cookie": "zitadel_session=admin_session; Path=/; HttpOnly" },
       });
     }),
-    http.post(`${serverUrl}/api/v1/platform/projects/:projectId/claim/init`, () => {
+    http.post(`${serverUrl}/api/v1/projects/:projectId/claim/init`, () => {
       return HttpResponse.json({ challenge_id: "claim_ch_1" }, { status: 201 });
     }),
     http.get(`${serverUrl}/api/v1/projects/:projectId/sessions/me/csrf`, () => {
       return HttpResponse.json({ csrf_token: "csrf_admin" });
     }),
-    http.post(`${serverUrl}/api/v1/platform/projects/:projectId/claim/complete`, ({ request }) => {
+    http.post(`${serverUrl}/api/v1/projects/:projectId/claim/complete`, ({ request }) => {
       if (request.headers.get("x-zitadel-csrf") === "csrf_admin") {
         return HttpResponse.json({
           team_id: "team_localadmin",
@@ -778,7 +778,7 @@ function signingInTheAdmin(serverUrl: string) {
  * @returns The handler.
  */
 function failingTheClaim(serverUrl: string) {
-  return http.post(`${serverUrl}/api/v1/platform/projects/:projectId/claim/init`, () => {
+  return http.post(`${serverUrl}/api/v1/projects/:projectId/claim/init`, () => {
     return HttpResponse.json({ code: "internal", message: "claim unavailable" }, { status: 500 });
   });
 }
@@ -789,7 +789,7 @@ function failingTheClaim(serverUrl: string) {
  * @returns The handler.
  */
 function refusingProjects() {
-  return http.post("*/platform/projects", () => {
+  return http.post("*/projects", () => {
     return HttpResponse.json({ code: "E_INTERNAL", message: "boom" }, { status: 500 });
   });
 }
@@ -1325,7 +1325,7 @@ describe("setup", () => {
 
       await runCliForTest(scriptedAgainst(dir, platform.url));
 
-      expect(platform.requests).not.toContain("POST /api/v1/platform/projects");
+      expect(platform.requests).not.toContain("POST /api/v1/projects");
     });
 
     it.for(["zitadel.json", ".zitadel/secret"])("writes no %s", async (path, { dir, serve }) => {
@@ -1369,7 +1369,7 @@ describe("setup", () => {
 
         await runCliForTest(scriptedAgainst(dir, platform.url));
 
-        expect(platform.requests).not.toContain("POST /api/v1/platform/projects");
+        expect(platform.requests).not.toContain("POST /api/v1/projects");
       },
     );
 
@@ -2422,7 +2422,7 @@ describe("setup", () => {
     it("says the new app is gone again", async ({ dir }) => {
       const cwd = await aNewAppDirectory(dir);
       server.use(
-        http.post("*/platform/projects", async () => {
+        http.post("*/projects", async () => {
           await blockThePolicies(cwd);
         }),
       );
@@ -2437,7 +2437,7 @@ describe("setup", () => {
     it("does not suggest --force, which the emptied directory does not need", async ({ dir }) => {
       const cwd = await aNewAppDirectory(dir);
       server.use(
-        http.post("*/platform/projects", async () => {
+        http.post("*/projects", async () => {
           await blockThePolicies(cwd);
         }),
       );
@@ -3354,7 +3354,7 @@ describe("Setup.run", () => {
         answeringEveryQuestion();
         vi.mocked(log.message).mockClear();
         server.use(
-          http.post("*/platform/projects", async () => {
+          http.post("*/projects", async () => {
             await blockThePolicies(cwd);
           }),
         );

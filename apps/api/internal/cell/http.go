@@ -169,11 +169,11 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			other, secretProject, hasSecret := secretOf(r)
 			// The platform's own paths are the control plane's, whatever
 			// credential comes with them: a cell has no platform data to
-			// answer them from. A project's own platform resources
-			// (/platform/projects/{id}/...) are the exception: the secret's
-			// cell authenticates it there and asks the control plane what it
-			// needs, as for a claim.
-			if hasSecret && route == "edge" && !prefixed && !signed && secretGoesToPlatform(r.URL.Path) {
+			// answer them from. A project's own paths, also those the
+			// control plane serves a person (its members, its claim), are the
+			// secret's cell's: it authenticates the secret and asks the
+			// control plane what it needs, as for a claim.
+			if hasSecret && route == "edge" && !prefixed && !signed && secretGoesToPlatform(r) {
 				span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"))
 				relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
 				return
@@ -227,6 +227,11 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				ok := projectID != ""
 				if !ok {
 					projectID, ok = requestProject(r.URL.Path)
+					// A project's lifecycle and access are the control
+					// plane's, whatever cell holds the project.
+					if ok && controlPlaneServes(r.Method, strings.TrimPrefix(r.URL.Path, apiPrefix)) {
+						projectID, ok = "", false
+					}
 				}
 				known := false
 				if ok {
@@ -405,7 +410,7 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// directory names, also when a cell relayed it here (its copy did not
 	// have the project yet): the cell it reaches serves it.
 	other, secretProject, hasSecret := secretOf(r)
-	if hasSecret && other == "" && secretProject != "" && c.dir != nil && !secretGoesToPlatform(r.URL.Path) {
+	if hasSecret && other == "" && secretProject != "" && c.dir != nil && !secretGoesToPlatform(r) {
 		got, err := c.dir.Get(r.Context(), secretProject)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "cell: directory lookup failed", slog.Any("err", err))
@@ -418,7 +423,7 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if hasSecret && other != "" && !secretGoesToPlatform(r.URL.Path) && !relayed && c.cfg.Knows(other) {
+	if hasSecret && other != "" && !secretGoesToPlatform(r) && !relayed && c.cfg.Knows(other) {
 		span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
 		relay(w, r, c.cfg, other, r.Header.Get("Authorization"), false)
 		return
@@ -446,12 +451,12 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	rest := strings.TrimPrefix(r.URL.Path, apiPrefix)
-	if r.Method == http.MethodPost && (rest == "/platform/projects" || rest == "/platform/projects/") {
+	if r.Method == http.MethodPost && (rest == "/projects" || rest == "/projects/") {
 		c.create(w, r)
 		return
 	}
 	projectID, ok := cellProjectOf(rest)
-	if !ok || c.dir == nil {
+	if !ok || c.dir == nil || controlPlaneServes(r.Method, rest) {
 		c.next.ServeHTTP(w, r)
 		return
 	}
@@ -1043,7 +1048,7 @@ func createIn(ctx context.Context, cfg Config, cellID string, request any) (int,
 	if err != nil {
 		return 0, nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.CellBase(cellID)+apiPrefix+"/platform/projects", bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.CellBase(cellID)+apiPrefix+"/projects", bytes.NewReader(payload))
 	if err != nil {
 		return 0, nil, err
 	}
@@ -1067,6 +1072,45 @@ func createIn(ctx context.Context, cfg Config, cellID string, request any) (int,
 	return resp.StatusCode, b, err
 }
 
+// updateIn sends a project update the control plane made for person on to
+// the project's cell, which holds the project's settings (its password
+// hashing among them): a hop for that one PATCH, so the cell's Check decides
+// as it would for the person's own request.
+func updateIn(ctx context.Context, cfg Config, cellID, projectID string, person Person, request any) (int, []byte, error) {
+	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
+		Start(ctx, "cell.update "+cellID, trace.WithSpanKind(trace.SpanKindClient),
+			trace.WithAttributes(attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID)))
+	defer span.End()
+	payload, err := json.Marshal(request)
+	if err != nil {
+		return 0, nil, err
+	}
+	path := apiPrefix + "/projects/" + projectID
+	hop, err := cfg.SignHop(projectID, cellID, person, RequestBinding(http.MethodPatch, path, "", payload))
+	if err != nil {
+		return 0, nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, cfg.CellBase(cellID)+path, bytes.NewReader(payload))
+	if err != nil {
+		return 0, nil, err
+	}
+	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
+	req.Header.Set("Authorization", "Bearer "+hop)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	if cfg.Bypass != "" {
+		req.Header.Set(bypassHeader, cfg.Bypass)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		span.RecordError(err)
+		return 0, nil, err
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	return resp.StatusCode, b, err
+}
+
 func writeError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -1081,11 +1125,11 @@ func isPlatformPath(path string) bool {
 }
 
 // secretGoesToPlatform reports whether a request carrying a cell-issued
-// project secret is the control plane's: a platform path other than a
-// project's own resources (/platform/projects/...), which only the secret's
-// cell can authenticate it for.
-func secretGoesToPlatform(path string) bool {
-	return isPlatformPath(path) && !strings.HasPrefix(path, apiPrefix+"/platform/projects/")
+// project secret is the control plane's: a platform path, or a project
+// create. Everything else under /projects is the secret's cell's, which
+// asks the control plane what it needs (a claim).
+func secretGoesToPlatform(r *http.Request) bool {
+	return isPlatformPath(r.URL.Path) || isProjectCreate(r)
 }
 
 // hasSessionCookie says the request carries a platform session cookie (other

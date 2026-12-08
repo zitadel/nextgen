@@ -133,6 +133,11 @@ func (rt *Runtime) CreateIn(ctx context.Context, cellID string, request any) (in
 	return createIn(ctx, rt.Config(), cellID, request)
 }
 
+// UpdateIn sends a project update on to the project's cell (see updateIn).
+func (rt *Runtime) UpdateIn(ctx context.Context, cellID, projectID string, person Person, request any) (int, []byte, error) {
+	return updateIn(ctx, rt.Config(), cellID, projectID, person, request)
+}
+
 // AskClaim sends a claim question from this cell to the control plane (see
 // askClaim).
 func (rt *Runtime) AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, error) {

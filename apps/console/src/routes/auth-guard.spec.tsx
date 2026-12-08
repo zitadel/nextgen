@@ -61,7 +61,7 @@ vi.mock("@zitadel/sdk-react", () => ({
 // project.
 beforeEach(() =>
   server.use(
-    http.get("*/api/v1/platform/projects/proj_test", () =>
+    http.get("*/api/v1/projects/proj_test", () =>
       HttpResponse.json({
         id: "proj_test",
         name: "Test",
@@ -181,7 +181,7 @@ describe("authentication guard", () => {
     // Not the visitor's only project, which the guard would select by itself:
     // this one can only come from `next`.
     server.use(
-      http.get("*/api/v1/platform/projects/proj_other", () =>
+      http.get("*/api/v1/projects/proj_other", () =>
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
     );

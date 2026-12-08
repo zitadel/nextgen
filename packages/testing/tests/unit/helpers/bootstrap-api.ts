@@ -7,7 +7,7 @@ import { http, HttpResponse } from "msw";
  */
 export function bootstrapHandlers(base: string) {
   return [
-    http.post(`${base}/api/v1/platform/projects`, () =>
+    http.post(`${base}/api/v1/projects`, () =>
       HttpResponse.json(
         { id: "proj_1", project_secret: "secret_1", preview_secret: "preview_1" },
         { status: 201 },

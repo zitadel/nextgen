@@ -811,7 +811,7 @@ describe("auth-method sso enable", () => {
   describe("when the Project serves a primary origin and a preview pattern", () => {
     beforeEach(() => {
       platform.use(
-        http.get("*/platform/projects/:id", ({ params }) => {
+        http.get("*/projects/:id", ({ params }) => {
           return HttpResponse.json({
             id: String(params.id),
             name: "app",
@@ -859,7 +859,7 @@ describe("auth-method sso enable", () => {
   describe("when the Project holds the development issuer as a preview origin", () => {
     beforeEach(() => {
       platform.use(
-        http.get("*/platform/projects/:id", ({ params }) => {
+        http.get("*/projects/:id", ({ params }) => {
           return HttpResponse.json({
             id: String(params.id),
             name: "app",
@@ -884,7 +884,7 @@ describe("auth-method sso enable", () => {
   describe("when the Project holds the development issuer as a primary origin", () => {
     beforeEach(() => {
       platform.use(
-        http.get("*/platform/projects/:id", ({ params }) => {
+        http.get("*/projects/:id", ({ params }) => {
           return HttpResponse.json({
             id: String(params.id),
             name: "app",
@@ -921,7 +921,7 @@ describe("auth-method sso enable", () => {
   describe("when the Project holds one primary origin under two spellings", () => {
     beforeEach(() => {
       platform.use(
-        http.get("*/platform/projects/:id", ({ params }) => {
+        http.get("*/projects/:id", ({ params }) => {
           return HttpResponse.json({
             id: String(params.id),
             name: "app",
@@ -949,7 +949,7 @@ describe("auth-method sso enable", () => {
   describe("when Ctrl-C is pressed during the origin read", () => {
     beforeEach(() => {
       platform.use(
-        http.get("*/platform/projects/:id", () => {
+        http.get("*/projects/:id", () => {
           process.emit("SIGINT", "SIGINT");
           return HttpResponse.json({ id: PROJECT_ID, name: "app", lifecycle: "active" });
         }),
@@ -970,7 +970,7 @@ describe("auth-method sso enable", () => {
   describe("when a primary origin holds an escape sequence", () => {
     beforeEach(() => {
       platform.use(
-        http.get("*/platform/projects/:id", ({ params }) => {
+        http.get("*/projects/:id", ({ params }) => {
           return HttpResponse.json({
             id: String(params.id),
             name: "app",

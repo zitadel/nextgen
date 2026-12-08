@@ -749,8 +749,8 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		client.PathPrefix + "/projects/proj_1/users/me",
 		client.PathPrefix + "/projects/proj_1/deployments",
 		client.PathPrefix + "/projects/proj_1/users/usr_1",
-		client.PathPrefix + "/platform/projects",
-		client.PathPrefix + "/platform/projects/proj_1/members",
+		client.PathPrefix + "/projects",
+		client.PathPrefix + "/projects/proj_1/members",
 		client.PathPrefix + "/platform/me/projects",
 	} {
 		assert.Equal(t, "cell-eu", serviceFor(path), path)

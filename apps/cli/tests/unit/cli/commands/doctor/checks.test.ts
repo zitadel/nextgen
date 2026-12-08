@@ -2290,7 +2290,7 @@ describe("ProjectMatchCheck", () => {
 describe("ClaimCheck", () => {
   it.beforeEach(({ server }) => {
     server.use(
-      http.get("*/platform/projects/:project_id", () => {
+      http.get("*/projects/:project_id", () => {
         return HttpResponse.json({ owning_team_id: null });
       }),
     );

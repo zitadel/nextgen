@@ -150,11 +150,11 @@ func TestControlPlaneRelaysASecretByItsProject(t *testing.T) {
 	}
 	// A project's own platform resources are its cell's to authenticate.
 	gotPath = ""
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/platform/projects/proj_eu/claim/init", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_eu/claim/init", nil)
 	req.Header.Set("Authorization", "Bearer zsk_proj_eu.a.b.c.d.e")
 	rec := httptest.NewRecorder()
 	cp.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || gotPath != "/eu1/api/v1/platform/projects/proj_eu/claim/init" {
+	if rec.Code != http.StatusOK || gotPath != "/eu1/api/v1/projects/proj_eu/claim/init" {
 		t.Fatalf("project's platform resource: code %d, cell saw %q", rec.Code, gotPath)
 	}
 	// A platform call is the control plane's, whatever the secret.
@@ -242,5 +242,38 @@ func TestHopServesOnlyTheRequestItWasSignedFor(t *testing.T) {
 		if code := serve(c[0], c[1], c[2]); code != http.StatusForbidden {
 			t.Errorf("another %s: code %d, want 403", name, code)
 		}
+	}
+}
+
+// TestUpdateInSendsThePersonsPatchOnAHop: a person's project update on the
+// control plane reaches the project's cell as a hop bound to that one PATCH,
+// so the cell's admitHop takes it and nothing else.
+func TestUpdateInSendsThePersonsPatchOnAHop(t *testing.T) {
+	var gotPath, gotAuth, gotBody string
+	cellSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		gotPath, gotAuth, gotBody = r.URL.Path, r.Header.Get("Authorization"), string(b)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"id":"proj_eu"}`))
+	}))
+	t.Cleanup(cellSrv.Close)
+	cfg := Config{Secret: []byte("hop-secret"), Cells: []string{"eu1"}, Base: cellSrv.URL}
+	person := Person{User: "usr_1", Home: "proj_platform"}
+
+	status, body, err := updateIn(t.Context(), cfg, "eu1", "proj_eu", person, map[string]string{"name": "Renamed"})
+	if err != nil || status != http.StatusOK || string(body) != `{"id":"proj_eu"}` {
+		t.Fatalf("updateIn = %d %q %v", status, body, err)
+	}
+	if gotPath != "/eu1/api/v1/projects/proj_eu" || gotBody != `{"name":"Renamed"}` {
+		t.Fatalf("cell saw %q %q", gotPath, gotBody)
+	}
+	token, _ := strings.CutPrefix(gotAuth, "Bearer ")
+	hop, err := Config{Self: "eu1", Secret: cfg.Secret}.VerifyHop(token)
+	if err != nil {
+		t.Fatalf("hop: %v", err)
+	}
+	if hop.Project != "proj_eu" || hop.Person.User != "usr_1" ||
+		hop.Request != RequestBinding(http.MethodPatch, "/api/v1/projects/proj_eu", "", []byte(gotBody)) {
+		t.Fatalf("hop = %+v", hop)
 	}
 }

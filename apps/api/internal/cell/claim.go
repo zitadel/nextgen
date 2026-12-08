@@ -41,11 +41,28 @@ const claimTimeout = 3 * time.Second
 // ClaimQuestion is what a cell asks about a project's claim. SecretHash is
 // the hash of the project secret the cell checked; the control plane keeps it
 // so only the secret that started a claim can read it.
+//
+// Op rename is the cell's word that its project secret renamed the project:
+// the control plane's stub, which the console lists, takes the new Name.
 type ClaimQuestion struct {
-	Op          string `json:"op"` // init, status
+	Op          string `json:"op"` // init, status, rename
 	ProjectID   string `json:"project_id"`
 	ChallengeID string `json:"challenge_id,omitempty"`
-	SecretHash  string `json:"secret_hash"`
+	SecretHash  string `json:"secret_hash,omitempty"`
+	Name        string `json:"name,omitempty"`
+}
+
+// valid reports whether q is a question the control plane answers.
+func (q ClaimQuestion) valid() bool {
+	switch q.Op {
+	case "init":
+		return q.ProjectID != "" && q.SecretHash != ""
+	case "status":
+		return q.ProjectID != "" && q.SecretHash != "" && q.ChallengeID != ""
+	case "rename":
+		return q.ProjectID != "" && q.Name != ""
+	}
+	return false
 }
 
 // ClaimAnswerer answers a cell's claim question on the control plane, as the
@@ -72,9 +89,8 @@ func (c *controlPlane) serveClaim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var q ClaimQuestion
-	if err := json.Unmarshal(raw, &q); err != nil || q.ProjectID == "" || q.SecretHash == "" ||
-		(q.Op != "init" && q.Op != "status") || (q.Op == "status" && q.ChallengeID == "") {
-		writeError(w, http.StatusBadRequest, "cell.claim_invalid", "a claim question is init or status for one project")
+	if err := json.Unmarshal(raw, &q); err != nil || !q.valid() {
+		writeError(w, http.StatusBadRequest, "cell.claim_invalid", "a claim question is init, status or rename for one project")
 		return
 	}
 	trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("zitadel.cell.route", "claim"),

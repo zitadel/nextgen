@@ -83,7 +83,7 @@ func TestRequestProject(t *testing.T) {
 		"/api/v1/projects/proj_01ABC/origins":                "proj_01ABC",
 		"/api/v1/projects/proj_01ABC/users/me":               "proj_01ABC",
 		"/api/v1/projects/proj_01ABC":                        "",
-		"/api/v1/platform/projects/proj_01ABC/members":       "",
+		"/api/v1/projects/proj_01ABC/members":                "proj_01ABC",
 		"/oauth/not-a-project/x":                             "",
 		"/livez":                                             "",
 	} {

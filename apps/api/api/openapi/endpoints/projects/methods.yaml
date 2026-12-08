@@ -1,5 +1,6 @@
 post:
   operationId: createProject
+  x-zitadel-control-plane: true
   x-zitadel-returns-secret: true
   summary: Create a project
   description: |
@@ -17,7 +18,7 @@ post:
     `claim.no_personal_team` or `claim.personal_team_not_active`.
 
     Without a credential, the project has no owning team until someone claims
-    it; see `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`). A
+    it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A
     project secret counts as no credential here: a secret names no person
     whose team could own the project.
 

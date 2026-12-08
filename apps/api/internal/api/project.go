@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
@@ -117,11 +119,73 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 		update.PasswordHashPolicy = &policy
 	}
 
+	if err := h.updateProjectInCell(ctx, projectID, req); err != nil {
+		return nil, err
+	}
 	project, err := h.projectService.Update(ctx, update)
 	if err != nil {
 		return nil, err
 	}
+	h.renameStub(ctx, projectID, update.Name)
 	return h.projectDetailResponse(ctx, project), nil
+}
+
+// updateProjectInCell sends a person's project update on the control plane
+// to the project's cell first: the cell hashes the project's passwords and
+// shows its name at sign-in, so it holds the settings, and refuses what it
+// cannot take before the stub changes. A project with no cell is the control
+// plane's alone.
+func (h *Handler) updateProjectInCell(ctx context.Context, projectID string, req *api.PatchProjectRequest) error {
+	if h.cell == nil || !h.cell.Config().IsControlPlane() {
+		return nil
+	}
+	dir := h.cell.Directory()
+	if dir == nil {
+		return nil
+	}
+	cellID, err := dir.Get(ctx, projectID)
+	if err != nil {
+		return domain.ErrUnavailable().WithMessage("the project's cell could not be looked up")
+	}
+	if cellID == "" {
+		return nil
+	}
+	scope, _ := GetScopeContext(ctx)
+	if scope.PrincipalType != domain.AuthzPrincipalTypeUser || scope.PrincipalID == "" || scope.ProjectID == "" {
+		return domain.ErrProjectCellForbidden()
+	}
+	person := cell.Person{User: scope.PrincipalID, Home: scope.ProjectID, Ceiling: scope.Ceiling, Limited: scope.Limited}
+	status, body, err := h.cell.UpdateIn(ctx, cellID, projectID, person, req)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("the project's cell did not answer")
+	}
+	if status == http.StatusOK {
+		return nil
+	}
+	var refusal struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	}
+	if status < 500 && json.Unmarshal(body, &refusal) == nil && refusal.Code != "" {
+		return domain.Error{Code: refusal.Code, Message: refusal.Message}
+	}
+	return domain.ErrInternal(fmt.Errorf("cell %s answered %d: %s", cellID, status, truncate(body, 300))).WithMessage("the project's cell refused the update")
+}
+
+// renameStub tells the control plane that a project secret renamed its
+// project on this cell, so the stub the console lists keeps its name. A
+// person's rename came from the control plane, which renamed the stub
+// itself. The cell's rename stands either way: a stub left behind is logged.
+func (h *Handler) renameStub(ctx context.Context, projectID string, name *string) {
+	if name == nil || h.cell == nil || !h.cell.Config().IsCell() {
+		return
+	}
+	if scope, _ := GetScopeContext(ctx); scope.PrincipalType == domain.AuthzPrincipalTypeUser {
+		return
+	}
+	if _, err := askClaim(ctx, h.cell, cell.ClaimQuestion{Op: "rename", ProjectID: projectID, Name: *name}); err != nil {
+		slog.WarnContext(ctx, "cell: the control plane's stub keeps the project's old name", slog.String("project_id", projectID), slog.Any("err", err))
+	}
 }
 
 // QueryProjects has no project parameter: results are restricted to the

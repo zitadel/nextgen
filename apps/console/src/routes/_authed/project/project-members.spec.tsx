@@ -26,8 +26,8 @@ vi.mock("@/auth/session", async (importOriginal) => {
  * the row menus and their confirmations.
  */
 const PROJECT_ID = "proj_1";
-const PROJECTS_URL = "http://localhost/api/v1/platform/projects";
-const GRANTS_URL = `http://localhost/api/v1/platform/projects/:projectId/grants`;
+const PROJECTS_URL = "http://localhost/api/v1/projects";
+const GRANTS_URL = `http://localhost/api/v1/projects/:projectId/grants`;
 const GRANTS_QUERY_URL = `${GRANTS_URL}/query`;
 /** The signed-in address, read from the fixture rather than restated here. */
 const SELF = makeTestSession().user?.identifier ?? "";
@@ -107,7 +107,7 @@ function stubProject(
       return HttpResponse.json({ grants });
     }),
     // The Invitations tab is read with the page; its own spec covers it.
-    http.get(`http://localhost/api/v1/platform/projects/:projectId/invitations`, () =>
+    http.get(`http://localhost/api/v1/projects/:projectId/invitations`, () =>
       HttpResponse.json({ invitations: [], next_page_token: null }),
     ),
   );

@@ -282,7 +282,7 @@ func TestOAuthRefreshKeepsAGrantAlive(t *testing.T) {
 	t.Run("a refresh token opens no door but the token endpoint's", func(t *testing.T) {
 		t.Parallel()
 		tokens, _ := keeper.grant(t, "offline_access")
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/platform/projects/"+f.project.ID, nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/projects/"+f.project.ID, nil)
 		require.NoError(t, err)
 		req.Header.Set("Authorization", "Bearer "+refreshTokenOf(t, tokens))
 		//egress:allow integration-test harness talking to the server under test

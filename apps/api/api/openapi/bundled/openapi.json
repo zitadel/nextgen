@@ -2250,7 +2250,7 @@
         "operationId": "listMyProjects",
         "x-zitadel-self": true,
         "summary": "List the projects I can act on",
-        "description": "Lists the projects the signed-in user can act on: those they hold an active\ngrant on, either directly or through a team they are a member of. For a\nplatform operator, someone who runs the deployment, that is every project of\nthe deployment. Ordered by project ID unless `order` asks for creation\ntime, and paged with an opaque cursor.\n\nThis is not the same question as `queryProjects` (`POST /platform/projects/query`), which answers with the one\nproject the calling credential is bound to. Here the person signed in is\nthe caller and the grants are the answer, so the list spans projects.\n\nWith `name_contains`, only the projects whose name contains that text are\nlisted. The search runs on the server together with the grants, so it\nreaches every project the user can act on, however many there are, and\npages like the full list.\n\nWith `project_id`, the projects are listed only when the session belongs to\nthat project. It names the project the session was signed in to, not one to\nlist.\n\nWith `exclude_platform`, the deployment's reserved platform project is left\nout: the project the console signs in to, which holds the console's\naccounts rather than an application's users. A deployment without one lists\nthe same projects either way.\n\nA token issued for the person reads the projects too, when it carries\n`project.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Lists the projects the signed-in user can act on: those they hold an active\ngrant on, either directly or through a team they are a member of. For a\nplatform operator, someone who runs the deployment, that is every project of\nthe deployment. Ordered by project ID unless `order` asks for creation\ntime, and paged with an opaque cursor.\n\nThis is not the same question as `queryProjects` (`POST /projects/query`), which answers with the one\nproject the calling credential is bound to. Here the person signed in is\nthe caller and the grants are the answer, so the list spans projects.\n\nWith `name_contains`, only the projects whose name contains that text are\nlisted. The search runs on the server together with the grants, so it\nreaches every project the user can act on, however many there are, and\npages like the full list.\n\nWith `project_id`, the projects are listed only when the session belongs to\nthat project. It names the project the session was signed in to, not one to\nlist.\n\nWith `exclude_platform`, the deployment's reserved platform project is left\nout: the project the console signs in to, which holds the console's\naccounts rather than an application's users. A deployment without one lists\nthe same projects either way.\n\nA token issued for the person reads the projects too, when it carries\n`project.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Projects"
         ],
@@ -3272,12 +3272,13 @@
         }
       }
     },
-    "/platform/projects": {
+    "/projects": {
       "post": {
         "operationId": "createProject",
+        "x-zitadel-control-plane": true,
         "x-zitadel-returns-secret": true,
         "summary": "Create a project",
-        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nWith a person's token, an access token issued for them or one of their\npersonal access tokens, the project is owned from the start by the\nperson's personal team in the platform project, as a claim would attach\nit, and `team_id` names that team. The token needs the `project.write`\nscope. A person without an active personal team is refused, with\n`claim.no_personal_team` or `claim.personal_team_not_active`.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
+        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nWith a person's token, an access token issued for them or one of their\npersonal access tokens, the project is owned from the start by the\nperson's personal team in the platform project, as a claim would attach\nit, and `team_id` names that team. The token needs the `project.write`\nscope. A person without an active personal team is refused, with\n`claim.no_personal_team` or `claim.personal_team_not_active`.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
         "tags": [
           "Projects"
         ],
@@ -3353,7 +3354,7 @@
         }
       }
     },
-    "/platform/projects/query": {
+    "/projects/query": {
       "post": {
         "operationId": "queryProjects",
         "x-zitadel-cli": "project list",
@@ -3439,10 +3440,11 @@
         }
       }
     },
-    "/platform/projects/{project_id}": {
+    "/projects/{project_id}": {
       "get": {
         "operationId": "getProject",
         "x-zitadel-cli": "project get",
+        "x-zitadel-control-plane": true,
         "summary": "Get a project by ID",
         "description": "Returns a project's current state: its name, origins, password hashing\nmethod and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a grant on the project.\n",
         "tags": [
@@ -3502,6 +3504,7 @@
       "patch": {
         "operationId": "updateProject",
         "x-zitadel-cli": "project update",
+        "x-zitadel-control-plane": true,
         "summary": "Update a project",
         "description": "Updates a project's name or password hashing method.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
         "tags": [
@@ -3580,12 +3583,13 @@
         }
       }
     },
-    "/platform/projects/{project_id}/members": {
+    "/projects/{project_id}/members": {
       "get": {
         "operationId": "listProjectMembers",
+        "x-zitadel-control-plane": true,
         "x-zitadel-agent-note": "The people who run the deployment, its platform operators, can act on every project and are not listed.",
         "summary": "List the members of a project",
-        "description": "Lists the people who have a role on a project, with each person's strongest\nrole and how they hold it.\n\nA person appears once, with their strongest `relation` (`viewer`, `editor`\nor `admin`; a stronger role includes the weaker ones) and one entry in\n`sources` per way they hold that role:\n\n- `owning_team`: an active member of the team that owns the project, the\n  team a claim attaches the project to. It holds `admin`. Removing a grant\n  does not remove this access. It ends only when the person leaves the\n  team or the project changes owner.\n- `grant`: an unexpired grant on the project, which is a role given to the\n  person (`grant_id` only) or to a team they are an active member of\n  (`grant_id` and `team`). Revoking that grant removes this source.\n\nGrants of a weaker role than the person's strongest are not in `sources`;\nthey still show in the project's grants (`queryGrants`,\n`POST /platform/projects/{project_id}/grants/query`).\n\nPass `relation` to list only the people whose strongest role is at least\nthat strong: `relation=admin` lists the people who can administer the\nproject.\n\nFor those two sources the list follows the authorization check. A person\nwho left a team, or whose team or user was deactivated, is not listed\nthrough it. Expired\ngrants are left out. Like the check, a direct user grant requires an\nactive user, so a suspended person's direct grant is not listed.\n\nThe people who run the deployment, its platform operators, can act on\nevery project and are not listed: they hold no role on the project itself.\n\nEvery caller who passes the project read check sees every listed person\nand every team name on `sources`. Co-membership no longer filters the\nroster.\n\nThe list is ordered by `user_id` and paginated with `page_token`.\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can read the project.\n",
+        "description": "Lists the people who have a role on a project, with each person's strongest\nrole and how they hold it.\n\nA person appears once, with their strongest `relation` (`viewer`, `editor`\nor `admin`; a stronger role includes the weaker ones) and one entry in\n`sources` per way they hold that role:\n\n- `owning_team`: an active member of the team that owns the project, the\n  team a claim attaches the project to. It holds `admin`. Removing a grant\n  does not remove this access. It ends only when the person leaves the\n  team or the project changes owner.\n- `grant`: an unexpired grant on the project, which is a role given to the\n  person (`grant_id` only) or to a team they are an active member of\n  (`grant_id` and `team`). Revoking that grant removes this source.\n\nGrants of a weaker role than the person's strongest are not in `sources`;\nthey still show in the project's grants (`queryGrants`,\n`POST /projects/{project_id}/grants/query`).\n\nPass `relation` to list only the people whose strongest role is at least\nthat strong: `relation=admin` lists the people who can administer the\nproject.\n\nFor those two sources the list follows the authorization check. A person\nwho left a team, or whose team or user was deactivated, is not listed\nthrough it. Expired\ngrants are left out. Like the check, a direct user grant requires an\nactive user, so a suspended person's direct grant is not listed.\n\nThe people who run the deployment, its platform operators, can act on\nevery project and are not listed: they hold no role on the project itself.\n\nEvery caller who passes the project read check sees every listed person\nand every team name on `sources`. Co-membership no longer filters the\nroster.\n\nThe list is ordered by `user_id` and paginated with `page_token`.\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can read the project.\n",
         "tags": [
           "Projects"
         ],
@@ -3686,13 +3690,14 @@
         }
       }
     },
-    "/platform/projects/{project_id}/claim/init": {
+    "/projects/{project_id}/claim/init": {
       "post": {
         "operationId": "createProjectClaim",
+        "x-zitadel-control-plane": true,
         "x-zitadel-returns-secret": true,
         "x-zitadel-secret-only": true,
         "summary": "Create a project claim",
-        "description": "Starts a claim, which attaches a project created before sign-in to a\nteam, and returns the `claim_url` to open in a browser.\n\nA claim [attaches a project to a team](/docs/concepts/project-team-user#claim)\nso that the team's members administer it. This operation mints a\nsingle-use, short-lived challenge for an unclaimed project. The developer\nopens `claim_url`, signs in and completes the claim in the browser; see\n`completeProjectClaim` (`POST /platform/projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus` (`GET /platform/projects/{project_id}/claim/status`) with the returned `challenge_id`,\nas `zitadel claim` does. The response's `expires_at` carries the exact expiry.\n\nAuthenticate with the project secret that `createProject` (`POST /platform/projects`) returns as\n`project_secret`.\n\nA `409` means a team already claimed the project, and its details name\nthat team. A `410` means the project's 14-day claim window has closed,\nwhich is final.\n",
+        "description": "Starts a claim, which attaches a project created before sign-in to a\nteam, and returns the `claim_url` to open in a browser.\n\nA claim [attaches a project to a team](/docs/concepts/project-team-user#claim)\nso that the team's members administer it. This operation mints a\nsingle-use, short-lived challenge for an unclaimed project. The developer\nopens `claim_url`, signs in and completes the claim in the browser; see\n`completeProjectClaim` (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus` (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id`,\nas `zitadel claim` does. The response's `expires_at` carries the exact expiry.\n\nAuthenticate with the project secret that `createProject` (`POST /projects`) returns as\n`project_secret`.\n\nA `409` means a team already claimed the project, and its details name\nthat team. A `410` means the project's 14-day claim window has closed,\nwhich is final.\n",
         "tags": [
           "Projects"
         ],
@@ -3765,12 +3770,13 @@
         }
       }
     },
-    "/platform/projects/{project_id}/claim/status": {
+    "/projects/{project_id}/claim/status": {
       "get": {
         "operationId": "getProjectClaimStatus",
+        "x-zitadel-control-plane": true,
         "x-zitadel-secret-only": true,
         "summary": "Get the status of a project claim",
-        "description": "Returns the status of a claim challenge, `pending` or `completed`, while a\nbrowser completes the claim.\n\nA [claim attaches a project to a team](/docs/concepts/project-team-user#claim).\n`zitadel claim` polls this operation after `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`) starts the claim.\nOnce the project is claimed, the response is `completed` with the owning\nteam, the claim timestamp and the dashboard URL.\n\nThe claim itself, not the polled challenge, decides the status. A project\nclaimed through another concurrent challenge also reports `completed`. A\ncompleted claim keeps reporting `completed` past this challenge's expiry\nand past the project's claim window.\n\nPass the `challenge_id` that `createProjectClaim` returns. Authenticate with the\nproject secret that started the challenge. On `410` with `proj.claim_expired`, call\n`createProjectClaim` again for a fresh challenge.\n",
+        "description": "Returns the status of a claim challenge, `pending` or `completed`, while a\nbrowser completes the claim.\n\nA [claim attaches a project to a team](/docs/concepts/project-team-user#claim).\n`zitadel claim` polls this operation after `createProjectClaim` (`POST /projects/{project_id}/claim/init`) starts the claim.\nOnce the project is claimed, the response is `completed` with the owning\nteam, the claim timestamp and the dashboard URL.\n\nThe claim itself, not the polled challenge, decides the status. A project\nclaimed through another concurrent challenge also reports `completed`. A\ncompleted claim keeps reporting `completed` past this challenge's expiry\nand past the project's claim window.\n\nPass the `challenge_id` that `createProjectClaim` returns. Authenticate with the\nproject secret that started the challenge. On `410` with `proj.claim_expired`, call\n`createProjectClaim` again for a fresh challenge.\n",
         "tags": [
           "Projects"
         ],
@@ -3821,7 +3827,7 @@
             }
           },
           "404": {
-            "description": "Challenge not found. Use the `challenge_id` that `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`) returned.",
+            "description": "Challenge not found. Use the `challenge_id` that `createProjectClaim` (`POST /projects/{project_id}/claim/init`) returned.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3870,11 +3876,12 @@
         }
       }
     },
-    "/platform/projects/{project_id}/claim/complete": {
+    "/projects/{project_id}/claim/complete": {
       "post": {
         "operationId": "completeProjectClaim",
+        "x-zitadel-control-plane": true,
         "summary": "Complete a project claim",
-        "description": "Completes a claim by attaching the project to the signed-in developer's\npersonal team.\n\nA [claim attaches a project to a team](/docs/concepts/project-team-user#claim),\nso that the team's members administer it. The claim page in the browser\ncalls this operation after the developer signs in, with the session cookie.\nThe `challenge_id` from the claim URL that `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`) returns is the\nrequest's single-use, browser-safe authorization.\n\nClaims are first-claim-wins and spend the challenge. If a team already\nclaimed the project, the request answers `409`. If the challenge lapsed\n(`410` with `proj.claim_expired`), call `createProjectClaim` again for a fresh one.\n",
+        "description": "Completes a claim by attaching the project to the signed-in developer's\npersonal team.\n\nA [claim attaches a project to a team](/docs/concepts/project-team-user#claim),\nso that the team's members administer it. The claim page in the browser\ncalls this operation after the developer signs in, with the session cookie.\nThe `challenge_id` from the claim URL that `createProjectClaim` (`POST /projects/{project_id}/claim/init`) returns is the\nrequest's single-use, browser-safe authorization.\n\nClaims are first-claim-wins and spend the challenge. If a team already\nclaimed the project, the request answers `409`. If the challenge lapsed\n(`410` with `proj.claim_expired`), call `createProjectClaim` again for a fresh one.\n",
         "tags": [
           "Projects"
         ],
@@ -4017,11 +4024,12 @@
         }
       }
     },
-    "/platform/projects/{project_id}/claim/window": {
+    "/projects/{project_id}/claim/window": {
       "get": {
         "operationId": "getProjectClaimWindow",
+        "x-zitadel-control-plane": true,
         "summary": "Get the claim window for a project",
-        "description": "Returns when a project's claim window closes and whether it has already\nclosed.\n\nThe claim window is the 14 days after a project is created during which a\nteam can [claim it](/docs/concepts/project-team-user#claim). The claim page\nin the browser calls this operation to show how long is left.\n\nThe request needs no credential, because the claim page calls it before the\ndeveloper has signed in. Holding the `challenge_id` from the claim URL that\n`createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`) returns is the authorization, the same one `completeProjectClaim` (`POST /platform/projects/{project_id}/claim/complete`)\naccepts. The response reveals only the window, never the project itself.\nUnlike `completeProjectClaim` it spends nothing, so reloading the page is safe.\n",
+        "description": "Returns when a project's claim window closes and whether it has already\nclosed.\n\nThe claim window is the 14 days after a project is created during which a\nteam can [claim it](/docs/concepts/project-team-user#claim). The claim page\nin the browser calls this operation to show how long is left.\n\nThe request needs no credential, because the claim page calls it before the\ndeveloper has signed in. Holding the `challenge_id` from the claim URL that\n`createProjectClaim` (`POST /projects/{project_id}/claim/init`) returns is the authorization, the same one `completeProjectClaim` (`POST /projects/{project_id}/claim/complete`)\naccepts. The response reveals only the window, never the project itself.\nUnlike `completeProjectClaim` it spends nothing, so reloading the page is safe.\n",
         "tags": [
           "Projects"
         ],
@@ -4159,7 +4167,7 @@
                 "properties": {
                   "pattern": {
                     "type": "string",
-                    "description": "The origin pattern exactly as stored on the project: the string\nthat `createProject` (`POST /platform/projects`), `getProject` (`GET /platform/projects/{project_id}`) or `addProjectOrigin` (`POST /projects/{project_id}/origins`) returns.\n",
+                    "description": "The origin pattern exactly as stored on the project: the string\nthat `createProject` (`POST /projects`), `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin` (`POST /projects/{project_id}/origins`) returns.\n",
                     "example": "https://app.example.com"
                   }
                 }
@@ -6723,7 +6731,7 @@
             "name": "project_id",
             "in": "query",
             "required": false,
-            "description": "The project to search, by the `id` that `createProject` (`POST /platform/projects`)\nreturns. Omit it to search the credential's own project with a project\nsecret, or the projects the person can act on with a session.\n",
+            "description": "The project to search, by the `id` that `createProject` (`POST /projects`)\nreturns. Omit it to search the credential's own project with a project\nsecret, or the projects the person can act on with a session.\n",
             "schema": {
               "$ref": "#/components/schemas/project-id"
             },
@@ -10118,12 +10126,13 @@
         }
       }
     },
-    "/platform/projects/{project_id}/grants": {
+    "/projects/{project_id}/grants": {
       "post": {
         "operationId": "createGrant",
         "x-zitadel-cli": "grant create",
+        "x-zitadel-control-plane": true,
         "summary": "Create a grant",
-        "description": "Creates a grant that gives a user or a team the `project.viewer`, `project.editor` or `project.admin` role on a project.\n\nThe project is the one named by the `project_id` query parameter. Name the\nprincipal with `user` (`user_id` or `identifier`) or `team` (`team_id` or\n`name`). The `id` in the response (`asgn_<opaque>`) is the grant ID that\n`getGrant` (`GET /platform/projects/{project_id}/grants/{grant_id}`) and `deleteGrant` (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) take. Owning-team (`project.team`) grants are not\ncreated here: a claim, which attaches a project to a team, creates them.\n\nAn unrevoked grant with the same principal and relation holds that binding\neven after `expires_at`. Revoke it with `deleteGrant` before you create it\nagain.\n\nCreate does not accept `expand`. The `user_id` and team locators return `201`,\nwhose `user` and `team` carry only `user_id` and `team_id`. They still answer\n`404` or `409` when the principal is missing or the grant already exists.\nCreating by `user.identifier` answers `202` with no body on every outcome.\nGranting the session caller's own user is `grant.invalid` on either user\nlocator. A `201` grant names its user or team by ID only: read it back\nwith `getGrant` for the identifier and display name. A `202` returns no\ngrant ID: find the grant with `queryGrants` (`POST /platform/projects/{project_id}/grants/query`), filtered by `user_id`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A session caller is authorized as the signed-in person\nagainst the target project, even when the session belongs to another project.\nCookie requests follow that scheme's CSRF rules.\n",
+        "description": "Creates a grant that gives a user or a team the `project.viewer`, `project.editor` or `project.admin` role on a project.\n\nThe project is the one named by the `project_id` query parameter. Name the\nprincipal with `user` (`user_id` or `identifier`) or `team` (`team_id` or\n`name`). The `id` in the response (`asgn_<opaque>`) is the grant ID that\n`getGrant` (`GET /projects/{project_id}/grants/{grant_id}`) and `deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) take. Owning-team (`project.team`) grants are not\ncreated here: a claim, which attaches a project to a team, creates them.\n\nAn unrevoked grant with the same principal and relation holds that binding\neven after `expires_at`. Revoke it with `deleteGrant` before you create it\nagain.\n\nCreate does not accept `expand`. The `user_id` and team locators return `201`,\nwhose `user` and `team` carry only `user_id` and `team_id`. They still answer\n`404` or `409` when the principal is missing or the grant already exists.\nCreating by `user.identifier` answers `202` with no body on every outcome.\nGranting the session caller's own user is `grant.invalid` on either user\nlocator. A `201` grant names its user or team by ID only: read it back\nwith `getGrant` for the identifier and display name. A `202` returns no\ngrant ID: find the grant with `queryGrants` (`POST /projects/{project_id}/grants/query`), filtered by `user_id`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A session caller is authorized as the signed-in person\nagainst the target project, even when the session belongs to another project.\nCookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Grants"
         ],
@@ -10232,13 +10241,14 @@
         }
       }
     },
-    "/platform/projects/{project_id}/grants/query": {
+    "/projects/{project_id}/grants/query": {
       "post": {
         "operationId": "queryGrants",
         "x-zitadel-cli": "grant list",
+        "x-zitadel-control-plane": true,
         "x-zitadel-read-only": true,
         "summary": "Query grants",
-        "description": "Returns a page of a project's grants.\n\nOnly unrevoked grants this API manages are listed, which bind a user or team\nto the viewer, editor or admin role. Expired grants are included, so a client\ncan revoke them with `deleteGrant` (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) before it grants the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are\nnot returned. It answers a project secret, and a console session whose\nperson holds `viewer` on the project. The scope it declares is `grant.read`,\nwhich the server does not check yet.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
+        "description": "Returns a page of a project's grants.\n\nOnly unrevoked grants this API manages are listed, which bind a user or team\nto the viewer, editor or admin role. Expired grants are included, so a client\ncan revoke them with `deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) before it grants the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are\nnot returned. It answers a project secret, and a console session whose\nperson holds `viewer` on the project. The scope it declares is `grant.read`,\nwhich the server does not check yet.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Grants"
         ],
@@ -10315,12 +10325,13 @@
         }
       }
     },
-    "/platform/projects/{project_id}/grants/{grant_id}": {
+    "/projects/{project_id}/grants/{grant_id}": {
       "get": {
         "operationId": "getGrant",
         "x-zitadel-cli": "grant get",
+        "x-zitadel-control-plane": true,
         "summary": "Get a grant by ID",
-        "description": "Returns a grant by ID, when this API manages it and it has not been revoked.\n\nThis API manages grants that bind a user or team to the viewer, editor or\nadmin role. An expired grant is still returned, so you can revoke it with\n`deleteGrant` (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) before you grant the same binding again. Authorization still\nignores expired grants. Send `project_id` as well as the grant ID.\nMisses, revoked grants, project-secret setup rows (`sk_proj`), owning-team\n(`relation=team`) rows and grants of another project all return `404`.\n\n`expand=principal` adds envelope fields on `user` or `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
+        "description": "Returns a grant by ID, when this API manages it and it has not been revoked.\n\nThis API manages grants that bind a user or team to the viewer, editor or\nadmin role. An expired grant is still returned, so you can revoke it with\n`deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) before you grant the same binding again. Authorization still\nignores expired grants. Send `project_id` as well as the grant ID.\nMisses, revoked grants, project-secret setup rows (`sk_proj`), owning-team\n(`relation=team`) rows and grants of another project all return `404`.\n\n`expand=principal` adds envelope fields on `user` or `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Grants"
         ],
@@ -10345,7 +10356,7 @@
             "name": "expand",
             "in": "query",
             "required": false,
-            "description": "Extra principal fields to add onto `user` or `team`. It takes the same\nvalues and needs the same `user.read` and `team.read` scopes as\n`POST /platform/projects/{project_id}/grants/query`.\n",
+            "description": "Extra principal fields to add onto `user` or `team`. It takes the same\nvalues and needs the same `user.read` and `team.read` scopes as\n`POST /projects/{project_id}/grants/query`.\n",
             "schema": {
               "type": "array",
               "uniqueItems": true,
@@ -10404,6 +10415,7 @@
       "delete": {
         "operationId": "deleteGrant",
         "x-zitadel-cli": "grant delete",
+        "x-zitadel-control-plane": true,
         "summary": "Delete a grant",
         "description": "Revokes a grant this API manages and emits `authz.revoked`.\n\nA revoked grant cannot be restored: create a new one. Already-revoked, missing,\nproject-secret setup and owning-team grants return `404`. Expired grants can\nstill be revoked, so the binding can be reused.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
@@ -10467,13 +10479,14 @@
         }
       }
     },
-    "/platform/projects/{project_id}/invitations": {
+    "/projects/{project_id}/invitations": {
       "post": {
         "operationId": "createInvitation",
         "x-zitadel-cli": "invitation create",
+        "x-zitadel-control-plane": true,
         "x-zitadel-returns-secret": true,
         "summary": "Create an invitation",
-        "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`relation` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createGrant` (`POST /platform/projects/{project_id}/grants`), and of a token its scope, `grant.create`:\nan invitation ends in a grant. A replace also needs `grant.delete` of an\naccess token issued for a person, since it deletes the original, and\n`grant.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
+        "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`relation` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createGrant` (`POST /projects/{project_id}/grants`), and of a token its scope, `grant.create`:\nan invitation ends in a grant. A replace also needs `grant.delete` of an\naccess token issued for a person, since it deletes the original, and\n`grant.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Invitations"
         ],
@@ -10618,8 +10631,9 @@
       "get": {
         "operationId": "listInvitations",
         "x-zitadel-cli": "invitation list",
+        "x-zitadel-control-plane": true,
         "summary": "List invitations",
-        "description": "Lists a project's invitations, newest first, in any status, paginated with\n`limit` and `page_token`.\n\nOptional `status` and `type` filters narrow the page. Repeat `status` to\nmatch any of several statuses, for example\n`status=pending&status=expired&status=rejected`. `expired` is derived on\nread from `expires_at`. `expand=inviter` adds `inviter` to each\ninvitation; an access token issued for a person needs `user.read` for it.\nAuthenticate with a project secret (`oauth2`) or\na console session cookie (`sessionCookie`). Listing needs the same project\n`admin` check as `createGrant` (`POST /platform/projects/{project_id}/grants`).\n",
+        "description": "Lists a project's invitations, newest first, in any status, paginated with\n`limit` and `page_token`.\n\nOptional `status` and `type` filters narrow the page. Repeat `status` to\nmatch any of several statuses, for example\n`status=pending&status=expired&status=rejected`. `expired` is derived on\nread from `expires_at`. `expand=inviter` adds `inviter` to each\ninvitation; an access token issued for a person needs `user.read` for it.\nAuthenticate with a project secret (`oauth2`) or\na console session cookie (`sessionCookie`). Listing needs the same project\n`admin` check as `createGrant` (`POST /projects/{project_id}/grants`).\n",
         "tags": [
           "Invitations"
         ],
@@ -11013,12 +11027,13 @@
         }
       }
     },
-    "/platform/projects/{project_id}/invitations/{invitation_id}": {
+    "/projects/{project_id}/invitations/{invitation_id}": {
       "get": {
         "operationId": "getInvitation",
         "x-zitadel-cli": "invitation get",
+        "x-zitadel-control-plane": true,
         "summary": "Get an invitation",
-        "description": "Returns one invitation by ID for the project named by `project_id`.\n\nThe response never includes the redeem token or the create-time `link`.\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Reading needs the same project `admin` check as\n`createGrant` (`POST /platform/projects/{project_id}/grants`).\n",
+        "description": "Returns one invitation by ID for the project named by `project_id`.\n\nThe response never includes the redeem token or the create-time `link`.\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Reading needs the same project `admin` check as\n`createGrant` (`POST /projects/{project_id}/grants`).\n",
         "tags": [
           "Invitations"
         ],
@@ -11089,9 +11104,10 @@
       "delete": {
         "operationId": "cancelInvitation",
         "x-zitadel-cli": "invitation cancel",
+        "x-zitadel-control-plane": true,
         "x-zitadel-unasked": true,
         "summary": "Cancel an invitation",
-        "description": "Deletes a pending, expired or rejected invitation, with its metadata. A\npending invitation's link can no longer be redeemed. An accepted\ninvitation answers the same opaque `404` as a miss.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cancelling needs the same project `admin` check as\n`createGrant` (`POST /platform/projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF\nrules.\n",
+        "description": "Deletes a pending, expired or rejected invitation, with its metadata. A\npending invitation's link can no longer be redeemed. An accepted\ninvitation answers the same opaque `404` as a miss.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cancelling needs the same project `admin` check as\n`createGrant` (`POST /projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF\nrules.\n",
         "tags": [
           "Invitations"
         ],
@@ -19678,7 +19694,7 @@
             ],
             "properties": {
               "owning_team_id": {
-                "description": "The team that owns the project, which is how its members administer\nit. Null when no team owns the project, for example before it is\nclaimed.\n\nThe team lives in the platform project, so treat this ID as opaque.\n`GET /platform/projects/{project_id}/members?relation=admin` lists the people\nwho administer the project, through it or through a grant.\n",
+                "description": "The team that owns the project, which is how its members administer\nit. Null when no team owns the project, for example before it is\nclaimed.\n\nThe team lives in the platform project, so treat this ID as opaque.\n`GET /projects/{project_id}/members?relation=admin` lists the people\nwho administer the project, through it or through a grant.\n",
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/team-id"
@@ -19797,7 +19813,7 @@
           },
           "grant_id": {
             "type": "string",
-            "description": "The grant (`asgn_<opaque>`), as served by `GET /platform/projects/{project_id}/grants/{id}`."
+            "description": "The grant (`asgn_<opaque>`), as served by `GET /projects/{project_id}/grants/{id}`."
           },
           "team": {
             "description": "The team the grant is to, absent for a grant to the person directly.",
@@ -25244,7 +25260,7 @@
         "type": "string",
         "pattern": "^[a-zA-Z0-9_-]+$",
         "x-zitadel-pattern-message": "must be one or more letters, digits, _ or -",
-        "description": "The invitation ID (`inv_<opaque>`): the `id` that `createInvitation`\n(`POST /platform/projects/{project_id}/invitations`) returns or `listInvitations` (`GET /platform/projects/{project_id}/invitations`) lists.\n",
+        "description": "The invitation ID (`inv_<opaque>`): the `id` that `createInvitation`\n(`POST /projects/{project_id}/invitations`) returns or `listInvitations` (`GET /projects/{project_id}/invitations`) lists.\n",
         "example": "inv_01JD3B7K2M9P4R6T8V0X2Z4C6E"
       },
       "invitation-metadata": {
@@ -25401,7 +25417,7 @@
               "editor",
               "admin"
             ],
-            "description": "The project role the accepter receives, as in `POST /platform/projects/{project_id}/grants`."
+            "description": "The project role the accepter receives, as in `POST /projects/{project_id}/grants`."
           }
         }
       },
@@ -25536,7 +25552,7 @@
             "$ref": "#/components/schemas/invitation-metadata"
           },
           "replaces_invitation_id": {
-            "description": "When set, this create replaces that invitation: the new invitation keeps\nthe original's `journey_id` and, without `metadata` of its own, the\noriginal's metadata. The original is deleted in the same transaction. An\naccepted invitation cannot be replaced. Use the `id` that\n`createInvitation` (`POST /platform/projects/{project_id}/invitations`) or `listInvitations`\n(`GET /platform/projects/{project_id}/invitations`) returns.\n",
+            "description": "When set, this create replaces that invitation: the new invitation keeps\nthe original's `journey_id` and, without `metadata` of its own, the\noriginal's metadata. The original is deleted in the same transaction. An\naccepted invitation cannot be replaced. Use the `id` that\n`createInvitation` (`POST /projects/{project_id}/invitations`) or `listInvitations`\n(`GET /projects/{project_id}/invitations`) returns.\n",
             "$ref": "#/components/schemas/invitation-id"
           }
         }
@@ -43086,7 +43102,7 @@
         "name": "project_id",
         "in": "path",
         "required": true,
-        "description": "The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which `zitadel setup`\nalso prints as `project_id`.\n",
+        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup`\nalso prints as `project_id`.\n",
         "schema": {
           "$ref": "#/components/schemas/project-id"
         },
@@ -43194,7 +43210,7 @@
         "name": "challenge_id",
         "in": "query",
         "required": true,
-        "description": "The `challenge_id` that `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`) returns for this claim. The claim URL\ncarries it.\n",
+        "description": "The `challenge_id` that `createProjectClaim` (`POST /projects/{project_id}/claim/init`) returns for this claim. The claim URL\ncarries it.\n",
         "schema": {
           "$ref": "#/components/schemas/challenge-id"
         },
@@ -43349,7 +43365,7 @@
         "name": "grant_id",
         "in": "path",
         "required": true,
-        "description": "The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /platform/projects/{project_id}/grants`) returns or `queryGrants` (`POST /platform/projects/{project_id}/grants/query`) lists.\n",
+        "description": "The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /projects/{project_id}/grants`) returns or `queryGrants` (`POST /projects/{project_id}/grants/query`) lists.\n",
         "schema": {
           "type": "string"
         },
@@ -43359,7 +43375,7 @@
         "name": "invitation_id",
         "in": "path",
         "required": true,
-        "description": "The invitation ID (`inv_<opaque>`): the `id` that `createInvitation`\n(`POST /platform/projects/{project_id}/invitations`) returns or `listInvitations` (`GET /platform/projects/{project_id}/invitations`) lists.\n",
+        "description": "The invitation ID (`inv_<opaque>`): the `id` that `createInvitation`\n(`POST /projects/{project_id}/invitations`) returns or `listInvitations` (`GET /projects/{project_id}/invitations`) lists.\n",
         "schema": {
           "$ref": "#/components/schemas/invitation-id"
         },

@@ -23145,8 +23145,8 @@ type CreateInvitationProjectMemberRequest struct {
 	// When set, this create replaces that invitation: the new invitation keeps the original's `journey_id`
 	// and, without `metadata` of its own, the original's metadata. The original is deleted in the same
 	// transaction. An accepted invitation cannot be replaced. Use the `id` that `createInvitation`
-	// (`POST /platform/projects/{project_id}/invitations`) or `listInvitations`
-	// (`GET /platform/projects/{project_id}/invitations`) returns.
+	// (`POST /projects/{project_id}/invitations`) or `listInvitations`
+	// (`GET /projects/{project_id}/invitations`) returns.
 	ReplacesInvitationID OptInvitationID                          `json:"replaces_invitation_id"`
 	Type                 CreateInvitationProjectMemberRequestType `json:"type"`
 	ProjectMember        InvitationProjectMemberPayload           `json:"project_member"`
@@ -23654,8 +23654,8 @@ type CreateInvitationTeamMemberRequest struct {
 	// When set, this create replaces that invitation: the new invitation keeps the original's `journey_id`
 	// and, without `metadata` of its own, the original's metadata. The original is deleted in the same
 	// transaction. An accepted invitation cannot be replaced. Use the `id` that `createInvitation`
-	// (`POST /platform/projects/{project_id}/invitations`) or `listInvitations`
-	// (`GET /platform/projects/{project_id}/invitations`) returns.
+	// (`POST /projects/{project_id}/invitations`) or `listInvitations`
+	// (`GET /projects/{project_id}/invitations`) returns.
 	ReplacesInvitationID OptInvitationID                       `json:"replaces_invitation_id"`
 	Type                 CreateInvitationTeamMemberRequestType `json:"type"`
 	TeamMember           InvitationTeamMemberPayload           `json:"team_member"`
@@ -59250,7 +59250,7 @@ func (s *InvitationProjectMemberCreatedByType) UnmarshalText(data []byte) error 
 // Type-specific input for a `project_member` invitation.
 // Ref: #
 type InvitationProjectMemberPayload struct {
-	// The project role the accepter receives, as in `POST /platform/projects/{project_id}/grants`.
+	// The project role the accepter receives, as in `POST /projects/{project_id}/grants`.
 	Relation InvitationProjectMemberPayloadRelation `json:"relation"`
 }
 
@@ -59264,7 +59264,7 @@ func (s *InvitationProjectMemberPayload) SetRelation(val InvitationProjectMember
 	s.Relation = val
 }
 
-// The project role the accepter receives, as in `POST /platform/projects/{project_id}/grants`.
+// The project role the accepter receives, as in `POST /projects/{project_id}/grants`.
 type InvitationProjectMemberPayloadRelation string
 
 const (
@@ -99979,8 +99979,8 @@ type ProjectDetailResponse struct {
 	// project, for example before it is claimed.
 	//
 	// The team lives in the platform project, so treat this ID as opaque.
-	// `GET /platform/projects/{project_id}/members?relation=admin` lists the people who administer the
-	// project, through it or through a grant.
+	// `GET /projects/{project_id}/members?relation=admin` lists the people who administer the project,
+	// through it or through a grant.
 	OwningTeamID NilTeamID `json:"owning_team_id"`
 }
 
@@ -100115,7 +100115,7 @@ func (s *ProjectMember) SetSources(val []ProjectMemberSource) {
 // Ref: #
 type ProjectMemberGrantSource struct {
 	Type ProjectMemberGrantSourceType `json:"type"`
-	// The grant (`asgn_<opaque>`), as served by `GET /platform/projects/{project_id}/grants/{id}`.
+	// The grant (`asgn_<opaque>`), as served by `GET /projects/{project_id}/grants/{id}`.
 	GrantID string `json:"grant_id"`
 	// The team the grant is to, absent for a grant to the person directly.
 	Team OptTeamRef `json:"team"`
@@ -109970,8 +109970,8 @@ func (*RemoveProjectOriginNoContent) removeProjectOriginRes() {}
 
 type RemoveProjectOriginReq struct {
 	// The origin pattern exactly as stored on the project: the string that `createProject`
-	// (`POST /platform/projects`), `getProject` (`GET /platform/projects/{project_id}`) or
-	// `addProjectOrigin` (`POST /projects/{project_id}/origins`) returns.
+	// (`POST /projects`), `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin`
+	// (`POST /projects/{project_id}/origins`) returns.
 	Pattern string `json:"pattern"`
 }
 

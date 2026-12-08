@@ -87,9 +87,9 @@ type Handler interface {
 	//
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
 	// Cancelling needs the same project `admin` check as `createGrant`
-	// (`POST /platform/projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF rules.
+	// (`POST /projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF rules.
 	//
-	// DELETE /platform/projects/{project_id}/invitations/{invitation_id}
+	// DELETE /projects/{project_id}/invitations/{invitation_id}
 	CancelInvitation(ctx context.Context, params CancelInvitationParams) (CancelInvitationRes, error)
 	// CompleteProjectClaim implements completeProjectClaim operation.
 	//
@@ -98,8 +98,8 @@ type Handler interface {
 	// A [claim attaches a project to a team], so that the team's members administer it. The claim page in
 	// the browser calls this operation after the developer signs in, with the session cookie. The
 	// `challenge_id` from the claim URL that `createProjectClaim`
-	// (`POST /platform/projects/{project_id}/claim/init`) returns is the request's single-use,
-	// browser-safe authorization.
+	// (`POST /projects/{project_id}/claim/init`) returns is the request's single-use, browser-safe
+	// authorization.
 	//
 	// Claims are first-claim-wins and spend the challenge. If a team already claimed the project, the
 	// request answers `409`. If the challenge lapsed (`410` with `proj.claim_expired`), call
@@ -107,7 +107,7 @@ type Handler interface {
 	//
 	// [claim attaches a project to a team]: /docs/concepts/project-team-user#claim
 	//
-	// POST /platform/projects/{project_id}/claim/complete
+	// POST /projects/{project_id}/claim/complete
 	CompleteProjectClaim(ctx context.Context, req *CompleteClaimRequest, params CompleteProjectClaimParams) (CompleteProjectClaimRes, error)
 	// CompleteUserPasskeyRegistration implements completeUserPasskeyRegistration operation.
 	//
@@ -312,10 +312,10 @@ type Handler interface {
 	//
 	// The project is the one named by the `project_id` query parameter. Name the principal with `user`
 	// (`user_id` or `identifier`) or `team` (`team_id` or `name`). The `id` in the response
-	// (`asgn_<opaque>`) is the grant ID that `getGrant`
-	// (`GET /platform/projects/{project_id}/grants/{grant_id}`) and `deleteGrant`
-	// (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) take. Owning-team (`project.team`)
-	// grants are not created here: a claim, which attaches a project to a team, creates them.
+	// (`asgn_<opaque>`) is the grant ID that `getGrant` (`GET /projects/{project_id}/grants/{grant_id}`)
+	// and `deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) take. Owning-team
+	// (`project.team`) grants are not created here: a claim, which attaches a project to a team, creates
+	// them.
 	//
 	// An unrevoked grant with the same principal and relation holds that binding even after `expires_at`.
 	// Revoke it with `deleteGrant` before you create it again.
@@ -326,13 +326,13 @@ type Handler interface {
 	// every outcome. Granting the session caller's own user is `grant.invalid` on either user locator. A
 	// `201` grant names its user or team by ID only: read it back with `getGrant` for the identifier and
 	// display name. A `202` returns no grant ID: find the grant with `queryGrants`
-	// (`POST /platform/projects/{project_id}/grants/query`), filtered by `user_id`.
+	// (`POST /projects/{project_id}/grants/query`), filtered by `user_id`.
 	//
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 	// session caller is authorized as the signed-in person against the target project, even when the
 	// session belongs to another project. Cookie requests follow that scheme's CSRF rules.
 	//
-	// POST /platform/projects/{project_id}/grants
+	// POST /projects/{project_id}/grants
 	CreateGrant(ctx context.Context, req *CreateGrantRequest, params CreateGrantParams) (CreateGrantRes, error)
 	// CreateInvitation implements createInvitation operation.
 	//
@@ -352,12 +352,12 @@ type Handler interface {
 	//
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
 	// Creation needs the same project `admin` check as `createGrant`
-	// (`POST /platform/projects/{project_id}/grants`), and of a token its scope, `grant.create`: an
-	// invitation ends in a grant. A replace also needs `grant.delete` of an access token issued for a
-	// person, since it deletes the original, and `grant.read` when it sends no `metadata`, since the
-	// answer then holds the original's. Cookie requests follow that scheme's CSRF rules.
+	// (`POST /projects/{project_id}/grants`), and of a token its scope, `grant.create`: an invitation ends
+	// in a grant. A replace also needs `grant.delete` of an access token issued for a person, since it
+	// deletes the original, and `grant.read` when it sends no `metadata`, since the answer then holds the
+	// original's. Cookie requests follow that scheme's CSRF rules.
 	//
-	// POST /platform/projects/{project_id}/invitations
+	// POST /projects/{project_id}/invitations
 	CreateInvitation(ctx context.Context, req CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
 	// CreateMyPersonalAccessToken implements createMyPersonalAccessToken operation.
 	//
@@ -399,14 +399,14 @@ type Handler interface {
 	// `claim.personal_team_not_active`.
 	//
 	// Without a credential, the project has no owning team until someone claims it; see
-	// `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`). A project secret counts as
-	// no credential here: a secret names no person whose team could own the project.
+	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
+	// credential here: a secret names no person whose team could own the project.
 	//
 	// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 	// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
 	// from `.zitadel/`.
 	//
-	// POST /platform/projects
+	// POST /projects
 	CreateProject(ctx context.Context, req *CreateProjectRequest) (CreateProjectRes, error)
 	// CreateProjectClaim implements createProjectClaim operation.
 	//
@@ -416,11 +416,11 @@ type Handler interface {
 	// A claim [attaches a project to a team] so that the team's members administer it. This operation
 	// mints a single-use, short-lived challenge for an unclaimed project. The developer opens `claim_url`,
 	// signs in and completes the claim in the browser; see `completeProjectClaim`
-	// (`POST /platform/projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
-	// (`GET /platform/projects/{project_id}/claim/status`) with the returned `challenge_id`, as
-	// `zitadel claim` does. The response's `expires_at` carries the exact expiry.
+	// (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
+	// (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id`, as `zitadel claim`
+	// does. The response's `expires_at` carries the exact expiry.
 	//
-	// Authenticate with the project secret that `createProject` (`POST /platform/projects`) returns as
+	// Authenticate with the project secret that `createProject` (`POST /projects`) returns as
 	// `project_secret`.
 	//
 	// A `409` means a team already claimed the project, and its details name that team. A `410` means the
@@ -428,7 +428,7 @@ type Handler interface {
 	//
 	// [attaches a project to a team]: /docs/concepts/project-team-user#claim
 	//
-	// POST /platform/projects/{project_id}/claim/init
+	// POST /projects/{project_id}/claim/init
 	CreateProjectClaim(ctx context.Context, params CreateProjectClaimParams) (CreateProjectClaimRes, error)
 	// CreateRelease implements createRelease operation.
 	//
@@ -611,7 +611,7 @@ type Handler interface {
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 	// requests follow that scheme's CSRF rules.
 	//
-	// DELETE /platform/projects/{project_id}/grants/{grant_id}
+	// DELETE /projects/{project_id}/grants/{grant_id}
 	DeleteGrant(ctx context.Context, params DeleteGrantParams) (DeleteGrantRes, error)
 	// DeleteTeamMembership implements deleteTeamMembership operation.
 	//
@@ -839,10 +839,10 @@ type Handler interface {
 	//
 	// This API manages grants that bind a user or team to the viewer, editor or admin role. An expired
 	// grant is still returned, so you can revoke it with `deleteGrant`
-	// (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) before you grant the same binding
-	// again. Authorization still ignores expired grants. Send `project_id` as well as the grant ID.
-	// Misses, revoked grants, project-secret setup rows (`sk_proj`), owning-team (`relation=team`) rows
-	// and grants of another project all return `404`.
+	// (`DELETE /projects/{project_id}/grants/{grant_id}`) before you grant the same binding again.
+	// Authorization still ignores expired grants. Send `project_id` as well as the grant ID. Misses,
+	// revoked grants, project-secret setup rows (`sk_proj`), owning-team (`relation=team`) rows and grants
+	// of another project all return `404`.
 	//
 	// `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
 	// principal's home project (the platform project when the server has one), for project secrets and for
@@ -851,7 +851,7 @@ type Handler interface {
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 	// requests follow that scheme's CSRF rules.
 	//
-	// GET /platform/projects/{project_id}/grants/{grant_id}
+	// GET /projects/{project_id}/grants/{grant_id}
 	GetGrant(ctx context.Context, params GetGrantParams) (GetGrantRes, error)
 	// GetIdp implements getIdp operation.
 	//
@@ -878,9 +878,9 @@ type Handler interface {
 	//
 	// The response never includes the redeem token or the create-time `link`. Authenticate with a project
 	// secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
-	// `admin` check as `createGrant` (`POST /platform/projects/{project_id}/grants`).
+	// `admin` check as `createGrant` (`POST /projects/{project_id}/grants`).
 	//
-	// GET /platform/projects/{project_id}/invitations/{invitation_id}
+	// GET /projects/{project_id}/invitations/{invitation_id}
 	GetInvitation(ctx context.Context, params GetInvitationParams) (GetInvitationRes, error)
 	// GetLive implements getLive operation.
 	//
@@ -1000,7 +1000,7 @@ type Handler interface {
 	// Authenticate with the project secret, or with the session of a signed-in person who holds a grant on
 	// the project.
 	//
-	// GET /platform/projects/{project_id}
+	// GET /projects/{project_id}
 	GetProject(ctx context.Context, params GetProjectParams) (GetProjectRes, error)
 	// GetProjectClaimStatus implements getProjectClaimStatus operation.
 	//
@@ -1008,9 +1008,9 @@ type Handler interface {
 	// claim.
 	//
 	// A [claim attaches a project to a team]. `zitadel claim` polls this operation after
-	// `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`) starts the claim. Once the
-	// project is claimed, the response is `completed` with the owning team, the claim timestamp and the
-	// dashboard URL.
+	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`) starts the claim. Once the project
+	// is claimed, the response is `completed` with the owning team, the claim timestamp and the dashboard
+	// URL.
 	//
 	// The claim itself, not the polled challenge, decides the status. A project claimed through another
 	// concurrent challenge also reports `completed`. A completed claim keeps reporting `completed` past
@@ -1022,7 +1022,7 @@ type Handler interface {
 	//
 	// [claim attaches a project to a team]: /docs/concepts/project-team-user#claim
 	//
-	// GET /platform/projects/{project_id}/claim/status
+	// GET /projects/{project_id}/claim/status
 	GetProjectClaimStatus(ctx context.Context, params GetProjectClaimStatusParams) (GetProjectClaimStatusRes, error)
 	// GetProjectClaimWindow implements getProjectClaimWindow operation.
 	//
@@ -1033,14 +1033,14 @@ type Handler interface {
 	//
 	// The request needs no credential, because the claim page calls it before the developer has signed in.
 	// Holding the `challenge_id` from the claim URL that `createProjectClaim`
-	// (`POST /platform/projects/{project_id}/claim/init`) returns is the authorization, the same one
-	// `completeProjectClaim` (`POST /platform/projects/{project_id}/claim/complete`) accepts. The response
-	// reveals only the window, never the project itself. Unlike `completeProjectClaim` it spends nothing,
-	// so reloading the page is safe.
+	// (`POST /projects/{project_id}/claim/init`) returns is the authorization, the same one
+	// `completeProjectClaim` (`POST /projects/{project_id}/claim/complete`) accepts. The response reveals
+	// only the window, never the project itself. Unlike `completeProjectClaim` it spends nothing, so
+	// reloading the page is safe.
 	//
 	// [claim it]: /docs/concepts/project-team-user#claim
 	//
-	// GET /platform/projects/{project_id}/claim/window
+	// GET /projects/{project_id}/claim/window
 	GetProjectClaimWindow(ctx context.Context, params GetProjectClaimWindowParams) (GetProjectClaimWindowRes, error)
 	// GetReady implements getReady operation.
 	//
@@ -1265,9 +1265,9 @@ type Handler interface {
 	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
 	// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
 	// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
-	// (`POST /platform/projects/{project_id}/grants`).
+	// (`POST /projects/{project_id}/grants`).
 	//
-	// GET /platform/projects/{project_id}/invitations
+	// GET /projects/{project_id}/invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)
 	// ListMyConsents implements listMyConsents operation.
 	//
@@ -1328,9 +1328,9 @@ type Handler interface {
 	// deployment, that is every project of the deployment. Ordered by project ID unless `order` asks for
 	// creation time, and paged with an opaque cursor.
 	//
-	// This is not the same question as `queryProjects` (`POST /platform/projects/query`), which answers
-	// with the one project the calling credential is bound to. Here the person signed in is the caller and
-	// the grants are the answer, so the list spans projects.
+	// This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
+	// one project the calling credential is bound to. Here the person signed in is the caller and the
+	// grants are the answer, so the list spans projects.
 	//
 	// With `name_contains`, only the projects whose name contains that text are listed. The search runs on
 	// the server together with the grants, so it reaches every project the user can act on, however many
@@ -1419,7 +1419,7 @@ type Handler interface {
 	//    this source.
 	//
 	// Grants of a weaker role than the person's strongest are not in `sources`; they still show in the
-	// project's grants (`queryGrants`, `POST /platform/projects/{project_id}/grants/query`).
+	// project's grants (`queryGrants`, `POST /projects/{project_id}/grants/query`).
 	//
 	// Pass `relation` to list only the people whose strongest role is at least that strong:
 	// `relation=admin` lists the people who can administer the project.
@@ -1438,7 +1438,7 @@ type Handler interface {
 	// (`oauth2`), or with the session cookie (`sessionCookie`) of a signed-in person who can read the
 	// project.
 	//
-	// GET /platform/projects/{project_id}/members
+	// GET /projects/{project_id}/members
 	ListProjectMembers(ctx context.Context, params ListProjectMembersParams) (ListProjectMembersRes, error)
 	// ListProjectPreviews implements listProjectPreviews operation.
 	//
@@ -1693,10 +1693,10 @@ type Handler interface {
 	//
 	// Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
 	// or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
-	// (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) before it grants the same binding
-	// again. Project-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It
-	// answers a project secret, and a console session whose person holds `viewer` on the project. The
-	// scope it declares is `grant.read`, which the server does not check yet.
+	// (`DELETE /projects/{project_id}/grants/{grant_id}`) before it grants the same binding again.
+	// Project-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers
+	// a project secret, and a console session whose person holds `viewer` on the project. The scope it
+	// declares is `grant.read`, which the server does not check yet.
 	//
 	// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 	// the principal's home project (the platform project when the server has one), for project secrets and
@@ -1705,7 +1705,7 @@ type Handler interface {
 	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 	// requests follow that scheme's CSRF rules.
 	//
-	// POST /platform/projects/{project_id}/grants/query
+	// POST /projects/{project_id}/grants/query
 	QueryGrants(ctx context.Context, req *QueryGrantsRequest, params QueryGrantsParams) (QueryGrantsRes, error)
 	// QueryIdps implements queryIdps operation.
 	//
@@ -1721,7 +1721,7 @@ type Handler interface {
 	// A credential is scoped to one project today, so the filters and sorting apply to that project alone.
 	// A signed-in person lists the projects they can act on with `GET /platform/me/projects`.
 	//
-	// POST /platform/projects/query
+	// POST /projects/query
 	QueryProjects(ctx context.Context, req *QueryProjectsRequest) (QueryProjectsRes, error)
 	// QuerySessions implements querySessions operation.
 	//
@@ -2201,7 +2201,7 @@ type Handler interface {
 	// Authenticate with the project secret, or with the session of a signed-in person who can act on the
 	// project.
 	//
-	// PATCH /platform/projects/{project_id}
+	// PATCH /projects/{project_id}
 	UpdateProject(ctx context.Context, req *PatchProjectRequest, params UpdateProjectParams) (UpdateProjectRes, error)
 	// UpdateTeam implements updateTeam operation.
 	//

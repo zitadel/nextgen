@@ -1,6 +1,7 @@
 post:
   operationId: createInvitation
   x-zitadel-cli: invitation create
+  x-zitadel-control-plane: true
   x-zitadel-returns-secret: true
   summary: Create an invitation
   description: |
@@ -24,7 +25,7 @@ post:
 
     Authenticate with a project secret (`oauth2`) or a console session cookie
     (`sessionCookie`). Creation needs the same project `admin` check as
-    `createGrant` (`POST /platform/projects/{project_id}/grants`), and of a token its scope, `grant.create`:
+    `createGrant` (`POST /projects/{project_id}/grants`), and of a token its scope, `grant.create`:
     an invitation ends in a grant. A replace also needs `grant.delete` of an
     access token issued for a person, since it deletes the original, and
     `grant.read` when it sends no `metadata`, since the answer then holds the
@@ -122,6 +123,7 @@ post:
 get:
   operationId: listInvitations
   x-zitadel-cli: invitation list
+  x-zitadel-control-plane: true
   summary: List invitations
   description: |
     Lists a project's invitations, newest first, in any status, paginated with
@@ -134,7 +136,7 @@ get:
     invitation; an access token issued for a person needs `user.read` for it.
     Authenticate with a project secret (`oauth2`) or
     a console session cookie (`sessionCookie`). Listing needs the same project
-    `admin` check as `createGrant` (`POST /platform/projects/{project_id}/grants`).
+    `admin` check as `createGrant` (`POST /projects/{project_id}/grants`).
   tags:
     - Invitations
   security:

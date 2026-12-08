@@ -47,7 +47,7 @@ async function stubApi(context: BrowserContext, baseURL: string) {
         });
       } else if (
         url.pathname.startsWith("/api/v1/projects/") ||
-        url.pathname.startsWith("/api/v1/platform/projects/")
+        url.pathname.startsWith("/api/v1/projects/")
       ) {
         state.sent.push(url);
         await route.fulfill({ json: { teams: [], ...shop } });
@@ -222,7 +222,7 @@ test("project path parameters use the picker without offering an implicit sessio
   await playground.getByRole("button", { name: "Shop proj_picker_shop", exact: true }).click();
   await expect(playground.getByRole("button", { name: "Use session’s project" })).toBeHidden();
   await playground.getByRole("button", { name: /^Send/ }).click();
-  await expect.poll(() => state.sent.at(-1)?.pathname).toBe(`/api/v1/platform/projects/${shop.id}`);
+  await expect.poll(() => state.sent.at(-1)?.pathname).toBe(`/api/v1/projects/${shop.id}`);
 });
 
 test("the signed-in user's own reads never offer the target-project picker", async ({

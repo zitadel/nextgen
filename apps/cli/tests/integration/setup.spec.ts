@@ -451,7 +451,7 @@ describe("setup", () => {
           command: "setup",
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
-          message: `POST ${MOCK_SERVER_URL}/api/v1/platform/projects returned 404 — ${MOCK_SERVER_URL}/api/v1/platform/projects has no such endpoint; is this a Zitadel platform API?`,
+          message: `POST ${MOCK_SERVER_URL}/api/v1/projects returned 404 — ${MOCK_SERVER_URL}/api/v1/projects has no such endpoint; is this a Zitadel platform API?`,
           hint: `If you meant to use a local Zitadel server, start it first and retry setup with the commands below.`,
           next_commands: [
             expectedPublicCliCommand(`start --cwd ${app.path}`),
@@ -463,7 +463,7 @@ describe("setup", () => {
             server: MOCK_SERVER_URL,
             original: {
               status: 404,
-              url: `${MOCK_SERVER_URL}/api/v1/platform/projects`,
+              url: `${MOCK_SERVER_URL}/api/v1/projects`,
               body: { raw: "<html>not here</html>" },
             },
           },

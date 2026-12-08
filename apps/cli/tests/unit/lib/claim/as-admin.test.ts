@@ -57,7 +57,7 @@ const sessionHandlers = [
 it.beforeEach(({ server }) => {
   server.use(
     ...sessionHandlers,
-    http.post(`${SERVER}/api/v1/platform/projects/${PROJECT}/claim/init`, ({ request }) => {
+    http.post(`${SERVER}/api/v1/projects/${PROJECT}/claim/init`, ({ request }) => {
       initAuths.push(request.headers.get("authorization"));
       return HttpResponse.json({ challenge_id: "claim_ch_1" }, { status: 201 });
     }),
@@ -67,7 +67,7 @@ it.beforeEach(({ server }) => {
         : HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 }),
     ),
     http.post(
-      `${SERVER}/api/v1/platform/projects/${PROJECT}/claim/complete`,
+      `${SERVER}/api/v1/projects/${PROJECT}/claim/complete`,
       async ({ request }) => {
         completes.push({
           cookie: request.headers.get("cookie"),
@@ -124,7 +124,7 @@ describe("claiming a project as the local admin", () => {
 
   it("fails when claim/init opens no challenge", async ({ server }) => {
     server.use(
-      http.post(`${SERVER}/api/v1/platform/projects/${PROJECT}/claim/init`, () =>
+      http.post(`${SERVER}/api/v1/projects/${PROJECT}/claim/init`, () =>
         HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 }),
       ),
     );

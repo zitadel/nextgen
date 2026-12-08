@@ -49,11 +49,11 @@ describe("env add", () => {
           source: "",
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/platform\/projects returned 404 — .* is this a Zitadel platform API\?$/,
+            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/projects returned 404 — .* is this a Zitadel platform API\?$/,
           ),
           details: {
             status: 404,
-            url: "http://mock.zitadel.test/api/v1/platform/projects",
+            url: "http://mock.zitadel.test/api/v1/projects",
             body: { raw: "<html>not here</html>" },
           },
         });

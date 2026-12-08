@@ -18,8 +18,8 @@ import (
 
 // AddProjectOriginParams is parameters of addProjectOrigin operation.
 type AddProjectOriginParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -100,8 +100,8 @@ func decodeAddProjectOriginParams(args [1]string, argsEscaped bool, r *http.Requ
 
 // BuildReleaseParams is parameters of buildRelease operation.
 type BuildReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -183,11 +183,11 @@ func decodeBuildReleaseParams(args [1]string, argsEscaped bool, r *http.Request)
 // CancelInvitationParams is parameters of cancelInvitation operation.
 type CancelInvitationParams struct {
 	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation`
-	// (`POST /platform/projects/{project_id}/invitations`) returns or `listInvitations`
-	// (`GET /platform/projects/{project_id}/invitations`) lists.
+	// (`POST /projects/{project_id}/invitations`) returns or `listInvitations`
+	// (`GET /projects/{project_id}/invitations`) lists.
 	InvitationID InvitationID
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -335,8 +335,8 @@ func decodeCancelInvitationParams(args [2]string, argsEscaped bool, r *http.Requ
 
 // CompleteProjectClaimParams is parameters of completeProjectClaim operation.
 type CompleteProjectClaimParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -417,8 +417,8 @@ func decodeCompleteProjectClaimParams(args [1]string, argsEscaped bool, r *http.
 
 // CompleteUserPasskeyRegistrationParams is parameters of completeUserPasskeyRegistration operation.
 type CompleteUserPasskeyRegistrationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
 	// (`POST /projects/{project_id}/users/query`) returns.
@@ -624,8 +624,8 @@ func decodeCompleteUserPasskeyRegistrationParams(args [3]string, argsEscaped boo
 
 // CreateAuthAttemptParams is parameters of createAuthAttempt operation.
 type CreateAuthAttemptParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -706,8 +706,8 @@ func decodeCreateAuthAttemptParams(args [1]string, argsEscaped bool, r *http.Req
 
 // CreateAuthAttemptChallengeParams is parameters of createAuthAttemptChallenge operation.
 type CreateAuthAttemptChallengeParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
 	AttemptID AttemptID
@@ -857,8 +857,8 @@ func decodeCreateAuthAttemptChallengeParams(args [2]string, argsEscaped bool, r 
 
 // CreateAuthAttemptHandoffParams is parameters of createAuthAttemptHandoff operation.
 type CreateAuthAttemptHandoffParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
 	AttemptID AttemptID
@@ -1061,8 +1061,8 @@ func decodeCreateAuthAttemptHandoffParams(args [2]string, argsEscaped bool, r *h
 
 // CreateDeploymentParams is parameters of createDeployment operation.
 type CreateDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -1143,8 +1143,8 @@ func decodeCreateDeploymentParams(args [1]string, argsEscaped bool, r *http.Requ
 
 // CreateFlowParams is parameters of createFlow operation.
 type CreateFlowParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Standard browser `Origin` header. Selects the deployment that serves this attempt: matched against
 	// the project's origin patterns and live previews, then against the deployment that origin serves.
@@ -1279,8 +1279,8 @@ func decodeCreateFlowParams(args [1]string, argsEscaped bool, r *http.Request) (
 
 // CreateGrantParams is parameters of createGrant operation.
 type CreateGrantParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -1361,8 +1361,8 @@ func decodeCreateGrantParams(args [1]string, argsEscaped bool, r *http.Request) 
 
 // CreateInvitationParams is parameters of createInvitation operation.
 type CreateInvitationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -1443,8 +1443,8 @@ func decodeCreateInvitationParams(args [1]string, argsEscaped bool, r *http.Requ
 
 // CreateProjectClaimParams is parameters of createProjectClaim operation.
 type CreateProjectClaimParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -1525,8 +1525,8 @@ func decodeCreateProjectClaimParams(args [1]string, argsEscaped bool, r *http.Re
 
 // CreateReleaseParams is parameters of createRelease operation.
 type CreateReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -1607,8 +1607,8 @@ func decodeCreateReleaseParams(args [1]string, argsEscaped bool, r *http.Request
 
 // CreateSessionParams is parameters of createSession operation.
 type CreateSessionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -1689,8 +1689,8 @@ func decodeCreateSessionParams(args [1]string, argsEscaped bool, r *http.Request
 
 // CreateTeamParams is parameters of createTeam operation.
 type CreateTeamParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -1771,8 +1771,8 @@ func decodeCreateTeamParams(args [1]string, argsEscaped bool, r *http.Request) (
 
 // CreateTeamMembershipParams is parameters of createTeamMembership operation.
 type CreateTeamMembershipParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
 	// (`POST /projects/{project_id}/teams/query`) returns.
@@ -1923,8 +1923,8 @@ func decodeCreateTeamMembershipParams(args [2]string, argsEscaped bool, r *http.
 
 // CreateUserParams is parameters of createUser operation.
 type CreateUserParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Adds the new user to this team: creating the user also creates an active membership in it. Omit it
 	// to create a user with no memberships. Use the `id` that `createTeam`
@@ -2090,8 +2090,8 @@ func decodeCreateUserParams(args [1]string, argsEscaped bool, r *http.Request) (
 
 // CreateUserPasskeyRegistrationParams is parameters of createUserPasskeyRegistration operation.
 type CreateUserPasskeyRegistrationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
 	// (`POST /projects/{project_id}/users/query`) returns.
@@ -2242,8 +2242,8 @@ func decodeCreateUserPasskeyRegistrationParams(args [2]string, argsEscaped bool,
 
 // DeactivateTeamParams is parameters of deactivateTeam operation.
 type DeactivateTeamParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
 	// (`POST /projects/{project_id}/teams/query`) returns.
@@ -2394,12 +2394,11 @@ func decodeDeactivateTeamParams(args [2]string, argsEscaped bool, r *http.Reques
 
 // DeleteGrantParams is parameters of deleteGrant operation.
 type DeleteGrantParams struct {
-	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant`
-	// (`POST /platform/projects/{project_id}/grants`) returns or `queryGrants`
-	// (`POST /platform/projects/{project_id}/grants/query`) lists.
+	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /projects/{project_id}/grants`)
+	// returns or `queryGrants` (`POST /projects/{project_id}/grants/query`) lists.
 	GrantID string
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -2532,8 +2531,8 @@ func decodeDeleteGrantParams(args [2]string, argsEscaped bool, r *http.Request) 
 
 // DeleteTeamMembershipParams is parameters of deleteTeamMembership operation.
 type DeleteTeamMembershipParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
 	// (`POST /projects/{project_id}/teams/query`) returns.
@@ -2754,8 +2753,8 @@ func decodeDeleteTeamMembershipParams(args [3]string, argsEscaped bool, r *http.
 
 // DeleteUserParams is parameters of deleteUser operation.
 type DeleteUserParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
 	// (`POST /projects/{project_id}/users/query`) returns.
@@ -2906,8 +2905,8 @@ func decodeDeleteUserParams(args [2]string, argsEscaped bool, r *http.Request) (
 
 // DeleteVariableParams is parameters of deleteVariable operation.
 type DeleteVariableParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The name of the variable.
 	VariableName VariableName
@@ -3125,8 +3124,8 @@ func decodeDeleteVariableParams(args [2]string, argsEscaped bool, r *http.Reques
 
 // EvaluatePolicyParams is parameters of evaluatePolicy operation.
 type EvaluatePolicyParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -3207,8 +3206,8 @@ func decodeEvaluatePolicyParams(args [1]string, argsEscaped bool, r *http.Reques
 
 // ExchangeHandoffParams is parameters of exchangeHandoff operation.
 type ExchangeHandoffParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
 	// window return the cached payload without creating a new resource. See details in the endpoint
@@ -3342,8 +3341,8 @@ func decodeExchangeHandoffParams(args [1]string, argsEscaped bool, r *http.Reque
 
 // GetApplicationParams is parameters of getApplication operation.
 type GetApplicationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The application ID: the `id` that `publishApplication` (`POST /projects/{project_id}/applications`)
 	// returns.
@@ -3479,8 +3478,8 @@ func decodeGetApplicationParams(args [2]string, argsEscaped bool, r *http.Reques
 
 // GetApplicationRevisionParams is parameters of getApplicationRevision operation.
 type GetApplicationRevisionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The revision ID: the `revision_id` that `publishApplication`
 	// (`POST /projects/{project_id}/applications`) or `getApplication` returns, or that a release pins.
@@ -3631,8 +3630,8 @@ func decodeGetApplicationRevisionParams(args [2]string, argsEscaped bool, r *htt
 
 // GetAuthAttemptParams is parameters of getAuthAttempt operation.
 type GetAuthAttemptParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
 	AttemptID AttemptID
@@ -3782,8 +3781,8 @@ func decodeGetAuthAttemptParams(args [2]string, argsEscaped bool, r *http.Reques
 
 // GetBrandingParams is parameters of getBranding operation.
 type GetBrandingParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The branding revision ID: the `id` that `publishBranding` (`POST /projects/{project_id}/branding`)
 	// returns or `listBranding` (`GET /projects/{project_id}/branding`) lists.
@@ -3919,8 +3918,8 @@ func decodeGetBrandingParams(args [2]string, argsEscaped bool, r *http.Request) 
 
 // GetDeploymentParams is parameters of getDeployment operation.
 type GetDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The deployment ID: the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`)
 	// returns or `listDeployments` (`GET /projects/{project_id}/deployments`) lists.
@@ -4074,8 +4073,8 @@ type GetEventParams struct {
 	// The event ID (`evt_<opaque>`): the `id` that `listEvents` (`GET /projects/{project_id}/events`)
 	// returns.
 	EventID string
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -4208,8 +4207,8 @@ func decodeGetEventParams(args [2]string, argsEscaped bool, r *http.Request) (pa
 
 // GetFlowDefinitionParams is parameters of getFlowDefinition operation.
 type GetFlowDefinitionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The `id` that `publishFlowDefinition` (`POST /projects/{project_id}/flow_definitions`) returns.
 	FlowDefinitionID string
@@ -4344,8 +4343,8 @@ func decodeGetFlowDefinitionParams(args [2]string, argsEscaped bool, r *http.Req
 
 // GetFlowStepParams is parameters of getFlowStep operation.
 type GetFlowStepParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Flow ID returned by POST /projects/{project_id}/flows or the latest POST
 	// /projects/{project_id}/flows/{flow_id}/submit. Names the flow's encrypted cookie,
@@ -4483,15 +4482,14 @@ func decodeGetFlowStepParams(args [2]string, argsEscaped bool, r *http.Request) 
 
 // GetGrantParams is parameters of getGrant operation.
 type GetGrantParams struct {
-	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant`
-	// (`POST /platform/projects/{project_id}/grants`) returns or `queryGrants`
-	// (`POST /platform/projects/{project_id}/grants/query`) lists.
+	// The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /projects/{project_id}/grants`)
+	// returns or `queryGrants` (`POST /projects/{project_id}/grants/query`) lists.
 	GrantID string
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Extra principal fields to add onto `user` or `team`. It takes the same values and needs the same
-	// `user.read` and `team.read` scopes as `POST /platform/projects/{project_id}/grants/query`.
+	// `user.read` and `team.read` scopes as `POST /projects/{project_id}/grants/query`.
 	Expand []GrantExpand `json:",omitempty"`
 }
 
@@ -4714,8 +4712,8 @@ func decodeGetGrantParams(args [2]string, argsEscaped bool, r *http.Request) (pa
 
 // GetIdpParams is parameters of getIdp operation.
 type GetIdpParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The connection ID: the `id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns or
 	// `queryIdps` (`POST /projects/{project_id}/idps/query`) lists.
@@ -4851,8 +4849,8 @@ func decodeGetIdpParams(args [2]string, argsEscaped bool, r *http.Request) (para
 
 // GetIdpRevisionParams is parameters of getIdpRevision operation.
 type GetIdpRevisionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The revision ID: the `revision_id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns,
 	// or that `listIdpRevisions` (`GET /projects/{project_id}/idps/{idp_id}/revisions`) lists.
@@ -4989,11 +4987,11 @@ func decodeGetIdpRevisionParams(args [2]string, argsEscaped bool, r *http.Reques
 // GetInvitationParams is parameters of getInvitation operation.
 type GetInvitationParams struct {
 	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation`
-	// (`POST /platform/projects/{project_id}/invitations`) returns or `listInvitations`
-	// (`GET /platform/projects/{project_id}/invitations`) lists.
+	// (`POST /projects/{project_id}/invitations`) returns or `listInvitations`
+	// (`GET /projects/{project_id}/invitations`) lists.
 	InvitationID InvitationID
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -5141,8 +5139,8 @@ func decodeGetInvitationParams(args [2]string, argsEscaped bool, r *http.Request
 
 // GetMyPasswordStateParams is parameters of getMyPasswordState operation.
 type GetMyPasswordStateParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -5223,8 +5221,8 @@ func decodeGetMyPasswordStateParams(args [1]string, argsEscaped bool, r *http.Re
 
 // GetMySessionParams is parameters of getMySession operation.
 type GetMySessionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -5305,8 +5303,8 @@ func decodeGetMySessionParams(args [1]string, argsEscaped bool, r *http.Request)
 
 // GetMySessionCsrfTokenParams is parameters of getMySessionCsrfToken operation.
 type GetMySessionCsrfTokenParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -5387,8 +5385,8 @@ func decodeGetMySessionCsrfTokenParams(args [1]string, argsEscaped bool, r *http
 
 // GetMyUserParams is parameters of getMyUser operation.
 type GetMyUserParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -5469,8 +5467,8 @@ func decodeGetMyUserParams(args [1]string, argsEscaped bool, r *http.Request) (p
 
 // GetMyUserSchemaParams is parameters of getMyUserSchema operation.
 type GetMyUserSchemaParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -5551,8 +5549,8 @@ func decodeGetMyUserSchemaParams(args [1]string, argsEscaped bool, r *http.Reque
 
 // GetOAuthSettingsParams is parameters of getOAuthSettings operation.
 type GetOAuthSettingsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` pointer on the release that
 	// `buildRelease` (`POST /projects/{project_id}/releases/build`) or `getRelease`
@@ -5689,8 +5687,8 @@ func decodeGetOAuthSettingsParams(args [2]string, argsEscaped bool, r *http.Requ
 
 // GetPolicyParams is parameters of getPolicy operation.
 type GetPolicyParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The identifier of the policy, shared by all of its revisions.
 	PolicyID PolicyID
@@ -5840,8 +5838,8 @@ func decodeGetPolicyParams(args [2]string, argsEscaped bool, r *http.Request) (p
 
 // GetPolicyRevisionParams is parameters of getPolicyRevision operation.
 type GetPolicyRevisionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The identifier of the policy revision.
 	RevisionID PolicyRevisionID
@@ -5991,8 +5989,8 @@ func decodeGetPolicyRevisionParams(args [2]string, argsEscaped bool, r *http.Req
 
 // GetProjectParams is parameters of getProject operation.
 type GetProjectParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -6073,11 +6071,11 @@ func decodeGetProjectParams(args [1]string, argsEscaped bool, r *http.Request) (
 
 // GetProjectClaimStatusParams is parameters of getProjectClaimStatus operation.
 type GetProjectClaimStatusParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The `challenge_id` that `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`)
-	// returns for this claim. The claim URL carries it.
+	// The `challenge_id` that `createProjectClaim` (`POST /projects/{project_id}/claim/init`) returns for
+	// this claim. The claim URL carries it.
 	ChallengeID ChallengeID
 }
 
@@ -6217,11 +6215,11 @@ func decodeGetProjectClaimStatusParams(args [1]string, argsEscaped bool, r *http
 
 // GetProjectClaimWindowParams is parameters of getProjectClaimWindow operation.
 type GetProjectClaimWindowParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
-	// The `challenge_id` that `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`)
-	// returns for this claim. The claim URL carries it.
+	// The `challenge_id` that `createProjectClaim` (`POST /projects/{project_id}/claim/init`) returns for
+	// this claim. The claim URL carries it.
 	ChallengeID ChallengeID
 }
 
@@ -6361,8 +6359,8 @@ func decodeGetProjectClaimWindowParams(args [1]string, argsEscaped bool, r *http
 
 // GetReleaseParams is parameters of getRelease operation.
 type GetReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The release ID: the `id` that `createRelease` (`POST /projects/{project_id}/releases`) returns or
 	// `listReleases` (`GET /projects/{project_id}/releases`) lists.
@@ -6519,8 +6517,8 @@ type GetSchemaParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
 	// (`POST /projects/{project_id}/teams/query`) returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -6726,8 +6724,8 @@ func decodeGetSchemaParams(args [2]string, argsEscaped bool, r *http.Request) (p
 
 // GetSessionParams is parameters of getSession operation.
 type GetSessionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The `session_id` that `createSession` (`POST /projects/{project_id}/sessions`) or `exchangeHandoff`
 	// (`POST /projects/{project_id}/sessions/exchange`) returns, or that `querySessions`
@@ -6879,8 +6877,8 @@ func decodeGetSessionParams(args [2]string, argsEscaped bool, r *http.Request) (
 
 // GetTeamParams is parameters of getTeam operation.
 type GetTeamParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
 	// (`POST /projects/{project_id}/teams/query`) returns.
@@ -7031,8 +7029,8 @@ func decodeGetTeamParams(args [2]string, argsEscaped bool, r *http.Request) (par
 
 // GetUserParams is parameters of getUser operation.
 type GetUserParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Serves the user only when they hold an active membership in this team, and answers `404` otherwise.
 	// Use the `id` that `createTeam` (`POST /projects/{project_id}/teams`) returns or `queryTeams`
@@ -7271,8 +7269,8 @@ func decodeGetUserParams(args [2]string, argsEscaped bool, r *http.Request) (par
 
 // GetUserPasswordStateParams is parameters of getUserPasswordState operation.
 type GetUserPasswordStateParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
 	// (`POST /projects/{project_id}/users/query`) returns.
@@ -7423,8 +7421,8 @@ func decodeGetUserPasswordStateParams(args [2]string, argsEscaped bool, r *http.
 
 // GetVariableParams is parameters of getVariable operation.
 type GetVariableParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The name of the variable.
 	VariableName VariableName
@@ -7642,8 +7640,8 @@ func decodeGetVariableParams(args [2]string, argsEscaped bool, r *http.Request) 
 
 // ListBrandingParams is parameters of listBranding operation.
 type ListBrandingParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -7865,8 +7863,8 @@ func decodeListBrandingParams(args [1]string, argsEscaped bool, r *http.Request)
 
 // ListDeploymentVariablesParams is parameters of listDeploymentVariables operation.
 type ListDeploymentVariablesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The deployment ID: the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`)
 	// returns or `listDeployments` (`GET /projects/{project_id}/deployments`) lists.
@@ -8017,8 +8015,8 @@ func decodeListDeploymentVariablesParams(args [2]string, argsEscaped bool, r *ht
 
 // ListDeploymentsParams is parameters of listDeployments operation.
 type ListDeploymentsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Narrows the list to the deployments that targeted this origin, given exactly as the deployment
 	// records it. An origin no deployment targeted answers an empty list, not an error.
@@ -8541,8 +8539,8 @@ func decodeListDeploymentsParams(args [1]string, argsEscaped bool, r *http.Reque
 
 // ListEventsParams is parameters of listEvents operation.
 type ListEventsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Only events of this category. Repeat the parameter to match any of several categories.
 	Category []ListEventsCategoryItem `json:",omitempty"`
@@ -9810,8 +9808,8 @@ type ListFlowDefinitionsParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Only flow definitions with this purpose, for example `login`.
 	Purpose OptListFlowDefinitionsPurpose `json:",omitempty,omitzero"`
@@ -10329,8 +10327,8 @@ func decodeListFlowDefinitionsParams(args [1]string, argsEscaped bool, r *http.R
 
 // ListIdpRevisionsParams is parameters of listIdpRevisions operation.
 type ListIdpRevisionsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The connection ID: the `id` that `publishIdp` (`POST /projects/{project_id}/idps`) returns or
 	// `queryIdps` (`POST /projects/{project_id}/idps/query`) lists.
@@ -10607,8 +10605,8 @@ func decodeListIdpRevisionsParams(args [2]string, argsEscaped bool, r *http.Requ
 
 // ListInvitationsParams is parameters of listInvitations operation.
 type ListInvitationsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -11085,8 +11083,8 @@ type ListMyConsentsParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -11308,8 +11306,8 @@ type ListMyIdentityLinksParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -11531,8 +11529,8 @@ type ListMyPasskeysParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -12237,8 +12235,8 @@ type ListMySessionsParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -12460,8 +12458,8 @@ type ListMyTeamsParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -12677,8 +12675,8 @@ func decodeListMyTeamsParams(args [1]string, argsEscaped bool, r *http.Request) 
 
 // ListPoliciesParams is parameters of listPolicies operation.
 type ListPoliciesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -12967,8 +12965,8 @@ func decodeListPoliciesParams(args [1]string, argsEscaped bool, r *http.Request)
 
 // ListPolicyRevisionsParams is parameters of listPolicyRevisions operation.
 type ListPolicyRevisionsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The identifier of the policy, shared by all of its revisions.
 	PolicyID PolicyID
@@ -13547,8 +13545,8 @@ func decodeListProjectMembersParams(args [1]string, argsEscaped bool, r *http.Re
 
 // ListProjectPreviewsParams is parameters of listProjectPreviews operation.
 type ListProjectPreviewsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -13770,8 +13768,8 @@ func decodeListProjectPreviewsParams(args [1]string, argsEscaped bool, r *http.R
 
 // ListReleasesParams is parameters of listReleases operation.
 type ListReleasesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Narrows the list to the release with this content digest, given in full with its `sha256:` prefix. A
 	// project holds at most one release per digest, so the result has one entry or none.
@@ -14072,8 +14070,8 @@ func decodeListReleasesParams(args [1]string, argsEscaped bool, r *http.Request)
 
 // ListSchemasParams is parameters of listSchemas operation.
 type ListSchemasParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -14618,8 +14616,8 @@ func decodeListSchemasParams(args [1]string, argsEscaped bool, r *http.Request) 
 
 // ListUserIdentityLinksParams is parameters of listUserIdentityLinks operation.
 type ListUserIdentityLinksParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -14911,8 +14909,8 @@ func decodeListUserIdentityLinksParams(args [2]string, argsEscaped bool, r *http
 
 // ListUserPasskeysParams is parameters of listUserPasskeys operation.
 type ListUserPasskeysParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -15204,8 +15202,8 @@ func decodeListUserPasskeysParams(args [2]string, argsEscaped bool, r *http.Requ
 
 // ListUserTeamsParams is parameters of listUserTeams operation.
 type ListUserTeamsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
@@ -15497,8 +15495,8 @@ func decodeListUserTeamsParams(args [2]string, argsEscaped bool, r *http.Request
 
 // ListVariablesParams is parameters of listVariables operation.
 type ListVariablesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The kind of value to address. Omit it for both kinds.
 	Kind OptVariableKind `json:",omitempty,omitzero"`
@@ -15647,8 +15645,8 @@ func decodeListVariablesParams(args [1]string, argsEscaped bool, r *http.Request
 
 // PublishApplicationParams is parameters of publishApplication operation.
 type PublishApplicationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
 	// window return the cached payload without creating a new resource. See details in the endpoint
@@ -15782,8 +15780,8 @@ func decodePublishApplicationParams(args [1]string, argsEscaped bool, r *http.Re
 
 // PublishBrandingParams is parameters of publishBranding operation.
 type PublishBrandingParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -15864,8 +15862,8 @@ func decodePublishBrandingParams(args [1]string, argsEscaped bool, r *http.Reque
 
 // PublishFlowDefinitionParams is parameters of publishFlowDefinition operation.
 type PublishFlowDefinitionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -15946,8 +15944,8 @@ func decodePublishFlowDefinitionParams(args [1]string, argsEscaped bool, r *http
 
 // PublishIdpParams is parameters of publishIdp operation.
 type PublishIdpParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -16028,8 +16026,8 @@ func decodePublishIdpParams(args [1]string, argsEscaped bool, r *http.Request) (
 
 // PublishPolicyParams is parameters of publishPolicy operation.
 type PublishPolicyParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -16110,8 +16108,8 @@ func decodePublishPolicyParams(args [1]string, argsEscaped bool, r *http.Request
 
 // PublishSchemaParams is parameters of publishSchema operation.
 type PublishSchemaParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
 	// (`POST /projects/{project_id}/teams/query`) returns.
@@ -16268,8 +16266,8 @@ func decodePublishSchemaParams(args [1]string, argsEscaped bool, r *http.Request
 
 // QueryApplicationsParams is parameters of queryApplications operation.
 type QueryApplicationsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -16350,8 +16348,8 @@ func decodeQueryApplicationsParams(args [1]string, argsEscaped bool, r *http.Req
 
 // QueryGrantsParams is parameters of queryGrants operation.
 type QueryGrantsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -16432,8 +16430,8 @@ func decodeQueryGrantsParams(args [1]string, argsEscaped bool, r *http.Request) 
 
 // QueryIdpsParams is parameters of queryIdps operation.
 type QueryIdpsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -16514,8 +16512,8 @@ func decodeQueryIdpsParams(args [1]string, argsEscaped bool, r *http.Request) (p
 
 // QuerySessionsParams is parameters of querySessions operation.
 type QuerySessionsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -16596,8 +16594,8 @@ func decodeQuerySessionsParams(args [1]string, argsEscaped bool, r *http.Request
 
 // QueryTeamsParams is parameters of queryTeams operation.
 type QueryTeamsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -16678,8 +16676,8 @@ func decodeQueryTeamsParams(args [1]string, argsEscaped bool, r *http.Request) (
 
 // QueryUsersParams is parameters of queryUsers operation.
 type QueryUsersParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -16760,8 +16758,8 @@ func decodeQueryUsersParams(args [1]string, argsEscaped bool, r *http.Request) (
 
 // RemoveProjectOriginParams is parameters of removeProjectOrigin operation.
 type RemoveProjectOriginParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -16842,8 +16840,8 @@ func decodeRemoveProjectOriginParams(args [1]string, argsEscaped bool, r *http.R
 
 // RemoveProjectPreviewParams is parameters of removeProjectPreview operation.
 type RemoveProjectPreviewParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -16927,8 +16925,8 @@ type RevokeMyConsentParams struct {
 	// The consent ID (`consent_<opaque>`): the `id` that `listMyConsents`
 	// (`GET /projects/{project_id}/users/me/consents`) lists.
 	ConsentID ConsentID
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -17076,8 +17074,8 @@ func decodeRevokeMyConsentParams(args [2]string, argsEscaped bool, r *http.Reque
 
 // RevokeMyConsentsParams is parameters of revokeMyConsents operation.
 type RevokeMyConsentsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -17240,8 +17238,8 @@ func decodeRevokeMyPersonalAccessTokenParams(args [1]string, argsEscaped bool, r
 
 // RevokeMySessionParams is parameters of revokeMySession operation.
 type RevokeMySessionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -17322,8 +17320,8 @@ func decodeRevokeMySessionParams(args [1]string, argsEscaped bool, r *http.Reque
 
 // RevokeReleaseParams is parameters of revokeRelease operation.
 type RevokeReleaseParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The release ID: the `id` that `createRelease` (`POST /projects/{project_id}/releases`) returns or
 	// `listReleases` (`GET /projects/{project_id}/releases`) lists.
@@ -17474,8 +17472,8 @@ func decodeRevokeReleaseParams(args [2]string, argsEscaped bool, r *http.Request
 
 // RevokeSessionParams is parameters of revokeSession operation.
 type RevokeSessionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The `session_id` that `createSession` (`POST /projects/{project_id}/sessions`) or `exchangeHandoff`
 	// (`POST /projects/{project_id}/sessions/exchange`) returns, or that `querySessions`
@@ -17627,8 +17625,8 @@ func decodeRevokeSessionParams(args [2]string, argsEscaped bool, r *http.Request
 
 // RevokeUserConsentsParams is parameters of revokeUserConsents operation.
 type RevokeUserConsentsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
 	// (`POST /projects/{project_id}/users/query`) returns.
@@ -17779,8 +17777,8 @@ func decodeRevokeUserConsentsParams(args [2]string, argsEscaped bool, r *http.Re
 
 // RollbackDeploymentParams is parameters of rollbackDeployment operation.
 type RollbackDeploymentParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The deployment ID: the `id` that `createDeployment` (`POST /projects/{project_id}/deployments`)
 	// returns or `listDeployments` (`GET /projects/{project_id}/deployments`) lists.
@@ -17931,8 +17929,8 @@ func decodeRollbackDeploymentParams(args [2]string, argsEscaped bool, r *http.Re
 
 // RotateApplicationClientSecretParams is parameters of rotateApplicationClientSecret operation.
 type RotateApplicationClientSecretParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The application ID: the `id` that `publishApplication` (`POST /projects/{project_id}/applications`)
 	// returns.
@@ -18068,8 +18066,8 @@ func decodeRotateApplicationClientSecretParams(args [2]string, argsEscaped bool,
 
 // SearchParams is parameters of search operation.
 type SearchParams struct {
-	// The project to search, by the `id` that `createProject` (`POST /platform/projects`) returns. Omit it
-	// to search the credential's own project with a project secret, or the projects the person can act on
+	// The project to search, by the `id` that `createProject` (`POST /projects`) returns. Omit it to
+	// search the credential's own project with a project secret, or the projects the person can act on
 	// with a session.
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
 }
@@ -18157,8 +18155,8 @@ func decodeSearchParams(args [0]string, argsEscaped bool, r *http.Request) (para
 
 // SetUserPasswordParams is parameters of setUserPassword operation.
 type SetUserPasswordParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
 	// (`POST /projects/{project_id}/users/query`) returns.
@@ -18361,8 +18359,8 @@ func decodeSetUserPasswordParams(args [2]string, argsEscaped bool, r *http.Reque
 
 // SetVariablesParams is parameters of setVariables operation.
 type SetVariablesParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The kind of value to address. Omit it for both kinds.
 	Kind OptVariableKind `json:",omitempty,omitzero"`
@@ -18511,8 +18509,8 @@ func decodeSetVariablesParams(args [1]string, argsEscaped bool, r *http.Request)
 
 // SubmitFlowStepParams is parameters of submitFlowStep operation.
 type SubmitFlowStepParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// Flow ID returned by POST /projects/{project_id}/flows or the latest POST
 	// /projects/{project_id}/flows/{flow_id}/submit. Names the flow's encrypted cookie,
@@ -18705,8 +18703,8 @@ func decodeSubmitFlowStepParams(args [2]string, argsEscaped bool, r *http.Reques
 
 // UpdateMyUserParams is parameters of updateMyUser operation.
 type UpdateMyUserParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -18787,8 +18785,8 @@ func decodeUpdateMyUserParams(args [1]string, argsEscaped bool, r *http.Request)
 
 // UpdateProjectParams is parameters of updateProject operation.
 type UpdateProjectParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 }
 
@@ -18869,8 +18867,8 @@ func decodeUpdateProjectParams(args [1]string, argsEscaped bool, r *http.Request
 
 // UpdateTeamParams is parameters of updateTeam operation.
 type UpdateTeamParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The team ID: the `id` that `createTeam` (`POST /projects/{project_id}/teams`) or `queryTeams`
 	// (`POST /projects/{project_id}/teams/query`) returns.
@@ -19021,8 +19019,8 @@ func decodeUpdateTeamParams(args [2]string, argsEscaped bool, r *http.Request) (
 
 // UpdateUserParams is parameters of updateUser operation.
 type UpdateUserParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The user ID: the `id` that `createUser` (`POST /projects/{project_id}/users`) or `queryUsers`
 	// (`POST /projects/{project_id}/users/query`) returns.
@@ -19173,8 +19171,8 @@ func decodeUpdateUserParams(args [2]string, argsEscaped bool, r *http.Request) (
 
 // VerifyAuthAttemptChallengeParams is parameters of verifyAuthAttemptChallenge operation.
 type VerifyAuthAttemptChallengeParams struct {
-	// The project ID: the `id` that `createProject` (`POST /platform/projects`) returns, which
-	// `zitadel setup` also prints as `project_id`.
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
+	// prints as `project_id`.
 	ProjectID ProjectID
 	// The `attempt_id` that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returns.
 	AttemptID AttemptID
