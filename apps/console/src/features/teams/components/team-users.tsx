@@ -10,6 +10,8 @@ import {
   ResourceEmptyRow,
   ResourceHeadCell,
   RESOURCE_MENU_CELL_NARROW,
+  RESOURCE_STICKY_BODY,
+  RESOURCE_STICKY_END,
   ResourceHeaderRow,
   ResourceMenuHead,
   ResourceRow,
@@ -25,6 +27,7 @@ import { fetchTeamUsers, type TeamUserRelation, type TeamUsersPage } from "@/fea
 import { AddUserSheet } from "@/features/users/components/add-user-sheet";
 import { USER_CLAMP, UserIdCell, UserIdentityCell } from "@/features/users/components/user-cells";
 import { useLoadMore } from "@/hooks/use-load-more";
+import { cn } from "@/lib/utils";
 import { type LifecycleOwner, type TeamUserRow, toTeamUserRow } from "../model";
 import { AddMemberDialog } from "./add-member-dialog";
 import { RemoveMemberDialog } from "./remove-member-dialog";
@@ -85,7 +88,8 @@ export function TeamUsers({
       onValueChange={(value) => onRelationChange(value as TeamUserRelation)}
       className="gap-4"
     >
-      <div className="flex items-center justify-between gap-3">
+      {/* Wraps: the switch and two buttons do not fit a phone's width. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <TabsList aria-label="Filter the team's users">
           {RELATIONS.map(({ value, label }) => (
             // `muted`: a filter inside the page's own tabs, drawn apart from them.
@@ -179,7 +183,7 @@ function UsersTable({
               <ResourceHeadCell>Status</ResourceHeadCell>
               <ResourceHeadCell>Lifecycle owner</ResourceHeadCell>
               <ResourceHeadCell>ID</ResourceHeadCell>
-              {removable && <ResourceMenuHead narrow />}
+              {removable && <ResourceMenuHead narrow className={RESOURCE_STICKY_END} />}
             </ResourceHeaderRow>
           </TableHeader>
           <TableBody>
@@ -197,7 +201,17 @@ function UsersTable({
                   </TableCell>
                   <UserIdCell user={user} />
                   {removable && (
-                    <TableCell className={RESOURCE_MENU_CELL_NARROW}>
+                    // Pinned, as on the Users list: the menu stays in reach
+                    // where a phone scrolls the columns under it.
+                    <TableCell
+                      className={cn(
+                        RESOURCE_MENU_CELL_NARROW,
+                        RESOURCE_STICKY_BODY,
+                        RESOURCE_STICKY_END,
+                        RESOURCE_STICKY_END,
+                        RESOURCE_STICKY_BODY,
+                      )}
+                    >
                       <MemberActions team={team} user={user} onRemoved={onChanged} />
                     </TableCell>
                   )}
