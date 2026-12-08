@@ -122,7 +122,7 @@ resource "aws_ssoadmin_permission_set_inline_policy" "readonly" {
   provider           = aws.sso
   instance_arn       = local.sso_instance
   permission_set_arn = aws_ssoadmin_permission_set.this["ReadOnly"].arn
-  inline_policy      = jsonencode({
+  inline_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Sid      = "NoTofuState"
