@@ -5,3 +5,5 @@
 A package manager command the CLI suggests, such as the install `doctor` prints for a mismatched `@zitadel/*` pin, quotes each package name, so a name read from a project's `package.json` can never run as shell syntax when the command is pasted.
 
 The diff `deploy`, `preview` and `release create` print spells out every control character a changed file carries, such as an OSC 52 sequence that would write the reader's clipboard, and keeps only git's colours.
+
+`setup` and `doctor` refuse a SvelteKit `src/env.ts` that declares `ZITADEL_PROJECT_SECRET` as `public`, which would send the project's service key to the browser, with `E_VALIDATION`.
