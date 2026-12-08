@@ -14,7 +14,7 @@ import type {
 } from "@/lib/zitadel/resources/document";
 import { Policy } from "@/lib/zitadel/resources/policies/policy";
 import {
-  PASSWORD_POLICY_OPERATION,
+  PASSWORD_POLICY_NAME,
   type PasswordMinLength,
   POLICY_FILE_SUFFIX,
 } from "@/lib/zitadel/resources/policies/types";
@@ -22,21 +22,21 @@ import { CONFIG_DIRECTORIES, type JsonObject } from "@/lib/zitadel/types";
 import { objectAt, withoutKey } from "@/lib/zitadel/utils/json";
 
 /**
- * The password policy under `.zitadel/policies/`: the policy of the password
- * operation, which `setup` writes and keeps, and whose minimum length it sets.
+ * The password policy under `.zitadel/policies/`: the policy a password set
+ * is checked against, which `setup` writes and keeps, and whose minimum length it sets.
  */
 export class PasswordPolicy extends Policy {
   /**
-   * The operation the password policy guards.
+   * The name of the password policy.
    */
-  static readonly OPERATION = PASSWORD_POLICY_OPERATION;
+  static readonly NAME = PASSWORD_POLICY_NAME;
 
   /**
    * Where the password policy lives, relative to the project root: the file
-   * {@link Policy.fileName} names for its operation.
+   * {@link Policy.fileName} names for its policy name.
    */
   static readonly PATH =
-    `${CONFIG_DIRECTORIES.policies}/${PASSWORD_POLICY_OPERATION}${POLICY_FILE_SUFFIX}` as const;
+    `${CONFIG_DIRECTORIES.policies}/${PASSWORD_POLICY_NAME}${POLICY_FILE_SUFFIX}` as const;
 
   /**
    * The bounds the policy contract sets on a minimum password length, so the
@@ -113,7 +113,7 @@ export class PasswordPolicy extends Policy {
       path: PasswordPolicy.PATH,
       body: {
         $schema: POLICY_FILE_SCHEMA_REF,
-        operation: PASSWORD_POLICY_OPERATION,
+        policy: PASSWORD_POLICY_NAME,
         config: PasswordPolicy.minLengthConfig(minLength),
       },
     });
@@ -171,10 +171,10 @@ export class PasswordPolicy extends Policy {
    * @returns The length, or `undefined` when it enforces none.
    */
   get minLength(): number | undefined {
-    // The contract types a policy by its operation, so the password settings
+    // The contract types a policy by its policy name, so the password settings
     // are read off the password branch.
     const value = this.value;
-    if (value.operation !== PASSWORD_POLICY_OPERATION) {
+    if (value.policy !== PASSWORD_POLICY_NAME) {
       return undefined;
     }
     return value.config.min_length;
