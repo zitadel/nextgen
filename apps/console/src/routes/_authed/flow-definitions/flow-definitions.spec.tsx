@@ -1,9 +1,12 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { formatDate } from "@/lib/date";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
+import { expectPinnedMenu } from "@/test/pinned-menu";
 import { createAppRouter } from "../../../router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
@@ -98,6 +101,10 @@ describe("login flows list", () => {
     // and links to the schema it names.
     const schema = screen.getByRole("link", { name: "Minimal" });
     expect(schema).toHaveAttribute("href", scopedPath("/schemas/sch_1"));
+    expectPinnedMenu(
+      screen.getByRole("columnheader", { name: "Actions" }),
+      screen.getByRole("button", { name: "Actions for Default login" }),
+    );
   });
 
   it("asks for the embedded user schema", async () => {
@@ -111,6 +118,34 @@ describe("login flows list", () => {
     await renderAt("/flow-definitions");
     await screen.findByRole("link", { name: "Default login" });
     expect(seen).toEqual(["user_schema"]);
+  });
+
+  it("loads the next page of flows on demand", async () => {
+    const second = {
+      ...DETAIL_RESPONSE,
+      id: "flow_2",
+      flow_definition: { ...DEFINITION, name: "second-login" },
+      user_schema: SCHEMA_EMBED,
+    };
+    let asked: string | null = null;
+    server.use(
+      http.get(FLOWS_URL, ({ request }) => {
+        const token = new URL(request.url).searchParams.get("page_token");
+        asked = token;
+        return token
+          ? HttpResponse.json({ flow_definitions: [second] })
+          : HttpResponse.json({ ...listResponse(), next_page_token: "tok_2" });
+      }),
+    );
+    await renderAt("/flow-definitions");
+
+    expect(await screen.findByRole("link", { name: "Default login" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+
+    expect(await screen.findByRole("link", { name: "Second login" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Default login" })).toBeInTheDocument();
+    expect(asked).toBe("tok_2");
+    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
   });
 
   it("renders the error boundary when the request fails", async () => {
@@ -210,6 +245,8 @@ describe("login flow detail", () => {
     );
     expect(screen.getByRole("table", { name: "Steps" })).toBeInTheDocument();
     expect(screen.getByText("flow_1")).toBeInTheDocument();
+    expect(screen.getByText("Last change")).toBeInTheDocument();
+    expect(screen.getByText(formatDate("2026-01-02T00:00:00Z"))).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "submit, passkey" })).toBeInTheDocument();
     // A terminal step collects nothing and offers nothing.
     expect(screen.getAllByRole("cell", { name: "—" })).toHaveLength(2);

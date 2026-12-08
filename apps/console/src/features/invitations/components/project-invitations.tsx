@@ -7,16 +7,13 @@ import {
   LoadMore,
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
-  RESOURCE_MENU_CELL_NARROW,
-  RESOURCE_STICKY_BODY,
-  RESOURCE_STICKY_END,
-  RESOURCE_TABLE_SCROLL,
   RESOURCE_TABLE_FIXED,
-  RESOURCE_TABLE_WRAP,
   ResourceHeadCell,
   ResourceHeaderRow,
   ResourceMenuHead,
   ResourceRow,
+  ResourceMenuCell,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -32,7 +29,6 @@ import {
 } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table";
 import { useLoadMore } from "@/hooks/use-load-more";
-import { useScrollEdges } from "@/hooks/use-scroll-edges";
 import { formatDate } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
@@ -49,12 +45,6 @@ import {
 import { ACTIONS, InvitationActions } from "./invitation-actions";
 import { InvitationCreatedDialog } from "./invitation-created";
 import { InviteMemberDialog } from "./invite-member-dialog";
-
-/** The card: the row menu stays at its right edge while the rest scrolls under it. */
-const WRAP = `${RESOURCE_TABLE_WRAP} ${RESOURCE_TABLE_SCROLL}`;
-
-/** The pinned menu cell of a row. */
-const MENU_CELL = `${RESOURCE_MENU_CELL_NARROW} ${RESOURCE_STICKY_END} ${RESOURCE_STICKY_BODY}`;
 
 /**
  * A project's invitations (root ADR 086 §6, #2855): every link an
@@ -142,7 +132,6 @@ function InvitationsTable({
   // The replacement's link, held here: the row it came from is gone by the
   // time the list reloads.
   const [replaced, setReplaced] = useState<CreatedInvitation | undefined>(undefined);
-  const scroll = useScrollEdges();
 
   if (invitations.length === 0) {
     return (
@@ -173,12 +162,7 @@ function InvitationsTable({
 
   return (
     <>
-      <div
-        ref={scroll.ref}
-        data-scroll-start={scroll.edges.start || undefined}
-        data-scroll-end={scroll.edges.end || undefined}
-        className={WRAP}
-      >
+      <ResourceScrollCard>
         {/* Wider than the shared minimum: the fixed columns alone are 660px,
             so at 36rem the name column had no width left and its text ran
             under Role. This leaves it 204px before the card scrolls. */}
@@ -189,7 +173,7 @@ function InvitationsTable({
               <ResourceHeadCell className="w-32">Role</ResourceHeadCell>
               <ResourceHeadCell className="w-56">Invited by</ResourceHeadCell>
               <ResourceHeadCell className="w-64">Status</ResourceHeadCell>
-              <ResourceMenuHead narrow className={RESOURCE_STICKY_END} />
+              <ResourceMenuHead narrow />
             </ResourceHeaderRow>
           </TableHeader>
           <TableBody>
@@ -204,7 +188,7 @@ function InvitationsTable({
             ))}
           </TableBody>
         </Table>
-      </div>
+      </ResourceScrollCard>
       <LoadMore paging={paging} />
 
       <InvitationCreatedDialog
@@ -263,7 +247,7 @@ function InvitationRow({
         : undefined;
 
   return (
-    <ResourceRow className="group">
+    <ResourceRow>
       <TableCell className={RESOURCE_CELL}>
         <span className="flex min-w-0 items-center gap-2">
           <Avatar size="sm">
@@ -296,7 +280,7 @@ function InvitationRow({
           )}
         </span>
       </TableCell>
-      <TableCell className={MENU_CELL}>
+      <ResourceMenuCell narrow>
         {actions && (
           <InvitationActions
             projectId={projectId}
@@ -307,7 +291,7 @@ function InvitationRow({
             onReplaced={onReplaced}
           />
         )}
-      </TableCell>
+      </ResourceMenuCell>
     </ResourceRow>
   );
 }

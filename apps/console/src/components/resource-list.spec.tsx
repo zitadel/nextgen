@@ -1,8 +1,20 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { expectPinnedMenu } from "@/test/pinned-menu";
 
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "./ui/table";
-import { ResourceMenuHead, opensRow } from "./resource-list";
+import {
+  RESOURCE_ROW_LINK,
+  ROW_HOVER,
+  ResourceHeadCell,
+  ResourceIdCell,
+  ResourceMenuCell,
+  ResourceMenuHead,
+  ResourceRow,
+  ResourceScrollCard,
+  RowMenu,
+  opensRow,
+} from "./resource-list";
 
 /** A click as `opensRow` reads it: only the fields it inspects. */
 function click(overrides: Record<string, unknown> = {}) {
@@ -72,5 +84,186 @@ describe("ResourceMenuHead", () => {
     );
     const head = screen.getByRole("columnheader", { name: "Actions" });
     expect(head.querySelector(".sr-only")).toHaveTextContent("Actions");
+  });
+});
+
+describe("resource-list head height", () => {
+  it("sizes head cells from the head variable, in muted text", () => {
+    render(
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <ResourceHeadCell>Name</ResourceHeadCell>
+            <ResourceMenuHead />
+          </TableRow>
+        </TableHeader>
+      </Table>,
+    );
+    const head = screen.getByRole("columnheader", { name: "Name" });
+    expect(head).toHaveClass("h-[var(--resource-head,2.75rem)]", "text-muted-foreground");
+    expect(head).not.toHaveClass("text-foreground");
+    expect(screen.getByRole("columnheader", { name: "Actions" })).toHaveClass(
+      "h-[var(--resource-head,2.75rem)]",
+    );
+  });
+
+  it("sizes body cells from the row variable", () => {
+    render(
+      <Table>
+        <TableBody>
+          <TableRow>
+            <ResourceIdCell id="user_1" name="Maya" />
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(screen.getByRole("cell")).toHaveClass("h-[var(--resource-row,3.5rem)]");
+  });
+});
+
+describe("RESOURCE_ROW_LINK", () => {
+  it("resource row link has no hover underline", () => {
+    // jsdom loads no Tailwind stylesheet, so the utilities are the contract.
+    render(
+      <a href="/" className={RESOURCE_ROW_LINK}>
+        Name
+      </a>,
+    );
+    expect(screen.getByText("Name").className).not.toMatch(/underline/);
+  });
+});
+
+describe("ResourceIdCell", () => {
+  it("draws the id in 12px monospace, cut in the middle, with the full id to copy", () => {
+    const id = "user_01M6HBZ0P9WR314G5H7YPQFJA0";
+    render(
+      <Table>
+        <TableBody>
+          <TableRow>
+            <ResourceIdCell id={id} name="Maya" />
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    const text = screen.getByTitle(id);
+    expect(text).toHaveClass("font-mono", "text-xs");
+    expect(text.className).not.toMatch(/text-sm/);
+    // The head gives way and the tail stays whole.
+    expect(screen.getByText("PQFJA0")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy the ID of Maya" })).toBeInTheDocument();
+  });
+});
+
+function renderRow(props: Record<string, unknown> = {}) {
+  render(
+    <Table>
+      <TableBody>
+        <ResourceRow data-testid="row" {...props}>
+          <TableCell>Cell</TableCell>
+        </ResourceRow>
+      </TableBody>
+    </Table>,
+  );
+  return screen.getByTestId("row");
+}
+
+describe("ResourceRow", () => {
+  // jsdom loads no Tailwind stylesheet, so the utility classes are the contract.
+  it("row without onOpen has no hover fill", () => {
+    const row = renderRow();
+    expect(row.className).not.toMatch(/(^|\s)hover:bg-/);
+    expect(row.className).not.toMatch(/cursor-pointer/);
+  });
+
+  it("row with onOpen carries the hover tint and a pointer", () => {
+    const row = renderRow({ onOpen: () => {} });
+    for (const token of ROW_HOVER.split(" ")) expect(row.className).toContain(token);
+    expect(row.className).toContain("cursor-pointer");
+  });
+
+  it("the row and its menu cell read one tint, and only an opening row hovers to it", () => {
+    function rendered(onOpen?: () => void) {
+      const { unmount } = render(
+        <Table>
+          <TableBody>
+            <ResourceRow data-testid="row" onOpen={onOpen}>
+              <ResourceMenuCell narrow>
+                <button type="button">Actions</button>
+              </ResourceMenuCell>
+            </ResourceRow>
+          </TableBody>
+        </Table>,
+      );
+      const row = screen.getByTestId("row");
+      const cell = screen.getByRole("cell");
+      const out = { row: row.className, cell: cell.className };
+      unmount();
+      return out;
+    }
+    const opens = rendered(() => {});
+    const plain = rendered();
+    for (const { row, cell } of [opens, plain]) {
+      expect(row).toContain("[--row-tint:");
+      expect(row).toContain("has-[[aria-haspopup][aria-expanded=true]]:bg-[var(--row-tint)]");
+      expect(cell).toContain(
+        "group-has-[[aria-haspopup][aria-expanded=true]]:bg-[var(--row-tint)]",
+      );
+    }
+    expect(opens.row).toContain("[--row-hover:var(--row-tint)]");
+    expect(plain.row).not.toContain("--row-hover");
+  });
+
+  it("row without onOpen still tints for an open menu", () => {
+    const row = renderRow();
+    expect(row.className).toContain(
+      "has-[[aria-haspopup][aria-expanded=true]]:bg-[var(--row-tint)]",
+    );
+  });
+
+  it("ResourceRow carries group", () => {
+    expect(renderRow().className.split(" ")).toContain("group");
+  });
+});
+
+describe("RowMenu", () => {
+  it("RowMenu draws the vertical ellipsis by default", () => {
+    render(
+      <RowMenu name="x">
+        <span />
+      </RowMenu>,
+    );
+    expect(screen.getByRole("button", { name: "Actions for x" }).querySelector("svg")).toHaveClass(
+      "lucide-ellipsis-vertical",
+    );
+  });
+});
+
+describe("the pinned row menu", () => {
+  it("pins the head and the cell, and the card reads the edges they draw from", () => {
+    render(
+      <ResourceScrollCard as="section" aria-label="Rows" className="extra">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <ResourceMenuHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <ResourceMenuCell narrow>
+                <button type="button">Actions for one</button>
+              </ResourceMenuCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      </ResourceScrollCard>,
+    );
+    expectPinnedMenu(
+      screen.getByRole("columnheader", { name: "Actions" }),
+      screen.getByRole("button", { name: "Actions for one" }),
+    );
+    const card = screen.getByRole("region", { name: "Rows" });
+    expect(card).toHaveClass("group/scroll", "extra", "overflow-x-auto");
+    expect(card.querySelector("td")).toHaveClass("bg-card", "px-2");
   });
 });

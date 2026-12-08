@@ -1,4 +1,4 @@
-import { Ellipsis, type LucideIcon } from "lucide-react";
+import { EllipsisVertical } from "lucide-react";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 
 import { FormError } from "@/components/form-error";
@@ -12,9 +12,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import type { LoadMoreState } from "@/hooks/use-load-more";
+import { useScrollEdges } from "@/hooks/use-scroll-edges";
 import { cn } from "@/lib/utils";
 
-import { PAGE_TITLE, PAGE_TITLE_ROW } from "./typography";
+import { MONO_VALUE, PAGE_TITLE, PAGE_TITLE_ROW } from "./typography";
 
 /**
  * Shared geometry for the console's resource list screens (Users, Teams,
@@ -28,9 +29,9 @@ import { PAGE_TITLE, PAGE_TITLE_ROW } from "./typography";
  * | Header gutter | 24px at `lg` — the page gutter plus 8px; 16px below  |
  * | Title row     | 36px with or without the Add button (`PAGE_TITLE_ROW`) |
  * | Table top     | 20px under the title row at `lg`, 16px below        |
- * | Table head    | 56px tall, 24px leading / 16px trailing inset       |
+ * | Table head    | 44px tall, 24px leading / 16px trailing inset       |
  * | Table cell    | 56px tall, 24px inset, 8px block padding            |
- * | Head label    | display face, 12/16, 0.72px tracking, `foreground`  |
+ * | Head label    | display face, 12/16, 0.72px tracking, `muted-foreground` |
  * | Row icon      | 16px, stroke 1.5, `muted-foreground`, 10px to label |
  *
  * Column widths stay with each screen: Teams is a fixed 248px grid, while the
@@ -151,11 +152,36 @@ export const RESOURCE_TABLE_WRAP =
   "border-sidebar-border bg-card overflow-x-auto rounded-md border";
 
 /**
- * The card of a table whose leading and trailing columns stay put while the
- * rest scrolls under them. It is the `scroll` group the sticky cells read
- * `data-scroll-start` / `data-scroll-end` from (`useScrollEdges`).
+ * The `scroll` group the sticky cells read `data-scroll-start` /
+ * `data-scroll-end` from. Set only by {@link ResourceScrollCard}, which also
+ * sets those attributes.
  */
-export const RESOURCE_TABLE_SCROLL = "group/scroll";
+const RESOURCE_TABLE_SCROLL = "group/scroll";
+
+/**
+ * The card of a table whose trailing column (the row menu) and, with
+ * `RESOURCE_STICKY_START`, leading column stay put while the rest scrolls under
+ * them. It measures the table's overflow and tells the sticky cells which
+ * edges have content under them, so their dividers show only then. `as`
+ * renders a `section` for a card that is a labelled landmark. Anything else
+ * (`className`, `aria-busy`, `aria-label`) is the card's own.
+ */
+export function ResourceScrollCard({
+  as: Tag = "div",
+  className,
+  ...props
+}: ComponentProps<"div"> & { as?: "div" | "section" }) {
+  const scroll = useScrollEdges();
+  return (
+    <Tag
+      {...props}
+      ref={scroll.ref}
+      data-scroll-start={scroll.edges.start || undefined}
+      data-scroll-end={scroll.edges.end || undefined}
+      className={cn(RESOURCE_TABLE_WRAP, RESOURCE_TABLE_SCROLL, className)}
+    />
+  );
+}
 
 /**
  * The leading column, pinned to the card's left edge from 640px. Its 1px
@@ -175,18 +201,33 @@ export const RESOURCE_STICKY_START =
  * menu is reachable at any width. Its divider shows while columns run on
  * under it.
  */
-export const RESOURCE_STICKY_END =
+const RESOURCE_STICKY_END =
   "sticky right-0 z-1 bg-card group-data-[scroll-end]/scroll:shadow-[inset_1px_0_0_var(--color-border)]";
 
 /**
+ * The one row tint: `muted` mixed onto the card. It is opaque, so the sticky
+ * cells (`RESOURCE_STICKY_BODY`) read it from the row and match it exactly.
+ */
+const ROW_TINT = "[--row-tint:color-mix(in_oklab,var(--color-muted)_40%,var(--color-card))]";
+
+/** An open row menu tints its row, marking which row the menu belongs to. */
+const ROW_OPEN = `${ROW_TINT} has-[[aria-haspopup][aria-expanded=true]]:bg-[var(--row-tint)]`;
+
+/**
+ * A row that navigates tints on hover, and for an open menu, with the same
+ * tint. `--row-hover` tells the sticky cells the row hovers at all.
+ */
+export const ROW_HOVER = `${ROW_OPEN} [--row-hover:var(--row-tint)] hover:bg-[var(--row-tint)]`;
+
+/**
  * A body cell of a sticky column. It must be opaque, or the scrolled cells
- * show through it, so the row's translucent hover and open-menu fills
- * (`ResourceRow`, `TableRow`) are mixed onto the card colour here rather than
- * layered over it. The row needs the `group` class. It fades with the row's
- * own `transition-colors`, or it would snap while the rest of the row fades.
+ * show through it, so it takes the row's tint (`ROW_HOVER`, `ROW_OPEN`) as a
+ * colour rather than layering a translucent fill. The row needs the `group`
+ * class. It fades with the row's own `transition-colors`, or it would snap
+ * while the rest of the row fades.
  */
 export const RESOURCE_STICKY_BODY =
-  "transition-colors bg-card group-hover:bg-[color-mix(in_oklab,var(--color-muted)_40%,var(--color-card))] group-has-[[aria-haspopup][aria-expanded=true]]:bg-[color-mix(in_oklab,var(--color-muted)_50%,var(--color-card))]";
+  "transition-colors bg-card group-hover:bg-[var(--row-hover,var(--color-card))] group-has-[[aria-haspopup][aria-expanded=true]]:bg-[var(--row-tint)]";
 
 /**
  * How tall a table's rows are, set once on its card (`RESOURCE_TABLE_WRAP`)
@@ -194,14 +235,15 @@ export const RESOURCE_STICKY_BODY =
  * fits its rows and never restates a height per cell.
  *
  * `comfortable`, the default, is the design's 56px with 8px block padding: a
- * row with a second line under its name, or a mark beside it. `compact` is
- * 40px with 4px: one line a row, where the list is read by the screenful
- * (Events). A compact row's menu takes `RowMenu`'s `icon-xs`, the 24px button
- * a narrow menu column sizes itself for.
+ * row with a second line under its name, or a mark beside it, under a 44px
+ * head. `compact` is 40px with 4px, head and rows alike: one line a row, where
+ * the list is read by the screenful (Events). A compact row's menu takes
+ * `RowMenu`'s `icon-xs`, the 24px button a narrow menu column sizes itself for.
  */
 export const RESOURCE_DENSITY = {
-  comfortable: "",
-  compact: "[--resource-row:2.5rem] [--resource-row-pad:0.25rem] [--resource-menu:1.5rem]",
+  comfortable: "[--resource-head:2.75rem]",
+  compact:
+    "[--resource-head:2.5rem] [--resource-row:2.5rem] [--resource-row-pad:0.25rem] [--resource-menu:1.5rem]",
 } as const;
 
 export type ResourceDensity = keyof typeof RESOURCE_DENSITY;
@@ -214,7 +256,7 @@ export const RESOURCE_CELL =
  * The row menu's body cell in a narrow menu column: inset 8px, not the cells'
  * 24px, which would make the column 84px wide for one 36px button.
  */
-export const RESOURCE_MENU_CELL_NARROW =
+const RESOURCE_MENU_CELL_NARROW =
   "h-[var(--resource-row,3.5rem)] px-2 py-[var(--resource-row-pad,0.5rem)]";
 
 /** A body cell holding secondary text. */
@@ -230,14 +272,15 @@ export const ROW_COPY =
 /**
  * A row's ID cell. It takes whatever width the other columns leave
  * (`w-full max-w-0`) and is cut in the middle inside it (`IdText`), so a
- * table of a few short columns fits a 1024px window without scrolling. The tooltip keeps the whole
- * id, and the copy button copies it however much of it shows.
+ * table of a few short columns fits a 1024px window without scrolling. The
+ * tooltip keeps the whole id, and the copy button copies it however much of it
+ * shows.
  */
 export function ResourceIdCell({ id, name }: { id: string; name: string }) {
   return (
     <TableCell className={`${RESOURCE_CELL} w-full max-w-0 min-w-40`}>
       <span className="flex items-center gap-1">
-        <IdText id={id} title={id} className="text-foreground text-sm" />
+        <IdText id={id} title={id} className={`${MONO_VALUE} text-foreground`} />
         <CopyButton value={id} label={`Copy the ID of ${name}`} className={ROW_COPY} />
       </span>
     </TableCell>
@@ -249,7 +292,7 @@ export const RESOURCE_ROW_ICON = "text-muted-foreground size-4 shrink-0";
 
 /** The link in a row's first cell, with the design's 10px icon gap. */
 export const RESOURCE_ROW_LINK =
-  "text-foreground inline-flex items-center gap-2.5 truncate text-sm font-medium underline-offset-2 hover:underline";
+  "text-foreground inline-flex items-center gap-2.5 truncate text-sm font-medium";
 
 /**
  * Whether a click on a resource row should open it.
@@ -272,7 +315,7 @@ export function opensRow(event: MouseEvent): boolean {
 
 /** The table's header row: a hairline under it, no hover fill. */
 export function ResourceHeaderRow({ children }: { children: ReactNode }) {
-  return <TableRow className="border-border border-b hover:bg-transparent">{children}</TableRow>;
+  return <TableRow className="border-border border-b">{children}</TableRow>;
 }
 
 /**
@@ -289,7 +332,7 @@ export function ResourceHeadCell({
   return (
     <TableHead
       className={cn(
-        "text-foreground h-[var(--resource-row,3.5rem)] py-0 pr-4 pl-6 align-middle font-serif text-xs leading-4 tracking-[0.72px] uppercase",
+        "text-muted-foreground h-[var(--resource-head,2.75rem)] py-0 pr-4 pl-6 align-middle font-serif text-xs leading-4 tracking-[0.72px] uppercase",
         className,
       )}
     >
@@ -301,8 +344,9 @@ export function ResourceHeadCell({
 /**
  * The header cell over the row menus: blank on screen, "Actions" to a screen
  * reader, so the menu cells have a column header like every other cell.
+ * Pinned to the card's right edge, as the {@link ResourceMenuCell}s under it.
  * `narrow` for a column that is the menu's button and no wider, with
- * {@link RESOURCE_MENU_CELL_NARROW} beneath.
+ * `ResourceMenuCell narrow` beneath.
  */
 export function ResourceMenuHead({
   className,
@@ -314,7 +358,8 @@ export function ResourceMenuHead({
   return (
     <TableHead
       className={cn(
-        "h-[var(--resource-row,3.5rem)]",
+        "h-[var(--resource-head,2.75rem)]",
+        RESOURCE_STICKY_END,
         // Narrow: the menu's button (36px, or the density's) and 8px either side.
         narrow ? "w-[calc(var(--resource-menu,2.25rem)+1rem)] px-2" : "px-6",
         className,
@@ -322,6 +367,32 @@ export function ResourceMenuHead({
     >
       <span className="sr-only">Actions</span>
     </TableHead>
+  );
+}
+
+/**
+ * The body cell holding a row's menu, pinned to the card's right edge (so the
+ * menu is reachable at any width) and painted as the row is. Under
+ * {@link ResourceMenuHead}, in a {@link ResourceScrollCard}. `fill` replaces
+ * the row-matching fill for a row that paints its own.
+ */
+export function ResourceMenuCell({
+  narrow = false,
+  fill = RESOURCE_STICKY_BODY,
+  className,
+  ...props
+}: ComponentProps<typeof TableCell> & { narrow?: boolean; fill?: string }) {
+  return (
+    <TableCell
+      {...props}
+      className={cn(
+        narrow ? RESOURCE_MENU_CELL_NARROW : RESOURCE_CELL,
+        "text-right",
+        RESOURCE_STICKY_END,
+        fill,
+        className,
+      )}
+    />
   );
 }
 
@@ -337,7 +408,7 @@ export function ResourceRow({
 }: ComponentProps<typeof TableRow> & { onOpen?: () => void }) {
   return (
     <TableRow
-      className={cn("hover:bg-muted/40 border-0", onOpen && "cursor-pointer", className)}
+      className={cn("group border-0", ROW_OPEN, onOpen && `cursor-pointer ${ROW_HOVER}`, className)}
       onClick={
         onOpen &&
         ((event) => {
@@ -351,12 +422,35 @@ export function ResourceRow({
   );
 }
 
-/** The single row a table shows when it has nothing to list. */
-export function ResourceEmptyRow({ colSpan, children }: { colSpan: number; children: ReactNode }) {
+/**
+ * The single row a table shows when it has nothing to list. `action` (a
+ * button) sits beside the message, and the pair holds to the card's visible
+ * edge on a phone, where the empty table still scrolls sideways. `note` is a
+ * smaller line under them.
+ */
+export function ResourceEmptyRow({
+  colSpan,
+  children,
+  action,
+  note,
+}: {
+  colSpan: number;
+  children: ReactNode;
+  action?: ReactNode;
+  note?: ReactNode;
+}) {
   return (
-    <TableRow className="border-0 hover:bg-transparent">
+    <TableRow className="border-0">
       <TableCell colSpan={colSpan} className="text-muted-foreground h-24 text-center">
-        {children}
+        {action ? (
+          <span className="sticky left-0 flex w-fit flex-wrap items-center gap-x-3 gap-y-2 sm:static sm:mx-auto">
+            {children}
+            {action}
+          </span>
+        ) : (
+          children
+        )}
+        {note && <span className="mt-1 block text-xs">{note}</span>}
       </TableCell>
     </TableRow>
   );
@@ -365,7 +459,6 @@ export function ResourceEmptyRow({ colSpan, children }: { colSpan: number; child
 /** A row's actions menu: a ghost icon button opening a dropdown of `children`. */
 export function RowMenu({
   name,
-  icon: Icon = Ellipsis,
   size = "icon",
   className,
   contentClassName = "w-40",
@@ -373,8 +466,6 @@ export function RowMenu({
 }: {
   /** The row's name, for the trigger's accessible name. */
   name: string;
-  /** The trigger's glyph: `EllipsisVertical` where the design draws the menu vertical. */
-  icon?: LucideIcon;
   /** `icon-xs`: the 24px trigger a detail card's rows draw. */
   size?: "icon" | "icon-xs";
   className?: string;
@@ -390,7 +481,7 @@ export function RowMenu({
           aria-label={`Actions for ${name}`}
           className={className}
         >
-          <Icon aria-hidden />
+          <EllipsisVertical aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={contentClassName}>

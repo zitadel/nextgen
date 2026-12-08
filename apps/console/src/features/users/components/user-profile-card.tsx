@@ -8,7 +8,7 @@ import {
 } from "@/components/detail-page";
 import { FormError } from "@/components/form-error";
 import { SchemaFields, type SchemaFieldsLayout } from "@/features/schemas/components/schema-fields";
-import { FIELD_LABEL_TYPOGRAPHY } from "@/components/typography";
+import { FIELD_LABEL_TYPOGRAPHY, SECONDARY_LINK } from "@/components/typography";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
@@ -120,7 +120,7 @@ export function UserProfileCard({
               <Link
                 to="/schemas/$schemaId"
                 params={{ schemaId: latestSchemaId ?? schemaId }}
-                className={`text-foreground inline-flex min-h-6 min-w-0 items-center break-words underline-offset-2 hover:underline ${FIELD_LABEL_TYPOGRAPHY}`}
+                className={`${SECONDARY_LINK} inline-flex min-h-6 min-w-0 items-center break-words ${FIELD_LABEL_TYPOGRAPHY}`}
               >
                 {name}
               </Link>

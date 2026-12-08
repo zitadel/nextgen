@@ -14,15 +14,17 @@ import {
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
   RESOURCE_TABLE_TOP,
-  RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
   ResourceHeaderRow,
   ResourceIdCell,
+  RESOURCE_ROW_LINK,
   ResourceMenuHead,
   ResourceRow,
   ResourceTitle,
   RowMenu,
+  ResourceMenuCell,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -203,9 +205,9 @@ function ProjectsScreen() {
               width. */}
           <FormError message={searchError} className="mt-3" />
           {/* The rows of the last search stand, dimmed, until the next answers. */}
-          <div
+          <ResourceScrollCard
             aria-busy={searching || undefined}
-            className={cn(RESOURCE_TABLE_WRAP, RESOURCE_TABLE_TOP, searching && "opacity-60")}
+            className={cn(RESOURCE_TABLE_TOP, searching && "opacity-60")}
           >
             <Table className="text-xs">
               <TableHeader>
@@ -242,7 +244,7 @@ function ProjectsScreen() {
                             <span className="min-w-0">
                               <Link
                                 {...selectTarget(project.id)}
-                                className="text-foreground block truncate font-medium underline-offset-2 hover:underline"
+                                className={cn(RESOURCE_ROW_LINK, "block")}
                               >
                                 {project.name}
                               </Link>
@@ -258,16 +260,16 @@ function ProjectsScreen() {
                         <TableCell className={RESOURCE_CELL_MUTED}>
                           {formatDate(project.created_at)}
                         </TableCell>
-                        <TableCell className={`${RESOURCE_CELL} text-right`}>
+                        <ResourceMenuCell>
                           <RowActions projectId={project.id} name={project.name} />
-                        </TableCell>
+                        </ResourceMenuCell>
                       </ResourceRow>
                     );
                   })
                 )}
               </TableBody>
             </Table>
-          </div>
+          </ResourceScrollCard>
           <LoadMore paging={paging} />
         </>
       )}

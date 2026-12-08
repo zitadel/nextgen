@@ -16,13 +16,14 @@ import {
   RESOURCE_HEADER,
   RESOURCE_ROW_ICON,
   RESOURCE_ROW_LINK,
-  RESOURCE_TABLE_WRAP,
   RESOURCE_TITLE,
   ResourceEmptyRow,
   ResourceHeadCell,
   ResourceHeaderRow,
+  ResourceMenuCell,
   ResourceMenuHead,
   ResourceRow,
+  ResourceScrollCard,
   RowMenu,
 } from "@/components/resource-list";
 import { StatusBadge } from "@/components/status-badge";
@@ -116,8 +117,7 @@ function TeamsScreen() {
             the design gives the stacked header more room. */}
         <div className={`${RESOURCE_HEADER} flex flex-col gap-6 lg:gap-2`}>
           {/* The title row, the 36px `PAGE_TITLE_ROW` every screen's title sits
-              on: the Add button beside the title at every width (D19); no
-              search until there is a console-wide one. */}
+              on: the Add button beside the title at every width (D19). */}
           <div className={PAGE_TITLE_ROW}>
             <h1 className={RESOURCE_TITLE}>Teams</h1>
             <AddTeamSheet onCreated={() => router.invalidate()}>
@@ -143,7 +143,7 @@ function TeamsScreen() {
 
         {TEAM_STATUSES.map((status) => (
           <TabsContent key={status} value={status}>
-            <div className={RESOURCE_TABLE_WRAP}>
+            <ResourceScrollCard>
               {/* The design lays the table on a fixed 248px grid, so a long team
                   name truncates rather than pushing `Status` and `Created` out
                   of place. The trailing column is the one the design reserves
@@ -189,15 +189,15 @@ function TeamsScreen() {
                         <TableCell className={RESOURCE_CELL_MUTED}>
                           {formatDate(team.created_at)}
                         </TableCell>
-                        <TableCell className={`${RESOURCE_CELL} text-right`}>
+                        <ResourceMenuCell>
                           <RowActions teamId={team.id} name={team.name} />
-                        </TableCell>
+                        </ResourceMenuCell>
                       </ResourceRow>
                     ))
                   )}
                 </TableBody>
               </Table>
-            </div>
+            </ResourceScrollCard>
 
             <LoadMore paging={paging} />
           </TabsContent>

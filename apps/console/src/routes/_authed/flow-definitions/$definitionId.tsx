@@ -4,7 +4,7 @@ import { api } from "@/api/zitadel";
 import { DETAIL_BODY, DETAIL_STACK, DetailHeader, DetailSection } from "@/components/detail-page";
 import { DocumentViewer } from "@/components/document-viewer";
 import { Page } from "@/components/layout";
-import { PANEL_BODY_CELL, PANEL_HEAD_CELL } from "@/components/typography";
+import { PANEL_BODY_CELL, PANEL_HEAD_CELL, SECONDARY_LINK } from "@/components/typography";
 import {
   Table,
   TableBody,
@@ -41,7 +41,13 @@ export const Route = createFileRoute("/_authed/flow-definitions/$definitionId")(
       // The canvas paints the maintained defaults without it.
       fetchLatestBranding(projectId).catch(() => undefined),
     ]);
-    return { definition, createdAt: entry.created_at, branding, ...schema };
+    return {
+      definition,
+      createdAt: entry.created_at,
+      updatedAt: entry.updated_at,
+      branding,
+      ...schema,
+    };
   },
   component: FlowDefinitionDetail,
 });
@@ -68,7 +74,8 @@ async function resolveSchema(
 }
 
 function FlowDefinitionDetail() {
-  const { definition, createdAt, branding, schemaName, schemaId } = Route.useLoaderData();
+  const { definition, createdAt, updatedAt, branding, schemaName, schemaId } =
+    Route.useLoaderData();
   const { definitionId } = Route.useParams();
   const name = flowDisplayName(definition);
   const steps = definition.steps ?? [];
@@ -77,10 +84,11 @@ function FlowDefinitionDetail() {
     <Page>
       <DetailHeader
         title={name}
-        // The design draws a third value, `Expires at`; nothing backs it.
+        // The design draws a value, `Expires at`; nothing backs it.
         meta={[
           { label: "Flow ID", value: definitionId, copyable: true },
           { label: "Created", value: formatDate(createdAt) },
+          { label: "Last change", value: formatDate(updatedAt) },
         ]}
       />
 
@@ -95,7 +103,7 @@ function FlowDefinitionDetail() {
                 <Link
                   to="/schemas/$schemaId"
                   params={{ schemaId }}
-                  className="text-sm leading-5 text-foreground underline-offset-2 hover:underline"
+                  className={`${SECONDARY_LINK} text-sm leading-5`}
                 >
                   {schemaName}
                 </Link>
@@ -111,7 +119,7 @@ function FlowDefinitionDetail() {
           {/* `table-fixed`: equal thirds, not redistributed by content. */}
           <Table className="table-fixed" aria-label="Steps">
             <TableHeader>
-              <TableRow className="hover:bg-transparent">
+              <TableRow>
                 <TableHead className={`${HEAD_CELL} pl-2`}>Step</TableHead>
                 <TableHead className={HEAD_CELL}>Field</TableHead>
                 <TableHead className={`${HEAD_CELL} pr-2`}>Actions</TableHead>
@@ -119,7 +127,7 @@ function FlowDefinitionDetail() {
             </TableHeader>
             <TableBody className="[&_tr:last-child]:border-b">
               {steps.length === 0 ? (
-                <TableRow className="hover:bg-transparent">
+                <TableRow>
                   <TableCell colSpan={3} className="h-16 px-2 text-center text-muted-foreground">
                     This flow defines no steps.
                   </TableCell>
@@ -145,7 +153,7 @@ function StepRow({ step }: { step: FlowStep }) {
   const actions = stepActionNames(step);
 
   return (
-    <TableRow className="hover:bg-transparent">
+    <TableRow>
       <TableCell className={`${BODY_CELL} pl-2 text-foreground`}>{step.name}</TableCell>
       <TableCell className={`${BODY_CELL} text-muted-foreground`}>{fields || "—"}</TableCell>
       <TableCell className={`${BODY_CELL} pr-2 text-muted-foreground`}>{actions || "—"}</TableCell>

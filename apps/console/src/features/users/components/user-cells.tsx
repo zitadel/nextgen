@@ -2,9 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { Braces } from "lucide-react";
 
 import { AttributeFields } from "./attribute-fields";
+import { SECONDARY_LINK } from "@/components/typography";
 import { DocumentViewer } from "@/components/document-viewer";
 import {
   RESOURCE_CELL,
+  RESOURCE_ROW_LINK,
   RESOURCE_STICKY_BODY,
   RESOURCE_STICKY_START,
   ResourceIdCell,
@@ -53,7 +55,7 @@ export function UserIdentityCell({
     <Link
       to="/users/$userId"
       params={{ userId: user.id }}
-      className="text-foreground block min-w-0 truncate font-medium underline-offset-2 hover:underline"
+      className={cn(RESOURCE_ROW_LINK, "block min-w-0")}
     >
       {user.name}
     </Link>
@@ -119,12 +121,12 @@ function UserIdentityCard({ user, context }: { user: UserRow; context: IdentityC
             <Link
               to="/schemas/$schemaId"
               params={{ schemaId: user.schemaId }}
-              className="hover:text-foreground truncate underline-offset-2 hover:underline"
+              className={cn(SECONDARY_LINK, "truncate")}
             >
               {context.schemaTitle}
             </Link>
           ) : (
-            <span className="truncate">No schema</span>
+            <span className="truncate">No user schema</span>
           )}
         </p>
       </div>

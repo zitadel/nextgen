@@ -1,25 +1,23 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Plus, User } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MONO_VALUE, SECONDARY_LINK } from "@/components/typography";
 import { FormError } from "@/components/form-error";
 import { AddUserSheet } from "@/features/users/components/add-user-sheet";
 import {
   LoadMore,
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
-  RESOURCE_MENU_CELL_NARROW,
-  RESOURCE_STICKY_BODY,
-  RESOURCE_STICKY_END,
   RESOURCE_STICKY_START,
-  RESOURCE_TABLE_SCROLL,
   RESOURCE_TABLE_TOP,
-  RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
   ResourceHeaderRow,
   ResourceMenuHead,
   ResourceRow,
   ResourceTitle,
+  ResourceMenuCell,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -36,7 +34,6 @@ import { clearedFilters, isFiltered, parseDateFilter } from "@/lib/resource-filt
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table";
 import { useLoadMore } from "@/hooks/use-load-more";
-import { useScrollEdges } from "@/hooks/use-scroll-edges";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import { columnsForUsers, fetchUsers } from "@/features/users/api";
 import {
@@ -209,7 +206,6 @@ function UsersScreen() {
   const [searchable, setSearchable] = useState(false);
   const filtered = isFiltered(filters, search);
   if (!searchable && (rows.length > 0 || search.q || filtered)) setSearchable(true);
-  const scroll = useScrollEdges();
   // Each row's schema, for the identity card's title and the attributes
   // popover's field labels.
   const schemas = useMemo(
@@ -261,15 +257,9 @@ function UsersScreen() {
           opens the Columns menu. */}
       <FormError message={searchError} className="mb-3" />
       <ColumnsContextMenu groups={pickable} pins={pins} onToggle={togglePin}>
-        <div
-          ref={scroll.ref}
-          data-scroll-start={scroll.edges.start || undefined}
-          data-scroll-end={scroll.edges.end || undefined}
+        <ResourceScrollCard
           aria-busy={searching || undefined}
-          className={cn(
-            `${RESOURCE_TABLE_WRAP} ${RESOURCE_TABLE_TOP} ${RESOURCE_TABLE_SCROLL}`,
-            searching && "opacity-60",
-          )}
+          className={cn(RESOURCE_TABLE_TOP, searching && "opacity-60")}
         >
           <Table className="text-xs" onContextMenu={keepLinkMenu} onPointerDown={keepLinkPress}>
             <TableHeader>
@@ -289,20 +279,15 @@ function UsersScreen() {
                     cell's hover card (D23). */}
                 {teamsExpanded && <ResourceHeadCell>Member of</ResourceHeadCell>}
                 <ResourceHeadCell>ID</ResourceHeadCell>
-                <ResourceMenuHead narrow className={RESOURCE_STICKY_END} />
+                <ResourceMenuHead narrow />
               </ResourceHeaderRow>
             </TableHeader>
             <TableBody>
               {rows.length === 0 ? (
                 <ResourceEmptyRow
                   colSpan={pinned.length + (showAttributes ? 1 : 0) + (teamsExpanded ? 6 : 5)}
-                >
-                  {loaded.q || filtered ? (
-                    // On a phone the empty table still scrolls sideways, so the
-                    // message and its control hold to the visible edge rather
-                    // than center on a width that is partly out of view.
-                    <span className="sticky left-0 flex w-fit flex-wrap items-center gap-x-3 gap-y-2 sm:static sm:mx-auto">
-                      {loaded.q ? "No users match this search." : "No users match this filter."}
+                  action={
+                    (loaded.q || filtered) && (
                       <Button
                         variant="secondary"
                         size="xs"
@@ -320,14 +305,23 @@ function UsersScreen() {
                       >
                         Clear filters
                       </Button>
-                    </span>
-                  ) : (
-                    "No users yet."
-                  )}
+                    )
+                  }
+                >
+                  {loaded.q
+                    ? "No users match this search."
+                    : filtered
+                      ? "No users match this filter."
+                      : "No users yet."}
                 </ResourceEmptyRow>
               ) : (
                 summaries.map(({ row: user, summary }) => (
-                  <ResourceRow key={user.id} className="group">
+                  <ResourceRow
+                    key={user.id}
+                    onOpen={() =>
+                      void navigate({ to: "/users/$userId", params: { userId: user.id } })
+                    }
+                  >
                     <UserIdentityCell
                       user={user}
                       sticky
@@ -342,9 +336,9 @@ function UsersScreen() {
                           to="/schemas/$schemaId"
                           params={{ schemaId: user.schemaId }}
                           title={user.schemaId}
-                          className="hover:text-foreground flex min-w-0 underline-offset-2 hover:underline"
+                          className={`${SECONDARY_LINK} flex min-w-0`}
                         >
-                          <IdText id={user.schemaId} />
+                          <IdText id={user.schemaId} className={MONO_VALUE} />
                         </Link>
                       ) : (
                         "—"
@@ -374,25 +368,19 @@ function UsersScreen() {
                       </TableCell>
                     )}
                     <UserIdCell user={user} />
-                    <TableCell
-                      className={cn(
-                        RESOURCE_MENU_CELL_NARROW,
-                        RESOURCE_STICKY_END,
-                        RESOURCE_STICKY_BODY,
-                      )}
-                    >
+                    <ResourceMenuCell narrow>
                       <UserRowActions
                         userId={user.id}
                         name={user.name}
                         onDeleted={() => router.invalidate()}
                       />
-                    </TableCell>
+                    </ResourceMenuCell>
                   </ResourceRow>
                 ))
               )}
             </TableBody>
           </Table>
-        </div>
+        </ResourceScrollCard>
       </ColumnsContextMenu>
       {/* Full width and `secondary`, 24px under the table, not a centred pill. */}
       <LoadMore paging={paging} />

@@ -5,12 +5,12 @@ import {
   LoadMore,
   RESOURCE_TABLE_FIXED,
   RESOURCE_TABLE_TOP,
-  RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
   ResourceHeaderRow,
   ResourceMenuHead,
   ResourceTitle,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { Page } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -85,7 +85,7 @@ function DeploymentsScreen() {
         Deployments
       </ResourceTitle>
 
-      <div className={`${RESOURCE_TABLE_WRAP} ${RESOURCE_TABLE_TOP}`}>
+      <ResourceScrollCard className={RESOURCE_TABLE_TOP}>
         {/* The design draws five near-equal columns around a short id; a real
             release id is thirty characters, and it is the one thing in the row
             that must not clip. Its column takes the width a full id needs at
@@ -115,7 +115,7 @@ function DeploymentsScreen() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </ResourceScrollCard>
 
       <LoadMore paging={paging} />
     </Page>

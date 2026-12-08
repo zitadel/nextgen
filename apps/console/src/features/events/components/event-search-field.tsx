@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Search, UserRound, X } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { IdText } from "@/components/id-text";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -49,9 +49,12 @@ export function EventSearchField({
   current,
   me,
   besideEvent = false,
+  inputRef,
 }: {
   current: EventsSearch;
   me?: string;
+  /** The field's input, for a caller that moves focus to it. */
+  inputRef?: RefObject<HTMLInputElement | null>;
   /**
    * An event is open in its drawer. Where the drawer covers the list's right
    * it covers the field's too, and the list under the field keeps to the part
@@ -62,7 +65,8 @@ export function EventSearchField({
   const navigate = useNavigate();
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
+  const ownField = useRef<HTMLInputElement>(null);
+  const field = inputRef ?? ownField;
   const firstOption = useRef<HTMLButtonElement>(null);
   const chips = chipFilters(current);
   const mine = me !== undefined && current.actor === me;

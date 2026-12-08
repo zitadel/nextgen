@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
 import {
   LoadMore,
@@ -38,6 +39,7 @@ export async function fetchMembers(
  */
 export function Members({ teamId, loaded }: { teamId: string; loaded: MembersPage }) {
   const projectId = useRequiredProjectScope();
+  const navigate = useNavigate();
   const paging = useLoadMore(
     loaded,
     // A later page refused shows as Load more's error rather than an empty list.
@@ -67,7 +69,12 @@ export function Members({ teamId, loaded }: { teamId: string; loaded: MembersPag
               <ResourceEmptyRow colSpan={3}>No members yet.</ResourceEmptyRow>
             ) : (
               rows.map((user) => (
-                <ResourceRow key={user.id} className="group">
+                <ResourceRow
+                  key={user.id}
+                  onOpen={() =>
+                    void navigate({ to: "/users/$userId", params: { userId: user.id } })
+                  }
+                >
                   <UserIdentityCell user={user} />
                   <TableCell className={RESOURCE_CELL}>
                     <StatusBadge status={user.status} />

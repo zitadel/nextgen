@@ -9,7 +9,6 @@ import {
   RESOURCE_ROW_LINK,
   RESOURCE_TABLE_FIXED,
   RESOURCE_TABLE_TOP,
-  RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
   ResourceHeaderRow,
@@ -17,6 +16,8 @@ import {
   ResourceRow,
   ResourceTitle,
   RowMenu,
+  ResourceMenuCell,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table";
@@ -93,7 +94,7 @@ function SchemasScreen() {
         nextPageToken: page.next_page_token ?? undefined,
       };
     },
-    "Could not load more schemas.",
+    "Could not load more user schemas.",
   );
   const schemas = [...loaded.schemas, ...paging.extra];
 
@@ -103,7 +104,7 @@ function SchemasScreen() {
           everywhere it appears, which is also what the sidebar entry says. */}
       <ResourceTitle>User schemas</ResourceTitle>
 
-      <div className={`${RESOURCE_TABLE_WRAP} ${RESOURCE_TABLE_TOP}`}>
+      <ResourceScrollCard className={RESOURCE_TABLE_TOP}>
         {/* Four equal columns, as the design lays them out (D17); the trailing
             one carries the row menu. */}
         <Table className={RESOURCE_TABLE_FIXED}>
@@ -123,7 +124,7 @@ function SchemasScreen() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </ResourceScrollCard>
       <LoadMore paging={paging} />
     </Page>
   );
@@ -162,15 +163,15 @@ function SchemaRow({
       </TableCell>
       <TableCell className={RESOURCE_CELL_MUTED}>{signIn}</TableCell>
       <TableCell className={RESOURCE_CELL_MUTED}>{formatDate(createdAt)}</TableCell>
-      <TableCell className={`${RESOURCE_CELL} text-right`}>
+      <ResourceMenuCell>
         <RowMenu name={name}>
           <DropdownMenuItem asChild>
             <Link to="/schemas/$schemaId" params={{ schemaId: id }}>
-              View schema
+              View user schema
             </Link>
           </DropdownMenuItem>
         </RowMenu>
-      </TableCell>
+      </ResourceMenuCell>
     </ResourceRow>
   );
 }

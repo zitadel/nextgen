@@ -43,7 +43,7 @@ const STAGES: Stage[] = [
     icon: MonitorCog,
     title: "Build locally",
     command: "start",
-    body: "Runs Zitadel on your machine. Shape schemas, flows and policies in .zitadel/ beside your code; doctor checks the setup.",
+    body: "Runs Zitadel on your machine. Shape user schemas, flows and policies in .zitadel/ beside your code; doctor checks the setup.",
   },
   {
     icon: Rocket,
@@ -92,8 +92,8 @@ export function ProjectLifecycle({ className }: { className?: string }) {
           From your app’s folder to production
         </h2>
         <p className="text-sm text-muted-foreground">
-          A project is the sign-in of one app in one environment: its users, schemas, login flow and
-          branding. You shape it as code with the CLI, and watch it run here.
+          A project is the sign-in of one app in one environment: its users, user schemas, login
+          flow and branding. You shape it as code with the CLI, and watch it run here.
         </p>
       </header>
 

@@ -8,7 +8,8 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { MONO_VALUE } from "@/components/typography";
 import { FormError } from "@/components/form-error";
 import { IdText } from "@/components/id-text";
 import { Page } from "@/components/layout";
@@ -17,14 +18,9 @@ import {
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
   RESOURCE_DENSITY,
-  RESOURCE_MENU_CELL_NARROW,
   RESOURCE_ROW_LINK,
-  RESOURCE_STICKY_BODY,
-  RESOURCE_STICKY_END,
   RESOURCE_TABLE_FIXED,
-  RESOURCE_TABLE_SCROLL,
   RESOURCE_TABLE_TOP,
-  RESOURCE_TABLE_WRAP,
   ResourceEmptyRow,
   ResourceHeadCell,
   ResourceHeaderRow,
@@ -32,6 +28,8 @@ import {
   ResourceRow,
   ResourceTitle,
   RowMenu,
+  ResourceMenuCell,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,7 +70,6 @@ import { useLiveEvents } from "@/features/events/use-live-events";
 import { useUserNames } from "@/features/events/use-user-names";
 import { requireProjectScope, useRequiredProjectScope } from "@/features/projects/project-scope";
 import { useLoadMore } from "@/hooks/use-load-more";
-import { useScrollEdges } from "@/hooks/use-scroll-edges";
 import { formatClockTime, formatEventDay, formatEventTime } from "@/lib/date";
 import { LIST_PAGE_SIZE } from "@/lib/paging";
 import { cn } from "@/lib/utils";
@@ -167,6 +164,7 @@ function EventsScreen() {
   const { eventId } = useParams({ strict: false });
   const { session } = useRouteContext({ from: "/_authed" });
   const [refreshing, setRefreshing] = useState(false);
+  const searchField = useRef<HTMLInputElement>(null);
 
   // How many rows the newest page held, and of which load: a page that lands
   // after the list was read again says nothing about the one on screen.
@@ -214,8 +212,6 @@ function EventsScreen() {
   const newestRows = newest.of === loaded ? newest.rows : loaded.items.length;
   const stoppedShort = paging.hasMore && newestRows < LIST_PAGE_SIZE;
 
-  const scroll = useScrollEdges();
-
   async function refresh() {
     setRefreshing(true);
     try {
@@ -241,6 +237,7 @@ function EventsScreen() {
                 current={search}
                 me={session.user_id || undefined}
                 besideEvent={eventOpen}
+                inputRef={searchField}
               />
             </>
           }
@@ -278,11 +275,9 @@ function EventsScreen() {
         <FormError message={live.error} className="mt-3" />
         {live.on && <LiveStatus checkedAt={live.checkedAt} />}
 
-        <div
-          ref={scroll.ref}
-          data-scroll-end={scroll.edges.end || undefined}
+        <ResourceScrollCard
           // One line a row, read by the screenful: the compact rows.
-          className={`${RESOURCE_TABLE_WRAP} ${RESOURCE_TABLE_TOP} ${RESOURCE_TABLE_SCROLL} ${RESOURCE_DENSITY.compact}`}
+          className={`${RESOURCE_TABLE_TOP} ${RESOURCE_DENSITY.compact}`}
         >
           {/* An event type runs to thirty characters, and the time must show
               its milliseconds, which tell the events of one request apart.
@@ -319,20 +314,38 @@ function EventsScreen() {
                 )}
                 {/* Pinned, as on Users: the table scrolls in its card, and the menu
                     stays in reach. */}
-                <ResourceMenuHead narrow className={RESOURCE_STICKY_END} />
+                <ResourceMenuHead narrow />
               </ResourceHeaderRow>
             </TableHeader>
             <TableBody>
               {events.length === 0 ? (
-                <ResourceEmptyRow colSpan={requests ? 6 : 5}>
+                <ResourceEmptyRow
+                  colSpan={requests ? 6 : 5}
+                  // An event that offered the filter may be one it cannot match.
+                  note={unmatched}
+                  action={
+                    !stoppedShort &&
+                    isNarrowed(loaded.search) && (
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => {
+                          // This button goes with the row, so focus goes first.
+                          searchField.current?.focus();
+                          void navigate({ to: "/events", search: { view: loaded.search.view } });
+                        }}
+                      >
+                        Clear filters
+                      </Button>
+                    )
+                  }
+                >
                   {/* Nothing yet is not nothing: more events are still unread. */}
                   {stoppedShort
                     ? "No events have matched so far."
                     : isNarrowed(loaded.search)
                       ? "No events match these filters."
                       : NOTHING[loaded.search.view]}
-                  {/* An event that offered the filter may be one it cannot match. */}
-                  {unmatched && <span className="mt-1 block text-xs">{unmatched}</span>}
                 </ResourceEmptyRow>
               ) : (
                 events.map((event) => (
@@ -353,7 +366,7 @@ function EventsScreen() {
               )}
             </TableBody>
           </Table>
-        </div>
+        </ResourceScrollCard>
 
         <LoadMore
           paging={paging}
@@ -453,8 +466,6 @@ function EventRow({
       data-state={selected ? "selected" : undefined}
       aria-selected={selected}
       className={cn(
-        // For the pinned menu cell's hover.
-        "group",
         failure && "bg-destructive/5 hover:bg-destructive/10",
         together && !selected && "bg-muted/60",
         selected && "bg-muted hover:bg-muted",
@@ -526,7 +537,7 @@ function EventRow({
           </TableCell>
           <TableCell className={RESOURCE_CELL}>
             {event.session_id ? (
-              <IdText id={event.session_id} title={event.session_id} className="text-sm" />
+              <IdText id={event.session_id} title={event.session_id} className={MONO_VALUE} />
             ) : (
               <span className="text-muted-foreground">—</span>
             )}
@@ -556,14 +567,10 @@ function EventRow({
           {requests && <TableCell className={RESOURCE_CELL} />}
         </>
       )}
-      <TableCell
-        className={cn(
-          RESOURCE_MENU_CELL_NARROW,
-          "text-right",
-          RESOURCE_STICKY_END,
-          // The pinned cell paints its own fill, so it takes the row's.
-          selected ? "bg-muted" : failure ? FAILURE_STICKY : RESOURCE_STICKY_BODY,
-        )}
+      <ResourceMenuCell
+        narrow
+        // The pinned cell paints its own fill, so it takes the row's.
+        fill={selected ? "bg-muted" : failure ? FAILURE_STICKY : undefined}
       >
         <RowMenu name={`${event.event_type}, ${event.id}`} size="icon-xs" contentClassName="w-56">
           <DropdownMenuItem asChild>
@@ -585,7 +592,7 @@ function EventRow({
             </DropdownMenuItem>
           ))}
         </RowMenu>
-      </TableCell>
+      </ResourceMenuCell>
     </ResourceRow>
   );
 }
