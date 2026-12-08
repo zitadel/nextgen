@@ -3,7 +3,7 @@ import { Paging } from "@zitadel/api/runtime/paging";
 
 import { ApiService, type Page, type PageOptions } from "@/lib/backend/api-service";
 import { pagedFunctions, type ZitadelClient } from "@/lib/backend/client";
-import { NotFoundError } from "@/lib/backend/errors";
+import { ConflictError, NotFoundError } from "@/lib/backend/errors";
 import { GetUserParams } from "@/lib/backend/schemas";
 
 /** What narrows a query of the project's users: its filters, sorts and page size. */
@@ -62,17 +62,21 @@ export class UserService extends ApiService {
    * when any is. That user is told from one whose identifier merely starts
    * with it by folding both in full, lower then upper then lower, so
    * `STRASSE` and `ẞ` are `straße` and `ß` as the server's Unicode folding
-   * has them. A reference no user's identifier is, spelled as a user id, is
-   * then read as one.
+   * has them. An identifier is unique only within its schema, so the first
+   * two users are read: when both are the reference, it names neither, as
+   * the server's own lookup refuses it. A reference no user's identifier is,
+   * spelled as a user id, is then read as one.
    *
    * @param reference - The user's identifier or id.
    * @returns The user.
    * @throws NotFoundError when the project holds no user of that identifier
    * or id.
+   * @throws ConflictError when users of more than one schema have that
+   * identifier.
    */
   async get(reference: string): Promise<QueriedUser> {
     const first = await this.page({
-      limit: 1,
+      limit: 2,
       filter: [
         {
           field: "identifier",
@@ -81,11 +85,21 @@ export class UserService extends ApiService {
         },
       ],
     });
-    const user = first.items[0];
-    if (
-      user?.identifier?.toLowerCase().toUpperCase().toLowerCase() ===
-      reference.toLowerCase().toUpperCase().toLowerCase()
-    ) {
+    const folded = reference.toLowerCase().toUpperCase().toLowerCase();
+    const named = first.items.filter((user) => {
+      return user.identifier?.toLowerCase().toUpperCase().toLowerCase() === folded;
+    });
+    const [user, other] = named;
+    if (user !== undefined && other !== undefined) {
+      throw new ConflictError(`More than one user is named "${reference}"`, {
+        hint: "Name the user by their id instead. Run `user list` to find it.",
+        details: {
+          reference,
+          users: [user.id, other.id],
+        },
+      });
+    }
+    if (user !== undefined) {
       return user;
     }
     if (GetUserParams.shape.user_id.safeParse(reference).success) {

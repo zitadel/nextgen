@@ -4,7 +4,7 @@ import { describe, expect } from "vitest";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
-import { ForbiddenError, NotFoundError } from "@/lib/backend/errors";
+import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/backend/errors";
 import { UserService } from "@/lib/backend/services/user";
 import { answering, refusal } from "@tests/helpers/api-answers";
 
@@ -64,14 +64,14 @@ describe("UserService.get", () => {
     },
   );
 
-  it("asks for the first user whose identifier starts with it", async ({ server, client }) => {
+  it("asks for the first two users whose identifier starts with it", async ({ server, client }) => {
     const queried = answering(server, "queryUsers", { users: [ADA] });
 
     await new UserService(client).get("ada@example.com");
 
     expect(queried.map(({ body }) => body)).toEqual([
       {
-        limit: 1,
+        limit: 2,
         filter: [{ field: "identifier", operation: "starts_with", value: "ada@example.com" }],
       },
     ]);
@@ -134,6 +134,36 @@ describe("UserService.get", () => {
         message: `No user named "${testCase.reference}"`,
         hint: "Run `user list` to see the users this project has.",
       });
+    });
+  });
+
+  describe("when users of more than one schema have the identifier", () => {
+    it("refuses it as naming more than one user", async ({ server, client }) => {
+      answering(server, "queryUsers", {
+        users: [
+          { id: "user_1", identifier: "ada@example.com" },
+          { id: "user_2", identifier: "Ada@Example.com" },
+        ],
+      });
+
+      const error = await rejectionOf(() => {
+        return new UserService(client).get("ada@example.com");
+      });
+
+      expect(error).toBeInstanceOf(ConflictError);
+      expect(error).toMatchObject({
+        message: 'More than one user is named "ada@example.com"',
+        hint: "Name the user by their id instead. Run `user list` to find it.",
+        details: { reference: "ada@example.com", users: ["user_1", "user_2"] },
+      });
+    });
+
+    it("finds the one user when the second only starts with it", async ({ server, client }) => {
+      answering(server, "queryUsers", {
+        users: [ADA, { id: "user_2", identifier: "ada@example.com.au" }],
+      });
+
+      await expect(new UserService(client).get("ada@example.com")).resolves.toEqual(ADA);
     });
   });
 });
