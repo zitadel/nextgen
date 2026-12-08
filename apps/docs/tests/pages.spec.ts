@@ -98,8 +98,10 @@ test("every page answers as HTML, titled, described, in its size and under its p
   // them; lib/source.ts passes the page its operations and what they
   // reference, and the largest page is now about 300 KB. Each page also
   // carries the whole navigation, which names every operation, so the budget
-  // leaves room for it to grow with the API.
-  const budget = 550_000;
+  // leaves room for it to grow with the API. The platform's own paths
+  // (/api/v1/platform/...) added a twin page for each project operation the
+  // platform has, and with them the largest page passed 590 KB.
+  const budget = 650_000;
   const results = await mapLimit(pages, concurrency, async ({ title, url, description }) => {
     const response = await request.get(url);
     const type = response.headers()["content-type"] ?? "";
