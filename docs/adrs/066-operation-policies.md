@@ -112,7 +112,7 @@ apply.
 - Template: the Zitadel-defined half of a policy for one operation: config schema, context schema, rules.
 - Instance (or just policy): the developer-authored half, the config values. A revisioned resource in the release, one per operation per project.
 - Setting: one value an instance may set. Omitted means off.
-- Rule: one named CEL expression in a template that must evaluate to `true`. It reads exactly one setting, carries that setting's name, and is active only when the setting is set.
+- Rule: one named CEL expression in a template that must evaluate to `true`. It reads exactly one setting, carries that setting's name, and is active only when the setting is set. Since the [amendment of 2026-12-07](#amendment-2026-12-07-a-policy-is-named-after-what-it-configures), the name of a rule can differ from the name of its setting.
 - Config rule: one named CEL expression over settings alone, checked whenever an instance is bound (on publish, in release validation and when it is resolved for an operation), never per evaluation.
 - Decision: what evaluating an instance against a request context returns, `allow` or `deny` with the violated rules.
 
@@ -171,7 +171,10 @@ bound, never per evaluation. `context` is the schema of the derived values the r
 setting and carries its name, so the name is at once the rule, the setting,
 the key of a violation and the key of a constraint; `policy.New()` refuses
 a template that breaks this, and the server calls it at startup, so it does
-not start. How a template is validated is in
+not start. Since the
+[amendment of 2026-12-07](#amendment-2026-12-07-a-policy-is-named-after-what-it-configures),
+the name of a rule can differ from the name of its setting, and the rule name
+is the key. How a template is validated is in
 [Template](../design/policies/1-template.md).
 
 A template is not release content: templates ship with the server and evolve with it,
@@ -364,8 +367,8 @@ first.
 }
 ```
 
-`violations` maps each failed rule to the value of the setting it is named
-after, which is what a client needs to render "at least 12 characters". It is
+`violations` maps each failed rule to the value of the setting it reads,
+which is what a client needs to render "at least 12 characters". It is
 the same flat shape as the flow field's `validation` object
 (`{ "min_length": 12, "max_length": 32 }`), which already keys rules by name
 and treats an absent key as no rule. No derived value (the candidate's
@@ -756,9 +759,12 @@ A setting may therefore be an `array`: a list of distinct strings.
   Leaving the setting out switches the rule off, as for every setting.
 - **Nothing else changes.** A rule still reads exactly the setting it is
   named after, and a violation and a constraint carry that setting's value,
-  here the list. The compatibility record
-  (`internal/policy/testdata/settings_compat.json`) holds an array's bounds,
-  and lowering one is the same review signal as narrowing an integer's.
+  here the list. Since the
+  [amendment of 2026-12-07](#amendment-2026-12-07-a-policy-is-named-after-what-it-configures),
+  the name of a rule can differ from the name of its setting. The
+  compatibility record (`internal/policy/testdata/settings_compat.json`)
+  holds an array's bounds, and lowering one is the same review signal as
+  narrowing an integer's.
 
 This puts a list inline in the policy that uses it. Lists that several
 operations share, which
