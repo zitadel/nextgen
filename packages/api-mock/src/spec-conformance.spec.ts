@@ -5166,13 +5166,17 @@ describe("api-mock teams, users and grants", () => {
 
     const res = await fetch(`${API}/teams/${teamId}`, { method: "DELETE", headers: project.auth });
 
+    const read = await fetch(`${API}/teams/${teamId}`, { headers: project.auth });
+
     expect({
       status: res.status,
       code: ((await res.json()) as { code: string }).code,
+      teamStatus: ((await read.json()) as { status: string }).status,
       members: await membersOf(project, teamId),
     }).toEqual({
       status: 409,
       code: "team.owns_project",
+      teamStatus: "active",
       members: [ada],
     });
   });
