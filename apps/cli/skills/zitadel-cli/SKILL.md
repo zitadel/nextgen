@@ -351,7 +351,8 @@ nothing; `data.skills` and `data.directories` say what it added where.
   project: a linked `.env*` file, `.zitadel` folder or `.zitadel/secret` is
   refused the same way, as is a local server log `.zitadel/local/server.log` that is a link.
   `.env.local` and the other secret `.env*` files are written owner-only
-  (`0600`). `--file` follows a link the user typed, and reads a pipe, such as
+  (`0600`). A project file that is a named pipe or a device is refused as
+  `E_VALIDATION` with `details.original.code` `ENOTFILE`. `--file` follows a link the user typed, and reads a pipe, such as
   `--file <(cmd)` or `--file /dev/stdin`, as a stream.
 - **Streams.** Capture stdout and stderr separately when scripting, into files
   outside the app directory: `setup` scaffolds a new app only into an empty

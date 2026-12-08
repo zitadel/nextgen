@@ -38,6 +38,12 @@ export type FolderEntry = Readonly<{
 const READ_NO_FOLLOW = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
 
 /**
+ * Opens a file for reading without following a final link, and without waiting: a named
+ * pipe opened for reading otherwise blocks until something writes to it.
+ */
+const READ_NOW = READ_NO_FOLLOW | (constants.O_NONBLOCK ?? 0);
+
+/**
  * A file system confined to one folder. Every path is relative to that folder.
  *
  * Reads (`readIfExists`, `list`, `stat`) answer `undefined` when the path is missing.
@@ -90,12 +96,24 @@ export class Folder {
    *
    * @param path - A path relative to the folder.
    * @returns The file's text, or `undefined` when it does not exist.
-   * @throws A refusal when the path leaves the folder, and `EISDIR` when it is a folder.
+   * @throws A refusal when the path leaves the folder, `EISDIR` when it is a folder, and
+   *   `ENOTFILE` when it is anything else that is not a regular file, such as a named pipe or
+   *   a device, which could be read from without end.
    */
   async readIfExists(path: string): Promise<string | undefined> {
     try {
-      const handle = await open(await this.resolved(path, true), READ_NO_FOLLOW);
+      const handle = await open(await this.resolved(path, true), READ_NOW);
       try {
+        const opened = await handle.stat();
+        if (opened.isDirectory()) {
+          throw Object.assign(new Error(`${path} is a folder, not a file`), { code: "EISDIR" });
+        }
+        if (!opened.isFile()) {
+          throw Object.assign(
+            new Error(`${path} is not a regular file, and the CLI reads only regular files`),
+            { code: "ENOTFILE" },
+          );
+        }
         return await handle.readFile("utf8");
       } finally {
         await handle.close();

@@ -11,6 +11,8 @@ import {
 } from "node:fs/promises";
 import { join, parse, relative } from "node:path";
 
+import { execa } from "execa";
+
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
@@ -73,6 +75,21 @@ describe("Folder", () => {
         expect(error).toBeInstanceOf(Error);
 
         expect(error).toMatchObject({ code: "ELINK" });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "refuses to read a named pipe, which nothing may ever finish writing",
+      async ({ dir }) => {
+        await execa("mkfifo", [join(dir, "state.json")]);
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).readIfExists("state.json");
+        });
+
+        expect(error).toBeInstanceOf(Error);
+
+        expect(error).toMatchObject({ code: "ENOTFILE" });
       },
     );
   });

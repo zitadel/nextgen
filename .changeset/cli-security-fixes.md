@@ -7,3 +7,5 @@ A package manager command the CLI suggests, such as the install `doctor` prints 
 The diff `deploy`, `preview` and `release create` print spells out every control character a changed file carries, such as an OSC 52 sequence that would write the reader's clipboard, and keeps only git's colours.
 
 `setup` and `doctor` refuse a SvelteKit `src/env.ts` that declares `ZITADEL_PROJECT_SECRET` as `public`, which would send the project's service key to the browser, with `E_VALIDATION`.
+
+The CLI reads a project file only when it is a regular file: a named pipe or a device, such as a `.zitadel/state.json` made with `mkfifo`, is refused as `E_VALIDATION` with `details.original.code` `ENOTFILE`, so `doctor` and `setup` can no longer be stalled or made to read without end.
