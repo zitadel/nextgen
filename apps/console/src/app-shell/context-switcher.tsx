@@ -35,7 +35,7 @@ import { usePlatformAccess, useRootSearch } from "@/features/platform/access";
 import { queryActiveTeams } from "@/features/teams/api";
 import { useAsync } from "@/hooks/use-async";
 import { withoutTrailingSlash } from "@/lib/base-path";
-import { byName, type ProjectRef } from "@/features/projects/model";
+import { byName, type ProjectRef, residencyLabel } from "@/features/projects/model";
 import { useMyProjects, useProjectSearch } from "@/features/projects/my-projects";
 import {
   type SelectedProject,
@@ -331,13 +331,17 @@ function ProjectSwitcher({
 
 /**
  * A project as the list shows it: its mark, its name, and beneath it what
- * tells it from another of the same name — its site's host, or else its id.
+ * tells it from another of the same name — its site's host, or else its id —
+ * and where its data is kept.
  */
 function toOption(project: ProjectRef): ComboboxOption {
   return {
     value: project.id,
     label: project.name,
-    description: project.host ?? project.id,
+    // Its data residency follows, on a server that offers one (Zitadel Cloud).
+    description: [project.host ?? project.id, residencyLabel(project.residency)]
+      .filter(Boolean)
+      .join(" · "),
     icon: <ProjectMark projectId={project.id} />,
   };
 }

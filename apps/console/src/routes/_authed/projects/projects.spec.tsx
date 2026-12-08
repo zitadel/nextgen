@@ -154,6 +154,36 @@ describe("projects screen", () => {
     expect(table.getAllByRole("button", { name: "Copy the ID of maxtest1" })).toHaveLength(2);
   });
 
+  it("shows where each project's data is kept when the server offers residencies", async () => {
+    server.use(
+      http.get(PROJECTS_URL, () =>
+        HttpResponse.json({
+          projects: [
+            { ...listed("proj_1", "River"), residency: "us" },
+            { ...listed("proj_2", "Delta"), residency: "eu" },
+          ],
+        }),
+      ),
+    );
+    await renderProjects();
+
+    const table = within(await screen.findByRole("table"));
+    expect(table.getByRole("columnheader", { name: "Residency" })).toBeInTheDocument();
+    const [first, second] = table.getAllByRole("row").slice(1) as [HTMLElement, HTMLElement];
+    expect(within(first).getByText("US")).toBeInTheDocument();
+    expect(within(second).getByText("EU")).toBeInTheDocument();
+  });
+
+  it("has no residency column on a server without residencies", async () => {
+    server.use(
+      http.get(PROJECTS_URL, () => HttpResponse.json({ projects: [listed("proj_1", "River")] })),
+    );
+    await renderProjects();
+
+    const table = within(await screen.findByRole("table"));
+    expect(table.queryByRole("columnheader", { name: "Residency" })).not.toBeInTheDocument();
+  });
+
   it("holds the root rather than the project it was opened from, and singles out no row", async () => {
     server.use(
       http.get(PROJECTS_URL, () =>

@@ -10,6 +10,11 @@ export interface ProjectRef {
    * domain does.
    */
   host?: string;
+  /**
+   * Where the project's data is kept (`eu`, `us`), on a server that offers a
+   * choice (Zitadel Cloud); absent on a self-hosted one.
+   */
+  residency?: string;
 }
 
 /** What a project read carries that the chrome uses. */
@@ -17,11 +22,17 @@ export interface ProjectRead {
   id: string;
   name: string;
   origins?: ReadonlyArray<{ pattern: string; kind: string }>;
+  residency?: string;
 }
 
-export function toProjectRef({ id, name, origins }: ProjectRead): ProjectRef {
+export function toProjectRef({ id, name, origins, residency }: ProjectRead): ProjectRef {
   const host = primaryHost(origins);
-  return host ? { id, name, host } : { id, name };
+  return { id, name, ...(host ? { host } : {}), ...(residency ? { residency } : {}) };
+}
+
+/** A residency as the chrome shows it: `US`, `EU`. */
+export function residencyLabel(residency: string | undefined): string | undefined {
+  return residency ? residency.toUpperCase() : undefined;
 }
 
 /**
