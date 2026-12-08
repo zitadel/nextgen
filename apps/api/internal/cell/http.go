@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -99,6 +101,22 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				r2.URL.RawPath = ""
 				r2.RequestURI = r2.URL.RequestURI()
 				r = r2
+			}
+			// The control plane's explicit path: what a cell relayed to the
+			// control plane, which runs in the lead's function. The lead's
+			// cell hands it to the control plane beside it; another cell
+			// passes it to the lead. Neither looks at it: it goes on as it
+			// came, still signed for the control plane.
+			if isControlPlanePath(r.URL.Path) {
+				switch {
+				case cfg.LocalPlatform != "":
+					passOn(w, r, cfg, cfg.LocalPlatform, false)
+				case cfg.Lead != "" && cfg.Lead != cfg.Self && !prefixed:
+					passOn(w, r, cfg, cfg.CellBase(cfg.Lead), true)
+				default:
+					writeUnavailable(w, "cell.platform_elsewhere", "the control plane does not run here")
+				}
+				return
 			}
 			route := "edge"
 			if cfg.relayedTo(r, cfg.Self, time.Now()) {
@@ -705,6 +723,13 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	if authorization != "" {
 		out.Header.Set("Authorization", authorization)
 	}
+	relayClient := client
+	if cellID == ControlPlanePath && cfg.LocalPlatform != "" && cfg.Bases[ControlPlanePath] == "" {
+		// The control plane beside this cell answers for the deployment's
+		// host, as it does when the edge sends it a request.
+		out.Host = r.Host
+		relayClient = localPlatformClient
+	}
 	out.Header.Set(RelayedHeader, cfg.signRelayed(cellID, time.Now()))
 	if v := cfg.signClientIP(cellID, requestClientIP(r), time.Now()); v != "" {
 		out.Header.Set(ClientIPHeader, v)
@@ -719,7 +744,7 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	defer span.End()
 	out = out.WithContext(ctx)
 	propagator.Inject(ctx, propagation.HeaderCarrier(out.Header))
-	resp, err := client.Do(out)
+	resp, err := relayClient.Do(out)
 	if err != nil {
 		// The target cell can come from the caller's bearer, so it stays off
 		// the log line; the span names it (zitadel.cell.target) and keeps
@@ -750,6 +775,123 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	w.Header().Set("X-Zitadel-Hop-Ms", fmt.Sprint(time.Since(start).Milliseconds()))
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
+}
+
+// isControlPlanePath reports whether path is under the control plane's
+// explicit prefix ("/cp", "/cp/...").
+func isControlPlanePath(path string) bool {
+	p, ok := strings.CutPrefix(path, "/"+ControlPlanePath)
+	return ok && (p == "" || p[0] == '/')
+}
+
+// localPlatformClient reaches the control plane running beside a cell. Its
+// dialer waits out the control plane's start: both start together when the
+// function does, and the cell can be asked first.
+var localPlatformClient = &http.Client{ //egress:allow loopback control plane the launcher starts, not user-injectable
+	Timeout: 25 * time.Second,
+	Transport: &http.Transport{ //egress:allow dials only the loopback control plane (dialLocalPlatform)
+		DialContext:         dialLocalPlatform,
+		MaxIdleConnsPerHost: 64,
+		IdleConnTimeout:     90 * time.Second,
+	},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+// localPlatformStartWait bounds how long a request waits for the control
+// plane beside the cell to listen.
+const localPlatformStartWait = 10 * time.Second
+
+func dialLocalPlatform(ctx context.Context, network, addr string) (net.Conn, error) {
+	var d net.Dialer //egress:allow the launcher's loopback control plane only
+	deadline := time.Now().Add(localPlatformStartWait)
+	for {
+		conn, err := d.DialContext(ctx, network, addr)
+		if err == nil || !errors.Is(err, syscall.ECONNREFUSED) || time.Now().After(deadline) {
+			return conn, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// passOn sends a request on to base unchanged (its path, query, headers and
+// body, under its own Host) and copies the answer back: a request for the
+// control plane, which only the control plane checks. Through the edge
+// (overEdge, to the lead's cell) it carries the deployment's protection
+// bypass; to the control plane beside the cell, nothing is added.
+func passOn(w http.ResponseWriter, r *http.Request, cfg Config, base string, overEdge bool) {
+	target := base + r.URL.EscapedPath()
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	var body io.Reader
+	if r.Body != nil && r.Method != http.MethodGet && r.Method != http.MethodHead {
+		body = r.Body
+	}
+	out, err := http.NewRequestWithContext(r.Context(), r.Method, target, body)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "cell.forward_failed", "the request could not be built for the control plane")
+		return
+	}
+	out.ContentLength = r.ContentLength
+	for k, v := range r.Header {
+		switch http.CanonicalHeaderKey(k) {
+		case "Connection", "Keep-Alive", "Proxy-Connection", "Te", "Trailer", "Transfer-Encoding", "Upgrade", "Host":
+			continue
+		}
+		out.Header[k] = v
+	}
+	c := client
+	if overEdge {
+		if cfg.Bypass != "" {
+			out.Header.Set(bypassHeader, cfg.Bypass)
+		}
+	} else {
+		// The control plane answers for the deployment's host, as it did
+		// when the edge sent it the request itself.
+		out.Host = r.Host
+		c = localPlatformClient
+	}
+	resp, err := c.Do(out)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "cell: control plane did not answer", slog.Bool("local", !overEdge), slog.Bool("timeout", os.IsTimeout(err)))
+		writeError(w, http.StatusBadGateway, "cell.forward_failed", "the control plane did not answer")
+		return
+	}
+	defer resp.Body.Close()
+	for k, v := range resp.Header {
+		switch http.CanonicalHeaderKey(k) {
+		case "Connection", "Keep-Alive", "Transfer-Encoding", "Content-Length":
+			continue
+		}
+		w.Header()[k] = v
+	}
+	w.WriteHeader(resp.StatusCode)
+	flushCopy(w, resp.Body)
+}
+
+// flushCopy copies an answer and flushes as it goes, so a stream (an MCP
+// session's events) reaches the caller as the control plane writes it.
+func flushCopy(w http.ResponseWriter, src io.Reader) {
+	f, _ := w.(http.Flusher)
+	buf := make([]byte, 32<<10)
+	for {
+		n, err := src.Read(buf)
+		if n > 0 {
+			if _, werr := w.Write(buf[:n]); werr != nil {
+				return
+			}
+			if f != nil {
+				f.Flush()
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
 }
 
 // servedProject is the project a request a cell serves itself is about:

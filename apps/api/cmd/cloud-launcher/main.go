@@ -124,6 +124,9 @@ var servingParams = []struct{ key, value string }{
 var keyIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 func main() {
+	// The deployment's environment as it came, before applyCell points it
+	// at the cell's databases: the control plane a lead starts runs on it.
+	startEnv := os.Environ()
 	if err := applyCell(); errors.Is(err, errCellNotProvisioned) {
 		fmt.Fprintf(os.Stderr, "launcher: cell %s is not set up (no CLOUD_%s_DATABASE_URL, not in NEXTGEN_CELLS): nothing to migrate, answering 503\n",
 			cellID(), strings.ToUpper(cellID()))
@@ -138,6 +141,14 @@ func main() {
 	} else if err != nil {
 		fmt.Fprintln(os.Stderr, "launcher:", err)
 		os.Exit(64)
+	}
+	// The lead's build migrates and seeds the control plane's database too,
+	// first, as the control plane's own process.
+	if len(os.Args) > 1 && (os.Args[1] == "migrate" || os.Args[1] == "seed") && leadsPlatform() {
+		if err := runPlatformStep(startEnv, os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "launcher:", err)
+			os.Exit(1)
+		}
 	}
 	if len(os.Args) > 1 && os.Args[1] == "migrate" {
 		if err := runMigrate(os.Args[2:]); err != nil {
@@ -170,6 +181,12 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "launcher:", err)
 		os.Exit(64)
+	}
+	if leadsPlatform() {
+		if err := startPlatform(startEnv); err != nil {
+			fmt.Fprintln(os.Stderr, "launcher:", err)
+			os.Exit(1)
+		}
 	}
 	if err := executeServer(args); err != nil {
 		fmt.Fprintln(os.Stderr, "launcher:", err)

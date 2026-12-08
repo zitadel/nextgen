@@ -1,17 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "server": {
-      "root": "apps/api",
-      "framework": "go",
-      "entrypoint": "cmd/cloud-launcher/main.go",
-      "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
-      "functions": {
-        "cmd/cloud-launcher/main.go": {
-          "regions": ["fra1"]
-        }
-      }
-    },
     "cell-eu": {
       "root": "apps/api",
       "framework": "go",
@@ -248,7 +237,20 @@
     {
       "source": "/cp/(.*)",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/cp/(.*)",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
@@ -483,13 +485,39 @@
     {
       "source": "/api/v1/projects/(proj_[^/]+)/(members|claim)",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/api/v1/projects/(proj_[^/]+)/(members|claim)",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
       "source": "/api/v1/projects/(proj_[^/]+)/(members|claim)/(.*)",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/api/v1/projects/(proj_[^/]+)/(members|claim)/(.*)",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
@@ -649,13 +677,39 @@
     {
       "source": "/api/(.*)",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
       "source": "/console/runtime.json",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/console/runtime.json",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
@@ -703,31 +757,96 @@
     {
       "source": "/livez",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/livez",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
       "source": "/readyz",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/readyz",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
       "source": "/csp-report",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/csp-report",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
       "source": "/cron/events-retention",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/cron/events-retention",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
       "source": "/cron/jobs",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/cron/jobs",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
@@ -771,25 +890,77 @@
     {
       "source": "/oauth/(.*)",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/oauth/(.*)",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
       "source": "/.well-known/zitadel/:path(.*)",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/.well-known/zitadel/:path(.*)",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
       "source": "/.well-known/:document(oauth-authorization-server|oauth-protected-resource)/:path(.*)",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/.well-known/:document(oauth-authorization-server|oauth-protected-resource)/:path(.*)",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {
       "source": "/:resource(auth_attempts|branding|deployments|events|flow|flow_definitions|grants|idps|policies|projects|releases|schemas|sessions|teams|users|variables)/:path(.*)?",
       "destination": {
-        "service": "server"
+        "service": "cell-us"
+      },
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ]
+    },
+    {
+      "source": "/:resource(auth_attempts|branding|deployments|events|flow|flow_definitions|grants|idps|policies|projects|releases|schemas|sessions|teams|users|variables)/:path(.*)?",
+      "destination": {
+        "service": "cell-eu"
       }
     },
     {

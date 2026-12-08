@@ -19,6 +19,10 @@ var buildCell string
 // NEXTGEN_CELL_ID at runtime, so one image serves every cell where each
 // service has its own environment (Cloud Run).
 func cellID() string {
+	// The control plane a lead's launcher starts serves no cell.
+	if isPlatformProcess() {
+		return ""
+	}
 	if id := strings.TrimSpace(buildCell); id != "" {
 		return id
 	}
@@ -68,6 +72,13 @@ func applyCell() error {
 	}
 	if err := os.Setenv("NEXTGEN_CELL_ID", id); err != nil {
 		return err
+	}
+	// Each cell's function knows the lead, whose function runs the
+	// control plane: the others send it what is the control plane's.
+	if regional() {
+		if err := os.Setenv(platformLeadVar, platformLead()); err != nil {
+			return err
+		}
 	}
 	// A cell places no projects in other cells.
 	return os.Unsetenv("NEXTGEN_CELLS")

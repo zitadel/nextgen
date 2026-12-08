@@ -101,6 +101,17 @@ type Config struct {
 	// database's switchover leaves the copies it does not involve without new
 	// data for a minute or more.
 	PlatformFailClosedAfter time.Duration
+	// Lead is the cell whose function also runs the control plane
+	// (NEXTGEN_PLATFORM_LEAD): one function per region serves its cell and,
+	// in the lead's region, the platform beside it. Every other cell sends
+	// what is the control plane's to the lead, by its cell path. Empty where
+	// the control plane is a server of its own (Base + "/cp").
+	Lead string
+	// LocalPlatform is the control plane running beside this cell, in the
+	// same function (NEXTGEN_PLATFORM_LOCAL_URL, a loopback URL the launcher
+	// of the lead sets): the lead's cell reaches it there, not through the
+	// edge.
+	LocalPlatform string
 }
 
 // DefaultPlatformFailClosedAfter is PlatformFailClosedAfter's default: above
@@ -129,6 +140,16 @@ func (c Config) CellBase(id string) string {
 	if b := c.Bases[id]; b != "" {
 		return b
 	}
+	if id == ControlPlanePath {
+		if c.LocalPlatform != "" {
+			return c.LocalPlatform + "/" + ControlPlanePath
+		}
+		// The lead's function runs the control plane: its cell path,
+		// which passes "/cp" on to it (wrap).
+		if c.Lead != "" && c.Lead != c.Self {
+			return c.CellBase(c.Lead) + "/" + ControlPlanePath
+		}
+	}
 	return c.Base + "/" + id
 }
 
@@ -138,6 +159,11 @@ func (c Config) CellBase(id string) string {
 func (c Config) ControlPlaneBase() string {
 	if b := c.Bases[ControlPlanePath]; b != "" {
 		return b
+	}
+	// A control plane that runs beside a cell is reached on its explicit
+	// path, which it strips.
+	if c.LocalPlatform != "" || c.Lead != "" && c.Lead != c.Self {
+		return c.CellBase(ControlPlanePath)
 	}
 	return c.Base
 }
@@ -162,6 +188,9 @@ func Load() Config {
 			PlatformPrimaryDSN: strings.TrimSpace(os.Getenv("NEXTGEN_CELL_PLATFORM_PRIMARY_DSN")),
 
 			PlatformFailClosedAfter: platformFailClosedAfter(os.Getenv("NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER")),
+
+			Lead:          strings.TrimSpace(os.Getenv("NEXTGEN_PLATFORM_LEAD")),
+			LocalPlatform: strings.TrimRight(strings.TrimSpace(os.Getenv("NEXTGEN_PLATFORM_LOCAL_URL")), "/"),
 		}
 		for entry := range strings.SplitSeq(os.Getenv("NEXTGEN_CELL_BASES"), ",") {
 			id, base, ok := strings.Cut(strings.TrimSpace(entry), "=")

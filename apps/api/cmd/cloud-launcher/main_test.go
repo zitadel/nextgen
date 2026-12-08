@@ -495,7 +495,9 @@ func TestVercelJSONServesTheConsoleAtConsolePath(t *testing.T) {
 			routes = append(routes, rewrite.Source+" → "+destination.Service)
 		}
 	}
-	assert.Equal(t, []string{"/console/runtime.json → server", consolePath + "/(.*) → console"}, routes)
+	// The runtime document is the control plane's: the nearest region's
+	// function answers it, by the control plane in the lead's.
+	assert.Equal(t, []string{"/console/runtime.json → cell-us", "/console/runtime.json → cell-eu", consolePath + "/(.*) → console"}, routes)
 }
 
 // go.zitadel.com serves Go's vanity-import metadata for the client module
@@ -571,10 +573,11 @@ func TestVercelJSONServesGoImportMetadataOnGoHost(t *testing.T) {
 	assert.Equal(t, "packages/go", fields[3], "the module's directory in the repository")
 }
 
-// The other services' functions run in the project-wide regions; the server
-// stays beside its database in Frankfurt. @vercel/go matches a functions key
-// against the entrypoint's path and silently ignores one that does not match.
-func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
+// One function per region: each cell's service runs in its cell's region,
+// and the control plane runs in the lead's function beside its cell (no
+// service of its own). @vercel/go matches a functions key against the
+// entrypoint's path and silently ignores one that does not match.
+func TestVercelJSONRunsOneFunctionPerRegion(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vercel.json"))
 	require.NoError(t, err)
 	var config struct {
@@ -587,11 +590,15 @@ func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	server := config.Services["server"]
-	require.Len(t, server.Functions, 1)
-	function, ok := server.Functions[server.Entrypoint]
-	require.True(t, ok, "the server's functions key is its entrypoint, %q", server.Entrypoint)
-	assert.Equal(t, []string{"fra1"}, function.Regions, "the region of the PlanetScale databases")
+	_, ok := config.Services["server"]
+	assert.False(t, ok, "the control plane runs in the lead's function, not a service of its own")
+	for service, region := range map[string]string{"cell-eu": "fra1", "cell-us": "iad1"} {
+		s := config.Services[service]
+		require.Len(t, s.Functions, 1, service)
+		function, ok := s.Functions[s.Entrypoint]
+		require.True(t, ok, "%s's functions key is its entrypoint, %q", service, s.Entrypoint)
+		assert.Equal(t, []string{region}, function.Regions, service)
+	}
 }
 
 // The cron job is the only caller of the audit event purge in the cloud, so
@@ -641,7 +648,7 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 				break
 			}
 		}
-		assert.Equal(t, "server", service, "the first rewrite that matches %s", path)
+		assert.Equal(t, "cell-eu", service, "the first rewrite that matches %s: the nearest region, whose function passes it to the control plane", path)
 	}
 }
 
@@ -719,7 +726,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		server = append(server, "/"+name, "/"+name+"/x_1/y")
 	}
 	for _, path := range server {
-		assert.Equal(t, "server", serviceFor(path), path)
+		assert.Equal(t, "cell-eu", serviceFor(path), path)
 	}
 
 	// What an end user's browser or an SDK proxy calls about a project,
@@ -756,7 +763,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		client.PathPrefix + "/projects/proj_1/users/usr_1",
 		client.PathPrefix + "/platform/projects",
 	} {
-		assert.Equal(t, "server", serviceFor(path), path)
+		assert.Equal(t, "cell-eu", serviceFor(path), path)
 	}
 	// The control plane marks the console with a cookie, and a project's
 	// calls go to the nearest cell, which reads the platform's copy itself;
@@ -791,7 +798,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		assert.Equal(t, "cell-us", serviceForCaller("SA", cells, path), path)
 		assert.Equal(t, "cell-eu", serviceForCaller("AS", cells, path), path)
 		// Without the console's cookie they stay on the control plane.
-		assert.Equal(t, "server", serviceForFrom("NA", path), path)
+		assert.Equal(t, "cell-us", serviceForFrom("NA", path), path)
 	}
 	for _, path := range []string{
 		client.PathPrefix + "/deployments",
@@ -804,7 +811,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		client.PathPrefix + "/users/me?project_id=proj_1",
 		client.PathPrefix + "/users/me/projects?project_id=proj_1",
 	} {
-		assert.Equal(t, "server", serviceForCaller("NA", cells, path), path)
+		assert.Equal(t, "cell-us", serviceForCaller("NA", cells, path), path)
 	}
 	for _, path := range []string{
 		client.PathPrefix + "/projects/proj_1",
@@ -813,7 +820,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		client.PathPrefix + "/projects/proj_1/claim",
 		client.PathPrefix + "/platform/projects",
 	} {
-		assert.Equal(t, "server", serviceForCaller("NA", cells, path), path)
+		assert.Equal(t, "cell-us", serviceForCaller("NA", cells, path), path)
 	}
 
 	others := map[string]string{
