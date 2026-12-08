@@ -204,8 +204,8 @@ export class Git {
    * Whether `path`, relative to the directory, names something that exists.
    *
    * @param path - A path relative to the directory, as git prints one, so it may climb out of it.
-   * @returns Whether something is there.
-   * @throws A refusal when a folder on the way to it is a link that points outside its directory.
+   * @returns Whether something is there. A link counts, even one that points nowhere.
+   * @throws When the entry cannot be inspected for a reason other than being missing.
    */
   async exists(path: string): Promise<boolean> {
     if (path === "") {

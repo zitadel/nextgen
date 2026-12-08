@@ -164,7 +164,7 @@ export class StagingArea {
    * @param paths - Files to mark, relative to the directory; one that is not there is skipped.
    * @param globs - Patterns to mark, each passed only when it matches an untracked file.
    * @returns Once the marks are made, or at once when there is nothing to mark.
-   * @throws {RepositoryError} When git refuses, or a path passes a link.
+   * @throws {RepositoryError} When git refuses.
    */
   async markAsAdded(paths: readonly string[], globs: readonly string[] = []): Promise<void> {
     const found = await Promise.all(

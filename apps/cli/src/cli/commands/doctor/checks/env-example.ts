@@ -20,7 +20,7 @@ export class EnvExampleCheck extends AbstractSanityCheck {
   protected async verify(ctx: CheckContext): Promise<void> {
     const contents = await new Folder(ctx.cwd).readIfExists(this.path);
     if (contents === undefined) {
-      throw new Error(`${this.path} is missing`);
+      throw Object.assign(new Error(`${this.path} is missing`), { code: "ENOENT" });
     }
     for (const key of REQUIRED_KEYS) {
       if (!contents.includes(`${key}=`)) {

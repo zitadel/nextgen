@@ -63,7 +63,7 @@ export class SecretFile {
   static async isSecure(path: string): Promise<boolean> {
     const entry = await Folder.file(path).stat();
     if (entry === undefined) {
-      throw new Error(`${path} does not exist`);
+      throw Object.assign(new Error(`${path} does not exist`), { code: "ENOENT" });
     }
     return entry.mode === SECRET_MODE || !(await SecretFile.keepsModes(dirname(path)));
   }

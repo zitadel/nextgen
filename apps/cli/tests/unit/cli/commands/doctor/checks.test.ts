@@ -535,6 +535,15 @@ describe("SecretPermissionsCheck", () => {
     expect(outcome.status).toBe("fail");
   });
 
+  it("names the secret by its project path when it is missing", async ({ dir }) => {
+    await aNextProject(dir);
+    await rm(join(dir, SECRET_FILE));
+
+    const outcome = await new SecretPermissionsCheck().run(aCheckContext(dir));
+
+    expect(outcome.message).toBe(`${SECRET_FILE} was not found`);
+  });
+
   describe("fix", () => {
     it("re-locks the secret to 0600", async ({ dir }) => {
       await aNextProject(dir);
@@ -1035,6 +1044,15 @@ describe("EnvExampleCheck", () => {
     const outcome = await new EnvExampleCheck().run(aCheckContext(dir));
 
     expect(outcome.status).toBe("fail");
+  });
+
+  it("names .env.example as not found when it is missing", async ({ dir }) => {
+    await aNextProject(dir);
+    await rm(join(dir, ".env.example"), { force: true });
+
+    const outcome = await new EnvExampleCheck().run(aCheckContext(dir));
+
+    expect(outcome.message).toBe(".env.example was not found");
   });
 
   describe("fix", () => {
