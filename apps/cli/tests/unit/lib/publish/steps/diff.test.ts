@@ -241,6 +241,19 @@ describe("diffStep", () => {
       },
     );
 
+    it("shows a file with CRLF line endings without escaping its carriage returns", async ({
+      dir,
+      server,
+    }) => {
+      const sha = await aLiveCommit(dir);
+      await git(dir, "config", "core.autocrlf", "false");
+      await write(dir, { [SCHEMA]: '{ "type": "string" }\r\n' });
+
+      const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));
+
+      expect(shown(result)).not.toContain("\\x0d");
+    });
+
     it("says when nothing changed since the live commit", async ({ dir, server }) => {
       const sha = await aLiveCommit(dir);
 

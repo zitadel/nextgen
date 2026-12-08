@@ -218,7 +218,7 @@ function shownDiff(diff: string, short: string): string {
       if (at % 2 === 1) {
         return part;
       }
-      return escapeControlCharacters(part);
+      return escapeControlCharacters(part.replaceAll("\r\n", "\n"));
     })
     .join("");
   if (spelled.endsWith("\n")) {
