@@ -6,7 +6,7 @@ import { useBindResource } from "./bind-resource.js";
  * Reads the signed-in user's own profile for an app's own UI.
  *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * {@link selfStores}`.getMyUser`. The first component that uses it asks the server, and every
+ * `selfStores.getMyUser` from `@zitadel/sdk-core`. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param params - Optional parameters of the read.
@@ -20,7 +20,7 @@ export function useMyProfile(params?: Parameters<typeof selfStores.getMyUser>[0]
  * Reads the schema that describes the signed-in user's profile fields for an app's own UI.
  *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * {@link selfStores}`.getMyUserSchema`. The first component that uses it asks the server, and every
+ * `selfStores.getMyUserSchema` from `@zitadel/sdk-core`. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param params - Optional parameters of the read.
@@ -34,7 +34,7 @@ export function useMyUserSchema(params?: Parameters<typeof selfStores.getMyUserS
  * Reads the details of the current session for an app's own UI.
  *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * {@link selfStores}`.getMySession`. The first component that uses it asks the server, and every
+ * `selfStores.getMySession` from `@zitadel/sdk-core`. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param params - Optional parameters of the read.
@@ -48,7 +48,7 @@ export function useMySessionDetails(params?: Parameters<typeof selfStores.getMyS
  * Reads the signed-in user's sessions for an app's own UI.
  *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * {@link selfStores}`.listMySessions`. The first component that uses it asks the server, and every
+ * `selfStores.listMySessions` from `@zitadel/sdk-core`. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param params - Optional parameters of the read.
@@ -62,7 +62,7 @@ export function useMySessions(params?: Parameters<typeof selfStores.listMySessio
  * Reads the signed-in user's registered passkeys for an app's own UI.
  *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * {@link selfStores}`.listMyPasskeys`. The first component that uses it asks the server, and every
+ * `selfStores.listMyPasskeys` from `@zitadel/sdk-core`. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param params - Optional parameters of the read.
@@ -76,7 +76,7 @@ export function useMyPasskeys(params?: Parameters<typeof selfStores.listMyPasske
  * Reads the external identities linked to the signed-in user for an app's own UI.
  *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * {@link selfStores}`.listMyIdentityLinks`. The first component that uses it asks the server, and every
+ * `selfStores.listMyIdentityLinks` from `@zitadel/sdk-core`. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param params - Optional parameters of the read.
@@ -93,7 +93,7 @@ export function useMyIdentityLinks(params?: Parameters<typeof selfStores.listMyI
  * Reads the consents the signed-in user has granted for an app's own UI.
  *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * {@link selfStores}`.listMyConsents`. The first component that uses it asks the server, and every
+ * `selfStores.listMyConsents` from `@zitadel/sdk-core`. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param params - Optional parameters of the read.
@@ -107,7 +107,7 @@ export function useMyConsents(params?: Parameters<typeof selfStores.listMyConsen
  * Reads whether the signed-in user has a password and its state for an app's own UI.
  *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * {@link selfStores}`.getMyPasswordState`. The first component that uses it asks the server, and every
+ * `selfStores.getMyPasswordState` from `@zitadel/sdk-core`. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param params - Optional parameters of the read.
@@ -124,7 +124,7 @@ export function useMyPasswordState(params?: Parameters<typeof selfStores.getMyPa
  * Reads the signed-in user's personal access tokens for an app's own UI.
  *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * {@link selfStores}`.listMyPersonalAccessTokens`. The first component that uses it asks the server, and every
+ * `selfStores.listMyPersonalAccessTokens` from `@zitadel/sdk-core`. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param params - Optional parameters of the read.
@@ -143,7 +143,7 @@ export function useMyAccessTokens(
  * Reads the teams the signed-in user belongs to for an app's own UI.
  *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * {@link selfStores}`.listMyTeams`. The first component that uses it asks the server, and every
+ * `selfStores.listMyTeams` from `@zitadel/sdk-core`. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param params - Optional parameters of the read.
@@ -157,7 +157,7 @@ export function useMyTeams(params?: Parameters<typeof selfStores.listMyTeams>[0]
  * Reads the projects the signed-in user can access for an app's own UI.
  *
  * Use it in an account page or menu that shows this data. It binds the framework's reactivity to
- * {@link selfStores}`.listMyProjects`. The first component that uses it asks the server, and every
+ * `selfStores.listMyProjects` from `@zitadel/sdk-core`. The first component that uses it asks the server, and every
  * component on the page shares that one read, so several components cause one request.
  *
  * @param params - Optional parameters of the read.

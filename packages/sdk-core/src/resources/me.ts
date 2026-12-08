@@ -93,16 +93,49 @@ function selfResource<K extends SelfRead>(op: K): ZitadelResourceFactory<Params<
  * The store factory of each self-scoped read, keyed by operation name.
  */
 export const selfStores = {
+  /**
+   * The signed-in user's own profile. Returns the shared store for the given parameters.
+   */
   getMyUser: selfResource("getMyUser"),
+  /**
+   * The user schema that applies to the signed-in user. Returns the shared store for the given parameters.
+   */
   getMyUserSchema: selfResource("getMyUserSchema"),
+  /**
+   * The details of the signed-in user's current session. Returns the shared store for the given parameters.
+   */
   getMySession: selfResource("getMySession"),
+  /**
+   * The signed-in user's sessions. Returns the shared store for the given parameters.
+   */
   listMySessions: selfResource("listMySessions"),
+  /**
+   * The signed-in user's passkeys. Returns the shared store for the given parameters.
+   */
   listMyPasskeys: selfResource("listMyPasskeys"),
+  /**
+   * The identity provider accounts linked to the signed-in user. Returns the shared store for the given parameters.
+   */
   listMyIdentityLinks: selfResource("listMyIdentityLinks"),
+  /**
+   * The consents the signed-in user has granted. Returns the shared store for the given parameters.
+   */
   listMyConsents: selfResource("listMyConsents"),
+  /**
+   * Whether the signed-in user has a password, and its state. Returns the shared store for the given parameters.
+   */
   getMyPasswordState: selfResource("getMyPasswordState"),
+  /**
+   * The signed-in user's personal access tokens. Returns the shared store for the given parameters.
+   */
   listMyPersonalAccessTokens: selfResource("listMyPersonalAccessTokens"),
+  /**
+   * The teams the signed-in user belongs to. Returns the shared store for the given parameters.
+   */
   listMyTeams: selfResource("listMyTeams"),
+  /**
+   * The projects the signed-in user can reach. Returns the shared store for the given parameters.
+   */
   listMyProjects: selfResource("listMyProjects"),
 } satisfies Record<SelfRead, unknown>;
 
