@@ -591,6 +591,31 @@ sections:
   changes.
 - `Notes` — reviewer context, follow-ups, risks, or `None`.
 
+### Asking Claude for a review
+
+Claude reviews a pull request only when a maintainer asks, with a comment on
+the PR conversation or in a review thread:
+
+```text
+@claude review [mode] [focus…]
+```
+
+| Mode | What runs |
+| --- | --- |
+| `quick`, or none | one reviewer |
+
+Text after the mode is a focus hint, reviewed first: `@claude review quick
+tenant isolation in grants`. A first word that is not a mode counts as focus,
+so `@claude review the retry loop` is a `quick` review of the retry loop.
+
+- Only people with write access can start one; other comments start nothing.
+- Pull requests from forks are skipped.
+- Claude posts inline comments and a summary. It never pushes, approves or
+  requests changes, and its findings are advice: the reviewers decide.
+- It reviews against the `AGENTS.md` files and `.github/instructions/`, with
+  the rubric in [`.github/claude-review/rubric.md`](.github/claude-review/rubric.md);
+  change those to change what it checks.
+
 ### Merging
 
 `main` takes pull requests through GitHub's merge queue, squashed. Click

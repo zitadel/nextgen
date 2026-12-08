@@ -87,6 +87,10 @@ without imposing AGPL-3.0-only obligations on those applications.
 source of an MIT-licensed dependency, so the path is MIT as well; a patch to a
 package under another license needs its own line here.
 
+`.github/claude-review/rubric.md` is MIT: it adapts the review skill of
+[Ponytail](https://github.com/DietrichGebert/ponytail) and keeps its license
+notice.
+
 For `apps/api/api/`, OpenAPI `info.license` metadata describes the exposed
 API contract/specification license. It does not describe or override the
 AGPL-3.0-only license of the Zitadel server implementation, which lives
