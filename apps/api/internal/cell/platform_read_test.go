@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -193,11 +194,10 @@ func TestTheControlPlaneTakesEventsFromCellsOnly(t *testing.T) {
 	cp := &controlPlane{cfg: Config{Secret: []byte("hop-secret"), Cells: []string{"eu1", "us1"}, s: &shared{}}}
 	var took []QueuedEvent
 	var from string
+	failing := false
 	cp.cfg.s.events = func(_ context.Context, cellID string, events []QueuedEvent) error {
-		for _, e := range events {
-			if string(e.Event) == `{"refuse":true}` {
-				return &EventRefused{Reason: "not a request event"}
-			}
+		if failing {
+			return errors.New("the database is away")
 		}
 		from, took = cellID, append(took, events...)
 		return nil
@@ -230,7 +230,8 @@ func TestTheControlPlaneTakesEventsFromCellsOnly(t *testing.T) {
 
 	assert.Equal(t, http.StatusUnauthorized, hand(batch(`{"id":"evt_3"}`), claimPurpose), "a bearer for another purpose")
 	assert.Equal(t, http.StatusBadRequest, hand([]byte(`{"events":[]}`), eventsPurpose), "an empty hand-over")
-	assert.Equal(t, http.StatusBadRequest, hand(batch(`{"refuse":true}`), eventsPurpose), "an event the control plane never takes")
+	failing = true
+	assert.Equal(t, http.StatusServiceUnavailable, hand(batch(`{"id":"evt_3"}`), eventsPurpose), "events that could not be written stay the cell's")
 	assert.Len(t, took, 2)
 
 	cp.cfg.s.events = nil

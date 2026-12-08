@@ -67,8 +67,9 @@ type eventsHandOver struct {
 }
 
 // EventAnswerer writes the events a cell hands over, on the control plane.
-// It writes an event it already has once: a hand-over is repeated until it
-// is answered.
+// It writes an event it already has once, since a hand-over is repeated
+// until it is answered, and skips an event it never takes: an error is a
+// failure to write, and the cell hands the batch over again.
 type EventAnswerer func(ctx context.Context, cellID string, events []QueuedEvent) error
 
 // SetEventAnswerer installs how the control plane writes handed-over events.
@@ -292,20 +293,9 @@ func (c *controlPlane) serveEvents(w http.ResponseWriter, r *http.Request) {
 	trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("zitadel.cell.route", "events"),
 		attribute.String("zitadel.cell.asking", cellID), attribute.Int("zitadel.cell.events", len(in.Events)))
 	if err := ans(r.Context(), cellID, in.Events); err != nil {
-		var refused *EventRefused
-		if errors.As(err, &refused) {
-			writeError(w, http.StatusBadRequest, "cell.events_invalid", refused.Error())
-			return
-		}
 		slog.ErrorContext(r.Context(), "cell: handed-over events were not written", slog.String("err", err.Error()))
 		writeError(w, http.StatusServiceUnavailable, "cell.events_unavailable", "the events could not be written")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
-
-// EventRefused is an EventAnswerer's error for a hand-over it will never
-// take (an event that is no request event): the control plane answers 400.
-type EventRefused struct{ Reason string }
-
-func (e *EventRefused) Error() string { return e.Reason }

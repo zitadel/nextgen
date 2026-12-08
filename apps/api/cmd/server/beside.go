@@ -25,6 +25,11 @@ type Beside struct {
 	// Env is the environment the control plane's configuration is read
 	// under: the deployment's, before the launcher pointed it at the cell.
 	Env []string
+	// Reader makes it the control plane's read side: its configuration
+	// names the region's copy of the control plane's database, and the
+	// cell answers platform reads from it (cell/platform_read.go). The
+	// lead's function runs the control plane itself, not a reader.
+	Reader bool
 }
 
 // Option configures the server command.
@@ -85,24 +90,29 @@ type beside struct {
 	done   chan struct{}
 }
 
-func startBeside(ctx context.Context, proc *process, cfg Config) *beside {
+func startBeside(ctx context.Context, proc *process, cfg Config, do phases) *beside {
 	ctx, cancel := context.WithCancel(ctx)
 	b := &beside{ready: make(chan struct{}), cancel: cancel, done: make(chan struct{})}
-	go b.build(ctx, proc, cfg)
+	go b.build(ctx, proc, cfg, do)
 	return b
 }
 
-func (b *beside) build(ctx context.Context, proc *process, cfg Config) {
+func (b *beside) build(ctx context.Context, proc *process, cfg Config, do phases) {
 	defer close(b.done)
 	backoff := time.Second
 	for {
-		a, err := buildApp(ctx, proc, cfg, nil, phases{serve: true, beside: true})
+		a, err := buildApp(ctx, proc, cfg, nil, do)
 		if err == nil {
 			b.mu.Lock()
 			b.app = a
 			b.mu.Unlock()
 			b.handler = a.handler
 			close(b.ready)
+			if do.queue != nil {
+				// A copy takes no key migration either: the lead's does it.
+				slog.Info("the control plane's read side runs beside this cell, over the region's copy")
+				return
+			}
 			slog.Info("the control plane runs beside this cell")
 			go func() {
 				if err := a.keys.MigrateToLatestMasterKey(ctx); err != nil {
