@@ -94,7 +94,9 @@ func TestARegionAsksTheLeadBeforeItSaysNo(t *testing.T) {
 		})
 		h := wrap(readingCell(l.URL, reader, 300), http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://app.example/api/v1/platform/users/me", nil))
+		req := httptest.NewRequest(http.MethodGet, "https://app.example/api/v1/platform/users/me", nil)
+		req.Header.Set("Cookie", "session=s")
+		h.ServeHTTP(w, req)
 		require.Equal(t, http.StatusOK, w.Code, status)
 		assert.Equal(t, "lead", w.Body.String(), status)
 		assert.Equal(t, []string{"GET /eu1/cp/api/v1/platform/users/me"}, l.paths, status)
@@ -105,8 +107,26 @@ func TestARegionAsksTheLeadBeforeItSaysNo(t *testing.T) {
 	}
 }
 
+// TestARegionRefusesACallerWithoutACredentialItself: nothing the lead knows
+// turns a request without a session or a token into one with, so the
+// region's 401 is the answer; its 404 still is not.
+func TestARegionRefusesACallerWithoutACredentialItself(t *testing.T) {
+	for status, asked := range map[int]bool{http.StatusUnauthorized: false, http.StatusNotFound: true} {
+		l := newLead(t, http.StatusOK)
+		reader := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) })
+		h := wrap(readingCell(l.URL, reader, 300), http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "https://app.example/api/v1/platform/users/me", nil))
+		assert.Equal(t, asked, len(l.paths) == 1, status)
+		if !asked {
+			assert.Equal(t, status, w.Code)
+			assert.Equal(t, "us1", w.Header().Get(PlatformReadHeader))
+		}
+	}
+}
+
 // TestOnlyAFreshCopyAnswersAndOnlyReads: a write, a stream, a caller that
-// just wrote and a copy that is behind all go to the lead.
+// just wrote, a program and a copy that is behind all go to the lead.
 func TestOnlyAFreshCopyAnswersAndOnlyReads(t *testing.T) {
 	reader := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("the copy answered") })
 	for name, tc := range map[string]struct {
@@ -120,6 +140,7 @@ func TestOnlyAFreshCopyAnswersAndOnlyReads(t *testing.T) {
 		"a stream":               {300, http.MethodGet, "/api/v1/platform/users/me", [2]string{"Accept", "text/event-stream"}},
 		"the MCP endpoint":       {300, http.MethodGet, "/api/v1/mcp", [2]string{}},
 		"a caller that wrote":    {300, http.MethodGet, "/api/v1/platform/users/me", [2]string{"Cookie", freshCookieName + "=1"}},
+		"a program's token":      {300, http.MethodGet, "/api/v1/platform/users/me", [2]string{"Authorization", "Bearer pat"}},
 		"a copy that is behind":  {staleSwitch.Milliseconds() + 1, http.MethodGet, "/api/v1/platform/users/me", [2]string{}},
 		"a copy of unknown lag":  {-1, http.MethodPatch, "/api/v1/projects/proj_us", [2]string{}},
 		"a create, to be placed": {300, http.MethodPost, "/api/v1/projects", [2]string{}},

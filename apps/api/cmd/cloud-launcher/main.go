@@ -138,6 +138,16 @@ func main() {
 		}
 		platformBeside = b
 	}
+	// Every other region's function answers platform reads from its copy of
+	// the control plane's database. A read side that cannot be set up is
+	// no reason not to serve: the lead answers those reads then.
+	if servingArgs(os.Args[1:]) && readsPlatform() && !notProvisioned(cellID()) {
+		b, err := prepareReader(startEnv, platformCopyDSN())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "launcher: platform reads go to the lead, the read side beside this cell could not be set up:", err)
+		}
+		platformBeside = b
+	}
 	err := settleCell()
 	if errors.Is(err, errCellNotProvisioned) {
 		fmt.Fprintf(os.Stderr, "launcher: cell %s is not set up (no CLOUD_%s_DATABASE_URL, not in NEXTGEN_CELLS): nothing to migrate, answering 503\n",

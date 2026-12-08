@@ -16,7 +16,8 @@ import (
 // queuedEvents is where the control plane's read side puts its request
 // events: the cell's outbox, since its own database is a read-only copy
 // (cell/events.go). Each event gets its id here, so the control plane writes
-// it once however often the outbox hands it over.
+// it once however often the outbox hands it over. The event of an answer the
+// region does not give is not queued.
 type queuedEvents struct {
 	ids interface {
 		NewManagedID(prefix string) (string, error)
@@ -27,6 +28,12 @@ type queuedEvents struct {
 func (q queuedEvents) InsertEvents(ctx context.Context, events []*domain.Event) error {
 	out := make([]json.RawMessage, 0, len(events))
 	for _, ev := range events {
+		// Only what the region answers is the region's to record: a
+		// refusal or a failure is asked of the lead, which records the
+		// request it answers (cell.RegionAnswers).
+		if !cell.RegionAnswers(requestStatus(ev)) {
+			continue
+		}
 		if ev.ID == "" {
 			id, err := q.ids.NewManagedID(string(domain.PrefixEvent))
 			if err != nil {
@@ -40,7 +47,20 @@ func (q queuedEvents) InsertEvents(ctx context.Context, events []*domain.Event) 
 		}
 		out = append(out, b)
 	}
+	if len(out) == 0 {
+		return nil
+	}
 	return q.queue(ctx, out)
+}
+
+// requestStatus is the response status a request event records, 0 when it
+// records none.
+func requestStatus(ev *domain.Event) int {
+	var payload struct {
+		Status int `json:"status"`
+	}
+	_ = json.Unmarshal(ev.Payload, &payload)
+	return payload.Status
 }
 
 // takeQueuedEvents writes, on the control plane, the events a cell's outbox

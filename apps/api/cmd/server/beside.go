@@ -83,6 +83,8 @@ var besideWait = 10 * time.Second
 type beside struct {
 	ready   chan struct{}
 	handler http.Handler
+	// reader: the control plane's read side (Beside.Reader).
+	reader bool
 
 	mu     sync.Mutex
 	app    *app
@@ -92,7 +94,7 @@ type beside struct {
 
 func startBeside(ctx context.Context, proc *process, cfg Config, do phases) *beside {
 	ctx, cancel := context.WithCancel(ctx)
-	b := &beside{ready: make(chan struct{}), cancel: cancel, done: make(chan struct{})}
+	b := &beside{ready: make(chan struct{}), reader: do.queue != nil, cancel: cancel, done: make(chan struct{})}
 	go b.build(ctx, proc, cfg, do)
 	return b
 }
@@ -146,20 +148,36 @@ func (b *beside) close() {
 // between the two apps: the control plane sees the request's cancellation
 // and trace, and none of what the cell's middleware stored in its context.
 func (b *beside) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	wait := besideWait
+	if b.reader {
+		// A read side that is not up yet is not waited for: the lead
+		// answers meanwhile (cell/platform_read.go).
+		wait = 0
+	}
 	select {
 	case <-b.ready:
-	case <-r.Context().Done():
-		return
-	case <-time.After(besideWait):
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Retry-After", "5")
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write(cell.PublicErrorJSON("cell.platform_unavailable", "the control plane is starting"))
-		return
+	default:
+		select {
+		case <-b.ready:
+		case <-r.Context().Done():
+			return
+		case <-time.After(wait):
+			b.starting(w)
+			return
+		}
 	}
 	ctx, done := crossApp(r.Context())
 	defer done()
 	b.handler.ServeHTTP(w, r.WithContext(ctx))
+}
+
+// starting answers a request the control plane beside this cell is not up
+// for yet.
+func (b *beside) starting(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After", "5")
+	w.WriteHeader(http.StatusServiceUnavailable)
+	_, _ = w.Write(cell.PublicErrorJSON("cell.platform_unavailable", "the control plane is starting"))
 }
 
 // crossApp is the context a request carries into the other app: the

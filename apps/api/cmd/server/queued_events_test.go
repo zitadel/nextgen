@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -43,7 +44,7 @@ func requestEvent(projectID string) *domain.Event {
 		EventType:      domain.EventTypeRequestAPI,
 		Category:       domain.EventCategoryRequest,
 		OperationID:    &op,
-		Payload:        json.RawMessage(`{"operation_id":"listMyProjects"}`),
+		Payload:        json.RawMessage(`{"operation_id":"listMyProjects","status":200}`),
 		OccurredAtWait: 40 * time.Millisecond,
 	}
 }
@@ -84,6 +85,45 @@ func TestAQueuedEventIsWrittenAsItWasRecorded(t *testing.T) {
 	}
 	if got.Metadata != nil {
 		t.Errorf("metadata = %s; want none, as the region recorded none", got.Metadata)
+	}
+}
+
+// The region records what it answers. A refusal or a failure is asked of the
+// lead, which records the request it answers: queued here too, one request
+// would be in the audit trail twice.
+func TestARefusalTheLeadIsAskedAboutIsNotQueued(t *testing.T) {
+	var queued []json.RawMessage
+	q := queuedEvents{ids: &countingIDs{}, queue: func(_ context.Context, events []json.RawMessage) error {
+		queued = append(queued, events...)
+		return nil
+	}}
+	var events []*domain.Event
+	for _, status := range []string{"200", "304", "400", "401", "403", "404", "500", "503"} {
+		ev := requestEvent("proj_platform")
+		ev.Payload = json.RawMessage(`{"operation_id":"getUser","status":` + status + `}`)
+		events = append(events, ev)
+	}
+	if err := q.InsertEvents(context.Background(), events); err != nil {
+		t.Fatal(err)
+	}
+	var kept []int
+	for _, raw := range queued {
+		var ev domain.Event
+		if err := json.Unmarshal(raw, &ev); err != nil {
+			t.Fatal(err)
+		}
+		kept = append(kept, requestStatus(&ev))
+	}
+	if want := []int{200, 304, 400}; !slices.Equal(kept, want) {
+		t.Fatalf("queued the events of %v; want %v", kept, want)
+	}
+
+	called := false
+	none := queuedEvents{ids: &countingIDs{}, queue: func(context.Context, []json.RawMessage) error { called = true; return nil }}
+	refused := requestEvent("proj_platform")
+	refused.Payload = json.RawMessage(`{"status":404}`)
+	if err := none.InsertEvents(context.Background(), []*domain.Event{refused}); err != nil || called {
+		t.Fatalf("err = %v, queue called = %v; want nothing queued", err, called)
 	}
 }
 

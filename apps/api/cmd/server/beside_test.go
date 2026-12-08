@@ -60,3 +60,21 @@ func TestTheControlPlaneBesideAnswers503UntilItRuns(t *testing.T) {
 	require.NotNil(t, got)
 	assert.Nil(t, got.Context().Value(cellOnlyKey{}))
 }
+
+// TestTheReadSideIsNotWaitedFor: a region's read side that has not started
+// answers 503 at once, which the cell takes to the lead; nobody waits for a
+// copy while the lead can answer.
+func TestTheReadSideIsNotWaitedFor(t *testing.T) {
+	b := &beside{ready: make(chan struct{}), reader: true}
+	w := httptest.NewRecorder()
+	started := time.Now()
+	b.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/users/me", nil))
+	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+	assert.Less(t, time.Since(started), besideWait/2)
+
+	b.handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
+	close(b.ready)
+	w = httptest.NewRecorder()
+	b.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/users/me", nil))
+	assert.Equal(t, http.StatusTeapot, w.Code)
+}

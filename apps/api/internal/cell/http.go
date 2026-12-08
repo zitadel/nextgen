@@ -885,7 +885,7 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 			local.ServeHTTP(answer, in)
 			return
 		}
-		read := &readAnswer{header: http.Header{}}
+		read := &readAnswer{header: http.Header{}, anonymous: anonymous(r)}
 		local.ServeHTTP(read, in)
 		if read.final() {
 			span.SetAttributes(attribute.String("zitadel.cell.platform_read", "copy"))
