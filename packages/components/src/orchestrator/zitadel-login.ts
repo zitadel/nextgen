@@ -35,6 +35,13 @@ import type { ResolvedTheme } from "./theme-controller.js";
 import type { Branding } from "./branding.js";
 import { stampExportparts } from "./exportparts.js";
 import { CONSENT_SCOPES_FIELD } from "./consent-choices.js";
+// Side-effect: move `#token=` off the address bar before the flow starts.
+import "./capture-invitation-token.js";
+import {
+  clearLoginInvitationToken,
+  INVITATION_FIELD,
+  readLoginInvitationToken,
+} from "./invitation-token.js";
 import { createLiquidEngine, localiseFlowErrorKeys, stepNotice, stepTexts } from "./liquid.js";
 import { type Locale, Translations } from "./locales/index.js";
 import { patchMandatoryGates } from "./mandatory-gates.js";
@@ -862,6 +869,7 @@ export class ZitadelLogin extends ZitadelSurface {
     if (!initial || this.variant === "page") {
       this.moveFocusToFirstField(initial && this.variant === "page");
     }
+    await this.maybeAutoRedeemInvitation();
   }
 
   /**
@@ -1070,9 +1078,17 @@ export class ZitadelLogin extends ZitadelSurface {
   /** The step error the fresh flow opens with, set by the refusal that restarted it. */
   private restartNotice = "error.flow_restart_required";
 
+  /**
+   * Set after an invite redeem auto-submit for the current flow, so a refused
+   * or retried paint of the same invitation step does not loop. Cleared when
+   * a fresh flow starts.
+   */
+  private invitationAutoSubmitted = false;
+
   private async startFlow(): Promise<void> {
     this.loading = true;
     this.startupError = null;
+    this.invitationAutoSubmitted = false;
     try {
       // Resolve inside the try so a missing configuration surfaces through
       // `handleTransportError` (rendered as `startupError`) rather than as an
@@ -1227,6 +1243,7 @@ export class ZitadelLogin extends ZitadelSurface {
     // Defaults seed every declared field; existing entries (typed input,
     // carry-over from prior steps) win on conflict.
     this.formValues = { ...collectInitialValues(wire.step), ...this.formValues };
+    this.syncInvitationToken(wire);
 
     // A preview never leaves the step it shows: it takes no history entry,
     // makes no trip to a provider, exchanges no handoff and tells no host the
@@ -1241,6 +1258,54 @@ export class ZitadelLogin extends ZitadelSurface {
 
     if (await this.maybeRedirectToProvider(wire)) return;
     void this.maybeCompleteFlow(wire);
+  }
+
+  /**
+   * Keeps the stored invite redeem token in step with the flow: seeds the
+   * invitation field when redeem is due, and forgets the token when the invite
+   * finishes, leaves `purpose=invite`, or the redeem is refused permanently.
+   */
+  private syncInvitationToken(wire: CreateFlow201): void {
+    const purpose = wire.step.purpose ?? this.purpose;
+    const hasInvitationField = (wire.step.fields ?? []).some(
+      (field) => field.name === INVITATION_FIELD,
+    );
+    if (purpose !== "invite" || wire.step.complete || wire.step.error === "error.invalid_invitation") {
+      clearLoginInvitationToken();
+      return;
+    }
+    // Redeem succeeded: the next step no longer collects the token.
+    if (!hasInvitationField) {
+      clearLoginInvitationToken();
+      return;
+    }
+    const token = readLoginInvitationToken();
+    if (!token) return;
+    this.formValues = { ...this.formValues, [INVITATION_FIELD]: token };
+  }
+
+  /**
+   * When `purpose=invite` and a stored token exists on a step that collects
+   * `x-auth-methods#invitation`, fills that field and submits the primary
+   * action so the visitor lands on the password (or passkey) step without
+   * pasting the token. Runs after the step has rendered so the hidden field
+   * participates in submit. One attempt per flow; a refused redeem clears the
+   * token in {@link syncInvitationToken}.
+   */
+  private async maybeAutoRedeemInvitation(): Promise<void> {
+    if (this.preview || this.loading || this.invitationAutoSubmitted || !this.response) return;
+    const step = this.response.step;
+    const purpose = step.purpose ?? this.purpose;
+    if (purpose !== "invite") return;
+    if (!(step.fields ?? []).some((field) => field.name === INVITATION_FIELD)) return;
+    const token = readLoginInvitationToken();
+    if (!token) return;
+    this.formValues = { ...this.formValues, [INVITATION_FIELD]: token };
+    this.applyValuesToFields();
+    const primary =
+      step.actions?.find((action) => action.primary)?.name ?? this.findPrimaryAction() ?? "submit";
+    this.invitationAutoSubmitted = true;
+    await this.submit(primary);
   }
 
   /**
@@ -1639,7 +1704,10 @@ export class ZitadelLogin extends ZitadelSurface {
     const current = this.captureFieldValues();
     const fields: SubmitFlowStepBodyFields = {};
     for (const f of this.response?.step.fields ?? []) {
-      const value = current.get(f.name) ?? "";
+      // Prefer the live atom; fall back to `formValues` for a hidden field the
+      // invite redeem path seeded before the atom painted, or when a template
+      // omits the atom and mandatory gates have not rebuilt it yet.
+      const value = current.get(f.name) ?? this.formValues[f.name] ?? "";
       // A `checkbox` maps to a JSON `boolean` schema property. The atom carries
       // its value token when checked and "" when unchecked (native-checkbox
       // semantics), but the server validates the property as a real boolean and

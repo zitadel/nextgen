@@ -3,11 +3,20 @@ import { redirect } from "next/navigation";
 import { DEMO_PROJECT_ID } from "../../project";
 import { LoginWidget } from "./widget";
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ purpose?: string | string[] }>;
+}) {
   const session = await getAuth({ projectId: DEMO_PROJECT_ID });
   if (session.isAuthenticated) {
     redirect("/admin");
   }
+  const params = await searchParams;
+  const raw = params.purpose;
+  const purposeParam = Array.isArray(raw) ? raw[0] : raw;
+  // User-activation invite links open `/login?purpose=invite#token=…`.
+  const purpose = purposeParam === "invite" ? "invite" : "login";
   return (
     <main
       style={{
@@ -18,7 +27,7 @@ export default async function LoginPage() {
         background: "#f3f4f6",
       }}
     >
-      <LoginWidget />
+      <LoginWidget purpose={purpose} />
     </main>
   );
 }
