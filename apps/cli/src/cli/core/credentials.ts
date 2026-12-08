@@ -18,7 +18,8 @@ export type CredentialKind = keyof typeof CREDENTIALS;
 
 /**
  * The id of the platform's own project. It is the platform, not a project a
- * command acts on: its accounts are `zitadel platform …`, and nothing else in
+ * command acts on: its accounts are the platform commands, such as
+ * `zitadel platform user list`, and nothing else in
  * it is a project command's to change.
  */
 const PLATFORM_PROJECT_ID = "proj_platform";
@@ -27,7 +28,7 @@ const PLATFORM_PROJECT_ID = "proj_platform";
 const PLATFORM_IS_NO_PROJECT_REFUSAL = {
   code: "E_VALIDATION",
   message: "{project} is the platform, not a project",
-  hint: "The platform's own accounts are `zitadel platform user`, `zitadel platform team` and `zitadel platform session`. Name one of your projects instead; `zitadel project list` lists them.",
+  hint: "The platform's own accounts are listed with `zitadel platform user list`, `zitadel platform team list` and `zitadel platform session list`. Name one of your projects instead; `zitadel project list` lists them.",
   next: [{ id: "project:list" }],
 } as const satisfies Refusal;
 
@@ -45,7 +46,7 @@ export function projectOfSecret(secret: string): string | undefined {
 
 /**
  * Refuses the platform's own project where a command was asked to act on a
- * project: it is the platform, which `zitadel platform …` acts on.
+ * project: it is the platform, which the platform commands act on.
  *
  * @param projectId - The project named, if one was.
  * @throws {ZitadelError} `E_VALIDATION` when it is the platform's own project.

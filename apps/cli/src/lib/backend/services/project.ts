@@ -46,7 +46,7 @@ export class ProjectService extends ApiService {
   /**
    * List the projects the person whose credential the client holds can act
    * on, a page at a time. The platform's own project is never one of them: it
-   * is the platform, which `zitadel platform` acts on.
+   * is the platform, which the platform commands act on.
    *
    * @param query - The page size, the cursor to continue from, a name to look for and the order.
    * @param options - `all` to drain every page instead of reading one.
