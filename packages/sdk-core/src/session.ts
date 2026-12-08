@@ -33,3 +33,4 @@ export {
   type ZitadelResourceResult,
   type ZitadelResourceSnapshots,
 } from "./hooks/resource-binding.js";
+export type { ZitadelResourceSnapshot, ZitadelResourceStatus } from "./resources/define.js";
