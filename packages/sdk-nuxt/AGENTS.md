@@ -25,6 +25,8 @@ The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
 
 ## The build
 
-- Build with `@mridang/vite-plugin-nuxt-module` in this package's own `vite.config.ts`, not the
-  shared server-SDK config: a Nuxt module ships `src/runtime` file by file for the app to compile.
-- List a new entry in `knip.config.js` too; Knip cannot read the plugin's entries.
+- Build with `@nuxt/module-builder` (`nuxt-module-build build`): it bundles `src/module.ts` and
+  ships `src/runtime` file by file for the app to compile; the other entries are in `build.config.ts`.
+- List a new entry in `build.config.ts` and `knip.config.js`; Knip cannot read the builder's entries.
+- Keep `#imports` mapped to Nuxt's app types in `tsconfig.json`: the builder declares `src/runtime`
+  with those options only, so `src/shims.d.ts` does not reach it.

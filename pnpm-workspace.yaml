@@ -50,7 +50,9 @@ catalog:
   "@modelcontextprotocol/server": ^2.4.0
   "@mridang/vite-plugin-nuxt-module": ^0.3.12
   "@mswjs/http-middleware": ^0.10.3
+  "@nuxt/cli": ^4.1.1
   "@nuxt/kit": ^4.7.0
+  "@nuxt/module-builder": ^1.0.4
   "@nuxt/schema": ^4.7.0
   '@oclif/core': ^4.14.0
   '@oclif/plugin-autocomplete': ^3.3.0

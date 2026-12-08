@@ -1,5 +1,12 @@
 {
   "extends": "./tsconfig.spec.json",
+  // `nuxt-module-build build` declares src/runtime with these options only: `#imports` resolves to
+  // Nuxt's app types, where src/shims.d.ts stands in for them everywhere else.
+  "compilerOptions": {
+    "paths": {
+      "#imports": ["./node_modules/nuxt/dist/app/index.d.ts"]
+    }
+  },
   "include": [
     "*.config.mts",
     "*.config.ts",

@@ -15,24 +15,24 @@
   "type": "module",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
     },
     "./module": {
-      "types": "./dist/module.d.ts",
-      "import": "./dist/module.js"
+      "types": "./dist/module.d.mts",
+      "import": "./dist/module.mjs"
     },
     "./server": {
-      "types": "./dist/server.d.ts",
-      "import": "./dist/server.js"
+      "types": "./dist/server.d.mts",
+      "import": "./dist/server.mjs"
     },
     "./client": {
-      "types": "./dist/client.d.ts",
-      "import": "./dist/client.js"
+      "types": "./dist/client.d.mts",
+      "import": "./dist/client.mjs"
     },
     "./components": {
-      "types": "./dist/components.d.ts",
-      "import": "./dist/components.js"
+      "types": "./dist/components.d.mts",
+      "import": "./dist/components.mjs"
     }
   },
   "files": [
@@ -43,7 +43,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vite build && attw --pack . --profile=esm-only --no-emoji --no-summary",
+    "build": "nuxt-module-build build && attw --pack . --profile=esm-only --no-emoji --no-summary",
     "dev": "vite build --watch --emptyOutDir=false",
     "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
     "test": "playwright install chromium && vitest run --coverage",
@@ -63,8 +63,9 @@
   },
   "devDependencies": {
     "@babel/core": "catalog:",
-    "@mridang/vite-plugin-nuxt-module": "catalog:",
+    "@nuxt/cli": "catalog:",
     "@nuxt/kit": "catalog:",
+    "@nuxt/module-builder": "catalog:",
     "@nuxt/schema": "catalog:",
     "@testing-library/vue": "^8.1.0",
     "@types/node": "catalog:",
@@ -79,7 +80,6 @@
     "nuxt": "catalog:",
     "playwright": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:",
     "vitest": "catalog:",
     "vue": "catalog:"
   }
