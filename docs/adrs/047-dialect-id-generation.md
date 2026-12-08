@@ -8,7 +8,7 @@
 > [ADR 012](012-ephemeral-id-api-representation.md) (prefixed API ids);
 > completes the open checklist item in [ADR 028](028-storage-v2-statements-and-dialects.md)
 > **Amended by:** [ADR 063](063-resource-revisions-fixed-id-and-revision-id.md) (§2 and §5: a schema's resource id is always dialect-minted; a declared `$id` stays a document property),
-> [ADR 065](065-background-jobs.md) (§2: `job` prefix),
+> [ADR 065](065-background-jobs.md) (§2: `job` and `sched` prefixes),
 > [ADR 048's amendment of 2026-11-27](048-wide-events-internal-audit-primitive.md) and
 > [ADR 076's](076-error-pages-and-unmatched-routes.md) (§5: `corr_*`, and `req_*` on a proxy's request ID too)
 
@@ -87,10 +87,11 @@ the dialect generator is the only mint path, not that create always overwrites.
 | event (audit wide-event) | `evt` |
 | event sink | `sink` |
 | job row | `job` |
+| job schedule row | `sched` |
 
 > Amended by [ADR 063](063-resource-revisions-fixed-id-and-revision-id.md): the `sch` row no longer depends on whether a `$id` is declared; a schema's resource `id` is always dialect-minted.
 >
-> Amended by [ADR 065](065-background-jobs.md): registers the `job` prefix for job rows (not an HTTP resource).
+> Amended by [ADR 065](065-background-jobs.md): registers the `job` prefix for job rows and the `sched` prefix for job schedule rows (neither is an HTTP resource).
 >
 > Amended by [ADR 086](086-invitations.md): registers the `inv` prefix for invitations.
 >

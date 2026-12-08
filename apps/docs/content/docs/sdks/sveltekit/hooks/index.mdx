@@ -1,0 +1,11 @@
+---
+title: SvelteKit hooks
+description: Every SvelteKit hook in @zitadel/sdk-sveltekit, one page per hook.
+---
+
+| Hook | Returns | Use it for |
+| --- | --- | --- |
+| [`useSession`](/docs/sdks/sveltekit/hooks/use-session) | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
+| [`useUser`](/docs/sdks/sveltekit/hooks/use-user) | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
+
+Import them from `@zitadel/sdk-sveltekit/components`. [Session and user hooks](/docs/sdks/hooks) describes what they return and how they behave on a server.
