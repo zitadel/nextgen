@@ -151,6 +151,17 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
       "ZitadelSession",
       "businessLocales",
       "sessionStore",
+      "useMyAccessTokens",
+      "useMyConsents",
+      "useMyIdentityLinks",
+      "useMyPasskeys",
+      "useMyPasswordState",
+      "useMyProfile",
+      "useMyProjects",
+      "useMySessionDetails",
+      "useMySessions",
+      "useMyTeams",
+      "useMyUserSchema",
       "useSession",
       "useUser",
       "userStore",
@@ -192,5 +203,18 @@ describe("wrapper config parity", () => {
     });
     const el = container.querySelector<ZitadelLogoutElement>(widgetTags.logout);
     expect(elementValues(el!, logoutConfig)).toEqual({ ...logoutConfig, ...handleWins });
+  });
+  it("re-exports the self hooks from the UI SDK, not a copy", () => {
+    expect(tanstackReact.useMyProfile).toBe(sdkReact.useMyProfile);
+    expect(tanstackReact.useMyUserSchema).toBe(sdkReact.useMyUserSchema);
+    expect(tanstackReact.useMySessionDetails).toBe(sdkReact.useMySessionDetails);
+    expect(tanstackReact.useMySessions).toBe(sdkReact.useMySessions);
+    expect(tanstackReact.useMyPasskeys).toBe(sdkReact.useMyPasskeys);
+    expect(tanstackReact.useMyIdentityLinks).toBe(sdkReact.useMyIdentityLinks);
+    expect(tanstackReact.useMyConsents).toBe(sdkReact.useMyConsents);
+    expect(tanstackReact.useMyPasswordState).toBe(sdkReact.useMyPasswordState);
+    expect(tanstackReact.useMyAccessTokens).toBe(sdkReact.useMyAccessTokens);
+    expect(tanstackReact.useMyTeams).toBe(sdkReact.useMyTeams);
+    expect(tanstackReact.useMyProjects).toBe(sdkReact.useMyProjects);
   });
 });

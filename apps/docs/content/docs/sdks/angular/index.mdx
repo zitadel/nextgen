@@ -144,6 +144,20 @@ The SDK exports two hooks for reading who is signed in from your own UI:
 
 Both share one request. See the [Angular hooks reference](/docs/sdks/angular/hooks) for usage, the result fields and the status values.
 
+It also exports account hooks, which read the signed-in user's own data for an account page:
+
+- [`injectMyProfile`](/docs/sdks/angular/hooks/inject-my-profile) reads the signed-in user's own profile.
+- [`injectMyUserSchema`](/docs/sdks/angular/hooks/inject-my-user-schema) reads the user schema that describes the signed-in user's profile fields.
+- [`injectMySessionDetails`](/docs/sdks/angular/hooks/inject-my-session-details) reads the details of the current session.
+- [`injectMySessions`](/docs/sdks/angular/hooks/inject-my-sessions) reads the signed-in user's sessions.
+- [`injectMyPasskeys`](/docs/sdks/angular/hooks/inject-my-passkeys) reads the signed-in user's passkeys.
+- [`injectMyIdentityLinks`](/docs/sdks/angular/hooks/inject-my-identity-links) reads the identity provider accounts linked to the signed-in user.
+- [`injectMyConsents`](/docs/sdks/angular/hooks/inject-my-consents) reads the consents the signed-in user has granted.
+- [`injectMyPasswordState`](/docs/sdks/angular/hooks/inject-my-password-state) reads the password state of the signed-in user.
+- [`injectMyAccessTokens`](/docs/sdks/angular/hooks/inject-my-access-tokens) reads the signed-in user's personal access tokens.
+- [`injectMyTeams`](/docs/sdks/angular/hooks/inject-my-teams) reads the teams the signed-in user belongs to.
+- [`injectMyProjects`](/docs/sdks/angular/hooks/inject-my-projects) reads the projects the signed-in user can act on.
+
 ## How requests reach Zitadel
 
 <Steps>
