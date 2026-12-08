@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -34,6 +35,10 @@ type KeyService interface {
 	GetProjectPublicSigningKeys(ctx context.Context, projectID string, purpose domain.SigningKeyPurpose) ([]jose.JSONWebKey, error)
 	GetMasterKeyCrypter(ctx context.Context) (op.Crypto, error)
 	MigrateToLatestMasterKey(ctx context.Context) error
+	// FillPublicSigningKeys stores the public half of every signing key
+	// stored before D95, unsealed with the master key, so whatever reads a
+	// key verifies with it without unsealing anything.
+	FillPublicSigningKeys(ctx context.Context) error
 }
 
 // ---- Implementation -------------------------------------------------------------
@@ -345,16 +350,53 @@ func (s *keyService) GetProjectPublicSigningKeys(ctx context.Context, projectID 
 	return public, nil
 }
 
+// publicSigningKey is key's public half: the one stored in the clear (D95),
+// or, on a key stored before it, the one its unsealed seed gives.
 func (s *keyService) publicSigningKey(ctx context.Context, key *domain.SigningKey) (jose.JSONWebKey, error) {
-	jweHeader, err := domain.DecodeJWEHeader(key.Key)
-	if err != nil {
-		return jose.JSONWebKey{}, err
+	if public, ok, err := key.StoredPublicKey(); ok || err != nil {
+		return public, err
 	}
-	kek, err := s.GetCrypter(ctx, jweHeader.KeyID, jweHeader.EncryptionAlgorithm)
+	kek, err := s.signingKeyKEK(ctx, key)
 	if err != nil {
 		return jose.JSONWebKey{}, err
 	}
 	return key.PublicKey(kek)
+}
+
+func (s *keyService) signingKeyKEK(ctx context.Context, key *domain.SigningKey) (op.Crypto, error) {
+	jweHeader, err := domain.DecodeJWEHeader(key.Key)
+	if err != nil {
+		return nil, err
+	}
+	return s.GetCrypter(ctx, jweHeader.KeyID, jweHeader.EncryptionAlgorithm)
+}
+
+func (s *keyService) FillPublicSigningKeys(ctx context.Context) (err error) {
+	ctx, end := startSpan(ctx, "KeyService.FillPublicSigningKeys")
+	defer end(&err)
+
+	keys, err := s.db.Statements().ListSigningKeys(ctx,
+		database.Not(database.Equal(database.Col(domain.SigningKeyFieldState), domain.KeyStateRemoved)))
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to list signing keys from the database")
+	}
+	var errs []error
+	for _, key := range keys {
+		if key.PublicJWK != "" {
+			continue
+		}
+		kek, err := s.signingKeyKEK(ctx, key)
+		if err == nil {
+			err = key.FillPublicJWK(kek)
+		}
+		if err == nil {
+			err = s.db.Statements().FillSigningKeyPublicKey(ctx, key.ProjectID, key.ID, key.PublicJWK)
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("signing key %s of %s: %w", key.ID, key.ProjectID, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // ------------------------------------------------------

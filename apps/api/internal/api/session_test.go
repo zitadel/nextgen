@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -409,47 +410,41 @@ func (r *recordingEnsurer) EnsurePersonalTeam(_ context.Context, projectID, user
 	return r.err
 }
 
-// exchangeFixture drives ExchangeHandoff far enough to observe the ensure.
-// GetProjectCrypter is stubbed to fail on purpose: it runs after the ensure, so
-// its error proves the handler got past the side effect without needing a real
-// crypter, and it is the value the "ensure failure is non-fatal" case compares
-// against.
-func exchangeFixture(t *testing.T, session *domain.Session, ens service.PersonalTeamEnsurer) (Handler, error) {
+// exchangeFixture drives ExchangeHandoff through a mocked exchange whose
+// session holds the secret of the token the storage minted, so the handler
+// spells it without any key (D95).
+func exchangeFixture(t *testing.T, session *domain.Session, ens service.PersonalTeamEnsurer) Handler {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 
 	sessions := servicemocks.NewMockSessionService(ctrl)
 	sessions.EXPECT().Exchange(gomock.Any(), gomock.Any()).Return(session, nil)
 
-	crypterErr := errors.New("crypter unavailable")
-	keys := servicemocks.NewMockKeyService(ctrl)
-	keys.EXPECT().GetProjectCrypter(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(nil, crypterErr).AnyTimes()
-
-	h := Handler{sessionService: sessions, keyService: keys}
+	// The mock expects no call: spelling a session token reads no key.
+	h := Handler{sessionService: sessions, keyService: servicemocks.NewMockKeyService(ctrl)}
 	if ens != nil {
 		h.WithPersonalTeamEnsurer(ens)
 	}
-	return h, crypterErr
+	return h
 }
 
 func exchangedSession(userID *string) *domain.Session {
 	return &domain.Session{
-		ProjectID: "proj_platform",
-		ID:        "sess_1",
-		TokenID:   "tkn_1",
-		ExpiresAt: time.Now().Add(time.Hour),
-		UserID:    userID,
+		ProjectID:   "proj_platform",
+		ID:          "sess_1",
+		TokenID:     "tkn_1",
+		TokenSecret: strings.Repeat("s", 43),
+		ExpiresAt:   time.Now().Add(time.Hour),
+		UserID:      userID,
 	}
 }
 
-func callExchange(t *testing.T, h Handler) error {
+func callExchange(t *testing.T, h Handler) (api.ExchangeHandoffRes, error) {
 	t.Helper()
 	ctx := WithScopeContext(t.Context(), ScopeContext{ProjectID: "proj_platform"})
-	_, err := h.ExchangeHandoff(ctx,
+	return h.ExchangeHandoff(ctx,
 		&api.ExchangeRequest{HandoffToken: "handoff"},
 		api.ExchangeHandoffParams{ProjectID: "proj_platform"})
-	return err
 }
 
 // TestExchangeHandoffRunsThePersonalTeamEnsure pins the handler wiring itself.
@@ -459,9 +454,8 @@ func TestExchangeHandoffRunsThePersonalTeamEnsure(t *testing.T) {
 	t.Parallel()
 
 	ens := &recordingEnsurer{}
-	h, crypterErr := exchangeFixture(t, exchangedSession(new("user_1")), ens)
-
-	require.ErrorIs(t, callExchange(t, h), crypterErr)
+	_, err := callExchange(t, exchangeFixture(t, exchangedSession(new("user_1")), ens))
+	require.NoError(t, err)
 	require.Equal(t, []string{"proj_platform/user_1"}, ens.calls,
 		"the exchanged session's project and user are what the ensure is scoped to")
 }
@@ -472,34 +466,34 @@ func TestExchangeHandoffSkipsTheEnsureForAnonymousSessions(t *testing.T) {
 	t.Parallel()
 
 	ens := &recordingEnsurer{}
-	h, crypterErr := exchangeFixture(t, exchangedSession(nil), ens)
-
-	require.ErrorIs(t, callExchange(t, h), crypterErr)
+	_, err := callExchange(t, exchangeFixture(t, exchangedSession(nil), ens))
+	require.NoError(t, err)
 	require.Empty(t, ens.calls)
 }
 
 // TestExchangeHandoffSurvivesAnEnsureFailure: the side effect is best-effort,
-// so a failing ensure must not cost the sign-in. The handler must fail no
-// earlier than it would have without the ensurer, and never with its error.
+// so a failing ensure must not cost the sign-in.
 func TestExchangeHandoffSurvivesAnEnsureFailure(t *testing.T) {
 	t.Parallel()
 
-	ensureErr := errors.New("ensure exploded")
-	ens := &recordingEnsurer{err: ensureErr}
-	h, crypterErr := exchangeFixture(t, exchangedSession(new("user_1")), ens)
-
-	err := callExchange(t, h)
-	require.ErrorIs(t, err, crypterErr, "the exchange continued past the failed side effect")
-	require.NotErrorIs(t, err, ensureErr, "the side effect's failure must not surface to the caller")
+	ens := &recordingEnsurer{err: errors.New("ensure exploded")}
+	_, err := callExchange(t, exchangeFixture(t, exchangedSession(new("user_1")), ens))
+	require.NoError(t, err, "the side effect's failure must not surface to the caller")
+	require.Len(t, ens.calls, 1)
 }
 
 // TestExchangeHandoffWithoutAnEnsurerIsUnchanged: the setter is optional, so a
-// handler built without it must behave exactly as before it existed.
+// handler built without it must behave exactly as before it existed. The
+// token it answers is the one the storage minted, spelled from the session.
 func TestExchangeHandoffWithoutAnEnsurerIsUnchanged(t *testing.T) {
 	t.Parallel()
 
-	h, crypterErr := exchangeFixture(t, exchangedSession(new("user_1")), nil)
-	require.ErrorIs(t, callExchange(t, h), crypterErr)
+	session := exchangedSession(new("user_1"))
+	res, err := callExchange(t, exchangeFixture(t, session, nil))
+	require.NoError(t, err)
+	got, ok := res.(*api.SessionWithTokenResponseHeaders)
+	require.True(t, ok, "%T", res)
+	assert.Equal(t, domain.SessionTokenString("proj_platform", "tkn_1", session.TokenSecret), got.Response.SessionToken)
 }
 
 // TestCreateSession_ProjectMismatch pins project isolation on POST /sessions:
@@ -520,26 +514,25 @@ func TestCreateSession_ProjectMismatch(t *testing.T) {
 }
 
 // TestCreateSession_UsesCredentialProject pins that a matching path project
-// still creates the session, in the credential's project, and seals its token
-// with that project's crypter. The crypter is stubbed to fail: its error proves
-// the handler got past Create without needing a real crypter.
+// still creates the session, in the credential's project, and answers the
+// token the storage minted for it, spelled without any key (D95).
 func TestCreateSession_UsesCredentialProject(t *testing.T) {
 	t.Parallel()
 
 	ctrl := gomock.NewController(t)
+	secret := strings.Repeat("s", 43)
 	sessions := servicemocks.NewMockSessionService(ctrl)
 	sessions.EXPECT().Create(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(_ context.Context, in service.CreateSessionInput) (*domain.Session, error) {
 			require.Equal(t, "proj_secret", in.ProjectID)
-			return &domain.Session{ProjectID: in.ProjectID, ID: "sess_1", TokenID: "tkn_1"}, nil
+			return &domain.Session{ProjectID: in.ProjectID, ID: "sess_1", TokenID: "tkn_1", TokenSecret: secret}, nil
 		})
-	crypterErr := errors.New("crypter unavailable")
-	keys := servicemocks.NewMockKeyService(ctrl)
-	keys.EXPECT().GetProjectCrypter(gomock.Any(), "proj_secret", domain.EncryptionKeyPurposeToken).
-		Return(nil, crypterErr)
 
-	h := Handler{sessionService: sessions, keyService: keys}
+	h := Handler{sessionService: sessions, keyService: servicemocks.NewMockKeyService(ctrl)}
 	ctx := WithScopeContext(t.Context(), ScopeContext{ProjectID: "proj_secret"})
-	_, err := h.CreateSession(ctx, &api.CreateSessionRequest{}, api.CreateSessionParams{ProjectID: "proj_secret"})
-	require.ErrorIs(t, err, crypterErr)
+	res, err := h.CreateSession(ctx, &api.CreateSessionRequest{}, api.CreateSessionParams{ProjectID: "proj_secret"})
+	require.NoError(t, err)
+	got, ok := res.(*api.SessionWithTokenResponseHeaders)
+	require.True(t, ok, "%T", res)
+	assert.Equal(t, domain.SessionTokenString("proj_secret", "tkn_1", secret), got.Response.SessionToken)
 }

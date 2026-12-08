@@ -1107,9 +1107,7 @@ func TestPatchMyUser(t *testing.T) {
 			password,
 		)
 		require.NoError(t, err)
-		tokenCrypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), project.ID, domain.EncryptionKeyPurposeToken)
-		require.NoError(t, err)
-		sessionToken, err := session.Token(tokenCrypter)
+		sessionToken, err := session.Token()
 		require.NoError(t, err)
 		client.SetSessionToken(sessionToken)
 		client.SetProject(project.ID)
@@ -1297,10 +1295,7 @@ func TestGetMyUser(t *testing.T) {
 		)
 		require.NoError(t, err)
 
-		keyService := harness.EnsureKeyService(t)
-		tokenCrypter, err := keyService.GetProjectCrypter(t.Context(), project.ID, domain.EncryptionKeyPurposeToken)
-		require.NoError(t, err)
-		sessionToken, err := session.Token(tokenCrypter)
+		sessionToken, err := session.Token()
 		require.NoError(t, err)
 
 		// GET USER USING TOKEN
@@ -1380,9 +1375,7 @@ func TestMyUser_HoldsTheSessionToTheNamedProject(t *testing.T) {
 		password,
 	)
 	require.NoError(t, err)
-	tokenCrypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), project.ID, domain.EncryptionKeyPurposeToken)
-	require.NoError(t, err)
-	sessionToken, err := session.Token(tokenCrypter)
+	sessionToken, err := session.Token()
 	require.NoError(t, err)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
@@ -1628,9 +1621,7 @@ func TestSelfAccessReads(t *testing.T) {
 	})
 
 	session := harness.CreateSession(t, project.ID, time.Hour)
-	crypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), project.ID, domain.EncryptionKeyPurposeToken)
-	require.NoError(t, err)
-	anonymous, err := session.Token(crypter)
+	anonymous, err := session.Token()
 	require.NoError(t, err)
 
 	for _, path := range []string{"/users/me", "/users/me/schema", "/users/me/teams", "/users/me/passkeys", "/users/me/identity_links", "/users/me/password"} {

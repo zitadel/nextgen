@@ -439,8 +439,10 @@ func (us userStatements) hydrateUsers(ctx context.Context, users []*domain.User,
 	groups := v2user.GroupByProject(users)
 	defer v2user.FillRepeats(groups)
 	for _, group := range groups {
-		if err := us.hydrateUserGroup(ctx, group, opts); err != nil {
-			return err
+		if !opts.OmitAttributes {
+			if err := us.hydrateUserGroup(ctx, group, opts); err != nil {
+				return err
+			}
 		}
 		if opts.IncludeTeams {
 			if err := us.hydrateUserGroupTeams(ctx, group, opts); err != nil {

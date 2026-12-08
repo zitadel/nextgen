@@ -238,9 +238,7 @@ func TestQueryUsersSessionCaller(t *testing.T) {
 	subjectID := harness.CreateUserWithTeam(t, project.ID)
 
 	session := harness.CreateActiveSession(t, project.ID, operatorID)
-	tokenCrypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), project.ID, domain.EncryptionKeyPurposeToken)
-	require.NoError(t, err)
-	sessionToken, err := session.Token(tokenCrypter)
+	sessionToken, err := session.Token()
 	require.NoError(t, err)
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -263,7 +261,7 @@ func TestQueryUsersSessionCaller(t *testing.T) {
 		t.Parallel()
 		strangerID := harness.CreateUserWithTeam(t, project.ID)
 		strangerSession := harness.CreateActiveSession(t, project.ID, strangerID)
-		strangerToken, err := strangerSession.Token(tokenCrypter)
+		strangerToken, err := strangerSession.Token()
 		require.NoError(t, err)
 		stranger, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)

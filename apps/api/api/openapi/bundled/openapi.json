@@ -47388,19 +47388,10 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
-                },
-                {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/tkn-invalid_tknid"
@@ -47418,9 +47409,6 @@
                   "$ref": "#/components/schemas/sess-token_creation_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-unknown_alg"
-                },
-                {
                   "$ref": "#/components/schemas/unavailable"
                 }
               ],
@@ -47428,17 +47416,13 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
-                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.mismatch": "#/components/schemas/proj-mismatch",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
-                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
@@ -47447,20 +47431,11 @@
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
-              "enc_key.decrypt_failed": {
-                "$ref": "#/components/examples/enc_key-decrypt_failed"
-              },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "tkn.invalid_tknid": {
                 "$ref": "#/components/examples/tkn-invalid_tknid"
@@ -47476,9 +47451,6 @@
               },
               "sess.token_creation_failed": {
                 "$ref": "#/components/examples/sess-token_creation_failed"
-              },
-              "enc_key.unknown_alg": {
-                "$ref": "#/components/examples/enc_key-unknown_alg"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
@@ -47581,19 +47553,10 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
-                },
-                {
-                  "$ref": "#/components/schemas/enc_key-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
-                },
-                {
-                  "$ref": "#/components/schemas/tkn-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/tkn-invalid_tknid"
@@ -47626,9 +47589,6 @@
                   "$ref": "#/components/schemas/sess-token_creation_failed"
                 },
                 {
-                  "$ref": "#/components/schemas/enc_key-unknown_alg"
-                },
-                {
                   "$ref": "#/components/schemas/unavailable"
                 }
               ],
@@ -47637,11 +47597,8 @@
                 "mapping": {
                   "att.not_found": "#/components/schemas/att-not_found",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
-                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
-                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
-                  "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "proj.mismatch": "#/components/schemas/proj-mismatch",
@@ -47652,7 +47609,6 @@
                   "sess.invalid_ttl": "#/components/schemas/sess-invalid_ttl",
                   "sess.not_found": "#/components/schemas/sess-not_found",
                   "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
-                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
@@ -47664,20 +47620,11 @@
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
-              "enc_key.decrypt_failed": {
-                "$ref": "#/components/examples/enc_key-decrypt_failed"
-              },
-              "enc_key.not_found": {
-                "$ref": "#/components/examples/enc_key-not_found"
-              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
-              },
-              "tkn.invalid": {
-                "$ref": "#/components/examples/tkn-invalid"
               },
               "tkn.invalid_tknid": {
                 "$ref": "#/components/examples/tkn-invalid_tknid"
@@ -47708,9 +47655,6 @@
               },
               "sess.token_creation_failed": {
                 "$ref": "#/components/examples/sess-token_creation_failed"
-              },
-              "enc_key.unknown_alg": {
-                "$ref": "#/components/examples/enc_key-unknown_alg"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"

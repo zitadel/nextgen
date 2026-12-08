@@ -2,14 +2,20 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/zitadel/oidc/v3/pkg/op"
+	"go.uber.org/mock/gomock"
 
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
+	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 )
 
 // fakePlatformData is a cell's platform reader with a fixed source, an
@@ -110,4 +116,57 @@ func TestCellPlatformEpochRefusesOlderPlatformCredentials(t *testing.T) {
 	assert.False(t, cp.beforeEpoch(ctx, &domain.Token{ProjectID: "proj_platform"}))
 	never := &CellPlatform{platform: &fakePlatformData{epoch: time.Unix(0, 0)}, platformProjectID: "proj_platform"}
 	assert.False(t, never.beforeEpoch(ctx, &domain.Token{ProjectID: "proj_platform", CreatedAt: epoch}), "an epoch never raised refuses nothing")
+}
+
+// recordingTokens is a token service that names itself on every token it is
+// asked about.
+type recordingTokens struct {
+	service.TokenService
+	name  string
+	asked *[]string
+}
+
+func (r recordingTokens) IntrospectToken(_ context.Context, token string) (*domain.Token, error) {
+	*r.asked = append(*r.asked, r.name)
+	return &domain.Token{ProjectID: domain.SessionTokenProject(token), Type: domain.TokenTypeSessionToken}, nil
+}
+
+// A cell checks a platform session token by its record in the control
+// plane's database, its own projects' session tokens in its own, and refuses
+// a token sealed with a key of the control plane's without reading anything:
+// it holds none of them (D95).
+func TestCellPlatformTokensRouteByWhoseTokenItIs(t *testing.T) {
+	t.Parallel()
+	secret, _, err := domain.NewSessionTokenSecret()
+	require.NoError(t, err)
+
+	var asked []string
+	keys := servicemocks.NewMockKeyService(gomock.NewController(t))
+	keys.EXPECT().GetCrypter(gomock.Any(), "enc_key_platform", gomock.Any()).Return(nil, domain.ErrEncryptionKeyNotFound()).Times(1)
+	cp := &CellPlatform{
+		platform:          &fakePlatformData{neg: map[string]bool{}},
+		platformProjectID: "proj_platform",
+		reader:            CellPlatformSide{Tokens: recordingTokens{name: "control plane copy", asked: &asked}},
+		primary:           CellPlatformSide{Tokens: recordingTokens{name: "control plane primary", asked: &asked}},
+		localKeys:         keys,
+	}
+	tokens := cellPlatformTokens{TokenService: recordingTokens{name: "cell", asked: &asked}, cp: cp}
+
+	_, err = tokens.IntrospectToken(t.Context(), domain.SessionTokenString("proj_platform", "tkn_1", secret))
+	require.NoError(t, err)
+	_, err = tokens.IntrospectToken(t.Context(), domain.SessionTokenString("proj_customer", "tkn_2", secret))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"control plane copy", "cell"}, asked)
+
+	var raw [32]byte
+	_, err = rand.Read(raw[:])
+	require.NoError(t, err)
+	sealed, err := (&domain.Token{ProjectID: "proj_platform", TokenID: "tkn_3", Type: domain.TokenTypeProjectToken}).
+		JWE(op.NewAES256GCMCrypto(raw, "enc_key_platform"))
+	require.NoError(t, err)
+	for range 2 { // the second time, the remembered key id answers
+		_, err = tokens.IntrospectToken(t.Context(), sealed)
+		require.ErrorIs(t, err, domain.ErrInvalidToken())
+	}
+	assert.Equal(t, []string{"control plane copy", "cell"}, asked, "nothing was read for the sealed token")
 }

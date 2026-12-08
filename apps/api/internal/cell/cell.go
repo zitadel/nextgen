@@ -37,7 +37,9 @@
 //     key) when set, else derives it from the secret too.
 //   - NEXTGEN_CELL_PLATFORM_DSN is a cell's region copy of the control
 //     plane's database, NEXTGEN_CELL_PLATFORM_PRIMARY_DSN its writer; both
-//     with a read-only role.
+//     with a read-only role. NEXTGEN_CELL_PLATFORM_ROLE is the role a cell's
+//     checks take on both (cell_auth, ContractRole), which reads only
+//     ReadContract; unset, they read with the login's grants.
 //   - NEXTGEN_CELL_DIRECTORY_DSN is the control plane's own database, where
 //     the directory, heartbeat and epoch tables live.
 //   - NEXTGEN_CELL_BASE is the origin servers reach each other at (default
@@ -93,6 +95,11 @@ type Config struct {
 	// plane's writer, where it confirms what the copy does not have.
 	PlatformDSN        string
 	PlatformPrimaryDSN string
+	// PlatformRole is the role of the control plane's database a cell's
+	// checks take on both of those (NEXTGEN_CELL_PLATFORM_ROLE), "" for the
+	// login's own. Set to ContractRole, they read ReadContract and nothing
+	// else (D95); the login must be a member of the role.
+	PlatformRole string
 	// PlatformFailClosedAfter is how far behind the copy may be, with the
 	// primary unreachable, before a request a platform credential
 	// authenticates fails closed (503): NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER,
@@ -185,6 +192,7 @@ func fromEnv(getenv func(string) string) Config {
 
 		PlatformDSN:        strings.TrimSpace(getenv("NEXTGEN_CELL_PLATFORM_DSN")),
 		PlatformPrimaryDSN: strings.TrimSpace(getenv("NEXTGEN_CELL_PLATFORM_PRIMARY_DSN")),
+		PlatformRole:       strings.TrimSpace(getenv("NEXTGEN_CELL_PLATFORM_ROLE")),
 
 		PlatformFailClosedAfter: platformFailClosedAfter(getenv("NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER")),
 

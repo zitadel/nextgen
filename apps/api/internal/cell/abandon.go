@@ -161,8 +161,6 @@ func (p *Platform) entryActive(ctx context.Context, projectID string) (bool, err
 		return false, err
 	}
 	var active bool
-	err = pool.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM zitadel_nextgen.project_registry WHERE project_id = $1 AND state = 'active')`, projectID).
-		Scan(&active)
+	err = pool.QueryRow(ctx, entryActiveQuery, projectID).Scan(&active)
 	return active, err
 }

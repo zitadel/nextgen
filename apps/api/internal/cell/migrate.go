@@ -50,8 +50,9 @@ func migrate(ctx context.Context, cfg Config) error {
 		return nil
 	}
 	// The read views come last, after every table they cover exists (the
-	// server's migrations ran first).
-	steps := []string{registryDDL, heartbeatDDL, readViewsDDL}
+	// server's migrations ran first), and the grants of the cells' role after
+	// them, so a table this deploy added is in no grant it is not listed in.
+	steps := []string{registryDDL, heartbeatDDL, readViewsDDL, ReadContractGrants(ContractRole)}
 	if cfg.IsCell() {
 		// A cell's own database holds one cell table: the queue of events
 		// for the control plane (events.go).

@@ -185,27 +185,36 @@ func (cp *CellPlatform) beforeEpoch(ctx context.Context, t *domain.Token) bool {
 }
 
 // cellPlatformTokens is a cell's token service in the global control plane
-// mode: a token sealed with a platform key is introspected on the control
-// plane's database, every other one on the cell's own, as before.
+// mode. A platform session token (zst_, the platform project's) is checked by
+// its record in the control plane's database, which needs no key (D95); a
+// session token of the cell's own projects and every token sealed with one
+// of the cell's keys are checked on the cell's own database, as before.
 type cellPlatformTokens struct {
 	service.TokenService
 	cp *CellPlatform
 }
 
 func (t cellPlatformTokens) IntrospectToken(ctx context.Context, token string) (*domain.Token, error) {
+	if domain.IsSessionTokenString(token) {
+		if domain.SessionTokenProject(token) != t.cp.platformProjectID {
+			return t.TokenService.IntrospectToken(ctx, token)
+		}
+		got, err := cellPlatformCheck(ctx, t.cp, token, func(side CellPlatformSide) (*domain.Token, error) {
+			return side.Tokens.IntrospectToken(ctx, token)
+		})
+		if err == nil && t.cp.beforeEpoch(ctx, got) {
+			return nil, domain.ErrTokenRevoked()
+		}
+		return got, err
+	}
 	if !t.cp.isPlatformToken(ctx, token) {
 		return t.TokenService.IntrospectToken(ctx, token)
 	}
-	got, err := cellPlatformCheck(ctx, t.cp, token, func(side CellPlatformSide) (*domain.Token, error) {
-		return side.Tokens.IntrospectToken(ctx, token)
-	})
-	if err == nil || errors.Is(err, domain.ErrTokenRevoked()) {
-		t.cp.rememberPlatformKey(token)
-	}
-	if err == nil && t.cp.beforeEpoch(ctx, got) {
-		return nil, domain.ErrTokenRevoked()
-	}
-	return got, err
+	// Sealed with a key of the control plane's, which a cell does not hold
+	// (D95): it cannot tell such a token from a forged one, and no platform
+	// credential a cell takes is one any more.
+	t.cp.rememberPlatformKey(token)
+	return nil, domain.ErrInvalidToken()
 }
 
 // isPlatformToken says whether token is sealed with a key the cell does not

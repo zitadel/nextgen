@@ -120,6 +120,10 @@ func (b *beside) build(ctx context.Context, proc *process, cfg Config, do phases
 				if err := a.keys.MigrateToLatestMasterKey(ctx); err != nil {
 					slog.Error("control plane: error during master key migration", slogctx.Err(err))
 				}
+				// Cells verify the platform's access tokens with these.
+				if err := a.keys.FillPublicSigningKeys(ctx); err != nil {
+					slog.Error("control plane: error storing the public half of signing keys", slogctx.Err(err))
+				}
 			}()
 			return
 		}

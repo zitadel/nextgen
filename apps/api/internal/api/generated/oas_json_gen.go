@@ -41947,38 +41947,6 @@ func (s CreateSessionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyDecryptFailedCreateSessionErrorResponse:
-		e.FieldStart("code")
-		e.Str("enc_key.decrypt_failed")
-		{
-			s := s.EncKeyDecryptFailed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case EncKeyNotFoundCreateSessionErrorResponse:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case EvtInvalidCreateSessionErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -42000,22 +41968,6 @@ func (s CreateSessionErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidCreateSessionErrorResponse:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -42107,22 +42059,6 @@ func (s CreateSessionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyUnknownAlgCreateSessionErrorResponse:
-		e.FieldStart("code")
-		e.Str("enc_key.unknown_alg")
-		{
-			s := s.EncKeyUnknownAlg
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case UnavailableCreateSessionErrorResponse:
 		e.FieldStart("code")
 		e.Str("unavailable")
@@ -42168,20 +42104,11 @@ func (s *CreateSessionErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedCreateSessionErrorResponse
 					found = true
-				case "enc_key.decrypt_failed":
-					s.Type = EncKeyDecryptFailedCreateSessionErrorResponse
-					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundCreateSessionErrorResponse
-					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidCreateSessionErrorResponse
 					found = true
 				case "internal":
 					s.Type = InternalCreateSessionErrorResponse
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidCreateSessionErrorResponse
 					found = true
 				case "tkn.invalid_tknid":
 					s.Type = TknInvalidTknidCreateSessionErrorResponse
@@ -42197,9 +42124,6 @@ func (s *CreateSessionErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "sess.token_creation_failed":
 					s.Type = SessTokenCreationFailedCreateSessionErrorResponse
-					found = true
-				case "enc_key.unknown_alg":
-					s.Type = EncKeyUnknownAlgCreateSessionErrorResponse
 					found = true
 				case "unavailable":
 					s.Type = UnavailableCreateSessionErrorResponse
@@ -42222,24 +42146,12 @@ func (s *CreateSessionErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyDecryptFailedCreateSessionErrorResponse:
-		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
-			return err
-		}
-	case EncKeyNotFoundCreateSessionErrorResponse:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case EvtInvalidCreateSessionErrorResponse:
 		if err := s.EvtInvalid.Decode(d); err != nil {
 			return err
 		}
 	case InternalCreateSessionErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidCreateSessionErrorResponse:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case TknInvalidTknidCreateSessionErrorResponse:
@@ -42260,10 +42172,6 @@ func (s *CreateSessionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case SessTokenCreationFailedCreateSessionErrorResponse:
 		if err := s.SessTokenCreationFailed.Decode(d); err != nil {
-			return err
-		}
-	case EncKeyUnknownAlgCreateSessionErrorResponse:
-		if err := s.EncKeyUnknownAlg.Decode(d); err != nil {
 			return err
 		}
 	case UnavailableCreateSessionErrorResponse:
@@ -62805,38 +62713,6 @@ func (s ExchangeHandoffErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyDecryptFailedExchangeHandoffErrorResponse:
-		e.FieldStart("code")
-		e.Str("enc_key.decrypt_failed")
-		{
-			s := s.EncKeyDecryptFailed
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case EncKeyNotFoundExchangeHandoffErrorResponse:
-		e.FieldStart("code")
-		e.Str("enc_key.not_found")
-		{
-			s := s.EncKeyNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case EvtInvalidExchangeHandoffErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -62858,22 +62734,6 @@ func (s ExchangeHandoffErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("internal")
 		{
 			s := s.Internal
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case TknInvalidExchangeHandoffErrorResponse:
-		e.FieldStart("code")
-		e.Str("tkn.invalid")
-		{
-			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -63045,22 +62905,6 @@ func (s ExchangeHandoffErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case EncKeyUnknownAlgExchangeHandoffErrorResponse:
-		e.FieldStart("code")
-		e.Str("enc_key.unknown_alg")
-		{
-			s := s.EncKeyUnknownAlg
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case UnavailableExchangeHandoffErrorResponse:
 		e.FieldStart("code")
 		e.Str("unavailable")
@@ -63109,20 +62953,11 @@ func (s *ExchangeHandoffErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedExchangeHandoffErrorResponse
 					found = true
-				case "enc_key.decrypt_failed":
-					s.Type = EncKeyDecryptFailedExchangeHandoffErrorResponse
-					found = true
-				case "enc_key.not_found":
-					s.Type = EncKeyNotFoundExchangeHandoffErrorResponse
-					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidExchangeHandoffErrorResponse
 					found = true
 				case "internal":
 					s.Type = InternalExchangeHandoffErrorResponse
-					found = true
-				case "tkn.invalid":
-					s.Type = TknInvalidExchangeHandoffErrorResponse
 					found = true
 				case "tkn.invalid_tknid":
 					s.Type = TknInvalidTknidExchangeHandoffErrorResponse
@@ -63154,9 +62989,6 @@ func (s *ExchangeHandoffErrorResponse) Decode(d *jx.Decoder) error {
 				case "sess.token_creation_failed":
 					s.Type = SessTokenCreationFailedExchangeHandoffErrorResponse
 					found = true
-				case "enc_key.unknown_alg":
-					s.Type = EncKeyUnknownAlgExchangeHandoffErrorResponse
-					found = true
 				case "unavailable":
 					s.Type = UnavailableExchangeHandoffErrorResponse
 					found = true
@@ -63182,24 +63014,12 @@ func (s *ExchangeHandoffErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
 			return err
 		}
-	case EncKeyDecryptFailedExchangeHandoffErrorResponse:
-		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
-			return err
-		}
-	case EncKeyNotFoundExchangeHandoffErrorResponse:
-		if err := s.EncKeyNotFound.Decode(d); err != nil {
-			return err
-		}
 	case EvtInvalidExchangeHandoffErrorResponse:
 		if err := s.EvtInvalid.Decode(d); err != nil {
 			return err
 		}
 	case InternalExchangeHandoffErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
-			return err
-		}
-	case TknInvalidExchangeHandoffErrorResponse:
-		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case TknInvalidTknidExchangeHandoffErrorResponse:
@@ -63240,10 +63060,6 @@ func (s *ExchangeHandoffErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case SessTokenCreationFailedExchangeHandoffErrorResponse:
 		if err := s.SessTokenCreationFailed.Decode(d); err != nil {
-			return err
-		}
-	case EncKeyUnknownAlgExchangeHandoffErrorResponse:
-		if err := s.EncKeyUnknownAlg.Decode(d); err != nil {
 			return err
 		}
 	case UnavailableExchangeHandoffErrorResponse:

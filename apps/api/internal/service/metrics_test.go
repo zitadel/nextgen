@@ -49,7 +49,7 @@ func TestTokenService_IntrospectToken_metrics(t *testing.T) {
 	_, err := rand.Read(raw[:])
 	require.NoError(t, err)
 	crypter := op.NewAES256GCMCrypto(raw, "enc_key_token")
-	jwe, err := (&domain.Token{ProjectID: "proj_1", TokenID: "tkn_1", Type: domain.TokenTypeSessionToken}).JWE(crypter)
+	jwe, err := (&domain.Token{ProjectID: "proj_1", TokenID: "tkn_1", Type: domain.TokenTypeProjectToken}).JWE(crypter)
 	require.NoError(t, err)
 	expired := time.Now().Add(-time.Minute)
 

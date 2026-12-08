@@ -23,11 +23,15 @@ FROM encryption_keys`
 	updateEncryptionKeyStmt = `UPDATE encryption_keys SET key = ? WHERE id = ?`
 
 	createSigningKeyStmt = `INSERT INTO signing_keys
-(id, project_id, key, algorithm, state, activated_at, retired_at, purpose, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`
+(id, project_id, key, algorithm, state, activated_at, retired_at, purpose, created_at, public_key)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`
 
-	signingKeyQuery = `SELECT id, project_id, key, algorithm, state, created_at, activated_at, retired_at, purpose
+	signingKeyQuery = `SELECT id, project_id, key, algorithm, state, created_at, activated_at, retired_at, purpose, public_key
 FROM signing_keys`
+
+	// Only a key whose public half is missing: a second server filling in
+	// the same key changes nothing.
+	fillSigningKeyPublicKeyStmt = `UPDATE signing_keys SET public_key = ? WHERE project_id = ? AND id = ? AND public_key IS NULL`
 )
 
 type cryptoKeyStatements struct{ statement }
@@ -115,13 +119,19 @@ func (s cryptoKeyStatements) CreateSigningKey(ctx context.Context, key *domain.S
 	var createdNano int64
 	err := s.client.QueryRow(ctx, createSigningKeyStmt,
 		key.ID, key.ProjectID, key.Key, string(key.Algorithm), string(key.State),
-		nullUnixNano(key.ActivatedAt), nullUnixNano(key.RetiredAt), string(key.Purpose), now,
+		nullUnixNano(key.ActivatedAt), nullUnixNano(key.RetiredAt), string(key.Purpose), now, tokenOptionalString(&key.PublicJWK),
 	).Scan(&key.ID, &createdNano)
 	if err != nil {
 		return wrapError(err)
 	}
 	key.CreatedAt = timeFromUnixNano(createdNano)
 	return nil
+}
+
+// FillSigningKeyPublicKey implements [service.CryptoKeyStatements].
+func (s cryptoKeyStatements) FillSigningKeyPublicKey(ctx context.Context, projectID, id, publicJWK string) error {
+	_, err := s.client.Exec(ctx, fillSigningKeyPublicKeyStmt, publicJWK, projectID, id)
+	return wrapError(err)
 }
 
 // GetSigningKey implements [service.CryptoKeyStatements].
@@ -194,13 +204,15 @@ func scanSigningKey(rows *sql.Rows) (*domain.SigningKey, error) {
 		algorithmStr, stateStr, purposeStr string
 		createdNano                        int64
 		activatedNano, retiredNano         sql.NullInt64
+		public                             sql.NullString
 	)
 	if err := rows.Scan(
 		&key.ID, &key.ProjectID, &key.Key, &algorithmStr, &stateStr,
-		&createdNano, &activatedNano, &retiredNano, &purposeStr,
+		&createdNano, &activatedNano, &retiredNano, &purposeStr, &public,
 	); err != nil {
 		return nil, err
 	}
+	key.PublicJWK = public.String
 	key.Algorithm = jose.SignatureAlgorithm(algorithmStr)
 	key.State = domain.KeyState(stateStr)
 	key.Purpose = domain.SigningKeyPurpose(purposeStr)

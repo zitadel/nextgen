@@ -24,9 +24,7 @@ import (
 // person's own browser sends for it.
 func sessionCookieOf(t *testing.T, session *domain.Session) *http.Cookie {
 	t.Helper()
-	crypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), session.ProjectID, domain.EncryptionKeyPurposeToken)
-	require.NoError(t, err)
-	token, err := session.Token(crypter)
+	token, err := session.Token()
 	require.NoError(t, err)
 	return &http.Cookie{Name: "__Host-zitadel_session", Value: token}
 }

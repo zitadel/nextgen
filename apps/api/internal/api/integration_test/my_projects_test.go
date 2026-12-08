@@ -306,9 +306,7 @@ func TestListMyProjects(t *testing.T) {
 		t.Parallel()
 
 		session := harness.CreateSession(t, platform.ID, time.Hour)
-		crypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), platform.ID, domain.EncryptionKeyPurposeToken)
-		require.NoError(t, err)
-		token, err := session.Token(crypter)
+		token, err := session.Token()
 		require.NoError(t, err)
 
 		status, details := getMyProjectsRaw(t, token)

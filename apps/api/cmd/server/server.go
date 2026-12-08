@@ -341,9 +341,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	//       times. This is not a problem since the migration will not remove
 	//       any keys. So nothing breaks. But there is no need to recompute the
 	//       same thing multiple times.
+	//
+	// Then it stores the public half of every signing key stored before D95,
+	// so a reader without the master key (a cell, over its copy of the
+	// control plane's database) verifies with it.
 	go func() {
 		if err := keyService.MigrateToLatestMasterKey(ctx); err != nil {
 			slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
+		}
+		if err := keyService.FillPublicSigningKeys(ctx); err != nil {
+			slog.Error("error storing the public half of signing keys", slog.Any(slogctx.ErrKey, err))
 		}
 	}()
 
@@ -956,7 +963,7 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 
 	// A cell authenticates platform people itself, from its copy of the
 	// control plane's database.
-	cellPlatformHandler, closeCellPlatform, err := cellPlatform(ctx, cfg, masterKey, keyService, platformIssuer)
+	cellPlatformHandler, closeCellPlatform, err := cellPlatform(ctx, cfg, keyService, platformIssuer)
 	if err != nil {
 		return nil, err
 	}

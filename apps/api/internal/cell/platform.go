@@ -238,9 +238,10 @@ func newPlatform(cfg Config) *Platform {
 
 // OpenPlatformPool opens a pool on one of the control plane's databases for
 // a cell: few connections, each living
-// platformConnLifetime, so a moved writer is found by name again.
-func OpenPlatformPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
-	cfg, err := PlatformPoolConfig(dsn, 2)
+// platformConnLifetime, so a moved writer is found by name again. role is
+// the role each connection takes (Config.PlatformRole), "" for the login's.
+func OpenPlatformPool(ctx context.Context, dsn, role string) (*pgxpool.Pool, error) {
+	cfg, err := PlatformPoolConfig(dsn, 2, role)
 	if err != nil {
 		return nil, err
 	}
@@ -248,8 +249,12 @@ func OpenPlatformPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 }
 
 // PlatformPoolConfig is the pool configuration of OpenPlatformPool with
-// maxConns connections, for a caller that opens the pool itself.
-func PlatformPoolConfig(dsn string, maxConns int32) (*pgxpool.Config, error) {
+// maxConns connections, for a caller that opens the pool itself. A role
+// other than "" is set on every connection before it is used (SET ROLE), so
+// a cell's checks read with that role's grants alone: ContractRole's are
+// ReadContract (D95). A login that may not take the role fails each
+// connection, which the cell answers as the platform being unavailable.
+func PlatformPoolConfig(dsn string, maxConns int32, role string) (*pgxpool.Config, error) {
 	if dsn == "" {
 		return nil, errNoPool
 	}
@@ -261,12 +266,21 @@ func PlatformPoolConfig(dsn string, maxConns int32) (*pgxpool.Config, error) {
 	cfg.MaxConnLifetime = platformConnLifetime
 	cfg.MaxConnLifetimeJitter = 5 * time.Second
 	cfg.MaxConnIdleTime = platformConnLifetime
+	if role != "" {
+		setRole := "SET ROLE " + pgx.Identifier{role}.Sanitize()
+		cfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+			if _, err := conn.Exec(ctx, setRole); err != nil {
+				return fmt.Errorf("cell platform role %s: %w", role, err)
+			}
+			return nil
+		}
+	}
 	return cfg, nil
 }
 
 func (p *Platform) replicaPool(ctx context.Context) (*pgxpool.Pool, error) {
 	return p.replica.get(ctx, func(ctx context.Context) (*pgxpool.Pool, error) {
-		pool, err := OpenPlatformPool(ctx, p.cfg.PlatformDSN)
+		pool, err := OpenPlatformPool(ctx, p.cfg.PlatformDSN, p.cfg.PlatformRole)
 		if err != nil {
 			return nil, fmt.Errorf("cell platform copy: %w", err)
 		}
@@ -276,7 +290,7 @@ func (p *Platform) replicaPool(ctx context.Context) (*pgxpool.Pool, error) {
 
 func (p *Platform) primaryPool(ctx context.Context) (*pgxpool.Pool, error) {
 	return p.primary.get(ctx, func(ctx context.Context) (*pgxpool.Pool, error) {
-		pool, err := OpenPlatformPool(ctx, p.cfg.PlatformPrimaryDSN)
+		pool, err := OpenPlatformPool(ctx, p.cfg.PlatformPrimaryDSN, p.cfg.PlatformRole)
 		if err != nil {
 			return nil, fmt.Errorf("cell platform primary: %w", err)
 		}
@@ -480,9 +494,7 @@ func (p *Platform) readBeat(ctx context.Context, open func(context.Context) (*pg
 	var at, epochAt *time.Time
 	var age *int64
 	var source *string
-	out.err = pool.QueryRow(ctx, `SELECT h.at, (extract(epoch FROM clock_timestamp() - h.at) * 1000)::bigint, h.source,
-			(SELECT at FROM zitadel_nextgen.cell_platform_epoch WHERE id)
-		FROM (SELECT true AS id) one LEFT JOIN zitadel_nextgen.cell_platform_heartbeat h ON h.id`).Scan(&at, &age, &source, &epochAt)
+	out.err = pool.QueryRow(ctx, probeQuery).Scan(&at, &age, &source, &epochAt)
 	if at != nil {
 		out.at = *at
 	}
@@ -707,9 +719,7 @@ func (p *Platform) readPlacement(ctx context.Context, open func(context.Context)
 		return Placement{}, false, err
 	}
 	pl := Placement{ProjectID: projectID}
-	err = pool.QueryRow(ctx,
-		`SELECT cell, jurisdiction, edge_cache FROM zitadel_nextgen.project_registry WHERE project_id = $1 AND state = 'active' AND cell <> ''`, projectID).
-		Scan(&pl.Cell, &pl.Jurisdiction, &pl.EdgeCache)
+	err = pool.QueryRow(ctx, placementQuery, projectID).Scan(&pl.Cell, &pl.Jurisdiction, &pl.EdgeCache)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Placement{}, false, nil
 	}

@@ -26526,17 +26526,13 @@ type CreateSessionErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    CreateSessionErrorResponseType
 	AuthUnauthorized        AuthUnauthorized
-	EncKeyDecryptFailed     EncKeyDecryptFailed
-	EncKeyNotFound          EncKeyNotFound
 	EvtInvalid              EvtInvalid
 	Internal                Internal
-	TknInvalid              TknInvalid
 	TknInvalidTknid         TknInvalidTknid
 	NotImplemented          NotImplemented
 	ProjMismatch            ProjMismatch
 	ReqInvalid              ReqInvalid
 	SessTokenCreationFailed SessTokenCreationFailed
-	EncKeyUnknownAlg        EncKeyUnknownAlg
 	Unavailable             Unavailable
 }
 
@@ -26546,33 +26542,19 @@ type CreateSessionErrorResponseType string
 // Possible values for CreateSessionErrorResponseType.
 const (
 	AuthUnauthorizedCreateSessionErrorResponse        CreateSessionErrorResponseType = "auth.unauthorized"
-	EncKeyDecryptFailedCreateSessionErrorResponse     CreateSessionErrorResponseType = "enc_key.decrypt_failed"
-	EncKeyNotFoundCreateSessionErrorResponse          CreateSessionErrorResponseType = "enc_key.not_found"
 	EvtInvalidCreateSessionErrorResponse              CreateSessionErrorResponseType = "evt.invalid"
 	InternalCreateSessionErrorResponse                CreateSessionErrorResponseType = "internal"
-	TknInvalidCreateSessionErrorResponse              CreateSessionErrorResponseType = "tkn.invalid"
 	TknInvalidTknidCreateSessionErrorResponse         CreateSessionErrorResponseType = "tkn.invalid_tknid"
 	NotImplementedCreateSessionErrorResponse          CreateSessionErrorResponseType = "not_implemented"
 	ProjMismatchCreateSessionErrorResponse            CreateSessionErrorResponseType = "proj.mismatch"
 	ReqInvalidCreateSessionErrorResponse              CreateSessionErrorResponseType = "req.invalid"
 	SessTokenCreationFailedCreateSessionErrorResponse CreateSessionErrorResponseType = "sess.token_creation_failed"
-	EncKeyUnknownAlgCreateSessionErrorResponse        CreateSessionErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateSessionErrorResponse             CreateSessionErrorResponseType = "unavailable"
 )
 
 // IsAuthUnauthorized reports whether CreateSessionErrorResponse is AuthUnauthorized.
 func (s CreateSessionErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedCreateSessionErrorResponse
-}
-
-// IsEncKeyDecryptFailed reports whether CreateSessionErrorResponse is EncKeyDecryptFailed.
-func (s CreateSessionErrorResponse) IsEncKeyDecryptFailed() bool {
-	return s.Type == EncKeyDecryptFailedCreateSessionErrorResponse
-}
-
-// IsEncKeyNotFound reports whether CreateSessionErrorResponse is EncKeyNotFound.
-func (s CreateSessionErrorResponse) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundCreateSessionErrorResponse
 }
 
 // IsEvtInvalid reports whether CreateSessionErrorResponse is EvtInvalid.
@@ -26583,11 +26565,6 @@ func (s CreateSessionErrorResponse) IsEvtInvalid() bool {
 // IsInternal reports whether CreateSessionErrorResponse is Internal.
 func (s CreateSessionErrorResponse) IsInternal() bool {
 	return s.Type == InternalCreateSessionErrorResponse
-}
-
-// IsTknInvalid reports whether CreateSessionErrorResponse is TknInvalid.
-func (s CreateSessionErrorResponse) IsTknInvalid() bool {
-	return s.Type == TknInvalidCreateSessionErrorResponse
 }
 
 // IsTknInvalidTknid reports whether CreateSessionErrorResponse is TknInvalidTknid.
@@ -26615,11 +26592,6 @@ func (s CreateSessionErrorResponse) IsSessTokenCreationFailed() bool {
 	return s.Type == SessTokenCreationFailedCreateSessionErrorResponse
 }
 
-// IsEncKeyUnknownAlg reports whether CreateSessionErrorResponse is EncKeyUnknownAlg.
-func (s CreateSessionErrorResponse) IsEncKeyUnknownAlg() bool {
-	return s.Type == EncKeyUnknownAlgCreateSessionErrorResponse
-}
-
 // IsUnavailable reports whether CreateSessionErrorResponse is Unavailable.
 func (s CreateSessionErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateSessionErrorResponse
@@ -26643,48 +26615,6 @@ func (s CreateSessionErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, o
 func NewAuthUnauthorizedCreateSessionErrorResponse(v AuthUnauthorized) CreateSessionErrorResponse {
 	var s CreateSessionErrorResponse
 	s.SetAuthUnauthorized(v)
-	return s
-}
-
-// SetEncKeyDecryptFailed sets CreateSessionErrorResponse to EncKeyDecryptFailed.
-func (s *CreateSessionErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
-	s.Type = EncKeyDecryptFailedCreateSessionErrorResponse
-	s.EncKeyDecryptFailed = v
-}
-
-// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if CreateSessionErrorResponse is EncKeyDecryptFailed.
-func (s CreateSessionErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
-	if !s.IsEncKeyDecryptFailed() {
-		return v, false
-	}
-	return s.EncKeyDecryptFailed, true
-}
-
-// NewEncKeyDecryptFailedCreateSessionErrorResponse returns new CreateSessionErrorResponse from EncKeyDecryptFailed.
-func NewEncKeyDecryptFailedCreateSessionErrorResponse(v EncKeyDecryptFailed) CreateSessionErrorResponse {
-	var s CreateSessionErrorResponse
-	s.SetEncKeyDecryptFailed(v)
-	return s
-}
-
-// SetEncKeyNotFound sets CreateSessionErrorResponse to EncKeyNotFound.
-func (s *CreateSessionErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundCreateSessionErrorResponse
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateSessionErrorResponse is EncKeyNotFound.
-func (s CreateSessionErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundCreateSessionErrorResponse returns new CreateSessionErrorResponse from EncKeyNotFound.
-func NewEncKeyNotFoundCreateSessionErrorResponse(v EncKeyNotFound) CreateSessionErrorResponse {
-	var s CreateSessionErrorResponse
-	s.SetEncKeyNotFound(v)
 	return s
 }
 
@@ -26727,27 +26657,6 @@ func (s CreateSessionErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalCreateSessionErrorResponse(v Internal) CreateSessionErrorResponse {
 	var s CreateSessionErrorResponse
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets CreateSessionErrorResponse to TknInvalid.
-func (s *CreateSessionErrorResponse) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidCreateSessionErrorResponse
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if CreateSessionErrorResponse is TknInvalid.
-func (s CreateSessionErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidCreateSessionErrorResponse returns new CreateSessionErrorResponse from TknInvalid.
-func NewTknInvalidCreateSessionErrorResponse(v TknInvalid) CreateSessionErrorResponse {
-	var s CreateSessionErrorResponse
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -26853,27 +26762,6 @@ func (s CreateSessionErrorResponse) GetSessTokenCreationFailed() (v SessTokenCre
 func NewSessTokenCreationFailedCreateSessionErrorResponse(v SessTokenCreationFailed) CreateSessionErrorResponse {
 	var s CreateSessionErrorResponse
 	s.SetSessTokenCreationFailed(v)
-	return s
-}
-
-// SetEncKeyUnknownAlg sets CreateSessionErrorResponse to EncKeyUnknownAlg.
-func (s *CreateSessionErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
-	s.Type = EncKeyUnknownAlgCreateSessionErrorResponse
-	s.EncKeyUnknownAlg = v
-}
-
-// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if CreateSessionErrorResponse is EncKeyUnknownAlg.
-func (s CreateSessionErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
-	if !s.IsEncKeyUnknownAlg() {
-		return v, false
-	}
-	return s.EncKeyUnknownAlg, true
-}
-
-// NewEncKeyUnknownAlgCreateSessionErrorResponse returns new CreateSessionErrorResponse from EncKeyUnknownAlg.
-func NewEncKeyUnknownAlgCreateSessionErrorResponse(v EncKeyUnknownAlg) CreateSessionErrorResponse {
-	var s CreateSessionErrorResponse
-	s.SetEncKeyUnknownAlg(v)
 	return s
 }
 
@@ -35248,11 +35136,8 @@ type ExchangeHandoffErrorResponse struct {
 	Type                    ExchangeHandoffErrorResponseType
 	AttNotFound             AttNotFound
 	AuthUnauthorized        AuthUnauthorized
-	EncKeyDecryptFailed     EncKeyDecryptFailed
-	EncKeyNotFound          EncKeyNotFound
 	EvtInvalid              EvtInvalid
 	Internal                Internal
-	TknInvalid              TknInvalid
 	TknInvalidTknid         TknInvalidTknid
 	NotImplemented          NotImplemented
 	ProjMismatch            ProjMismatch
@@ -35263,7 +35148,6 @@ type ExchangeHandoffErrorResponse struct {
 	SessInvalidTTL          SessInvalidTTL
 	SessNotFound            SessNotFound
 	SessTokenCreationFailed SessTokenCreationFailed
-	EncKeyUnknownAlg        EncKeyUnknownAlg
 	Unavailable             Unavailable
 }
 
@@ -35274,11 +35158,8 @@ type ExchangeHandoffErrorResponseType string
 const (
 	AttNotFoundExchangeHandoffErrorResponse             ExchangeHandoffErrorResponseType = "att.not_found"
 	AuthUnauthorizedExchangeHandoffErrorResponse        ExchangeHandoffErrorResponseType = "auth.unauthorized"
-	EncKeyDecryptFailedExchangeHandoffErrorResponse     ExchangeHandoffErrorResponseType = "enc_key.decrypt_failed"
-	EncKeyNotFoundExchangeHandoffErrorResponse          ExchangeHandoffErrorResponseType = "enc_key.not_found"
 	EvtInvalidExchangeHandoffErrorResponse              ExchangeHandoffErrorResponseType = "evt.invalid"
 	InternalExchangeHandoffErrorResponse                ExchangeHandoffErrorResponseType = "internal"
-	TknInvalidExchangeHandoffErrorResponse              ExchangeHandoffErrorResponseType = "tkn.invalid"
 	TknInvalidTknidExchangeHandoffErrorResponse         ExchangeHandoffErrorResponseType = "tkn.invalid_tknid"
 	NotImplementedExchangeHandoffErrorResponse          ExchangeHandoffErrorResponseType = "not_implemented"
 	ProjMismatchExchangeHandoffErrorResponse            ExchangeHandoffErrorResponseType = "proj.mismatch"
@@ -35289,7 +35170,6 @@ const (
 	SessInvalidTTLExchangeHandoffErrorResponse          ExchangeHandoffErrorResponseType = "sess.invalid_ttl"
 	SessNotFoundExchangeHandoffErrorResponse            ExchangeHandoffErrorResponseType = "sess.not_found"
 	SessTokenCreationFailedExchangeHandoffErrorResponse ExchangeHandoffErrorResponseType = "sess.token_creation_failed"
-	EncKeyUnknownAlgExchangeHandoffErrorResponse        ExchangeHandoffErrorResponseType = "enc_key.unknown_alg"
 	UnavailableExchangeHandoffErrorResponse             ExchangeHandoffErrorResponseType = "unavailable"
 )
 
@@ -35303,16 +35183,6 @@ func (s ExchangeHandoffErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedExchangeHandoffErrorResponse
 }
 
-// IsEncKeyDecryptFailed reports whether ExchangeHandoffErrorResponse is EncKeyDecryptFailed.
-func (s ExchangeHandoffErrorResponse) IsEncKeyDecryptFailed() bool {
-	return s.Type == EncKeyDecryptFailedExchangeHandoffErrorResponse
-}
-
-// IsEncKeyNotFound reports whether ExchangeHandoffErrorResponse is EncKeyNotFound.
-func (s ExchangeHandoffErrorResponse) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundExchangeHandoffErrorResponse
-}
-
 // IsEvtInvalid reports whether ExchangeHandoffErrorResponse is EvtInvalid.
 func (s ExchangeHandoffErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidExchangeHandoffErrorResponse
@@ -35321,11 +35191,6 @@ func (s ExchangeHandoffErrorResponse) IsEvtInvalid() bool {
 // IsInternal reports whether ExchangeHandoffErrorResponse is Internal.
 func (s ExchangeHandoffErrorResponse) IsInternal() bool {
 	return s.Type == InternalExchangeHandoffErrorResponse
-}
-
-// IsTknInvalid reports whether ExchangeHandoffErrorResponse is TknInvalid.
-func (s ExchangeHandoffErrorResponse) IsTknInvalid() bool {
-	return s.Type == TknInvalidExchangeHandoffErrorResponse
 }
 
 // IsTknInvalidTknid reports whether ExchangeHandoffErrorResponse is TknInvalidTknid.
@@ -35378,11 +35243,6 @@ func (s ExchangeHandoffErrorResponse) IsSessTokenCreationFailed() bool {
 	return s.Type == SessTokenCreationFailedExchangeHandoffErrorResponse
 }
 
-// IsEncKeyUnknownAlg reports whether ExchangeHandoffErrorResponse is EncKeyUnknownAlg.
-func (s ExchangeHandoffErrorResponse) IsEncKeyUnknownAlg() bool {
-	return s.Type == EncKeyUnknownAlgExchangeHandoffErrorResponse
-}
-
 // IsUnavailable reports whether ExchangeHandoffErrorResponse is Unavailable.
 func (s ExchangeHandoffErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableExchangeHandoffErrorResponse
@@ -35430,48 +35290,6 @@ func NewAuthUnauthorizedExchangeHandoffErrorResponse(v AuthUnauthorized) Exchang
 	return s
 }
 
-// SetEncKeyDecryptFailed sets ExchangeHandoffErrorResponse to EncKeyDecryptFailed.
-func (s *ExchangeHandoffErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
-	s.Type = EncKeyDecryptFailedExchangeHandoffErrorResponse
-	s.EncKeyDecryptFailed = v
-}
-
-// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if ExchangeHandoffErrorResponse is EncKeyDecryptFailed.
-func (s ExchangeHandoffErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
-	if !s.IsEncKeyDecryptFailed() {
-		return v, false
-	}
-	return s.EncKeyDecryptFailed, true
-}
-
-// NewEncKeyDecryptFailedExchangeHandoffErrorResponse returns new ExchangeHandoffErrorResponse from EncKeyDecryptFailed.
-func NewEncKeyDecryptFailedExchangeHandoffErrorResponse(v EncKeyDecryptFailed) ExchangeHandoffErrorResponse {
-	var s ExchangeHandoffErrorResponse
-	s.SetEncKeyDecryptFailed(v)
-	return s
-}
-
-// SetEncKeyNotFound sets ExchangeHandoffErrorResponse to EncKeyNotFound.
-func (s *ExchangeHandoffErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundExchangeHandoffErrorResponse
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if ExchangeHandoffErrorResponse is EncKeyNotFound.
-func (s ExchangeHandoffErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundExchangeHandoffErrorResponse returns new ExchangeHandoffErrorResponse from EncKeyNotFound.
-func NewEncKeyNotFoundExchangeHandoffErrorResponse(v EncKeyNotFound) ExchangeHandoffErrorResponse {
-	var s ExchangeHandoffErrorResponse
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
 // SetEvtInvalid sets ExchangeHandoffErrorResponse to EvtInvalid.
 func (s *ExchangeHandoffErrorResponse) SetEvtInvalid(v EvtInvalid) {
 	s.Type = EvtInvalidExchangeHandoffErrorResponse
@@ -35511,27 +35329,6 @@ func (s ExchangeHandoffErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalExchangeHandoffErrorResponse(v Internal) ExchangeHandoffErrorResponse {
 	var s ExchangeHandoffErrorResponse
 	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets ExchangeHandoffErrorResponse to TknInvalid.
-func (s *ExchangeHandoffErrorResponse) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidExchangeHandoffErrorResponse
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if ExchangeHandoffErrorResponse is TknInvalid.
-func (s ExchangeHandoffErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidExchangeHandoffErrorResponse returns new ExchangeHandoffErrorResponse from TknInvalid.
-func NewTknInvalidExchangeHandoffErrorResponse(v TknInvalid) ExchangeHandoffErrorResponse {
-	var s ExchangeHandoffErrorResponse
-	s.SetTknInvalid(v)
 	return s
 }
 
@@ -35742,27 +35539,6 @@ func (s ExchangeHandoffErrorResponse) GetSessTokenCreationFailed() (v SessTokenC
 func NewSessTokenCreationFailedExchangeHandoffErrorResponse(v SessTokenCreationFailed) ExchangeHandoffErrorResponse {
 	var s ExchangeHandoffErrorResponse
 	s.SetSessTokenCreationFailed(v)
-	return s
-}
-
-// SetEncKeyUnknownAlg sets ExchangeHandoffErrorResponse to EncKeyUnknownAlg.
-func (s *ExchangeHandoffErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
-	s.Type = EncKeyUnknownAlgExchangeHandoffErrorResponse
-	s.EncKeyUnknownAlg = v
-}
-
-// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if ExchangeHandoffErrorResponse is EncKeyUnknownAlg.
-func (s ExchangeHandoffErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
-	if !s.IsEncKeyUnknownAlg() {
-		return v, false
-	}
-	return s.EncKeyUnknownAlg, true
-}
-
-// NewEncKeyUnknownAlgExchangeHandoffErrorResponse returns new ExchangeHandoffErrorResponse from EncKeyUnknownAlg.
-func NewEncKeyUnknownAlgExchangeHandoffErrorResponse(v EncKeyUnknownAlg) ExchangeHandoffErrorResponse {
-	var s ExchangeHandoffErrorResponse
-	s.SetEncKeyUnknownAlg(v)
 	return s
 }
 
