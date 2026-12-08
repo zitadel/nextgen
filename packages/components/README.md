@@ -287,7 +287,7 @@ Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with th
 | --- | --- | --- |
 | `variant` | `'widget' \| 'page'` | Sizing/chrome mode. `widget` (default): content-sized, transparent, no font injection, no initial focus grab. `page`: full-page chrome for dedicated login routes |
 | `theme` | `'light' \| 'dark' \| 'auto'` | Colour mode. Unset defers to `branding.theme.mode`, then to the variant default (`dark` for `page`, `auto` for `widget`). Resolved value lands on `data-theme` |
-| `purpose` | `'login' \| 'register' \| 'reset_password' \| string` | Which flow purpose to drive |
+| `purpose` | `'login' \| 'register' \| 'invite' \| 'reset_password' \| string` | Which flow purpose to drive. `invite` is the user-activation redeem path: open the login page as `?purpose=invite#token=…`; the widget stores the fragment token, strips it from the address, and auto-submits the hidden `x-auth-methods#invitation` field when the invite step appears |
 | `flowName` / `flow-name` | `string` | Run the flow definition with this `name` instead of the project default |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property (not an attribute). When unset, the element falls back to the global handle from `getZitadelConfig()` |
 | `lang` | `string` | BCP 47 tag (e.g. `"de"`, `"en-US"`). Resolves to a built-in dictionary; falls back to `<html lang>` / `navigator.language` |
@@ -308,6 +308,18 @@ and then shows the visitor a notice saying why. To hide the notice, set its text
 to `""` in `locales` (`notice.user_not_found`, `notice.user_already_exists`,
 `notice.sso_user_not_found`). An `""` under `en` hides it in every language,
 unless that language has its own text for it.
+
+#### User-activation invites
+
+A project's `invitation_login_url` (for example `/login`) is opened as
+`?purpose=invite#token=…`. Pass `purpose="invite"` on `<zitadel-login>` (or
+read `?purpose=invite` in the host page and forward it). The widget captures
+`#token=` into `sessionStorage` (`zitadel.login.invitation_token`), drops the
+fragment while keeping the query, fills the invite step's hidden
+`x-auth-methods#invitation` field, and submits the primary action so the
+visitor continues at the password (or passkey) step. The stored token is
+cleared when redeem succeeds, the flow leaves `purpose=invite`, the flow
+completes, or the server refuses the token (`error.invalid_invitation`).
 
 `zitadel-flow-redirect` fires when a step hands the browser to an identity
 provider, carrying the URL to send it to. The widget then navigates there
