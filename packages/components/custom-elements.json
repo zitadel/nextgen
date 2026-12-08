@@ -7442,6 +7442,12 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/orchestrator/capture-invitation-token.ts",
+      "declarations": [],
+      "exports": []
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/orchestrator/consent-choices.ts",
       "declarations": [
         {
@@ -8042,6 +8048,108 @@
           "declaration": {
             "name": "LiquidContext",
             "module": "./template-context.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/invitation-token.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "INVITATION_FIELD",
+          "type": {
+            "text": "string"
+          },
+          "default": "\"x-auth-methods#invitation\"",
+          "description": "Wire field the invite redeem step collects."
+        },
+        {
+          "kind": "function",
+          "name": "captureLoginInvitationToken",
+          "return": {
+            "type": {
+              "text": "boolean"
+            }
+          },
+          "parameters": [
+            {
+              "name": "location",
+              "default": "window.location",
+              "type": {
+                "text": "Pick<Location, \"pathname\" | \"search\" | \"hash\">"
+              }
+            },
+            {
+              "name": "history",
+              "default": "window.history",
+              "type": {
+                "text": "Pick<History, \"replaceState\" | \"state\">"
+              }
+            },
+            {
+              "name": "options",
+              "default": "{}",
+              "type": {
+                "text": "CaptureLoginInvitationOptions"
+              }
+            }
+          ],
+          "description": "Moves the token from the fragment into storage and drops the fragment, on\nan invite login URL only. `?purpose=invite` and anything else in the search\nstay. Says whether there was a token to move."
+        },
+        {
+          "kind": "function",
+          "name": "readLoginInvitationToken",
+          "return": {
+            "type": {
+              "text": "string | undefined"
+            }
+          },
+          "description": "The stored token, if an invite link left one."
+        },
+        {
+          "kind": "function",
+          "name": "clearLoginInvitationToken",
+          "return": {
+            "type": {
+              "text": "void"
+            }
+          },
+          "description": "Forgets the token: the invite finished, left, or was refused."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "INVITATION_FIELD",
+          "declaration": {
+            "name": "INVITATION_FIELD",
+            "module": "src/orchestrator/invitation-token.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "captureLoginInvitationToken",
+          "declaration": {
+            "name": "captureLoginInvitationToken",
+            "module": "src/orchestrator/invitation-token.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "readLoginInvitationToken",
+          "declaration": {
+            "name": "readLoginInvitationToken",
+            "module": "src/orchestrator/invitation-token.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "clearLoginInvitationToken",
+          "declaration": {
+            "name": "clearLoginInvitationToken",
+            "module": "src/orchestrator/invitation-token.ts"
           }
         }
       ]
@@ -10667,6 +10775,16 @@
               "description": "The step error the fresh flow opens with, set by the refusal that restarted it."
             },
             {
+              "kind": "field",
+              "name": "invitationAutoSubmitted",
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "private",
+              "default": "false",
+              "description": "Set after an invite redeem auto-submit for the current flow, so a refused\nor retried paint of the same invitation step does not loop. Cleared when\na fresh flow starts."
+            },
+            {
               "kind": "method",
               "name": "startFlow",
               "privacy": "private",
@@ -10723,6 +10841,36 @@
                   }
                 }
               ]
+            },
+            {
+              "kind": "method",
+              "name": "syncInvitationToken",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "wire",
+                  "type": {
+                    "text": "CreateFlow201"
+                  }
+                }
+              ],
+              "description": "Keeps the stored invite redeem token in step with the flow: seeds the\ninvitation field when redeem is due, and forgets the token when the invite\nfinishes, leaves `purpose=invite`, or the redeem is refused permanently."
+            },
+            {
+              "kind": "method",
+              "name": "maybeAutoRedeemInvitation",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "When `purpose=invite` and a stored token exists on a step that collects\n`x-auth-methods#invitation`, fills that field and submits the primary\naction so the visitor lands on the password (or passkey) step without\npasting the token. Runs after the step has rendered so the hidden field\nparticipates in submit. One attempt per flow; a refused redeem clears the\ntoken in syncInvitationToken."
             },
             {
               "kind": "method",
