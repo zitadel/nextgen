@@ -32,3 +32,8 @@ output "cluster_ids" {
     us1     = module.cell_us1.cluster_id
   }
 }
+
+output "datadog_secret_arns" {
+  description = "Secrets the apply job fills with the Datadog API key."
+  value       = [module.logs_euc1.datadog_secret_arn, module.logs_use1.datadog_secret_arn]
+}

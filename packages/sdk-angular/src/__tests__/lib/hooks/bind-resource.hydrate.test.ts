@@ -69,7 +69,7 @@ describe("bindResource()", () => {
     const rendered: string[] = [];
     @Component({ template: "{{ show() }}" })
     class Probe {
-      readonly bound = bindResource("useThing", sessionStore());
+      readonly bound = bindResource("useThing", "session");
       show(): string {
         rendered.push(this.bound.status());
         return this.bound.status();

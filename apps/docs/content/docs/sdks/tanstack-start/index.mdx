@@ -142,6 +142,26 @@ Setup installs the SDK. To add it yourself, run:
   <Step>It redirects unauthenticated document requests for `protectedRoutes` to `loginPath`, with the requested path and query string in `?next=`, where the login component returns after sign-in. Routes guard client-side navigation in `beforeLoad`.</Step>
 </Steps>
 
+## Read the signed-in user's data on the server
+
+`getMe` is the server counterpart of the account hooks. It resolves to `null` when nobody is signed in. Otherwise it resolves to an object with one method per hook: `profile()`, `userSchema()`, `sessionDetails()`, `sessions()`, `passkeys()`, `identityLinks()`, `consents()`, `passwordState()`, `accessTokens()`, `teams()` and `projects()`. Each method takes the same options as its hook and resolves with the same data as the hook's `data`. Each call is one request to Zitadel, made with the session that the middleware verified. A method rejects when Zitadel refuses the read or cannot be reached.
+
+```ts
+import { createServerFn } from "@tanstack/react-start";
+import { getMe } from "@zitadel/sdk-tanstack-start/server";
+
+export const getDisplayName = createServerFn().handler(async ({ context }) => {
+  const me = await getMe(context);
+  if (me === null) {
+    return null;
+  }
+  const profile = await me.profile();
+  return profile.id;
+});
+```
+
+Return only the fields the page needs from a server function: its result reaches browser scripts.
+
 ## Hooks
 
 The SDK exports two hooks for reading who is signed in from your own UI:
@@ -150,6 +170,20 @@ The SDK exports two hooks for reading who is signed in from your own UI:
 - [`useUser`](/docs/sdks/tanstack-start/hooks/use-user) reads only the signed-in user.
 
 Both share one request. See the [TanStack Start hooks reference](/docs/sdks/tanstack-start/hooks) for usage, the result fields and the status values.
+
+It also exports account hooks, which read the signed-in user's own data for an account page:
+
+- [`useMyProfile`](/docs/sdks/tanstack-start/hooks/use-my-profile) reads the signed-in user's own profile.
+- [`useMyUserSchema`](/docs/sdks/tanstack-start/hooks/use-my-user-schema) reads the user schema that describes the signed-in user's profile fields.
+- [`useMySessionDetails`](/docs/sdks/tanstack-start/hooks/use-my-session-details) reads the details of the current session.
+- [`useMySessions`](/docs/sdks/tanstack-start/hooks/use-my-sessions) reads the signed-in user's sessions.
+- [`useMyPasskeys`](/docs/sdks/tanstack-start/hooks/use-my-passkeys) reads the signed-in user's passkeys.
+- [`useMyIdentityLinks`](/docs/sdks/tanstack-start/hooks/use-my-identity-links) reads the identity provider accounts linked to the signed-in user.
+- [`useMyConsents`](/docs/sdks/tanstack-start/hooks/use-my-consents) reads the consents the signed-in user has granted.
+- [`useMyPasswordState`](/docs/sdks/tanstack-start/hooks/use-my-password-state) reads the password state of the signed-in user.
+- [`useMyAccessTokens`](/docs/sdks/tanstack-start/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
+- [`useMyTeams`](/docs/sdks/tanstack-start/hooks/use-my-teams) reads the teams the signed-in user belongs to.
+- [`useMyProjects`](/docs/sdks/tanstack-start/hooks/use-my-projects) reads the projects the signed-in user can act on.
 
 ## Check that sign-in works
 

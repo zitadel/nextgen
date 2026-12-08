@@ -1,0 +1,41 @@
+---
+title: useMySessionDetails
+description: Read the details of the current session from Qwik Router components.
+---
+
+`useMySessionDetails()` reads the details of the current session, for your own account UI. It calls `GET /sessions/me`. Components that call it with the same options share one read.
+
+## Usage
+
+```tsx
+import { component$ } from "@qwik.dev/core";
+import { useMySessionDetails } from "@zitadel/sdk-qwik-router/components";
+
+export const SessionExpiry = component$(() => {
+  const details = useMySessionDetails();
+  return (
+    <>
+      {details.status === "error" && <p role="alert">Could not load this session.</p>}
+      {details.status === "ready" && <p>Session expires at {details.data?.expires_at}</p>}
+    </>
+  );
+});
+```
+
+The result is a Qwik store. Read its fields in the component's JSX or in a `track` call, and do not destructure the result before the JSX, because a copied value no longer updates. `refresh` is a QRL, so it is serializable and callable from other QRLs and event handlers.
+
+## Options
+
+The hook takes an optional `{ project_id }`. Leave it out to read the project from `configureZitadel()`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+
+## Setup
+
+Set up the SDK as the [session hook's setup](/docs/sdks/qwik-router/hooks/use-session#setup) shows. Every hook reads the same configuration.
+
+## Result
+
+The hook returns `status`, `data`, `error` and `refresh()`, as [Account hook result](/docs/sdks/hooks#account-hook-result) describes. `data` holds `session_id`, `state`, `user`, the `factors` the user signed in with, `assurance_levels`, `user_agent`, `created_at` and `expires_at`. To know only whether a user is signed in, and who, use [`useSession`](/docs/sdks/qwik-router/hooks/use-session).
+
+## Server and hydration
+
+On a server, and during hydration, the hook reports `loading` and reads nothing, as [Server and hydration](/docs/sdks/hooks#server-and-hydration) explains. To check the session in a `routeLoader$`, action or endpoint, use `getAuth(ev)`. Enforce access on the server as well.

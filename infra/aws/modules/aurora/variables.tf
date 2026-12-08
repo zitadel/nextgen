@@ -81,3 +81,9 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+
+variable "log_retention_days" {
+  description = "How long CloudWatch keeps the Postgres log; Datadog holds the searchable copy."
+  type        = number
+  default     = 30
+}

@@ -140,6 +140,20 @@ The SDK exports two hooks for reading who is signed in from your own UI:
 
 Both share one request. See the [Solid hooks reference](/docs/sdks/solid/hooks) for usage, the result fields and the status values.
 
+It also exports account hooks, which read the signed-in user's own data for an account page:
+
+- [`useMyProfile`](/docs/sdks/solid/hooks/use-my-profile) reads the signed-in user's own profile.
+- [`useMyUserSchema`](/docs/sdks/solid/hooks/use-my-user-schema) reads the user schema that describes the signed-in user's profile fields.
+- [`useMySessionDetails`](/docs/sdks/solid/hooks/use-my-session-details) reads the details of the current session.
+- [`useMySessions`](/docs/sdks/solid/hooks/use-my-sessions) reads the signed-in user's sessions.
+- [`useMyPasskeys`](/docs/sdks/solid/hooks/use-my-passkeys) reads the signed-in user's passkeys.
+- [`useMyIdentityLinks`](/docs/sdks/solid/hooks/use-my-identity-links) reads the identity provider accounts linked to the signed-in user.
+- [`useMyConsents`](/docs/sdks/solid/hooks/use-my-consents) reads the consents the signed-in user has granted.
+- [`useMyPasswordState`](/docs/sdks/solid/hooks/use-my-password-state) reads the password state of the signed-in user.
+- [`useMyAccessTokens`](/docs/sdks/solid/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
+- [`useMyTeams`](/docs/sdks/solid/hooks/use-my-teams) reads the teams the signed-in user belongs to.
+- [`useMyProjects`](/docs/sdks/solid/hooks/use-my-projects) reads the projects the signed-in user can act on.
+
 ## How requests reach Zitadel
 
 <Steps>

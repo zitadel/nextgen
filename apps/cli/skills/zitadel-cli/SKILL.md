@@ -685,7 +685,10 @@ Common error codes point at their own fix in `next_commands`:
   project variable that does not exist; `details.variable` is the name. Publish it
   with `variable set NAME` (add `--secret` for the secret), then retry.
 - `E_LOCAL_SERVER_NOT_RUNNING`: start the local runtime, then retry with
-  `--server local`.
+  `--server local`. When a server another directory started is running,
+  `details.running_url` and `details.running_directory` name it; the CLI never
+  uses it on its own, so pass `--server <running_url>` only if that server is
+  the one the user means.
 - `E_NOT_FOUND`: an HTTP 404 — a missing resource, an operation the server's
   version does not have (`details.body.code` is `req.not_found`; a server
   from before the API moved under `/api/v1` answers every call so), or a
