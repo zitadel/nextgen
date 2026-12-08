@@ -1,5 +1,8 @@
 {
   "policy": "sign_up",
+  "operations": {
+    "user.create": ["challenge"]
+  },
   "config": {
     "challenge": { "type": "string", "enum": ["zitadel_pow"] }
   },

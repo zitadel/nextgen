@@ -48,6 +48,19 @@ func TestNewClientAdmissionPolicy_RequiresTheOperationTemplate(t *testing.T) {
 	require.NoError(t, err)
 	_, err = service.NewClientAdmissionPolicy(empty, deploymentPolicy{}, nil)
 	require.Error(t, err)
+
+	otherOperation, err := policy.ParseTemplate([]byte(`{
+  "policy": "client_admission",
+  "operations": { "auth.client.register": ["document_hosts"] },
+  "config": { "document_hosts": { "type": "array", "max_items": 64, "max_length": 64 } },
+  "context": { "document_host": "string" },
+  "rules": [ { "name": "document_hosts", "expression": "document_host in config.document_hosts" } ]
+}`))
+	require.NoError(t, err)
+	engine, err := policy.New(policy.WithTemplates(otherOperation))
+	require.NoError(t, err)
+	_, err = service.NewClientAdmissionPolicy(engine, deploymentPolicy{}, nil)
+	require.ErrorContains(t, err, `does not list operation "auth.client.admit"`)
 }
 
 func TestClientAdmissionPolicy_Check(t *testing.T) {

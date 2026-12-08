@@ -2,15 +2,19 @@
 
 One template per policy, defined by Zitadel and shipped with the server
 ([`internal/policy/templates/`](../../../apps/api/internal/policy/templates/)). A
-template has four parts: `config`, the settings an instance may set;
-`config_rules`, how those settings relate to each other; `context`, the
-values the rules receive; `rules`, the named boolean CEL expressions that must
-all hold, as far as they are active, for the operation to proceed.
+template has five parts: `operations`, the operations that evaluate the
+policy; `config`, the settings an instance may set; `config_rules`, how those
+settings relate to each other; `context`, the values the rules receive;
+`rules`, the named boolean CEL expressions that must all hold, as far as they
+are active, for the operation to proceed.
 
 ```json
 // password — template
 {
   "policy": "password",
+  "operations": {
+    "auth.factor.password.set": ["min_length", "max_length", "history_depth"]
+  },
   "config": {
     "min_length":    { "type": "integer", "minimum": 1, "maximum": 64 },
     "max_length":    { "type": "integer", "minimum": 1, "maximum": 64 },
@@ -31,6 +35,20 @@ all hold, as far as they are active, for the operation to proceed.
   ]
 }
 ```
+
+## `operations`
+
+One entry per operation that evaluates the policy, with the names of the
+rules the operation evaluates
+([ADR 066](../../adrs/066-operation-policies.md)). `policy.New()` refuses a
+template where a listed name is not a rule, and one with a rule that no
+operation lists. The gate of an operation looks up the operation in the
+template when the server starts, and the server does not start if the
+template does not list it.
+
+Each of the three templates lists one operation with every rule. The engine
+does not read the lists when it evaluates yet: an evaluation runs every
+active rule of the policy.
 
 ## `config`
 

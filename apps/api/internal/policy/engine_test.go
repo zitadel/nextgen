@@ -25,6 +25,7 @@ func mustTemplate(t *testing.T, doc string) *policy.Template {
 // break in one place.
 const testTemplate = `{
   "policy": "test_op",
+  "operations": { "test.op": ["min", "max"] },
   "config": {
     "min": { "type": "integer", "minimum": 1, "maximum": 10 },
     "max": { "type": "integer", "minimum": 1, "maximum": 10 }
@@ -89,7 +90,7 @@ func TestNew_RejectsTemplate(t *testing.T) {
 		},
 		{
 			name:    "rule not named after its setting",
-			replace: [2]string{`{ "name": "min", "expression"`, `{ "name": "minimum", "expression"`},
+			replace: [2]string{`"value >= config.min"`, `"value >= config.max"`},
 			wantErr: "must read exactly the setting it is named after",
 		},
 		{
@@ -143,6 +144,10 @@ func TestParseTemplate_RejectsStructure(t *testing.T) {
 		{"missing policy", [2]string{`"policy": "test_op"`, `"policy": ""`}, "without dots"},
 		{"policy with a dot", [2]string{`"policy": "test_op"`, `"policy": "test.op"`}, "without dots"},
 		{"policy not snake_case", [2]string{`"policy": "test_op"`, `"policy": "Test_Op"`}, "without dots"},
+		{"operation not dot-separated snake_case", [2]string{`"test.op": ["min", "max"]`, `"Password": ["min", "max"]`}, "must be dot-separated snake_case"},
+		{"operation with an empty list", [2]string{`"test.op": ["min", "max"]`, `"test.op": ["min", "max"], "test.other": []`}, `operation "test.other": must list at least one rule`},
+		{"operation lists a name that is not a rule", [2]string{`["min", "max"]`, `["min", "max", "min_not_above_max"]`}, `"min_not_above_max" is not a rule`},
+		{"rule that no operation lists", [2]string{`["min", "max"]`, `["min"]`}, `rule "max": no operation lists it`},
 		{"duplicate rule name", [2]string{`{ "name": "max", "expression"`, `{ "name": "min", "expression"`}, "duplicate name"},
 		{"bounds on a boolean", [2]string{`"max": { "type": "integer"`, `"max": { "type": "boolean"`}, "bounds only apply to integers"},
 		{"minimum above maximum", [2]string{`"minimum": 1, "maximum": 10 },
@@ -270,6 +275,7 @@ func TestEngine_TemplateReturnsACopyOfTheEnum(t *testing.T) {
 // one of several providers.
 const stringTemplate = `{
   "policy": "test_choice",
+  "operations": { "test.op": ["provider"] },
   "config": { "provider": { "type": "string", "enum": ["builtin", "external_provider"] } },
   "context": { "solved": "string" },
   "rules": [ { "name": "provider", "expression": "solved == config.provider" } ]
@@ -335,6 +341,7 @@ func TestStringSetting_ParsedFromAFile(t *testing.T) {
 // advance.
 const arrayTemplate = `{
   "policy": "test_hosts",
+  "operations": { "test.op": ["hosts"] },
   "config": { "hosts": { "type": "array", "max_items": 3, "max_length": 16 } },
   "context": { "host": "string" },
   "rules": [ { "name": "hosts", "expression": "host in config.hosts" } ]
@@ -463,6 +470,7 @@ func TestArraySetting_NeedsBoundsTheEstimateHolds(t *testing.T) {
 	hosts := func(setting string) string {
 		return `{
   "policy": "test_hosts",
+  "operations": { "test.op": ["hosts"] },
   "config": { "hosts": ` + setting + ` },
   "context": { "host": "string" },
   "rules": [ { "name": "hosts", "expression": "host in config.hosts" } ]
@@ -486,6 +494,7 @@ func TestArraySetting_NeedsBoundsTheEstimateHolds(t *testing.T) {
 	// The bounds belong to arrays alone.
 	_, err := policy.ParseTemplate([]byte(`{
   "policy": "test_op",
+  "operations": { "test.op": ["min"] },
   "config": { "min": { "type": "integer", "max_items": 3 } },
   "context": { "value": "int" },
   "rules": [ { "name": "min", "expression": "value >= config.min" } ]

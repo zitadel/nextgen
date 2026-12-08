@@ -16,6 +16,9 @@ import (
 // metadata document (ADR 082 §9).
 const PolicyClientAdmission = "client_admission"
 
+// OperationClientAdmit is the operation that admits a client by its document.
+const OperationClientAdmit = "auth.client.admit"
+
 // clientAdmitDocumentHosts is the setting, and the rule named after it, that
 // lists the hosts whose documents are admitted.
 const clientAdmitDocumentHosts = "document_hosts"
@@ -55,11 +58,16 @@ type CurrentDeployment interface {
 }
 
 // NewClientAdmissionPolicy builds the gate. It fails when the catalog has no
-// template for [PolicyClientAdmission], so a renamed template stops the
-// server at startup instead of failing every sign-in.
+// template for [PolicyClientAdmission], or the template does not list
+// [OperationClientAdmit], so a renamed template or operation stops the server
+// at startup instead of failing every sign-in.
 func NewClientAdmissionPolicy(engine *policy.Engine, resolver DeploymentPolicyResolver, current CurrentDeployment) (*ClientAdmissionPolicy, error) {
-	if _, err := engine.Template(PolicyClientAdmission); err != nil {
+	template, err := engine.Template(PolicyClientAdmission)
+	if err != nil {
 		return nil, fmt.Errorf("client admission policy: %w", err)
+	}
+	if _, ok := template.Operations[OperationClientAdmit]; !ok {
+		return nil, fmt.Errorf("client admission policy: the template does not list operation %q", OperationClientAdmit)
 	}
 	return &ClientAdmissionPolicy{engine: engine, resolver: resolver, current: current}, nil
 }

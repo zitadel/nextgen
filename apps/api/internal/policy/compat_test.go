@@ -46,6 +46,7 @@ func TestNormalizedExpression(t *testing.T) {
 
 // compatRecord is what stored instances may depend on, per policy.
 type compatRecord struct {
+	Operations  map[string][]string       `json:"operations"`
 	Settings    map[string]policy.Setting `json:"settings"`
 	ConfigRules map[string]string         `json:"config_rules"`
 }
@@ -124,6 +125,10 @@ func TestTemplates_StayCompatible(t *testing.T) {
 		tpl, err := e.Template(pol)
 		require.NoError(t, err)
 		record := recorded[pol]
+		// A rule added to an operation's list starts to deny requests that
+		// stored instances let through, so every change to a list shows up
+		// as a change to the record.
+		assert.Equal(t, tpl.Operations, record.Operations, "%s: operations differ from testdata/settings_compat.json", pol)
 		assert.Equal(t, tpl.Config, record.Settings, "%s: settings differ from testdata/settings_compat.json", pol)
 		// The loop above checks that every template rule is recorded
 		// unchanged, so equal counts also catch a rule dropped from the

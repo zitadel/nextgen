@@ -58,11 +58,16 @@ func NewPolicyGates(engine *policy.Engine, resolver PolicyResolver, decisions *P
 }
 
 // Gate returns the gate that evaluates the named policy for one operation. It
-// fails when the catalog has no template for the policy, so a renamed template
-// stops the server at startup.
+// fails when the catalog has no template for the policy, or the template does
+// not list the operation, so a renamed template or operation stops the server
+// at startup.
 func (g *PolicyGates) Gate(name, operation string) (operationGate, error) {
-	if _, err := g.engine.Template(name); err != nil {
+	template, err := g.engine.Template(name)
+	if err != nil {
 		return operationGate{}, fmt.Errorf("policy gate for %s: %w", name, err)
+	}
+	if _, ok := template.Operations[operation]; !ok {
+		return operationGate{}, fmt.Errorf("policy gate for %s: the template does not list operation %q", name, operation)
 	}
 	return operationGate{engine: g.engine, resolver: g.resolver, decisions: g.decisions, name: name, operation: operation}, nil
 }

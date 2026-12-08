@@ -1,5 +1,8 @@
 {
   "client_admission": {
+    "operations": {
+      "auth.client.admit": ["document_hosts"]
+    },
     "settings": {
       "document_hosts": { "type": "array", "max_items": 64, "max_length": 64 }
     },
@@ -8,6 +11,9 @@
     }
   },
   "password": {
+    "operations": {
+      "auth.factor.password.set": ["min_length", "max_length", "history_depth"]
+    },
     "settings": {
       "min_length": { "type": "integer", "minimum": 1, "maximum": 64 },
       "max_length": { "type": "integer", "minimum": 1, "maximum": 64 },
@@ -18,6 +24,9 @@
     }
   },
   "sign_up": {
+    "operations": {
+      "user.create": ["challenge"]
+    },
     "settings": {
       "challenge": { "type": "string", "enum": ["zitadel_pow"] }
     },

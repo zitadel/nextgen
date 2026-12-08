@@ -29,6 +29,10 @@ var templateFS embed.FS
 // Template is the Zitadel-defined half of a policy.
 type Template struct {
 	Name string `json:"policy"`
+	// Operations lists, per operation that evaluates the policy, the rules
+	// the operation evaluates. service.PolicyGates.Gate refuses an operation
+	// that is not listed, so a gate always runs a known list of rules.
+	Operations map[string][]string `json:"operations"`
 	// Config lists the settings an instance may set. A setting the instance
 	// omits switches off the rule that reads it.
 	Config map[string]Setting `json:"config"`
@@ -262,6 +266,30 @@ func (t *Template) validate() error {
 			}
 		}
 	}
+	// A rule no operation lists would never run, and its setting would be
+	// one an instance sets to no effect.
+	listed := make(map[string]struct{}, len(t.Rules))
+	for operation, names := range t.Operations {
+		if !operationName.MatchString(operation) {
+			return fmt.Errorf("operation %q: must be dot-separated snake_case", operation)
+		}
+		// Once an operation evaluates only its list, an empty one would
+		// allow every request.
+		if len(names) == 0 {
+			return fmt.Errorf("operation %q: must list at least one rule", operation)
+		}
+		for _, name := range names {
+			if !slices.ContainsFunc(t.Rules, func(r Rule) bool { return r.Name == name }) {
+				return fmt.Errorf("operation %q: %q is not a rule", operation, name)
+			}
+			listed[name] = struct{}{}
+		}
+	}
+	for _, rule := range t.Rules {
+		if _, ok := listed[rule.Name]; !ok {
+			return fmt.Errorf("rule %q: no operation lists it", rule.Name)
+		}
+	}
 	leaves, err := t.Context.leaves()
 	if err != nil {
 		return err
@@ -273,6 +301,10 @@ func (t *Template) validate() error {
 	}
 	return nil
 }
+
+// operationName is the shape of an operation: dot-separated snake_case
+// (ADR 066, Naming an operation).
+var operationName = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
 
 // policyName is the shape of a policy name: snake_case without dots, so it
 // cannot be read as an operation name (ADR 066). It is the instance file name
@@ -336,6 +368,10 @@ func (t *Template) clone() *Template {
 		}
 		out.Config[name] = setting
 	}
+	out.Operations = make(map[string][]string, len(t.Operations))
+	for operation, names := range t.Operations {
+		out.Operations[operation] = slices.Clone(names)
+	}
 	out.ConfigRules = slices.Clone(t.ConfigRules)
 	out.Rules = slices.Clone(t.Rules)
 	out.Context = t.Context.clone()
@@ -361,7 +397,7 @@ func checkTemplateKeys(data []byte) error {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return err
 	}
-	if err := exactKeys("template", doc, "policy", "config", "config_rules", "context", "rules"); err != nil {
+	if err := exactKeys("template", doc, "policy", "operations", "config", "config_rules", "context", "rules"); err != nil {
 		return err
 	}
 	if raw, ok := doc["config"]; ok {

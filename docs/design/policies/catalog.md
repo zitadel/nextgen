@@ -7,6 +7,8 @@ adding a policy adds a section here ([ADR 066](../../adrs/066-operation-policies
 
 ## `password`
 
+Evaluated by `auth.factor.password.set`.
+
 Evaluated before a password is stored, whichever path stores it.
 
 | | |
@@ -26,6 +28,8 @@ Evaluated before a password is stored, whichever path stores it.
 | History applies | only when the user sets their own password (`SetPasswordInput.SelfService`, read by the rule as `self_service`); no self-service path exists yet. The constraints projection still lists `history_depth`, since it needs no context |
 
 ## `sign_up`
+
+Evaluated by `user.create`.
 
 Evaluated before a sign-up creates a user, on the public plane
 ([ADR 088](../../adrs/088-abuse-protection-per-operation.md)). The guard, the
@@ -48,6 +52,8 @@ policy; the policy chooses the challenge and never switches the guard off.
 | Call site | `SignupProtection.Challenge` when a sign-up step renders: one whose `on_success` is `create_user`, or one carrying a passkey registration whose pending challenge was issued provisional, read from the sealed cookie. `SignupProtection.Consume` when the first submits, and in `FlowAuthAttempts.VerifyChallenge` before the second's attestation creates the user. Not gated: user creation through the API, whose credentialed callers are never challenged (ADR 088 §3), and sign-up through a sign-in provider, which needs an account at the provider |
 
 ## `client_admission`
+
+Evaluated by `auth.client.admit`.
 
 Evaluated before the OAuth server serves a client nobody registered: one
 that presents the URL of its client ID metadata document as its client ID
