@@ -7,5 +7,16 @@ description: Every SolidStart hook in @zitadel/sdk-solid-start, one page per hoo
 | --- | --- | --- |
 | [`useSession`](/docs/sdks/solid-start/hooks/use-session) | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
 | [`useUser`](/docs/sdks/solid-start/hooks/use-user) | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
+| [`useMyProfile`](/docs/sdks/solid-start/hooks/use-my-profile) | `status`, `data`, `error`, `refresh()` | An account page that shows the user's profile. |
+| [`useMyUserSchema`](/docs/sdks/solid-start/hooks/use-my-user-schema) | `status`, `data`, `error`, `refresh()` | A profile form that follows the user's schema. |
+| [`useMySessionDetails`](/docs/sdks/solid-start/hooks/use-my-session-details) | `status`, `data`, `error`, `refresh()` | A page that shows how and when the user signed in. |
+| [`useMySessions`](/docs/sdks/solid-start/hooks/use-my-sessions) | `status`, `data`, `error`, `refresh()` | A list of the devices the user is signed in on. |
+| [`useMyPasskeys`](/docs/sdks/solid-start/hooks/use-my-passkeys) | `status`, `data`, `error`, `refresh()` | A security page that lists the user's passkeys. |
+| [`useMyIdentityLinks`](/docs/sdks/solid-start/hooks/use-my-identity-links) | `status`, `data`, `error`, `refresh()` | A page that lists the accounts the user signs in with, such as Google. |
+| [`useMyConsents`](/docs/sdks/solid-start/hooks/use-my-consents) | `status`, `data`, `error`, `refresh()` | A privacy page that lists the apps the user granted access to. |
+| [`useMyPasswordState`](/docs/sdks/solid-start/hooks/use-my-password-state) | `status`, `data`, `error`, `refresh()` | A security page that offers to set or change the password. |
+| [`useMyAccessTokens`](/docs/sdks/solid-start/hooks/use-my-access-tokens) | `status`, `data`, `error`, `refresh()` | A developer settings page that lists the user's tokens. |
+| [`useMyTeams`](/docs/sdks/solid-start/hooks/use-my-teams) | `status`, `data`, `error`, `refresh()` | A menu or page that lists the user's teams. |
+| [`useMyProjects`](/docs/sdks/solid-start/hooks/use-my-projects) | `status`, `data`, `error`, `refresh()` | A project switcher. |
 
-Import them from `@zitadel/sdk-solid-start/components`. [Session and user hooks](/docs/sdks/hooks) describes what they return and how they behave on a server.
+Import them from `@zitadel/sdk-solid-start/components`. [Session, user and account hooks](/docs/sdks/hooks) describes what they return and how they behave on a server.

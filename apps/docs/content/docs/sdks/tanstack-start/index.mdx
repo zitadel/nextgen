@@ -151,6 +151,20 @@ The SDK exports two hooks for reading who is signed in from your own UI:
 
 Both share one request. See the [TanStack Start hooks reference](/docs/sdks/tanstack-start/hooks) for usage, the result fields and the status values.
 
+It also exports account hooks, which read the signed-in user's own data for an account page:
+
+- [`useMyProfile`](/docs/sdks/tanstack-start/hooks/use-my-profile) reads the signed-in user's own profile.
+- [`useMyUserSchema`](/docs/sdks/tanstack-start/hooks/use-my-user-schema) reads the user schema that describes the signed-in user's profile fields.
+- [`useMySessionDetails`](/docs/sdks/tanstack-start/hooks/use-my-session-details) reads the details of the current session.
+- [`useMySessions`](/docs/sdks/tanstack-start/hooks/use-my-sessions) reads the signed-in user's sessions.
+- [`useMyPasskeys`](/docs/sdks/tanstack-start/hooks/use-my-passkeys) reads the signed-in user's passkeys.
+- [`useMyIdentityLinks`](/docs/sdks/tanstack-start/hooks/use-my-identity-links) reads the identity provider accounts linked to the signed-in user.
+- [`useMyConsents`](/docs/sdks/tanstack-start/hooks/use-my-consents) reads the consents the signed-in user has granted.
+- [`useMyPasswordState`](/docs/sdks/tanstack-start/hooks/use-my-password-state) reads the password state of the signed-in user.
+- [`useMyAccessTokens`](/docs/sdks/tanstack-start/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
+- [`useMyTeams`](/docs/sdks/tanstack-start/hooks/use-my-teams) reads the teams the signed-in user belongs to.
+- [`useMyProjects`](/docs/sdks/tanstack-start/hooks/use-my-projects) reads the projects the signed-in user can act on.
+
 ## Check that sign-in works
 
 1. Run `npm run dev`. Setup already wrote the URL, the secret and the project ID to `.env.local`.
