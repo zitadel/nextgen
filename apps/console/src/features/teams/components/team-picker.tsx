@@ -83,7 +83,7 @@ export function TeamPicker({
         selected={selected ? [selected.id] : []}
         searchPlaceholder="Search by name"
         label="Teams"
-        emptyLabel={emptyLabel(found, teams.length < all.length)}
+        emptyLabel={emptyLabel(found, teams.length < all.length, typed !== "")}
         search={{ query, onQueryChange: setQuery }}
         onSelect={(value) => {
           const team = teams.find((candidate) => candidate.id === value);
@@ -95,9 +95,13 @@ export function TeamPicker({
   );
 }
 
-function emptyLabel(found: PickedTeam[] | "failed" | undefined, leftOut: boolean): string {
+function emptyLabel(
+  found: PickedTeam[] | "failed" | undefined,
+  leftOut: boolean,
+  searching: boolean,
+): string {
   if (found === undefined) return "Loading teams…";
   if (found === "failed") return "Could not load teams.";
-  if (leftOut) return "Already a member of every team found.";
+  if (leftOut) return searching ? "Already on every matching team." : "Already on every team.";
   return "No teams found.";
 }

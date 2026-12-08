@@ -1260,6 +1260,36 @@ describe("users screen", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("says so when the user is already on every team to pick from", async () => {
+    const team = { id: "team_1", name: "Acme Web" };
+    recordQueries(() =>
+      HttpResponse.json({
+        users: [
+          {
+            id: "user_1",
+            identifier: "maya@acme.com",
+            teams: [{ ...team, membership_status: "active" }],
+          },
+        ],
+      }),
+    );
+    server.use(
+      http.post("*/api/v1/teams/query", () =>
+        HttpResponse.json({ teams: [{ ...team, status: "active" }] }),
+      ),
+    );
+    await renderUsers();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for maya@acme.com" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add to team" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add to team" }));
+    await userEvent.click(dialog.getByRole("combobox", { name: "Team" }));
+
+    expect(await screen.findByText("Already on every team.")).toBeInTheDocument();
+    await userEvent.type(screen.getByPlaceholderText("Search by name"), "acme");
+    expect(await screen.findByText("Already on every matching team.")).toBeInTheDocument();
+  });
+
   it("says when a user is on more teams than the row carries", async () => {
     // The embedded list is capped and cannot be paged, so the cap must not read
     // as the whole roster.
