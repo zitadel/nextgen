@@ -34,6 +34,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation"
+	"github.com/zitadel/nextgen/internal/instrumentation/instance"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
 	"github.com/zitadel/nextgen/internal/jobs"
@@ -207,8 +208,11 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 			for _, want := range tt.wantAttrs {
 				assert.Contains(t, server.Attributes, want)
 			}
+			id, _ := attrs.Value(instance.AttrID)
+			assert.Equal(t, instance.ID(), id.AsString(), "the server span names the process that answers")
 			if tt.wantRoute == "" {
-				assert.Len(t, server.Attributes, 2, "a request nothing names has its method and status alone: %v", server.Attributes)
+				own := slices.DeleteFunc(slices.Clone(server.Attributes), processAttribute)
+				assert.Len(t, own, 2, "a request nothing names has its method and status alone: %v", own)
 			}
 		})
 	}
@@ -319,4 +323,11 @@ func TestBuildHTTPMuxLogsARequestUnderItsServerSpan(t *testing.T) {
 				"the request line: %v", messages)
 		})
 	}
+}
+
+// processAttribute is an attribute withInstance puts on every server span, or
+// on the first of the process: about the process, not the request.
+func processAttribute(kv attribute.KeyValue) bool {
+	key := string(kv.Key)
+	return key == instance.AttrID || key == "faas.coldstart" || strings.HasPrefix(key, instance.AttrStartPrefix)
 }

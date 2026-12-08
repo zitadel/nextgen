@@ -13,6 +13,7 @@ import (
 
 	slogctx "github.com/veqryn/slog-context"
 	"github.com/zitadel/nextgen/internal/cell"
+	"github.com/zitadel/nextgen/internal/instrumentation/instance"
 )
 
 // Beside is the control plane a cell's server runs beside it, in the same
@@ -109,6 +110,13 @@ func (b *beside) build(ctx context.Context, proc *process, cfg Config, do phases
 			b.app = a
 			b.mu.Unlock()
 			b.handler = a.handler
+			// Marked before the requests waiting for it go on, so the first
+			// of them can carry it.
+			if do.queue != nil {
+				instance.Mark(instance.StepPlatformReader)
+			} else {
+				instance.Mark(instance.StepControlPlane)
+			}
 			close(b.ready)
 			if do.queue != nil {
 				// A copy takes no key migration either: the lead's does it.

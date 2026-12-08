@@ -955,6 +955,37 @@ the root admin.
     custom metrics. Set `NEXTGEN_INSTRUMENTATION_METRIC_DROP` to change the
     list; set it empty to keep both.
 
+- **Cold starts:** the first request of a function instance waits for
+  Vercel to start the instance and for the server's own start. Its server
+  span carries `faas.coldstart: true` and, in milliseconds after the
+  process started (read from `/proc`, to the hundredth of a second), the
+  end of each step of the start that ended before the request was answered
+  (`zitadel.start.main_ms`, `listening_ms`, `warm_ms` where there are cell
+  connections to open, and `control_plane_ms` or `platform_reader_ms` once
+  the app beside the cell is ready) and the request's own start
+  (`zitadel.start.request_ms`). Every
+  server span names its instance (`zitadel.instance.id`), so grouping by it
+  shows how many requests an instance answered, and how many at once. In
+  Datadog, `service:zitadel.server @faas.coldstart:true` finds them; the
+  wait before the server span began, less `zitadel.start.request_ms`, was
+  Vercel's (starting the VM and loading the binary).
+  - Measured on the cells preview in December 2026: cold starts of 1.0 to
+    2.2 s before the first server span, against a server start of about
+    40 ms on a laptop with a local database. The first request on a fresh
+    instance also paid a new database connection (40 to 90 ms) for every
+    pool it touched, and one in another region that relays to the lead
+    could wait for the lead's own cold start.
+  - The start does no work a request can do later: the OpenAPI document
+    is compacted and compressed on its first request, the platform drift
+    check runs after the server listens, and the cell layer opens its
+    database connections (the directory, the copy of the control plane's
+    database with its first probe, the outbox) beside the rest of the
+    start ([`cell.Runtime.Warm`](../../apps/api/internal/cell/warm.go)).
+  - Vercel pre-warms production deployments only; a preview starts cold
+    after it has been idle. Nothing pings the functions to keep them
+    warm: a ping keeps one instance per region warm, not the ones a burst
+    of requests starts.
+
 - **Policy violations:** a browser's report of a Content-Security-Policy
   violation is a `WARN` line `content security policy violation` from the
   API's functions, naming the page, the directive and what it blocked.
