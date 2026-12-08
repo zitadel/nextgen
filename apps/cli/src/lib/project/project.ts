@@ -1,3 +1,9 @@
+import { parseEnv } from "node:util";
+
+import { SERVER } from "@/constants";
+import { ZitadelError } from "@/lib/errors";
+import { Folder } from "@/lib/folder";
+
 import { EnvFile } from "./env-file";
 import { Gitignore, type GitignoreRule } from "./gitignore";
 import { ProjectConfig } from "./project-config";
@@ -161,6 +167,33 @@ export class Project {
     return this.config().catch(() => {
       return new ProjectConfig();
     });
+  }
+
+  /**
+   * The server the project's credential is sent to: `zitadel.json`'s `server`, else the default.
+   * Setup records the server beside the credential in `.env.development.local`, which is never
+   * committed, so when that file names another server the committed `zitadel.json` is not trusted
+   * with the credential. A project whose file records no server reads as before.
+   *
+   * @returns The server's origin.
+   * @throws {@link ZitadelError} When there is no `zitadel.json`.
+   * @throws {@link ZitadelError} `E_VALIDATION` when `.env.development.local` records another server.
+   */
+  async server(): Promise<string> {
+    const configured = (await this.config()).server ?? SERVER;
+    const file = EnvFile.nameFor("development");
+    const text = await new Folder(this.cwd).readIfExists(file);
+    const recorded = text === undefined ? undefined : parseEnv(text).ZITADEL_URL || undefined;
+    if (recorded !== undefined && URL.parse(recorded)?.origin !== URL.parse(configured)?.origin) {
+      throw new ZitadelError(
+        "E_VALIDATION",
+        `zitadel.json names server ${configured} but ${file} records ${recorded}, so the project's credential is not sent`,
+        {
+          hint: `Put back the server zitadel.json named, or set ZITADEL_URL in ${file} to the server the project is on.`,
+        },
+      );
+    }
+    return configured;
   }
 
   /**

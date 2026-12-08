@@ -169,7 +169,10 @@ nothing; `data.skills` and `data.directories` say what it added where.
   (`VERCEL_ENV`, or Netlify's `CONTEXT` inside a Netlify build), else
   `development`. A missing value fails with `E_VALIDATION` naming the variable
   and the files it looked in; there is no cloud default outside `setup`, and
-  the server is never read from `zitadel.json`. `zitadel env` shows what resolved and where
+  the server is never read from `zitadel.json`. `doctor` and `setup --dev-port` do use
+  `zitadel.json`'s `server` with `.zitadel/secret`, but only when `.env.development.local`
+  records no other `ZITADEL_URL`; otherwise `doctor` skips that request and `setup` refuses
+  with `E_VALIDATION`. `zitadel env` shows what resolved and where
   each value came from; `zitadel env add <name>` binds another environment to a
   project. The project it creates has never had a release, so the environment
   refuses sign-in until something is deployed to it: run the

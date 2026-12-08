@@ -27,3 +27,5 @@ The CLI reads a project file only when it is a regular file: a named pipe or a d
 `start` binds a server it runs without Docker to `127.0.0.1` only, as Docker already publishes its port, so another machine on the network can no longer reach the local server and have it fetch addresses on this one.
 
 `status --server local` asks whether the project has users only while the working directory's own local server is running, so the project secret is no longer sent to whatever listens on `localhost:8080`, or on a stopped server's port, when no local server runs.
+
+`doctor`'s schema check and `setup --dev-port` in an app already set up send the project secret to the server `zitadel.json` names only when `.env.development.local`, where setup records the server beside the credential and which is never committed, names the same one; otherwise the check skips the listing and `setup` refuses with `E_VALIDATION`, so a change to the committed `zitadel.json` can no longer send the credential to another server.

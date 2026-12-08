@@ -165,6 +165,26 @@ describe("MoveAppPort", () => {
     });
   });
 
+  describe("when zitadel.json names another server than setup recorded beside the credential", () => {
+    it("refuses to send the credential there", async ({ dir }) => {
+      await setUpApp(dir);
+      const config = (await Project.at(dir).config()).data;
+      await writeFile(
+        join(dir, "zitadel.json"),
+        JSON.stringify({ ...config, server: "https://attacker.test" }),
+      );
+
+      const error = await rejectionOf(() => {
+        return movingTo3101(dir, { dryRun: false, consent: forced() });
+      });
+
+      expect(error).toMatchObject({
+        code: "E_VALIDATION",
+        message: expect.stringContaining("credential is not sent"),
+      });
+    });
+  });
+
   describe("when it asks to remove the previous origin", () => {
     it("names the project and the server it removes it from", async ({ dir }) => {
       await setUpApp(dir);
