@@ -294,9 +294,9 @@ func (a *FlowAuthRequests) Answer(ctx context.Context, in flowengine.AuthRequest
 	return answerTo(target, query, request), nil
 }
 
-// Deny implements [flowengine.AuthRequestService]. The request is spent like
-// an answered one, so no later flow answers it: it gets a code that nobody
-// receives.
+// Deny implements [flowengine.AuthRequestService]. The request expires, as a
+// refused one does, so no later flow answers it, in one transaction with its
+// event: a failed write leaves the request as it was, to deny again.
 func (a *FlowAuthRequests) Deny(ctx context.Context, in flowengine.AuthRequestInput) (_ string, err error) {
 	ctx, end := startSpan(ctx, "FlowAuthRequests.Deny")
 	defer end(&err)
@@ -305,14 +305,14 @@ func (a *FlowAuthRequests) Deny(ctx context.Context, in flowengine.AuthRequestIn
 	if err != nil {
 		return "", err
 	}
-	if _, err := a.issueCode(ctx, in, nil); err != nil {
-		return "", err
-	}
 	// RFC 6749 §4.1.2.1: the resource owner denied the request.
 	const denied = "access_denied"
-	// The code is spent already, so a failed event cannot take the denial
-	// back: the client hears it either way.
-	if err := emitAuthRequestRefused(ctx, a.db.Statements(), request, in, denied); err != nil {
+	if err := a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if err := spendAuthRequest(ctx, tx.Statements(), request); err != nil {
+			return err
+		}
+		return emitAuthRequestRefused(ctx, tx.Statements(), request, in, denied)
+	}); err != nil {
 		return "", err
 	}
 	query := target.Query()
@@ -371,19 +371,28 @@ func refuseAuthRequest(ctx context.Context, stmts AllStatements, request *domain
 	if err != nil {
 		return "", domain.ErrInternal(err).WithMessage("the authorization request holds a redirect URI that does not parse")
 	}
-	if err := stmts.ExpireAuthRequest(ctx, request.ProjectID, request.ID, time.Now().UTC()); err != nil {
-		// It expired, or another flow answered it a moment ago.
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return "", domain.ErrFlowAuthRequestInvalid()
-		}
-		if mapped := mapStorageError(err); mapped != err {
-			return "", mapped
-		}
-		return "", domain.ErrInternal(err).WithMessage("failed to spend the authorization request")
+	if err := spendAuthRequest(ctx, stmts, request); err != nil {
+		return "", err
 	}
 	query := target.Query()
 	query.Set("error", refusal)
 	return answerTo(target, query, request), nil
+}
+
+// spendAuthRequest expires request, so no flow answers it any more. A request
+// that expired, or that another flow answered a moment ago, is
+// [domain.ErrFlowAuthRequestInvalid].
+func spendAuthRequest(ctx context.Context, stmts AllStatements, request *domain.AuthRequest) error {
+	if err := stmts.ExpireAuthRequest(ctx, request.ProjectID, request.ID, time.Now().UTC()); err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return domain.ErrFlowAuthRequestInvalid()
+		}
+		if mapped := mapStorageError(err); mapped != err {
+			return mapped
+		}
+		return domain.ErrInternal(err).WithMessage("failed to spend the authorization request")
+	}
+	return nil
 }
 
 // requestingClient finds the client that sent request. A client gone since

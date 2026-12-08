@@ -671,10 +671,12 @@ func teamDeactivationTrailOf(ctx context.Context, stmts AllStatements, projectID
 			return nil, domain.ErrInternal(err).WithMessage("failed to list the team's users")
 		}
 		for _, user := range page.Items {
-			if user.Metadata.Status == domain.UserStatusDeactivated {
-				continue
+			// The cascade removes the memberships of every user the team
+			// owns, a user deactivated already included, and deactivates
+			// only the others.
+			if user.Metadata.Status != domain.UserStatusDeactivated {
+				trail.userIDs = append(trail.userIDs, user.ID)
 			}
-			trail.userIDs = append(trail.userIDs, user.ID)
 			if err := collect(database.Equal(database.Col(domain.TeamMembershipFieldUserID), user.ID)); err != nil {
 				return nil, err
 			}

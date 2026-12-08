@@ -375,23 +375,22 @@ func TestFlowAuthRequests_Answer(t *testing.T) {
 	assert.Nil(t, w.put, "nothing to remember: the person answered no step in this flow")
 }
 
-// A refusal spends the request like an answer does, and hands nobody the
-// code that spent it.
+// A denial expires the request, so no later flow answers it, and issues no
+// code.
 func TestFlowAuthRequests_Deny(t *testing.T) {
 	t.Parallel()
 	w := newFlowAuthRequestWorld(t)
 	w.stored()
-	w.requests.issues("dep_1.the-code", nil)
+	w.stmts.EXPECT().ExpireAuthRequest(gomock.Any(), "proj_1", "authreq_1", gomock.Any()).Return(nil)
 
 	in := flowAuthRequestInput
 	in.Scopes = []string{"user.read"}
 	redirect, err := w.sut.Deny(t.Context(), in)
 	require.NoError(t, err)
-	assert.Nil(t, w.requests.scopes, "a refusal grants nothing to narrow")
+	assert.Zero(t, w.requests.calls, "no code is issued")
 	query := answered(t, redirect)
 	assert.Equal(t, "access_denied", query.Get("error"))
 	assert.False(t, query.Has("code"))
-	assert.NotContains(t, redirect, "the-code")
 
 	require.Len(t, w.events, 1, "the refusal is recorded")
 	refused := w.events[0]
