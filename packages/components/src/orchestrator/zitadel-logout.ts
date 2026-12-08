@@ -33,6 +33,10 @@ import "../atoms/zl-icon.js";
  * in flight, when there is no session or it cannot be read, and once signed
  * out without a `post-sign-out-url`, it renders nothing.
  *
+ * When another tab of the site ends the session, a page whose element showed
+ * a user reloads, so the app's own route guard decides where it goes. Anything
+ * typed on that page and not saved is lost. A page that showed no user stays.
+ *
  * ## Template-slot mode
  *
  * When the consumer projects a `<template>` child the element renders the

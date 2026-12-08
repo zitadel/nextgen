@@ -214,7 +214,9 @@ export class SessionController implements ReactiveController {
         }
         throw error;
       });
-      if (read !== this.identityReads) return;
+      if (read !== this.identityReads) {
+        return;
+      }
       if (this.errorMessage === FAILURE_MESSAGE.load) {
         this.errorMessage = "";
       }
@@ -233,7 +235,9 @@ export class SessionController implements ReactiveController {
       this.userId = session.user_id ?? "";
       this.host.requestUpdate();
     } catch (error) {
-      if (read !== this.identityReads) return;
+      if (read !== this.identityReads) {
+        return;
+      }
       const detail = sessionErrorDetail(error, "load");
       this.errorMessage = detail.message;
       this.host.requestUpdate();
