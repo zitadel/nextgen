@@ -89,7 +89,7 @@ func (h *Harness) EnsurePasswordPolicy(t testing.TB) *service.PasswordPolicy {
 }
 
 // EnsureUserCreatePolicy is the sign-up gate the server wires: the embedded
-// policy catalog and the project's user.create instance, resolved through the
+// policy catalog and the project's sign_up instance, resolved through the
 // policy service.
 func (h *Harness) EnsureUserCreatePolicy(t testing.TB) *service.UserCreatePolicy {
 	t.Helper()
@@ -149,15 +149,12 @@ func (h *Harness) EnsureMasterKey(t testing.TB) *domain.MasterKeys {
 	defer h.masterKeys.mutex.Unlock()
 
 	if h.masterKeys.value == nil {
-		key, err := rsa.GenerateKey(rand.Reader, 4096)
+		material := make([]byte, domain.MasterKeySize)
+		_, err := rand.Read(material)
 		require.NoError(t, err)
-		h.masterKeys.value, err = domain.NewMasterKeys([]domain.MasterKey{
-			domain.NewMasterKey(
-				"master-key",
-				*key,
-				true,
-			),
-		})
+		masterKey, err := domain.NewAESMasterKey("master-key", material, true)
+		require.NoError(t, err)
+		h.masterKeys.value, err = domain.NewMasterKeys([]domain.MasterKey{masterKey})
 		require.NoError(t, err)
 	}
 	return h.masterKeys.value

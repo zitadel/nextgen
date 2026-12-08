@@ -159,12 +159,12 @@ const [clientAdmitPolicyBody, passwordSetPolicyBody, userCreatePolicyBody] =
   PublishPolicyBody.options;
 
 /**
- * A `.zitadel/policies/auth.client.admit.json` file, the client admission
+ * A `.zitadel/policies/client_admission.json` file, the client admission
  * policy: which hosts' client ID metadata documents the issuer admits.
  */
 export const clientAdmitPolicyFileSchema = z.strictObject({
   $schema: z.string().optional(),
-  operation: clientAdmitPolicyBody.shape.operation,
+  policy: clientAdmitPolicyBody.shape.policy,
   // The spec's `uniqueItems`, which the generated body does not check.
   config: z
     .strictObject(clientAdmitPolicyBody.shape.config.shape)
@@ -174,29 +174,29 @@ export const clientAdmitPolicyFileSchema = z.strictObject({
     ),
 });
 
-/** A `.zitadel/policies/auth.factor.password.set.json` file, the password policy. */
+/** A `.zitadel/policies/password.json` file, the password policy. */
 export const passwordSetPolicyFileSchema = z.strictObject({
   $schema: z.string().optional(),
-  operation: passwordSetPolicyBody.shape.operation,
+  policy: passwordSetPolicyBody.shape.policy,
   config: z.strictObject(passwordSetPolicyBody.shape.config.shape),
 });
 
-/** A `.zitadel/policies/user.create.json` file, the sign-up policy. */
+/** A `.zitadel/policies/sign_up.json` file, the sign-up policy. */
 export const userCreatePolicyFileSchema = z.strictObject({
   $schema: z.string().optional(),
-  operation: userCreatePolicyBody.shape.operation,
+  policy: userCreatePolicyBody.shape.policy,
   config: z.strictObject(userCreatePolicyBody.shape.config.shape),
 });
 
 /**
- * A `.zitadel/policies/<operation>.json` file: the publish body
- * (`POST /policies`) plus `$schema`, one branch per operation. Strict at both
+ * A `.zitadel/policies/<policy>.json` file: the publish body
+ * (`POST /policies`) plus `$schema`, one branch per policy. Strict at both
  * levels, unlike the generated body: a typo in a setting must fail
  * `deploy --dry-run`, as the editor's meta-schema (`policy.json`) already
- * flags it. An operation the spec adds is a branch here too, or this stops
+ * flags it. A policy the spec adds is a branch here too, or this stops
  * matching `PublishPolicyBody` and the policy tests fail.
  */
-export const policyConfigSchema = z.discriminatedUnion("operation", [
+export const policyConfigSchema = z.discriminatedUnion("policy", [
   clientAdmitPolicyFileSchema,
   passwordSetPolicyFileSchema,
   userCreatePolicyFileSchema,
@@ -211,7 +211,7 @@ export const RECOMMENDED_PASSWORD_MIN_LENGTH: number = defaultPasswordPolicy.con
 /**
  * The sign-up protection every project starts with: the server's own guard,
  * a proof of work on every password or passkey sign-up, written down as the
- * `user.create` policy (ADR 088 §5). `setup` writes it and the platform
+ * `sign_up` policy (ADR 088 §5). `setup` writes it and the platform
  * project deploys it; a server test keeps it equal to the guard, so deleting
  * it loosens nothing.
  */
@@ -235,17 +235,17 @@ const [clientAdmitEvaluateBody, passwordSetEvaluateBody, userCreateEvaluateBody]
   EvaluatePolicyBody.options;
 
 /**
- * A `.zitadel/policies/<operation>.test.json` file: cases `zitadel policy
+ * A `.zitadel/policies/<policy>.test.json` file: cases `zitadel policy
  * test` evaluates (`POST /policies/evaluate`), each with the operation's
  * input, the facts it would look up where it has any, and the decision it
- * expects, one branch per operation. `input` and `facts` come from the
+ * expects, one branch per policy. `input` and `facts` come from the
  * generated evaluate body, strict like the policy file, so the editor's
  * `policy-test.json` and this check refuse the same typos.
  */
-export const policyTestFileSchema = z.discriminatedUnion("operation", [
+export const policyTestFileSchema = z.discriminatedUnion("policy", [
   z.strictObject({
     $schema: z.string().optional(),
-    operation: clientAdmitEvaluateBody.shape.operation,
+    policy: clientAdmitEvaluateBody.shape.policy,
     cases: z
       .array(
         z.strictObject({
@@ -258,7 +258,7 @@ export const policyTestFileSchema = z.discriminatedUnion("operation", [
   }),
   z.strictObject({
     $schema: z.string().optional(),
-    operation: passwordSetEvaluateBody.shape.operation,
+    policy: passwordSetEvaluateBody.shape.policy,
     cases: z
       .array(
         z.strictObject({
@@ -272,7 +272,7 @@ export const policyTestFileSchema = z.discriminatedUnion("operation", [
   }),
   z.strictObject({
     $schema: z.string().optional(),
-    operation: userCreateEvaluateBody.shape.operation,
+    policy: userCreateEvaluateBody.shape.policy,
     cases: z
       .array(
         z.strictObject({

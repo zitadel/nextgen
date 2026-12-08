@@ -13,7 +13,7 @@ import (
 
 const (
 	createPolicyStmt = `INSERT INTO policies ` +
-		`(project_id, id, operation, created_at) VALUES (?, ?, ?, ?)`
+		`(project_id, id, name, created_at) VALUES (?, ?, ?, ?)`
 
 	// Also the whole of a revise, where the foreign key on
 	// (project_id, policy_id) reports an unknown policy.
@@ -26,7 +26,7 @@ const (
 	// an unknown policy.
 	lockPolicyStmt = `SELECT id FROM policies WHERE project_id = ? AND id = ?`
 
-	policyQuery = `SELECT p.project_id, p.id, p.operation, r.id, r.config, p.created_at, r.created_at
+	policyQuery = `SELECT p.project_id, p.id, p.name, r.id, r.config, p.created_at, r.created_at
 FROM policies p
 JOIN policy_revisions r
   ON r.project_id = p.project_id AND r.policy_id = p.id`
@@ -59,7 +59,7 @@ func (s policyStatements) CreatePolicy(ctx context.Context, entity *domain.Polic
 		if _, err := tx.Exec(ctx, createPolicyStmt,
 			entity.ProjectID,
 			entity.ID,
-			entity.Operation,
+			entity.Name,
 			now,
 		); err != nil {
 			return wrapError(err)
@@ -189,7 +189,7 @@ func scanPolicy(rows *sql.Rows) (*domain.Policy, error) {
 	if err := rows.Scan(
 		&entity.ProjectID,
 		&entity.ID,
-		&entity.Operation,
+		&entity.Name,
 		&entity.RevisionID,
 		&config,
 		&createdNano,

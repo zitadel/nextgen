@@ -307,7 +307,7 @@ describe("diffStep", () => {
       const sha = await aLiveCommit(dir);
       await write(dir, {
         ".zitadel/policies/README.md": "notes\n",
-        ".zitadel/policies/auth.factor.password.set.test.json": "{}\n",
+        ".zitadel/policies/password.test.json": "{}\n",
       });
 
       const result = await diffStep.run(aRunIn(server, dir, [{ targets: [PRIMARY], sha }]));

@@ -11,7 +11,7 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | ------------------------ | -------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `server.address`         | `NEXTGEN_SERVER_ADDRESS`         | `:8080`                                                             | Listen address                                                                                         |
 | `server.data_dir`        | `NEXTGEN_SERVER_DATA_DIR`        | `nextgen-data` next to the binary                                   | Local runtime data root                                                                                |
-| `server.master_keys`     | — (YAML only)                    | auto-generated RSA master key under `<server.data_dir>/master-keys` | Master keys that wrap each project's key encryption key (KEK); see [Encryption keys](#encryption-keys) |
+| `server.master_keys`     | — (YAML only)                    | auto-generated AES-256 master key under `<server.data_dir>/master-keys` | Master keys that wrap each project's key encryption key (KEK); see [Encryption keys](#encryption-keys) |
 | `server.generate_master_key` | `NEXTGEN_SERVER_GENERATE_MASTER_KEY` | `true`                                                          | Mint a master key when none is configured and the master key directory is empty; `false` (or `--disable-master-key-generation`) fails the start instead |
 | `server.console_enabled` | `NEXTGEN_SERVER_CONSOLE_ENABLED` | `true`                                                              | Serve embedded management console                                                                      |
 | `server.console_path`    | `NEXTGEN_SERVER_CONSOLE_PATH`    | `/ui/console`                                                       | Console URL prefix                                                                                     |
@@ -71,7 +71,7 @@ with `=`: `--seed false` is refused.
 | -------------------- | ---------------------------- | ------- | ----------- |
 | `oauth.enabled`      | `NEXTGEN_OAUTH_ENABLED`      | `false` | Serves the OAuth 2.0 authorization server: a project's [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414) metadata at `/.well-known/oauth-authorization-server/oauth/<project_id>` and its endpoints under `/oauth/<project_id>`. A project's issuer answers only once the release deployed to that origin carries `oauth: { "enabled": true }`, except the JWKS at `/oauth/<project_id>/jwks`, which every existing project serves so tokens stay verifiable after a release turns OAuth off; with the switch off, those paths answer like any other path nothing serves. |
 | `oauth.jwks_max_age` | `NEXTGEN_OAUTH_JWKS_MAX_AGE` | `5m`    | How long a verifier may cache a project's JWKS at `/oauth/<project_id>/jwks`, sent as its `Cache-Control` max-age in whole seconds. Must be `0` or at least `1s`; a number needs a unit, such as `300s`. |
-| `oauth.client_document_hosts` | `NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS` | empty | With `oauth.client_documents`, the hosts whose client documents the platform project's issuer admits, as a list in YAML and separated by commas in the environment: `claude.ai,chatgpt.com`. A host is spelled as its client IDs spell it, in lower case and with `:port` only when they name one, and is matched whole: `claude.ai` does not admit `sub.claude.ai`. At most 64 hosts of at most 64 characters. Empty admits a document from any host. A document on a host not listed is never fetched, and a client whose host leaves the list is refused its next refresh. The list is deployed at start as the platform project's `auth.client.admit` [policy](../design/policies/catalog.md#authclientadmit); a list no policy takes stops the start. |
+| `oauth.client_document_hosts` | `NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS` | empty | With `oauth.client_documents`, the hosts whose client documents the platform project's issuer admits, as a list in YAML and separated by commas in the environment: `claude.ai,chatgpt.com`. A host is spelled as its client IDs spell it, in lower case and with `:port` only when they name one, and is matched whole: `claude.ai` does not admit `sub.claude.ai`. At most 64 hosts of at most 64 characters. Empty admits a document from any host. A document on a host not listed is never fetched, and a client whose host leaves the list is refused its next refresh. The list is deployed at start as the platform project's `client_admission` [policy](../design/policies/catalog.md#client_admission); a list no policy takes stops the start. |
 | `oauth.consent_skip` | `NEXTGEN_OAUTH_CONSENT_SKIP` | `true` | Whether a remembered consent skips the consent step for a client whose identity is assured: one with a secret, or one whose answer goes to an https host off the person's device ([ADR 082](../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent)). Off, every client is asked, with the person's last answer ticked. Turn it off while a deployment's people cannot reach revoking a consent; the hosted cloud runs with it off. |
 | `oauth.first_party_clients` | `NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS` | empty | The clients the platform project's issuer asks no consent, by client ID, as a list in YAML and separated by commas in the environment: the deployment's own, such as the Console's and the CLI's. On that issuer an application's `first_party` flag decides nothing, since an admin of the platform project may publish an application; every other project's issuer keeps the flag. Empty asks every client of the platform issuer for consent. A client with a metadata document is always asked for consent, so a URL here stops the start, as does a client named twice. |
 | `oauth.client_documents` | `NEXTGEN_OAUTH_CLIENT_DOCUMENTS` | `true` | With `oauth.enabled`, the platform project's issuer serves a client nobody registered: one that presents the URL of its [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/) as its `client_id`, as Claude, ChatGPT, Codex, VS Code and Zed do when they connect to the MCP endpoint. Such a client holds no secret, and the person is asked for consent on every sign-in. Set it to `false` and only the clients of the project's applications sign people in; the issuer's metadata then no longer lists `client_id_metadata_document_supported`. A customer project's issuer serves no such client either way. |
@@ -558,20 +558,22 @@ server:
     # Each key is keyed by its ID; the ID identifies which key wrapped a value.
     master-key:
       use_for_encryption: true
-      # RSA private key inline as PEM (incl. OpenSSH) or JWK ...
-      private_key: |
-        -----BEGIN PRIVATE KEY-----
-        ...
-        -----END PRIVATE KEY-----
+      # An AES-256 key as a JWK inline ...
+      private_key: '{"kty":"oct","alg":"A256KW","use":"enc","k":"<32 random bytes, base64url>"}'
       # ... or point at a file instead of inlining:
-      # file: /etc/nextgen/keys/master-key.pem
+      # file: /etc/nextgen/keys/master-key.jwk
 ```
 
 Exactly one key must be marked `use_for_encryption: true`.
 
+Master keys are AES-256 (`A256KW` key wrap), which stays safe against a quantum computer. Legacy RSA keys (PEM incl.
+OpenSSH, or an RSA JWK) are still accepted so existing deployments keep decrypting, and the server warns while one is the
+encryption key; see [Rotating from an RSA master key](../operations/encryption-keys.md#rotating-from-an-rsa-master-key).
+
 For local development, leave `server.master_keys` unset and persist
-`server.data_dir`: the server generates an RSA master key at
-`<server.data_dir>/master-keys/master-key.pem` and reuses it on subsequent starts.
+`server.data_dir`: the server generates an AES-256 master key at
+`<server.data_dir>/master-keys/master-key.jwk` and reuses it on subsequent starts. A data directory that already holds
+the RSA `master-key.pem` an older server generated keeps using it.
 
 For anything else, turn that generation off with `server.generate_master_key: false` (or
 `--disable-master-key-generation`, which outranks the file and the environment). A start with no key then fails with an

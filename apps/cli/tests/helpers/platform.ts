@@ -467,8 +467,8 @@ export function usePlatformMock(): PlatformMock {
       const isSignupPolicy = (policy: unknown) =>
         typeof policy === "object" &&
         policy !== null &&
-        "operation" in policy &&
-        policy.operation === "user.create";
+        "policy" in policy &&
+        policy.policy === "sign_up";
       // A handler that answers nothing leaves the request to the platform's own.
       server.use(
         http.post("*/policies/evaluate", async ({ request }) => {

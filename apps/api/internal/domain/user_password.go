@@ -41,8 +41,8 @@ func ErrUserPasswordHashingBusy() Error {
 
 // PasswordPolicyViolations is the client-facing detail of
 // [ErrUserPasswordPolicyViolation]: every failed rule keyed by name with the
-// value of the setting it is named after, e.g. {"min_length": 12}, the same
-// shape as a flow field's validation.
+// value of the setting it reads, e.g. {"min_length": 12}, the same shape as a
+// flow field's validation.
 type PasswordPolicyViolations struct {
 	Violations map[string]any `json:"violations"`
 }
