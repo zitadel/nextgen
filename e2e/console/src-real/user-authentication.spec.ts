@@ -27,9 +27,11 @@ test("reads a user's password, passkeys and linked accounts on the session", asy
 
   await page.getByRole("tab", { name: "Authentication" }).click();
   const panel = page.getByRole("tabpanel");
-  // The seed sets every user's password.
-  await expect(panel.getByText(/^Set /)).toBeVisible();
-  await expect(panel.getByText("Not set up")).toBeVisible();
+  // The seed sets every user's password, and registers no passkey.
+  await expect(panel.getByText("Set", { exact: true })).toBeVisible();
+  await expect(
+    panel.getByRole("region", { name: "Passkeys" }).getByText("No passkeys registered."),
+  ).toBeVisible();
   // A seeded user has signed in through no provider; the link list itself is
   // what has to come back.
   await expect(panel.getByText("None linked")).toBeVisible();

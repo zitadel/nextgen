@@ -1,0 +1,39 @@
+---
+title: useSession
+description: Read whether a user is signed in, and who, from Nuxt components.
+---
+
+`useSession()` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where the stock `ZitadelSession` card is not enough.
+
+## Usage
+
+```vue
+<script setup lang="ts">
+import { useSession } from "@zitadel/sdk-nuxt/components";
+
+const { status, session } = useSession();
+</script>
+
+<template>
+  <span v-if="status === 'loading'" />
+  <span v-else-if="status === 'error'" role="alert">Session unavailable</span>
+  <a v-else-if="status === 'authenticated'" href="/profile">
+    {{ session?.display ?? session?.identifier ?? "Account" }}
+  </a>
+  <a v-else href="/login">Sign in</a>
+</template>
+```
+
+`status`, `session`, `error` and `isRefreshing` are read-only refs, so destructuring the result keeps them reactive. `refresh` is a plain function.
+
+## Setup
+
+The module registers a plugin that calls `configureZitadel()` from the public runtime configuration, so you do not call it yourself. Set the project ID in `NUXT_PUBLIC_ZITADEL_PROJECT_ID` (or `runtimeConfig.public.zitadelProjectId`). See [wire the SDK into your app](/docs/sdks/nuxt#wire-the-sdk-into-your-app).
+
+## Result
+
+The hook returns `status`, `session`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.
+
+## Server and hydration
+
+On a server, and during hydration, the hook reports `loading` and reads nothing, as [Session and user hooks](/docs/sdks/hooks#server-and-hydration) explains. To check the session while rendering on the server, use `useAuth()`. Enforce access on the server as well.

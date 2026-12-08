@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/date";
 import { fetchUserDetail } from "@/features/users/api";
 import { UserAuthentication } from "@/features/users/components/user-authentication";
+import { UserPasskeys } from "@/features/users/components/user-passkeys";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { field } from "@/lib/record";
 import {
@@ -142,7 +143,7 @@ function UserDetail() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="authentication">
+        <TabsContent value="authentication" className={DETAIL_STACK}>
           <DetailSection
             title="Authentication"
             description={
@@ -152,11 +153,11 @@ function UserDetail() {
           >
             <UserAuthentication
               passwordSetAt={passwordSetAt}
-              passkeys={passkeys}
               identityLinks={identityLinks}
               idps={idps}
             />
           </DetailSection>
+          <UserPasskeys passkeys={passkeys} />
         </TabsContent>
       </Tabs>
     </Page>

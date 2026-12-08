@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 
-import { SHEET_CHOICE_CARD, SHEET_LABEL_ROW, SHEET_LEGEND } from "@/components/form-sheet";
+import { SHEET_LABEL_ROW, SHEET_LEGEND } from "@/components/form-sheet";
+import { RadioBox } from "@/components/radio-box";
 import { Badge } from "@/components/ui/badge";
 import {
   Combobox,
@@ -12,18 +13,16 @@ import {
 } from "@/components/ui/combobox";
 import {
   Field,
-  FieldContent,
   FieldDescription,
   FieldError,
   FieldLabel,
   FieldLegend,
   FieldSet,
-  FieldTitle,
 } from "@/components/ui/field";
 import { FieldOptionalIndicator } from "@/components/ui/field-optional-indicator";
 import { InlineCode } from "@/components/ui/inline-code";
 import { Input } from "@/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { EVENT_TYPE_GROUPS } from "@/features/events/model";
 
 import { describeEventTypes, type WebhookDraft, type WebhookRefusal } from "../model";
@@ -122,43 +121,23 @@ export function WebhookFields({
           value={draft.all ? "all" : "selected"}
           onValueChange={(value) => onChange({ ...draft, all: value === "all" })}
         >
-          <FieldLabel htmlFor={`${id}-all`} className={SHEET_CHOICE_CARD}>
-            <Field orientation="horizontal" className="items-start">
-              <RadioGroupItem
-                value="all"
-                id={`${id}-all`}
-                aria-labelledby={`${id}-all-title`}
-                aria-describedby={`${id}-all-note`}
-              />
-              <FieldContent className="gap-1">
-                <FieldTitle id={`${id}-all-title`} className="leading-none font-medium">
-                  All events
-                </FieldTitle>
-                <FieldDescription id={`${id}-all-note`} className="leading-5">
-                  Every event type, including types added later. API requests,{" "}
-                  <InlineCode>request.api</InlineCode>, are left out.
-                </FieldDescription>
-              </FieldContent>
-            </Field>
-          </FieldLabel>
-          <FieldLabel htmlFor={`${id}-selected`} className={SHEET_CHOICE_CARD}>
-            <Field orientation="horizontal" className="items-start">
-              <RadioGroupItem
-                value="selected"
-                id={`${id}-selected`}
-                aria-labelledby={`${id}-selected-title`}
-                aria-describedby={`${id}-selected-note`}
-              />
-              <FieldContent className="gap-1">
-                <FieldTitle id={`${id}-selected-title`} className="leading-none font-medium">
-                  Selected events
-                </FieldTitle>
-                <FieldDescription id={`${id}-selected-note`} className="leading-5">
-                  Only the event types you choose.
-                </FieldDescription>
-              </FieldContent>
-            </Field>
-          </FieldLabel>
+          <RadioBox
+            value="all"
+            label="All events"
+            description={
+              <>
+                Every event type, including types added later. API requests,{" "}
+                <InlineCode>request.api</InlineCode>, are left out.
+              </>
+            }
+            control="start"
+          />
+          <RadioBox
+            value="selected"
+            label="Selected events"
+            description="Only the event types you choose."
+            control="start"
+          />
         </RadioGroup>
         {!draft.all && (
           <EventTypesField
