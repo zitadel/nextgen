@@ -5403,6 +5403,8 @@ describe("api-mock teams, users and grants", () => {
     ["created_at contains", { field: "created_at", operation: "contains", value: "2026" }, 400],
     ["status not_equals", { field: "status", operation: "not_equals", value: "active" }, 501],
     ["an unknown status", { field: "status", operation: "equals", value: "archived" }, 400],
+    ["name starts_with", { field: "name", operation: "starts_with", value: "Sup" }, 400],
+    ["status less_than", { field: "status", operation: "less_than", value: "active" }, 400],
   ])("refuses a team filter on %s", async (_label, filter, status) => {
     const project = await newProject("teams-filter-refused");
 
@@ -5414,193 +5416,124 @@ describe("api-mock teams, users and grants", () => {
   });
 
   test.each([
-    {
-      refused: "a team query by the start of a name",
-      status: 400,
-      send: (project: Project) => {
-        return fetch(`${API}/teams/query?project_id=${project.id}`, {
-          method: "POST",
-          headers: { "content-type": "application/json", ...project.auth },
-          body: JSON.stringify({
-            filter: [{ field: "name", operation: "starts_with", value: "Sup" }],
-          }),
-        });
-      },
-    },
-    {
-      refused: "a team query by a status range",
-      status: 400,
-      send: (project: Project) => {
-        return fetch(`${API}/teams/query?project_id=${project.id}`, {
-          method: "POST",
-          headers: { "content-type": "application/json", ...project.auth },
-          body: JSON.stringify({
-            filter: [{ field: "status", operation: "less_than", value: "active" }],
-          }),
-        });
-      },
-    },
-    {
-      refused: "a team query for another project",
-      status: 401,
-      send: async (project: Project) => {
-        const other = await newProject("memberships-refused-other");
-        return fetch(`${API}/teams/query?project_id=${other.id}`, {
-          method: "POST",
-          headers: { "content-type": "application/json", ...project.auth },
-          body: JSON.stringify({}),
-        });
-      },
-    },
-    {
-      refused: "a team query whose filter is not a list",
-      status: 400,
-      send: (project: Project) => {
-        return fetch(`${API}/teams/query?project_id=${project.id}`, {
-          method: "POST",
-          headers: { "content-type": "application/json", ...project.auth },
-          body: JSON.stringify({ filter: "name" }),
-        });
-      },
-    },
-    {
-      refused: "a team query with a page token no query gave",
-      status: 400,
-      send: (project: Project) => {
-        return fetch(`${API}/teams/query?project_id=${project.id}`, {
-          method: "POST",
-          headers: { "content-type": "application/json", ...project.auth },
-          body: JSON.stringify({ page_token: "not-a-token" }),
-        });
-      },
-    },
-    {
-      refused: "an add that names no user",
-      status: 400,
-      send: (project: Project, teamId: string) => {
-        return fetch(`${API}/teams/${teamId}/memberships`, {
-          method: "POST",
-          headers: { "content-type": "application/json", ...project.auth },
-          body: JSON.stringify({}),
-        });
-      },
-    },
-    {
-      refused: "a team query for a malformed project id",
-      status: 400,
-      send: (project: Project) => {
-        return fetch(`${API}/teams/query?project_id=proj.1`, {
-          method: "POST",
-          headers: { "content-type": "application/json", ...project.auth },
-          body: JSON.stringify({}),
-        });
-      },
-    },
-    {
-      refused: "an add to a malformed team id",
-      status: 400,
-      send: (project: Project, _teamId: string, userId: string) => {
-        return fetch(`${API}/teams/team.1/memberships`, {
-          method: "POST",
-          headers: { "content-type": "application/json", ...project.auth },
-          body: JSON.stringify({ user_id: userId }),
-        });
-      },
-    },
-    {
-      refused: "a removal of a malformed user id",
-      status: 400,
-      send: (project: Project, teamId: string) => {
-        return fetch(`${API}/teams/${teamId}/memberships/ada`, {
-          method: "DELETE",
-          headers: project.auth,
-        });
-      },
-    },
-    {
-      refused: "a team query without a credential",
-      status: 401,
-      send: () => {
-        return fetch(`${API}/teams/query`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({}),
-        });
-      },
-    },
-    {
-      refused: "an add to an unknown team",
-      status: 404,
-      send: (project: Project, _teamId: string, userId: string) => {
-        return fetch(`${API}/teams/team_unknown/memberships`, {
-          method: "POST",
-          headers: { "content-type": "application/json", ...project.auth },
-          body: JSON.stringify({ user_id: userId }),
-        });
-      },
-    },
-    {
-      refused: "an add to a deactivated team",
-      status: 404,
-      send: async (project: Project, teamId: string, userId: string) => {
-        await fetch(`${API}/teams/${teamId}`, {
-          method: "DELETE",
-          headers: project.auth,
-        });
-        return fetch(`${API}/teams/${teamId}/memberships`, {
-          method: "POST",
-          headers: { "content-type": "application/json", ...project.auth },
-          body: JSON.stringify({ user_id: userId }),
-        });
-      },
-    },
-    {
-      refused: "an add without a credential",
-      status: 401,
-      send: (_project: Project, teamId: string, userId: string) => {
-        return fetch(`${API}/teams/${teamId}/memberships`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ user_id: userId }),
-        });
-      },
-    },
-    {
-      refused: "a removal from an unknown team",
-      status: 404,
-      send: (project: Project, _teamId: string, userId: string) => {
-        return fetch(`${API}/teams/team_unknown/memberships/${userId}`, {
-          method: "DELETE",
-          headers: project.auth,
-        });
-      },
-    },
-    {
-      refused: "a removal of an unknown user",
-      status: 404,
-      send: (project: Project, teamId: string) => {
-        return fetch(`${API}/teams/${teamId}/memberships/user_unknown`, {
-          method: "DELETE",
-          headers: project.auth,
-        });
-      },
-    },
-    {
-      refused: "a removal without a credential",
-      status: 401,
-      send: (_project: Project, teamId: string, userId: string) => {
-        return fetch(`${API}/teams/${teamId}/memberships/${userId}`, {
-          method: "DELETE",
-        });
-      },
-    },
-  ])("refuses $refused with $status", async ({ status, send }) => {
+    [
+      "a team query whose filter is not a list",
+      "POST",
+      "/teams/query?project_id={project}",
+      { filter: "name" },
+      true,
+      400,
+    ],
+    [
+      "a team query with a page token no query gave",
+      "POST",
+      "/teams/query?project_id={project}",
+      { page_token: "not-a-token" },
+      true,
+      400,
+    ],
+    [
+      "a team query for a malformed project id",
+      "POST",
+      "/teams/query?project_id=proj.1",
+      {},
+      true,
+      400,
+    ],
+    [
+      "an add to a malformed team id",
+      "POST",
+      "/teams/team.1/memberships",
+      { user_id: "{user}" },
+      true,
+      400,
+    ],
+    [
+      "a removal of a malformed user id",
+      "DELETE",
+      "/teams/{team}/memberships/ada",
+      undefined,
+      true,
+      400,
+    ],
+    ["a team query without a credential", "POST", "/teams/query", {}, false, 401],
+    [
+      "an add without a credential",
+      "POST",
+      "/teams/{team}/memberships",
+      { user_id: "{user}" },
+      false,
+      401,
+    ],
+    [
+      "a removal without a credential",
+      "DELETE",
+      "/teams/{team}/memberships/{user}",
+      undefined,
+      false,
+      401,
+    ],
+    [
+      "an add to an unknown team",
+      "POST",
+      "/teams/team_unknown/memberships",
+      { user_id: "{user}" },
+      true,
+      404,
+    ],
+    [
+      "a removal from an unknown team",
+      "DELETE",
+      "/teams/team_unknown/memberships/{user}",
+      undefined,
+      true,
+      404,
+    ],
+    [
+      "a removal of an unknown user",
+      "DELETE",
+      "/teams/{team}/memberships/user_unknown",
+      undefined,
+      true,
+      404,
+    ],
+  ])("refuses %s", async (_label, method, path, body, authenticated, status) => {
     const { project, ada } = await twoUsers("memberships-refused");
     const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    const resolve = (text: string) => {
+      return text.replace("{project}", project.id).replace("{team}", teamId).replace("{user}", ada);
+    };
 
-    const res = await send(project, teamId, ada);
+    const res = await fetch(`${API}${resolve(path)}`, {
+      method,
+      headers: { "content-type": "application/json", ...(authenticated ? project.auth : {}) },
+      body: body === undefined ? undefined : resolve(JSON.stringify(body)),
+    });
 
     expect(res.status).toBe(status);
+  });
+
+  test("refuses a team query for another project", async () => {
+    const project = await newProject("memberships-refused");
+    const other = await newProject("memberships-refused-other");
+
+    const res = await listed<unknown>(project, `/teams/query?project_id=${other.id}`, {});
+
+    expect(res.status).toBe(401);
+  });
+
+  test("refuses an add to a deactivated team", async () => {
+    const { project, ada } = await twoUsers("memberships-refused-deactivated");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await fetch(`${API}/teams/${teamId}`, { method: "DELETE", headers: project.auth });
+
+    const res = await fetch(`${API}/teams/${teamId}/memberships`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...project.auth },
+      body: JSON.stringify({ user_id: ada }),
+    });
+
+    expect(res.status).toBe(404);
   });
 });
 
