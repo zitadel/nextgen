@@ -62,28 +62,30 @@ func TestCellClaimAnswersCarryResultsAndRefusals(t *testing.T) {
 	assert.Equal(t, http.StatusServiceUnavailable, status, "a fault stays a fault, never a refusal")
 }
 
-type renamingProjects struct {
+type describedProjects struct {
 	service.ProjectService
-	got service.UpdateProjectRequest
+	service.ProjectRegistry
+	id, name string
+	origins  []domain.Origin
 }
 
-func (p *renamingProjects) Update(_ context.Context, req service.UpdateProjectRequest) (*domain.Project, error) {
-	p.got = req
-	return &domain.Project{ID: req.ID, Name: *req.Name}, nil
+func (p *describedProjects) Describe(_ context.Context, id, name string, origins []domain.Origin) error {
+	p.id, p.name, p.origins = id, name, origins
+	return nil
 }
 
-// TestCellRenameRenamesTheStub: a cell's word that its project secret renamed
-// the project renames the control plane's stub, and nothing else.
-func TestCellRenameRenamesTheStub(t *testing.T) {
-	projects := &renamingProjects{}
+// TestCellDescribeWritesTheRegistryEntry: a cell's word on its project's name
+// and origins goes into the control plane's registry entry, and nothing else.
+func TestCellDescribeWritesTheRegistryEntry(t *testing.T) {
+	projects := &describedProjects{}
 	answer := CellClaimAnswerer(&stubClaims{}, projects)
-	status, body := answer(context.Background(), cell.ClaimQuestion{Op: "rename", ProjectID: "proj_1", Name: "Renamed"})
+	origins := []domain.Origin{{Pattern: "https://app.example.com", Kind: domain.OriginKindPrimary}}
+	status, body := answer(context.Background(), cell.ClaimQuestion{Op: "describe", ProjectID: "proj_1", Name: "Renamed", Origins: origins})
 	require.Equal(t, http.StatusOK, status)
 	var reply cellClaimReply
 	require.NoError(t, json.Unmarshal(body, &reply))
 	assert.Nil(t, reply.Error)
-	assert.Equal(t, "proj_1", projects.got.ID)
-	require.NotNil(t, projects.got.Name)
-	assert.Equal(t, "Renamed", *projects.got.Name)
-	assert.Nil(t, projects.got.PasswordHashPolicy)
+	assert.Equal(t, "proj_1", projects.id)
+	assert.Equal(t, "Renamed", projects.name)
+	assert.Equal(t, origins, projects.origins)
 }

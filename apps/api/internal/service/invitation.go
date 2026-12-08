@@ -122,7 +122,7 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	}
 	var encryptedMetadata *string
 	if input.Metadata != nil {
-		encryptedMetadata, err = s.encryptMetadata(ctx, input.ProjectID, input.Metadata)
+		encryptedMetadata, err = s.encryptMetadata(ctx, input.Metadata)
 		if err != nil {
 			return nil, err
 		}
@@ -620,12 +620,15 @@ func validateCreateInvitation(input *CreateInvitationInput) error {
 	return nil
 }
 
-func (s *InvitationService) encryptMetadata(ctx context.Context, projectID string, metadata *domain.InvitationMetadata) (*string, error) {
+// encryptMetadata encrypts an invitation's metadata with the platform
+// project's key: invitations are the platform's (who may act on a project),
+// and a control plane holds no keys of the projects its cells hold (D94).
+func (s *InvitationService) encryptMetadata(ctx context.Context, metadata *domain.InvitationMetadata) (*string, error) {
 	plain, err := json.Marshal(metadata)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to encode invitation metadata")
 	}
-	crypter, err := s.keys.GetProjectCrypter(ctx, projectID, domain.EncryptionKeyPurposeSecret)
+	crypter, err := s.keys.GetProjectCrypter(ctx, s.platformProjectID, domain.EncryptionKeyPurposeSecret)
 	if err != nil {
 		return nil, err
 	}

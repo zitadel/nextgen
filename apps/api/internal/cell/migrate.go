@@ -13,8 +13,9 @@ import (
 const migrateLockKey = "zitadel_nextgen.cell_migrate"
 
 // migrate creates the cell tables in the database NEXTGEN_CELL_DIRECTORY_DSN
-// names on a control plane: the directory, the heartbeat and epoch cells
-// read, and the cp_read_v1 views. On a cell, whose own database the variable
+// names on a control plane: it moves the old directory onto the project
+// registry (registryDDL), and makes the heartbeat and epoch cells read, and
+// the cp_read_v1 views. On a cell, whose own database the variable
 // names, it creates the queue of events for the control plane. The
 // server's migrate
 // command runs it with the database migrations, at deploy and never when a
@@ -50,7 +51,7 @@ func migrate(ctx context.Context, cfg Config) error {
 	}
 	// The read views come last, after every table they cover exists (the
 	// server's migrations ran first).
-	steps := []string{directoryDDL, heartbeatDDL, readViewsDDL}
+	steps := []string{registryDDL, heartbeatDDL, readViewsDDL}
 	if cfg.IsCell() {
 		// A cell's own database holds one cell table: the queue of events
 		// for the control plane (events.go).

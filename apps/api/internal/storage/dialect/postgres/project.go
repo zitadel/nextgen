@@ -14,7 +14,13 @@ import (
 	storageproject "github.com/zitadel/nextgen/internal/storage/project"
 )
 
-const createProjectStmt = `INSERT INTO zitadel_nextgen.projects (id, name, password_hash_policy) VALUES ($1, $2, $3) RETURNING id, created_at, updated_at`
+// createProjectStmt writes the project's registry entry with the project, in
+// one statement: the project row hangs off the entry (D94).
+const createProjectStmt = `WITH entry AS (
+	INSERT INTO zitadel_nextgen.project_registry (project_id, name) VALUES ($1, $2) RETURNING project_id
+)
+INSERT INTO zitadel_nextgen.projects (id, name, password_hash_policy) SELECT project_id, $2, $3 FROM entry
+RETURNING id, created_at, updated_at`
 
 type projectStatements struct{ statement }
 
@@ -57,18 +63,32 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 }
 
 const (
-	deleteByIDProjectStmt = `DELETE FROM zitadel_nextgen.projects WHERE id = $1`
-	projectQuery          = "SELECT id, name, password_hash_policy, created_at, updated_at FROM zitadel_nextgen.projects"
+	// deleteByIDProjectStmt removes the project's registry entry: the project
+	// and everything that hangs off either cascade from it.
+	deleteByIDProjectStmt = `DELETE FROM zitadel_nextgen.project_registry WHERE project_id = $1`
 
-	// FOR NO KEY UPDATE holds the project row until the transaction ends. A
-	// second caller waits here, then reads the first one's result. A plain SELECT
-	// would not wait at READ COMMITTED, and FOR UPDATE would also hold up every
-	// insert that references the project through a foreign key.
-	lockProjectStmt = `SELECT id FROM zitadel_nextgen.projects WHERE id = $1 FOR NO KEY UPDATE`
+	// projectsSource is every project a read can name: the ones this
+	// database holds, and the active registry entries of projects a cell
+	// holds (a control plane's, D94), which have no settings of their own. It
+	// keeps the projects table's name, so a filter, an order and a column
+	// that names projects.id read it unchanged.
+	projectsSource = `(SELECT id, name, password_hash_policy, created_at, updated_at, '' AS cell FROM zitadel_nextgen.projects
+UNION ALL SELECT project_id, name, NULL, created_at, updated_at, cell FROM zitadel_nextgen.project_registry
+WHERE cell <> '' AND state = 'active') AS projects`
+	projectQuery = `SELECT id, name, password_hash_policy, created_at, updated_at, cell FROM ` + projectsSource
+
+	// FOR NO KEY UPDATE holds the project's registry entry until the
+	// transaction ends: a control plane locks a project a cell holds, whose
+	// members and invitations it keeps, by its entry. A second caller waits
+	// here, then reads the first one's result. A plain SELECT would not wait
+	// at READ COMMITTED, and FOR UPDATE would also hold up every insert that
+	// references the entry through a foreign key.
+	lockProjectStmt = `SELECT project_id FROM zitadel_nextgen.project_registry WHERE project_id = $1 AND state = 'active' FOR NO KEY UPDATE`
 )
 
 // DeleteProjectByID implements [service.ProjectStatements].
-// resource_scope_index rows for this project cascade via the project_id FK.
+// The project, its resource_scope_index rows and the rest cascade from its
+// registry entry.
 func (ps projectStatements) DeleteProjectByID(ctx context.Context, id string) (bool, error) {
 	tag, err := ps.client.Exec(ctx, deleteByIDProjectStmt, id)
 	if err != nil {
@@ -101,7 +121,10 @@ func (ps projectStatements) GetProjectByID(ctx context.Context, id string) (*dom
 }
 
 const (
-	updateProjectStmt                = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, created_at, updated_at`
+	updateProjectStmt = `WITH entry AS (
+	UPDATE zitadel_nextgen.project_registry SET name = $2, updated_at = now() WHERE project_id = $1
+)
+UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, created_at, updated_at`
 	setProjectPasswordHashPolicyStmt = `UPDATE zitadel_nextgen.projects SET password_hash_policy = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
 )
 
@@ -167,19 +190,24 @@ func (ps projectStatements) ListProjects(ctx context.Context, filter *database.L
 	}, nil
 }
 
+// hydrateOrigins reads the origins of a project this database holds from its
+// origins, and those of a project a cell holds from its registry entry.
 func (ps projectStatements) hydrateOrigins(ctx context.Context, projects ...*domain.Project) error {
-	if len(projects) == 0 {
-		return nil
+	local, remote := storageproject.SplitByCell(projects)
+	if len(local) > 0 {
+		ids := make([]string, len(local))
+		for i, p := range local {
+			ids[i] = p.ID
+		}
+		listed, err := newOriginStatements(ps.client).ListOrigins(ctx, storageproject.ListOriginsOptions(ids))
+		if err != nil {
+			return err
+		}
+		storageproject.AssignOrigins(local, listed.Items)
 	}
-	ids := make([]string, len(projects))
-	for i, p := range projects {
-		ids[i] = p.ID
+	if len(remote) > 0 {
+		return newProjectRegistryStatements(ps.client).hydrateEntryOrigins(ctx, remote)
 	}
-	listed, err := newOriginStatements(ps.client).ListOrigins(ctx, storageproject.ListOriginsOptions(ids))
-	if err != nil {
-		return err
-	}
-	storageproject.AssignOrigins(projects, listed.Items)
 	return nil
 }
 
@@ -187,11 +215,12 @@ func (ps projectStatements) scanProject(row pgx.CollectableRow) (*domain.Project
 	return ps.scanProjectWith(row)
 }
 
-// scanProjectWith scans a project row followed by the extra columns.
+// scanProjectWith scans a project row (projectQuery's columns) followed by
+// the extra columns.
 func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any) (*domain.Project, error) {
 	project := new(domain.Project)
 	var policy []byte
-	if err := row.Scan(append([]any{&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt}, extra...)...); err != nil {
+	if err := row.Scan(append([]any{&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt, &project.Cell}, extra...)...); err != nil {
 		return nil, err
 	}
 	decoded, err := storageproject.UnmarshalPasswordHashPolicy(policy)
@@ -207,9 +236,11 @@ func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any
 // column, in one round trip. GetProject runs it only when asked for the owning
 // team: GetProjectByID runs on hot paths and stays a plain read.
 func writeProjectWithOwningTeam(c *statementCompiler, id string) {
-	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, (")
+	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, cell, (")
 	authz.WriteActiveOwningTeamID(c, postgresAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
-	c.WriteString(") FROM zitadel_nextgen.projects WHERE id = ")
+	c.WriteString(") FROM ")
+	c.WriteString(projectsSource)
+	c.WriteString(" WHERE id = ")
 	c.WriteArg(id)
 }
 

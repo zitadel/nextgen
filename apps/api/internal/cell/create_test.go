@@ -20,15 +20,24 @@ func TestOnlyTheControlPlaneCreatesInACell(t *testing.T) {
 	eu1 := Config{Self: "eu1", HopKey: cp.hopKey("eu1")}
 	now := time.Now()
 	body := []byte(`{"name":"acme"}`)
-	v, err := cp.SignCreate("eu1", now, body)
+	v, err := cp.SignCreate("eu1", "proj_acme", now, body)
 	require.NoError(t, err)
-	require.NoError(t, eu1.VerifyCreate(v, now, body))
-	assert.Error(t, eu1.VerifyCreate(v, now, []byte(`{"name":"other"}`)), "bound to the body")
-	assert.Error(t, eu1.VerifyCreate(v, now.Add(time.Minute), body), "expires")
-	us, _ := cp.SignCreate("us1", now, body)
-	assert.Error(t, eu1.VerifyCreate(us, now, body), "us1's create is not eu1's")
-	_, err = eu1.SignCreate("eu1", now, body)
+	id, err := eu1.VerifyCreate(v, now, body)
+	require.NoError(t, err)
+	assert.Equal(t, "proj_acme", id, "the create names the id the control plane reserved")
+	_, err = eu1.VerifyCreate(v, now, []byte(`{"name":"other"}`))
+	assert.Error(t, err, "bound to the body")
+	_, err = eu1.VerifyCreate(v, now.Add(time.Minute), body)
+	assert.Error(t, err, "expires")
+	_, err = eu1.VerifyCreate(strings.Replace(v, "proj_acme", "proj_other", 1), now, body)
+	assert.Error(t, err, "bound to the id")
+	us, _ := cp.SignCreate("us1", "proj_acme", now, body)
+	_, err = eu1.VerifyCreate(us, now, body)
+	assert.Error(t, err, "us1's create is not eu1's")
+	_, err = eu1.SignCreate("eu1", "proj_acme", now, body)
 	assert.Error(t, err, "a cell cannot sign a create")
+	_, err = cp.SignCreate("eu1", "", now, body)
+	assert.Error(t, err, "a create names its project")
 
 	for _, c := range []struct {
 		header string
@@ -48,6 +57,7 @@ func TestOnlyTheControlPlaneCreatesInACell(t *testing.T) {
 		}
 		require.True(t, ok)
 		assert.Empty(t, r2.Header.Get(CreateHeader), "the header goes no further")
+		assert.Equal(t, "proj_acme", CreateID(r2.Context()), "the handler creates under the reserved id")
 		got, _ := io.ReadAll(r2.Body)
 		assert.Equal(t, body, got, "the body is read again downstream")
 	}
@@ -64,7 +74,7 @@ func TestSignedCreateWithoutPrefixIsServedByTheCell(t *testing.T) {
 	// No route to anywhere: a relay would fail the test instead of looping.
 	us1 := Config{Self: "us1", Cells: []string{"eu1", "us1"}, HopKey: cp.hopKey("us1"), Base: "http://127.0.0.1:1"}
 	body := []byte(`{"name":"acme","residency":"us"}`)
-	signed, err := cp.SignCreate("us1", time.Now(), body)
+	signed, err := cp.SignCreate("us1", "proj_acme", time.Now(), body)
 	require.NoError(t, err)
 
 	served := false
@@ -97,8 +107,8 @@ func TestNoHopSecretTrustsNothing(t *testing.T) {
 	now := time.Now()
 	ts := strconv.FormatInt(now.Unix(), 10)
 	body := []byte(`{"name":"x"}`)
-	create := "eu1." + ts + "." + forged("cell-create:eu1."+ts+"."+bodyHash(body))
-	if err := bare.VerifyCreate(create, now, body); err == nil {
+	create := "eu1.proj_x." + ts + "." + forged("cell-create:eu1.proj_x."+ts+"."+bodyHash(body))
+	if _, err := bare.VerifyCreate(create, now, body); err == nil {
 		t.Fatal("a create signed with the empty secret's key was taken")
 	}
 	r := httptest.NewRequest(http.MethodGet, "/", nil)

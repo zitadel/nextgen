@@ -21,6 +21,13 @@ func SeedProjectsTiedAt(ctx context.Context, pool database.Pool, ids []string, c
 	nanos := createdAt.UnixNano()
 	for _, id := range ids {
 		_, err := p.sqlDB.ExecContext(ctx,
+			`INSERT INTO project_registry (project_id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`,
+			id, "project-"+id, nanos, nanos,
+		)
+		if err != nil {
+			return err
+		}
+		_, err = p.sqlDB.ExecContext(ctx,
 			`INSERT INTO projects (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`,
 			id, "project-"+id, nanos, nanos,
 		)

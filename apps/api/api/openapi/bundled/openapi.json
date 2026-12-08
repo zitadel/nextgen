@@ -46394,6 +46394,9 @@
                   "$ref": "#/components/schemas/not_implemented"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-cell_forbidden"
+                },
+                {
                   "$ref": "#/components/schemas/proj-not_found"
                 },
                 {
@@ -46413,6 +46416,7 @@
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
+                  "proj.cell_forbidden": "#/components/schemas/proj-cell_forbidden",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "proj.permission_denied": "#/components/schemas/proj-permission_denied",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -46432,6 +46436,9 @@
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
+              },
+              "proj.cell_forbidden": {
+                "$ref": "#/components/examples/proj-cell_forbidden"
               },
               "proj.not_found": {
                 "$ref": "#/components/examples/proj-not_found"

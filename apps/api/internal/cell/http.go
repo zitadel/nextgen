@@ -113,6 +113,11 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				}
 				return
 			}
+			// The control plane removing a project it abandoned (D94).
+			if r.URL.Path == AbandonPath && r.Method == http.MethodPost {
+				serveAbandon(w, r, cfg)
+				return
+			}
 			route := "edge"
 			if cfg.relayedTo(r, cfg.Self, time.Now()) {
 				route = "relay"
@@ -662,7 +667,7 @@ var ErrUnauthenticated = errors.New("cell: the credential is no longer valid")
 // names the person in place of the caller's credential, and copies the
 // answer back. The hop grants nothing: the cell's Check decides what the
 // person may do. A caller who is no person
-// is refused: the control plane's stub of the project is not the project.
+// is refused: the control plane holds only the project's registry entry.
 func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, projectID string) {
 	find := c.cfg.personOf()
 	if find == nil {
@@ -683,7 +688,7 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 		// No credential at all (cookies that are no session, such as an
 		// edge's own, are none): the control plane's own 401. Anything else
 		// (a secret, a team key, a token short of a scope) is not served from
-		// its stub of a cell project.
+		// a cell project's registry entry.
 		if r.Header.Get("Authorization") == "" && !hasSessionCookie(r) {
 			c.next.ServeHTTP(w, r)
 			return
@@ -1110,15 +1115,16 @@ func secretOf(r *http.Request) (cellID, projectID string, ok bool) {
 	return secret.Cell, secret.Project, ok
 }
 
-// createIn creates a project in a cell, as the cloud sign-up does there (no
-// person's credential: the project starts unowned in the cell; the control
-// plane's stub carries its owner). The control plane signs the create for
-// the cell and its body (CreateHeader); a cell refuses a create without it.
-// It returns the cell's answer as it came.
-func createIn(ctx context.Context, cfg Config, cellID string, request any) (int, []byte, error) {
+// createIn creates a project in a cell under the id the control plane
+// reserved for it (D94), as the cloud sign-up does there: no person's
+// credential, so the project starts unowned in the cell, and the control
+// plane's registry entry carries its owner. The control plane signs the
+// create for the cell, the id and the body (CreateHeader); a cell refuses a
+// create without it. It returns the cell's answer as it came.
+func createIn(ctx context.Context, cfg Config, cellID, projectID string, request any) (int, []byte, error) {
 	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
 		Start(ctx, "cell.create "+cellID, trace.WithSpanKind(trace.SpanKindClient),
-			trace.WithAttributes(attribute.String("zitadel.cell.target", cellID)))
+			trace.WithAttributes(attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID)))
 	defer span.End()
 	payload, err := json.Marshal(request)
 	if err != nil {
@@ -1131,49 +1137,57 @@ func createIn(ctx context.Context, cfg Config, cellID string, request any) (int,
 	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
-	create, err := cfg.SignCreate(cellID, time.Now(), payload)
+	create, err := cfg.SignCreate(cellID, projectID, time.Now(), payload)
 	if err != nil {
 		return 0, nil, err
 	}
 	req.Header.Set(CreateHeader, create)
-	if cfg.Bypass != "" {
-		req.Header.Set(bypassHeader, cfg.Bypass)
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return 0, nil, err
-	}
-	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
-	return resp.StatusCode, b, err
+	return send(req, cfg, span)
 }
 
-// updateIn sends a project update the control plane made for person on to
-// the project's cell, which holds the project's settings (its password
-// hashing among them): a hop for that one PATCH, so the cell's Check decides
-// as it would for the person's own request.
-func updateIn(ctx context.Context, cfg Config, cellID, projectID string, person Person, request any) (int, []byte, error) {
+// hopIn sends a request about a project the control plane makes for person
+// on to the project's cell: a hop for that one request, so the cell's Check
+// decides as it would for the person's own request. The control plane
+// answers a project's own record (its GET and PATCH) itself, with the owner
+// it keeps, from what the cell holds: its settings (password hashing among
+// them), name and origins.
+func hopIn(ctx context.Context, cfg Config, cellID, projectID string, person Person, method string, request any) (int, []byte, error) {
 	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
-		Start(ctx, "cell.update "+cellID, trace.WithSpanKind(trace.SpanKindClient),
+		Start(ctx, "cell."+strings.ToLower(method)+" "+cellID, trace.WithSpanKind(trace.SpanKindClient),
 			trace.WithAttributes(attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID)))
 	defer span.End()
-	payload, err := json.Marshal(request)
-	if err != nil {
-		return 0, nil, err
+	var payload []byte
+	if request != nil {
+		var err error
+		if payload, err = json.Marshal(request); err != nil {
+			return 0, nil, err
+		}
 	}
 	path := apiPrefix + "/projects/" + projectID
-	hop, err := cfg.SignHop(projectID, cellID, person, RequestBinding(http.MethodPatch, path, "", payload))
+	hop, err := cfg.SignHop(projectID, cellID, person, RequestBinding(method, path, "", payload))
 	if err != nil {
 		return 0, nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, cfg.CellBase(cellID)+path, bytes.NewReader(payload))
+	var body io.Reader
+	if payload != nil {
+		body = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, cfg.CellBase(cellID)+path, body)
 	if err != nil {
 		return 0, nil, err
 	}
 	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
 	req.Header.Set("Authorization", "Bearer "+hop)
-	req.Header.Set("Content-Type", "application/json")
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req.Header.Set("Accept", "application/json")
+	return send(req, cfg, span)
+}
+
+// send sends a request the control plane made for a cell, past the
+// deployment's protection, and reads the answer.
+func send(req *http.Request, cfg Config, span trace.Span) (int, []byte, error) {
 	if cfg.Bypass != "" {
 		req.Header.Set(bypassHeader, cfg.Bypass)
 	}

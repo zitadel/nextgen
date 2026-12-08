@@ -62,6 +62,12 @@ func sharedSchemaColumns(t *testing.T) []schematest.ColumnNullability {
 	cols = append(cols, schematest.ColumnNullability{Table: "auth_requests", Column: "correlation_id", Nullable: true})
 	cols = append(cols, schematest.ColumnNullability{Table: "auth_attempts", Column: "correlation_id", Nullable: true})
 	cols = append(cols, schematest.ColumnNullability{Table: "claim_challenges", Column: "correlation_id", Nullable: true})
+	for _, c := range []string{"project_id", "name", "origins", "cell", "jurisdiction", "edge_cache", "state", "created_at", "updated_at"} {
+		cols = append(cols, schematest.ColumnNullability{Table: "project_registry", Column: c})
+	}
+	// Who reserved a cell's project; NULL on the entries of projects this
+	// database holds.
+	cols = append(cols, schematest.ColumnNullability{Table: "project_registry", Column: "created_by", Nullable: true})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "project_id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "token_id"})

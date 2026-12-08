@@ -85521,6 +85521,22 @@ func (s GetProjectErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjCellForbiddenGetProjectErrorResponse:
+		e.FieldStart("code")
+		e.Str("proj.cell_forbidden")
+		{
+			s := s.ProjCellForbidden
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjNotFoundGetProjectErrorResponse:
 		e.FieldStart("code")
 		e.Str("proj.not_found")
@@ -85623,6 +85639,9 @@ func (s *GetProjectErrorResponse) Decode(d *jx.Decoder) error {
 				case "not_implemented":
 					s.Type = NotImplementedGetProjectErrorResponse
 					found = true
+				case "proj.cell_forbidden":
+					s.Type = ProjCellForbiddenGetProjectErrorResponse
+					found = true
 				case "proj.not_found":
 					s.Type = ProjNotFoundGetProjectErrorResponse
 					found = true
@@ -85663,6 +85682,10 @@ func (s *GetProjectErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case NotImplementedGetProjectErrorResponse:
 		if err := s.NotImplemented.Decode(d); err != nil {
+			return err
+		}
+	case ProjCellForbiddenGetProjectErrorResponse:
+		if err := s.ProjCellForbidden.Decode(d); err != nil {
 			return err
 		}
 	case ProjNotFoundGetProjectErrorResponse:

@@ -20,11 +20,13 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// A project's claim lives on the control plane, next to its stub: claiming
-// gives the project an owning team, and teams and grants are the control
-// plane's. The CLI starts and polls a claim with the project secret, which
+// A project's claim lives on the control plane, next to its registry
+// entry: claiming gives the project an owning team, and teams and grants are
+// the control plane's. The CLI starts and polls a claim with the project secret, which
 // only the project's cell can check (the secret's token is in the cell's
 // database). So the cell checks the secret, then asks the control plane to
 // start or read the claim for it, signed like a Check: the control plane
@@ -42,14 +44,16 @@ const claimTimeout = 3 * time.Second
 // the hash of the project secret the cell checked; the control plane keeps it
 // so only the secret that started a claim can read it.
 //
-// Op rename is the cell's word that its project secret renamed the project:
-// the control plane's stub, which the console lists, takes the new Name.
+// Op describe is the cell's word that the project's name or origins changed
+// here: the control plane's registry entry, which the console lists, takes
+// Name and Origins (D94).
 type ClaimQuestion struct {
-	Op          string `json:"op"` // init, status, rename
-	ProjectID   string `json:"project_id"`
-	ChallengeID string `json:"challenge_id,omitempty"`
-	SecretHash  string `json:"secret_hash,omitempty"`
-	Name        string `json:"name,omitempty"`
+	Op          string          `json:"op"` // init, status, describe
+	ProjectID   string          `json:"project_id"`
+	ChallengeID string          `json:"challenge_id,omitempty"`
+	SecretHash  string          `json:"secret_hash,omitempty"`
+	Name        string          `json:"name,omitempty"`
+	Origins     []domain.Origin `json:"origins,omitempty"`
 }
 
 // valid reports whether q is a question the control plane answers.
@@ -59,7 +63,7 @@ func (q ClaimQuestion) valid() bool {
 		return q.ProjectID != "" && q.SecretHash != ""
 	case "status":
 		return q.ProjectID != "" && q.SecretHash != "" && q.ChallengeID != ""
-	case "rename":
+	case "describe":
 		return q.ProjectID != "" && q.Name != ""
 	}
 	return false
@@ -90,7 +94,7 @@ func (c *controlPlane) serveClaim(w http.ResponseWriter, r *http.Request) {
 	}
 	var q ClaimQuestion
 	if err := json.Unmarshal(raw, &q); err != nil || !q.valid() {
-		writeError(w, http.StatusBadRequest, "cell.claim_invalid", "a claim question is init, status or rename for one project")
+		writeError(w, http.StatusBadRequest, "cell.claim_invalid", "a claim question is init, status or describe for one project")
 		return
 	}
 	trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("zitadel.cell.route", "claim"),

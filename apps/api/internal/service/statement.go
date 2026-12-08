@@ -29,6 +29,7 @@ type AllStatements interface {
 	ManagedIDGenerator
 	SignupProtectionStatements
 	ProjectStatements
+	ProjectRegistryStatements
 	OriginStatements
 	FlowDefinitionStatements
 	CryptoKeyStatements
@@ -113,6 +114,39 @@ type ProjectStatements interface {
 	// read. Returns
 	// [database.NoRowFoundError] when no project carries the id.
 	LockProject(ctx context.Context, id string) error
+}
+
+// ProjectRegistryStatements keep the project registry (D94): every project a
+// database knows, whether it holds the project's data or not. CreateProject,
+// UpdateProject and DeleteProjectByID keep the entry of a project the
+// database holds; these keep a control plane's entries for the projects its
+// cells hold, from the create's reservation to the entry the console lists.
+type ProjectRegistryStatements interface {
+	// ReserveProject writes entry as a reservation, minting its id when
+	// empty: nothing routes to it, lists it or grants on it until it is
+	// active.
+	ReserveProject(ctx context.Context, entry *domain.ProjectEntry) error
+	// ActivateProject makes a reservation active, with the name and origins
+	// the project's cell created it with. Returns a
+	// [database.NoRowFoundError] when no reservation carries the id (a
+	// sweeper abandoned it).
+	ActivateProject(ctx context.Context, id, name string, origins []domain.Origin) (*domain.ProjectEntry, error)
+	// AbandonProjectReservation marks a reservation abandoning, so it can no
+	// longer become active. changed is false when no reservation carries the id.
+	AbandonProjectReservation(ctx context.Context, id string) (changed bool, err error)
+	// DropProjectReservation removes an entry that is not active. changed is
+	// false when none carries the id.
+	DropProjectReservation(ctx context.Context, id string) (changed bool, err error)
+	// UnsettledProjectEntries lists at most limit entries that are not active
+	// and were reserved before before, oldest first.
+	UnsettledProjectEntries(ctx context.Context, before time.Time, limit int) ([]*domain.ProjectEntry, error)
+	// GetProjectEntry reads one entry in any state, or returns a
+	// [database.NoRowFoundError].
+	GetProjectEntry(ctx context.Context, id string) (*domain.ProjectEntry, error)
+	// DescribeProjectEntry writes the name and origins of the active entry of
+	// a project a cell holds, as its cell reports them. Returns a
+	// [database.NoRowFoundError] when there is no such entry.
+	DescribeProjectEntry(ctx context.Context, id, name string, origins []domain.Origin) error
 }
 
 // OriginStatements persists project origin patterns under the natural key
