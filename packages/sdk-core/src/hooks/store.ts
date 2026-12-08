@@ -158,7 +158,7 @@ export interface ZitadelStoreDefinition<S extends ZitadelStoreSnapshot> {
    *
    * @defaultValue `true`
    */
-  readonly readsOnSignOut?: boolean;
+  readonly readsOnSessionChange?: boolean;
   /**
    * Called when the store gains its first subscriber, and returns the function called when it is
    * released. Set, the store is released through nanostores' `onMount` once it has had no
@@ -403,7 +403,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   /**
    * Whether the store reads again on `zitadel-signout` and `zitadel-session-changed`.
    */
-  const readsOnSignOut = definition.readsOnSignOut ?? true;
+  const readsOnSessionChange = definition.readsOnSessionChange ?? true;
 
   /**
    * The events that mean the server's session changed. `zitadel-signout` fires once a sign-out in
@@ -426,7 +426,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
       return;
     }
     lifecycle.started = true;
-    if (readsOnSignOut) {
+    if (readsOnSessionChange) {
       for (const type of sessionEvents) {
         source.events.addEventListener(type, read);
       }

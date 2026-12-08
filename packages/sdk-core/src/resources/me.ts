@@ -368,7 +368,7 @@ function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<
         deepFreeze(next.data);
         return next;
       },
-      readsOnSignOut: false,
+      readsOnSessionChange: false,
       mounted: () => {
         // A store released while a caller kept it comes back on that caller's next subscribe.
         if (!stores.has(key)) {

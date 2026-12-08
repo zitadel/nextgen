@@ -69,7 +69,7 @@ const test = it.extend<{
       createStore<Answer>(
         {
           ...waitingDefinition(reads),
-          readsOnSignOut: false,
+          readsOnSessionChange: false,
           mounted: () => {
             return () => {};
           },
