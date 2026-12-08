@@ -5158,6 +5158,25 @@ describe("api-mock teams, users and grants", () => {
     ).toEqual([support, billing, accounts]);
   });
 
+  test("refuses to deactivate a team that owns a project, keeping its members", async () => {
+    const { project, ada } = await twoUsers("teams-deactivate-owner");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await added(project, teamId, ada);
+    ownProject(teamId);
+
+    const res = await fetch(`${API}/teams/${teamId}`, { method: "DELETE", headers: project.auth });
+
+    expect({
+      status: res.status,
+      code: ((await res.json()) as { code: string }).code,
+      members: await membersOf(project, teamId),
+    }).toEqual({
+      status: 409,
+      code: "team.owns_project",
+      members: [ada],
+    });
+  });
+
   test("lists no members of a team once it is deactivated", async () => {
     const { project, ada } = await twoUsers("memberships-deactivated-team");
     const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });

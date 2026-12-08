@@ -630,6 +630,10 @@ const INVITATION_TTL_MS = 72 * 60 * 60 * 1000;
 
 const INVITATION_NOT_FOUND = errorBody("inv.not_found", "invitation not found");
 const TEAM_NOT_FOUND = errorBody("team.team_not_found", "team not found");
+const TEAM_OWNS_PROJECT = errorBody(
+  "team.owns_project",
+  "the team still owns a project and cannot be deactivated while it does",
+);
 const USER_NOT_FOUND = errorBody("user.not_found", "user not found");
 const GRANT_NOT_FOUND = errorBody("grant.not_found", "grant not found");
 const SESSION_NOT_FOUND = errorBody("sess.not_found", "The session was not found");
@@ -5061,6 +5065,12 @@ export function setupPlatformHandlers() {
       }
       if (team.status === "deactivated") {
         return new HttpResponse(null, { status: 204 });
+      }
+      const ownsAProject = [...store.claims.values()].some((claim) => {
+        return claim.teamId === team.id;
+      });
+      if (ownsAProject) {
+        return HttpResponse.json(TEAM_OWNS_PROJECT, { status: 409 });
       }
       const deactivatedAt = nowIso();
       store.teams.set(team.id, { ...team, status: "deactivated", updatedAt: deactivatedAt });
