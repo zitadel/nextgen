@@ -21,7 +21,7 @@ const PROJECT_ID = "proj_1";
 // person can act on the project, so the switcher names it from their list.
 beforeEach(() =>
   server.use(
-    http.get(`http://localhost/api/v1/platform/projects/${PROJECT_ID}`, () =>
+    http.get(`http://localhost/api/v1/projects/${PROJECT_ID}`, () =>
       HttpResponse.json({
         id: PROJECT_ID,
         name: "River",
@@ -30,10 +30,10 @@ beforeEach(() =>
         updated_at: "2026-07-08T09:00:00Z",
       }),
     ),
-    http.post(`http://localhost/api/v1/platform/projects/:projectId/grants/query`, () =>
+    http.post(`http://localhost/api/v1/projects/:projectId/grants/query`, () =>
       HttpResponse.json({ grants: [] }),
     ),
-    http.get("http://localhost/api/v1/platform/projects/:id/members", () =>
+    http.get("http://localhost/api/v1/projects/:id/members", () =>
       HttpResponse.json({ members: [] }),
     ),
     http.get(`http://localhost/api/v1/projects/:projectId/variables`, () => HttpResponse.json({})),

@@ -77,7 +77,7 @@ export async function aProjectDirectory(
  */
 async function aProjectWithPrimaryOrigin(name: string): Promise<{ id: string; secret: string }> {
   const { id, project_secret: secret } = CreatedProject.parse(
-    await callPlatform("/platform/projects", "", { name }),
+    await callPlatform("/projects", "", { name }),
   );
   await callPlatform(`/projects/${id}/origins`, secret, {
     pattern: PRIMARY_ORIGIN,

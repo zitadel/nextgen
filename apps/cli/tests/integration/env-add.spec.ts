@@ -53,7 +53,7 @@ describe("env add", () => {
           ),
           details: {
             status: 404,
-            url: "http://mock.zitadel.test/api/v1/platform/projects",
+            url: "http://mock.zitadel.test/api/v1/projects",
             body: { raw: "<html>not here</html>" },
           },
         });
@@ -107,7 +107,7 @@ describe("env add", () => {
           command: "env:add",
           source: "",
           code: "E_NETWORK",
-          message: "GET http://mock.zitadel.test/api/v1/residencies got no response",
+          message: "GET http://mock.zitadel.test/api/v1/platform/residencies got no response",
           hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
           details: {
             url: "http://mock.zitadel.test/api/v1/platform/residencies",

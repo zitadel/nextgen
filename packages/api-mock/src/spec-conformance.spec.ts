@@ -480,7 +480,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("POST /projects returns the spec-defined project shape", async () => {
-    const res = await fetch(`${API}/platform/projects`, {
+    const res = await fetch(`${API}/projects`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -498,7 +498,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("GET /projects/:id reads a created project back", async () => {
-    const create = await fetch(`${API}/platform/projects`, {
+    const create = await fetch(`${API}/projects`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -507,7 +507,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
       }),
     });
     const { id } = (await create.json()) as { id: string };
-    const res = await fetch(`${API}/platform/projects/${id}`);
+    const res = await fetch(`${API}/projects/${id}`);
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toMatchObject({
@@ -516,7 +516,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("POST /projects/:id/origins adds a pattern and is idempotent for the same kind", async () => {
-    const create = await fetch(`${API}/platform/projects`, {
+    const create = await fetch(`${API}/projects`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: "origins-app", seed_defaults: false }),
@@ -553,7 +553,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
   });
 
   test("POST /projects/:id/origins/remove is idempotent 204", async () => {
-    const create = await fetch(`${API}/platform/projects`, {
+    const create = await fetch(`${API}/projects`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -578,13 +578,13 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     });
     expect(again.status).toBe(204);
 
-    const get = await fetch(`${API}/platform/projects/${id}`);
+    const get = await fetch(`${API}/projects/${id}`);
     const body = await get.json();
     expect(body.origins).toEqual([]);
   });
 
   test("GET /projects/:id on unknown id returns spec-compliant error envelope", async () => {
-    const res = await fetch(`${API}/platform/projects/proj-does-not-exist`);
+    const res = await fetch(`${API}/projects/proj-does-not-exist`);
     expect(res.status).toBe(404);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.code).toBe("proj.not_found");
@@ -1002,7 +1002,7 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
 
 describe("api-mock claim lifecycle — init / status / complete conformance", () => {
   async function createProject(name: string): Promise<{ id: string; projectSecret: string }> {
-    const res = await fetch(`${API}/platform/projects`, {
+    const res = await fetch(`${API}/projects`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name }),
@@ -1012,7 +1012,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
   }
 
   async function createProjectClaim(projectId: string, secret: string): Promise<Response> {
-    return fetch(`${API}/platform/projects/${projectId}/claim/init`, {
+    return fetch(`${API}/projects/${projectId}/claim/init`, {
       method: "POST",
       headers: { authorization: `Bearer ${secret}` },
     });
@@ -1024,7 +1024,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     secret: string,
   ): Promise<Response> {
     return fetch(
-      `${API}/platform/projects/${projectId}/claim/status?challenge_id=${encodeURIComponent(challengeId)}`,
+      `${API}/projects/${projectId}/claim/status?challenge_id=${encodeURIComponent(challengeId)}`,
       { headers: { authorization: `Bearer ${secret}` } },
     );
   }
@@ -1106,7 +1106,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const { challenge_id } = (await init.json()) as { challenge_id: string };
 
     const cookie = await platformSessionCookie();
-    const complete = await fetch(`${API}/platform/projects/${project.id}/claim/complete`, {
+    const complete = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
       body: JSON.stringify({ challenge_id }),
@@ -1133,7 +1133,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const init = await createProjectClaim(project.id, project.projectSecret);
     const { challenge_id } = (await init.json()) as { challenge_id: string };
     const cookie = await platformSessionCookie();
-    await fetch(`${API}/platform/projects/${project.id}/claim/complete`, {
+    await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
       body: JSON.stringify({ challenge_id }),
@@ -1159,7 +1159,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     expect(statusBody.code).toBe("proj.claim_expired");
 
     const cookie = await platformSessionCookie();
-    const complete = await fetch(`${API}/platform/projects/${project.id}/claim/complete`, {
+    const complete = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
       body: JSON.stringify({ challenge_id }),
@@ -1190,7 +1190,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     expect(statusBody.code).toBe("proj.claim_window_expired");
 
     const cookie = await platformSessionCookie();
-    const complete = await fetch(`${API}/platform/projects/${project.id}/claim/complete`, {
+    const complete = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
       body: JSON.stringify({ challenge_id }),
@@ -1207,7 +1207,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     expect(((await bothStatus.json()) as Record<string, unknown>).code).toBe(
       "proj.claim_window_expired",
     );
-    const bothComplete = await fetch(`${API}/platform/projects/${project.id}/claim/complete`, {
+    const bothComplete = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
       body: JSON.stringify({ challenge_id }),
@@ -1223,7 +1223,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const init = await createProjectClaim(project.id, project.projectSecret);
     const { challenge_id } = (await init.json()) as { challenge_id: string };
 
-    const res = await fetch(`${API}/platform/projects/${project.id}/claim/complete`, {
+    const res = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ challenge_id }),
@@ -1239,7 +1239,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const { challenge_id } = (await init.json()) as { challenge_id: string };
 
     const cookie = await platformSessionCookie();
-    const res = await fetch(`${API}/platform/projects/${project.id}/claim/complete`, {
+    const res = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: { "content-type": "application/json", cookie },
       body: JSON.stringify({ challenge_id }),
@@ -1252,7 +1252,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
   test("POST /projects/:id/claim/complete with an unknown challenge returns 404", async () => {
     const project = await createProject("claim-complete-unknown");
     const cookie = await platformSessionCookie();
-    const res = await fetch(`${API}/platform/projects/${project.id}/claim/complete`, {
+    const res = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
       body: JSON.stringify({ challenge_id: "ch_doesnotexist" }),
@@ -1263,7 +1263,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
   test("POST /projects/:id/claim/complete without challenge_id returns 400", async () => {
     const project = await createProject("claim-complete-missing-id");
     const cookie = await platformSessionCookie();
-    const res = await fetch(`${API}/platform/projects/${project.id}/claim/complete`, {
+    const res = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
       body: JSON.stringify({}),
@@ -1286,7 +1286,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const { challenge_id } = (await init.json()) as { challenge_id: string };
 
     const res = await fetch(
-      `${API}/platform/projects/${project.id}/claim/status?challenge_id=${encodeURIComponent(challenge_id)}`,
+      `${API}/projects/${project.id}/claim/status?challenge_id=${encodeURIComponent(challenge_id)}`,
     );
     expect(res.status).toBe(401);
     const body = (await res.json()) as Record<string, unknown>;
@@ -1301,7 +1301,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     // A session for the customer project, not the platform project, must not
     // be able to claim (ADR 046 §2).
     const cookie = await sessionCookie(project.id);
-    const res = await fetch(`${API}/platform/projects/${project.id}/claim/complete`, {
+    const res = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie, project.id),
       body: JSON.stringify({ challenge_id }),
@@ -1318,7 +1318,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const { challenge_id } = (await init.json()) as { challenge_id: string };
 
     const cookie = await platformSessionCookie();
-    const res = await fetch(`${API}/platform/projects/${other.id}/claim/complete`, {
+    const res = await fetch(`${API}/projects/${other.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
       body: JSON.stringify({ challenge_id }),
@@ -1331,7 +1331,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const init = await createProjectClaim(project.id, project.projectSecret);
     const { challenge_id } = (await init.json()) as { challenge_id: string };
     const cookie = await platformSessionCookie();
-    const url = `${API}/platform/projects/${project.id}/claim/complete`;
+    const url = `${API}/projects/${project.id}/claim/complete`;
     const body = JSON.stringify({ challenge_id });
     const headers = await claimHeaders(cookie);
 
@@ -1353,7 +1353,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const init = await createProjectClaim(project.id, project.projectSecret);
     const { challenge_id } = (await init.json()) as { challenge_id: string };
     const cookie = await platformSessionCookie();
-    const complete = await fetch(`${API}/platform/projects/${project.id}/claim/complete`, {
+    const complete = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
       body: JSON.stringify({ challenge_id }),
@@ -1380,7 +1380,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
     const { challenge_id: winner } = (await second.json()) as { challenge_id: string };
 
     const cookie = await platformSessionCookie();
-    const complete = await fetch(`${API}/platform/projects/${project.id}/claim/complete`, {
+    const complete = await fetch(`${API}/projects/${project.id}/claim/complete`, {
       method: "POST",
       headers: await claimHeaders(cookie),
       body: JSON.stringify({ challenge_id: winner }),
@@ -1419,7 +1419,7 @@ describe("api-mock idp connections and variables", () => {
   });
 
   async function newProject(name: string): Promise<string> {
-    const res = await fetch(`${API}/platform/projects`, {
+    const res = await fetch(`${API}/projects`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name }),
@@ -1697,7 +1697,7 @@ describe("api-mock idp and variable contract details", () => {
   };
 
   async function newProject(name: string): Promise<string> {
-    const res = await fetch(`${API}/platform/projects`, {
+    const res = await fetch(`${API}/projects`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name }),
@@ -1881,7 +1881,7 @@ describe("api-mock idp and variable contract details", () => {
 });
 describe("api-mock releases and deployments", () => {
   async function newProject(name: string): Promise<{ id: string; secret: string }> {
-    const res = await fetch(`${API}/platform/projects`, {
+    const res = await fetch(`${API}/projects`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name }),
@@ -3555,7 +3555,7 @@ describe("api-mock releases and deployments", () => {
  */
 describe("api-mock error paths — each refusal a handler names", () => {
   async function newProject(name: string): Promise<{ id: string; secret: string }> {
-    const res = await fetch(`${API}/platform/projects`, {
+    const res = await fetch(`${API}/projects`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name }),
@@ -3586,7 +3586,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
   test("a body that is not JSON is req.invalid", async () => {
     const { id } = await newProject("error-paths-json");
     for (const path of [
-      "/platform/projects",
+      "/projects",
       `/projects/${id}/origins`,
       `/projects/${id}/origins/remove`,
       `/projects/${id}/previews/remove`,
@@ -3785,33 +3785,23 @@ describe("api-mock error paths — each refusal a handler names", () => {
 
   test("a claim needs the project secret, and an unknown challenge is claim_challenge.not_found", async () => {
     const { id, secret } = await newProject("error-paths-claim");
-    await expectRefusal(
-      await send("POST", `/platform/projects/${id}/claim/init`),
-      401,
-      "auth.unauthorized",
-    );
-    const init = await send("POST", `/platform/projects/${id}/claim/init`, undefined, {
+    await expectRefusal(await send("POST", `/projects/${id}/claim/init`), 401, "auth.unauthorized");
+    const init = await send("POST", `/projects/${id}/claim/init`, undefined, {
       authorization: `Bearer ${secret}`,
     });
     const { challenge_id } = (await init.json()) as { challenge_id: string };
     expect(
-      (await send("GET", `/platform/projects/${id}/claim/window?challenge_id=${challenge_id}`))
-        .status,
+      (await send("GET", `/projects/${id}/claim/window?challenge_id=${challenge_id}`)).status,
     ).toBe(200);
     await expectRefusal(
-      await send("GET", `/platform/projects/${id}/claim/window?challenge_id=ch_missing`),
+      await send("GET", `/projects/${id}/claim/window?challenge_id=ch_missing`),
       404,
       "claim_challenge.not_found",
     );
     await expectRefusal(
-      await send(
-        "GET",
-        `/platform/projects/${id}/claim/status?challenge_id=ch_missing`,
-        undefined,
-        {
-          authorization: `Bearer ${secret}`,
-        },
-      ),
+      await send("GET", `/projects/${id}/claim/status?challenge_id=ch_missing`, undefined, {
+        authorization: `Bearer ${secret}`,
+      }),
       404,
       "claim_challenge.not_found",
     );
@@ -4144,7 +4134,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
 
 describe("api-mock invitations", () => {
   async function newProject(name: string): Promise<string> {
-    const res = await fetch(`${API}/platform/projects`, {
+    const res = await fetch(`${API}/projects`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name }),
@@ -4155,7 +4145,7 @@ describe("api-mock invitations", () => {
   type Created = { id: string; journey_id: string; link?: string; metadata?: unknown };
 
   const invite = (projectId: string, body: Record<string, unknown> = {}) =>
-    fetch(`${API}/platform/projects/${projectId}/invitations`, {
+    fetch(`${API}/projects/${projectId}/invitations`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -4193,11 +4183,9 @@ describe("api-mock invitations", () => {
     const created = await invited(projectId);
 
     const one = (await (
-      await fetch(`${API}/platform/projects/${projectId}/invitations/${created.id}`)
+      await fetch(`${API}/projects/${projectId}/invitations/${created.id}`)
     ).json()) as Record<string, unknown>;
-    const listed = (await (
-      await fetch(`${API}/platform/projects/${projectId}/invitations`)
-    ).json()) as {
+    const listed = (await (await fetch(`${API}/projects/${projectId}/invitations`)).json()) as {
       invitations: Record<string, unknown>[];
     };
 
@@ -4211,13 +4199,13 @@ describe("api-mock invitations", () => {
     acceptInvitation(first.id);
 
     const page = (await (
-      await fetch(`${API}/platform/projects/${projectId}/invitations?limit=1`)
+      await fetch(`${API}/projects/${projectId}/invitations?limit=1`)
     ).json()) as { invitations: { id: string }[]; next_page_token?: string | null };
     const pending = (await (
-      await fetch(`${API}/platform/projects/${projectId}/invitations?status=pending`)
+      await fetch(`${API}/projects/${projectId}/invitations?status=pending`)
     ).json()) as { invitations: { id: string }[] };
     const teams = (await (
-      await fetch(`${API}/platform/projects/${projectId}/invitations?type=team_member`)
+      await fetch(`${API}/projects/${projectId}/invitations?type=team_member`)
     ).json()) as { invitations: unknown[] };
 
     expect({
@@ -4237,8 +4225,7 @@ describe("api-mock invitations", () => {
     expect({
       journey: replacement.journey_id,
       metadata: replacement.metadata,
-      original: (await fetch(`${API}/platform/projects/${projectId}/invitations/${original.id}`))
-        .status,
+      original: (await fetch(`${API}/projects/${projectId}/invitations/${original.id}`)).status,
     }).toEqual({ journey: original.journey_id, metadata: { name: "Ada" }, original: 404 });
   });
 
@@ -4246,7 +4233,7 @@ describe("api-mock invitations", () => {
     const projectId = await newProject("invitations-cancel");
     const created = await invited(projectId);
 
-    const res = await fetch(`${API}/platform/projects/${projectId}/invitations/${created.id}`, {
+    const res = await fetch(`${API}/projects/${projectId}/invitations/${created.id}`, {
       method: "DELETE",
     });
 
@@ -4258,7 +4245,7 @@ describe("api-mock invitations", () => {
     const created = await invited(projectId);
     expireInvitation(created.id);
 
-    const res = await fetch(`${API}/platform/projects/${projectId}/invitations/${created.id}`, {
+    const res = await fetch(`${API}/projects/${projectId}/invitations/${created.id}`, {
       method: "DELETE",
     });
 
@@ -4268,7 +4255,7 @@ describe("api-mock invitations", () => {
   test("refuses a team invitation as not implemented", async () => {
     const projectId = await newProject("invitations-team");
 
-    const res = await fetch(`${API}/platform/projects/${projectId}/invitations`, {
+    const res = await fetch(`${API}/projects/${projectId}/invitations`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -4283,7 +4270,7 @@ describe("api-mock invitations", () => {
   test("answers inv.not_found for an invitation the project does not hold", async () => {
     const projectId = await newProject("invitations-missing");
 
-    const res = await fetch(`${API}/platform/projects/${projectId}/invitations/inv_missing`);
+    const res = await fetch(`${API}/projects/${projectId}/invitations/inv_missing`);
 
     expect(await code(res)).toEqual({ status: 404, code: "inv.not_found" });
   });
@@ -4294,12 +4281,9 @@ describe("api-mock invitations", () => {
     acceptInvitation(created.id);
 
     const replaced = await invite(projectId, { replaces_invitation_id: created.id });
-    const cancelled = await fetch(
-      `${API}/platform/projects/${projectId}/invitations/${created.id}`,
-      {
-        method: "DELETE",
-      },
-    );
+    const cancelled = await fetch(`${API}/projects/${projectId}/invitations/${created.id}`, {
+      method: "DELETE",
+    });
 
     expect([await code(replaced), await code(cancelled)]).toEqual([
       { status: 404, code: "inv.not_found" },
@@ -4318,7 +4302,7 @@ describe("api-mock teams, users and grants", () => {
    * @returns The project's id, schema id and the bearer header its secret makes.
    */
   async function newProject(name: string): Promise<Project> {
-    const res = await fetch(`${API}/platform/projects`, {
+    const res = await fetch(`${API}/projects`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name }),
@@ -4545,8 +4529,7 @@ describe("api-mock teams, users and grants", () => {
     async (path) => {
       const project = await newProject(`unauthenticated-${path}`);
 
-      const prefix = path === "grants" ? "/platform" : "";
-      const res = await fetch(`${API}${prefix}/projects/${project.id}/${path}`, {
+      const res = await fetch(`${API}/projects/${project.id}/${path}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ name: "Support" }),
@@ -4559,7 +4542,7 @@ describe("api-mock teams, users and grants", () => {
   test.each([
     ["teams", "/projects/proj_missing/teams", 404],
     ["users", "/projects/proj_missing/users", 401],
-    ["grants", "/platform/projects/proj_missing/grants", 401],
+    ["grants", "/projects/proj_missing/grants", 401],
   ])("refuses a %s create for a project that does not exist", async (name, path, status) => {
     const project = await newProject(`missing-${name}`);
 
@@ -4620,13 +4603,13 @@ describe("api-mock teams, users and grants", () => {
       attributes: { email: "ada@example.com" },
     });
 
-    const res = await fetch(`${API}/platform/projects/${project.id}/grants`, {
+    const res = await fetch(`${API}/projects/${project.id}/grants`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({ relation: "viewer", user: { identifier: "ADA@example.com" } }),
     });
     const listed = (await (
-      await fetch(`${API}/platform/projects/${project.id}/grants/query`, {
+      await fetch(`${API}/projects/${project.id}/grants/query`, {
         method: "POST",
         headers: { "content-type": "application/json", ...project.auth },
         body: JSON.stringify({}),
@@ -4644,7 +4627,7 @@ describe("api-mock teams, users and grants", () => {
     const other = await newProject("grants-other");
     const teamId = await created(owner, `/projects/${owner.id}/teams`, { name: "Support" });
 
-    const res = await fetch(`${API}/platform/projects/${other.id}/grants`, {
+    const res = await fetch(`${API}/projects/${other.id}/grants`, {
       method: "POST",
       headers: { "content-type": "application/json", ...other.auth },
       body: JSON.stringify({ relation: "viewer", team: { team_id: teamId } }),
@@ -4656,12 +4639,12 @@ describe("api-mock teams, users and grants", () => {
   test("refuses a grant the principal already holds", async () => {
     const project = await newProject("grants-duplicate");
     const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
-    await created(project, `/platform/projects/${project.id}/grants`, {
+    await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       team: { team_id: teamId },
     });
 
-    const res = await fetch(`${API}/platform/projects/${project.id}/grants`, {
+    const res = await fetch(`${API}/projects/${project.id}/grants`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({ relation: "viewer", team: { team_id: teamId } }),
@@ -4673,7 +4656,7 @@ describe("api-mock teams, users and grants", () => {
   test("answers 404 for a grant delete it does not hold", async () => {
     const project = await newProject("grants-unknown");
 
-    const res = await fetch(`${API}/platform/projects/${project.id}/grants/asgn_missing`, {
+    const res = await fetch(`${API}/projects/${project.id}/grants/asgn_missing`, {
       method: "DELETE",
       headers: project.auth,
     });
@@ -4687,7 +4670,7 @@ describe("api-mock teams, users and grants", () => {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
-    await created(project, `/platform/projects/${project.id}/grants`, {
+    await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       user: { user_id: userId },
     });
@@ -4697,7 +4680,7 @@ describe("api-mock teams, users and grants", () => {
       headers: project.auth,
     });
     const listed = (await (
-      await fetch(`${API}/platform/projects/${project.id}/grants/query`, {
+      await fetch(`${API}/projects/${project.id}/grants/query`, {
         method: "POST",
         headers: { "content-type": "application/json", ...project.auth },
         body: JSON.stringify({}),
@@ -4710,14 +4693,14 @@ describe("api-mock teams, users and grants", () => {
   test("lists a team's grant until it is deleted", async () => {
     const project = await newProject("grants-delete");
     const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
-    const grantId = await created(project, `/platform/projects/${project.id}/grants`, {
+    const grantId = await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       team: { team_id: teamId },
     });
     const query = async () => {
       const res = await listed<{ grants: { id: string }[] }>(
         project,
-        `/platform/projects/${project.id}/grants/query`,
+        `/projects/${project.id}/grants/query`,
         {},
       );
       return res.body.grants.map((grant) => {
@@ -4726,7 +4709,7 @@ describe("api-mock teams, users and grants", () => {
     };
     const before = await query();
 
-    const deleted = await fetch(`${API}/platform/projects/${project.id}/grants/${grantId}`, {
+    const deleted = await fetch(`${API}/projects/${project.id}/grants/${grantId}`, {
       method: "DELETE",
       headers: project.auth,
     });
@@ -4851,18 +4834,18 @@ describe("api-mock teams, users and grants", () => {
     const project = await newProject("grants-filter");
     const support = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
     const ops = await created(project, `/projects/${project.id}/teams`, { name: "Ops" });
-    await created(project, `/platform/projects/${project.id}/grants`, {
+    await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       team: { team_id: support },
     });
-    const admin = await created(project, `/platform/projects/${project.id}/grants`, {
+    const admin = await created(project, `/projects/${project.id}/grants`, {
       relation: "admin",
       team: { team_id: ops },
     });
 
     const res = await listed<{ grants: { id: string }[] }>(
       project,
-      `/platform/projects/${project.id}/grants/query`,
+      `/projects/${project.id}/grants/query`,
       { filter: [{ field: "relation", operation: "equals", value: "admin" }] },
     );
 
@@ -4873,18 +4856,18 @@ describe("api-mock teams, users and grants", () => {
     const project = await newProject("grants-sort");
     const support = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
     const ops = await created(project, `/projects/${project.id}/teams`, { name: "Ops" });
-    const first = await created(project, `/platform/projects/${project.id}/grants`, {
+    const first = await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       team: { team_id: support },
     });
-    const second = await created(project, `/platform/projects/${project.id}/grants`, {
+    const second = await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       team: { team_id: ops },
     });
 
     const res = await listed<{ grants: { id: string }[] }>(
       project,
-      `/platform/projects/${project.id}/grants/query`,
+      `/projects/${project.id}/grants/query`,
       { sorting: { field: "created_at", direction: "desc" } },
     );
 
@@ -4897,14 +4880,14 @@ describe("api-mock teams, users and grants", () => {
       schema: project.schemaId,
       attributes: { email: "ada@example.com" },
     });
-    await created(project, `/platform/projects/${project.id}/grants`, {
+    await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       user: { user_id: userId },
     });
 
     const res = await listed<{ grants: { user?: Record<string, unknown> }[] }>(
       project,
-      `/platform/projects/${project.id}/grants/query`,
+      `/projects/${project.id}/grants/query`,
       { expand: ["principal"] },
     );
 
@@ -4921,12 +4904,12 @@ describe("api-mock teams, users and grants", () => {
   test("refuses a grant list and a grant delete without the project's secret", async () => {
     const project = await newProject("grants-unauthenticated");
 
-    const listedWithout = await fetch(`${API}/platform/projects/${project.id}/grants/query`, {
+    const listedWithout = await fetch(`${API}/projects/${project.id}/grants/query`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({}),
     });
-    const deletedWithout = await fetch(`${API}/platform/projects/${project.id}/grants/asgn_1`, {
+    const deletedWithout = await fetch(`${API}/projects/${project.id}/grants/asgn_1`, {
       method: "DELETE",
     });
 
@@ -5000,7 +4983,7 @@ describe("api-mock teams, users and grants", () => {
   ])("refuses a grant with %s as grant.invalid", async (_label, locator) => {
     const project = await newProject("grants-invalid");
 
-    const res = await fetch(`${API}/platform/projects/${project.id}/grants`, {
+    const res = await fetch(`${API}/projects/${project.id}/grants`, {
       method: "POST",
       headers: { "content-type": "application/json", ...project.auth },
       body: JSON.stringify({ relation: "viewer", ...locator }),
@@ -5025,7 +5008,7 @@ describe("api-mock teams, users and grants", () => {
   ])("refuses a grant filter on %s", async (_label, filter, status) => {
     const project = await newProject("grants-filter-refused");
 
-    const res = await listed<unknown>(project, `/platform/projects/${project.id}/grants/query`, {
+    const res = await listed<unknown>(project, `/projects/${project.id}/grants/query`, {
       filter: [filter],
     });
 
@@ -5081,14 +5064,14 @@ describe("api-mock teams, users and grants", () => {
   test("lists the grants that never expire, and names their teams", async () => {
     const project = await newProject("grants-never-expire");
     const teamId = await created(project, `/projects/${project.id}/teams`, { name: "Support" });
-    await created(project, `/platform/projects/${project.id}/grants`, {
+    await created(project, `/projects/${project.id}/grants`, {
       relation: "viewer",
       team: { team_id: teamId },
     });
 
     const res = await listed<{ grants: { team?: unknown }[] }>(
       project,
-      `/platform/projects/${project.id}/grants/query`,
+      `/projects/${project.id}/grants/query`,
       { filter: [{ field: "expires_at", operation: "equals", value: null }] },
     );
 

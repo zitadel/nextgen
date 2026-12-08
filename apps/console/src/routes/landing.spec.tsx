@@ -35,7 +35,7 @@ function project(id: string, name: string) {
 /** What a project's Overview reads (D35), recording which project it read. */
 function overviewReads(projectReads: string[]) {
   return [
-    http.get("http://localhost/api/v1/platform/projects/:projectId", ({ params }) => {
+    http.get("http://localhost/api/v1/projects/:projectId", ({ params }) => {
       const id = String(params.projectId);
       projectReads.push(id);
       return HttpResponse.json({ ...project(id, "Acme"), origins: [], owning_team_id: null });

@@ -121,8 +121,8 @@ func TestACellSendsWhatWasTheServersToTheLead(t *testing.T) {
 	h := wrap(cfg, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
 
 	for _, tc := range []struct{ name, method, path, auth string }{
-		{"project create", http.MethodPost, "/api/v1/platform/projects", ""},
-		{"platform project create", http.MethodPost, "/api/v1/platform/projects", ""},
+		{"project create", http.MethodPost, "/api/v1/projects", ""},
+		{"platform project create", http.MethodPost, "/api/v1/projects", ""},
 		{"platform call with a project secret", http.MethodGet, "/api/v1/platform/users/me", "Bearer zsk_proj_1.a.b.c.d.e"},
 	} {
 		got = nil
@@ -199,7 +199,7 @@ func TestAControlPlaneTripThroughTheEdgeHappensOnce(t *testing.T) {
 	}))
 	defer lead.Close()
 	h := wrap(regionalCell(lead.URL), http.NotFoundHandler())
-	for _, path := range []string{"/cp/api/v1/projects/proj_platform/users/me", "/api/v1/platform/projects"} {
+	for _, path := range []string{"/cp/api/v1/projects/proj_platform/users/me", "/api/v1/projects"} {
 		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader("{}"))
 		r.Header.Set(platformForwardedHeader, "1")
 		w := httptest.NewRecorder()

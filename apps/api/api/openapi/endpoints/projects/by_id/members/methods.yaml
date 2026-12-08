@@ -3,6 +3,7 @@ get:
   x-zitadel-agent-note: >-
     The people who run the deployment, its platform operators, can act on
     every project and are not listed.
+  x-zitadel-control-plane: true
   summary: List the members of a project
   # The owning team is defined in ADR 054 §2. Team membership comes from the
   # same projection the authorization check expands.
@@ -24,7 +25,7 @@ get:
 
     Grants of a weaker role than the person's strongest are not in `sources`;
     they still show in the project's grants (`queryGrants`,
-    `POST /platform/projects/{project_id}/grants/query`).
+    `POST /projects/{project_id}/grants/query`).
 
     Pass `relation` to list only the people whose strongest role is at least
     that strong: `relation=admin` lists the people who can administer the

@@ -20,7 +20,7 @@ import { stripAnsi } from "@tests/helpers/run-cli";
 it.beforeEach(({ server }) => {
   server.use(http.post("*/projects/:project_id/users/query", () => HttpResponse.error()));
   server.use(
-    http.get("*/platform/projects/:project_id", () => {
+    http.get("*/projects/:project_id", () => {
       return HttpResponse.json({ owning_team_id: null });
     }),
   );

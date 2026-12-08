@@ -203,22 +203,29 @@ func TestPlatformRemoteConfirmsADenialOnThePrimary(t *testing.T) {
 // nothing else; the platform's own surface is the control plane's.
 func TestCellProjectIsThePathPrefix(t *testing.T) {
 	for rest, want := range map[string]string{
-		"/projects/proj_1/applications":          "proj_1",
-		"/projects/proj_1/deployments/x":         "proj_1",
-		"/projects/proj_1/users/me":              "proj_1",
-		"/projects/proj_1":                       "",
-		"/platform/projects/proj_1/members":      "",
-		"/platform/projects/proj_1/grants/query": "",
-		"/platform/me/projects":                  "",
-		"/projects/not-a-project/users":          "",
+		"/projects/proj_1/applications":  "proj_1",
+		"/projects/proj_1/deployments/x": "proj_1",
+		"/projects/proj_1/users/me":      "proj_1",
+		"/projects/proj_1":               "",
+		"/projects/proj_1/members":       "",
+		"/projects/proj_1/grants/query":  "",
+		"/projects/proj_1/claim/init":    "",
+		"/projects/proj_1/invitations":   "",
+		"/platform/me/projects":          "",
+		"/projects/not-a-project/users":  "",
 	} {
 		got, ok := cellProjectOf(rest)
 		assert.Equal(t, want != "", ok, rest)
 		assert.Equal(t, want, got, rest)
 	}
-	assert.True(t, isPlatformPath("/api/v1/platform/projects"))
+	assert.True(t, isPlatformPath("/api/v1/projects"))
+	assert.True(t, isPlatformPath("/api/v1/projects/query"))
+	assert.True(t, isPlatformPath("/api/v1/projects/proj_1"))
+	assert.True(t, isPlatformPath("/api/v1/projects/proj_1/claim/init"))
+	assert.True(t, isPlatformPath("/api/v1/platform/residencies"))
 	assert.False(t, isPlatformPath("/api/v1/platformx"))
 	assert.False(t, isPlatformPath("/api/v1/projects/proj_1/users"))
+	assert.False(t, isPlatformPath("/api/v1/projects/proj_1/teams"))
 }
 
 // TestPlatformReadsTheCopyAndConfirmsOnThePrimary runs against Postgres

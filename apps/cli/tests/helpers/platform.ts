@@ -517,7 +517,7 @@ export function usePlatformMock(): PlatformMock {
 
     refusesProjectReads() {
       server.use(
-        http.get("*/platform/projects/:id", () =>
+        http.get("*/projects/:id", () =>
           HttpResponse.json({ code: "auth.forbidden", message: "forbidden" }, { status: 403 }),
         ),
       );
@@ -541,7 +541,7 @@ export function usePlatformMock(): PlatformMock {
     mintsAHostileProjectId() {
       const id = "proj-\u001b[2Jwiped";
       server.use(
-        http.post("*/platform/projects", async ({ request }) => {
+        http.post("*/projects", async ({ request }) => {
           const body = ProjectRequest.parse(await request.json());
           return HttpResponse.json(
             {
@@ -661,7 +661,7 @@ export function usePlatformMock(): PlatformMock {
     admitsAHostileOriginPattern() {
       const pattern = "https://admitted.acme.com\u001b[2Jwiped";
       server.use(
-        http.get("*/platform/projects/:id", ({ params }) =>
+        http.get("*/projects/:id", ({ params }) =>
           HttpResponse.json({
             id: String(params.id),
             name: "hostile",
@@ -675,7 +675,7 @@ export function usePlatformMock(): PlatformMock {
 
     rejectsTheCredential() {
       server.use(
-        http.get("*/platform/projects/:id", () =>
+        http.get("*/projects/:id", () =>
           HttpResponse.json(
             { code: "auth.unauthorized", message: "the credential was not accepted" },
             { status: 401 },
@@ -795,7 +795,7 @@ export function usePlatformMock(): PlatformMock {
     mintsAHostileInvitation() {
       const link = "https://console.example.com/invitations/accept#token=\u001b[2Jwiped";
       server.use(
-        http.post("*/platform/projects/:project_id/invitations", () => {
+        http.post("*/projects/:project_id/invitations", () => {
           return HttpResponse.json(
             { ...hostileInvitation("inv-\u001b[2Jwiped", null), link },
             { status: 201 },
@@ -809,13 +809,13 @@ export function usePlatformMock(): PlatformMock {
       const name = "Ada\u001b[2Jwiped";
       const invitation = hostileInvitation("inv_hostile", { name });
       server.use(
-        http.get("*/platform/projects/:project_id/invitations", () => {
+        http.get("*/projects/:project_id/invitations", () => {
           return HttpResponse.json({ invitations: [invitation], next_page_token: null });
         }),
-        http.get("*/platform/projects/:project_id/invitations/:id", () => {
+        http.get("*/projects/:project_id/invitations/:id", () => {
           return HttpResponse.json(invitation);
         }),
-        http.delete("*/platform/projects/:project_id/invitations/:id", () => {
+        http.delete("*/projects/:project_id/invitations/:id", () => {
           return new HttpResponse(null, { status: 204 });
         }),
       );

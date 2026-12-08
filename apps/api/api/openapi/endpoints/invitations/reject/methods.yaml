@@ -1,6 +1,7 @@
 post:
   operationId: rejectInvitation
   x-zitadel-self: true
+  x-zitadel-control-plane: true
   summary: Reject an invitation
   description: |
     Declines a pending invitation for the signed-in user and returns the

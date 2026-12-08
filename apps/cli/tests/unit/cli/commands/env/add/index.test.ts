@@ -33,7 +33,7 @@ it.beforeEach(({ server }) => {
     http.get(`${SERVER}/api/v1/platform/residencies`, () => {
       return HttpResponse.json({ residencies: [], required: false });
     }),
-    http.post(`${SERVER}/api/v1/platform/projects`, async ({ request }) => {
+    http.post(`${SERVER}/api/v1/projects`, async ({ request }) => {
       created.push((await request.json()) as Record<string, unknown>);
       return HttpResponse.json(
         {

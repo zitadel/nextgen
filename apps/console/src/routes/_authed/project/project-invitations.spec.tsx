@@ -27,7 +27,7 @@ vi.mock("@/addon/analytics", () => ({ trackEvent: vi.fn() }));
  */
 const PROJECT_ID = "proj_1";
 const API = "http://localhost/api/v1";
-const INVITATIONS_URL = `${API}/platform/projects/:projectId/invitations`;
+const INVITATIONS_URL = `${API}/projects/:projectId/invitations`;
 const LINK = "https://console.example/invitations/accept#token=tok_secret";
 
 /** Far enough ahead that a pending row stays pending whenever the suite runs. */
@@ -73,7 +73,7 @@ function stubPage(
   const reads: ListRead[] = [];
   urls.length = 0;
   server.use(
-    http.get(`${API}/platform/projects/:id`, () =>
+    http.get(`${API}/projects/:id`, () =>
       HttpResponse.json({
         id: PROJECT_ID,
         name: "acme-app",
@@ -82,10 +82,8 @@ function stubPage(
         updated_at: "2026-07-08T09:00:00Z",
       }),
     ),
-    http.get(`${API}/platform/projects/:id/members`, () => HttpResponse.json({ members: [] })),
-    http.post(`${API}/platform/projects/:projectId/grants/query`, () =>
-      HttpResponse.json({ grants: [] }),
-    ),
+    http.get(`${API}/projects/:id/members`, () => HttpResponse.json({ members: [] })),
+    http.post(`${API}/projects/:projectId/grants/query`, () => HttpResponse.json({ grants: [] })),
     http.get(INVITATIONS_URL, ({ request }) => {
       const params = scopedParams(request.url);
       const read = { projectId: params.get("project_id"), pageToken: params.get("page_token") };

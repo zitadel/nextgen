@@ -97,10 +97,10 @@ func TestAccessTokenOnTheAPI(t *testing.T) {
 	t.Run("the read scope reads the project, and does not write it", func(t *testing.T) {
 		t.Parallel()
 		token := harness.AccessToken(t, session, helpers.APIAudience, "project.read")
-		status, body := bearerCall(t, token, http.MethodGet, "/platform/projects/"+project.ID, "")
+		status, body := bearerCall(t, token, http.MethodGet, "/projects/"+project.ID, "")
 		require.Equal(t, http.StatusOK, status, body)
 
-		status, body = bearerCall(t, token, http.MethodPatch, "/platform/projects/"+project.ID, `{"name":"`+helpers.ProjectName()+`"}`)
+		status, body = bearerCall(t, token, http.MethodPatch, "/projects/"+project.ID, `{"name":"`+helpers.ProjectName()+`"}`)
 		require.Equal(t, http.StatusForbidden, status, body)
 		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
 	})
@@ -129,7 +129,7 @@ func TestAccessTokenOnTheAPI(t *testing.T) {
 	t.Run("an operation only a project secret may call takes no person's token", func(t *testing.T) {
 		t.Parallel()
 		token := harness.AccessToken(t, session, helpers.APIAudience, "application.write", "project.write")
-		status, body := bearerCall(t, token, http.MethodPost, "/platform/projects/"+project.ID+"/claim/init", `{}`)
+		status, body := bearerCall(t, token, http.MethodPost, "/projects/"+project.ID+"/claim/init", `{}`)
 		require.Equal(t, http.StatusUnauthorized, status, body)
 	})
 
@@ -420,7 +420,7 @@ func TestAccessTokenWorksOnInvitationsWithTheGrantScopes(t *testing.T) {
 	t.Parallel()
 	project, session := personOn(t, harness.SeedProjectAdmin)
 	claimProject(t, project.ID)
-	invitations := "/platform/projects/" + project.ID + "/invitations"
+	invitations := "/projects/" + project.ID + "/invitations"
 	const viewer = `{"type":"project_member","project_member":{"relation":"viewer"}}`
 	token := func(scopes ...string) string {
 		return harness.AccessToken(t, session, helpers.APIAudience, scopes...)
@@ -440,7 +440,7 @@ func TestAccessTokenWorksOnInvitationsWithTheGrantScopes(t *testing.T) {
 		ID string `json:"id"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(body), &created))
-	one := "/platform/projects/" + project.ID + "/invitations/" + created.ID
+	one := "/projects/" + project.ID + "/invitations/" + created.ID
 
 	status, body = bearerCall(t, token("project.read"), http.MethodGet, invitations, "")
 	refused(t, status, body)
@@ -471,7 +471,7 @@ func TestAccessTokenWorksOnInvitationsWithTheGrantScopes(t *testing.T) {
 	status, body = bearerCall(t, token("grant.create", "grant.delete"), http.MethodPost, invitations, replace(`,"metadata":{"name":"Ada"}`))
 	require.Equal(t, http.StatusCreated, status, body)
 	require.NoError(t, json.Unmarshal([]byte(body), &created))
-	one = "/platform/projects/" + project.ID + "/invitations/" + created.ID
+	one = "/projects/" + project.ID + "/invitations/" + created.ID
 
 	status, body = bearerCall(t, token("grant.create", "grant.read"), http.MethodDelete, one, "")
 	refused(t, status, body)
@@ -499,7 +499,7 @@ func TestAccessTokenExpandsWithinItsScopes(t *testing.T) {
 			ID string `json:"id"`
 		} `json:"grants"`
 	}
-	status, body := bearerCall(t, token("grant.read"), http.MethodPost, "/platform"+scoped+"/grants/query", `{}`)
+	status, body := bearerCall(t, token("grant.read"), http.MethodPost, scoped+"/grants/query", `{}`)
 	require.Equal(t, http.StatusOK, status, body)
 	require.NoError(t, json.Unmarshal([]byte(body), &listed))
 	require.NotEmpty(t, listed.Grants)
@@ -510,8 +510,8 @@ func TestAccessTokenExpandsWithinItsScopes(t *testing.T) {
 		own, read                string
 		shows                    string
 	}{
-		{name: "the principals of a grant list", method: http.MethodPost, path: "/platform" + scoped + "/grants/query", body: `{"expand":["principal"]}`, own: "grant.read", read: "user.read", shows: `"attributes"`},
-		{name: "the principal of a grant", method: http.MethodGet, path: "/platform" + scoped + "/grants/" + listed.Grants[0].ID + "?expand=principal", own: "grant.read", read: "user.read", shows: `"attributes"`},
+		{name: "the principals of a grant list", method: http.MethodPost, path: scoped + "/grants/query", body: `{"expand":["principal"]}`, own: "grant.read", read: "user.read", shows: `"attributes"`},
+		{name: "the principal of a grant", method: http.MethodGet, path: scoped + "/grants/" + listed.Grants[0].ID + "?expand=principal", own: "grant.read", read: "user.read", shows: `"attributes"`},
 		{name: "whether a schema is in use", method: http.MethodGet, path: scoped + "/schemas?expand=in_use", own: "schema.read", read: "user.read"},
 		{name: "the user schema of a flow definition", method: http.MethodGet, path: scoped + "/flow_definitions?expand=user_schema", own: "flow_definition.read", read: "schema.read"},
 	} {

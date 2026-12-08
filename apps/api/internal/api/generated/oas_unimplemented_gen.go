@@ -101,9 +101,9 @@ func (UnimplementedHandler) BuildRelease(ctx context.Context, req *BuildReleaseR
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
 // Cancelling needs the same project `admin` check as `createGrant`
-// (`POST /platform/projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF rules.
+// (`POST /projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF rules.
 //
-// DELETE /platform/projects/{project_id}/invitations/{invitation_id}
+// DELETE /projects/{project_id}/invitations/{invitation_id}
 func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelInvitationParams) (r CancelInvitationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -115,8 +115,8 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 // A [claim attaches a project to a team], so that the team's members administer it. The claim page in
 // the browser calls this operation after the developer signs in, with the session cookie. The
 // `challenge_id` from the claim URL that `createProjectClaim`
-// (`POST /platform/projects/{project_id}/claim/init`) returns is the request's single-use,
-// browser-safe authorization.
+// (`POST /projects/{project_id}/claim/init`) returns is the request's single-use, browser-safe
+// authorization.
 //
 // Claims are first-claim-wins and spend the challenge. If a team already claimed the project, the
 // request answers `409`. If the challenge lapsed (`410` with `proj.claim_expired`), call
@@ -124,7 +124,7 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 //
 // [claim attaches a project to a team]: /docs/concepts/project-team-user#claim
 //
-// POST /platform/projects/{project_id}/claim/complete
+// POST /projects/{project_id}/claim/complete
 func (UnimplementedHandler) CompleteProjectClaim(ctx context.Context, req *CompleteClaimRequest, params CompleteProjectClaimParams) (r CompleteProjectClaimRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -350,10 +350,10 @@ func (UnimplementedHandler) CreateFlow(ctx context.Context, req *CreateFlowReque
 //
 // The project is the one named by the `project_id` query parameter. Name the principal with `user`
 // (`user_id` or `identifier`) or `team` (`team_id` or `name`). The `id` in the response
-// (`asgn_<opaque>`) is the grant ID that `getGrant`
-// (`GET /platform/projects/{project_id}/grants/{grant_id}`) and `deleteGrant`
-// (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) take. Owning-team (`project.team`)
-// grants are not created here: a claim, which attaches a project to a team, creates them.
+// (`asgn_<opaque>`) is the grant ID that `getGrant` (`GET /projects/{project_id}/grants/{grant_id}`)
+// and `deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) take. Owning-team
+// (`project.team`) grants are not created here: a claim, which attaches a project to a team, creates
+// them.
 //
 // An unrevoked grant with the same principal and relation holds that binding even after `expires_at`.
 // Revoke it with `deleteGrant` before you create it again.
@@ -364,13 +364,13 @@ func (UnimplementedHandler) CreateFlow(ctx context.Context, req *CreateFlowReque
 // every outcome. Granting the session caller's own user is `grant.invalid` on either user locator. A
 // `201` grant names its user or team by ID only: read it back with `getGrant` for the identifier and
 // display name. A `202` returns no grant ID: find the grant with `queryGrants`
-// (`POST /platform/projects/{project_id}/grants/query`), filtered by `user_id`.
+// (`POST /projects/{project_id}/grants/query`), filtered by `user_id`.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 // session caller is authorized as the signed-in person against the target project, even when the
 // session belongs to another project. Cookie requests follow that scheme's CSRF rules.
 //
-// POST /platform/projects/{project_id}/grants
+// POST /projects/{project_id}/grants
 func (UnimplementedHandler) CreateGrant(ctx context.Context, req *CreateGrantRequest, params CreateGrantParams) (r CreateGrantRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -393,12 +393,12 @@ func (UnimplementedHandler) CreateGrant(ctx context.Context, req *CreateGrantReq
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
 // Creation needs the same project `admin` check as `createGrant`
-// (`POST /platform/projects/{project_id}/grants`), and of a token its scope, `grant.create`: an
-// invitation ends in a grant. A replace also needs `grant.delete` of an access token issued for a
-// person, since it deletes the original, and `grant.read` when it sends no `metadata`, since the
-// answer then holds the original's. Cookie requests follow that scheme's CSRF rules.
+// (`POST /projects/{project_id}/grants`), and of a token its scope, `grant.create`: an invitation ends
+// in a grant. A replace also needs `grant.delete` of an access token issued for a person, since it
+// deletes the original, and `grant.read` when it sends no `metadata`, since the answer then holds the
+// original's. Cookie requests follow that scheme's CSRF rules.
 //
-// POST /platform/projects/{project_id}/invitations
+// POST /projects/{project_id}/invitations
 func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvitationRequest, params CreateInvitationParams) (r CreateInvitationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -446,14 +446,14 @@ func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req
 // `claim.personal_team_not_active`.
 //
 // Without a credential, the project has no owning team until someone claims it; see
-// `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`). A project secret counts as
-// no credential here: a secret names no person whose team could own the project.
+// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
+// credential here: a secret names no person whose team could own the project.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 // project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
 // from `.zitadel/`.
 //
-// POST /platform/projects
+// POST /projects
 func (UnimplementedHandler) CreateProject(ctx context.Context, req *CreateProjectRequest) (r CreateProjectRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -466,11 +466,11 @@ func (UnimplementedHandler) CreateProject(ctx context.Context, req *CreateProjec
 // A claim [attaches a project to a team] so that the team's members administer it. This operation
 // mints a single-use, short-lived challenge for an unclaimed project. The developer opens `claim_url`,
 // signs in and completes the claim in the browser; see `completeProjectClaim`
-// (`POST /platform/projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
-// (`GET /platform/projects/{project_id}/claim/status`) with the returned `challenge_id`, as
-// `zitadel claim` does. The response's `expires_at` carries the exact expiry.
+// (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
+// (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id`, as `zitadel claim`
+// does. The response's `expires_at` carries the exact expiry.
 //
-// Authenticate with the project secret that `createProject` (`POST /platform/projects`) returns as
+// Authenticate with the project secret that `createProject` (`POST /projects`) returns as
 // `project_secret`.
 //
 // A `409` means a team already claimed the project, and its details name that team. A `410` means the
@@ -478,7 +478,7 @@ func (UnimplementedHandler) CreateProject(ctx context.Context, req *CreateProjec
 //
 // [attaches a project to a team]: /docs/concepts/project-team-user#claim
 //
-// POST /platform/projects/{project_id}/claim/init
+// POST /projects/{project_id}/claim/init
 func (UnimplementedHandler) CreateProjectClaim(ctx context.Context, params CreateProjectClaimParams) (r CreateProjectClaimRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -685,7 +685,7 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// DELETE /platform/projects/{project_id}/grants/{grant_id}
+// DELETE /projects/{project_id}/grants/{grant_id}
 func (UnimplementedHandler) DeleteGrant(ctx context.Context, params DeleteGrantParams) (r DeleteGrantRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -955,10 +955,10 @@ func (UnimplementedHandler) GetFlowStep(ctx context.Context, params GetFlowStepP
 //
 // This API manages grants that bind a user or team to the viewer, editor or admin role. An expired
 // grant is still returned, so you can revoke it with `deleteGrant`
-// (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) before you grant the same binding
-// again. Authorization still ignores expired grants. Send `project_id` as well as the grant ID.
-// Misses, revoked grants, project-secret setup rows (`sk_proj`), owning-team (`relation=team`) rows
-// and grants of another project all return `404`.
+// (`DELETE /projects/{project_id}/grants/{grant_id}`) before you grant the same binding again.
+// Authorization still ignores expired grants. Send `project_id` as well as the grant ID. Misses,
+// revoked grants, project-secret setup rows (`sk_proj`), owning-team (`relation=team`) rows and grants
+// of another project all return `404`.
 //
 // `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
 // principal's home project (the platform project when the server has one), for project secrets and for
@@ -967,7 +967,7 @@ func (UnimplementedHandler) GetFlowStep(ctx context.Context, params GetFlowStepP
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// GET /platform/projects/{project_id}/grants/{grant_id}
+// GET /projects/{project_id}/grants/{grant_id}
 func (UnimplementedHandler) GetGrant(ctx context.Context, params GetGrantParams) (r GetGrantRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1003,9 +1003,9 @@ func (UnimplementedHandler) GetIdpRevision(ctx context.Context, params GetIdpRev
 //
 // The response never includes the redeem token or the create-time `link`. Authenticate with a project
 // secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
-// `admin` check as `createGrant` (`POST /platform/projects/{project_id}/grants`).
+// `admin` check as `createGrant` (`POST /projects/{project_id}/grants`).
 //
-// GET /platform/projects/{project_id}/invitations/{invitation_id}
+// GET /projects/{project_id}/invitations/{invitation_id}
 func (UnimplementedHandler) GetInvitation(ctx context.Context, params GetInvitationParams) (r GetInvitationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1155,7 +1155,7 @@ func (UnimplementedHandler) GetPolicyRevision(ctx context.Context, params GetPol
 // Authenticate with the project secret, or with the session of a signed-in person who holds a grant on
 // the project.
 //
-// GET /platform/projects/{project_id}
+// GET /projects/{project_id}
 func (UnimplementedHandler) GetProject(ctx context.Context, params GetProjectParams) (r GetProjectRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1166,9 +1166,9 @@ func (UnimplementedHandler) GetProject(ctx context.Context, params GetProjectPar
 // claim.
 //
 // A [claim attaches a project to a team]. `zitadel claim` polls this operation after
-// `createProjectClaim` (`POST /platform/projects/{project_id}/claim/init`) starts the claim. Once the
-// project is claimed, the response is `completed` with the owning team, the claim timestamp and the
-// dashboard URL.
+// `createProjectClaim` (`POST /projects/{project_id}/claim/init`) starts the claim. Once the project
+// is claimed, the response is `completed` with the owning team, the claim timestamp and the dashboard
+// URL.
 //
 // The claim itself, not the polled challenge, decides the status. A project claimed through another
 // concurrent challenge also reports `completed`. A completed claim keeps reporting `completed` past
@@ -1180,7 +1180,7 @@ func (UnimplementedHandler) GetProject(ctx context.Context, params GetProjectPar
 //
 // [claim attaches a project to a team]: /docs/concepts/project-team-user#claim
 //
-// GET /platform/projects/{project_id}/claim/status
+// GET /projects/{project_id}/claim/status
 func (UnimplementedHandler) GetProjectClaimStatus(ctx context.Context, params GetProjectClaimStatusParams) (r GetProjectClaimStatusRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1194,14 +1194,14 @@ func (UnimplementedHandler) GetProjectClaimStatus(ctx context.Context, params Ge
 //
 // The request needs no credential, because the claim page calls it before the developer has signed in.
 // Holding the `challenge_id` from the claim URL that `createProjectClaim`
-// (`POST /platform/projects/{project_id}/claim/init`) returns is the authorization, the same one
-// `completeProjectClaim` (`POST /platform/projects/{project_id}/claim/complete`) accepts. The response
-// reveals only the window, never the project itself. Unlike `completeProjectClaim` it spends nothing,
-// so reloading the page is safe.
+// (`POST /projects/{project_id}/claim/init`) returns is the authorization, the same one
+// `completeProjectClaim` (`POST /projects/{project_id}/claim/complete`) accepts. The response reveals
+// only the window, never the project itself. Unlike `completeProjectClaim` it spends nothing, so
+// reloading the page is safe.
 //
 // [claim it]: /docs/concepts/project-team-user#claim
 //
-// GET /platform/projects/{project_id}/claim/window
+// GET /projects/{project_id}/claim/window
 func (UnimplementedHandler) GetProjectClaimWindow(ctx context.Context, params GetProjectClaimWindowParams) (r GetProjectClaimWindowRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1474,9 +1474,9 @@ func (UnimplementedHandler) ListIdpRevisions(ctx context.Context, params ListIdp
 // from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
 // person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
 // cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
-// (`POST /platform/projects/{project_id}/grants`).
+// (`POST /projects/{project_id}/grants`).
 //
-// GET /platform/projects/{project_id}/invitations
+// GET /projects/{project_id}/invitations
 func (UnimplementedHandler) ListInvitations(ctx context.Context, params ListInvitationsParams) (r ListInvitationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1552,9 +1552,9 @@ func (UnimplementedHandler) ListMyPersonalAccessTokens(ctx context.Context, para
 // deployment, that is every project of the deployment. Ordered by project ID unless `order` asks for
 // creation time, and paged with an opaque cursor.
 //
-// This is not the same question as `queryProjects` (`POST /platform/projects/query`), which answers
-// with the one project the calling credential is bound to. Here the person signed in is the caller and
-// the grants are the answer, so the list spans projects.
+// This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
+// one project the calling credential is bound to. Here the person signed in is the caller and the
+// grants are the answer, so the list spans projects.
 //
 // With `name_contains`, only the projects whose name contains that text are listed. The search runs on
 // the server together with the grants, so it reaches every project the user can act on, however many
@@ -1658,7 +1658,7 @@ func (UnimplementedHandler) ListPolicyRevisions(ctx context.Context, params List
 //     this source.
 //
 // Grants of a weaker role than the person's strongest are not in `sources`; they still show in the
-// project's grants (`queryGrants`, `POST /platform/projects/{project_id}/grants/query`).
+// project's grants (`queryGrants`, `POST /projects/{project_id}/grants/query`).
 //
 // Pass `relation` to list only the people whose strongest role is at least that strong:
 // `relation=admin` lists the people who can administer the project.
@@ -1677,7 +1677,7 @@ func (UnimplementedHandler) ListPolicyRevisions(ctx context.Context, params List
 // (`oauth2`), or with the session cookie (`sessionCookie`) of a signed-in person who can read the
 // project.
 //
-// GET /platform/projects/{project_id}/members
+// GET /projects/{project_id}/members
 func (UnimplementedHandler) ListProjectMembers(ctx context.Context, params ListProjectMembersParams) (r ListProjectMembersRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1980,10 +1980,10 @@ func (UnimplementedHandler) QueryApplications(ctx context.Context, req *QueryApp
 //
 // Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
 // or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
-// (`DELETE /platform/projects/{project_id}/grants/{grant_id}`) before it grants the same binding
-// again. Project-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It
-// answers a project secret, and a console session whose person holds `viewer` on the project. The
-// scope it declares is `grant.read`, which the server does not check yet.
+// (`DELETE /projects/{project_id}/grants/{grant_id}`) before it grants the same binding again.
+// Project-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers
+// a project secret, and a console session whose person holds `viewer` on the project. The scope it
+// declares is `grant.read`, which the server does not check yet.
 //
 // `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 // the principal's home project (the platform project when the server has one), for project secrets and
@@ -1992,7 +1992,7 @@ func (UnimplementedHandler) QueryApplications(ctx context.Context, req *QueryApp
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// POST /platform/projects/{project_id}/grants/query
+// POST /projects/{project_id}/grants/query
 func (UnimplementedHandler) QueryGrants(ctx context.Context, req *QueryGrantsRequest, params QueryGrantsParams) (r QueryGrantsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2014,7 +2014,7 @@ func (UnimplementedHandler) QueryIdps(ctx context.Context, req *QueryIdpsRequest
 // A credential is scoped to one project today, so the filters and sorting apply to that project alone.
 // A signed-in person lists the projects they can act on with `GET /platform/me/projects`.
 //
-// POST /platform/projects/query
+// POST /projects/query
 func (UnimplementedHandler) QueryProjects(ctx context.Context, req *QueryProjectsRequest) (r QueryProjectsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2557,7 +2557,7 @@ func (UnimplementedHandler) UpdateMyUser(ctx context.Context, req *PatchMyUserRe
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.
 //
-// PATCH /platform/projects/{project_id}
+// PATCH /projects/{project_id}
 func (UnimplementedHandler) UpdateProject(ctx context.Context, req *PatchProjectRequest, params UpdateProjectParams) (r UpdateProjectRes, _ error) {
 	return r, ht.ErrNotImplemented
 }

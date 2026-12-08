@@ -1,6 +1,7 @@
 get:
   operationId: getInvitation
   x-zitadel-cli: invitation get
+  x-zitadel-control-plane: true
   summary: Get an invitation
   description: |
     Returns one invitation by ID for the project named by `project_id`.
@@ -8,7 +9,7 @@ get:
     The response never includes the redeem token or the create-time `link`.
     Authenticate with a project secret (`oauth2`) or a console session cookie
     (`sessionCookie`). Reading needs the same project `admin` check as
-    `createGrant` (`POST /platform/projects/{project_id}/grants`).
+    `createGrant` (`POST /projects/{project_id}/grants`).
   tags:
     - Invitations
   security:
@@ -50,6 +51,7 @@ delete:
   operationId: cancelInvitation
   x-zitadel-cli: invitation cancel
   x-zitadel-unasked: true
+  x-zitadel-control-plane: true
   summary: Cancel an invitation
   description: |
     Deletes a pending, expired or rejected invitation, with its metadata. A
@@ -58,7 +60,7 @@ delete:
 
     Authenticate with a project secret (`oauth2`) or a console session cookie
     (`sessionCookie`). Cancelling needs the same project `admin` check as
-    `createGrant` (`POST /platform/projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF
+    `createGrant` (`POST /projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF
     rules.
   tags:
     - Invitations

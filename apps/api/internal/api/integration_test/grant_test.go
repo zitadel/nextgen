@@ -838,7 +838,7 @@ func TestGrantQueryExpand(t *testing.T) {
 	t.Run("unknown expand is 400", func(t *testing.T) {
 		body := `{"expand":["nope"]}`
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-			harness.APIBaseURL(t)+"/platform/projects/"+url.QueryEscape(project.ID)+"/grants/query",
+			harness.APIBaseURL(t)+"/projects/"+url.QueryEscape(project.ID)+"/grants/query",
 			strings.NewReader(body),
 		)
 		require.NoError(t, err)
@@ -927,7 +927,7 @@ func assertGrantNotFound(t *testing.T, resp any) {
 func assertCreateGrantReqInvalid(t *testing.T, token, projectID, body string) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/platform/projects/"+url.QueryEscape(projectID)+"/grants",
+		harness.APIBaseURL(t)+"/projects/"+url.QueryEscape(projectID)+"/grants",
 		strings.NewReader(body),
 	)
 	require.NoError(t, err)

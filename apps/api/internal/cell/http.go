@@ -431,7 +431,7 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	rest := strings.TrimPrefix(r.URL.Path, apiPrefix)
-	if r.Method == http.MethodPost && (rest == "/platform/projects" || rest == "/platform/projects/") {
+	if r.Method == http.MethodPost && (rest == "/projects" || rest == "/projects/") {
 		c.create(w, r)
 		return
 	}
@@ -507,10 +507,11 @@ func (c *controlPlane) create(w http.ResponseWriter, r *http.Request) {
 
 // cellProjectOf is the project of a path under /api/v1 that a cell serves:
 // /projects/{project_id}/... and nothing else. The platform's own surface
-// (/platform/...) is the control plane's.
+// (/platform/...) and a project's lifecycle are the control plane's
+// (isPlatformPath).
 func cellProjectOf(rest string) (string, bool) {
 	segs := strings.Split(strings.Trim(rest, "/"), "/")
-	if len(segs) >= 3 && segs[0] == "projects" && domain.ValidCellSecretProject(segs[1]) {
+	if len(segs) >= 3 && segs[0] == "projects" && domain.ValidCellSecretProject(segs[1]) && !controlPlaneProjectResources[segs[2]] {
 		return segs[1], true
 	}
 	return "", false
@@ -1016,7 +1017,7 @@ func createIn(ctx context.Context, cfg Config, cellID string, request any) (int,
 	if err != nil {
 		return 0, nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.CellBase(cellID)+apiPrefix+"/platform/projects", bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.CellBase(cellID)+apiPrefix+"/projects", bytes.NewReader(payload))
 	if err != nil {
 		return 0, nil, err
 	}
@@ -1046,11 +1047,36 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message})
 }
 
-// isPlatformPath reports whether path is under /api/v1/platform, the
-// control plane's own surface.
+// controlPlaneProjectResources are the resources below
+// /api/v1/projects/{project_id} that the control plane serves: who may act on
+// the project and its claim, the project's lifecycle. Everything else below a
+// project is its cell's.
+var controlPlaneProjectResources = map[string]bool{
+	"members":     true,
+	"claim":       true,
+	"grants":      true,
+	"invitations": true,
+}
+
+// isPlatformPath reports whether the control plane serves path: the
+// platform's own surface (/api/v1/platform/...) and a project's lifecycle,
+// which is creating and listing projects (/api/v1/projects,
+// /api/v1/projects/query), a project itself (/api/v1/projects/{project_id})
+// and controlPlaneProjectResources below it. The spec marks the same
+// operations x-zitadel-control-plane (TestControlPlanePathsMatchTheSpec).
 func isPlatformPath(path string) bool {
-	rest, ok := strings.CutPrefix(path, apiPrefix+"/platform")
-	return ok && (rest == "" || rest[0] == '/')
+	rest, ok := strings.CutPrefix(path, apiPrefix)
+	if !ok {
+		return false
+	}
+	if p, ok := strings.CutPrefix(rest, "/platform"); ok && (p == "" || p[0] == '/') {
+		return true
+	}
+	segs := strings.Split(strings.Trim(rest, "/"), "/")
+	if segs[0] != "projects" {
+		return false
+	}
+	return len(segs) <= 2 || controlPlaneProjectResources[segs[2]]
 }
 
 // hasSessionCookie says the request carries a platform session cookie (other

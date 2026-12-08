@@ -187,7 +187,7 @@ type ClientOperations = ReadonlyMap<string, string>;
  */
 /**
  * The collection a path reads: its first segment past the scope, so
- * `/projects/{project_id}/users/query` and `/platform/projects` read `users`
+ * `/projects/{project_id}/users/query` and `/projects` read `users`
  * and `projects`.
  *
  * @param path - The operation's path.
@@ -196,6 +196,9 @@ type ClientOperations = ReadonlyMap<string, string>;
 const collectionOf = (path: string): string => {
   const segments = path.split("/").filter(Boolean);
   if (segments[0] === "projects" && segments[1] === "{project_id}" && segments.length > 2) {
+    // A project's members and its claim are the project's own, not a
+    // collection inside it.
+    if (segments[2] === "members" || segments[2] === "claim") return "projects";
     return segments[2] ?? "";
   }
   if (segments[0] === "platform") {

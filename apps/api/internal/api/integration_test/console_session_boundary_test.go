@@ -102,11 +102,11 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 		{"get schema", http.MethodGet, "/projects/" + proj + "/schemas/" + schemaID, "/projects/" + proj + "/schemas/" + unknownLike(schemaID), "", 0},
 		{"get flow definition", http.MethodGet, "/projects/" + proj + "/flow_definitions/" + flowID, "/projects/" + proj + "/flow_definitions/" + unknownLike(flowID), "", 0},
 		{"get branding", http.MethodGet, "/projects/" + proj + "/branding/" + brandingID, "/projects/" + proj + "/branding/" + unknownLike(brandingID), "", 0},
-		{"get grant", http.MethodGet, "/platform/projects/" + proj + "/grants/" + grant.ID, "/platform/projects/" + noProj + "/grants/" + unknownLike(grant.ID), "", 0},
-		{"delete grant", http.MethodDelete, "/platform/projects/" + proj + "/grants/" + grant.ID, "/platform/projects/" + noProj + "/grants/" + unknownLike(grant.ID), "", 0},
+		{"get grant", http.MethodGet, "/projects/" + proj + "/grants/" + grant.ID, "/projects/" + noProj + "/grants/" + unknownLike(grant.ID), "", 0},
+		{"delete grant", http.MethodDelete, "/projects/" + proj + "/grants/" + grant.ID, "/projects/" + noProj + "/grants/" + unknownLike(grant.ID), "", 0},
 		// Project-scoped: a foreign project vs a project that does not exist.
-		{"get project", http.MethodGet, "/platform/projects/" + proj, "/platform/projects/" + noProj, "", 0},
-		{"patch project", http.MethodPatch, "/platform/projects/" + proj, "/platform/projects/" + noProj, `{"name":"x"}`, 0},
+		{"get project", http.MethodGet, "/projects/" + proj, "/projects/" + noProj, "", 0},
+		{"patch project", http.MethodPatch, "/projects/" + proj, "/projects/" + noProj, `{"name":"x"}`, 0},
 		{"query users", http.MethodPost, "/projects/" + proj + "/users/query", "/projects/" + noProj + "/users/query", `{}`, 0},
 		{"create user", http.MethodPost, "/projects/" + proj + "/users", "/projects/" + noProj + "/users", userBody, http.StatusBadRequest},
 		{"query teams", http.MethodPost, "/projects/" + proj + "/teams/query", "/projects/" + noProj + "/teams/query", `{}`, 0},
@@ -114,8 +114,8 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 		{"list schemas", http.MethodGet, "/projects/" + proj + "/schemas", "/projects/" + noProj + "/schemas", "", 0},
 		{"list flow definitions", http.MethodGet, "/projects/" + proj + "/flow_definitions", "/projects/" + noProj + "/flow_definitions", "", 0},
 		{"list branding", http.MethodGet, "/projects/" + proj + "/branding", "/projects/" + noProj + "/branding", "", 0},
-		{"query grants", http.MethodPost, "/platform/projects/" + proj + "/grants/query", "/platform/projects/" + noProj + "/grants/query", `{}`, 0},
-		{"create grant", http.MethodPost, "/platform/projects/" + proj + "/grants", "/platform/projects/" + noProj + "/grants", grantBody, 0},
+		{"query grants", http.MethodPost, "/projects/" + proj + "/grants/query", "/projects/" + noProj + "/grants/query", `{}`, 0},
+		{"create grant", http.MethodPost, "/projects/" + proj + "/grants", "/projects/" + noProj + "/grants", grantBody, 0},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -152,7 +152,7 @@ func TestConsoleSessionFootholdWithoutPermissionIsForbidden(t *testing.T) {
 
 	t.Run("reads are allowed", func(t *testing.T) {
 		t.Parallel()
-		for _, path := range []string{"/projects/" + proj + "/users/" + otherUserID, "/projects/" + proj + "/teams/" + otherTeamID, "/platform/projects/" + proj} {
+		for _, path := range []string{"/projects/" + proj + "/users/" + otherUserID, "/projects/" + proj + "/teams/" + otherTeamID, "/projects/" + proj} {
 			status, body := consoleCall(t, cookie, http.MethodGet, path, "")
 			assert.Equal(t, http.StatusOK, status, "%s: %s", path, body)
 		}
@@ -171,9 +171,9 @@ func TestConsoleSessionFootholdWithoutPermissionIsForbidden(t *testing.T) {
 		{"delete user", http.MethodDelete, "/projects/" + proj + "/users/" + otherUserID, ""},
 		{"update team", http.MethodPatch, "/projects/" + proj + "/teams/" + otherTeamID, `{"name":"x"}`},
 		{"create team", http.MethodPost, "/projects/" + proj + "/teams", `{"name":"x"}`},
-		{"patch project", http.MethodPatch, "/platform/projects/" + proj, `{"name":"x"}`},
-		{"create grant", http.MethodPost, "/platform/projects/" + proj + "/grants", `{"principal_type":"user","principal_id":"` + otherUserID + `","relation":"editor"}`},
-		{"delete grant", http.MethodDelete, "/platform/projects/" + proj + "/grants/" + grant.ID, ""},
+		{"patch project", http.MethodPatch, "/projects/" + proj, `{"name":"x"}`},
+		{"create grant", http.MethodPost, "/projects/" + proj + "/grants", `{"principal_type":"user","principal_id":"` + otherUserID + `","relation":"editor"}`},
+		{"delete grant", http.MethodDelete, "/projects/" + proj + "/grants/" + grant.ID, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

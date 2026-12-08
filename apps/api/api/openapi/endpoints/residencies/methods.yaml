@@ -1,6 +1,7 @@
 get:
   operationId: getResidencies
   x-zitadel-lists: residencies
+  x-zitadel-control-plane: true
   summary: Get the residencies a project can be created in
   description: |
     Returns the data residencies a new project can be created in, and whether

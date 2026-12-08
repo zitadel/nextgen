@@ -166,6 +166,19 @@ no command answers to.
 - `app` is the only value; an operation that says nothing is an operator's.
   The MCP endpoint offers no `app` operation.
 
+## Operations the control plane serves — `x-zitadel-control-plane`
+
+- Put everything about a project under `/projects`: its lifecycle
+  (`/projects`, `/projects/{project_id}`, members, claim, grants,
+  invitations) and its resources; put under `/platform` only what names no
+  project.
+- Mark an operation the control plane serves `x-zitadel-control-plane: true`,
+  after its other `x-zitadel-` keys: every `/platform` operation and a
+  project's lifecycle. The project's cell serves the rest, reading only authz
+  from the control plane.
+- `TestControlPlanePathsMatchTheSpec` holds the router's list
+  (`internal/cell`) to the marker.
+
 ## Operations only a project secret calls — `x-zitadel-secret-only`
 
 - An operator's operation that names a scope under `oauth2` and still refuses a

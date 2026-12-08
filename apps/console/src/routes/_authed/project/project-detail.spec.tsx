@@ -16,7 +16,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 });
 
 const PROJECT_ID = "proj_1";
-const PROJECT_URL = `http://localhost/api/v1/platform/projects/${PROJECT_ID}`;
+const PROJECT_URL = `http://localhost/api/v1/projects/${PROJECT_ID}`;
 // The project's Settings also read its members and grants on their Members page
 // (#1238, #2857), its variables and its password policy; empty answers keep these tests
 // about the project itself. The person can act on the project, so the context
@@ -25,7 +25,7 @@ const PROJECT_URL = `http://localhost/api/v1/platform/projects/${PROJECT_ID}`;
 beforeEach(() =>
   server.use(
     http.get(`${PROJECT_URL}/members`, () => HttpResponse.json({ members: [] })),
-    http.post(`http://localhost/api/v1/platform/projects/:projectId/grants/query`, () =>
+    http.post(`http://localhost/api/v1/projects/:projectId/grants/query`, () =>
       HttpResponse.json({ grants: [] }),
     ),
     http.get(`http://localhost/api/v1/projects/:projectId/variables`, () => HttpResponse.json({})),

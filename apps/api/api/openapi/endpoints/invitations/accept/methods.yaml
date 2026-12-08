@@ -1,6 +1,7 @@
 post:
   operationId: acceptInvitation
   x-zitadel-self: true
+  x-zitadel-control-plane: true
   summary: Accept an invitation
   description: |
     Accepts a pending invitation for the signed-in user and returns the updated

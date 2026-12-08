@@ -463,7 +463,7 @@ describe("setup", () => {
             server: MOCK_SERVER_URL,
             original: {
               status: 404,
-              url: `${MOCK_SERVER_URL}/api/v1/platform/projects`,
+              url: `${MOCK_SERVER_URL}/api/v1/projects`,
               body: { raw: "<html>not here</html>" },
             },
           },
@@ -556,7 +556,7 @@ describe("setup", () => {
           command: "setup",
           source: MOCK_SERVER_URL,
           code: "E_NETWORK",
-          message: `GET ${MOCK_SERVER_URL}/api/v1/residencies got no response`,
+          message: `GET ${MOCK_SERVER_URL}/api/v1/platform/residencies got no response`,
           hint: `Check your connection and the server URL (ZITADEL_URL or --server). If you meant to use a local Zitadel server, start it first and retry setup with the commands below.`,
           next_commands: [
             expectedPublicCliCommand(`start --cwd ${app.path}`),
@@ -2204,7 +2204,7 @@ describe("setup", () => {
               project: { project_id: "proj-\u001b[2Jwiped", issuer: "http://localhost:3000" },
               framework: "next",
               server: MOCK_SERVER_URL,
-              files_written: FILES_WRITTEN_WITHOUT_SIGNUP_POLICY,
+              files_written: FILES_WRITTEN,
               files: FILES,
               files_skipped: [],
               install: INSTALL_SKIPPED,
@@ -2233,14 +2233,10 @@ describe("setup", () => {
                 ),
               ],
             },
-            // This pins a misleading warning. The server refuses the minted id
-            // in the probe's query as req.invalid, and the probe
-            // (serverTakesSignupPolicy in src/cli/commands/setup/index.ts) reads any
-            // req.invalid as a server without the sign-up policy, so setup
-            // drops user.create.json for a server that takes it.
+            // The mock knows no project by the minted id, so the first deploy
+            // is refused; setup reports it and keeps the app.
             warnings: [
-              `The server does not take a sign-up policy yet, so setup wrote none. Upgrade the server, then add .zitadel/policies/user.create.json and run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))}.`,
-              `The project was set up but its first deploy failed: request does not conform to spec. Run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))} to publish .zitadel/.`,
+              `The project was set up but its first deploy failed: release: project not found. Run ${expectedPublicCliCommand(app.asSetupSuggests("deploy --message '<what changed>'"))} to publish .zitadel/.`,
             ],
           });
         });

@@ -1,6 +1,7 @@
 get:
   operationId: listMyProjects
   x-zitadel-self: true
+  x-zitadel-control-plane: true
   summary: List the projects I can act on
   # Platform operators are decided in ADR 075.
   description: |
@@ -10,7 +11,7 @@ get:
     the deployment. Ordered by project ID unless `order` asks for creation
     time, and paged with an opaque cursor.
 
-    This is not the same question as `queryProjects` (`POST /platform/projects/query`), which answers with the one
+    This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the one
     project the calling credential is bound to. Here the person signed in is
     the caller and the grants are the answer, so the list spans projects.
 

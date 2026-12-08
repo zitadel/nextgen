@@ -109,7 +109,7 @@ const TEAMS_QUERY = `*/api/v1/projects/:projectId/teams/query`;
 const MY_USER = `*/api/v1/projects/:projectId/users/me`;
 // The reserved platform project (D42): the console signs in to it. Whether its
 // read answers says whether the person may act on it.
-const PLATFORM = "*/api/v1/platform/projects/proj_platform";
+const PLATFORM = "*/api/v1/projects/proj_platform";
 
 /** Makes the signed-in person someone who may act on the platform project. */
 function actsOnPlatform() {
@@ -137,7 +137,7 @@ interface SearchBody {
 // Events reads the project's events, and Overview its newest few.
 const EVENTS = `*/api/v1/projects/:projectId/events`;
 // Overview reads the selected project and what its primary origins serve.
-const PROJECT_1 = "*/api/v1/platform/projects/proj_1";
+const PROJECT_1 = "*/api/v1/projects/proj_1";
 const DEPLOYMENTS = `*/api/v1/projects/:projectId/deployments`;
 beforeEach(() => {
   // The switcher's recent projects live in localStorage: none carry over.
@@ -605,13 +605,11 @@ describe("platform root", () => {
       http.get("*/api/v1/projects/:project_id/variables", () =>
         HttpResponse.json({ variables: [] }),
       ),
-      http.get("*/api/v1/platform/projects/proj_platform/members", () =>
-        HttpResponse.json({ members: [] }),
-      ),
-      http.post("*/api/v1/platform/projects/:project_id/grants/query", () =>
+      http.get("*/api/v1/projects/proj_platform/members", () => HttpResponse.json({ members: [] })),
+      http.post("*/api/v1/projects/:project_id/grants/query", () =>
         HttpResponse.json({ grants: [] }),
       ),
-      http.get("*/api/v1/platform/projects/:project_id/invitations", () =>
+      http.get("*/api/v1/projects/:project_id/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),
       ),
     );
@@ -951,10 +949,10 @@ describe("project settings view", () => {
   beforeEach(() => {
     server.use(
       http.get(`${PROJECT_1}/members`, () => HttpResponse.json({ members: [] })),
-      http.post("*/api/v1/platform/projects/:project_id/grants/query", () =>
+      http.post("*/api/v1/projects/:project_id/grants/query", () =>
         HttpResponse.json({ grants: [] }),
       ),
-      http.get("*/api/v1/platform/projects/:project_id/invitations", () =>
+      http.get("*/api/v1/projects/:project_id/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),
       ),
       http.get("*/api/v1/projects/:project_id/variables", () => HttpResponse.json({})),
@@ -1382,7 +1380,7 @@ describe("project pill", () => {
           next_page_token: "page-2",
         }),
       ),
-      http.get("*/api/v1/platform/projects/proj_9", () =>
+      http.get("*/api/v1/projects/proj_9", () =>
         HttpResponse.json({ message: "project not found" }, { status: 404 }),
       ),
       http.get(READY, () => HttpResponse.text("ok")),
@@ -1442,7 +1440,7 @@ describe("project pill", () => {
       // System is the portal screen that needs no project.
       http.get(READY, () => HttpResponse.text("ok")),
       // Delta's Overview reads it.
-      http.get("*/api/v1/platform/projects/proj_2", () =>
+      http.get("*/api/v1/projects/proj_2", () =>
         HttpResponse.json({
           id: "proj_2",
           name: "Delta",
@@ -1508,7 +1506,7 @@ describe("project pill", () => {
         return HttpResponse.json({ projects: [{ id: "proj_9", name: "Zephyr" }] });
       }),
       // Chosen, it is named by reading it: it is not on the first page.
-      http.get("*/api/v1/platform/projects/proj_9", () =>
+      http.get("*/api/v1/projects/proj_9", () =>
         HttpResponse.json({ id: "proj_9", name: "Zephyr" }),
       ),
     );
@@ -2072,7 +2070,7 @@ describe("search", () => {
         return HttpResponse.json({ projects: [{ id: "proj_9", name: "Zephyr" }] });
       }),
       // Off the first page, the pill names the selection by reading it.
-      http.get("*/api/v1/platform/projects/proj_9", () =>
+      http.get("*/api/v1/projects/proj_9", () =>
         HttpResponse.json({
           id: "proj_9",
           name: "Zephyr",

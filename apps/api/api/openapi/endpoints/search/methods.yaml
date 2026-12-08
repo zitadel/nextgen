@@ -8,6 +8,7 @@ post:
     `more_projects` says there are more, and `project_id` names another to
     search. A type in `incomplete_types` may have more matches than were
     returned.
+  x-zitadel-control-plane: true
   summary: Search resources
   description: |
     Finds the resources of one project, or of the projects a person can act on, that match a text, across resource types.
@@ -76,7 +77,7 @@ post:
       in: query
       required: false
       description: |
-        The project to search, by the `id` that `createProject` (`POST /platform/projects`)
+        The project to search, by the `id` that `createProject` (`POST /projects`)
         returns. Omit it to search the credential's own project with a project
         secret, or the projects the person can act on with a session.
       schema:

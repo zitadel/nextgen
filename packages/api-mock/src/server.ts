@@ -15,7 +15,7 @@
  *   POST   /projects/:id/sessions/exchange — exchange handoff_token for session cookie
  *   GET    /projects/:id/sessions/me       — get current session from opaque cookie
  *   DELETE /projects/:id/sessions/me       — revoke the current session (logout)
- *   POST   /platform/projects/:id/claim/complete — spend a claim challenge (session cookie)
+ *   POST   /projects/:id/claim/complete — spend a claim challenge (session cookie)
  *   GET    /auth/end-session      — OIDC-style end-session, clears cookies
  *   GET    /.well-known/jwks.json — JWKS for JWT verification (dev convenience)
  *   GET    /auth/keys             — JWKS at the URL sdk-core's JWT verifier
@@ -481,12 +481,12 @@ export function createMockApp(options: { issuer: string }): express.Express {
     },
   );
 
-  // POST /platform/projects/:project_id/claim/complete — the browser leg of the claim
+  // POST /projects/:project_id/claim/complete — the browser leg of the claim
   // dance. A custom Express route (not an MSW handler) because it authenticates
   // with the module-scoped session cookie, exactly like GET
   // /sessions/me. The challenge_id from the body is its browser-safe authorization.
   app.post(
-    apiPath("/platform/projects/:project_id/claim/complete"),
+    apiPath("/projects/:project_id/claim/complete"),
     jsonBodyParser,
     (req: express.Request, res: express.Response) => {
       const found = lookupSession(req);

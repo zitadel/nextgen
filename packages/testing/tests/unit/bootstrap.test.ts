@@ -23,7 +23,7 @@ interface Captured {
 const captured: Captured = {};
 
 const server = setupServer(
-  http.post(`${BASE}/api/v1/platform/projects`, async ({ request }) => {
+  http.post(`${BASE}/api/v1/projects`, async ({ request }) => {
     captured.projectBody = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json(
       {
@@ -121,7 +121,7 @@ describe("bootstrapProject", () => {
 
   it("propagates API errors with status", async () => {
     server.use(
-      http.post(`${BASE}/api/v1/platform/projects`, () =>
+      http.post(`${BASE}/api/v1/projects`, () =>
         HttpResponse.json({ code: "req.invalid", message: "nope" }, { status: 400 }),
       ),
     );

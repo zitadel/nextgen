@@ -1,6 +1,7 @@
 get:
   operationId: getProject
   x-zitadel-cli: project get
+  x-zitadel-control-plane: true
   summary: Get a project by ID
   description: |
     Returns a project's current state: its name, origins, password hashing
@@ -48,6 +49,7 @@ get:
 patch:
   operationId: updateProject
   x-zitadel-cli: project update
+  x-zitadel-control-plane: true
   summary: Update a project
   description: |
     Updates a project's name or password hashing method.

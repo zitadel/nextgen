@@ -5,6 +5,7 @@ post:
   x-zitadel-asks: true
   x-zitadel-returns-secret: true
   x-zitadel-agent-note: Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.
+  x-zitadel-control-plane: true
   summary: Create a personal access token
   description: |
     Creates a personal access token for the signed-in person and returns it
@@ -108,6 +109,7 @@ get:
   x-zitadel-cli: personal-access-token list
   x-zitadel-self: true
   x-zitadel-agent-note: Lists the records of the caller's own personal access tokens; it never returns a token.
+  x-zitadel-control-plane: true
   summary: List my personal access tokens
   description: |
     Lists the personal access tokens of the person the credential belongs

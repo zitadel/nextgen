@@ -91,7 +91,7 @@ func TestPersonalAccessTokenOnTheAPI(t *testing.T) {
 	})
 
 	t.Run("a scope it lacks is refused, naming the scope", func(t *testing.T) {
-		status, body := bearerCall(t, pat.Token, http.MethodGet, "/platform/projects/"+project.ID, "")
+		status, body := bearerCall(t, pat.Token, http.MethodGet, "/projects/"+project.ID, "")
 		require.Equal(t, http.StatusForbidden, status, body)
 		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
 		assert.Contains(t, body, "project.write")
@@ -108,7 +108,7 @@ func TestPersonalAccessTokenOnTheAPI(t *testing.T) {
 	})
 
 	t.Run("an operation only a project secret may call takes no PAT", func(t *testing.T) {
-		status, body := bearerCall(t, pat.Token, http.MethodPost, "/platform/projects/"+project.ID+"/claim/init", `{}`)
+		status, body := bearerCall(t, pat.Token, http.MethodPost, "/projects/"+project.ID+"/claim/init", `{}`)
 		require.Equal(t, http.StatusUnauthorized, status, body)
 	})
 

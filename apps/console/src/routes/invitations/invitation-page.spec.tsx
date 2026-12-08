@@ -300,7 +300,7 @@ describe("invitation page", () => {
     stubLookup();
     const accepted = stubVerb("accept", () => HttpResponse.json(finished("accepted")));
     server.use(
-      http.post(`${API}/platform/projects/query`, () =>
+      http.post(`${API}/projects/query`, () =>
         HttpResponse.json({ projects: [], next_page_token: null }),
       ),
     );

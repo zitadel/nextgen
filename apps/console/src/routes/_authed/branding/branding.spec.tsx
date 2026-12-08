@@ -228,7 +228,7 @@ describe("branding screen", () => {
     const acme = { ...FLOW, flow_definition: { ...FLOW.flow_definition, name: "acme-login" } };
     serveRevision();
     server.use(
-      http.get("*/api/v1/platform/projects/proj_other", () =>
+      http.get("*/api/v1/projects/proj_other", () =>
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
       http.get(FLOWS_URL, ({ request }) =>

@@ -10,10 +10,10 @@ import (
 )
 
 // The API's paths say their scope (the path map, docs/design): everything
-// inside a project is under /api/v1/projects/{project_id}/..., and what is
-// about the people, teams and access around projects under
-// /api/v1/platform/..., where a project's access sits under
-// /api/v1/platform/projects/{project_id}/....
+// about a project is under /api/v1/projects/{project_id}/..., its access and
+// lifecycle included, and what names no project (a person's own projects and
+// tokens, residencies, search, an invitation's answer) under
+// /api/v1/platform/....
 
 type pathProjectKey struct{}
 
@@ -29,14 +29,12 @@ func PathProject(ctx context.Context) (string, bool) {
 	return id, ok && id != ""
 }
 
-// pathProject is the project path names, under /api/v1/projects/ or
-// /api/v1/platform/projects/.
+// pathProject is the project path names, under /api/v1/projects/.
 func pathProject(path string) (string, bool) {
 	rest, ok := strings.CutPrefix(path, client.PathPrefix)
 	if !ok {
 		return "", false
 	}
-	rest = strings.TrimPrefix(rest, "/platform")
 	tail, ok := strings.CutPrefix(rest, "/projects/")
 	if !ok {
 		return "", false

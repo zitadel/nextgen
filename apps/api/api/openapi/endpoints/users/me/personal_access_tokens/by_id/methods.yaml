@@ -4,6 +4,7 @@ delete:
   x-zitadel-self: true
   x-zitadel-destructive: true
   x-zitadel-agent-note: Revokes one of the caller's own personal access tokens; a token may revoke itself, after which it is refused.
+  x-zitadel-control-plane: true
   summary: Revoke my personal access token
   description: |
     Revokes one of the caller's personal access tokens by deleting its

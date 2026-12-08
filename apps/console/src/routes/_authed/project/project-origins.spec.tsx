@@ -22,7 +22,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
  * after which the page re-reads the record.
  */
 const PROJECT_ID = "proj_1";
-const PROJECT_URL = `http://localhost/api/v1/platform/projects/${PROJECT_ID}`;
+const PROJECT_URL = `http://localhost/api/v1/projects/${PROJECT_ID}`;
 const ORIGINS_URL = `http://localhost/api/v1/projects/${PROJECT_ID}/origins`;
 
 interface Origin {
@@ -37,10 +37,10 @@ const PREVIEW: Origin = { pattern: "https://*-acmeinc.vercel.app", kind: "previe
 // these tests about the origins.
 beforeEach(() =>
   server.use(
-    http.post(`http://localhost/api/v1/platform/projects/:projectId/grants/query`, () =>
+    http.post(`http://localhost/api/v1/projects/:projectId/grants/query`, () =>
       HttpResponse.json({ grants: [] }),
     ),
-    http.get("http://localhost/api/v1/platform/projects/:id/members", () =>
+    http.get("http://localhost/api/v1/projects/:id/members", () =>
       HttpResponse.json({ members: [] }),
     ),
     http.get(`http://localhost/api/v1/projects/:projectId/variables`, () => HttpResponse.json({})),

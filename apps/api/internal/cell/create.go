@@ -62,7 +62,7 @@ func isProjectCreate(r *http.Request) bool {
 		return false
 	}
 	p := strings.TrimSuffix(r.URL.Path, "/")
-	return p == apiPrefix+"/platform/projects"
+	return p == apiPrefix+"/projects"
 }
 
 // admitCreate lets a project create through on a cell only with the control

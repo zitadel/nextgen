@@ -127,19 +127,19 @@ func TestOgenErrorHandlerGrantSecurityStaysCredentialNeutral(t *testing.T) {
 		}{
 			{
 				name: "create",
-				req:  httptest.NewRequest(http.MethodPost, "/platform/projects/proj_1/grants", strings.NewReader(`{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`)),
+				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/grants", strings.NewReader(`{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`)),
 			},
 			{
 				name: "get",
-				req:  httptest.NewRequest(http.MethodGet, "/platform/projects/proj_1/grants/asgn_1", nil),
+				req:  httptest.NewRequest(http.MethodGet, "/projects/proj_1/grants/asgn_1", nil),
 			},
 			{
 				name: "delete",
-				req:  httptest.NewRequest(http.MethodDelete, "/platform/projects/proj_1/grants/asgn_1", nil),
+				req:  httptest.NewRequest(http.MethodDelete, "/projects/proj_1/grants/asgn_1", nil),
 			},
 			{
 				name: "query",
-				req:  httptest.NewRequest(http.MethodPost, "/platform/projects/proj_1/grants/query", strings.NewReader(`{}`)),
+				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/grants/query", strings.NewReader(`{}`)),
 			},
 		}
 		for _, tc := range tests {
@@ -164,11 +164,11 @@ func TestOgenErrorHandlerGrantSecurityStaysCredentialNeutral(t *testing.T) {
 		}{
 			{
 				name: "create",
-				req:  httptest.NewRequest(http.MethodPost, "/platform/projects/proj_1/grants", strings.NewReader(`{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`)),
+				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/grants", strings.NewReader(`{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`)),
 			},
 			{
 				name: "query",
-				req:  httptest.NewRequest(http.MethodPost, "/platform/projects/proj_1/grants/query", strings.NewReader(`{}`)),
+				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/grants/query", strings.NewReader(`{}`)),
 			},
 		}
 		for _, tc := range tests {
@@ -235,10 +235,10 @@ var dualSchemeRequests = []struct {
 	path   string
 	body   string
 }{
-	{"grant create", http.MethodPost, "/platform/projects/proj_1/grants", `{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`},
-	{"grant get", http.MethodGet, "/platform/projects/proj_1/grants/asgn_1", ""},
-	{"grant delete", http.MethodDelete, "/platform/projects/proj_1/grants/asgn_1", ""},
-	{"grant query", http.MethodPost, "/platform/projects/proj_1/grants/query", `{}`},
+	{"grant create", http.MethodPost, "/projects/proj_1/grants", `{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`},
+	{"grant get", http.MethodGet, "/projects/proj_1/grants/asgn_1", ""},
+	{"grant delete", http.MethodDelete, "/projects/proj_1/grants/asgn_1", ""},
+	{"grant query", http.MethodPost, "/projects/proj_1/grants/query", `{}`},
 	{"users query", http.MethodPost, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/query", `{}`},
 	{"teams query", http.MethodPost, "/projects/proj_1/teams/query", `{}`},
 	{"team get", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", ""},
@@ -1005,7 +1005,7 @@ func requireBriefError(t *testing.T, record map[string]any, code, message, paren
 // ogen's reason, which can quote the input. The client body keeps the stable
 // message.
 func TestOgenErrorHandlerLogsDecodeKind(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/platform/projects", strings.NewReader(`{"name":`))
+	req := httptest.NewRequest(http.MethodPost, "/projects", strings.NewReader(`{"name":`))
 	req.Header.Set("Content-Type", "application/json")
 	rec, records, operationID := serveAndRecordLogs(t, errorStubHandler{}, nil, req)
 
@@ -1022,7 +1022,7 @@ func TestOgenErrorHandlerLogsDecodeKind(t *testing.T) {
 // ogen's validation text can quote the rejected value, and a body can hold a
 // secret: the log names the rejected field, never the value.
 func TestOgenErrorHandlerLogOmitsRejectedValue(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/platform/projects",
+	req := httptest.NewRequest(http.MethodPost, "/projects",
 		strings.NewReader(`{"name":"p","origins":[{"pattern":"https://a.example","kind":"s3cr3t-value-xyz"}]}`))
 	req.Header.Set("Content-Type", "application/json")
 	rec, records, _ := serveAndRecordLogs(t, errorStubHandler{}, nil, req)
