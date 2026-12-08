@@ -387,6 +387,8 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-check-failed.yaml
   auth.check.succeeded:
     $ref: endpoints/events/webhooks/auth-check-succeeded.yaml
+  auth.consent.granted:
+    $ref: endpoints/events/webhooks/auth-consent-granted.yaml
   auth.factor.passkey.enrolled:
     $ref: endpoints/events/webhooks/auth-factor-passkey-enrolled.yaml
   auth.factor.password.set:
@@ -395,6 +397,8 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-request-created.yaml
   auth.request.exchange.failed:
     $ref: endpoints/events/webhooks/auth-request-exchange-failed.yaml
+  auth.request.refused:
+    $ref: endpoints/events/webhooks/auth-request-refused.yaml
   auth.sso.authorization.failed:
     $ref: endpoints/events/webhooks/auth-sso-authorization-failed.yaml
   auth.sso.exchange.failed:
@@ -411,6 +415,8 @@ webhooks:
     $ref: endpoints/events/webhooks/authz-revoked.yaml
   branding.created:
     $ref: endpoints/events/webhooks/branding-created.yaml
+  claim.challenge_created:
+    $ref: endpoints/events/webhooks/claim-challenge_created.yaml
   deployment.created:
     $ref: endpoints/events/webhooks/deployment-created.yaml
   flowdef.created:
@@ -481,6 +487,8 @@ webhooks:
     $ref: endpoints/events/webhooks/user-create-failed.yaml
   user.created:
     $ref: endpoints/events/webhooks/user-created.yaml
+  user.deactivated:
+    $ref: endpoints/events/webhooks/user-deactivated.yaml
   user.deleted:
     $ref: endpoints/events/webhooks/user-deleted.yaml
   user.updated:

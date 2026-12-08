@@ -473,6 +473,10 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 		if err != nil {
 			return err
 		}
+		trail, err := teamDeactivationTrailOf(ctx, tx.Statements(), projectID, teamID)
+		if err != nil {
+			return err
+		}
 		changed, err := tx.Statements().DeactivateTeam(ctx, projectID, teamID)
 		if err != nil {
 			return err
@@ -490,13 +494,16 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 		if err := ensureOwningTeamsKeepAMember(ctx, tx.Statements(), projectID, owningTeams); err != nil {
 			return err
 		}
-		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeTeamDeactivated,
 			Category:   domain.EventCategoryAdmin,
 			ProjectID:  projectID,
 			EntityType: "team",
 			EntityID:   teamID,
-		})
+		}); err != nil {
+			return err
+		}
+		return trail.emit(ctx, tx.Statements(), projectID)
 	})
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -599,4 +606,108 @@ func ensureOwningTeamsKeepAMember(ctx context.Context, stmts AllStatements, proj
 	slices.Sort(losing)
 	losing = slices.Compact(losing)
 	return domain.ErrProjectLastOwner(losing).WithMessage(projectLastOwnerMessage(losing))
+}
+
+// teamMember names one membership: a user in a team.
+type teamMember struct {
+	teamID string
+	userID string
+}
+
+// teamDeactivationTrail is what a team's deactivation changes beside the
+// team, read before it does: every membership it removes, the team's own and
+// those of the users whose lifecycle the team owns, and those users, whom it
+// deactivates (ADR 024).
+type teamDeactivationTrail struct {
+	memberships []teamMember
+	userIDs     []string
+}
+
+// teamDeactivationTrailOf reads what DeactivateTeam will change: the team's
+// memberships not yet removed, the users it owns that are not yet
+// deactivated, and their memberships not yet removed, in any team.
+func teamDeactivationTrailOf(ctx context.Context, stmts AllStatements, projectID, teamID string) (*teamDeactivationTrail, error) {
+	trail := &teamDeactivationTrail{}
+	seen := map[teamMember]bool{}
+	collect := func(filter database.Filter[domain.TeamMembershipField]) error {
+		page, err := stmts.ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
+			Filter: database.And(database.Equal(database.Col(domain.TeamMembershipFieldProjectID), projectID), filter),
+		})
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to list the team's memberships")
+		}
+		for _, membership := range page.Items {
+			member := teamMember{teamID: membership.TeamID, userID: membership.UserID}
+			if membership.Status == domain.MembershipStatusRemoved || seen[member] {
+				continue
+			}
+			seen[member] = true
+			trail.memberships = append(trail.memberships, member)
+		}
+		return nil
+	}
+	if err := collect(database.Equal(database.Col(domain.TeamMembershipFieldTeamID), teamID)); err != nil {
+		return nil, err
+	}
+	var cursor []byte
+	// A read of the server's own, not a list the caller reads.
+	listCtx := WithAuthzListUnrestricted(ctx)
+	for {
+		page, err := stmts.ListUsers(listCtx, &database.ListOptions[domain.UserField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+				database.Equal(database.Col(domain.UserFieldLifecycleOwnerTeamID), teamID),
+			),
+			Pagination: database.Page[domain.UserField]{
+				Limit: lifecycleUsersPage,
+				OrderBy: database.OrderBy[domain.UserField]{
+					Columns:   []database.Column[domain.UserField]{database.Col(domain.UserFieldID)},
+					Direction: database.OrderAsc,
+				},
+				Cursor: cursor,
+			},
+		}, UserQueryOptions{})
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to list the team's users")
+		}
+		for _, user := range page.Items {
+			if user.Metadata.Status == domain.UserStatusDeactivated {
+				continue
+			}
+			trail.userIDs = append(trail.userIDs, user.ID)
+			if err := collect(database.Equal(database.Col(domain.TeamMembershipFieldUserID), user.ID)); err != nil {
+				return nil, err
+			}
+		}
+		if len(page.NextCursor) == 0 {
+			break
+		}
+		cursor = page.NextCursor
+	}
+	return trail, nil
+}
+
+// emit records the deactivation's cascade: a team.membership.updated with
+// status removed for each membership it removed, and a user.deactivated with
+// reason team_deactivated for each user it deactivated.
+func (t *teamDeactivationTrail) emit(ctx context.Context, stmts AllStatements, projectID string) error {
+	for _, member := range t.memberships {
+		if err := emitMembershipUpdated(ctx, stmts, projectID, member.teamID, member.userID, domain.MembershipStatusRemoved); err != nil {
+			return err
+		}
+	}
+	for _, userID := range t.userIDs {
+		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+			Type:       domain.EventTypeUserDeactivated,
+			Category:   domain.EventCategoryEntity,
+			ProjectID:  projectID,
+			EntityType: "user",
+			EntityID:   userID,
+			UserID:     userID,
+			Payload:    domain.UserDeactivatedPayload{Reason: domain.UserDeactivatedReasonTeamDeactivated},
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

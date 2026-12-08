@@ -12,6 +12,7 @@ import (
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -129,6 +130,9 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	}
 	c := newClient(r.Data.ClientID, doc)
 	c.projectID = projectID
+	// A back-channel request derives no issuer, so the authenticated client
+	// is what names the project its request.api belongs to.
+	audit.BindPublicRequest(ctx, projectID, "", "")
 	c.refreshing = refreshing
 	return c, nil
 }

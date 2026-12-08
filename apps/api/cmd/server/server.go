@@ -1468,8 +1468,11 @@ func buildHTTPMux(
 	// explicitly so the API's root catch-all does not swallow them. Outside
 	// the API's chain: an OAuth client's requests carry neither the CSRF
 	// token nor a session cookie, and the handlers start their own spans.
+	// A request a project admitted writes its request.api like the API's.
 	if oauthHandlers != nil {
-		oauthHandlers.Mount(mux, observe)
+		oauthHandlers.Mount(mux, func(h http.Handler) http.Handler {
+			return observe(audit.WithRequestEventMiddleware(requestEvents, h))
+		})
 	}
 	// What the configuration switched on beside the API, each at a path of
 	// its own, so the root catch-all does not swallow it.

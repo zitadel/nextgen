@@ -1152,6 +1152,10 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 		gomock.InOrder(
 			stmts.EXPECT().UserExists(gomock.Any(), "proj_platform", "user_1").Return(true, nil),
 			stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", ""),
+			stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_platform", "user_1"),
+			stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_platform", "user_1", gomock.Any()),
+			stmts.EXPECT().ListSessions(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Session]{}, nil),
+			stmts.EXPECT().ListTeamMemberships(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.TeamMembership]{}, nil),
 			stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_platform", "user_1"),
 			stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1").
 				Return([]*domain.AuthzAssignment{
@@ -1178,6 +1182,66 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 			assert.Equal(t, domain.AuthzRevokedPayload{PrincipalType: "user", PrincipalID: "user_1", Relation: want.relation}, payload)
 		}
 		assert.Equal(t, domain.EventTypeUserDeleted, events[2].EventType)
+	})
+
+	// What the user could still sign in or act with ends with them, and each
+	// ending is recorded with reason user_deleted: their refresh grants and
+	// personal access tokens, each session with its tokens, and each team
+	// membership that was not removed already.
+	t.Run("a deleted user's access ends, each ending with its event", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		stmts := servicemocks.NewMockAllStatements(ctrl)
+		var events []*domain.Event
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, ev *domain.Event) error {
+				events = append(events, ev)
+				return nil
+			},
+		).AnyTimes()
+		stmts.EXPECT().UserExists(gomock.Any(), "proj_1", "user_1").Return(true, nil)
+		stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", "")
+		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(2), nil)
+		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(1), nil)
+		stmts.EXPECT().ListSessions(gomock.Any(), &database.ListOptions[domain.SessionField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.SessionFieldProjectID), "proj_1"),
+				database.Equal(database.Col(domain.SessionFieldUserID), "user_1"),
+			),
+		}).Return(&database.ListResult[*domain.Session]{Items: []*domain.Session{{ID: "sess_1"}}}, nil)
+		stmts.EXPECT().ListTeamMemberships(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.TeamMembership]{
+			Items: []*domain.TeamMembership{
+				{TeamID: "team_1", UserID: "user_1", Status: domain.MembershipStatusActive},
+				{TeamID: "team_old", UserID: "user_1", Status: domain.MembershipStatusRemoved},
+			},
+		}, nil)
+		stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_1", "user_1")
+		stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1")
+
+		err := service.NewDeleteUserAction(service.DeleteUserInput{ProjectID: "proj_1", UserID: "user_1"}).
+			Apply(t.Context(), stmts)
+		require.NoError(t, err)
+
+		type recorded struct{ eventType, sessionID, payload string }
+		var got []recorded
+		for _, ev := range events {
+			assert.Equal(t, "proj_1", ev.ProjectID)
+			require.NotNil(t, ev.UserID, ev.EventType)
+			assert.Equal(t, "user_1", *ev.UserID)
+			r := recorded{eventType: string(ev.EventType), payload: string(ev.Payload)}
+			if ev.SessionID != nil {
+				r.sessionID = *ev.SessionID
+			}
+			got = append(got, r)
+		}
+		assert.Equal(t, []recorded{
+			{"auth.token.revoked", "", `{"reason":"user_deleted","count":2}`},
+			{"auth.token.revoked", "", `{"reason":"user_deleted","type":"personal_access_token","count":1}`},
+			{"auth.token.revoked", "sess_1", `{"reason":"user_deleted"}`},
+			{"session.deleted", "sess_1", `{"reason":"user_deleted"}`},
+			{"team.membership.updated", "", `{"user_id":"user_1","team_id":"team_1","status":"removed"}`},
+			{"user.deleted", "", `{}`},
+		}, got)
 	})
 
 	// The revoke is keyed on the user alone, so a delete that matched no user

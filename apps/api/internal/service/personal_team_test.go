@@ -127,7 +127,11 @@ func TestEnsurePersonalTeam_ProvisionsTeamAndMembershipTogether(t *testing.T) {
 			team = tm
 			return nil
 		})
-	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	var events []*domain.Event
+	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+		events = append(events, ev)
+		return nil
+	}).AnyTimes()
 	f.stmts.EXPECT().CreateTeamMembership(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, m *domain.TeamMembership) error {
 			membership = m
@@ -157,6 +161,18 @@ func TestEnsurePersonalTeam_ProvisionsTeamAndMembershipTogether(t *testing.T) {
 	assert.Equal(t, domain.MembershipStatusActive, membership.Status)
 	// The owner grant: editor on that one team, for that user.
 	assert.Equal(t, domain.NewPersonalTeamOwnerAssignment(ensureTestPlatform, "team_minted", "user_1"), owner)
+	// The membership is recorded like one the membership API writes.
+	var joined *domain.Event
+	for _, ev := range events {
+		if ev.EventType == domain.EventTypeTeamMembershipUpdated {
+			joined = ev
+		}
+	}
+	require.NotNil(t, joined, "the membership is recorded")
+	assert.Equal(t, ensureTestPlatform, joined.ProjectID)
+	assert.Equal(t, "team_minted", *joined.EntityID)
+	assert.Equal(t, "user_1", *joined.UserID)
+	assert.JSONEq(t, `{"user_id":"user_1","team_id":"team_minted","status":"active"}`, string(joined.Payload))
 }
 
 func TestEnsurePersonalTeam_TheNameIsAPureFunctionOfTheUserID(t *testing.T) {

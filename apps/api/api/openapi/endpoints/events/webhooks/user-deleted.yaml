@@ -3,7 +3,10 @@ post:
   operationId: userDeleted
   summary: user.deleted
   description: |
-    A user was deleted.
+    A user was deleted. Their sessions, refresh grants and personal access
+    tokens end with them, each with an `auth.token.revoked` or
+    `session.deleted` whose `reason` is `user_deleted`, and each team
+    membership with a `team.membership.updated`.
 
     The body is the event as `GET /events` returns it.
   tags:

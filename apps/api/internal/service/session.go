@@ -413,7 +413,7 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 			EntityID:   input.SessionID,
 			UserID:     userID,
 			SessionID:  &sid,
-			Payload:    domain.SessionDeletedPayload{Reason: "revoked"},
+			Payload:    domain.SessionDeletedPayload{Reason: domain.SessionDeletedReasonRevoked},
 		})
 	})
 }

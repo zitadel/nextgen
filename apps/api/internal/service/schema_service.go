@@ -140,7 +140,7 @@ func (s *SchemaService) createSchema(ctx context.Context, stmts AllStatements, m
 	// Pass the just-created payload so Resolve does not re-load (or HTTP-refetch
 	// and re-insert) the same URL inside this transaction — Spanner can surface
 	// the duplicate as a commit-time AlreadyExists otherwise.
-	if _, err := s.schemaResolver.Resolve(ctx, stmts, model.ProjectID, model.URL, model.Schema); err != nil {
+	if _, err := s.schemaResolver.Resolve(ctx, recordingSchemaStore{stmts}, model.ProjectID, model.URL, model.Schema); err != nil {
 		return resolveSchemaError(err)
 	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
@@ -233,7 +233,7 @@ func (s *SchemaService) CreateSchemaByUrl(ctx context.Context, input CreateSchem
 
 // createSchemaByURL resolves and stores a schema-url entry on stmts.
 func (s *SchemaService) createSchemaByURL(ctx context.Context, stmts AllStatements, projectID, schemaURL string) error {
-	_, err := s.schemaResolver.Resolve(ctx, stmts, projectID, schemaURL, nil)
+	_, err := s.schemaResolver.Resolve(ctx, recordingSchemaStore{stmts}, projectID, schemaURL, nil)
 	if err != nil {
 		return resolveSchemaError(err)
 	}
@@ -464,4 +464,20 @@ func revisionsCursor(pageToken string, latest bool) ([]byte, error) {
 		return nil, domain.ErrRequestInvalid().WithDetails("page token was issued for a different revisions mode")
 	}
 	return []byte(cursor), nil
+}
+
+// recordingSchemaStore is the store a resolve writes through: every schema
+// it stores, a document fetched by its URL or a remote $ref the document
+// names, is a schema the project did not hold before, so each writes
+// schema.created in the same transaction.
+type recordingSchemaStore struct {
+	AllStatements
+}
+
+// CreateJSONSchema implements [domain.JSONSchemaStore].
+func (s recordingSchemaStore) CreateJSONSchema(ctx context.Context, schema *domain.JSONSchema) error {
+	if err := s.AllStatements.CreateJSONSchema(ctx, schema); err != nil {
+		return err
+	}
+	return emitSchemaCreated(ctx, s.AllStatements, schema)
 }

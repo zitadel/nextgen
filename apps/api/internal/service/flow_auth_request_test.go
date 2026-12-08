@@ -29,7 +29,9 @@ type flowAuthRequestWorld struct {
 	// last consent stored.
 	remembered *domain.Consent
 	put        *domain.Consent
-	sut        *service.FlowAuthRequests
+	// events are the events written, in order.
+	events []*domain.Event
+	sut    *service.FlowAuthRequests
 }
 
 var flowAuthRequestInput = flowengine.AuthRequestInput{
@@ -63,6 +65,16 @@ func newFlowAuthRequestWorld(t *testing.T) *flowAuthRequestWorld {
 		clients:  servicemocks.NewMockApplicationService(ctrl),
 	}
 	pool.EXPECT().Statements().Return(w.stmts).AnyTimes()
+	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+	statementer.EXPECT().Statements().Return(w.stmts).AnyTimes()
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+			return fn(ctx, statementer)
+		}).AnyTimes()
+	w.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+		w.events = append(w.events, ev)
+		return nil
+	}).AnyTimes()
 	w.stmts.EXPECT().GetConsent(gomock.Any(), "proj_1", "user_1", gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, _, _, clientID, resource string) (*domain.Consent, error) {
 			if w.remembered == nil || w.remembered.ClientID != clientID || w.remembered.Resource != resource {
@@ -380,6 +392,16 @@ func TestFlowAuthRequests_Deny(t *testing.T) {
 	assert.Equal(t, "access_denied", query.Get("error"))
 	assert.False(t, query.Has("code"))
 	assert.NotContains(t, redirect, "the-code")
+
+	require.Len(t, w.events, 1, "the refusal is recorded")
+	refused := w.events[0]
+	assert.Equal(t, domain.EventTypeAuthRequestRefused, refused.EventType)
+	assert.Equal(t, "proj_1", refused.ProjectID)
+	assert.Equal(t, "authreq_1", *refused.EntityID)
+	assert.Equal(t, "client_1", refused.ClientID)
+	assert.Equal(t, "user_1", *refused.UserID)
+	assert.Equal(t, "sess_1", *refused.SessionID)
+	assert.JSONEq(t, `{"error":"access_denied"}`, string(refused.Payload))
 }
 
 // A request that says prompt=none and cannot be answered without a page gets
@@ -397,6 +419,14 @@ func TestFlowAuthRequests_Refuse(t *testing.T) {
 	assert.Equal(t, "login_required", query.Get("error"))
 	assert.False(t, query.Has("code"))
 	assert.Zero(t, w.requests.calls, "no code is issued")
+
+	require.Len(t, w.events, 1, "the refusal is recorded")
+	refused := w.events[0]
+	assert.Equal(t, domain.EventTypeAuthRequestRefused, refused.EventType)
+	assert.Equal(t, "client_1", refused.ClientID)
+	assert.Nil(t, refused.UserID, "the flow resolved no user")
+	assert.Nil(t, refused.SessionID)
+	assert.JSONEq(t, `{"error":"login_required"}`, string(refused.Payload))
 }
 
 // A request that expired, was answered by another flow, or never existed

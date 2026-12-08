@@ -182,7 +182,22 @@ func (s *claimService) Init(ctx context.Context, projectID, secretHash string) (
 	if challenge.CorrelationID, err = audit.EnsureCorrelation(ctx); err != nil {
 		return nil, err
 	}
-	if err := stmts.CreateChallenge(ctx, challenge); err != nil {
+	// The challenge and its event commit together, so an audit trail never
+	// shows a claim that has no challenge, nor the reverse.
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if err := tx.Statements().CreateChallenge(ctx, challenge); err != nil {
+			return err
+		}
+		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeClaimChallengeCreated,
+			Category:   domain.EventCategoryAdmin,
+			ProjectID:  projectID,
+			EntityType: "claim_challenge",
+			EntityID:   challenge.ID,
+			Payload:    domain.ClaimChallengeCreatedPayload{ExpiresAt: challenge.ExpiresAt},
+		})
+	})
+	if err != nil {
 		return nil, domain.ErrInternal(mapStorageError(err)).WithMessage("failed to create claim challenge")
 	}
 	return &ClaimInitResult{

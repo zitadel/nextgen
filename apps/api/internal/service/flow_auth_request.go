@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -239,7 +240,23 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 		ExpiresAt:    now.Add(domain.ConsentTTL),
 	}
 	consent.Scopes, consent.Declined = domain.RememberConsent(previous, request.Scopes, in.Scopes, never)
-	if err := a.db.Statements().PutConsent(ctx, consent); err != nil {
+	audit.JoinCorrelation(ctx, request.CorrelationID)
+	if err := a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if err := tx.Statements().PutConsent(ctx, consent); err != nil {
+			return err
+		}
+		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeAuthConsentGranted,
+			Category:   domain.EventCategoryAuth,
+			ProjectID:  consent.ProjectID,
+			EntityType: "auth_request",
+			EntityID:   request.ID,
+			UserID:     consent.UserID,
+			SessionID:  optionalString(consent.SessionID),
+			ClientID:   consent.ClientID,
+			Payload:    domain.AuthConsentGrantedPayload{Scopes: consent.Scopes, Declined: consent.Declined},
+		})
+	}); err != nil {
 		if mapped := mapStorageError(err); mapped != err {
 			return mapped
 		}
@@ -291,9 +308,15 @@ func (a *FlowAuthRequests) Deny(ctx context.Context, in flowengine.AuthRequestIn
 	if _, err := a.issueCode(ctx, in, nil); err != nil {
 		return "", err
 	}
-	query := target.Query()
 	// RFC 6749 §4.1.2.1: the resource owner denied the request.
-	query.Set("error", "access_denied")
+	const denied = "access_denied"
+	// The code is spent already, so a failed event cannot take the denial
+	// back: the client hears it either way.
+	if err := emitAuthRequestRefused(ctx, a.db.Statements(), request, in, denied); err != nil {
+		return "", err
+	}
+	query := target.Query()
+	query.Set("error", denied)
 	return answerTo(target, query, request), nil
 }
 
@@ -306,7 +329,37 @@ func (a *FlowAuthRequests) Refuse(ctx context.Context, in flowengine.AuthRequest
 	if err != nil {
 		return "", err
 	}
-	return refuseAuthRequest(ctx, a.db.Statements(), request, refusal)
+	var answer string
+	err = a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if answer, err = refuseAuthRequest(ctx, tx.Statements(), request, refusal); err != nil {
+			return err
+		}
+		return emitAuthRequestRefused(ctx, tx.Statements(), request, in, refusal)
+	})
+	return answer, err
+}
+
+// emitAuthRequestRefused writes the auth.request.refused event of request,
+// which its client is told it was refused with refusal.
+func emitAuthRequestRefused(ctx context.Context, stmts AllStatements, request *domain.AuthRequest, in flowengine.AuthRequestInput, refusal string) error {
+	audit.JoinCorrelation(ctx, request.CorrelationID)
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthRequestRefused,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  request.ProjectID,
+		EntityType: "auth_request",
+		EntityID:   request.ID,
+		UserID:     in.UserID,
+		SessionID:  optionalString(in.SessionID),
+		ClientID:   request.ClientID,
+		Payload:    domain.AuthRequestRefusedPayload{Error: refusal},
+	}); err != nil {
+		if mapped := mapStorageError(err); mapped != err {
+			return mapped
+		}
+		return domain.ErrInternal(err).WithMessage("failed to record the refused authorization request")
+	}
+	return nil
 }
 
 // refuseAuthRequest spends request and returns the redirect that tells its
@@ -390,3 +443,11 @@ func answerTo(target *url.URL, query url.Values, request *domain.AuthRequest) st
 }
 
 var _ flowengine.AuthRequestService = (*FlowAuthRequests)(nil)
+
+// optionalString is s, or nil when s is empty.
+func optionalString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}

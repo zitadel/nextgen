@@ -1290,7 +1290,7 @@ func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error
 		return err
 	}
 	attrKeys, attrValues := audit.UserAttributeAuditFields(o.Attributes, o.schemaJSON)
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserCreated,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  o.CreateUser.ProjectID,
@@ -1302,7 +1302,15 @@ func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error
 			AttributeKeys: attrKeys,
 			Attributes:    attrValues,
 		},
-	})
+	}); err != nil {
+		return err
+	}
+	// The create inserted the user's membership of the team it names, which
+	// is recorded as adding them to it would be.
+	if team := o.CreateUser.InitialMembershipTeamID; team != nil && *team != "" {
+		return emitMembershipUpdated(ctx, stmts, o.CreateUser.ProjectID, *team, o.CreateUser.ID, domain.MembershipStatusActive)
+	}
+	return nil
 }
 
 func applyCreateUser(ctx context.Context, stmts UserStatements, user *domain.CreateUser) error {
@@ -1467,6 +1475,10 @@ func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error 
 		return domain.ErrInternal(err).WithMessage("failed to patch user in the database")
 	}
 	attrKeys, attrValues := audit.UserAttributeAuditFields(o.Attributes, o.schemaJSON)
+	var movedTo string
+	if o.patch.SchemaURL != o.current.SchemaURL {
+		movedTo = o.patch.SchemaURL
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserUpdated,
 		Category:   domain.EventCategoryEntity,
@@ -1475,6 +1487,7 @@ func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error 
 		EntityID:   o.UserID,
 		UserID:     o.UserID,
 		Payload: domain.UserUpdatedPayload{
+			SchemaID:      movedTo,
 			AttributeKeys: attrKeys,
 			Attributes:    attrValues,
 		},
@@ -1627,8 +1640,12 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 	// A missing user stays the idempotent success below, and deletes nothing,
 	// so there is no owner to keep. The check runs first: DeleteUserByID
 	// drops the membership edges it reads.
+	var trail *deletedUserTrail
 	if exists {
 		if err := ensureProjectOwnerRemains(ctx, stmts, o.UserID, ""); err != nil {
+			return err
+		}
+		if trail, err = endUserAccess(ctx, stmts, o.ProjectID, o.UserID); err != nil {
 			return err
 		}
 	}
@@ -1656,6 +1673,9 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 			return err
 		}
 	}
+	if err := trail.emit(ctx, stmts, o.ProjectID, o.UserID); err != nil {
+		return err
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserDeleted,
 		Category:   domain.EventCategoryEntity,
@@ -1664,6 +1684,96 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 		EntityID:   o.UserID,
 		UserID:     o.UserID,
 	})
+}
+
+// deletedUserTrail is what deleting a user takes with it that its own events
+// have to record: the sessions the delete cascades to, with their tokens, and
+// the teams the user was a member of and not yet removed from.
+type deletedUserTrail struct {
+	sessions []*domain.Session
+	teamIDs  []string
+}
+
+// endUserAccess ends what a deleted user could still sign in or act with
+// before their row goes, so each ending is recorded as the person's own
+// revokes are: their refresh grants, unredeemed codes and consents, and their
+// personal access tokens, each one auth.token.revoked with reason
+// user_deleted when any ended. It reads the sessions and memberships the
+// delete then removes, for [deletedUserTrail.emit] to record once it has.
+func endUserAccess(ctx context.Context, stmts AllStatements, projectID, userID string) (*deletedUserTrail, error) {
+	if err := endUserGrants(ctx, stmts, projectID, userID, domain.AuthTokenRevokedReasonUserDeleted); err != nil {
+		return nil, err
+	}
+	if err := endPersonalAccessTokens(ctx, stmts, projectID, userID, domain.AuthTokenRevokedReasonUserDeleted, time.Now().UTC()); err != nil {
+		return nil, err
+	}
+	sessions, err := stmts.ListSessions(ctx, &database.ListOptions[domain.SessionField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.SessionFieldProjectID), projectID),
+			database.Equal(database.Col(domain.SessionFieldUserID), userID),
+		),
+	})
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to list the user's sessions")
+	}
+	memberships, err := stmts.ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.TeamMembershipFieldProjectID), projectID),
+			database.Equal(database.Col(domain.TeamMembershipFieldUserID), userID),
+		),
+	})
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to list the user's team memberships")
+	}
+	trail := &deletedUserTrail{sessions: sessions.Items}
+	for _, membership := range memberships.Items {
+		if membership.Status != domain.MembershipStatusRemoved {
+			trail.teamIDs = append(trail.teamIDs, membership.TeamID)
+		}
+	}
+	return trail, nil
+}
+
+// emit records what the delete removed with the user: for each session, its
+// tokens and the session itself, as a revoke records them, with reason
+// user_deleted; for each membership not yet removed, its removal. A nil trail, a user
+// that did not exist, records nothing.
+func (t *deletedUserTrail) emit(ctx context.Context, stmts AllStatements, projectID, userID string) error {
+	if t == nil {
+		return nil
+	}
+	for _, session := range t.sessions {
+		sid := session.ID
+		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+			Type:       domain.EventTypeAuthTokenRevoked,
+			Category:   domain.EventCategoryAuth,
+			ProjectID:  projectID,
+			EntityType: "token",
+			UserID:     userID,
+			SessionID:  &sid,
+			Payload:    domain.AuthTokenRevokedPayload{Reason: domain.AuthTokenRevokedReasonUserDeleted},
+		}); err != nil {
+			return err
+		}
+		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+			Type:       domain.EventTypeSessionDeleted,
+			Category:   domain.EventCategorySession,
+			ProjectID:  projectID,
+			EntityType: "session",
+			EntityID:   session.ID,
+			UserID:     userID,
+			SessionID:  &sid,
+			Payload:    domain.SessionDeletedPayload{Reason: domain.SessionDeletedReasonUserDeleted},
+		}); err != nil {
+			return err
+		}
+	}
+	for _, teamID := range t.teamIDs {
+		if err := emitMembershipUpdated(ctx, stmts, projectID, teamID, userID, domain.MembershipStatusRemoved); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UserStatementsLookup adapts [UserStatements] to [UserLookup] for AuthAttemptService.

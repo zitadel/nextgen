@@ -121,6 +121,23 @@ func (s *personalTeamService) EnsurePersonalTeam(ctx context.Context, projectID,
 		}); err != nil {
 			return err
 		}
+		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeTeamMembershipUpdated,
+			Category:   domain.EventCategoryAdmin,
+			ProjectID:  projectID,
+			EntityType: "team",
+			EntityID:   team.ID,
+			UserID:     userID,
+			ActorID:    &userID,
+			ActorType:  &actorHuman,
+			Payload: domain.TeamMembershipUpdatedPayload{
+				UserID: userID,
+				TeamID: team.ID,
+				Status: domain.MembershipStatusActive.String(),
+			},
+		}); err != nil {
+			return err
+		}
 		// Membership grants nothing (ADR 054 §1); this is what lets the user
 		// rename the team they were given.
 		owner := domain.NewPersonalTeamOwnerAssignment(projectID, team.ID, userID)

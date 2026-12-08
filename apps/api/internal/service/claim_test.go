@@ -173,6 +173,47 @@ func TestClaimService_Init(t *testing.T) {
 	}
 }
 
+// The challenge and its claim.challenge_created commit together, and the
+// event names the challenge by its stored hash, never by the token.
+func TestClaimService_InitRecordsTheChallenge(t *testing.T) {
+	t.Parallel()
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+			return fn(ctx, statementer)
+		})
+	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
+	var created *domain.ClaimChallenge
+	var event *domain.Event
+	gomock.InOrder(
+		stmts.EXPECT().CreateChallenge(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, c *domain.ClaimChallenge) error {
+			created = c
+			return nil
+		}),
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			event = ev
+			return nil
+		}),
+	)
+
+	got, err := service.NewClaimService(service.NewPool(pool), claimConsoleBase, claimPlatformProjID).Init(t.Context(), "proj_1", "secret_hash_1")
+	require.NoError(t, err)
+
+	require.NotNil(t, event)
+	assert.Equal(t, domain.EventTypeClaimChallengeCreated, event.EventType)
+	assert.Equal(t, "proj_1", event.ProjectID)
+	assert.Equal(t, "claim_challenge", *event.EntityType)
+	assert.Equal(t, created.ID, *event.EntityID)
+	assert.NotContains(t, string(event.Payload), got.ChallengeID)
+	assert.JSONEq(t, `{"expires_at":"`+created.ExpiresAt.Format(time.RFC3339Nano)+`"}`, string(event.Payload))
+}
+
 func TestClaimService_Status(t *testing.T) {
 	t.Parallel()
 

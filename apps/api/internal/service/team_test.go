@@ -350,6 +350,9 @@ func TestTeamService_Delete(t *testing.T) {
 				// No user's lifecycle is the team's unless the case says so.
 				s.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(&database.ListResult[*domain.User]{}, nil).AnyTimes()
+				// Nor has the team a member.
+				s.EXPECT().ListTeamMemberships(gomock.Any(), gomock.Any()).
+					Return(&database.ListResult[*domain.TeamMembership]{}, nil).AnyTimes()
 			})
 
 			err := svc.Delete(t.Context(), "proj_1", tc.teamID)
@@ -360,6 +363,75 @@ func TestTeamService_Delete(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+// Deactivating a team records its cascade: each membership it removed, the
+// team's own and those of the users whose lifecycle it owns, and each of those
+// users it deactivated. A membership removed already and a user deactivated
+// already are not recorded again.
+func TestTeamService_DeleteRecordsTheCascade(t *testing.T) {
+	t.Parallel()
+	var events []*domain.Event
+	svc := newStrictTeamService(t, func(s *servicemocks.MockAllStatements) {
+		s.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			events = append(events, ev)
+			return nil
+		}).AnyTimes()
+		owned := &database.ListResult[*domain.User]{Items: []*domain.User{
+			{ID: "user_owned"},
+			{ID: "user_gone", Metadata: domain.UserMetadata{Status: domain.UserStatusDeactivated}},
+		}}
+		// owningTeamsOfLifecycleUsers reads them, then the trail does.
+		s.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).Return(owned, nil).Times(2)
+		s.EXPECT().ListAuthzMembershipEdgesByMember(gomock.Any(), "proj_1", domain.AuthzMemberTypeUser, gomock.Any()).
+			Return(nil, nil).AnyTimes()
+		inTeam := database.And(
+			database.Equal(database.Col(domain.TeamMembershipFieldProjectID), "proj_1"),
+			database.Equal(database.Col(domain.TeamMembershipFieldTeamID), "team_1"),
+		)
+		ofUser := database.And(
+			database.Equal(database.Col(domain.TeamMembershipFieldProjectID), "proj_1"),
+			database.Equal(database.Col(domain.TeamMembershipFieldUserID), "user_owned"),
+		)
+		s.EXPECT().ListTeamMemberships(gomock.Any(), &database.ListOptions[domain.TeamMembershipField]{Filter: inTeam}).
+			Return(&database.ListResult[*domain.TeamMembership]{Items: []*domain.TeamMembership{
+				{TeamID: "team_1", UserID: "user_owned", Status: domain.MembershipStatusActive},
+				{TeamID: "team_1", UserID: "user_left", Status: domain.MembershipStatusRemoved},
+				{TeamID: "team_1", UserID: "user_other", Status: domain.MembershipStatusActive},
+			}}, nil)
+		s.EXPECT().ListTeamMemberships(gomock.Any(), &database.ListOptions[domain.TeamMembershipField]{Filter: ofUser}).
+			Return(&database.ListResult[*domain.TeamMembership]{Items: []*domain.TeamMembership{
+				{TeamID: "team_1", UserID: "user_owned", Status: domain.MembershipStatusActive},
+				{TeamID: "team_2", UserID: "user_owned", Status: domain.MembershipStatusActive},
+			}}, nil)
+		s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+		s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
+	})
+
+	require.NoError(t, svc.Delete(t.Context(), "proj_1", "team_1"))
+
+	type recorded struct{ eventType, entityID, userID, payload string }
+	var got []recorded
+	for _, ev := range events {
+		r := recorded{eventType: string(ev.EventType), payload: string(ev.Payload)}
+		if ev.EntityID != nil {
+			r.entityID = *ev.EntityID
+		}
+		if ev.UserID != nil {
+			r.userID = *ev.UserID
+		}
+		got = append(got, r)
+	}
+	removed := func(teamID, userID string) recorded {
+		return recorded{"team.membership.updated", teamID, userID, `{"user_id":"` + userID + `","team_id":"` + teamID + `","status":"removed"}`}
+	}
+	assert.Equal(t, []recorded{
+		{eventType: "team.deactivated", entityID: "team_1", payload: "{}"},
+		removed("team_1", "user_owned"),
+		removed("team_1", "user_other"),
+		removed("team_2", "user_owned"),
+		{"user.deactivated", "user_owned", "user_owned", `{"reason":"team_deactivated"}`},
+	}, got)
 }
 
 func TestTeamService_List(t *testing.T) {
