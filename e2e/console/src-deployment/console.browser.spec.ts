@@ -17,14 +17,15 @@ test("a deep link lands on the sign-in screen, whose widget asks for an email", 
   page.on("pageerror", (error) => errors.push(error.message));
   const violations = await recordPolicyViolations(page);
   // Every response that failed, but the guard's GET /sessions/me, whose 401 is
-  // what signed out looks like, and Vercel's analytics scripts, which no
+  // what signed out looks like (sent plain or to the cell an earlier answer
+  // named, as /<cell>/api/v1/...), and Vercel's analytics scripts, which no
   // contract here depends on.
   const failed: string[] = [];
   page.on("response", (response) => {
     const { pathname } = new URL(response.url());
     if (
       response.status() >= 400 &&
-      !/^\/api\/v1\/platform\/sessions\/me$/.test(pathname) &&
+      !/^(?:\/[a-z][a-z0-9]{0,15})?\/api\/v1\/platform\/sessions\/me$/.test(pathname) &&
       !pathname.startsWith("/_vercel/")
     ) {
       failed.push(`${response.status()} ${response.request().method()} ${pathname}`);
