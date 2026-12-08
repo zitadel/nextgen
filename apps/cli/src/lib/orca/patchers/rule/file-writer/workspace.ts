@@ -155,7 +155,7 @@ export class Workspace {
     const action = Workspace.directoryAction(isExisting, isDrifted);
 
     if (!this.dryRun) {
-      await this.files.mkdir(relative(this.cwd, path));
+      await this.files.mkdir(relative(this.cwd, path), { private: mode === 0o700 });
     }
     if (!this.dryRun && mode) {
       await SecretFile.enforceMode(path, mode);

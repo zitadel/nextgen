@@ -1,5 +1,5 @@
 import { ZitadelError } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import { probe } from "@/lib/orca/probe";
 
 import { dependencyVersionMajor, hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
@@ -69,5 +69,5 @@ export class NextDetector implements Detector {
  * @returns Whether a folder is there.
  */
 async function dirExists(cwd: string, path: string): Promise<boolean> {
-  return (await new Folder(cwd).stat(path))?.isDirectory === true;
+  return (await probe(cwd, path))?.isDirectory === true;
 }

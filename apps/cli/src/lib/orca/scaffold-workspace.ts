@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { realpath } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
@@ -14,7 +15,8 @@ import { Folder } from "@/lib/folder";
  */
 export class ScaffoldWorkspace {
   /**
-   * Makes the workspace beside the project.
+   * Makes the workspace beside the project. The project folder is resolved first, so a project
+   * folder that is a link to somewhere else gets its workspace beside the folder it reaches.
    *
    * @param cwd - The project directory.
    * @param names - What the project holds. With nothing, the scaffold runs in the project itself.
@@ -27,34 +29,48 @@ export class ScaffoldWorkspace {
     if (names.length === 0) {
       return undefined;
     }
+    const project = await realpath(cwd);
     const dir = join(
-      dirname(cwd),
-      `.${basename(cwd).slice(0, 100)}.scaffold-workspace-${randomUUID()}`,
+      dirname(project),
+      `.${basename(project).slice(0, 100)}.scaffold-workspace-${randomUUID()}`,
     );
-    const work = join(dir, "work", basename(cwd));
-    await new Folder(dirname(cwd)).mkdir(join(basename(dir), "work", basename(cwd)), {
+    const work = join(dir, "work", basename(project));
+    await new Folder(dirname(project)).mkdir(join(basename(dir), "work", basename(project)), {
       private: true,
     });
-    return new ScaffoldWorkspace(dir, work);
+    return new ScaffoldWorkspace(dir, work, basename(project));
   }
 
-  /** The empty directory the scaffold runs in, named as the project is. */
+  /**
+   * The empty directory the scaffold runs in, named as the project is.
+   */
   readonly work: string;
 
-  /** The folder beside the project that holds the workspace, the only root this class uses. */
+  /**
+   * The folder beside the project that holds the workspace, the only root this class uses.
+   */
   private readonly parent: Folder;
 
-  /** The workspace's own folder name, inside the parent. */
+  /**
+   * The workspace's own folder name, inside the parent.
+   */
   private readonly name: string;
+
+  /**
+   * The project folder's own name, inside the parent, once any link to it is resolved.
+   */
+  private readonly project: string;
 
   /**
    * @param dir - The folder that holds the work directory and the backup.
    * @param work - The empty directory the scaffold runs in.
+   * @param project - The project folder's own name, inside the parent.
    */
-  private constructor(dir: string, work: string) {
+  private constructor(dir: string, work: string, project: string) {
     this.work = work;
     this.parent = new Folder(dirname(dir));
     this.name = basename(dir);
+    this.project = project;
   }
 
   /**
@@ -63,13 +79,14 @@ export class ScaffoldWorkspace {
    * rules are merged in, so ignores the existing setup relied on, notably
    * `.zitadel/local/`, which keeps the local admin credential out of git, are
    * not dropped. A `.git` the project holds is never replaced. Any other
-   * collision keeps the scaffold's version, which is what `--force` is for.
+   * collision keeps the scaffold's version, which is what `--force` is for. An entry counts as
+   * the same when the file system says so, so on a volume that ignores case `readme.md` is
+   * replaced by the scaffold's `README.md` and backed up under its own name.
    *
-   * @param cwd - The project directory.
    * @throws `E_NOT_FOUND` when the scaffold removed the folder it ran in.
    */
-  async moveInto(cwd: string): Promise<void> {
-    const project = basename(cwd);
+  async moveInto(): Promise<void> {
+    const project = this.project;
     const made = await this.parent.list(join(this.name, "work", project));
     if (made === undefined) {
       throw new ZitadelError(
@@ -78,15 +95,22 @@ export class ScaffoldWorkspace {
       );
     }
     await this.parent.mkdir(join(this.name, "backup"), { private: true });
-    const held = new Set((await this.parent.list(project)) ?? []);
+    const held = (await this.parent.list(project)) ?? [];
     for (const name of made) {
       const dest = join(project, name);
-      const replaces = held.has(name);
+      const existing = held.includes(name)
+        ? name
+        : (await this.parent.stat(dest)) === undefined
+          ? undefined
+          : (held.find((entry) => {
+              return entry.toLowerCase() === name.toLowerCase();
+            }) ?? name);
+      const replaces = existing !== undefined;
       if (replaces && name === ".git") {
         continue;
       }
-      if (replaces) {
-        await this.parent.move(dest, join(this.name, "backup", name));
+      if (existing !== undefined) {
+        await this.parent.move(join(project, existing), join(this.name, "backup", existing));
       }
       await this.parent.move(join(this.name, "work", project, name), dest);
       if (replaces && name === ".gitignore") {
@@ -107,10 +131,10 @@ export class ScaffoldWorkspace {
   /**
    * Puts back what the scaffold replaced.
    *
-   * @param cwd - The project directory.
+   * @returns Once every backed-up entry is back in the project.
    */
-  async restoreInto(cwd: string): Promise<void> {
-    const project = basename(cwd);
+  async restoreInto(): Promise<void> {
+    const project = this.project;
     for (const name of await this.replaced()) {
       await this.parent.remove(join(project, name), { recursive: true, force: true });
       await this.parent.move(join(this.name, "backup", name), join(project, name));

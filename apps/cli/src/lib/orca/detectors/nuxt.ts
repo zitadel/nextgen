@@ -1,4 +1,4 @@
-import { Folder } from "@/lib/folder";
+import { probe } from "@/lib/orca/probe";
 
 import { hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
@@ -65,5 +65,5 @@ async function detectSrcDir(cwd: string): Promise<string> {
  * @returns Whether a folder is there.
  */
 async function dirExists(cwd: string, path: string): Promise<boolean> {
-  return (await new Folder(cwd).stat(path))?.isDirectory === true;
+  return (await probe(cwd, path))?.isDirectory === true;
 }

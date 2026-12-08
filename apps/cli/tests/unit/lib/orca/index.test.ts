@@ -15,6 +15,7 @@ import { AbstractCLIScaffolder } from "@/lib/orca/scaffolders/cli";
 import type { NodeEngines } from "@/lib/orca/scaffolders/node-engines";
 import type { Scaffolder } from "@/lib/orca/scaffolders/types";
 import { it } from "@tests/fixtures";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 vi.mock("execa", () => ({ execaSync: vi.fn(() => ({ failed: true, stdout: "" })) }));
 
@@ -125,7 +126,11 @@ describe("Orca detection", () => {
   });
 
   it("throws E_FRAMEWORK_NOT_DETECTED when nothing matches", async ({ dir }) => {
-    await expect(orca.detect(dir)).rejects.toMatchObject({
+    expect(
+      await rejectionOf(() => {
+        return orca.detect(dir);
+      }),
+    ).toMatchObject({
       code: "E_FRAMEWORK_NOT_DETECTED",
       message: "Could not detect a supported app framework",
       hint: "Run setup from your app project directory, pass --cwd <path-to-app>, or run setup from an empty directory to scaffold a new app.",
@@ -133,7 +138,11 @@ describe("Orca detection", () => {
   });
 
   it("throws E_FRAMEWORK_NOT_DETECTED for an unsupported requested framework", async ({ dir }) => {
-    await expect(orca.detect(dir, "svelte")).rejects.toMatchObject({
+    expect(
+      await rejectionOf(() => {
+        return orca.detect(dir, "svelte");
+      }),
+    ).toMatchObject({
       code: "E_FRAMEWORK_NOT_DETECTED",
     });
   });
@@ -141,7 +150,11 @@ describe("Orca detection", () => {
   // Not detected would read as a directory to scaffold into, and setup's
   // --force would then scaffold a new app over this one.
   it("refuses a requested framework other than the app's own", async ({ dir }) => {
-    await expect(orca.detect(await nextProject(dir), "react")).rejects.toMatchObject({
+    expect(
+      await rejectionOf(async () => {
+        return orca.detect(await nextProject(dir), "react");
+      }),
+    ).toMatchObject({
       code: "E_CONFLICT",
       message: "Setup detects Next.js here, not React (Vite)",
       hint: expect.stringContaining("--framework next"),
@@ -158,7 +171,11 @@ describe("Orca detection", () => {
       JSON.stringify({ dependencies: { next: "^15" } }),
     );
 
-    await expect(orca.detect(pagesRouter, "react")).rejects.toMatchObject({
+    expect(
+      await rejectionOf(() => {
+        return orca.detect(pagesRouter, "react");
+      }),
+    ).toMatchObject({
       code: "E_UNSUPPORTED_PROJECT_SHAPE",
     });
   });
@@ -194,7 +211,11 @@ describe("Orca detection", () => {
       scaffoldable: true,
       entries: [],
     });
-    await expect(stat(cwd)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(
+      await rejectionOf(() => {
+        return stat(cwd);
+      }),
+    ).toMatchObject({ code: "ENOENT" });
   });
 
   it("treats a .gitignore with rules of its own as not fresh, and names only it", async ({
@@ -280,10 +301,18 @@ describe("Orca.scaffold", () => {
     const guardedScaffolder: Scaffolder = {
       ...fakeScaffolder,
       async scaffold(scaffoldCwd) {
-        await expect(stat(join(scaffoldCwd, ".zitadel"))).rejects.toMatchObject({
+        expect(
+          await rejectionOf(() => {
+            return stat(join(scaffoldCwd, ".zitadel"));
+          }),
+        ).toMatchObject({
           code: "ENOENT",
         });
-        await expect(stat(join(scaffoldCwd, ".gitignore"))).rejects.toMatchObject({
+        expect(
+          await rejectionOf(() => {
+            return stat(join(scaffoldCwd, ".gitignore"));
+          }),
+        ).toMatchObject({
           code: "ENOENT",
         });
         await writeFile(join(scaffoldCwd, ".gitignore"), "node_modules\n");
@@ -347,7 +376,11 @@ describe("Orca.scaffold", () => {
     };
     const guardedOrca = new Orca([fakeDetector], [throwingScaffolder], [], LocalRuntime.DIR);
 
-    await expect(guardedOrca.scaffold(cwd, "fake", true)).rejects.toMatchObject({
+    expect(
+      await rejectionOf(() => {
+        return guardedOrca.scaffold(cwd, "fake", true);
+      }),
+    ).toMatchObject({
       code: "E_VALIDATION",
     });
     // Originals are intact and the partial scaffold output is gone.
@@ -355,7 +388,11 @@ describe("Orca.scaffold", () => {
     await expect(readFile(join(cwd, ".zitadel/local/runtime.json"), "utf8")).resolves.toContain(
       "localhost",
     );
-    await expect(stat(join(cwd, "half-written.txt"))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(
+      await rejectionOf(() => {
+        return stat(join(cwd, "half-written.txt"));
+      }),
+    ).toMatchObject({ code: "ENOENT" });
   });
 
   it("scaffolds beside the runtime start left without moving it, and leaves nothing behind", async ({
@@ -394,7 +431,11 @@ describe("Orca.scaffold", () => {
     };
     const failingOrca = new Orca([fakeDetector], [failingScaffolder], [], LocalRuntime.DIR);
 
-    await expect(failingOrca.scaffold(cwd, "fake")).rejects.toMatchObject({ code: "E_VALIDATION" });
+    expect(
+      await rejectionOf(() => {
+        return failingOrca.scaffold(cwd, "fake");
+      }),
+    ).toMatchObject({ code: "E_VALIDATION" });
 
     expect(await readdir(dirname(cwd))).toEqual([basename(cwd)]);
     expect(await readdir(cwd)).toEqual([".zitadel"]);
@@ -403,13 +444,21 @@ describe("Orca.scaffold", () => {
   it("refuses a non-empty directory without force", async ({ dir }) => {
     const cwd = await tmpPackageSafe(dir);
     await writeFile(join(cwd, ".gitignore"), "x\n");
-    await expect(fakeOrca.scaffold(cwd, "fake")).rejects.toMatchObject({ code: "E_CONFLICT" });
+    expect(
+      await rejectionOf(() => {
+        return fakeOrca.scaffold(cwd, "fake");
+      }),
+    ).toMatchObject({ code: "E_CONFLICT" });
   });
 
   it("throws E_CONFLICT when the directory already contains a project", async ({ dir }) => {
     const cwd = dir;
     await writeFile(join(cwd, "package.json"), "{}");
-    await expect(fakeOrca.scaffold(cwd, "fake")).rejects.toMatchObject({ code: "E_CONFLICT" });
+    expect(
+      await rejectionOf(() => {
+        return fakeOrca.scaffold(cwd, "fake");
+      }),
+    ).toMatchObject({ code: "E_CONFLICT" });
   });
 
   it("leaves a folder with an invalid package name as it was when the scaffolder fails in its subfolder", async ({
@@ -434,7 +483,11 @@ describe("Orca.scaffold", () => {
     }
     const failingOrca = new Orca([fakeDetector], [new Failing()], [], LocalRuntime.DIR);
 
-    await expect(failingOrca.scaffold(cwd, "fake")).rejects.toMatchObject({ code: "E_VALIDATION" });
+    expect(
+      await rejectionOf(() => {
+        return failingOrca.scaffold(cwd, "fake");
+      }),
+    ).toMatchObject({ code: "E_VALIDATION" });
     expect(await readdir(cwd)).toEqual([]);
   });
 
@@ -455,9 +508,11 @@ describe("Orca.scaffold", () => {
       LocalRuntime.DIR,
     );
 
-    await expect(
-      failingOrca.scaffold(join(parent, "shop", "my-zitadel-app"), "fake"),
-    ).rejects.toMatchObject({ code: "E_VALIDATION" });
+    expect(
+      await rejectionOf(() => {
+        return failingOrca.scaffold(join(parent, "shop", "my-zitadel-app"), "fake");
+      }),
+    ).toMatchObject({ code: "E_VALIDATION" });
     await expect(readdir(parent)).resolves.toEqual([]);
   });
 
@@ -478,7 +533,11 @@ describe("Orca.scaffold", () => {
       LocalRuntime.DIR,
     );
 
-    await expect(failingOrca.scaffold(cwd, "fake")).rejects.toMatchObject({
+    expect(
+      await rejectionOf(() => {
+        return failingOrca.scaffold(cwd, "fake");
+      }),
+    ).toMatchObject({
       code: "E_VALIDATION",
     });
     await expect(readdir(cwd)).resolves.toEqual([]);
@@ -531,6 +590,21 @@ describe("Orca.scaffold", () => {
       await expect(readdir(cwd)).resolves.toEqual(["notes.txt", "package.json"]);
       await expect(readFile(join(cwd, "package.json"), "utf8")).resolves.toBe("mine");
     });
+
+    it.skipIf(process.platform === "win32")(
+      "refuses a directory that is a link that points nowhere, and creates nothing",
+      async ({ dir }) => {
+        const cwd = join(dir, "app");
+        await symlink(join(dir, "real"), cwd);
+
+        expect(
+          await rejectionOf(() => {
+            return generatorOrca.scaffoldUndoably(cwd, "fake");
+          }),
+        ).toMatchObject({ code: "E_CONFLICT" });
+        expect(await readdir(dir)).toEqual(["app"]);
+      },
+    );
 
     it("puts back a directory that holds a link", async ({ dir }) => {
       const cwd = await tmpPackageSafe(dir);
@@ -603,7 +677,11 @@ describe("Orca.scaffold", () => {
         LocalRuntime.DIR,
       );
 
-      await expect(undetectableOrca.scaffoldUndoably(cwd, "fake")).rejects.toMatchObject({
+      expect(
+        await rejectionOf(() => {
+          return undetectableOrca.scaffoldUndoably(cwd, "fake");
+        }),
+      ).toMatchObject({
         code: "E_FRAMEWORK_NOT_DETECTED",
       });
       await expect(readdir(cwd)).resolves.toEqual([".gitignore"]);
@@ -627,7 +705,11 @@ describe("Orca.planScaffold", () => {
 
     await orca.planScaffold(cwd, "next");
 
-    await expect(stat(cwd)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(
+      await rejectionOf(() => {
+        return stat(cwd);
+      }),
+    ).toMatchObject({ code: "ENOENT" });
   });
 
   it("offers the dev port a .env file in the directory declares", async ({ dir }) => {
@@ -648,7 +730,11 @@ describe("Orca.planScaffold", () => {
     const cwd = await tmpPackageSafe(dir);
     const withoutPatchers = new Orca(detectors, scaffolders, [], LocalRuntime.DIR);
 
-    await expect(withoutPatchers.planScaffold(cwd, "next")).rejects.toMatchObject({
+    expect(
+      await rejectionOf(() => {
+        return withoutPatchers.planScaffold(cwd, "next");
+      }),
+    ).toMatchObject({
       code: "E_VALIDATION",
       message: 'No patcher supports "next"',
     });

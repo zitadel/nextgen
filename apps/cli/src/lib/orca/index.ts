@@ -275,7 +275,7 @@ export class Orca {
     // the same undo as the scaffold itself.
     try {
       await this.scaffolderFor(framework).scaffold(workspace?.work ?? cwd, framework);
-      await workspace?.moveInto(cwd);
+      await workspace?.moveInto();
       return {
         facts: await this.detect(cwd, framework),
         undo,
@@ -295,12 +295,23 @@ export class Orca {
    *
    * @param path - An absolute path.
    * @returns The topmost missing folder, or `undefined` when `path` exists.
-   * @throws A refusal when a link is in the way, and any other failure to look.
+   * @throws `E_CONFLICT` when a link that points nowhere is in the way, since creating `path`
+   *   would create the link's target, wherever it points; a refusal when another link is in
+   *   the way, and any other failure to look.
    */
   private async topmostMissing(path: string): Promise<string | undefined> {
     const parent = dirname(path);
     if (parent === path || (await new Folder(parent).stat(basename(path))) !== undefined) {
       return undefined;
+    }
+    if ((await new Folder(parent).list("."))?.includes(basename(path)) === true) {
+      throw new ZitadelError(
+        "E_CONFLICT",
+        `Cannot scaffold: ${path} is a link that points nowhere`,
+        {
+          hint: "Remove the link, or point it at an existing folder, and run setup again.",
+        },
+      );
     }
     return (await this.topmostMissing(parent)) ?? path;
   }
@@ -546,6 +557,6 @@ async function undoScaffold(
       }
     }
   }
-  await workspace?.restoreInto(cwd);
+  await workspace?.restoreInto();
   await workspace?.drop();
 }

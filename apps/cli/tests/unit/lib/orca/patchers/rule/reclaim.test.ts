@@ -1,7 +1,12 @@
+import { mkdir, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
+import { it as itInDir } from "@tests/fixtures";
+
 import type { ScaffoldPlan } from "@/lib/orca/patchers/rule/file-writer/types";
-import { reclaimableOps } from "@/lib/orca/patchers/rule/reclaim";
+import { reclaimableOps, withoutExistingTargets } from "@/lib/orca/patchers/rule/reclaim";
 import { ManagedFile } from "@/lib/orca/managed-file";
 
 const plan: ScaffoldPlan = {
@@ -48,4 +53,27 @@ describe("reclaimableOps", () => {
     expect(ops.some((op) => op.kind === "write" && op.path === "zitadel.json")).toBe(false);
     expect(ops.some((op) => op.kind === "mkdir")).toBe(false);
   });
+});
+
+describe("withoutExistingTargets", () => {
+  itInDir.skipIf(process.platform === "win32")(
+    "sees a file through a folder that is a link out of the project, and drops its write",
+    async ({ dir }) => {
+      const cwd = join(dir, "project");
+      await mkdir(join(dir, "shared"), { recursive: true });
+      await writeFile(join(dir, "shared", "middleware.ts"), "mine");
+      await mkdir(cwd);
+      await symlink(join(dir, "shared"), join(cwd, "src"));
+
+      const kept = await withoutExistingTargets(
+        [
+          { kind: "write", path: "src/middleware.ts", contents: "theirs" },
+          { kind: "write", path: "src/proxy.ts", contents: "new" },
+        ],
+        cwd,
+      );
+
+      expect(kept).toEqual([{ kind: "write", path: "src/proxy.ts", contents: "new" }]);
+    },
+  );
 });

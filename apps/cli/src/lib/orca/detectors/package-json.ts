@@ -161,22 +161,6 @@ async function isWorkspaceRoot(dir: string): Promise<boolean> {
 }
 
 /**
- * Reads the `package.json` of an installed package. The package folder is resolved
- * first because package managers link `node_modules` entries; the read itself stays
- * confined to the resolved folder.
- *
- * @param packageDir - The package's folder under `node_modules`.
- * @returns The manifest's text, or `undefined` when it cannot be read.
- */
-async function readInstalledManifest(packageDir: string): Promise<string | undefined> {
-  try {
-    return await new Folder(await realpath(packageDir)).readIfExists("package.json");
-  } catch {
-    return undefined;
-  }
-}
-
-/**
  * The package `name` installed for the app at `cwd`: the `package.json` that
  * Node's own lookup reaches first, walking up from `cwd` through each
  * `node_modules`, so a hoisted install in a monorepo counts too. The walk ends
@@ -191,7 +175,15 @@ async function installedPackage(cwd: string, name: string): Promise<InstalledPac
   });
   for (const dir of ancestors(start)) {
     const path = join(dir, "node_modules", name, "package.json");
-    const contents = await readInstalledManifest(join(dir, "node_modules", name));
+    // Package managers link `node_modules` entries, so the package folder is resolved
+    // first and the read stays confined to the folder it reaches.
+    const contents = await realpath(join(dir, "node_modules", name))
+      .then((real) => {
+        return new Folder(real).readIfExists("package.json");
+      })
+      .catch(() => {
+        return undefined;
+      });
     if (contents !== undefined) {
       const version = versionIn(contents);
       return version === undefined ? undefined : { version, path };

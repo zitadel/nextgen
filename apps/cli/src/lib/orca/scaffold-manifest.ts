@@ -55,7 +55,14 @@ export class ScaffoldManifestFile {
         return undefined;
       }
       for (const [key, entry] of Object.entries(scaffold.files)) {
-        if (!ScaffoldManifestFile.isInsideProject(key)) {
+        // A key must name a file inside the project: relative, and never climbing out
+        // with `..`, on either platform's spelling.
+        if (
+          key === "" ||
+          posix.isAbsolute(key) ||
+          win32.isAbsolute(key) ||
+          key.split(/[\\/]/).includes("..")
+        ) {
           return undefined;
         }
         if (!isObject(entry)) {
@@ -149,21 +156,13 @@ export class ScaffoldManifestFile {
     });
   }
 
-  /** Normalizes an absolute or relative path to a cwd-relative posix key. */
   /**
-   * Whether a manifest key names a file inside the project: a relative path that never
-   * climbs out with `..`, on either platform's spelling.
+   * Normalizes an absolute or relative path to a cwd-relative posix key.
    *
-   * @param key - A key of the manifest's `files` record.
-   * @returns `true` when the key stays inside the project.
+   * @param cwd - The project directory.
+   * @param path - An absolute path, or one relative to `cwd`.
+   * @returns The path relative to `cwd`, with `/` between segments.
    */
-  private static isInsideProject(key: string): boolean {
-    if (key === "" || posix.isAbsolute(key) || win32.isAbsolute(key)) {
-      return false;
-    }
-    return !key.split(/[\\/]/).includes("..");
-  }
-
   private static relativePosix(cwd: string, path: string): string {
     const rel = isAbsolute(path) ? relative(cwd, path) : path;
     return rel.split(sep).join("/");

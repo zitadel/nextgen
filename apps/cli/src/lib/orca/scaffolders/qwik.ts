@@ -66,11 +66,18 @@ export class QwikScaffolder extends AbstractCLIScaffolder {
     }
   }
 
-  /** Rewrites every `@builder.io/qwik…` reference (import specifier or
+  /**
+   * Rewrites every `@builder.io/qwik…` reference (import specifier or
    * `jsxImportSource`) to `@qwik.dev/core…` in one generated file. Skips a file
    * that is absent (a future template may not emit it) or already migrated, but
    * rethrows any other read error (e.g. `EACCES`) rather than silently leaving a
-   * half-migrated app that reports success but cannot build. */
+   * half-migrated app that reports success but cannot build.
+   *
+   * @param folder - The generated app's folder.
+   * @param file - The file to rewrite, relative to `folder`.
+   * @returns Once the file is rewritten or skipped.
+   * @throws Any failure to read the file other than its absence.
+   */
   private async repointQwikRefs(folder: Folder, file: string): Promise<void> {
     const source = await folder.readIfExists(file);
     if (source === undefined || !source.includes("@builder.io/qwik")) {

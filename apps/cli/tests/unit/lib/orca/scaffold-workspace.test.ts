@@ -1,4 +1,4 @@
-import { symlink } from "node:fs/promises";
+import { mkdir, readdir, realpath, symlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -6,6 +6,7 @@ import { describe, expect } from "vitest";
 import { Folder } from "@/lib/folder";
 import { ScaffoldWorkspace } from "@/lib/orca/scaffold-workspace";
 import { it } from "@tests/fixtures";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 async function aProjectHolding(dir: string, files: Record<string, string>): Promise<string> {
   const cwd = join(dir, "app");
@@ -27,7 +28,7 @@ describe("ScaffoldWorkspace", () => {
     const workspace = await ScaffoldWorkspace.open(cwd, ["a.txt"]);
 
     expect(basename(workspace?.work ?? "")).toBe("app");
-    expect(dirname(dirname(dirname(workspace?.work ?? "")))).toBe(dir);
+    expect(dirname(dirname(dirname(workspace?.work ?? "")))).toBe(await realpath(dir));
     expect(await new Folder(workspace?.work ?? "").list(".")).toEqual([]);
   });
 
@@ -39,14 +40,14 @@ describe("ScaffoldWorkspace", () => {
     await new Folder(workspace?.work ?? "").writeText("clash.txt", "theirs");
     await new Folder(workspace?.work ?? "").writeText("new.txt", "new");
 
-    await workspace?.moveInto(cwd);
+    await workspace?.moveInto();
 
     expect(await new Folder(cwd).readIfExists("keep.txt")).toBe("kept");
     expect(await new Folder(cwd).readIfExists("clash.txt")).toBe("theirs");
     expect(await new Folder(cwd).readIfExists("new.txt")).toBe("new");
     expect(await workspace?.replaced()).toEqual(["clash.txt"]);
 
-    await workspace?.restoreInto(cwd);
+    await workspace?.restoreInto();
     await workspace?.drop();
 
     expect(await new Folder(cwd).readIfExists("clash.txt")).toBe("mine");
@@ -58,7 +59,7 @@ describe("ScaffoldWorkspace", () => {
     const workspace = await ScaffoldWorkspace.open(cwd, [".gitignore"]);
     await new Folder(workspace?.work ?? "").writeText(".gitignore", "node_modules\n");
 
-    await workspace?.moveInto(cwd);
+    await workspace?.moveInto();
 
     expect(await new Folder(cwd).readIfExists(".gitignore")).toBe(
       "node_modules\n.zitadel/local/\n",
@@ -74,7 +75,7 @@ describe("ScaffoldWorkspace", () => {
       const workspace = await ScaffoldWorkspace.open(cwd, [".gitignore"]);
       await new Folder(workspace?.work ?? "").writeText(".gitignore", "node_modules\n");
 
-      await workspace?.moveInto(cwd);
+      await workspace?.moveInto();
 
       expect(await new Folder(cwd).readIfExists(".gitignore")).toBe("node_modules\n");
     },
@@ -86,7 +87,7 @@ describe("ScaffoldWorkspace", () => {
     const workspace = await ScaffoldWorkspace.open(cwd, [".env"]);
     await new Folder(workspace?.work ?? "").writeText(".env", "theirs");
 
-    await workspace?.moveInto(cwd);
+    await workspace?.moveInto();
 
     expect(await workspace?.replaced()).toEqual([".env"]);
   });
@@ -95,9 +96,9 @@ describe("ScaffoldWorkspace", () => {
     const cwd = await aProjectHolding(dir, { "a.txt": "original" });
     const workspace = await ScaffoldWorkspace.open(cwd, ["a.txt"]);
     await new Folder(workspace?.work ?? "").writeText("a.txt", "scaffolded");
-    await workspace?.moveInto(cwd);
+    await workspace?.moveInto();
 
-    await workspace?.restoreInto(cwd);
+    await workspace?.restoreInto();
 
     expect(await new Folder(cwd).readIfExists("a.txt")).toBe("original");
   });
@@ -109,9 +110,9 @@ describe("ScaffoldWorkspace", () => {
     const workspace = await ScaffoldWorkspace.open(cwd, ["src"]);
     await new Folder(workspace?.work ?? "").mkdir("src");
     await new Folder(workspace?.work ?? "").writeText("src/new.txt", "scaffolded");
-    await workspace?.moveInto(cwd);
+    await workspace?.moveInto();
 
-    await workspace?.restoreInto(cwd);
+    await workspace?.restoreInto();
 
     expect(await new Folder(cwd).readIfExists("src/old.txt")).toBe("original");
     expect(await new Folder(cwd).list("src")).toEqual(["old.txt"]);
@@ -125,7 +126,7 @@ describe("ScaffoldWorkspace", () => {
     await new Folder(workspace?.work ?? "").mkdir(".git");
     await new Folder(workspace?.work ?? "").writeText(".git/HEAD", "theirs");
 
-    await workspace?.moveInto(cwd);
+    await workspace?.moveInto();
 
     expect(await new Folder(cwd).readIfExists(".git/HEAD")).toBe("mine");
     expect(await workspace?.replaced()).toEqual([]);
@@ -138,19 +139,55 @@ describe("ScaffoldWorkspace", () => {
       recursive: true,
     });
 
-    await expect(workspace?.moveInto(cwd)).rejects.toMatchObject({ code: "E_NOT_FOUND" });
+    expect(
+      await rejectionOf(() => {
+        return workspace?.moveInto();
+      }),
+    ).toMatchObject({ code: "E_NOT_FOUND" });
   });
 
   it.skipIf(process.platform === "win32")("keeps the backup to its owner", async ({ dir }) => {
     const cwd = await aProjectHolding(dir, { "a.txt": "x" });
     const workspace = await ScaffoldWorkspace.open(cwd, ["a.txt"]);
     await new Folder(workspace?.work ?? "").writeText("a.txt", "y");
-    await workspace?.moveInto(cwd);
+    await workspace?.moveInto();
 
     const [entry] = ((await new Folder(dir).list(".")) ?? []).filter((name) => {
       return name !== "app";
     });
 
     expect((await new Folder(dir).stat(join(entry ?? "", "backup")))?.mode).toBe(0o700);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "moves the scaffold into a project folder that is a link out of its parent",
+    async ({ dir }) => {
+      const real = await aProjectHolding(join(dir, "ext"), { "a.txt": "x" });
+      await mkdir(join(dir, "work"));
+      const cwd = join(dir, "work", "app");
+      await symlink(real, cwd);
+      const workspace = await ScaffoldWorkspace.open(cwd, ["a.txt"]);
+      await new Folder(workspace?.work ?? "").writeText("new.txt", "new");
+
+      await workspace?.moveInto();
+      await workspace?.drop();
+
+      expect(await new Folder(real).readIfExists("new.txt")).toBe("new");
+      expect(await readdir(join(dir, "work"))).toEqual(["app"]);
+    },
+  );
+
+  it("backs up an entry that differs from the scaffold's only in case, when the volume ignores case", async ({
+    dir,
+  }) => {
+    const cwd = await aProjectHolding(dir, { "readme.md": "mine" });
+    const caseless = (await new Folder(cwd).stat("README.md")) !== undefined;
+    const workspace = await ScaffoldWorkspace.open(cwd, ["readme.md"]);
+    await new Folder(workspace?.work ?? "").writeText("README.md", "theirs");
+
+    await workspace?.moveInto();
+
+    expect(await new Folder(cwd).readIfExists("README.md")).toBe("theirs");
+    expect(await workspace?.replaced()).toEqual(caseless ? ["readme.md"] : []);
   });
 });
