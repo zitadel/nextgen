@@ -11,7 +11,7 @@ account is the boundary: IAM, quotas, blast radius and the bill.
 
 | Account | What runs there |
 | --- | --- |
-| management | billing, the organization and its CloudTrail trail (`aws/org`); nothing else |
+| management | billing, the organization, its CloudTrail trail and team access through IAM Identity Center (`aws/org`); nothing else |
 | `nextgen-preview` | preview.zitadel.com and branch previews (one database per branch on shared clusters) |
 | `nextgen-prod` | the hosted cloud at go-live |
 
@@ -29,7 +29,7 @@ infra/
     modules/environment   cp global database + cells eu1 and us1, composed from the above
     modules/log-forwarder CloudWatch Logs groups -> Firehose -> Datadog logs, per region
     bootstrap/            once per member account, by a person: state bucket, GitHub OIDC roles
-    org/                  management account: organization CloudTrail trail -> S3 + Datadog
+    org/                  management account: organization CloudTrail trail -> S3 + Datadog; team access (access.tf)
     preview/, prod/       one root per account, same modules
   datadog/
     modules/aws-integration   the Datadog role and account registration
@@ -71,7 +71,7 @@ Regional resilience is added later by raising `cp_instance_count` and
 Account ids and role ARNs are Actions secrets, so the public logs mask
 them: repository secrets `AWS_PREVIEW_ACCOUNT_ID`, `AWS_PROD_ACCOUNT_ID`,
 `AWS_PREVIEW_PLAN_ROLE_ARN`, `AWS_PROD_PLAN_ROLE_ARN`, `AWS_ORG_ACCOUNT_ID`,
-`AWS_ORG_PLAN_ROLE_ARN`; per environment the secrets `AWS_ACCOUNT_ID`,
+`AWS_ORG_PLAN_ROLE_ARN`, `AWS_ORG_ACCESS_MEMBERS` (team access, below); per environment the secrets `AWS_ACCOUNT_ID`,
 `AWS_APPLY_ROLE_ARN`, `DD_API_KEY` (every AWS root needs it for the log
 forwarders), and `DD_APP_KEY` (Datadog roots).
 Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository;
@@ -102,18 +102,48 @@ Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository;
    `nextgen-org-boundary`. The apply role is not `AdministratorAccess`: it
    can change only the trail, its buckets, log group, Firehose stream and
    secret, and only `nextgen-org-*` roles that carry the boundary. It can
-   never touch the CI roles or the boundary itself.
+   never touch the CI roles or the boundary itself. In Identity Center it can
+   change groups, memberships and the permission sets tagged
+   `managed-by=opentofu`, assign them to member accounts only (never the
+   management account), and never touch users or the instance.
 3. Put the values it prints into the secrets above, then rerun `infra` on
-   `main` and approve `aws/org`.
+   `main` and approve `aws/org`. The apply refuses to run while
+   `AWS_ORG_ACCESS_MEMBERS` is unset, because an empty list would empty the
+   groups.
+
+## Team access (IAM Identity Center)
+
+People sign in at the AWS access portal with Google Workspace (the
+organization instance of Identity Center, home region `us-east-1`).
+[`org/access.tf`](aws/org/access.tf) makes the groups `nextgen-admins`,
+`nextgen-engineers` and `nextgen-readonly`, the permission sets and which
+group gets which set in Cloud-Preview and Cloud-Production (table in the
+file's header).
+
+Who is in which group is the repository secret `AWS_ORG_ACCESS_MEMBERS`, so
+no names land in this public repository:
+
+```json
+{"admins": ["a@example.com"], "engineers": ["b@example.com"], "readonly": []}
+```
+
+To give someone access:
+
+1. Make sure they have an Identity Center user whose user name is their
+   Google email. Google provisions users only (not groups): with automatic
+   provisioning on, scoped to a Google group, that happens by itself;
+   otherwise add the user by hand in the Identity Center console.
+2. Add the email to the secret, rerun `infra` on `main` and approve
+   `aws/org`. Remove it the same way.
+
+CI masks each email in the logs, and plans name memberships by a hash of the
+email. Management-account access stays by hand on purpose.
 
 ## Open follow-ups
 
-- **People access (needs work):** accounts get admin access by hand today
-  (IAM Identity Center user plus an `AdministratorAccess` permission set,
-  assigned per account). Move this into OpenTofu: an `Admins` group in
-  Identity Center, assigned `AdministratorAccess` on every account in the
-  `Cloud` OU from the bootstrap, so a new account gets it without manual
-  steps.
+- **Team access:** a new member account needs a line in `org/access.tf`
+  (`accounts` and `assignments`); group membership could later come from
+  Google groups (ssosync) instead of the secret.
 - **Datadog roots:** `datadog/<env>` needs `DD_API_KEY` and `DD_APP_KEY` in
   each environment before its first apply.
 - **Postgres allowlist:** `VERCEL_EGRESS_CIDRS` is `[]` until Vercel Static

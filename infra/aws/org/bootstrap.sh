@@ -165,6 +165,59 @@ aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name org-root --po
   }'
 )"
 
+# --- apply role: team access in IAM Identity Center (access.tf) ---------------------------
+# Groups, their memberships, and permission sets tagged managed-by=opentofu,
+# assigned to member accounts only. Never the management account (its access
+# stays by hand), never users (Google Workspace provisions them), never the
+# Identity Center instance or its applications.
+aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name identity-center --policy-document "$(
+  jq -n --arg a "$ACCT" '{
+    Version: "2012-10-17",
+    Statement: [
+      { Sid: "Instance", Effect: "Allow",
+        Action: ["sso:CreatePermissionSet", "sso:UpdatePermissionSet", "sso:DeletePermissionSet",
+                 "sso:AttachManagedPolicyToPermissionSet", "sso:DetachManagedPolicyFromPermissionSet",
+                 "sso:PutInlinePolicyToPermissionSet", "sso:DeleteInlinePolicyFromPermissionSet",
+                 "sso:ProvisionPermissionSet", "sso:CreateAccountAssignment", "sso:DeleteAccountAssignment",
+                 "sso:TagResource", "sso:UntagResource"],
+        Resource: "arn:aws:sso:::instance/*" },
+      { Sid: "NewPermissionSetsTagged", Effect: "Allow",
+        Action: ["sso:CreatePermissionSet", "sso:TagResource"],
+        Resource: "arn:aws:sso:::permissionSet/*",
+        Condition: { StringEquals: { "aws:RequestTag/managed-by": "opentofu" } } },
+      { Sid: "OwnPermissionSets", Effect: "Allow",
+        Action: ["sso:UpdatePermissionSet", "sso:DeletePermissionSet",
+                 "sso:AttachManagedPolicyToPermissionSet", "sso:DetachManagedPolicyFromPermissionSet",
+                 "sso:PutInlinePolicyToPermissionSet", "sso:DeleteInlinePolicyFromPermissionSet",
+                 "sso:ProvisionPermissionSet", "sso:CreateAccountAssignment", "sso:DeleteAccountAssignment",
+                 "sso:TagResource", "sso:UntagResource"],
+        Resource: "arn:aws:sso:::permissionSet/*",
+        Condition: { StringEquals: { "aws:ResourceTag/managed-by": "opentofu" } } },
+      { Sid: "MemberAccounts", Effect: "Allow",
+        Action: ["sso:ProvisionPermissionSet", "sso:CreateAccountAssignment", "sso:DeleteAccountAssignment"],
+        Resource: "arn:aws:sso:::account/*" },
+      { Sid: "NeverTheManagementAccount", Effect: "Deny",
+        Action: ["sso:ProvisionPermissionSet", "sso:CreateAccountAssignment", "sso:DeleteAccountAssignment"],
+        Resource: "arn:aws:sso:::account/\($a)" },
+      { Sid: "Groups", Effect: "Allow",
+        Action: ["identitystore:CreateGroup", "identitystore:UpdateGroup", "identitystore:DeleteGroup",
+                 "identitystore:CreateGroupMembership", "identitystore:DeleteGroupMembership"],
+        Resource: "*" },
+      { Sid: "NeverUsersOrTheInstance", Effect: "Deny",
+        Action: ["identitystore:CreateUser", "identitystore:UpdateUser", "identitystore:DeleteUser",
+                 "sso:CreateInstance", "sso:UpdateInstance", "sso:DeleteInstance",
+                 "sso:CreateInstanceAccessControlAttributeConfiguration",
+                 "sso:UpdateInstanceAccessControlAttributeConfiguration",
+                 "sso:DeleteInstanceAccessControlAttributeConfiguration",
+                 "sso:CreateApplication", "sso:UpdateApplication", "sso:DeleteApplication",
+                 "sso:PutApplicationAssignmentConfiguration", "sso:CreateApplicationAssignment",
+                 "sso:CreateTrustedTokenIssuer", "sso:UpdateTrustedTokenIssuer", "sso:DeleteTrustedTokenIssuer"],
+        Resource: "*" }
+    ]
+  }'
+)"
+echo "apply role $NAME-tofu-apply ok"
+
 echo
 echo "Put these into GitHub (Settings > Secrets and variables > Actions):"
 echo "  repository secret AWS_ORG_PLAN_ROLE_ARN = $(aws iam get-role --role-name $NAME-tofu-plan --query Role.Arn --output text)"
@@ -172,3 +225,4 @@ echo "  repository secret AWS_ORG_ACCOUNT_ID    = $ACCT"
 echo "  environment infra-org, secret AWS_APPLY_ROLE_ARN = $(aws iam get-role --role-name $NAME-tofu-apply --query Role.Arn --output text)"
 echo "  environment infra-org, secret AWS_ACCOUNT_ID     = $ACCT"
 echo "  environment infra-org, secret DD_API_KEY         = the same Datadog API key as infra-preview"
+echo "  repository secret AWS_ORG_ACCESS_MEMBERS = {\"admins\":[\"you@example.com\"],\"engineers\":[],\"readonly\":[]} (Identity Center user names)"

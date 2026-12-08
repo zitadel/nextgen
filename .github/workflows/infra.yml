@@ -90,11 +90,20 @@ jobs:
           role-to-assume: ${{ matrix.root == 'aws/preview' && secrets.AWS_PREVIEW_PLAN_ROLE_ARN || matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || matrix.root == 'aws/org' && secrets.AWS_ORG_PLAN_ROLE_ARN || '' }}
           aws-region: eu-central-1
           mask-aws-account-id: true
+      # Team emails (aws/org access.tf) come from a secret as one JSON value;
+      # GitHub masks only the whole value, so mask each email too.
+      - name: mask team emails
+        if: steps.ready.outputs.ok == 'true' && matrix.root == 'aws/org'
+        env:
+          MEMBERS: ${{ secrets.AWS_ORG_ACCESS_MEMBERS }}
+        run: |
+          jq -r '.[][]?' <<<"${MEMBERS:-{\}}" | while read -r e; do echo "::add-mask::$e"; done
       - name: plan (summary only)
         if: steps.ready.outputs.ok == 'true'
         env:
           TF_VAR_account_id: ${{ matrix.root == 'aws/preview' && secrets.AWS_PREVIEW_ACCOUNT_ID || matrix.root == 'aws/prod' && secrets.AWS_PROD_ACCOUNT_ID || matrix.root == 'aws/org' && secrets.AWS_ORG_ACCOUNT_ID || '' }}
           TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
+          TF_VAR_access_members: ${{ matrix.root == 'aws/org' && secrets.AWS_ORG_ACCESS_MEMBERS || '{}' }}
         run: |
           tofu -chdir="infra/${{ matrix.root }}" init -input=false >/dev/null
           tofu -chdir="infra/${{ matrix.root }}" plan -lock=false -out=plan.bin >/dev/null
@@ -134,10 +143,15 @@ jobs:
         env:
           ROLE: ${{ secrets.AWS_APPLY_ROLE_ARN }}
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
+          ACCESS_MEMBERS: ${{ secrets.AWS_ORG_ACCESS_MEMBERS }}
         run: |
           if [ -z "$ROLE" ]; then
             echo "::notice::${{ matrix.environment }} has no AWS_APPLY_ROLE_ARN secret yet; skipping apply."
             echo "ok=false" >> "$GITHUB_OUTPUT"
+          elif [ "${{ matrix.root }}" = aws/org ] && [ -z "$ACCESS_MEMBERS" ]; then
+            # An empty list would take everyone out of the access groups.
+            echo "::error::AWS_ORG_ACCESS_MEMBERS is not set; set it before applying aws/org."
+            exit 1
           elif [ -z "$DD_API_KEY" ]; then
             # The AWS roots' log forwarders read it from Secrets Manager; the
             # step below writes it there after apply.
@@ -159,11 +173,20 @@ jobs:
           role-to-assume: ${{ secrets.AWS_APPLY_ROLE_ARN }}
           aws-region: eu-central-1
           mask-aws-account-id: true
+      # Team emails (aws/org access.tf) come from a secret as one JSON value;
+      # GitHub masks only the whole value, so mask each email too.
+      - name: mask team emails
+        if: steps.ready.outputs.ok == 'true' && matrix.root == 'aws/org'
+        env:
+          MEMBERS: ${{ secrets.AWS_ORG_ACCESS_MEMBERS }}
+        run: |
+          jq -r '.[][]?' <<<"${MEMBERS:-{\}}" | while read -r e; do echo "::add-mask::$e"; done
       - name: apply (summary only)
         if: steps.ready.outputs.ok == 'true'
         env:
           TF_VAR_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
           TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
+          TF_VAR_access_members: ${{ matrix.root == 'aws/org' && secrets.AWS_ORG_ACCESS_MEMBERS || '{}' }}
           TF_VAR_notify: ${{ vars.DATADOG_NOTIFY }}
           DD_API_KEY: ${{ secrets.DD_API_KEY }}
           DD_APP_KEY: ${{ secrets.DD_APP_KEY }}

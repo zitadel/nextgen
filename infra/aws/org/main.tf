@@ -1,6 +1,7 @@
 # The AWS Organization itself, in the management account: one organization
 # CloudTrail trail (management events, every account, every region), kept in
 # S3 for a year and shipped to Datadog through CloudWatch Logs and Firehose.
+# Team access to the member accounts (IAM Identity Center) is in access.tf.
 #
 # Applied by CI in the infra-org GitHub environment, with a role that can
 # only touch what this root manages (made by bootstrap.sh next to this file,
