@@ -173,6 +173,7 @@ describe("claim", () => {
     const secret = await readSecret(cwd);
     expect(secret.team_id).toBe(json.data.team_id);
     expect(secret.claimed_at).toBe(json.data.claimed_at);
+    expect(secret.dashboard_url).toBe(json.data.dashboard_url);
     // Claiming attaches ownership; it must not rotate the credentials the
     // running app is already using.
     expect(secret.project_secret).toBe(project.project_secret);
@@ -233,6 +234,36 @@ describe("claim", () => {
     expect(snapshotPlatformStore().claimChallengeIds).toEqual([]);
   });
 
+  it("links the console page the platform named when the secret records it", async ({
+    dir: cwd,
+  }) => {
+    await mkdir(join(cwd, ".zitadel"), { recursive: true });
+    // A cloud deployment the CLI cannot tell from its host (a preview): only
+    // the platform's own link says its console is at /console/, not
+    // /ui/console/.
+    await writeSecret(cwd, {
+      project_id: "proj-local",
+      project_secret: "sk_proj_local",
+      preview_secret: "sk_preview_local",
+      primary_origins: [],
+      preview_origins: [],
+      created_at: "2026-01-01T00:00:00.000Z",
+      team_id: "team-local",
+      dashboard_url: "https://cloud-preview.example.test/console/projects/proj-local",
+    });
+
+    const res = await claim(cwd);
+
+    expect(res.exitCode).toBe(0);
+    const json = parseJson(res.stdout) as { status: string; data: unknown };
+    expect(json.status).toBe("skipped");
+    expect(json.data).toMatchObject({
+      dashboard_url: "https://cloud-preview.example.test/console/projects/proj-local",
+      console_url: "https://cloud-preview.example.test/console/projects/proj-local",
+    });
+    expect(snapshotPlatformStore().claimChallengeIds).toEqual([]);
+  });
+
   it("reports the owning team when the platform says it is already claimed", async ({
     dir: cwd,
   }) => {
@@ -244,7 +275,12 @@ describe("claim", () => {
     const claimed = await readSecret(cwd);
 
     // Drop the local record so the command has to learn it from the 409.
-    const { claimed_at: _claimedAt, team_id: _teamId, ...withoutClaim } = claimed;
+    const {
+      claimed_at: _claimedAt,
+      team_id: _teamId,
+      dashboard_url: _dashboardUrl,
+      ...withoutClaim
+    } = claimed;
     await writeSecret(cwd, withoutClaim);
 
     const res = await claim(cwd);
@@ -268,12 +304,21 @@ describe("claim", () => {
       onChallengeMinted((challengeId) => completeClaimChallenge(challengeId, project.id)),
     ]);
     const claimed = await readSecret(cwd);
-    const { claimed_at: _claimedAt, team_id: _teamId, ...withoutClaim } = claimed;
+    const {
+      claimed_at: _claimedAt,
+      team_id: _teamId,
+      dashboard_url: _dashboardUrl,
+      ...withoutClaim
+    } = claimed;
     await writeSecret(cwd, withoutClaim);
 
     await claim(cwd);
 
-    expect((await readSecret(cwd)).team_id).toBe(claimed.team_id);
+    const recorded = await readSecret(cwd);
+    expect(recorded.team_id).toBe(claimed.team_id);
+    // The next run answers from the record, so it keeps the platform's link
+    // instead of guessing the console's path from the host.
+    expect(recorded.dashboard_url).toContain(String(claimed.team_id));
   });
 
   it("fails with actionable guidance when the link expires", async ({ dir: cwd }) => {
@@ -362,9 +407,7 @@ describe("claim", () => {
   it("keeps waiting after the platform rate-limits a status check", async ({ dir: cwd }) => {
     const project = await makeProject(cwd);
     const rateLimited = vi.fn(() => new HttpResponse(null, { status: 429 }));
-    server.use(
-      http.get("*/projects/:project_id/claim/status", rateLimited, { once: true }),
-    );
+    server.use(http.get("*/projects/:project_id/claim/status", rateLimited, { once: true }));
 
     const [res] = await Promise.all([
       claim(cwd),
@@ -564,7 +607,12 @@ describe("claim", () => {
       onChallengeMinted((challengeId) => completeClaimChallenge(challengeId, project.id)),
     ]);
     const claimed = await readSecret(cwd);
-    const { claimed_at: _claimedAt, team_id: _teamId, ...withoutClaim } = claimed;
+    const {
+      claimed_at: _claimedAt,
+      team_id: _teamId,
+      dashboard_url: _dashboardUrl,
+      ...withoutClaim
+    } = claimed;
     await writeSecret(cwd, withoutClaim);
     await writeFile(
       join(cwd, ".env.production.local"),

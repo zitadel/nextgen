@@ -218,6 +218,7 @@ export default class Claim extends Telemetered(ChangeCommand) {
         project_id: projectId,
         team_id: localRecord.data.team_id,
         claimed_at: localRecord.data.claimed_at,
+        dashboard_url: localRecord.data.dashboard_url,
       });
     }
 
@@ -299,6 +300,7 @@ export default class Claim extends Telemetered(ChangeCommand) {
         project_id: projectId,
         team_id: localRecord.data.team_id,
         claimed_at: localRecord.data.claimed_at,
+        dashboard_url: localRecord.data.dashboard_url,
       });
     }
 
@@ -324,7 +326,9 @@ export default class Claim extends Telemetered(ChangeCommand) {
     switch (started.outcome) {
       case "already-claimed": {
         if (localRecord) {
-          await localRecord.with({ team_id: started.teamId }).write();
+          await localRecord
+            .with({ team_id: started.teamId, dashboard_url: started.dashboardUrl })
+            .write();
         }
         return this.alreadyClaimed({
           project_id: projectId,
@@ -458,7 +462,11 @@ export default class Claim extends Telemetered(ChangeCommand) {
 
     if (localRecord) {
       await localRecord
-        .with({ claimed_at: completed.claimed_at, team_id: completed.team_id })
+        .with({
+          claimed_at: completed.claimed_at,
+          team_id: completed.team_id,
+          dashboard_url: completed.dashboard_url,
+        })
         .write();
     }
     this.info("Project claimed");

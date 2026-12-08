@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { usePlatformMock } from "@tests/helpers/platform";
@@ -321,7 +324,12 @@ describe("claim", () => {
             project_id: expect.stringMatching(/^proj-[0-9a-f]{12}$/),
             team_id: expect.stringMatching(/^team-[0-9a-f]{12}$/),
             claimed_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
-            console_url: `${MOCK_SERVER_URL}/ui/console/`,
+            // The platform's own link, recorded when the claim completed: the
+            // CLI cannot tell from the host where a server serves its console.
+            dashboard_url: expect.stringMatching(
+              /^https:\/\/dashboard\.example\.com\/teams\/team-/,
+            ),
+            console_url: expect.stringMatching(/^https:\/\/dashboard\.example\.com\/teams\/team-/),
           },
         });
         expect(data.team_id).toMatch(/^team-/);
@@ -461,10 +469,14 @@ describe("claim", () => {
         const app = await aSetUpApp();
         platform.completesTheNextClaim();
         await app.run(WAITING_FOR_A_BROWSER);
+        const { dashboard_url: dashboardUrl } = JSON.parse(
+          await readFile(join(app.path, ".zitadel/secret"), "utf8"),
+        ) as { dashboard_url: string };
 
         const result = await shown(() => app.run(["claim", "--no-open"]));
 
-        expect(result).toPrintRow("Console", `${MOCK_SERVER_URL}/ui/console/`);
+        expect(dashboardUrl).toMatch(/^https:\/\/dashboard\.example\.com\/teams\/team-/);
+        expect(result).toPrintRow("Console", dashboardUrl);
       }, 30000);
 
       it("prints the link to open and the command that waits for it", async () => {
