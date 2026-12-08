@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect } from "vitest";
 
 import { Orca } from "@/lib/orca";
+import { ManagedFile } from "@/lib/orca/managed-file";
 import { it } from "@tests/fixtures";
 
 describe("Orca.scaffoldHash", () => {
@@ -47,4 +48,40 @@ describe("Orca.readManifest", () => {
       expect(await Orca.readManifest(dir)).toBeUndefined();
     });
   }
+});
+
+describe("Orca.writeManifest", () => {
+  const ACTIONS = {
+    markedFiles: ["app/app.vue", "app/pages/login.vue"],
+    rootConfigFiles: [],
+    directories: [],
+    envBackups: [],
+    dependencies: [],
+    configEdits: [],
+    guidanceFiles: [],
+  };
+
+  it("records the touched files that carry the managed-file marker", async ({ dir }) => {
+    await mkdir(join(dir, "app/pages"), { recursive: true });
+    await mkdir(join(dir, ".zitadel"), { recursive: true });
+    await writeFile(join(dir, ".zitadel/state.json"), "{}");
+    await writeFile(join(dir, "app/pages/login.vue"), `<!-- ${ManagedFile.MARKER} -->\n`);
+
+    await Orca.writeManifest({ cwd: dir, actions: ACTIONS, written: ["app/pages/login.vue"] });
+
+    expect(Object.keys((await Orca.readManifest(dir))?.files ?? {})).toEqual([
+      "app/pages/login.vue",
+    ]);
+  });
+
+  it("leaves out a touched file that kept the user's own content", async ({ dir }) => {
+    await mkdir(join(dir, "app"), { recursive: true });
+    await mkdir(join(dir, ".zitadel"), { recursive: true });
+    await writeFile(join(dir, ".zitadel/state.json"), "{}");
+    await writeFile(join(dir, "app/app.vue"), "<template><NuxtPage /></template>\n");
+
+    await Orca.writeManifest({ cwd: dir, actions: ACTIONS, written: ["app/app.vue"] });
+
+    expect((await Orca.readManifest(dir))?.files).toEqual({});
+  });
 });

@@ -1,23 +1,15 @@
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
-import { atom } from "nanostores";
 
-import {
-  DEFAULT_PROXY_PATH,
-  getZitadelConfig,
-  ZITADEL_CONFIGURED_EVENT,
-  type ZitadelProject,
-} from "../config.js";
+import { DEFAULT_PROXY_PATH, getZitadelConfig, type ZitadelProject } from "../config.js";
 import type { ZitadelClientSession } from "../middleware.js";
 import { getSession } from "../session-read.js";
-
-/**
- * The events that mean the server's session changed, so the store reads it again.
- *
- * @remarks
- * `zitadel-signout` fires once a sign-out has ended the session. `zitadel-session-changed` fires
- * once another tab has signed in or out. The components fire both on the document.
- */
-const SESSION_CHANGE_EVENTS = ["zitadel-signout", "zitadel-session-changed"] as const;
+import {
+  createStore,
+  loadingStore,
+  onPage,
+  type ZitadelStoreDefinition,
+  type ZitadelStoreFailure,
+} from "./store.js";
 
 /**
  * Where the session stands.
@@ -152,47 +144,89 @@ export interface ZitadelSessionStoreSource {
 }
 
 /**
- * A promise that settles when a newer read replaces the running one, so a caller waiting on the
- * running read moves on to the newer read, even when the running one never answers.
- */
-type Replaced = {
-  promise: Promise<void>;
-  wake: () => void;
-};
-
-/**
- * Creates the signal for the reads that start before the next one replaces them.
+ * Builds the snapshot of a failed session read. A failed read keeps the last answer and reports the
+ * failure.
  *
- * @returns A pending promise and the function that settles it.
+ * @param previous - The snapshot the store holds.
+ * @param failure - Why the read gave no answer.
+ * @returns The snapshot to publish.
  */
-function replacedSignal(): Replaced {
-  const signal: Replaced = {
-    promise: Promise.resolve(),
-    wake: () => {},
-  };
-  signal.promise = new Promise<void>((resolve) => {
-    signal.wake = resolve;
-  });
-  return signal;
-}
-
-/**
- * Hands a new subscriber the current snapshot, as a Svelte store does on subscribe. A subscriber that
- * throws is the subscriber's failure, not the store's, so it is logged and the subscription stands,
- * as it does for a later change.
- *
- * @param listener - The new subscriber.
- * @param snapshot - The current snapshot.
- *
- * @internal
- */
-export function handOver<S>(listener: (snapshot: S) => void, snapshot: S): void {
-  try {
-    listener(snapshot);
-  } catch (error) {
-    console.error("[zitadel] a session store subscriber threw:", error);
+function failedSession(
+  previous: ZitadelSessionSnapshot,
+  failure: ZitadelStoreFailure,
+): ZitadelSessionSnapshot {
+  const error: ZitadelSessionError =
+    failure.reason === "no_project"
+      ? {
+          code: "session.no_project",
+          message: "No project id is known: call configureZitadel() before reading the session.",
+        }
+      : {
+          code: "session.read_failed",
+          message: failure.error instanceof Error ? failure.error.message : String(failure.error),
+        };
+  if (previous.status === "authenticated" || previous.status === "unauthenticated") {
+    return { ...previous, error, isRefreshing: false };
   }
+  return { status: "error", session: null, error, isRefreshing: false };
 }
+
+/**
+ * Shapes a session snapshot before it is published.
+ *
+ * A read that finds the same user as the last one keeps the last `session` object, so a framework
+ * that compares by reference sees no change and re-renders nothing that depends only on it. The
+ * identity and the error are frozen too, so no subscriber can change what every other one reads.
+ *
+ * @param previous - The snapshot the store holds.
+ * @param next - The snapshot about to be published.
+ * @returns The snapshot to publish.
+ */
+function publishedSession(
+  previous: ZitadelSessionSnapshot,
+  next: ZitadelSessionSnapshot,
+): ZitadelSessionSnapshot {
+  const before = previous.session;
+  const after = next.session;
+  const unchanged =
+    before !== null &&
+    after !== null &&
+    before.userId === after.userId &&
+    before.identifier === after.identifier &&
+    before.identifierProperty === after.identifierProperty &&
+    before.display === after.display;
+  const session = unchanged ? before : after ? Object.freeze({ ...after }) : null;
+  return {
+    ...next,
+    session,
+    error: next.error ? Object.freeze({ ...next.error }) : null,
+  };
+}
+
+/**
+ * What a session store reads: the session of the configured project, through its proxy path.
+ */
+const sessionDefinition: ZitadelStoreDefinition<ZitadelSessionSnapshot> = {
+  loading,
+  read: async (project) => {
+    const auth = await getSession({
+      projectId: project.projectId,
+      proxyPath: apiBaseUrl(project.proxyPath ?? DEFAULT_PROXY_PATH),
+    });
+    if (auth.isAuthenticated) {
+      return { status: "authenticated", session: auth.session, error: null, isRefreshing: false };
+    }
+    return { status: "unauthenticated", session: null, error: null, isRefreshing: false };
+  },
+  failed: failedSession,
+  refreshing: (previous) => {
+    if (previous.isRefreshing) {
+      return previous;
+    }
+    return { ...previous, isRefreshing: true };
+  },
+  published: publishedSession,
+};
 
 /**
  * Builds a session store: one answer, read when something first subscribes and kept for the store's
@@ -215,225 +249,13 @@ export function handOver<S>(listener: (snapshot: S) => void, snapshot: S): void 
  * ```
  */
 export function createSessionStore(source: ZitadelSessionStoreSource): ZitadelSessionStore {
-  /**
-   * The store's session. Nothing drops it when subscribers leave.
-   */
-  const $session = atom<ZitadelSessionSnapshot>(loading);
-
-  /**
-   * The newest read.
-   *
-   * `generation` moves on with every read; a read publishes its answer only while its generation is
-   * still the current one, so the newest read always wins. `current` is the newest read while it
-   * runs.
-   */
-  const reads: { generation: number; current?: Promise<void>; replaced: Replaced } = {
-    generation: 0,
-    replaced: replacedSignal(),
-  };
-
-  /**
-   * Whether the store has started listening for the events that change the session.
-   */
-  const lifecycle: { started: boolean } = { started: false };
-
-  /**
-   * Publishes a snapshot to every subscriber.
-   *
-   * A read that finds the same user as the last one keeps the last `session` object, so a framework
-   * that compares by reference sees no change and re-renders nothing that depends only on it.
-   *
-   * @param snapshot - The new snapshot.
-   */
-  function publish(snapshot: ZitadelSessionSnapshot): void {
-    const previous = $session.get().session;
-    const next = snapshot.session;
-    const unchanged =
-      previous !== null &&
-      next !== null &&
-      previous.userId === next.userId &&
-      previous.identifier === next.identifier &&
-      previous.identifierProperty === next.identifierProperty &&
-      previous.display === next.display;
-    try {
-      // Freeze the identity and the error too, so no subscriber can change what every other one reads.
-      $session.set(
-        Object.freeze({
-          ...snapshot,
-          session: unchanged ? previous : next ? Object.freeze({ ...next }) : null,
-          error: snapshot.error ? Object.freeze({ ...snapshot.error }) : null,
-        }),
-      );
-    } catch (error) {
-      // A subscriber threw. That is the subscriber's failure, not the read's: the answer stands, and
-      // the read, `refresh()` and `settled()` go on as if it had not.
-      console.error("[zitadel] a session store subscriber threw:", error);
-    }
-  }
-
-  /**
-   * Builds the snapshot of a failed read. A failed read keeps the last answer and reports the failure.
-   *
-   * @param error - The failure.
-   * @returns The snapshot to publish.
-   */
-  function failed(error: ZitadelSessionError): ZitadelSessionSnapshot {
-    const previous = $session.get();
-    if (previous.status === "authenticated" || previous.status === "unauthenticated") {
-      return Object.freeze({ ...previous, error, isRefreshing: false });
-    }
-    return Object.freeze({ status: "error", session: null, error, isRefreshing: false });
-  }
-
-  /**
-   * Starts a read of the session for the configured project. It replaces any read still running,
-   * whose answer is then dropped.
-   */
-  function read(): void {
-    reads.generation += 1;
-    const generation = reads.generation;
-    reads.replaced.wake();
-    reads.replaced = replacedSignal();
-    const publishIfCurrent = (snapshot: ZitadelSessionSnapshot): void => {
-      if (generation === reads.generation) {
-        publish(snapshot);
-      }
-    };
-    const previous = $session.get();
-    // The read starts a microtask later, so it is registered as the newest read before any
-    // subscriber hears of it, and a `settled()` called from that notification waits for its answer.
-    const current: Promise<void> = Promise.resolve()
-      .then(async (): Promise<void> => {
-        try {
-          const config = source.config();
-          if (!config?.projectId) {
-            publishIfCurrent(
-              failed({
-                code: "session.no_project",
-                message:
-                  "No project id is known: call configureZitadel() before reading the session.",
-              }),
-            );
-            return;
-          }
-          const auth = await getSession({
-            projectId: config.projectId,
-            proxyPath: apiBaseUrl(config.proxyPath ?? DEFAULT_PROXY_PATH),
-          });
-          publishIfCurrent(
-            auth.isAuthenticated
-              ? { status: "authenticated", session: auth.session, error: null, isRefreshing: false }
-              : { status: "unauthenticated", session: null, error: null, isRefreshing: false },
-          );
-        } catch (error) {
-          publishIfCurrent(
-            failed({
-              code: "session.read_failed",
-              message: error instanceof Error ? error.message : String(error),
-            }),
-          );
-        }
-      })
-      .finally(() => {
-        if (reads.current === current) {
-          reads.current = undefined;
-        }
-      });
-    reads.current = current;
-    if (previous.status !== "loading" && !previous.isRefreshing) {
-      publish(Object.freeze({ ...previous, isRefreshing: true }));
-    }
-  }
-
-  /**
-   * Resolves once no read runs any more, so with the answer of the newest read, however many reads
-   * replace one another meanwhile.
-   *
-   * @returns The current snapshot once the newest read has answered. It never rejects.
-   */
-  async function newestAnswer(): Promise<ZitadelSessionSnapshot> {
-    while (reads.current) {
-      await Promise.race([reads.current, reads.replaced.promise]);
-    }
-    return $session.get();
-  }
-
-  /**
-   * Reads again once a project is known, when the store holds the answer that none was. A store that
-   * started after `configureZitadel()` already read with the project, so the event, which fires a
-   * moment after the call, would only repeat that read.
-   */
-  function readOnceConfigured(): void {
-    if ($session.get().error?.code === "session.no_project") {
-      read();
-    }
-  }
-
-  /**
-   * Starts listening, once per store, for the {@link SESSION_CHANGE_EVENTS} and for the configuration
-   * event, which fires once a project is known. `zitadel-flow-complete` is not one of them: it fires
-   * before the sign-in is exchanged for the session cookie, so a read then would answer signed out.
-   * The listeners stay for the store's life, so a sign-out is seen even while nothing subscribes.
-   */
-  function listenForChanges(): void {
-    if (lifecycle.started) {
-      return;
-    }
-    lifecycle.started = true;
-    for (const name of SESSION_CHANGE_EVENTS) {
-      source.events.addEventListener(name, read);
-    }
-    source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
-  }
-
-  /**
-   * Resolves with an answer, reading only when the store has never had one and no read runs. A
-   * failed read is an answer: only `refresh()`, a sign-out or the configuration reads again.
-   *
-   * @returns The newest snapshot. It never rejects.
-   */
-  function ensureAnswer(): Promise<ZitadelSessionSnapshot> {
-    listenForChanges();
-    const answered = $session.get().status !== "loading";
-    if (!answered && !reads.current) {
-      read();
-    }
-    return newestAnswer();
-  }
-
-  return {
-    getSnapshot: () => $session.get(),
-    getServerSnapshot: () => loading,
-    subscribe: (listener) => {
-      const stop = $session.listen(listener);
-      handOver(listener, $session.get());
-      void ensureAnswer();
-      return stop;
-    },
-    refresh: () => {
-      listenForChanges();
-      read();
-      return newestAnswer();
-    },
-    settled: () => {
-      return ensureAnswer();
-    },
-  };
+  return createStore(sessionDefinition, source);
 }
 
 /**
  * The store that a server gets: it reads nothing, keeps no state and renders `loading`.
  */
-const serverStore: ZitadelSessionStore = {
-  getSnapshot: () => loading,
-  getServerSnapshot: () => loading,
-  subscribe: (listener) => {
-    handOver(listener, loading);
-    return () => {};
-  },
-  refresh: () => Promise.resolve(loading),
-  settled: () => Promise.resolve(loading),
-};
+const serverStore: ZitadelSessionStore = loadingStore(loading);
 
 /**
  * The page's one browser store, built the first time a browser asks for it.
@@ -461,7 +283,7 @@ const page: { store?: ZitadelSessionStore } = {};
  * ```
  */
 export function sessionStore(): ZitadelSessionStore {
-  if (typeof window === "undefined" || typeof document === "undefined") {
+  if (!onPage()) {
     return serverStore;
   }
   page.store ??= createSessionStore({ config: getZitadelConfig, events: document });

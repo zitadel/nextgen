@@ -18,7 +18,7 @@
     }
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "devDependencies": {
     "vitest": "catalog:"

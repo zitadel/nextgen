@@ -20,7 +20,7 @@
   "scripts": {
     "build": "vite build && attw --pack . --profile=esm-only --no-emoji --no-summary",
     "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
-    "test": "playwright install chromium && vitest run",
+    "test": "playwright install chromium && vitest run --coverage",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/sdk-core --reporter symbols --reporter github-actions",
     "docs:api": "typedoc",
     "prepack": "publint --strict"
@@ -55,6 +55,11 @@
       "@zitadel/source": "./src/config.ts",
       "types": "./dist/config.d.mts",
       "import": "./dist/config.mjs"
+    },
+    "./me": {
+      "@zitadel/source": "./src/me.ts",
+      "types": "./dist/me.d.mts",
+      "import": "./dist/me.mjs"
     }
   },
   "publishConfig": {

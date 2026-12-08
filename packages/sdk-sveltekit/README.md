@@ -103,9 +103,9 @@ export const load = (event) => {
 `protectedRoutes` guards full page loads (a direct visit or a reload): the hook
 redirects before anything renders. Client-side navigation, such as following a
 link to `/profile`, does not request the page from the server, so the hook does
-not run. There the `ZitadelSession` card is the guard: when it finds no session
-it navigates to its `postSignOutUrl`, so a signed-out visitor still ends at
-`/login`.
+not run, and nothing else redirects: the `ZitadelSession` card shows no one
+signed in and stays on the page, and it goes to its `postSignOutUrl` only after
+its sign-out button is pressed.
 
 To keep a page from rendering at all without a session, guard it on the server
 with a load like the one above in its `+page.server.ts`. SvelteKit fetches that

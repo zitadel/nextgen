@@ -66,6 +66,7 @@ type AllStatements interface {
 	AuthzCatalogStatements
 	AuthzResolverStatements
 	EventStatements
+	JobStatements
 	Statements
 }
 
@@ -521,6 +522,11 @@ type SessionStatements interface {
 	GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error)
 	ListSessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) (*database.ListResult[*domain.Session], error)
 	DeleteSessionByID(ctx context.Context, projectID, sessionID string) error
+	// DeleteSessions deletes sessions matching opts.Filter (required). Limit and
+	// order follow opts.Pagination like ListSessions. Returns the deleted rows
+	// (project_id, id, user_id, expires_at) for Path B emitters. Also deletes
+	// tokens and resource_scope for those sessions; checks cascade from sessions.
+	DeleteSessions(ctx context.Context, opts *database.ListOptions[domain.SessionField]) ([]*domain.Session, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -1196,6 +1202,41 @@ type AuthzResolverStatements interface {
 	// is that session's own user (ADR 094 §2's implied session.user).
 	CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error)
 	ListAuthzObjectIDs(ctx context.Context, params domain.AuthzListObjectsParams) ([]string, error)
+}
+
+// JobStatements persists queued jobs and periodic schedules (ADR 065).
+// Statements are tx-passive: callers open txs for Enqueue and SetPeriodic;
+// the Engine opens txs for Take / Heartbeat / Complete / Fail / DeleteCompleted.
+type JobStatements interface {
+	Statements
+	// Enqueue inserts a queued job on the caller's executor. When a live row
+	// (pending or leased) already holds unique_key, that row is kept and
+	// returned; the caller's transaction is never failed for that collision.
+	Enqueue(ctx context.Context, job *domain.Job) (*domain.Job, error)
+	// SetPeriodic inserts or updates period for name. It does not overwrite
+	// lease_until, lease_by, lease_token, or run_at while a live lease holds
+	// the schedule.
+	SetPeriodic(ctx context.Context, name string, period time.Duration, opts domain.PeriodicOpts) (*domain.JobSchedule, error)
+	// Take leases up to limit due work whose name is in names, or marks
+	// past-not_after queued rows dead without Perform. Empty names leases
+	// nothing for Perform; past-not_after expiry is name-agnostic and may
+	// still return DeadOnTake results. now is the database clock from the
+	// same Take transaction (Engine uses now + host RTT for dispatch not_after).
+	Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) (results []domain.TakeResult, now time.Time, err error)
+	// Heartbeat extends lease_until when id and lease_token match a live lease.
+	// A mismatch or expired lease is a no-op and returns applied=false.
+	Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (applied bool, err error)
+	// Complete applies success for the matching lease_token. Queued → done;
+	// periodic → run_at = now + period, lease cleared. A mismatch is a no-op
+	// and returns applied=false.
+	Complete(ctx context.Context, id, leaseToken string) (applied bool, err error)
+	// Fail applies failure for the matching lease_token. Queued → pending with
+	// backoff, or dead at max_attempts / not_after. Periodic → run_at =
+	// now + period, never dead. A mismatch is a no-op and returns applied=false.
+	Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (applied bool, err error)
+	// DeleteCompleted deletes done/dead queued rows with completed_at older
+	// than completedBefore. It never deletes pending or leased rows.
+	DeleteCompleted(ctx context.Context, completedBefore time.Time) (int64, error)
 }
 
 // EventStatements persists append-only wide events (ADR 048).

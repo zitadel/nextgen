@@ -1059,7 +1059,8 @@ export class ZitadelLogin extends ZitadelSurface {
 
   /**
    * Set while a fresh flow replaces one the server refused to continue
-   * (`flow.restart_required`, or `flow.sso_user_schema_mismatch` for an SSO
+   * (`flow.restart_required`, `flow.cookie_expired` or `flow.cookie_invalid`
+   * for a flow cookie that lapsed or went missing, or `flow.sso_user_schema_mismatch` for an SSO
    * sign-in the user's schema cannot complete). It bypasses the resume handle, puts the notice
    * on the new first step, and refuses a second restart until a step renders,
    * so a server that keeps refusing cannot loop the widget.
@@ -1157,7 +1158,8 @@ export class ZitadelLogin extends ZitadelSurface {
 
   /**
    * Start a fresh flow when the server says this one cannot continue (a
-   * parked identity whose connection no longer fits), or no longer knows it:
+   * parked identity whose connection no longer fits, or a flow cookie that
+   * expired or went missing while the step stood open), or no longer knows it:
    * the browser keeps one flow cookie, so a login page opened in another tab
    * since replaced this page's flow. Returns whether it did;
    * a second refusal before any step rendered is reported as an ordinary
@@ -1170,6 +1172,8 @@ export class ZitadelLogin extends ZitadelSurface {
     if (
       this.restarting ||
       (code !== "flow.restart_required" &&
+        code !== "flow.cookie_expired" &&
+        code !== "flow.cookie_invalid" &&
         code !== "flow.sso_user_schema_mismatch" &&
         code !== "flow.not_found")
     ) {
