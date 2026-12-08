@@ -10,15 +10,32 @@
  * `x-auth-methods#invitation` from there. `?purpose=invite` stays in the
  * query so the host page can still pass that purpose into the widget.
  *
- * `sessionStorage` lasts for the tab. It is cleared when the invite flow
- * completes, leaves `purpose=invite`, or the redeem is refused permanently
- * (`error.invalid_invitation`). Reopening the link stores it again.
+ * `sessionStorage` lasts for the tab. When storage is blocked or full, an
+ * in-memory fallback keeps the token for this document instead. The token is
+ * cleared when the invite flow completes, leaves `purpose=invite`, or the
+ * redeem is refused permanently (`error.invalid_invitation`). Reopening the
+ * link stores it again.
  */
 
 /** Wire field the invite redeem step collects. */
 export const INVITATION_FIELD = "x-auth-methods#invitation";
 
 const STORAGE_KEY = "zitadel.login.invitation_token";
+
+/**
+ * Same-document fallback when `sessionStorage` throws. Prefer this over a
+ * stale stored value so a failed overwrite cannot redeem an older token.
+ */
+let memoryToken: string | undefined;
+
+export type CaptureLoginInvitationOptions = {
+  /**
+   * A full navigation is about to follow this capture (hash-change reload).
+   * When storage is unavailable the fragment must stay so the next document
+   * can re-seed {@link memoryToken}; stripping it would drop the invite.
+   */
+  reloadFollows?: boolean;
+};
 
 /**
  * Moves the token from the fragment into storage and drops the fragment, on
@@ -28,23 +45,31 @@ const STORAGE_KEY = "zitadel.login.invitation_token";
 export function captureLoginInvitationToken(
   location: Pick<Location, "pathname" | "search" | "hash"> = window.location,
   history: Pick<History, "replaceState" | "state"> = window.history,
+  options: CaptureLoginInvitationOptions = {},
 ): boolean {
   const purpose = new URLSearchParams(location.search).get("purpose");
   if (purpose !== "invite") return false;
   const token = new URLSearchParams(location.hash.replace(/^#/, "")).get("token");
   if (!token) return false;
+  memoryToken = token;
+  let durable = false;
   try {
     window.sessionStorage.setItem(STORAGE_KEY, token);
+    durable = true;
   } catch {
-    // No storage (blocked, or full): the flow has no token to redeem. The
-    // fragment is still dropped so it does not linger in the address bar.
+    // Blocked or full: keep the token in memory for this document.
   }
-  history.replaceState(history.state, "", `${location.pathname}${location.search}`);
+  // Keep the fragment when a reload will follow and storage failed — the new
+  // document re-runs capture and re-seeds the memory fallback from the hash.
+  if (durable || !options.reloadFollows) {
+    history.replaceState(history.state, "", `${location.pathname}${location.search}`);
+  }
   return true;
 }
 
 /** The stored token, if an invite link left one. */
 export function readLoginInvitationToken(): string | undefined {
+  if (memoryToken !== undefined) return memoryToken;
   try {
     return window.sessionStorage.getItem(STORAGE_KEY) ?? undefined;
   } catch {
@@ -54,6 +79,7 @@ export function readLoginInvitationToken(): string | undefined {
 
 /** Forgets the token: the invite finished, left, or was refused. */
 export function clearLoginInvitationToken(): void {
+  memoryToken = undefined;
   try {
     window.sessionStorage.removeItem(STORAGE_KEY);
   } catch {
