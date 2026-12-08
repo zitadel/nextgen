@@ -127,12 +127,19 @@ export class ScaffoldWorkspace {
   }
 
   /**
-   * Appends any lines from the backed-up `.gitignore` that the scaffold's own one lacks.
+   * Appends any lines from the backed-up `.gitignore` that the scaffold's own one lacks. Only a
+   * regular file is merged: a link moved into the backup points somewhere new from there, so a
+   * relative one shipped in a repository could read a file beside the project into the commit.
    *
    * @param dest - The scaffold's `.gitignore` in the project, relative to the parent folder, which is written.
    */
   private async mergeGitignore(dest: string): Promise<void> {
-    const from = (await this.parent.readIfExists(join(this.name, "backup", ".gitignore"))) ?? "";
+    const backup = join(this.name, "backup", ".gitignore");
+    const entry = await this.parent.stat(backup);
+    if (entry?.isFile !== true || entry.isLink) {
+      return;
+    }
+    const from = (await this.parent.readIfExists(backup)) ?? "";
     const into = (await this.parent.readIfExists(dest)) ?? "";
     const present = new Set(
       into.split("\n").map((line) => {

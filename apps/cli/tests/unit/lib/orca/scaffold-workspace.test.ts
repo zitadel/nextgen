@@ -65,6 +65,21 @@ describe("ScaffoldWorkspace", () => {
     );
   });
 
+  it.skipIf(process.platform === "win32")(
+    "merges nothing from a .gitignore that is a link, so a file beside the project stays out",
+    async ({ dir }) => {
+      const cwd = await aProjectHolding(dir, {});
+      await new Folder(dir).writeText("ssh/id_rsa", "PRIVATE-KEY-LINE\n");
+      await symlink("../../ssh/id_rsa", join(cwd, ".gitignore"));
+      const workspace = await ScaffoldWorkspace.open(cwd, [".gitignore"]);
+      await new Folder(workspace?.work ?? "").writeText(".gitignore", "node_modules\n");
+
+      await workspace?.moveInto(cwd);
+
+      expect(await new Folder(cwd).readIfExists(".gitignore")).toBe("node_modules\n");
+    },
+  );
+
   it("backs up a link the scaffold replaces as the link itself", async ({ dir }) => {
     const cwd = await aProjectHolding(dir, {});
     await symlink(join(dir, "missing"), join(cwd, ".env"));
