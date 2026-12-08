@@ -271,12 +271,29 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    * pids are reused, and after a reboot the recorded one can be any program.
    */
   static async isRecordRunning(record: BinaryRuntimeMetadata): Promise<boolean> {
-    return BinaryLauncher.isRunning(record.pid) && (await ownsProcess(record));
+    return BinaryLauncher.isRunning(record.pid) && (await ownsProcess(record)) !== "not-ours";
   }
 
-  /** Stops the server a record names, and leaves alone a pid that has become something else. */
+  /**
+   * Stops the server a record names, and leaves alone a pid that has become something else.
+   *
+   * @param record - The record of the server that was started.
+   * @returns What stopping it did: `stale` when the pid is not the server's.
+   * @throws {LocalServerError} `processes-unlistable` when the pid is alive but the machine's
+   *   processes cannot be listed, so whether it is the server is unknown: it is neither
+   *   signalled nor reported stale, which would let `reset` delete the data under it.
+   */
   static async stopRecord(record: BinaryRuntimeMetadata): Promise<StopBinaryRuntimeResult> {
-    if (!(await ownsProcess(record))) {
+    const ownership = await ownsProcess(record);
+    if (ownership === "unknown" && BinaryLauncher.isRunning(record.pid)) {
+      throw new LocalServerError(
+        "processes-unlistable",
+        "E_VALIDATION",
+        `Process ${record.pid} is running, but the machine's processes cannot be listed to tell whether it is the local server`,
+        { pid: record.pid },
+      );
+    }
+    if (ownership !== "ours") {
       return { pid: record.pid, status: "stale", target: "process" };
     }
     return BinaryLauncher.stopPid(record.pid);
@@ -521,21 +538,22 @@ export class AppendedLog {
  * server runs the same program, so the data directory in its environment is
  * what tells them apart. The record's data directory is the directory's own
  * (see `readRuntimeMetadata`), so a record cannot choose what it is checked
- * against. A record with no command, a process list that cannot be read, or a
- * process whose environment does not name the data directory is not the
- * server's: nothing is signalled on an identity that could not be established.
- * Windows has no process list to check, and the pid is trusted there.
+ * against. A record with no command, or a process whose environment does not
+ * name the data directory, is not the server's. A process list or environment
+ * that cannot be read (no `ps`, or one that refuses the options) leaves it
+ * unknown, which a caller must neither signal nor take as gone. Windows has no
+ * process list to check, and the pid is trusted there.
  *
  * @param record - The record of the server that was started.
- * @returns Whether the pid, or its group, is that server.
+ * @returns Whether the pid, or its group, is that server, or `unknown`.
  */
-async function ownsProcess(record: BinaryRuntimeMetadata): Promise<boolean> {
+async function ownsProcess(record: BinaryRuntimeMetadata): Promise<Ownership> {
   if (process.platform === "win32") {
-    return true;
+    return "ours";
   }
   const started = basename(record.command.split(" ")[0] ?? "");
   if (started === "") {
-    return false;
+    return "not-ours";
   }
   const programs = [started, SERVER_PROGRAM];
   // `ww`: without it `ps` cuts the command column to `COLUMNS` (which tools
@@ -544,7 +562,7 @@ async function ownsProcess(record: BinaryRuntimeMetadata): Promise<boolean> {
     return undefined;
   });
   if (listing === undefined) {
-    return false;
+    return "unknown";
   }
   const candidates = listing.split(/\r?\n/).flatMap((line) => {
     const match = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/);
@@ -561,13 +579,19 @@ async function ownsProcess(record: BinaryRuntimeMetadata): Promise<boolean> {
       return [];
     }
   });
-  for (const pid of candidates) {
-    if (await servesDataDir(pid, record.data_dir)) {
-      return true;
-    }
+  const served = await Promise.all(
+    candidates.map((pid) => {
+      return servesDataDir(pid, record.data_dir);
+    }),
+  );
+  if (served.includes("ours")) {
+    return "ours";
   }
-  return false;
+  return served.includes("unknown") ? "unknown" : "not-ours";
 }
+
+/** Whether a process is the recorded server: yes, no, or not known because `ps` failed. */
+type Ownership = "ours" | "not-ours" | "unknown";
 
 const DATA_DIR_VARIABLE = "NEXTGEN_SERVER_DATA_DIR=";
 
@@ -578,25 +602,26 @@ const DATA_DIR_VARIABLE = "NEXTGEN_SERVER_DATA_DIR=";
  *
  * @param pid - The process.
  * @param dataDir - The data directory it must serve.
- * @returns `true` only when its environment can be read and names that directory.
+ * @returns `ours` when its environment names that directory, `not-ours` when it names none or
+ *   another, and `unknown` when its environment cannot be read.
  */
-async function servesDataDir(pid: number, dataDir: string): Promise<boolean> {
+async function servesDataDir(pid: number, dataDir: string): Promise<Ownership> {
   const command = await ps(["eww", "-p", String(pid), "-o", "command="]).catch(() => {
     return undefined;
   });
   if (command === undefined) {
-    return false;
+    return "unknown";
   }
   const at = command.indexOf(DATA_DIR_VARIABLE);
   if (at === -1) {
-    return false;
+    return "not-ours";
   }
   const rest = command.slice(at + DATA_DIR_VARIABLE.length);
   if (
     rest.startsWith(dataDir) &&
     (rest.length === dataDir.length || /\s/.test(rest[dataDir.length] ?? ""))
   ) {
-    return true;
+    return "ours";
   }
   const served = rest.match(/^(.*?)(?=\s[A-Z_][A-Z0-9_]*=|$)/)?.[1] ?? "";
   const [servedReal, dataDirReal] = await Promise.all(
@@ -606,7 +631,7 @@ async function servesDataDir(pid: number, dataDir: string): Promise<boolean> {
       });
     }),
   );
-  return servedReal !== undefined && servedReal === dataDirReal;
+  return servedReal !== undefined && servedReal === dataDirReal ? "ours" : "not-ours";
 }
 
 /**

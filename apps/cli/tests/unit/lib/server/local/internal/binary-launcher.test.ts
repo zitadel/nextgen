@@ -306,6 +306,35 @@ describe("local server binary helpers", () => {
       expect(BinaryLauncher.isPidRunning(child.pid ?? 0)).toBe(true);
     });
 
+    it("refuses to stop a live process when the machine's processes cannot be listed", async ({
+      daemon,
+      dir,
+    }) => {
+      const child = await aServerOf("/projects/a/.zitadel/local/nextgen-data", daemon);
+      vi.stubEnv("PATH", dir);
+
+      const error = await rejectionOf(() => {
+        return BinaryLauncher.stopRecord(
+          recordFor(child.pid ?? 0, "/projects/a/.zitadel/local/nextgen-data"),
+        );
+      });
+
+      expect(error).toMatchObject({ kind: "processes-unlistable" });
+      expect(BinaryLauncher.isPidRunning(child.pid ?? 0)).toBe(true);
+    });
+
+    it("counts a live process as running when the machine's processes cannot be listed", async ({
+      daemon,
+      dir,
+    }) => {
+      const child = await aServerOf("/projects/a/.zitadel/local/nextgen-data", daemon);
+      vi.stubEnv("PATH", dir);
+
+      await expect(
+        launcher.isAlive(recordFor(child.pid ?? 0, "/projects/a/.zitadel/local/nextgen-data")),
+      ).resolves.toBe(true);
+    });
+
     it("does not take a data directory that only starts like the record's for the same one", async ({
       daemon,
     }) => {
