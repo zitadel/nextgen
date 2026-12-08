@@ -211,6 +211,20 @@ func TestControlPlaneServesWhatItWouldNotForward(t *testing.T) {
 		"/api/v1/projects/proj_1/applications":  false,
 		"/api/v1/projects/proj_1/deployments/x": false,
 		"/api/v1/teams":                         false,
+		// The query form: the console names the project by ?project_id=
+		// and reaches the nearest cell. What the control plane keeps itself
+		// goes there; the project's own data stays with the cell.
+		"/api/v1/grants/query?project_id=proj_1":         true,
+		"/api/v1/grants/grant_1?project_id=proj_1":       true,
+		"/api/v1/invitations?project_id=proj_1":          true,
+		"/api/v1/search?project_id=proj_1":               true,
+		"/api/v1/users/me?project_id=proj_1":             true,
+		"/api/v1/users/me/projects?project_id=proj_1":    true,
+		"/api/v1/platform/residencies?project_id=proj_1": true,
+		"/api/v1/deployments?project_id=proj_1":          false,
+		"/api/v1/users/user_1?project_id=proj_1":         false,
+		"/api/v1/teams/query?project_id=proj_1":          false,
+		"/api/v1/grants/query":                           false,
 	} {
 		r := httptest.NewRequest(http.MethodGet, path, nil)
 		assert.Equal(t, want, controlPlaneServes(r), path)

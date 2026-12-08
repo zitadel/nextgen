@@ -672,11 +672,14 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	// continent applies, any other header rule does not, and a cookie rule
 	// only for a caller with that cookie.
 	serviceForCaller := func(continent string, cookies map[string]string, path string) string {
+		path, rawQuery, _ := strings.Cut(path, "?")
+		query, err := url.ParseQuery(rawQuery)
+		require.NoError(t, err)
 		for _, rewrite := range config.Rewrites {
 			// These paths are the cloud's own host's, so go.zitadel.com's rule
 			// does not apply; every other rule still does.
 			if forGoImportHost(rewrite.Has) || onlyWithHeader(rewrite.Has) && !onContinent(rewrite.Has, continent) ||
-				!hasCookies(rewrite.Has, cookies) || !routeMatches(rewrite.Source, path) {
+				!hasCookies(rewrite.Has, cookies) || !hasQuery(rewrite.Has, query) || !routeMatches(rewrite.Source, path) {
 				continue
 			}
 			var destination struct{ Service string }
@@ -768,6 +771,41 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		assert.Equal(t, "cell-us", serviceForCaller("NA", cells, path), path)
 		assert.Equal(t, "cell-eu", serviceForCaller("AS", cells, path), path)
 	}
+	// The console names most projects by ?project_id=: those calls go to the
+	// nearest cell too, never what the control plane keeps itself (grants,
+	// invitations, sessions, search, the person's own reads).
+	for _, path := range []string{
+		client.PathPrefix + "/deployments?project_id=proj_1",
+		client.PathPrefix + "/deployments/dep_1?project_id=proj_1",
+		client.PathPrefix + "/applications/query?project_id=proj_1",
+		client.PathPrefix + "/events?project_id=proj_1",
+		client.PathPrefix + "/flow_definitions?project_id=proj_1",
+		client.PathPrefix + "/teams/query?project_id=proj_1",
+		client.PathPrefix + "/variables/NAME?project_id=proj_1",
+		client.PathPrefix + "/users?project_id=proj_1",
+		client.PathPrefix + "/users/query?project_id=proj_1",
+		client.PathPrefix + "/users/user_1/passkeys?project_id=proj_1",
+	} {
+		assert.Equal(t, "cell-eu", serviceForCaller("EU", cells, path), path)
+		assert.Equal(t, "cell-us", serviceForCaller("NA", cells, path), path)
+		assert.Equal(t, "cell-us", serviceForCaller("SA", cells, path), path)
+		assert.Equal(t, "cell-eu", serviceForCaller("AS", cells, path), path)
+		// Without the console's cookie they stay on the control plane.
+		assert.Equal(t, "server", serviceForFrom("NA", path), path)
+	}
+	for _, path := range []string{
+		client.PathPrefix + "/deployments",
+		client.PathPrefix + "/deployments?project_id=",
+		client.PathPrefix + "/grants/query?project_id=proj_1",
+		client.PathPrefix + "/invitations?project_id=proj_1",
+		client.PathPrefix + "/sessions/query?project_id=proj_1",
+		client.PathPrefix + "/search?project_id=proj_1",
+		client.PathPrefix + "/personal_access_tokens?project_id=proj_1",
+		client.PathPrefix + "/users/me?project_id=proj_1",
+		client.PathPrefix + "/users/me/projects?project_id=proj_1",
+	} {
+		assert.Equal(t, "server", serviceForCaller("NA", cells, path), path)
+	}
 	for _, path := range []string{
 		client.PathPrefix + "/projects/proj_1",
 		client.PathPrefix + "/projects/proj_1/members",
@@ -831,6 +869,25 @@ func hasCookies(has []hasCondition, cookies map[string]string) bool {
 			continue
 		}
 		if v, ok := cookies[c.Key]; !ok || c.Value != "" && v != c.Value {
+			return false
+		}
+	}
+	return true
+}
+
+// hasQuery reports whether a request with query meets every query condition
+// of a rule: the parameter is there and, where the rule gives a value, the
+// value matches it whole (Vercel reads a `has` value as a regular expression).
+// A rule with a query condition is only met by a path that carries the query.
+func hasQuery(has []hasCondition, query url.Values) bool {
+	for _, c := range has {
+		if c.Type != "query" {
+			continue
+		}
+		if !query.Has(c.Key) {
+			return false
+		}
+		if c.Value != "" && !regexp.MustCompile("^(?:"+c.Value+")$").MatchString(query.Get(c.Key)) {
 			return false
 		}
 	}

@@ -877,13 +877,24 @@ func servingRegion() string {
 
 // controlPlaneServes reports whether a project call is one the control plane
 // answers itself rather than forwarding to the project's cell (the project,
-// its members, a claim): a cell relays it there.
+// its members, a claim; with ?project_id=, what is about people and their
+// access: grants, invitations, the person's own reads): a cell relays it
+// there. Without this, a cell would answer such a call for one of its own
+// projects from its own database, which holds none of the platform's grants.
 func controlPlaneServes(r *http.Request) bool {
 	rest, ok := strings.CutPrefix(r.URL.Path, apiPrefix)
-	if !ok || !strings.HasPrefix(rest, "/projects/") {
+	if !ok {
 		return false
 	}
-	_, forwarded := cellProjectOf(rest, r.URL.Query())
+	q := r.URL.Query()
+	if !strings.HasPrefix(rest, "/projects/") {
+		// The query form names its project only by ?project_id=; one that
+		// names none is the cell's to route like any other.
+		if _, named := requestProject(r.URL.Path, q); !named {
+			return false
+		}
+	}
+	_, forwarded := cellProjectOf(rest, q)
 	return !forwarded
 }
 

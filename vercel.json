@@ -524,6 +524,129 @@
       }
     },
     {
+      "source": "/api/v1/:resource(applications|branding|deployments|events|flow_definitions|idps|policies|releases|schemas|teams|variables)/:path(.*)?",
+      "has": [
+        {
+          "type": "cookie",
+          "key": "zitadel_cells",
+          "value": "local"
+        },
+        {
+          "type": "query",
+          "key": "project_id",
+          "value": "proj_.+"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ],
+      "destination": {
+        "service": "cell-us"
+      }
+    },
+    {
+      "source": "/api/v1/users",
+      "has": [
+        {
+          "type": "cookie",
+          "key": "zitadel_cells",
+          "value": "local"
+        },
+        {
+          "type": "query",
+          "key": "project_id",
+          "value": "proj_.+"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ],
+      "destination": {
+        "service": "cell-us"
+      }
+    },
+    {
+      "source": "/api/v1/users/:user(query|user_[^/]+)/:path(.*)?",
+      "has": [
+        {
+          "type": "cookie",
+          "key": "zitadel_cells",
+          "value": "local"
+        },
+        {
+          "type": "query",
+          "key": "project_id",
+          "value": "proj_.+"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-continent",
+          "value": "(NA|SA)"
+        }
+      ],
+      "destination": {
+        "service": "cell-us"
+      }
+    },
+    {
+      "source": "/api/v1/:resource(applications|branding|deployments|events|flow_definitions|idps|policies|releases|schemas|teams|variables)/:path(.*)?",
+      "has": [
+        {
+          "type": "cookie",
+          "key": "zitadel_cells",
+          "value": "local"
+        },
+        {
+          "type": "query",
+          "key": "project_id",
+          "value": "proj_.+"
+        }
+      ],
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/api/v1/users",
+      "has": [
+        {
+          "type": "cookie",
+          "key": "zitadel_cells",
+          "value": "local"
+        },
+        {
+          "type": "query",
+          "key": "project_id",
+          "value": "proj_.+"
+        }
+      ],
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
+      "source": "/api/v1/users/:user(query|user_[^/]+)/:path(.*)?",
+      "has": [
+        {
+          "type": "cookie",
+          "key": "zitadel_cells",
+          "value": "local"
+        },
+        {
+          "type": "query",
+          "key": "project_id",
+          "value": "proj_.+"
+        }
+      ],
+      "destination": {
+        "service": "cell-eu"
+      }
+    },
+    {
       "source": "/api/(.*)",
       "destination": {
         "service": "server"
