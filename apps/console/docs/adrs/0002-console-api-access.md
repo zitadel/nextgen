@@ -177,6 +177,18 @@ responsibilities are deliberately narrow:
   page's person is fixed by its first session for the life of the document,
   even across a lost session: a session that later belongs to someone else is
   never adopted in place, wherever it is noticed — the page reloads, once.
+- **Direct routes** — _added 2026-12-08._ On a deployment that runs in
+  several regions, a request enters at the region nearest the browser, which
+  fetches the answer when another region gives it (a project kept elsewhere,
+  anything the control plane serves) and names that region's cell in
+  `X-Zitadel-Direct-Cell`. The console keeps the name by method and resource
+  and sends the next request of that kind to `/<cell>/api/v1/…`, the same
+  origin, so the cookie and the CSRF token go with it as before
+  (`src/api/direct-routes.ts`). The server routes whatever reaches it, so a
+  route is only ever a shortcut: one that stops answering is dropped and a
+  read is sent again the plain way; a write follows a route only to a cell a
+  read has reached. Routes that name a project last for the tab; the rest are
+  kept for the browser. A server in one region sends no such header.
 - **Error mapping** — non-2xx throws `ApiError`; loaders let it propagate to
   the route `errorComponent`. `ApiError.status` drives status-specific copy
   (e.g. a `401`/`403` "you don't have access" surface once auth lands).
