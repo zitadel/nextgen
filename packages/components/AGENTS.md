@@ -24,11 +24,8 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
 
 ## Session
 
-- `src/session/broadcast.ts` carries sign-in and sign-out between tabs: `SessionBroadcast`
-  posts on one `BroadcastChannel` and turns another tab's message into a
-  `zitadel-session-changed` event on the document. Reach the page's one broadcast
-  with `SessionBroadcast.shared()`; in a unit test construct your own with a real
-  channel and target.
+- Reach the page's one [`SessionBroadcast`](src/session/broadcast.ts) with `SessionBroadcast.shared()`;
+  in a unit test, construct your own with a real channel and target.
 
 ## Source conventions
 
