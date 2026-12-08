@@ -56,7 +56,7 @@ describe("bindResource()", () => {
     await warm.refresh();
     const rendered: string[] = [];
     const screen = render(() => {
-      const bound = bindResource("useThing", sessionStore());
+      const bound = bindResource("useThing", "session");
       rendered.push(bound.status);
       return <span>{bound.status}</span>;
     });

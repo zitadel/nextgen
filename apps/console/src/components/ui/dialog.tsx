@@ -53,7 +53,9 @@ function DialogContent({
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
-      {!fullScreen && <DialogOverlay />}
+      {/* Radix locks page scroll from the overlay, so full screen keeps one:
+          bare, since the content covers the viewport and there is nothing to dim. */}
+      {fullScreen ? <DialogPrimitive.Overlay data-slot="dialog-overlay" /> : <DialogOverlay />}
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(

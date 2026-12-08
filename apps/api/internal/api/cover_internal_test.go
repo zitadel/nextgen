@@ -147,6 +147,45 @@ func TestPlatformProjectUsersAreOperatorsOnly(t *testing.T) {
 	})
 }
 
+// TestLifecycleOwnerIsAnOperatorsOnThePlatformProject holds that creating a
+// user a team owns the lifecycle of (ADR 024) is an operator's on the
+// platform project, as deactivating that team is, and the home project's
+// anywhere else.
+func TestLifecycleOwnerIsAnOperatorsOnThePlatformProject(t *testing.T) {
+	t.Parallel()
+	platformAdmin := ScopeContext{
+		ProjectID:         domain.PlatformProjectID,
+		PrincipalType:     domain.AuthzPrincipalTypeUser,
+		PrincipalID:       "user_platform_admin",
+		PlatformProjectID: domain.PlatformProjectID,
+	}
+
+	t.Run("an admin who is no operator is refused", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		err := f.handler.requireLifecycleOwner(WithScopeContext(t.Context(), platformAdmin), domain.PlatformProjectID)
+		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
+		require.Len(t, f.stmts.operators, 1, "the operator question is asked")
+	})
+
+	t.Run("a caller that is no person is refused", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		err := f.handler.requireLifecycleOwner(t.Context(), domain.PlatformProjectID)
+		require.ErrorIs(t, err, userAccess.denied())
+	})
+
+	t.Run("another project's team is its project's to manage", func(t *testing.T) {
+		t.Parallel()
+		f := newGateFixture(t, true)
+		f.handler.platformProjectID = domain.PlatformProjectID
+		require.NoError(t, f.handler.requireLifecycleOwner(WithScopeContext(t.Context(), platformAdmin), "proj_customer"))
+		assert.Empty(t, f.stmts.operators, "nor is the operator question asked")
+	})
+}
+
 // TestCoverCheckCountsOnlyThePlatformProject holds that a user of any other
 // project is its home project's: what the user holds elsewhere was granted by
 // projects that trust the home project with the user (ADR 053 §4), and on a

@@ -166,9 +166,11 @@
     // writes and gate nothing: they run beside it. Go's result cache stays off
     // (-count=1 in the script): the drift tests read files outside the module,
     // which turbo's key holds (`go-tests`). A hit prints its hash, not the
-    // replayed -v log.
+    // replayed -v log. The script's coverage profile is the output, so a hit
+    // restores it and CI uploads it.
     "test:unit": {
       "outputLogs": "new-only",
+      "outputs": ["test-output/go/**"],
       "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]

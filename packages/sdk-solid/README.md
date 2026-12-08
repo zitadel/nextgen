@@ -10,7 +10,7 @@ pnpm add @zitadel/sdk-solid@latest
 
 ## Requirements
 
-Peer dependencies: `solid-js >=1.6`.
+Peer dependencies: `solid-js ^1.6`.
 
 TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes](https://github.com/zitadel/nextgen/blob/main/packages/AGENTS.md).
 

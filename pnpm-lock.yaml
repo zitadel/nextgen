@@ -470,6 +470,9 @@ catalogs:
     nuxt:
       specifier: ^4.6.4
       version: 4.6.4
+    oauth4webapi:
+      specifier: ^3.8.9
+      version: 3.8.9
     oclif:
       specifier: ^4.24.0
       version: 4.24.0
@@ -1996,6 +1999,9 @@ importers:
       '@zitadel/vitest-config':
         specifier: workspace:*
         version: link:../packages/vitest-config
+      oauth4webapi:
+        specifier: 'catalog:'
+        version: 3.8.9
       p-map:
         specifier: 'catalog:'
         version: 7.1.1
@@ -3142,9 +3148,15 @@ importers:
 
   packages/server-sdk-contract:
     dependencies:
+      '@zitadel/api-mock':
+        specifier: workspace:*
+        version: link:../api-mock
       '@zitadel/sdk-core':
         specifier: workspace:*
         version: link:../sdk-core
+      msw:
+        specifier: 'catalog:'
+        version: 2.15.0(@types/node@24.19.2)(typescript@6.0.3)
       vitest:
         specifier: 'catalog:'
         version: 4.1.12(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@24.19.2)(typescript@6.0.3))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
@@ -14808,6 +14820,9 @@ packages:
         optional: true
       '@types/node':
         optional: true
+
+  oauth4webapi@3.8.9:
+    resolution: {integrity: sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A==}
 
   object-assign@4.1.1:
     resolution: {integrity: sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg==}
@@ -32171,6 +32186,8 @@ snapshots:
       - webpack
       - xml2js
       - yaml
+
+  oauth4webapi@3.8.9: {}
 
   object-assign@4.1.1: {}
 

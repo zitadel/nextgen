@@ -127984,6 +127984,9 @@ type UserCreatedPayload struct {
 	SchemaID      OptString                       `json:"schema_id"`
 	AttributeKeys []string                        `json:"attribute_keys"`
 	Attributes    OptUserCreatedPayloadAttributes `json:"attributes"`
+	// The team that owns the user's lifecycle, set when the user was created with
+	// `lifecycle_owner_team_id`. Absent for a self-owned user.
+	LifecycleOwnerTeamID OptString `json:"lifecycle_owner_team_id"`
 }
 
 // GetSchemaID returns the value of SchemaID.
@@ -128001,6 +128004,11 @@ func (s *UserCreatedPayload) GetAttributes() OptUserCreatedPayloadAttributes {
 	return s.Attributes
 }
 
+// GetLifecycleOwnerTeamID returns the value of LifecycleOwnerTeamID.
+func (s *UserCreatedPayload) GetLifecycleOwnerTeamID() OptString {
+	return s.LifecycleOwnerTeamID
+}
+
 // SetSchemaID sets the value of SchemaID.
 func (s *UserCreatedPayload) SetSchemaID(val OptString) {
 	s.SchemaID = val
@@ -128014,6 +128022,11 @@ func (s *UserCreatedPayload) SetAttributeKeys(val []string) {
 // SetAttributes sets the value of Attributes.
 func (s *UserCreatedPayload) SetAttributes(val OptUserCreatedPayloadAttributes) {
 	s.Attributes = val
+}
+
+// SetLifecycleOwnerTeamID sets the value of LifecycleOwnerTeamID.
+func (s *UserCreatedPayload) SetLifecycleOwnerTeamID(val OptString) {
+	s.LifecycleOwnerTeamID = val
 }
 
 type UserCreatedPayloadAttributes map[string]jx.Raw

@@ -145,7 +145,9 @@ export function registerRouteTemplate(ctx: PatchContext): string {
  * the route also guards itself in `beforeLoad` by calling a server function —
  * the call always goes to the server, where the request middleware has put the
  * session on the server function's context (a route's own `beforeLoad` context
- * does not carry it).
+ * does not carry it). The redirect's `next` is `location.publicHref`, the path the
+ * browser shows including the router basepath, the value the request middleware
+ * sends; `location.href` leaves the basepath out.
  */
 export function profileRouteTemplate(): string {
   return `${ManagedFile.MARKER}
@@ -168,10 +170,10 @@ const fetchAuth = createServerFn().handler(({ context }) => {
 });
 
 export const Route = createFileRoute("/profile")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const auth = await fetchAuth();
     if (!auth.isAuthenticated) {
-      throw redirect({ to: "/login" });
+      throw redirect({ to: "/login", search: { next: location.publicHref } });
     }
   },
   component: ProfilePage,

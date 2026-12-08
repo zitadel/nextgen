@@ -27,6 +27,7 @@ Some work was planned as part of ([zitadel#11596](https://github.com/zitadel/zit
 ### Nextgen
 
 No defined settings / policy model. Some configuration is hard-coded, for example:
+
 - Password minimum length: [`MinLength: 8`](../../apps/api/internal/domain/flow_field_resolver_schema.go)
 - Passkey user verification is a fixed [`"preferred"`](../../apps/api/internal/domain/flow_state_machine.go)
 - Failed authentication attempts are recorded "for rate-limiting purposes" with no threshold reading them.
@@ -39,7 +40,8 @@ The first priority is to introduce proper password policies ([#898](https://gith
 #### The flow-engine and auth-attempt already assume a policy engine
 
 Apart from the new password policy requirements, initial flow-engine design documents describe a policy engine as one of their five core concepts, for example in [`docs/design/flowengine/README.md`](../design/flowengine/README.md):
-> *"Policy Engine — the sole decision maker. Evaluates session state + context and determines what's required. **Design TBD** — not covered in these documents"*
+
+> _"Policy Engine — the sole decision maker. Evaluates session state + context and determines what's required. **Design TBD** — not covered in these documents"_
 
 In the design documents, these are some of the capabilities expected from the policy engine:
 
@@ -125,22 +127,34 @@ One template per operation, defined by Zitadel and versioned with the server.
 {
   "operation": "auth.factor.password.set",
   "config": {
-    "min_length":    { "type": "integer", "minimum": 1, "maximum": 64 },
-    "max_length":    { "type": "integer", "minimum": 1, "maximum": 64 },
+    "min_length": { "type": "integer", "minimum": 1, "maximum": 64 },
+    "max_length": { "type": "integer", "minimum": 1, "maximum": 64 },
     "history_depth": { "type": "integer", "minimum": 1, "maximum": 4 }
   },
   "config_rules": [
-    { "name": "min_length_not_above_max_length", "expression": "config.min_length <= config.max_length" }
+    {
+      "name": "min_length_not_above_max_length",
+      "expression": "config.min_length <= config.max_length"
+    }
   ],
   "context": {
-    "candidate":       { "length": "int" },
-    "self_service":    "bool",
+    "candidate": { "length": "int" },
+    "self_service": "bool",
     "history_matches": "list<bool>"
   },
   "rules": [
-    { "name": "min_length",    "expression": "candidate.length >= config.min_length" },
-    { "name": "max_length",    "expression": "candidate.length <= config.max_length" },
-    { "name": "history_depth", "expression": "!self_service || !history_matches.slice(0, size(history_matches) < config.history_depth ? size(history_matches) : config.history_depth).exists(m, m)" }
+    {
+      "name": "min_length",
+      "expression": "candidate.length >= config.min_length"
+    },
+    {
+      "name": "max_length",
+      "expression": "candidate.length <= config.max_length"
+    },
+    {
+      "name": "history_depth",
+      "expression": "!self_service || !history_matches.slice(0, size(history_matches) < config.history_depth ? size(history_matches) : config.history_depth).exists(m, m)"
+    }
   ]
 }
 ```
@@ -231,10 +245,10 @@ The set of policy-guarded operations is closed and server-defined: the list
 of templates. A developer authors instances for any operation on the list and
 cannot add an operation to it. Templates ship with the server; today's list:
 
-| Operation | Rules | Context (derived in Go) |
-|---|---|---|
-| `auth.factor.password.set` | `min_length`, `max_length`, `history_depth` | candidate length, per-history-entry match |
-| `auth.check` (illustrative, not MVP) | failed-attempt limits | recent failed checks, factor |
+| Operation                            | Rules                                       | Context (derived in Go)                   |
+| ------------------------------------ | ------------------------------------------- | ----------------------------------------- |
+| `auth.factor.password.set`           | `min_length`, `max_length`, `history_depth` | candidate length, per-history-entry match |
+| `auth.check` (illustrative, not MVP) | failed-attempt limits                       | recent failed checks, factor              |
 
 #### Where the catalog lives and how an operation is added
 
@@ -294,12 +308,12 @@ The [catalog index](../design/policies/catalog.md) names the functions.
 
 A policy is evaluated before its operation, synchronously. Existing [wide events](048-wide-events-internal-audit-primitive.md) record what happened after, and cannot affect the outcome.
 
-| Operation (policy evaluated before) | Wide event (emitted after) |
-|---|---|
-| `auth.factor.password.set` | `auth.factor.password.set` |
-| `user.create` | `user.created`, `user.create.failed` |
-| `auth.check` | `auth.check.succeeded`, `auth.check.failed` |
-| `auth.attempt.hand_off` | `auth.attempt.handed_off` |
+| Operation (policy evaluated before) | Wide event (emitted after)                  |
+| ----------------------------------- | ------------------------------------------- |
+| `auth.factor.password.set`          | `auth.factor.password.set`                  |
+| `user.create`                       | `user.created`, `user.create.failed`        |
+| `auth.check`                        | `auth.check.succeeded`, `auth.check.failed` |
+| `auth.attempt.hand_off`             | `auth.attempt.handed_off`                   |
 
 #### Naming an operation
 
@@ -337,7 +351,7 @@ first.
 ```json
 // context — derived by Go for this one evaluation
 {
-  "candidate":       { "length": 9 },
+  "candidate": { "length": 9 },
   "history_matches": [false, false, true, false]
 }
 ```
@@ -482,15 +496,15 @@ instead of by convention:
 
 Each rule is then one boolean expression, and CEL is the fit for exactly that:
 
-| | CEL (rule list) | Rego (one program) | Go (compiled) |
-|---|---|---|---|
-| Shape | list of named `bool` expressions | one module returning a decision document | a function per operation |
-| Sandbox | no I/O, no recursion, static cost estimate, runtime cost limit (best) | needs builtins such as `http.send` disabled, right after [ADR 061](061-egress-policy-user-injectable-urls.md) locked egress down | no customer code path (best) |
-| Latency | in-process, microseconds | in-process, microseconds; or a sidecar round-trip | native call (best) |
-| Second language in the product | none: OpenFGA conditions are already CEL, so a widened FGA profile ([ADR 032](032-permission-catalogs.md)) reuses it (best) | Rego alongside CEL | none |
-| Extensibility | developer-authored rules later, append-only, same evaluator | developer replaces the program | server release per change |
-| Tooling | no `opa test` equivalent: covered by a release-side test file and a server-side dry-run (see [Authoring](../design/policies/4-authoring.md#testing-not-built-yet)) | `opa test`, `opa fmt`, Regal, coverage (best) | Go tests |
-| Precedent | Kubernetes embedded CEL for in-tree policy and kept OPA as an external webhook; Google IAM Conditions, Firebase Rules, OpenFGA, SpiceDB, Envoy RBAC | CNCF-graduated, Gatekeeper, Conftest | n/a |
+|                                | CEL (rule list)                                                                                                                                                    | Rego (one program)                                                                                                               | Go (compiled)                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| Shape                          | list of named `bool` expressions                                                                                                                                   | one module returning a decision document                                                                                         | a function per operation     |
+| Sandbox                        | no I/O, no recursion, static cost estimate, runtime cost limit (best)                                                                                              | needs builtins such as `http.send` disabled, right after [ADR 061](061-egress-policy-user-injectable-urls.md) locked egress down | no customer code path (best) |
+| Latency                        | in-process, microseconds                                                                                                                                           | in-process, microseconds; or a sidecar round-trip                                                                                | native call (best)           |
+| Second language in the product | none: OpenFGA conditions are already CEL, so a widened FGA profile ([ADR 032](032-permission-catalogs.md)) reuses it (best)                                        | Rego alongside CEL                                                                                                               | none                         |
+| Extensibility                  | developer-authored rules later, append-only, same evaluator                                                                                                        | developer replaces the program                                                                                                   | server release per change    |
+| Tooling                        | no `opa test` equivalent: covered by a release-side test file and a server-side dry-run (see [Authoring](../design/policies/4-authoring.md#testing-not-built-yet)) | `opa test`, `opa fmt`, Regal, coverage (best)                                                                                    | Go tests                     |
+| Precedent                      | Kubernetes embedded CEL for in-tree policy and kept OPA as an external webhook; Google IAM Conditions, Firebase Rules, OpenFGA, SpiceDB, Envoy RBAC                | CNCF-graduated, Gatekeeper, Conftest                                                                                             | n/a                          |
 
 The evaluator is [cel-go](https://github.com/cel-expr/cel-go), the same
 implementation OpenFGA embeds. The environment is deliberately minimal: the CEL
@@ -759,3 +773,83 @@ An evaluation by a live operation is recorded as a wide event,
 the operation's gate. [ADR 093](093-policy-decision-events.md) decides the
 events, their category and the server setting that selects them; they are the
 event type [Enforcement modes](#enforcement-modes) waits for.
+
+## Amendment (2026-12-07): a policy is named after what it configures
+
+A policy is named after what it configures, such as `password`, and more than
+one operation can evaluate it. Until now a policy belonged to one operation
+and carried the operation's name.
+
+The change comes from the MFA requirements of
+[#3166](https://github.com/zitadel/nextgen/issues/3166). They add an
+`authentication` policy with four settings: `mfa`, `phishing_resistant`,
+`max_age_seconds` and `recent_check_seconds`. The server compares all four
+when a sign-in attempt is handed off, and only `mfa` and
+`phishing_resistant` on a token refresh and on a session read. With one
+policy per operation, a project would repeat `mfa` and `phishing_resistant`
+in three policy files.
+
+The `operation` key of a policy file and of its template becomes `policy`,
+and the policy file is `.zitadel/policies/<policy>.json`. The policy name is
+also the discriminator on the wire and the handle that a release pins. A
+policy name is a noun for what the settings govern, written in `snake_case`
+and without dots, so it cannot be mistaken for an operation name. The
+existing policies get these names.
+
+| Policy until now           | Policy name        |
+| -------------------------- | ------------------ |
+| `auth.factor.password.set` | `password`         |
+| `user.create`              | `sign_up`          |
+| `auth.client.admit`        | `client_admission` |
+
+Operation names keep the grammar of
+[Naming an operation](#naming-an-operation), and an operation name now says
+where a policy is evaluated. The template lists the operations of its policy
+under `operations`, each with the rules that the operation evaluates. This is
+the `operations` key of the `authentication` template.
+
+```json
+{
+  "policy": "authentication",
+  "operations": {
+    "auth.attempt.hand_off": [
+      "mfa",
+      "phishing_resistant",
+      "max_age_seconds",
+      "recent_check_seconds"
+    ],
+    "token.refresh": ["mfa", "phishing_resistant"],
+    "session.read": ["mfa", "phishing_resistant"]
+  }
+}
+```
+
+An operation evaluates only the rules listed for it, and its request context
+needs only the fields that those rules read. A template of an existing
+policy lists its one operation with every rule, so the three existing
+policies behave as before. `policy.New()` checks the lists when the server
+starts, so every listed name must be a rule of the template and every rule
+must be listed for at least one operation.
+
+Each gate looks up its operation in the template when the server starts, and
+the server does not start if the template does not list the operation. An
+evaluation therefore always runs a known list of rules, and the engine does
+not fall back to all rules or to none.
+
+The rest of the model stays as it is. A rule reads exactly the setting it is
+named after, an omitted setting switches its rule off, and a project has one
+policy of each name, pinned by a release. The `constraints` projection still
+covers the whole policy, and the path segment of the `constraints` endpoint
+is the policy name. A decision event
+([ADR 093](093-policy-decision-events.md)) records the policy name and the
+operation in which the policy was evaluated.
+
+This ADR rejected a policy grouped by subject. The concern was that one
+`password` policy for setting, verifying and expiring a password would mix
+settings that need different context. The `operations` key removes the
+concern, because each operation evaluates only its own rules and supplies
+only the context for those rules.
+
+This ADR also lists "Duplication across operations" as a risk. The risk no
+longer applies, because a control that two operations need is one setting in
+one policy.

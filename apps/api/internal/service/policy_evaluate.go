@@ -68,16 +68,22 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to decode policy config")
 	}
+	// No recorder: a dry run writes no events.
+	gates := NewPolicyGates(s.engine, instanceResolver{inst}, nil)
 	switch in.Operation {
 	case OperationPasswordSet:
 		if in.PasswordSet == nil {
 			return nil, domain.ErrInternal(errors.New("no password set to evaluate"))
 		}
+		shared, err := gates.Gate(OperationPasswordSet)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to evaluate the password policy")
+		}
 		gate := &PasswordPolicy{
-			operationGate: passwordGate(s.engine, instanceResolver{inst}, nil),
+			operationGate: shared,
 			history:       statedPasswordHistory(in.PasswordSet.HistoryMatches),
 		}
-		_, err := gate.CheckPassword(ctx, SetPasswordInput{
+		_, err = gate.CheckPassword(ctx, SetPasswordInput{
 			Password:    in.PasswordSet.Password,
 			SelfService: in.PasswordSet.SelfService,
 		})
@@ -86,7 +92,10 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 		if in.UserCreate == nil {
 			return nil, domain.ErrInternal(errors.New("no sign-up to evaluate"))
 		}
-		gate := &UserCreatePolicy{userCreateGate(s.engine, instanceResolver{inst}, nil)}
+		gate, err := NewUserCreatePolicy(gates)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to evaluate the user create policy")
+		}
 		return userCreateDecision(gate.CheckSolved(ctx, "", in.UserCreate.SolvedChallenge))
 	case OperationClientAdmit:
 		if in.ClientAdmit == nil {
