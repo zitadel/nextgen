@@ -600,6 +600,7 @@ type UserRecord = {
   projectId: string;
   schema: string;
   attributes: Record<string, unknown>;
+  status: "active" | "deactivated";
   createdAt: string;
 };
 
@@ -633,6 +634,10 @@ const TEAM_NOT_FOUND = errorBody("team.team_not_found", "team not found");
 const TEAM_OWNS_PROJECT = errorBody(
   "team.owns_project",
   "the team still owns a project and cannot be deactivated while it does",
+);
+const TEAM_USER_NOT_ACTIVE = errorBody(
+  "team.user_not_active",
+  "The user is not active, so they cannot be added to the team.",
 );
 const USER_NOT_FOUND = errorBody("user.not_found", "user not found");
 const GRANT_NOT_FOUND = errorBody("grant.not_found", "grant not found");
@@ -1353,6 +1358,20 @@ export function expireInvitation(invitationId: string): void {
   const invitation = store.invitations.get(invitationId);
   if (invitation) {
     invitation.expiresAt = new Date(Date.now() - 1000).toISOString();
+  }
+}
+
+/**
+ * Deactivates a user, as deactivating the team that owns their lifecycle
+ * would; the API has no call that does it. The server then refuses to add
+ * them to a team (`team.user_not_active`).
+ *
+ * @param userId - The user to deactivate.
+ */
+export function deactivateUser(userId: string): void {
+  const user = store.users.get(userId);
+  if (user) {
+    store.users.set(userId, { ...user, status: "deactivated" });
   }
 }
 
@@ -2404,7 +2423,7 @@ function userResponse(user: UserRecord): Record<string, unknown> {
     metadata: {
       created_at: user.createdAt,
       updated_at: user.createdAt,
-      status: "active",
+      status: user.status,
       lifecycle_owner_team_id: null,
     },
   };
@@ -2634,7 +2653,7 @@ function userField(user: UserRecord, field: string): string | null {
     case "schema_object_type":
       return store.schemas.get(user.schema)?.objectType ?? "";
     case "status":
-      return "active";
+      return user.status;
     default:
       return null;
   }
@@ -4954,6 +4973,9 @@ export function setupPlatformHandlers() {
       if (user === undefined || user.projectId !== projectId) {
         return HttpResponse.json(USER_NOT_FOUND, { status: 404 });
       }
+      if (user.status !== "active") {
+        return HttpResponse.json(TEAM_USER_NOT_ACTIVE, { status: 409 });
+      }
       const key = membershipKey(team.id, user.id);
       const existing = store.memberships.get(key);
       const now = nowIso();
@@ -5099,6 +5121,7 @@ export function setupPlatformHandlers() {
         projectId: query.data.project_id,
         schema: body.data.schema,
         attributes: body.data.attributes,
+        status: "active",
         createdAt: nowIso(),
       };
       store.users.set(user.id, user);

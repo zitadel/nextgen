@@ -39,6 +39,7 @@ import {
   expireInvitation,
   expireClaimChallenge,
   expireClaimWindow,
+  deactivateUser,
   ownProject,
   snapshotPlatformStore,
 } from "./platform-handlers.js";
@@ -5191,6 +5192,28 @@ describe("api-mock teams, users and grants", () => {
     });
 
     expect(res.status).toBe(400);
+  });
+
+  test("refuses to add a user who is not active", async () => {
+    const { project, ada } = await twoUsers("memberships-inactive-user");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    deactivateUser(ada);
+
+    const res = await fetch(`${API}/teams/${teamId}/memberships`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...project.auth },
+      body: JSON.stringify({ user_id: ada }),
+    });
+
+    expect({
+      status: res.status,
+      code: ((await res.json()) as { code: string }).code,
+      members: await membersOf(project, teamId),
+    }).toEqual({
+      status: 409,
+      code: "team.user_not_active",
+      members: [],
+    });
   });
 
   test("lists no members of a team once it is deactivated", async () => {
