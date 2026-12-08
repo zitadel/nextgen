@@ -9,6 +9,7 @@ import {
   LOCAL_RUNTIME_FILE,
   PLATFORM_PROJECT_ID,
   defaultLocalServerImageForCliVersion,
+  localContainerName,
   localRuntimePaths,
   writeRuntimeMetadata,
 } from "@/lib/server/local/runtime";
@@ -164,6 +165,23 @@ describe("LocalRuntime", () => {
         stopped: false,
         outcome: { status: "stale" },
       });
+    });
+
+    it("removes the directory's own container, whatever name the record holds", async ({
+      dir: cwd,
+    }) => {
+      await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: "someone-elses-database" }));
+      const removed: string[] = [];
+      const docker = aDockerEngine({
+        remove: async (name) => {
+          removed.push(name);
+          return true;
+        },
+      });
+
+      await at(cwd, { docker }).stop();
+
+      expect(removed).toEqual([localContainerName(cwd)]);
     });
 
     it("keeps the data and the record", async ({ dir: cwd }) => {
@@ -452,7 +470,7 @@ describe("LocalRuntime", () => {
 
       const { lines } = await at(cwd, { docker }).logs({ tail: 5, level: "error" });
 
-      expect(asked).toEqual([["zitadel-server-abc", "all"]]);
+      expect(asked).toEqual([[localContainerName(cwd), "all"]]);
       expect(lines.drawn(false)).toEqual(["level=ERROR msg=a"]);
     });
 

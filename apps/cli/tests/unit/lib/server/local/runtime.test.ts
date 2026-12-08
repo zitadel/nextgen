@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect } from "vitest";
 
 import { it, type Serve } from "@tests/fixtures";
-import { aBinaryRecord } from "@tests/helpers/runtime-record";
+import { aBinaryRecord, aDockerRecord } from "@tests/helpers/runtime-record";
 
 import {
   LOCAL_RUNTIME_FILE,
@@ -112,6 +112,16 @@ describe("local server runtime metadata", () => {
     const read = await readRuntimeMetadata(cwd);
 
     expect(read?.data_dir).toBe(localRuntimePaths(cwd).dataDir);
+  });
+
+  it("reads a Docker record's container as the directory's own, whatever name the record holds", async ({
+    dir: cwd,
+  }) => {
+    await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: "someone-elses-database" }));
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read).toMatchObject({ container_name: localContainerName(cwd) });
   });
 
   it.for([0, 1])("refuses a binary record whose pid is %i", async (pid, { dir: cwd }) => {

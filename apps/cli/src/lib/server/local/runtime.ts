@@ -521,7 +521,9 @@ async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
  * the directory's own `.zitadel/local/server.log`, and its data directory the directory's own
  * `.zitadel/local/nextgen-data`, never the paths the record holds: the data directory is what a
  * server's identity is checked against before it is stopped, so a planted record must not choose
- * it. A pid of 1 or less is malformed: signalling the group of pid 1 reaches every process.
+ * it. A pid of 1 or less is malformed: signalling the group of pid 1 reaches every process. A
+ * container is the one named for the directory, never the name the record holds, as `stop` and
+ * `reset` stop and remove it.
  *
  * @param input - The record as parsed from the file.
  * @param directory - The directory the record was read from.
@@ -594,7 +596,7 @@ function normalizeRuntimeMetadata(
   return {
     ...base,
     backend: "docker",
-    container_name: input.container_name,
+    container_name: localContainerName(directory),
     container_id: input.container_id,
     image: input.image,
   };
