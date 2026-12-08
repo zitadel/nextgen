@@ -4,7 +4,6 @@ import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
 import { getSession, revokeSession } from "./api-client.js";
 import type { resolveApi } from "./resolve-api.js";
-import { signedOutDestination } from "./return-path.js";
 import { emit } from "../internal/emit.js";
 import { SESSION_CHANGED_EVENT, SessionBroadcast } from "../session/broadcast.js";
 
@@ -100,24 +99,19 @@ export class SessionController implements ReactiveController {
    * @param resolve Returns the host's project and API handle, throwing while no
    *   project is resolvable.
    * @param onIdentitySettled Runs after the identity fetch resolves or fails.
-   * @param postSignOutUrl Returns the host's `postSignOutUrl`, where the page goes once another
-   *   tab's change leaves no session here. An empty answer keeps the page where it is.
    */
   private readonly host: ReactiveControllerHost & HTMLElement;
   private readonly resolve: () => Resolved;
   private readonly onIdentitySettled?: () => void;
-  private readonly postSignOutUrl?: () => string;
 
   constructor(
     host: ReactiveControllerHost & HTMLElement,
     resolve: () => Resolved,
     onIdentitySettled?: () => void,
-    postSignOutUrl?: () => string,
   ) {
     this.host = host;
     this.resolve = resolve;
     this.onIdentitySettled = onIdentitySettled;
-    this.postSignOutUrl = postSignOutUrl;
     host.addController(this);
   }
 
@@ -196,35 +190,10 @@ export class SessionController implements ReactiveController {
     return true;
   }
 
-  /**
-   * Sends the page to the host's `postSignOutUrl` once another tab's change leaves no session here,
-   * with this page as `next` so signing in again returns here. It does not ask whether this tab
-   * showed a user: a change can arrive while the first read is still on its way.
-   *
-   * It uses the browser's own navigation, a full page load, so it works under every framework's
-   * router. A host that was removed meanwhile stays out of it, an empty URL or one that names this
-   * page keeps the page where it is, and a URL that is not `http:` or `https:` is refused and shown.
-   */
-  private leavePage(): void {
-    const target = this.postSignOutUrl?.() ?? "";
-    if (!this.host.isConnected || target === "") {
-      return;
-    }
-    const destination = signedOutDestination(target, window.location.href, document.baseURI);
-    if (destination === undefined) {
-      return;
-    }
-    const { protocol } = new URL(destination, document.baseURI);
-    if (protocol !== "http:" && protocol !== "https:") {
-      this.errorMessage = "Refused to navigate: the target URL must use http or https.";
-      this.host.requestUpdate();
-      return;
-    }
-    window.location.assign(destination);
-  }
-
   private maybeLoadIdentity(fromOtherTab = false): void {
-    if (this.identityRequested) return;
+    if (!this.host.isConnected || this.identityRequested) {
+      return;
+    }
     let resolved: Resolved;
     try {
       resolved = this.resolve();
@@ -249,10 +218,12 @@ export class SessionController implements ReactiveController {
         this.errorMessage = "";
       }
       // No session, or a live session of another project: nobody to show here.
+      // A tab that showed a user reloads, so the app's own route guard decides where it goes.
       if (session === null) {
+        const wasSignedIn = this.label !== "";
         this.clearIdentity();
-        if (fromOtherTab) {
-          this.leavePage();
+        if (fromOtherTab && wasSignedIn) {
+          window.location.reload();
         }
         return;
       }

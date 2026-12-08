@@ -103,7 +103,6 @@ describe("<zitadel-logout>", () => {
 
   afterEach(() => {
     host.innerHTML = "";
-    window.history.replaceState(null, "", "/");
     if (originalLocation) {
       Object.defineProperty(window, "location", originalLocation);
     }
@@ -218,25 +217,25 @@ describe("<zitadel-logout>", () => {
     expect(element.querySelector("button[data-action='logout']")).toBeNull();
   });
 
-  it("goes to the post-sign-out url with this page as next once another tab signs out", async () => {
+  it("reloads the page once another tab signs out the user it showed", async () => {
     signIn({ display: "Alice Liddell" });
-    window.history.replaceState(null, "", "/app/settings?tab=profile");
-    const element = mount('<zitadel-logout post-sign-out-url="/login"></zitadel-logout>');
+    const element = mount();
     await flush(element);
-    const assigned: string[] = [];
+    let reloads = 0;
     Object.defineProperty(window, "location", {
       configurable: true,
-      value: { ...window.location, assign: (url: string) => assigned.push(url) },
+      value: {
+        ...window.location,
+        reload: () => {
+          reloads += 1;
+        },
+      },
       writable: true,
     });
     clearSession();
     document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
 
-    await vi.waitFor(() =>
-      expect(assigned).toEqual([
-        `${window.location.origin}/login?next=%2Fapp%2Fsettings%3Ftab%3Dprofile`,
-      ]),
-    );
+    await vi.waitFor(() => expect(reloads).toBe(1));
   });
 
   it("hides the avatar after sign-out to a hash-only post-sign-out-url", async () => {

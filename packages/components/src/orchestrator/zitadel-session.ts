@@ -101,15 +101,7 @@ export class ZitadelSession extends ZitadelSurface {
     `,
   ];
 
-  /**
-   * URL to navigate to after a successful sign-out, and once another tab ends the session.
-   *
-   * In the second case the page's own path, query and hash go along as `next`, so signing in again
-   * returns here. Unset, the card only stops showing the identity. Set it on a page that only
-   * makes sense signed in.
-   * Give every session element on a page the same value: each one navigates on its own, and the
-   * last one to finish wins.
-   */
+  /** URL to navigate to after a successful sign-out. */
   @property({ type: String, attribute: "post-sign-out-url" }) accessor postSignOutUrl = "";
 
   /** Heading text. Defaults to the English label. */
@@ -118,11 +110,8 @@ export class ZitadelSession extends ZitadelSurface {
   /** Sign-out action label. */
   @property({ type: String, attribute: "logout-label" }) accessor logoutLabel = "Sign out";
 
-  private readonly session = new SessionController(
-    this,
-    () => resolveApi(this.project, this.projectAttrs, "<zitadel-session>"),
-    undefined,
-    () => this.postSignOutUrl,
+  private readonly session = new SessionController(this, () =>
+    resolveApi(this.project, this.projectAttrs, "<zitadel-session>"),
   );
 
   override willUpdate(): void {

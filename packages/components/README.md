@@ -397,7 +397,7 @@ card keeps its surface and shows the error; the avatar menu stays hidden.
 | Property | Type | Notes |
 | --- | --- | --- |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property; falls back to the global handle from `getZitadelConfig()` |
-| `postSignOutUrl` / `post-sign-out-url` | `string` | Navigate here after sign-out, and when another tab ends the session (with this page as `next`); unset, the menu stops rendering in place |
+| `postSignOutUrl` / `post-sign-out-url` | `string` | Navigate here after sign-out; unset, the menu stops rendering in place |
 
 Supports a light-DOM `<template>` slot for a fully custom menu; default UI is
 the avatar trigger + dropdown.

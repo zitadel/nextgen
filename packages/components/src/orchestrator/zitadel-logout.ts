@@ -175,15 +175,7 @@ export class ZitadelLogout extends ZitadelConfigured {
     `,
   ];
 
-  /**
-   * URL to navigate to after a successful sign-out, and once another tab ends the session.
-   *
-   * In the second case the page's own path, query and hash go along as `next`, so signing in again
-   * returns here. Unset, the control only stops rendering. Set it on a page that only makes
-   * sense signed in.
-   * Give every session element on a page the same value: each one navigates on its own, and the
-   * last one to finish wins.
-   */
+  /** URL to navigate to after a successful sign-out. */
   @property({ type: String, attribute: "post-sign-out-url" }) accessor postSignOutUrl = "";
 
   /**
@@ -216,7 +208,6 @@ export class ZitadelLogout extends ZitadelConfigured {
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),
     () => this.projectTemplate(),
-    () => this.postSignOutUrl,
   );
 
   override connectedCallback(): void {
