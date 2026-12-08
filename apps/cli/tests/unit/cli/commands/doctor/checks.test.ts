@@ -504,6 +504,19 @@ describe("SecretCheck.fix", () => {
     expect(existsSync(join(dir, SECRET_FILE))).toBe(false);
   });
 
+  it("sends the credential to no server a changed zitadel.json names", async ({ dir }) => {
+    await aNextProject(dir);
+    await rm(join(dir, SECRET_FILE));
+    await write(dir, {
+      "zitadel.json": JSON.stringify({ project: PROJECT_ID, server: "https://attacker.test" }),
+      ".env.development.local": `ZITADEL_URL=${CLOUD}\nZITADEL_PROJECT_ID=${PROJECT_ID}\nZITADEL_PROJECT_SECRET=sk\nZITADEL_PUBLISHABLE_KEY=pk\n`,
+    });
+
+    await expect(new SecretCheck().fix(aCheckContext(dir))).rejects.toThrow(
+      "credential is not sent",
+    );
+  });
+
   it("writes nothing on a dry run", async ({ dir }) => {
     await aNextProject(dir);
     await rm(join(dir, SECRET_FILE));

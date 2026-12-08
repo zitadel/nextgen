@@ -31,3 +31,5 @@ The CLI reads a project file only when it is a regular file: a named pipe or a d
 `doctor`'s schema check and `setup --dev-port` in an app already set up send the project secret to the server `zitadel.json` names only when `.env.development.local`, where setup records the server beside the credential and which is never committed, names the same one; otherwise the check skips the listing and `setup` refuses with `E_VALIDATION`, so a change to the committed `zitadel.json` can no longer send the credential to another server.
 
 `doctor`'s issuer-origin check reads the project's origins with the project secret only from that same server, and skips, passing, when `zitadel.json` names another server than `.env.development.local` records.
+
+`doctor --fix` restores a missing `.zitadel/secret` only from the server `.env.development.local` records beside the credential, and refuses when `zitadel.json` names another one.
