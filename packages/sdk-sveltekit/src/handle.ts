@@ -4,6 +4,7 @@ import type {
   ZitadelMiddlewareOptions,
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
+  ZitadelServerConnection,
 } from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 
@@ -81,6 +82,14 @@ declare global {
        * turns the missing case into a signed-out result.
        */
       zitadelAuth?: ZitadelAuthResult;
+      /**
+       * The backend and the project the hook judged the session of the current request by.
+       *
+       * The hook writes it beside {@link Locals.zitadelAuth}, so `getMe` reads the signed-in
+       * user's data from the same backend for the same project. It is `undefined` where
+       * {@link Locals.zitadelAuth} is, and `getMe` then answers `null`.
+       */
+      zitadelConnection?: ZitadelServerConnection;
     }
   }
 }
@@ -262,7 +271,8 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
 /**
  * Verifies the session, records the result, and either continues the request or redirects.
  *
- * The function writes the auth result to `event.locals.zitadelAuth`, then continues the request
+ * The function writes the auth result to `event.locals.zitadelAuth`, and the backend and project
+ * it judged the session by to `event.locals.zitadelConnection`, then continues the request
  * through `resolve`, or redirects to the login page with status `302` on a protected route that
  * has no valid session. Either way the response carries the session cookies that the verdict asks
  * for. When the backend cannot say whether the session is live, a protected route answers `503`
@@ -307,6 +317,7 @@ async function handleAuth(
   );
 
   event.locals.zitadelAuth = auth;
+  event.locals.zitadelConnection = { url: verification.url, projectId: verification.projectId };
 
   // The backend could not say whether the session is live. The user may well
   // be signed in, so a protected route answers 503 rather than send them to

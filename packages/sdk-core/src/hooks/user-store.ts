@@ -1,10 +1,10 @@
 import {
-  handOver,
   sessionStore,
   userView,
   type ZitadelSessionStore,
   type ZitadelUserSnapshot,
 } from "./session-store.js";
+import { loadingStore, onPage } from "./store.js";
 
 /**
  * The page's user, as the store holds it: the session's answer with the user in place of the
@@ -54,16 +54,7 @@ const loading: ZitadelUserSnapshot = userView(sessionStore().getServerSnapshot()
 /**
  * The store that a server gets: it reads nothing, keeps no state and renders `loading`.
  */
-const serverStore: ZitadelUserStore = {
-  getSnapshot: () => loading,
-  getServerSnapshot: () => loading,
-  subscribe: (listener) => {
-    handOver(listener, loading);
-    return () => {};
-  },
-  refresh: () => Promise.resolve(loading),
-  settled: () => Promise.resolve(loading),
-};
+const serverStore: ZitadelUserStore = loadingStore(loading);
 
 /**
  * Builds the user view of a session store: the same reads, with the user in place of the session.
@@ -130,7 +121,7 @@ const page: { store?: ZitadelUserStore } = {};
  * ```
  */
 export function userStore(): ZitadelUserStore {
-  if (typeof window === "undefined" || typeof document === "undefined") {
+  if (!onPage()) {
     return serverStore;
   }
   page.store ??= createUserStore(sessionStore());

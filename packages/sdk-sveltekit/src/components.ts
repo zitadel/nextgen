@@ -89,3 +89,17 @@ export type {
   ZitadelUserSnapshot,
   ZitadelUserStore,
 } from "@zitadel/sdk-svelte";
+
+export {
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+  useMyProjects,
+} from "@zitadel/sdk-svelte";

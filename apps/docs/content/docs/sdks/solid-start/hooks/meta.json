@@ -1,0 +1,18 @@
+{
+  "title": "Hooks",
+  "pages": [
+    "use-session",
+    "use-user",
+    "use-my-profile",
+    "use-my-user-schema",
+    "use-my-session-details",
+    "use-my-sessions",
+    "use-my-passkeys",
+    "use-my-identity-links",
+    "use-my-consents",
+    "use-my-password-state",
+    "use-my-access-tokens",
+    "use-my-teams",
+    "use-my-projects"
+  ]
+}
