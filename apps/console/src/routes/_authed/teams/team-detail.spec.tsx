@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
-import { server } from "@/test/msw";
+import { server, stubProjectRead } from "@/test/msw";
 import { createAppRouter } from "../../../router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
@@ -221,6 +221,7 @@ describe("team detail", () => {
   });
 
   it("opens a member from the row's empty space", async () => {
+    stubProjectRead();
     server.use(
       http.get("*/api/v1/users/user_1", () => HttpResponse.json({ id: "user_1", attributes: {} })),
       // The detail the row opens reads these; this spec only checks where it lands.

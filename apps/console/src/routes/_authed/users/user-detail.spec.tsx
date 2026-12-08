@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { formatDate, formatDateTime } from "@/lib/date";
 import { TEST_PROJECT_ID, scopedPath } from "@/test/project-scope.fixture";
-import { server } from "@/test/msw";
+import { server, stubProjectRead } from "@/test/msw";
 import { createAppRouter } from "../../../router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
@@ -88,25 +88,10 @@ function stub({
   );
 }
 
-/** Activation invite copy reads the project for its name and login URL. */
-function stubProject() {
-  server.use(
-    http.get("*/api/v1/projects/:projectId", ({ params }) =>
-      HttpResponse.json({
-        id: params.projectId,
-        name: "Test project",
-        origins: [],
-        created_at: "2026-07-01T00:00:00Z",
-        updated_at: "2026-07-01T00:00:00Z",
-      }),
-    ),
-  );
-}
-
 async function renderDetail(project?: string) {
   // Every detail load reads the selected project; stub here so tests that
   // bypass `stub()` still get a handler (and forgotten mocks elsewhere fail).
-  stubProject();
+  stubProjectRead();
   const router = createAppRouter({
     history: createMemoryHistory({ initialEntries: [scopedPath(`/users/${USER_ID}`, project)] }),
   });

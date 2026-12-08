@@ -29,15 +29,25 @@ import { TEST_PROJECT_ID } from "./project-scope.fixture";
  * through the account menu. A spec about the switcher or
  * the guard overrides it with `server.use(...)`.
  *
- * `GET /projects/{id}` is intentionally not defaulted: a forgotten mock should
- * fail instead of getting made-up data. Specs that read a project (user detail
- * for activation-invite copy, the add-user sheet, landing, app-shell) stub it
- * themselves. The switcher only hits it for a selection the list does not
- * carry (`app-shell`, `branding`).
+ * `GET /projects/{id}` is defaulted because user detail's Authentication tab
+ * always reads the project for activation-invite copy. The default has no
+ * `invitation_login_url`, so specs about a set URL or a failed read still
+ * override with `server.use(...)`. The switcher also hits this for a selection
+ * the list does not carry (`app-shell`, `branding`).
  */
 const shellHandlers = [
   http.get("*/api/v1/users/me/projects", () =>
     HttpResponse.json({ projects: [{ id: TEST_PROJECT_ID, name: "Test project" }] }),
+  ),
+  http.get("*/api/v1/projects/:projectId", ({ params }) =>
+    HttpResponse.json({
+      id: String(params.projectId),
+      name: "Test project",
+      origins: [],
+      owning_team_id: null,
+      created_at: "2026-07-01T00:00:00Z",
+      updated_at: "2026-07-01T00:00:00Z",
+    }),
   ),
   // The signed-in person's own schema (account settings' profile): the shipped
   // default, email only, nothing designated for display.
@@ -74,3 +84,23 @@ const shellHandlers = [
 ];
 
 export const server = setupServer(...shellHandlers);
+
+/**
+ * Re-applies the default `GET /projects/{id}` answer after a spec's
+ * `server.use(...)` overrides. Prefer overriding when the test cares about
+ * name, origins or `invitation_login_url`.
+ */
+export function stubProjectRead() {
+  server.use(
+    http.get("*/api/v1/projects/:projectId", ({ params }) =>
+      HttpResponse.json({
+        id: String(params.projectId),
+        name: "Test project",
+        origins: [],
+        owning_team_id: null,
+        created_at: "2026-07-01T00:00:00Z",
+        updated_at: "2026-07-01T00:00:00Z",
+      }),
+    ),
+  );
+}
