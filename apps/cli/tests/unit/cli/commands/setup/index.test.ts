@@ -1087,6 +1087,14 @@ describe("setup", () => {
       });
     });
 
+    it("reports what it found about the local server in the refusal's details", async ({ dir }) => {
+      await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL));
+
+      const res = await runCliForTest(setupIn(dir, "--framework", "next", ...LOCAL, ...SCRIPTED));
+
+      expect(parseJson(res.stdout)).toMatchObject({ details: { server_url: DOWN_SERVER_URL } });
+    });
+
     it("points every recovery command at the project directory", async ({ dir }) => {
       await aNextApp(dir);
       await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL));

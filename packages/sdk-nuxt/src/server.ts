@@ -1,4 +1,6 @@
 export { createZitadelMiddleware, getAuth } from "./runtime/server/middleware";
+export { getMe } from "./runtime/server/me";
+export type { ZitadelMe } from "@zitadel/sdk-core/me";
 export type {
   ZitadelMiddlewareOptions,
   ZitadelAuthResult,

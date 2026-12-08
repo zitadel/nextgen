@@ -1,0 +1,41 @@
+---
+title: useMyPasskeys
+description: Read the signed-in user's passkeys from Qwik components.
+---
+
+`useMyPasskeys()` reads the signed-in user's passkeys, for your own account UI. It calls `GET /users/me/passkeys`. Components that call it with the same options share one read.
+
+## Usage
+
+```tsx
+import { component$ } from "@qwik.dev/core";
+import { useMyPasskeys } from "@zitadel/sdk-qwik";
+
+export const PasskeyList = component$(() => {
+  const passkeys = useMyPasskeys();
+  return (
+    <>
+      {passkeys.status === "error" && <p role="alert">Could not load your passkeys.</p>}
+      {passkeys.status === "ready" && (
+        <ul>
+          {passkeys.data?.passkeys.map((passkey) => <li key={passkey.id}>{passkey.name}</li>)}
+        </ul>
+      )}
+    </>
+  );
+});
+```
+
+The result is a Qwik store. Read its fields in the component's JSX or in a `track` call, and do not destructure the result before the JSX, because a copied value no longer updates. `refresh` is a QRL, so it is serializable and callable from other QRLs and event handlers.
+
+## Options
+
+The hook takes optional `limit`, `page_token` and `project_id`. To read the next page, pass the `next_page_token` of `data` as `page_token`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+
+## Setup
+
+Set up the SDK as the [session hook's setup](/docs/sdks/qwik/hooks/use-session#setup) shows. Every hook reads the same configuration.
+
+## Result
+
+The hook returns `status`, `data`, `error` and `refresh()`, as [Account hook result](/docs/sdks/hooks#account-hook-result) describes. `data` holds `passkeys`, each with `id`, `name` and `created_at`, and `next_page_token`.
