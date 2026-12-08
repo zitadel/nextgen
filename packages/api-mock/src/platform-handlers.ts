@@ -2675,6 +2675,46 @@ function leavesNoOwner(userId: string, teamId?: string): boolean {
   });
 }
 
+/** How many of a user's teams a query embeds before it marks the list truncated. */
+const EMBEDDED_TEAMS = 10;
+
+/**
+ * The teams a user is a member of, as a query embeds them when asked to:
+ * by team name, at most {@link EMBEDDED_TEAMS}, and whether more were cut.
+ *
+ * @param userId - The user.
+ * @returns The embedded teams and whether the list was cut.
+ */
+function embeddedTeams(userId: string): {
+  teams: Record<string, unknown>[];
+  teams_truncated: boolean;
+} {
+  const teams = [...store.memberships.values()]
+    .filter((membership) => {
+      return membership.userId === userId && membership.status === "active";
+    })
+    .flatMap((membership) => {
+      const team = store.teams.get(membership.teamId);
+      return team === undefined ? [] : [{ membership, team }];
+    })
+    .sort((a, b) => {
+      return a.team.name.localeCompare(b.team.name) || a.team.id.localeCompare(b.team.id);
+    })
+    .map(({ membership, team }) => {
+      return {
+        id: team.id,
+        name: team.name,
+        membership_status: membership.status,
+        created_at: membership.createdAt,
+        updated_at: membership.updatedAt,
+      };
+    });
+  return {
+    teams: teams.slice(0, EMBEDDED_TEAMS),
+    teams_truncated: teams.length > EMBEDDED_TEAMS,
+  };
+}
+
 /**
  * The key a membership is kept under: its team and its user.
  *
@@ -3858,7 +3898,7 @@ export function setupPlatformHandlers() {
           const read = userResponse(user);
           return {
             ...read,
-            ...(expand.includes("teams") ? { teams: [] } : {}),
+            ...(expand.includes("teams") ? embeddedTeams(user.id) : {}),
             ...(expand.includes("lifecycle_owner_team")
               ? { metadata: { ...(read.metadata as object), lifecycle_owner_team: null } }
               : {}),
@@ -5022,7 +5062,17 @@ export function setupPlatformHandlers() {
       if (team.status === "deactivated") {
         return new HttpResponse(null, { status: 204 });
       }
-      store.teams.set(team.id, { ...team, status: "deactivated", updatedAt: nowIso() });
+      const deactivatedAt = nowIso();
+      store.teams.set(team.id, { ...team, status: "deactivated", updatedAt: deactivatedAt });
+      for (const membership of store.memberships.values()) {
+        if (membership.teamId === team.id && membership.status === "active") {
+          store.memberships.set(membershipKey(team.id, membership.userId), {
+            ...membership,
+            status: "inactive",
+            updatedAt: deactivatedAt,
+          });
+        }
+      }
       return new HttpResponse(null, { status: 204 });
     }),
 

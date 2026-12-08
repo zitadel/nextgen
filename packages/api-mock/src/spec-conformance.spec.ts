@@ -5158,6 +5158,44 @@ describe("api-mock teams, users and grants", () => {
     ).toEqual([support, billing, accounts]);
   });
 
+  test("lists no members of a team once it is deactivated", async () => {
+    const { project, ada } = await twoUsers("memberships-deactivated-team");
+    const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    await added(project, teamId, ada);
+
+    await fetch(`${API}/teams/${teamId}`, { method: "DELETE", headers: project.auth });
+
+    expect(await membersOf(project, teamId)).toEqual([]);
+  });
+
+  test("embeds the teams a user was added to when a query expands them", async () => {
+    const { project, ada } = await twoUsers("memberships-expanded");
+    const support = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
+    const billing = await created(project, `/teams?project_id=${project.id}`, { name: "Billing" });
+    await added(project, support, ada);
+    await added(project, billing, ada);
+
+    const res = await listed<{
+      users: {
+        teams: { id: string; name: string; membership_status: string }[];
+        teams_truncated: boolean;
+      }[];
+    }>(project, "/users/query", {
+      filter: [{ field: "team_id", operation: "equals", value: support }],
+      expand: ["teams"],
+    });
+
+    expect(res.body.users).toMatchObject([
+      {
+        teams: [
+          { id: billing, name: "Billing", membership_status: "active" },
+          { id: support, name: "Support", membership_status: "active" },
+        ],
+        teams_truncated: false,
+      },
+    ]);
+  });
+
   test("lists a user added to a team among its members", async () => {
     const { project, ada } = await twoUsers("memberships-add");
     const teamId = await created(project, `/teams?project_id=${project.id}`, { name: "Support" });
