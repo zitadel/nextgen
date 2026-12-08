@@ -249,6 +249,8 @@ dev now runs rel_01KX4B2M8G...
 
 #### `promote` and `rollback`
 
+> `promote` is removed: [ADR 068](068-project-is-the-data-boundary.md) withdraws environments, so there is no `<from>` or `<to>` to name (see the [2026-10-08 amendment](#amendment-2026-10-08-environments-are-removed-a-deployment-targets-origins)). Rollback is `zitadel deployment rollback`. The text below is the original design.
+
 `zitadel promote --from <env> --to <env>` deploys the release currently running on `<from>` to `<to>`. Optional `--release <release-id>` overrides which release to promote.
 
 `zitadel rollback --env <env>` deploys the **previous distinct release** on `<env>` — the most recent release different from the current one, skipping past re-deploys of the current release. Optional `--to <release-id>` targets a specific prior release.

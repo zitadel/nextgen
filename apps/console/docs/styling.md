@@ -115,13 +115,15 @@ Canonical examples:
 | Any searchable picker | `Combobox` (`src/components/ui/combobox.tsx`) |
 | Labelled form control | `Field` + `FieldLabel` (+ `FieldError` for invalid) |
 | Create or edit drawer | `FormSheet` (`src/components/form-sheet.tsx`) |
+| A form of a field or two, or a link shown once, in a dialog | `FormDialog` (`src/components/form-dialog.tsx`): Add origin, Invite member and the replacement invitation's link |
 | Mutation error inside a form or card | `FormError` (`src/components/form-error.tsx`) |
 | Field with a control inside its frame (a copy button under a message) | `InputGroup` (`src/components/ui/input-group.tsx`) |
 | Button that is submitting | `Button` with `loading` |
-| Row actions menu | `RowMenu` (`src/components/resource-list.tsx`) |
+| Row actions menu | `RowMenu` (`src/components/resource-list.tsx`), always the vertical ellipsis |
 | Screen outside the app shell (sign-in, claim, server unavailable) | `StandaloneScreen` + `StandaloneMessage` (`src/components/standalone-screen.tsx`) |
 | Centred state in place of a screen's content (the project picker) | `Empty` (`src/components/ui/empty.tsx`) |
 | A directory or tab with nothing in it yet, where the design draws a card in place of its table; the docs link only where the design draws one | `ResourceEmpty` (`src/components/resource-empty.tsx`) |
+| A table whose search or filter matches nothing, or a list whose design draws no first-use card | `ResourceEmptyRow` (`action` beside the message, `note` under it) |
 
 ### Status tones
 
@@ -141,8 +143,15 @@ A hard stop that is not one state among several (a revoked release) is the
 tinted `destructive` `Badge` with no dot, not a tone.
 
 Shared text styles (`PAGE_TITLE`, `SECTION_HEADING`, `SUBSECTION_HEADING`,
-`OVERLINE`, `EYEBROW`, the panel table cells) live in
-`src/components/typography.ts`.
+`OVERLINE`, `EYEBROW`, the panel table cells, `MONO_VALUE`, `SECONDARY_LINK`)
+live in `src/components/typography.ts`.
+
+- `MONO_VALUE`, 12/20 monospace: an identifier or value in a row or cell, such
+  as a client ID or a variable's value.
+- `SECONDARY_LINK`: a link to a referenced configuration (the schema a user is
+  on). `muted-foreground` at rest, `foreground` on hover, never underlined. A
+  primary name link is `RESOURCE_ROW_LINK`.
+- A form label's `FieldOptionalIndicator` reads "(optional)".
 
 - `SECTION_HEADING`, 16/20 (Figma `zitadel/section-heading`): every primary card
   and section title, the project page's Project details, Origins and Variables
@@ -195,7 +204,9 @@ then `ResourceHeaderRow` +
 `ResourceHeadCell`, `ResourceRow`, `ResourceEmptyRow` (a filter that matches
 nothing; a directory or tab whose design draws a card when it has nothing yet takes `ResourceEmpty`) and `LoadMore`. A
 fractional grid takes `RESOURCE_TABLE_FIXED`, which scrolls the table inside
-its card below 576px rather than squeezing the cells.
+its card below 576px rather than squeezing the cells. The card is a
+`ResourceScrollCard`, which pins the row-menu column (`ResourceMenuHead` over
+`ResourceMenuCell`) to its right edge.
 
 | Region | Value |
 | --- | --- |
@@ -203,10 +214,13 @@ its card below 576px rather than squeezing the cells.
 | Header gutter | 24px at `lg`, the page gutter plus 8px; 16px below it |
 | Title row | 36px with or without the Add button (`PAGE_TITLE_ROW`), as settings and System; detail screens use `DetailHeader` |
 | Table top | 20px under the title row at `lg`, 16px below |
-| Table head | 56px tall, 24px leading / 16px trailing inset |
+| Table head | `--resource-head` tall (44px comfortable, 40px compact), 24px leading / 16px trailing inset |
 | Table cell | 56px tall, 24px inset, 8px block padding |
-| Row density | `RESOURCE_DENSITY` on the table's card sets the height for every head and body cell: `comfortable` (56px, the default) or `compact` (40px, 4px block padding, `RowMenu size="icon-xs"`; Events). Never restate a height per cell |
-| Head label | display face, 12/16, 0.72px tracking, `foreground` |
+| Row density | `RESOURCE_DENSITY` on the table's card sets `--resource-head` and the body row height: `comfortable` (44px head, 56px rows, the default) or `compact` (40px head, 40px rows, 4px block padding, `RowMenu size="icon-xs"`; Events). Never restate a height per cell |
+| Head label | display face, 12/16, 0.72px tracking, uppercase, `muted-foreground` |
+| Row | `ResourceRow` takes the hover fill and pointer cursor only with `onOpen`; a row that opens nothing takes no hover fill. Every row tints while its menu is open |
+| Row link | `RESOURCE_ROW_LINK`, `foreground`, medium weight, no underline on hover: the row's hover fill is the cue |
+| Row menu | `RowMenu`, always the vertical ellipsis; `size` is `icon` or `icon-xs` |
 | Row icon | 16px, stroke 1.5, `muted-foreground`, 10px to its label |
 
 Two things are deliberately **not** shared, because the designs genuinely differ:
@@ -218,7 +232,7 @@ Two things are deliberately **not** shared, because the designs genuinely differ
   unpinned attributes share one 280px Attributes column, so the default
   columns fit 1024px. Pinning enough columns scrolls the table under its
   sticky row-menu column, and from 640px its sticky User column
-  (`RESOURCE_STICKY_END` / `RESOURCE_STICKY_START` with `useScrollEdges`).
+  (`ResourceMenuCell`, and `RESOURCE_STICKY_START` with `ResourceScrollCard`).
 - **The header block above the table.** Each frame places its own toolbar, so
   the table's top margin stays with the screen.
 
@@ -226,11 +240,10 @@ Where a design reserves a trailing column for a row menu, keep the column even i
 the menu is not built — dropping it re-spreads every other column and moves them
 off the design's grid.
 
-Two values here look like something they are not: the head label is
-`foreground`, not the `muted-foreground` it resembles at a
-glance; and the design's Lucide glyphs are drawn at **stroke 1.5**, where
-`lucide-react` defaults to 2 — a glyph at the default weight reads heavier than
-the design even though its box measures correctly.
+One value here looks like something it is not: the design's Lucide glyphs are
+drawn at **stroke 1.5**, where `lucide-react` defaults to 2: a glyph at the
+default weight reads heavier than the design even though its box measures
+correctly.
 
 ### List filters
 
