@@ -68,3 +68,18 @@ func (p pathProjectRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Router.ServeHTTP(w, r)
 }
+
+// WithToolPathProjects puts the path's project into the context of the MCP
+// endpoint's in-process requests (see PathProject), as withPathProjects does
+// for the network's. A tool is the project operation it names, for the
+// platform project too (internal/mcp), so its path is the endpoint's own
+// address and not one a caller chose: the refusal of the platform's accounts
+// by the platform project's path is the network's alone.
+func WithToolPathProjects(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if id, ok := pathProject(r.URL.Path); ok {
+			r = r.WithContext(withPathProject(r.Context(), id))
+		}
+		next.ServeHTTP(w, r)
+	})
+}

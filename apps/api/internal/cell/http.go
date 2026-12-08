@@ -219,6 +219,17 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// authenticates it. A secret this cell issued stays here whatever
 			// the path names: this cell authenticates it and refuses a path
 			// project that is not the secret's, so a mismatch never costs a hop.
+			// The MCP endpoint, for a person or for no one yet (its
+			// discovery and its 401), is the control plane's: its tool
+			// calls run in-process, behind no routing, so on a cell a
+			// person's call about the platform or another cell's project
+			// would be answered from this cell's database. A project secret
+			// stays: its project's data is here.
+			if isMCPPath(r.URL.Path) && !hasSecret && !signed {
+				span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"))
+				relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
+				return
+			}
 			if route == "edge" && !hasSecret && !signed {
 				// The platform's own surface (/api/v1/platform) is the
 				// control plane's: it goes there, as it came.
@@ -367,7 +378,7 @@ func forwardPersons(cfg Config, next http.Handler) http.Handler {
 	if !cfg.IsControlPlane() {
 		return next
 	}
-	return &controlPlane{cfg: cfg, next: next, dir: cfg.directory(), region: servingRegion()}
+	return &controlPlane{cfg: cfg, next: next, dir: cfg.directory(), region: servingRegion(), inProcess: true}
 }
 
 type controlPlane struct {
@@ -375,6 +386,11 @@ type controlPlane struct {
 	next   http.Handler
 	dir    *Directory
 	region string
+	// inProcess is the MCP endpoint's forwarding (forwardPersons): its
+	// bearer is a token issued for the endpoint, which only this server
+	// takes, so nothing is relayed with it as it came; a person's call goes
+	// on a hop.
+	inProcess bool
 }
 
 var propagator = propagation.TraceContext{}
@@ -439,7 +455,7 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// A cell relays here what its copy of the placements did not name, so a
 	// relayed request is routed too: the cell it reaches serves it, whatever
 	// it is, and never relays it again.
-	{
+	if !c.inProcess {
 		if projectID := publicRoute(r); projectID != "" && c.dir != nil {
 			cellID, err := c.dir.Get(r.Context(), projectID)
 			if err != nil {
@@ -660,10 +676,11 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 		return
 	}
 	if !ok {
-		// No credential at all: the control plane's own 401. Anything else
-		// (a secret, a team key, a credential it refused) is not served from
+		// No credential at all (cookies that are no session, such as an
+		// edge's own, are none): the control plane's own 401. Anything else
+		// (a secret, a team key, a token short of a scope) is not served from
 		// its stub of a cell project.
-		if r.Header.Get("Authorization") == "" && len(r.Cookies()) == 0 {
+		if r.Header.Get("Authorization") == "" && !hasSessionCookie(r) {
 			c.next.ServeHTTP(w, r)
 			return
 		}
@@ -688,7 +705,9 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 // it for: the project the path names and the request's method, path, query
 // and body. It answers 403 itself when they differ.
 func admitHop(w http.ResponseWriter, r *http.Request, h Hop) (*http.Request, bool) {
-	if p, ok := requestProject(r.URL.Path); ok && p != h.Project {
+	// The control plane signs hops for a project's own paths only, so a
+	// path that names no project is not one a hop was signed for.
+	if p, ok := hopPathProject(r.URL.Path); !ok || p != h.Project {
 		writeError(w, http.StatusForbidden, "cell.hop_project", "the hop is for another project")
 		return r, false
 	}
@@ -701,6 +720,20 @@ func admitHop(w http.ResponseWriter, r *http.Request, h Hop) (*http.Request, boo
 		return r, false
 	}
 	return r, true
+}
+
+// hopPathProject is the project a path a hop may serve names: the
+// project's own resource (/api/v1/projects/{id}) or one below it.
+func hopPathProject(path string) (string, bool) {
+	rest, ok := strings.CutPrefix(path, apiPrefix+"/projects/")
+	if !ok {
+		return "", false
+	}
+	id, _, _ := strings.Cut(rest, "/")
+	if !domain.ValidCellSecretProject(id) {
+		return "", false
+	}
+	return id, true
 }
 
 // bufferBody reads the body of a request that may carry one (not GET or
@@ -1119,6 +1152,13 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message})
+}
+
+// isMCPPath reports whether path is the MCP endpoint or a URL below it that
+// chooses its tool sets.
+func isMCPPath(path string) bool {
+	rest, ok := strings.CutPrefix(path, apiPrefix+"/mcp")
+	return ok && (rest == "" || rest[0] == '/')
 }
 
 // isPlatformPath reports whether path is under /api/v1/platform, the

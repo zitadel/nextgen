@@ -30,13 +30,7 @@ func (s SecurityHandler) CellPerson(r *http.Request) (cell.Person, bool, error) 
 		}
 		authed, err := s.HandleOAuth2(ctx, "", api.OAuth2{Token: strings.TrimSpace(bearer)})
 		if err != nil {
-			if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) || errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
-				return cell.Person{}, false, nil
-			}
-			if e, ok := errors.AsType[domain.Error](err); ok && !domain.IsServerFault(e) {
-				return cell.Person{}, false, nil
-			}
-			return cell.Person{}, false, err
+			return cell.Person{}, false, cellPersonBearerFailure(err)
 		}
 		sc, ok := GetScopeContext(authed)
 		if !ok || sc.PrincipalType != domain.AuthzPrincipalTypeUser || sc.PrincipalID == "" || sc.ProjectID == "" {
@@ -67,4 +61,29 @@ func (s SecurityHandler) CellPerson(r *http.Request) (cell.Person, bool, error) 
 		return cell.Person{}, false, nil
 	}
 	return cell.Person{User: token.UserID, Home: token.ProjectID}, true, nil
+}
+
+// cellPersonBearerFailure is what a bearer the API refused means for a
+// request the control plane would forward, by the rule the API answers the
+// same refusal with (errorHandler): a good credential refused for what it
+// may do (a missing scope, a failed CSRF check) is no person to forward, so
+// 403; a bearer that is not one the API takes here is the same; every other
+// refusal is a missing, expired or revoked credential, so the caller signs in
+// again (401) instead of being told it is forbidden. A server fault is the
+// server's (5xx).
+func cellPersonBearerFailure(err error) error {
+	if errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
+		return nil
+	}
+	if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) {
+		return cell.ErrUnauthenticated
+	}
+	e, ok := errors.AsType[domain.Error](err)
+	if !ok || domain.IsServerFault(e) {
+		return err
+	}
+	if e.Code == scopeInsufficientCode || e.Code == csrfInvalidCode {
+		return nil
+	}
+	return cell.ErrUnauthenticated
 }
