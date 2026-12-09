@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
+import { lstat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 
 import { LocalServerError } from "./local-server-error";
 
+import { errorMessage } from "@/lib/errors";
+import { isErrno } from "@/lib/errno";
 import { File, Folder } from "@/lib/folder";
 import { parseJsonObject } from "@/lib/json";
 import { ancestors } from "@/lib/paths";
@@ -322,16 +325,42 @@ export async function findUpward(
 /**
  * Whether a file exists and belongs to the current user.
  *
+ * `File.stat` answers `undefined` both for a missing path and for one it cannot look at. Only a
+ * missing path means "not here": local state that exists but cannot be read is still the nearest
+ * one, and walking past it would pick a parent's server or credential instead.
+ *
  * @param path - The file's absolute path.
  * @returns `true` when the file is there and is the caller's own.
+ * @throws A {@link LocalServerError} when the file cannot be looked at for a reason other than being missing.
  */
 async function isOwnFile(path: string): Promise<boolean> {
   const entry = await File.of(path).stat();
   if (entry === undefined) {
+    await refuseUnreadable(path);
     return false;
   }
   // Windows reports no uid; existence is all there is to check.
   return process.getuid === undefined || entry.uid === process.getuid();
+}
+
+/**
+ * Refuses a path that exists but cannot be looked at, and lets a missing one pass.
+ *
+ * @param path - The file's absolute path.
+ * @throws A {@link LocalServerError} `record-unreadable` when the path is not simply missing.
+ */
+async function refuseUnreadable(path: string): Promise<void> {
+  try {
+    await lstat(path);
+  } catch (error) {
+    if (isErrno(error, "ENOENT") || isErrno(error, "ENOTDIR")) {
+      return;
+    }
+    throw new LocalServerError("record-unreadable", "E_VALIDATION", `${path} cannot be read`, {
+      path,
+      cause: errorMessage(error),
+    });
+  }
 }
 
 /**
