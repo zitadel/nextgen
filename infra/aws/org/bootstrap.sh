@@ -119,7 +119,9 @@ BOUNDARY_DOC=$(jq -n --arg a "$ACCT" --arg n "$NAME" '{
     { Sid: "DatadogCloudCostReads", Effect: "Allow",
       Action: ["ce:Get*", "cur:DescribeReportDefinitions", "bcm-data-exports:GetExport", "bcm-data-exports:ListExports",
                "organizations:Describe*", "organizations:List*",
-               "cost-optimization-hub:GetRecommendation", "cost-optimization-hub:ListRecommendations"],
+               "cost-optimization-hub:GetRecommendation", "cost-optimization-hub:ListRecommendations",
+               "cloudwatch:Get*", "cloudwatch:List*", "cloudwatch:Describe*",
+               "tag:GetResources", "tag:GetTagKeys", "tag:GetTagValues"],
       Resource: "*" }
   ]
 }')
