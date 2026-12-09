@@ -26,7 +26,8 @@ export interface ZitadelStoreSnapshot {
  * the components and when the Back button restores the page, unless its definition opts out; and
  * once `configureZitadel()` supplies the project it lacked. A failed read is an answer too: a later
  * subscriber does not read again. A store whose definition sets `mounted` is released once nothing
- * subscribes, and its next subscriber reads again.
+ * subscribes, and its next subscriber reads again. Other tabs and the Back button reach it only
+ * on a page that loads `@zitadel/components`, which fires the event it reads on.
  *
  * @typeParam S - The snapshot the store holds.
  * @internal
