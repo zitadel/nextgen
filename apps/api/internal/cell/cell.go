@@ -187,12 +187,6 @@ func fromEnv(getenv func(string) string) Config {
 	return loaded
 }
 
-// Regional reports whether the control plane runs in a cell's function (the
-// lead's) rather than as a server of its own.
-func (c Config) Regional() bool {
-	return c.IsCell() && (c.Lead != "" || c.localPlatform() != nil)
-}
-
 // ReadsPlatform reports whether this cell can read platform data: both of
 // the control plane's databases are named.
 func (c Config) ReadsPlatform() bool {

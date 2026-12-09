@@ -167,9 +167,9 @@ func (c *cellRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r, in.relayed = c.arrived(r)
 	span := trace.SpanFromContext(r.Context())
 	span.SetAttributes(attribute.String("zitadel.cell", c.cfg.Self), attribute.String("cloud.region", c.region))
-	// With the control plane in the lead's function, a create the edge sent
-	// here is the control plane's to place. A signed create is its answer.
-	if !in.relayed && !in.prefixed && c.cfg.Regional() && isProjectCreate(r) && r.Header.Get(CreateHeader) == "" {
+	// A create the edge sent here is the control plane's to place. A signed
+	// create is its answer.
+	if !in.relayed && !in.prefixed && isProjectCreate(r) && r.Header.Get(CreateHeader) == "" {
 		c.relay(w, r, span, platformRelay)
 		return
 	}

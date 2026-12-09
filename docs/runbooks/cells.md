@@ -136,8 +136,9 @@ these rules in order:
 | everything else the server serves (`/api/...`, `/oauth/...`, `/.well-known/...`, `/console/...`, the IdP callbacks, `/livez`, `/readyz`) | the nearest cell |
 
 The entry cell routes the rest itself: a project's request goes to the
-project's cell (read from the registry on its copy), a platform request to
-the control plane, each relayed at most once with the hop secret. So the
+project's cell (read from the registry on its copy), a platform request or
+a project create to the control plane, each relayed at most once with the
+hop secret. So the
 edge needs no rule per project, and a cell in any region can be the entry.
 
 - Keep the `Host` and `Origin` headers as the browser sent them, and pass the

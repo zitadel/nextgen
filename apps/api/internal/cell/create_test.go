@@ -120,3 +120,25 @@ func TestNoHopSecretTrustsNothing(t *testing.T) {
 		t.Fatal("a key without a secret")
 	}
 }
+
+// TestACellRelaysAnEdgeCreateToItsOwnControlPlane: with the control plane as
+// a server of its own (no lead), a create the edge sent to a cell is the
+// control plane's to place, not a 403.
+func TestACellRelaysAnEdgeCreateToItsOwnControlPlane(t *testing.T) {
+	var got string
+	cp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Path
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer cp.Close()
+	served := false
+	h := wrap(Config{Self: "us1", Secret: []byte("hop-secret"), Base: cp.URL},
+		http.HandlerFunc(func(http.ResponseWriter, *http.Request) { served = true }))
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/projects", strings.NewReader(`{"name":"acme"}`)))
+
+	assert.Equal(t, http.StatusCreated, w.Code)
+	assert.Equal(t, "/cp/api/v1/projects", got)
+	assert.False(t, served)
+}
