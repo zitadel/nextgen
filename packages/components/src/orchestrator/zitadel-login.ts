@@ -37,11 +37,8 @@ import { stampExportparts } from "./exportparts.js";
 import { CONSENT_SCOPES_FIELD } from "./consent-choices.js";
 // Side-effect: move `#token=` off the address bar before the flow starts.
 import "./capture-invitation-token.js";
-import {
-  clearLoginInvitationToken,
-  INVITATION_FIELD,
-  readLoginInvitationToken,
-} from "./invitation-token.js";
+import { INVITATION_FIELD } from "./invitation-token.js";
+import { maybeAutoRedeemInvitation, syncInvitationToken } from "./invitation-flow.js";
 import { createLiquidEngine, localiseFlowErrorKeys, stepNotice, stepTexts } from "./liquid.js";
 import { type Locale, Translations } from "./locales/index.js";
 import { patchMandatoryGates } from "./mandatory-gates.js";
@@ -870,7 +867,7 @@ export class ZitadelLogin extends ZitadelSurface {
       this.moveFocusToFirstField(initial && this.variant === "page");
     }
     await this.maybeAutoRedeemInvitation();
-    this.maybeAutoStartSso();
+    this.maybeRunAutoAction();
   }
 
   /**
@@ -1086,10 +1083,18 @@ export class ZitadelLogin extends ZitadelSurface {
    */
   private invitationAutoSubmitted = false;
 
+  /**
+   * Fingerprint of the last `auto_action` this instance ran (`flow:step:kind:provider`).
+   * A 400 that echoes the same IdP-only / passkey-only step keeps this value so
+   * hydrate does not re-submit. Cleared when a fresh flow starts.
+   */
+  private autoActionFingerprint: string | null = null;
+
   private async startFlow(): Promise<void> {
     this.loading = true;
     this.startupError = null;
     this.invitationAutoSubmitted = false;
+    this.autoActionFingerprint = null;
     try {
       // Resolve inside the try so a missing configuration surfaces through
       // `handleTransportError` (rendered as `startupError`) rather than as an
@@ -1244,7 +1249,8 @@ export class ZitadelLogin extends ZitadelSurface {
     // Defaults seed every declared field; existing entries (typed input,
     // carry-over from prior steps) win on conflict.
     this.formValues = { ...collectInitialValues(wire.step), ...this.formValues };
-    this.syncInvitationToken(wire);
+    // Clears / returns only — redeem owns seeding the invitation field.
+    syncInvitationToken(wire, this.purpose);
 
     // A preview never leaves the step it shows: it takes no history entry,
     // makes no trip to a provider, exchanges no handoff and tells no host the
@@ -1262,56 +1268,44 @@ export class ZitadelLogin extends ZitadelSurface {
   }
 
   /**
-   * When the server has narrowed the step to a single SSO provider and no
-   * local credential UI (no fields, no passkey action), submit that provider
-   * immediately so the visitor is redirected without an extra click.
-   *
-   * An identifier step that also lists providers still has fields, so it is
-   * not auto-started — only a post-identifier IdP-only credential step is.
+   * Runs the server's `auto_action` once per step fingerprint. Replaces
+   * client-side IdP-only shape sniffing: the engine already narrowed enrollment
+   * and declares passkey-only or single-SSO here.
    *
    * Runs from {@link hydrateStepAfterRender} after `loading` has settled:
    * {@link applyResponse} is entered while `startFlow`/`submit` still hold
    * `loading`, and {@link submit} refuses work while that flag is set.
    */
-  private maybeAutoStartSso(): void {
+  private maybeRunAutoAction(): void {
     if (this.preview || this.loading || !this.response) return;
     const step = this.response.step;
-    if (step.complete || step.redirect_url) return;
-    const providers = step.sso_providers ?? [];
-    if (providers.length !== 1) return;
-    if ((step.fields ?? []).length > 0) return;
-    if ((step.actions ?? []).some((action) => action.kind === "passkey")) return;
-    const providerId = providers[0]?.id;
-    if (!providerId) return;
-    void this.submit(SSO_ACTION, undefined, providerId);
-  }
+    const action = step.auto_action;
+    if (!action || step.complete || step.redirect_url) return;
+    const fingerprint = `${this.response.id}:${step.name}:${action.kind}:${action.provider_id ?? ""}`;
+    if (fingerprint === this.autoActionFingerprint) return;
+    this.autoActionFingerprint = fingerprint;
 
-  /**
-   * Keeps the stored invite redeem token in step with the flow: seeds the
-   * invitation field when redeem is due, and forgets the token when the invite
-   * finishes, leaves `purpose=invite`, or the redeem is refused permanently.
-   */
-  private syncInvitationToken(wire: CreateFlow201): void {
-    const purpose = wire.step.purpose ?? this.purpose;
-    const hasInvitationField = (wire.step.fields ?? []).some(
-      (field) => field.name === INVITATION_FIELD,
-    );
-    if (
-      purpose !== "invite" ||
-      wire.step.complete ||
-      wire.step.error === "error.invalid_invitation"
-    ) {
-      clearLoginInvitationToken();
-      return;
+    switch (action.kind) {
+      case "sso": {
+        const providerId = action.provider_id;
+        if (!providerId) return;
+        void this.submit(SSO_ACTION, undefined, providerId);
+        return;
+      }
+      case "passkey": {
+        // Engine may already have issued the ceremony on this step; `<zl-passkey>`
+        // starts from `challenge`. Only submit when the action still needs issuing.
+        if (step.challenge) return;
+        const passkey =
+          step.actions?.find((candidate) => candidate.kind === "passkey")?.name ?? "passkey";
+        void this.submit(passkey);
+        return;
+      }
+      default: {
+        const _exhaustive: never = action.kind;
+        void _exhaustive;
+      }
     }
-    // Redeem succeeded: the next step no longer collects the token.
-    if (!hasInvitationField) {
-      clearLoginInvitationToken();
-      return;
-    }
-    const token = readLoginInvitationToken();
-    if (!token) return;
-    this.formValues = { ...this.formValues, [INVITATION_FIELD]: token };
   }
 
   /**
@@ -1323,19 +1317,20 @@ export class ZitadelLogin extends ZitadelSurface {
    * token in {@link syncInvitationToken}.
    */
   private async maybeAutoRedeemInvitation(): Promise<void> {
-    if (this.preview || this.loading || this.invitationAutoSubmitted || !this.response) return;
-    const step = this.response.step;
-    const purpose = step.purpose ?? this.purpose;
-    if (purpose !== "invite") return;
-    if (!(step.fields ?? []).some((field) => field.name === INVITATION_FIELD)) return;
-    const token = readLoginInvitationToken();
-    if (!token) return;
-    this.formValues = { ...this.formValues, [INVITATION_FIELD]: token };
-    this.applyValuesToFields();
-    const primary =
-      step.actions?.find((action) => action.primary)?.name ?? this.findPrimaryAction() ?? "submit";
-    this.invitationAutoSubmitted = true;
-    await this.submit(primary);
+    const started = await maybeAutoRedeemInvitation({
+      preview: this.preview,
+      loading: this.loading,
+      alreadySubmitted: this.invitationAutoSubmitted,
+      response: this.response,
+      purpose: this.purpose,
+      findPrimaryAction: () => this.findPrimaryAction(),
+      applyInvitationField: (token) => {
+        this.formValues = { ...this.formValues, [INVITATION_FIELD]: token };
+        this.applyValuesToFields();
+      },
+      submit: (action) => this.submit(action),
+    });
+    if (started) this.invitationAutoSubmitted = true;
   }
 
   /**
