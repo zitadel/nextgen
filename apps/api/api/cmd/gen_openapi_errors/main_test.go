@@ -1,0 +1,72 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"text/template"
+)
+
+func TestSameCodesMatchesExactlyTheSharedSetInAnyOrder(t *testing.T) {
+	for name, tc := range map[string]struct {
+		codes []ErrorCode
+		want  []string
+		same  bool
+	}{
+		"the shared code alone": {
+			codes: []ErrorCode{{Code: "req.invalid"}},
+			want:  []string{"req.invalid"},
+			same:  true,
+		},
+		"the shared code beside a domain one": {
+			codes: []ErrorCode{{Code: "req.invalid"}, {Code: "proj.name_invalid"}},
+			want:  []string{"req.invalid"},
+		},
+		"another code than the shared one": {
+			codes: []ErrorCode{{Code: "proj.name_invalid"}},
+			want:  []string{"req.invalid"},
+		},
+		"a status with no shared response": {
+			codes: []ErrorCode{{Code: "proj.not_found"}},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := sameCodes(tc.codes, tc.want); got != tc.same {
+				t.Errorf("got %v, want %v", got, tc.same)
+			}
+		})
+	}
+}
+
+func TestWriteSharedResponsesWritesOneGeneratedFilePerSharedStatus(t *testing.T) {
+	base := t.TempDir()
+	tmpl := template.Must(template.New("default").
+		Funcs(template.FuncMap{"yamlScalar": yamlScalar}).
+		Parse(defaultResponseTemplate))
+	errorMapping := map[string]errorInfo{}
+	for _, codes := range sharedResponses {
+		for _, code := range codes {
+			errorMapping["domain.Err"+code] = errorInfo{code: code, message: "message of " + code}
+		}
+	}
+
+	writeSharedResponses(tmpl, errorMapping, base)
+
+	for status, codes := range sharedResponses {
+		content, err := os.ReadFile(filepath.Join(base, sharedResponsesDir, sharedResponseName(status)))
+		if err != nil {
+			t.Fatalf("%d: %v", status, err)
+		}
+		text := string(content)
+		if !strings.HasPrefix(text, generatedHeader) {
+			t.Errorf("%d: no generated header:\n%s", status, text)
+		}
+		for _, code := range codes {
+			ref := "../schemas/errors/" + strings.ReplaceAll(code, ".", "-") + ".yaml"
+			if !strings.Contains(text, ref) {
+				t.Errorf("%d: does not reference %s:\n%s", status, ref, text)
+			}
+		}
+	}
+}

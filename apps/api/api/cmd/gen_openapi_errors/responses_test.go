@@ -158,3 +158,98 @@ func TestCustomizedStatusesSaysWhichCodesAResponseAdmits(t *testing.T) {
 		t.Errorf("the plain error body admits any code: %+v", got[409])
 	}
 }
+
+func TestSetErrorResponsesKeepsRangesAndTrailingComments(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "methods.yaml")
+	src := `get:
+  operationId: getLive
+  responses:
+    '200':
+      description: Live.
+    '4XX':
+      description: The request was rejected.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+    default:
+      $ref: getLive-error-response.yaml
+    # the last word on this operation
+`
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := setErrorResponses(path, "getLive", map[int]string{500: "errors/getLive-internal-server-error.yaml"}, "../../components/error-details.yaml"); err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := os.ReadFile(path)
+	for _, want := range []string{"'4XX':\n      description: The request was rejected.", "# the last word on this operation", "'500':\n      $ref: errors/getLive-internal-server-error.yaml"} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+}
+
+func TestRemoveStaleErrorResponsesDeletesOnlyGeneratedFilesItDidNotWrite(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, errorsDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		"getThing-error-response.yaml":       generatedHeader + "\n",
+		"errors/getThing-not-found.yaml":     generatedHeader + "\n",
+		"errors/getThing-conflict.yaml":      generatedHeader + "\n",
+		"errors/getThing-gone.yaml":          "description: written by hand\n",
+		"errors/getThingAgain-conflict.yaml": generatedHeader + "\n",
+		"getThing-conflict-handwritten.yaml": "description: written by hand\n",
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	removeStaleErrorResponses(dir, "getThing", map[int]string{404: "errors/getThing-not-found.yaml"})
+
+	for name, kept := range map[string]bool{
+		"getThing-error-response.yaml":       false,
+		"errors/getThing-not-found.yaml":     true,
+		"errors/getThing-conflict.yaml":      false,
+		"errors/getThing-gone.yaml":          true,
+		"errors/getThingAgain-conflict.yaml": true,
+		"getThing-conflict-handwritten.yaml": true,
+	} {
+		_, err := os.Stat(filepath.Join(dir, name))
+		if exists := err == nil; exists != kept {
+			t.Errorf("%s: exists %v, want %v", name, exists, kept)
+		}
+	}
+}
+
+func TestGeneratedFileTellsTheGeneratorsOutputFromHandWrittenFiles(t *testing.T) {
+	dir := t.TempDir()
+	shared := filepath.Join(dir, "components", "responses")
+	if err := os.MkdirAll(shared, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(shared, "too-many-requests.yaml"), []byte("description: by hand\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(shared, "bad-request-response.yaml"), []byte(generatedHeader+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for ref, want := range map[string]bool{
+		"components/responses/too-many-requests.yaml":    false,
+		"components/responses/bad-request-response.yaml": true,
+		"errors/getThing-not-found.yaml":                 true,
+		"getThing-error-response.yaml":                   true,
+		"conflict.yaml":                                  false,
+	} {
+		if got := generatedFile(dir, "getThing", ref); got != want {
+			t.Errorf("%s: got %v, want %v", ref, got, want)
+		}
+	}
+}
