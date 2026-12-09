@@ -268,7 +268,7 @@ Without `font_url` the login loads no font of its own: it renders in Arimo where
 }
 ```
 
-`surface` colours the card. `background` colours the page around the card, which you see only with `variant="page"`. The create operation in the [branding API reference](/docs/reference/api/branding) lists every palette key.
+`surface` colours the card. `background` colours the page around the card, which you see only with `variant="page"`. The `branding` entry of the MCP server's `applyLoginConfig` tool lists every palette key in its input schema.
 
 Set a logo on both sides or on neither. A side without its own `logo_url` shows no logo, even when the other side has one. The top-level `logo_url` applies only when neither side sets one.
 

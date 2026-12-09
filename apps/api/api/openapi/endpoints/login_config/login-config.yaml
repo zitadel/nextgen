@@ -36,15 +36,16 @@ properties:
     type: array
     description: |
       The origins this config is live on: the project's origins. Add one
-      with `addProjectOrigin` (`POST /projects/{project_id}/origins`); the
-      config is live on it at once.
+      with the MCP server's `addProjectOrigin` tool; the config is live on
+      it at once.
     items:
       type: string
   resources:
     type: array
     description: |
       The resources of the config, each with the revision live. Read the
-      live revision by its `revision_id`: a schema's is its `$id`, which
+      live revision by its `revision_id` with the MCP server's tools, which
+      this reference does not list: a schema's is its `$id`, which
       `listSchemas` lists; a flow's is the `flow_definition_id` of
       `getFlowDefinition`; a branding's the `branding_id` of `getBranding`;
       a policy's, an identity provider's and an application's go to

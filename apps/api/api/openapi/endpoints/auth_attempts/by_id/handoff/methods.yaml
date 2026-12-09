@@ -21,7 +21,7 @@ post:
       with the same idempotency key.
 
     A revoked release is refused when the handoff is exchanged, not here. A
-    release is the configuration that `zitadel deploy` publishes.
+    release is the login config that `applyLoginConfig` publishes.
   tags:
     - Authentication Attempts
   security:

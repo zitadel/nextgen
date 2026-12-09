@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -33,8 +34,7 @@ func (h *Handler) GetLoginConfig(ctx context.Context, params api.GetLoginConfigP
 	if live.Release == nil {
 		return nil, domain.ErrReleaseNoDefault().WithMessage("the project has no login config yet: apply one with applyLoginConfig")
 	}
-	config := toAPILoginConfig(live)
-	return &config, nil
+	return h.loginConfig(ctx, live)
 }
 
 func (h *Handler) ApplyLoginConfig(ctx context.Context, req *api.ApplyLoginConfigRequest, params api.ApplyLoginConfigParams) (api.ApplyLoginConfigRes, error) {
@@ -62,6 +62,11 @@ func (h *Handler) ApplyLoginConfig(ctx context.Context, req *api.ApplyLoginConfi
 		if err != nil {
 			return nil, domain.ErrLoginConfigInvalid("remove: unknown kind " + string(item.Kind))
 		}
+		// Removing a resource writes its kind as setting one does.
+		if scope, ok := kindWriteScope[kind]; ok && !buildKindAllowed(ctx, scope) {
+			return nil, domain.ErrReleasePermissionDenied().WithMessage(
+				fmt.Sprintf("login config: removing a %s needs %s", kind, scope))
+		}
 		input.Remove = append(input.Remove, service.ResourceKey{Kind: kind, Handle: item.Handle})
 	}
 	if message, ok := req.Message.Get(); ok {
@@ -79,8 +84,7 @@ func (h *Handler) ApplyLoginConfig(ctx context.Context, req *api.ApplyLoginConfi
 		}
 		return nil, err
 	}
-	config := toAPILoginConfig(out.Live)
-	return &config, nil
+	return h.loginConfig(ctx, out.Live)
 }
 
 func (h *Handler) UndoLoginConfig(ctx context.Context, req api.OptUndoLoginConfigReq, params api.UndoLoginConfigParams) (api.UndoLoginConfigRes, error) {
@@ -90,6 +94,13 @@ func (h *Handler) UndoLoginConfig(ctx context.Context, req api.OptUndoLoginConfi
 	}
 	if h.liveConfig == nil {
 		return nil, domain.ErrNotImplemented()
+	}
+	// An undo can change every kind the config holds, so it writes each.
+	for _, scope := range buildKindScopes {
+		if !buildKindAllowed(ctx, scope) {
+			return nil, domain.ErrReleasePermissionDenied().WithMessage(
+				"login config: undoing a change needs " + scope + ", as it may change that kind")
+		}
 	}
 	var expected *string
 	if body, ok := req.Get(); ok {
@@ -102,8 +113,18 @@ func (h *Handler) UndoLoginConfig(ctx context.Context, req api.OptUndoLoginConfi
 	if err != nil {
 		return nil, err
 	}
-	config := toAPILoginConfig(live)
-	return &config, nil
+	return h.loginConfig(ctx, live)
+}
+
+// kindWriteScope is the scope that writes each kind a login config holds.
+var kindWriteScope = map[domain.ReleasePointerKind]string{
+	domain.ReleasePointerKindSchema:         buildScopeSchemas,
+	domain.ReleasePointerKindFlowDefinition: buildScopeFlowDefinitions,
+	domain.ReleasePointerKindIDP:            buildScopeIdps,
+	domain.ReleasePointerKindApplication:    buildScopeApplications,
+	domain.ReleasePointerKindPolicy:         buildScopePolicies,
+	domain.ReleasePointerKindBranding:       buildScopeBranding,
+	domain.ReleasePointerKindOauth:          buildScopeOAuth,
 }
 
 // seedLiveConfig makes a new project's default login config live, so an
@@ -124,23 +145,43 @@ func (h *Handler) serveLiveConfig(ctx context.Context, projectID string) error {
 	return h.liveConfig.Serve(ctx, projectID)
 }
 
+// loginConfig answers with the live config. Its origins are the project's
+// primary origins, every one of which serves it, or none while the project
+// lists no primary origin to serve it on.
+func (h *Handler) loginConfig(ctx context.Context, live service.LiveConfig) (*api.LoginConfig, error) {
+	config := toAPILoginConfig(live)
+	if live.Deployment == nil {
+		return &config, nil
+	}
+	project, err := h.projectService.Get(ctx, live.Release.ProjectID, service.ProjectQueryOptions{})
+	if err != nil {
+		return nil, err
+	}
+	for _, origin := range project.Origins {
+		if origin.Kind == domain.OriginKindPrimary {
+			config.Origins = append(config.Origins, origin.Pattern)
+		}
+	}
+	return &config, nil
+}
+
 func toAPILoginConfig(live service.LiveConfig) api.LoginConfig {
 	release := toAPIRelease(live.Release)
 	config := api.LoginConfig{
 		ProjectID: release.ProjectID,
 		Version:   release.ID,
-		AppliedAt: live.Deployment.DeployedAt,
-		Origins:   live.Deployment.Origins(),
+		AppliedAt: live.Release.CreatedAt,
+		Origins:   []string{},
 		Resources: release.Pointers,
 	}
-	if config.Origins == nil {
-		config.Origins = []string{}
-	}
-	// The deployment's message says why this version went live (an undo
-	// says "undo"); the release's says what the change was.
-	message := live.Deployment.Metadata.Message
-	if message == nil {
-		message = live.Release.Metadata.Message
+	message := live.Release.Metadata.Message
+	if live.Deployment != nil {
+		config.AppliedAt = live.Deployment.DeployedAt
+		// The deployment's message says why this version went live (an
+		// undo says "undo"); the release's says what the change was.
+		if live.Deployment.Metadata.Message != nil {
+			message = live.Deployment.Metadata.Message
+		}
 	}
 	if message != nil {
 		config.Message = api.NewOptString(*message)

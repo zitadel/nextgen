@@ -55,8 +55,7 @@ const seedOnly = process.argv.includes("--seed-only");
  * claim page can render but never finish, because the console's session belongs
  * to the seeded project instead. Opt-in, not the default: making
  * `proj_platform` the deployment's default project is exactly the
- * standalone-semantics change the demo and embedded suites must not see (see
- * `e2e/journey/scripts/run-local.mjs`).
+ * standalone-semantics change the demo and embedded suites must not see.
  */
 const claimMode = process.argv.includes("--claim");
 
@@ -65,9 +64,10 @@ const PLATFORM_PROJECT_ID = "proj_platform";
 
 // Read by the server, which inherits this process's environment
 // (`packages/testing/src/lifecycle.ts` merges `process.env`). Set either
-// way: the server bootstraps the platform project by default, and that
-// pins the console's default project to `proj_platform` — which would leave
-// DEV_USER, seeded in the project this script bootstraps, unable to sign in.
+// way, so an environment that turned it on does not leak in: a bootstrapped
+// platform project pins the console's default project to `proj_platform`,
+// which would leave DEV_USER, seeded in the project this script bootstraps,
+// unable to sign in.
 process.env.NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT = claimMode ? "true" : "false";
 // The browser opens the console on the Vite dev server, so the server counts it
 // as one of its console origins: a project that does not list it, the platform

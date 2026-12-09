@@ -38,8 +38,11 @@ func NewLiveConfigService(releases ReleaseService, deployments *DeploymentServic
 }
 
 // LiveConfig is what serves a project now: the release the newest primary
-// deployment serves, and that deployment. Both are nil for a project whose
-// login config was never applied.
+// deployment serves, and that deployment. A project with no primary origin
+// yet has its login config applied but served nowhere: Release is the
+// project's newest release and Deployment is nil, and the first primary
+// origin added serves it. Both are nil for a project whose login config was
+// never applied.
 type LiveConfig struct {
 	Release    *domain.Release
 	Deployment *domain.Deployment
@@ -82,7 +85,15 @@ func (s *LiveConfigService) Live(ctx context.Context, projectID string) (_ LiveC
 		return LiveConfig{}, domain.ErrInternal(err).WithMessage("failed to read the live login config")
 	}
 	if deployment == nil {
-		return LiveConfig{}, nil
+		// Applied before the project had a primary origin to serve it on.
+		listed, err := s.releases.List(WithAuthzListUnrestricted(ctx), ListReleasesInput{ProjectID: projectID, Limit: 1})
+		if err != nil {
+			return LiveConfig{}, err
+		}
+		if len(listed.Items) == 0 {
+			return LiveConfig{}, nil
+		}
+		return LiveConfig{Release: listed.Items[0]}, nil
 	}
 	release, err := s.releases.Get(ctx, projectID, deployment.ReleaseID)
 	if err != nil {
@@ -112,72 +123,78 @@ func (s *LiveConfigService) Apply(ctx context.Context, input ApplyLoginConfigInp
 	}
 
 	// What stays: the live config minus what the change removes.
-	pointers := make(map[ResourceKey]domain.ReleasePointer)
-	var order []ResourceKey
+	var base []domain.ReleasePointer
+	removed := make(map[ResourceKey]bool, len(input.Remove))
+	if live.Release != nil {
+		for _, key := range input.Remove {
+			removed[key] = true
+		}
+	}
 	if live.Release != nil {
 		for _, pointer := range live.Release.Pointers {
-			key := ResourceKey{Kind: pointer.Kind, Handle: pointer.Handle}
-			pointers[key] = pointer
-			order = append(order, key)
+			if !removed[ResourceKey{Kind: pointer.Kind, Handle: pointer.Handle}] {
+				base = append(base, pointer)
+			}
 		}
 	}
 	for _, key := range input.Remove {
-		if _, ok := pointers[key]; !ok {
+		if !live.has(key) {
 			return nil, domain.ErrLoginConfigInvalid(fmt.Sprintf("remove: the live login config has no %s %q", key.Kind, key.Handle))
 		}
-		delete(pointers, key)
 	}
 
-	// What changes: the resources the bundle carries, each stored as a
-	// revision (an unchanged one reuses the revision it matches) and checked
-	// as a build checks it.
+	var release *domain.Release
 	if !domain.BundleEmpty(bundleShapeInput(input.Bundle)) {
+		// What changes: the resources the bundle carries, each stored as a
+		// revision (an unchanged one reuses the revision it matches), merged
+		// with what stays and checked as one config, in one transaction: a
+		// refused change stores nothing.
 		input.Bundle.ProjectID = input.ProjectID
+		input.Bundle.Message = input.Message
+		input.Bundle.Base = base
 		built, err := s.releases.Build(ctx, input.Bundle)
 		if err != nil {
 			return nil, err
 		}
-		for _, pointer := range built.Release.Pointers {
-			key := ResourceKey{Kind: pointer.Kind, Handle: pointer.Handle}
-			if _, ok := pointers[key]; !ok {
-				order = append(order, key)
-			}
-			pointers[key] = pointer
+		release = built.Release
+	} else {
+		if len(base) == 0 {
+			return nil, domain.ErrLoginConfigInvalid("the login config would hold nothing: send at least one resource")
 		}
-	}
-	if len(pointers) == 0 {
-		return nil, domain.ErrLoginConfigInvalid("the login config would hold nothing: send at least one resource")
-	}
-
-	create := CreateReleaseInput{ProjectID: input.ProjectID, Message: input.Message}
-	for _, key := range order {
-		pointer, ok := pointers[key]
-		if !ok {
-			continue
+		create := CreateReleaseInput{ProjectID: input.ProjectID, Message: input.Message}
+		for _, pointer := range base {
+			create.Pointers = append(create.Pointers, CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
 		}
-		delete(pointers, key) // a key appended twice pins once
-		create.Pointers = append(create.Pointers, CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
-	}
-	// The whole config is checked here, as one: a flow and the schema it
-	// names, the identity providers a step offers, and so on.
-	release, err := s.releases.Create(ctx, create)
-	if err != nil {
-		return nil, err
-	}
-	if live.Release != nil && live.Release.ID == release.Release.ID {
-		// The config applied is the one live. Serve it on the origins the
-		// project lists now, which an origin added since may have changed.
-		deployment, err := s.serve(ctx, input.ProjectID, release.Release.ID, input.Message, live.Deployment)
+		// The whole config is checked here, as one: a flow and the schema
+		// it names, the identity providers a step offers, and so on.
+		created, err := s.releases.Create(ctx, create)
 		if err != nil {
 			return nil, err
 		}
-		return &ApplyLoginConfigOutput{Live: LiveConfig{Release: release.Release, Deployment: deployment}}, nil
+		release = created.Release
 	}
-	deployment, err := s.serve(ctx, input.ProjectID, release.Release.ID, input.Message, live.Deployment)
+
+	// An unchanged config is served again on the origins the project lists
+	// now, which an origin added since may have changed.
+	changed := live.Release == nil || live.Release.ID != release.ID
+	deployment, err := s.serve(ctx, input.ProjectID, release.ID, input.Message, live.Deployment)
 	if err != nil {
 		return nil, err
 	}
-	return &ApplyLoginConfigOutput{Live: LiveConfig{Release: release.Release, Deployment: deployment}, Changed: true}, nil
+	return &ApplyLoginConfigOutput{Live: LiveConfig{Release: release, Deployment: deployment}, Changed: changed}, nil
+}
+
+// has reports whether the live config holds the resource.
+func (l LiveConfig) has(key ResourceKey) bool {
+	if l.Release == nil {
+		return false
+	}
+	for _, pointer := range l.Release.Pointers {
+		if pointer.Kind == key.Kind && pointer.Handle == key.Handle {
+			return true
+		}
+	}
+	return false
 }
 
 // Serve makes the live login config live again on the origins the project
@@ -187,12 +204,18 @@ func (s *LiveConfigService) Serve(ctx context.Context, projectID string) (err er
 	ctx, end := startSpan(ctx, "LiveConfigService.Serve")
 	defer end(&err)
 
-	live, err := s.Live(ctx, projectID)
-	if err != nil || live.Release == nil {
-		return err
+	// A change applied between the read and the serve served the origins
+	// it saw; read again and serve what is live now.
+	for attempt := 0; ; attempt++ {
+		live, err := s.Live(ctx, projectID)
+		if err != nil || live.Release == nil {
+			return err
+		}
+		_, err = s.serve(ctx, projectID, live.Release.ID, nil, live.Deployment)
+		if err == nil || attempt == 2 || !errors.Is(err, domain.ErrLoginConfigConflict("")) {
+			return err
+		}
 	}
-	_, err = s.serve(ctx, projectID, live.Release.ID, nil, live.Deployment)
-	return err
 }
 
 // Undo makes the login config that was live before the current change live
@@ -207,7 +230,7 @@ func (s *LiveConfigService) Undo(ctx context.Context, projectID string, expected
 	if err != nil {
 		return LiveConfig{}, err
 	}
-	if live.Release == nil {
+	if live.Release == nil || live.Deployment == nil {
 		return LiveConfig{}, domain.ErrLoginConfigInvalid("the project has no login config to undo")
 	}
 	if expectedVersion != nil && *expectedVersion != live.Release.ID {
@@ -251,36 +274,48 @@ func (s *LiveConfigService) Undo(ctx context.Context, projectID string, expected
 const undoHistory = 100
 
 // undoTarget is the primary deployment an undo from current goes back to, in
-// history newest first. An undo stands for the deployment it went back to,
-// so a second undo continues from there. A deployment that served the same
-// release again, as an origin change does, is no change of its own.
+// history newest first. Two kinds of deployment are no change of their own:
+// an undo stands for the deployment it went back to, so a second undo
+// continues from there; and a deployment that served the release the one
+// before it served, as an origin change or an unchanged apply does, stands
+// for that one.
 func undoTarget(history []*domain.Deployment, current *domain.Deployment) *domain.Deployment {
-	byID := make(map[string]*domain.Deployment, len(history))
-	at := -1
-	for i, deployment := range history {
-		byID[deployment.ID] = deployment
-		if deployment.ID == current.ID {
-			at = i
+	var primaries []*domain.Deployment
+	for _, deployment := range history {
+		if deployment.OriginKind == domain.DeploymentOriginKindPrimary {
+			primaries = append(primaries, deployment)
 		}
 	}
-	position := current
-	for seen := 0; position.Metadata.Reason == domain.DeploymentReasonRollback && position.Metadata.RollbackTo != nil && seen < len(history); seen++ {
-		earlier, ok := byID[*position.Metadata.RollbackTo]
-		if !ok {
-			return nil
+	index := func(id string) int {
+		for i, deployment := range primaries {
+			if deployment.ID == id {
+				return i
+			}
 		}
-		position = earlier
+		return -1
 	}
-	for i, deployment := range history {
-		if deployment.ID == position.ID {
-			at = i
-		}
-	}
+	at := index(current.ID)
 	if at < 0 {
 		return nil
 	}
-	for _, deployment := range history[at+1:] {
-		if deployment.OriginKind == domain.DeploymentOriginKindPrimary && deployment.ReleaseID != position.ReleaseID {
+	for steps := 0; steps <= len(primaries); steps++ {
+		position := primaries[at]
+		if position.Metadata.Reason == domain.DeploymentReasonRollback && position.Metadata.RollbackTo != nil {
+			at = index(*position.Metadata.RollbackTo)
+			if at < 0 {
+				return nil
+			}
+			continue
+		}
+		if at+1 < len(primaries) && primaries[at+1].ReleaseID == position.ReleaseID {
+			at++
+			continue
+		}
+		break
+	}
+	position := primaries[at]
+	for _, deployment := range primaries[at+1:] {
+		if deployment.ReleaseID != position.ReleaseID {
 			return deployment
 		}
 	}
@@ -304,6 +339,11 @@ func (s *LiveConfigService) serve(ctx context.Context, projectID, releaseID stri
 	if err != nil {
 		if errors.Is(err, domain.ErrDeploymentConflict(domain.DeploymentConflictDetails{})) {
 			return nil, domain.ErrLoginConfigConflict("")
+		}
+		if domain.IsDeploymentNoPrimaryOrigin(err) {
+			// Nowhere to serve it yet: the first primary origin added
+			// serves it. What served the origins removed stays the record.
+			return current, nil
 		}
 		return nil, err
 	}

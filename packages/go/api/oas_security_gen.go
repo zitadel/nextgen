@@ -43,6 +43,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ApplyLoginConfigOperation: []string{
 		"release.write",
+		"deployment.write",
 	},
 	BuildReleaseOperation: []string{
 		"release.write",
@@ -354,6 +355,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	UndoLoginConfigOperation: []string{
 		"release.write",
+		"deployment.write",
 	},
 	UpdateMyUserOperation: []string{
 		"user.write",

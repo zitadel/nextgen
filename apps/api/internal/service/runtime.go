@@ -272,13 +272,13 @@ func (r *RuntimeResolver) Gate(ctx context.Context, project *domain.Project, ori
 	if err != nil {
 		if isNoRowFound(err) {
 			return nil, domain.ErrProjectPreviewNotLive(map[string]string{"origin": normalized}).
-				WithMessage("no live preview for " + normalized + "; run zitadel preview on this branch")
+				WithMessage("no live preview for " + normalized + "")
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the preview")
 	}
 	if row.Expired(r.now()) {
 		return nil, domain.ErrProjectPreviewNotLive(map[string]string{"origin": normalized}).
-			WithMessage("no live preview for " + normalized + "; run zitadel preview on this branch")
+			WithMessage("no live preview for " + normalized + "")
 	}
 	return &matchedOrigin{origin: normalized, pattern: entry.Pattern}, nil
 }

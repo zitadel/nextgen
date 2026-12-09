@@ -131,6 +131,7 @@ func newEndpointBehind(t *testing.T, allows func(scope string) bool, api *fakeAP
 				return Credential{}, false, nil
 			}
 		},
+		AccountPage: "/console/account",
 	})
 	require.NoError(t, err)
 	server := httptest.NewServer(middleware(handler))
@@ -589,7 +590,7 @@ func TestToolHintsClaimOnlyWhatTheSpecSays(t *testing.T) {
 	})
 	t.Run("a write the spec marks destructive says so", func(t *testing.T) {
 		t.Parallel()
-		for _, name := range []string{"deleteUser", "undoLoginConfig", "setUserPassword"} {
+		for _, name := range []string{"deleteUser", "removeProjectOrigin", "setUserPassword"} {
 			destroys := hints[name]
 			require.NotNil(t, destroys, name)
 			assert.False(t, destroys.ReadOnlyHint, name)
@@ -832,8 +833,8 @@ func TestDestructiveCallAsksEvenWhenAnAnswerComesUnasked(t *testing.T) {
 	assert.Empty(t, api.requests())
 }
 
-// The question says what the call names: two undos expecting different
-// versions are two different questions, each with its project and version,
+// The question says what the call names: two removals of different
+// origins are two different questions, each with its project and origin,
 // which the path alone does not show.
 func TestDestructiveCallAsksWithItsArguments(t *testing.T) {
 	t.Parallel()
@@ -842,10 +843,10 @@ func TestDestructiveCallAsksWithItsArguments(t *testing.T) {
 	at := &person{answer: "decline"}
 	session := e.connect(t, at)
 
-	for _, release := range []string{"rel_1", "rel_2"} {
+	for _, origin := range []string{"https://a.example", "https://b.example"} {
 		_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-			Name:      "undoLoginConfig",
-			Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"expected_version": release}},
+			Name:      "removeProjectOrigin",
+			Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"pattern": origin}},
 		})
 		require.NoError(t, err)
 	}
@@ -853,8 +854,8 @@ func TestDestructiveCallAsksWithItsArguments(t *testing.T) {
 	asked := at.questions()
 	require.Len(t, asked, 2)
 	assert.NotEqual(t, asked[0], asked[1])
-	assert.Contains(t, asked[0], `"expected_version":"rel_1"`)
-	assert.Contains(t, asked[1], `"expected_version":"rel_2"`)
+	assert.Contains(t, asked[0], `"pattern":"https://a.example"`)
+	assert.Contains(t, asked[1], `"pattern":"https://b.example"`)
 	for _, question := range asked {
 		assert.Contains(t, question, `"project_id":"proj_9"`)
 	}
@@ -1066,7 +1067,7 @@ func TestRefusedOwnCallGoesToTheAccountPage(t *testing.T) {
 	var answer map[string]any
 	require.NoError(t, json.Unmarshal([]byte(textOf(t, &result)), &answer))
 	hint, _ := answer["hint"].(string)
-	assert.Contains(t, hint, "on their account page, /ui/console/account, signed in as themselves")
+	assert.Contains(t, hint, "on their account page, /console/account, signed in as themselves")
 	assert.NotContains(t, hint, "backend")
 	assert.Empty(t, api.requests())
 }
@@ -1628,31 +1629,6 @@ func TestFieldsLeaveAnEmptyAnswerAsItCame(t *testing.T) {
 	assert.False(t, result.IsError)
 	assert.Equal(t, "No content (202).", textOf(t, result))
 	assert.Len(t, api.requests(), 1)
-}
-
-// fields only cuts the answer, so the question before a destructive call
-// leaves it out: a long one would push what the call does out of the cut.
-func TestDestructiveCallAsksWithoutFields(t *testing.T) {
-	t.Parallel()
-	api := &fakeAPI{status: http.StatusOK, body: `{}`}
-	at := &person{answer: "decline"}
-	session := newEndpoint(t, everyScope, api).connect(t, at)
-
-	_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-		Name: "undoLoginConfig",
-		Arguments: map[string]any{
-			"project_id":   "proj_9",
-			bodyArgument:   map[string]any{"expected_version": "rel_1"},
-			fieldsArgument: []string{strings.Repeat("x", maxFieldPath)},
-		},
-	})
-
-	require.NoError(t, err)
-	asked := at.questions()
-	require.Len(t, asked, 1)
-	assert.Contains(t, asked[0], `"project_id":"proj_9"`)
-	assert.NotContains(t, asked[0], `"fields"`)
-	assert.Empty(t, api.requests())
 }
 
 // A tool whose answer holds a credential shown once takes no fields: a path

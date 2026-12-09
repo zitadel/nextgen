@@ -1,7 +1,6 @@
 post:
   operationId: undoLoginConfig
   x-zitadel-surface: runtime
-  x-zitadel-destructive: true
   summary: Undo the last login config change
   description: |
     Makes the login config live before the current one live again, on every
@@ -10,11 +9,18 @@ post:
     own.
 
     Pass `expected_version` to undo only while the version you read is live.
+
+    An undo may change any kind the config holds, so besides
+    `release.write` and `deployment.write` it needs the write scope of every
+    kind: `schema.write`, `flow_definition.write`, `branding.write`,
+    `idp.write`, `application.write`, `policy.write` and
+    `oauth_settings.write`.
   tags:
     - Login Config
   security:
     - oauth2:
         - release.write
+        - deployment.write
   parameters:
     - $ref: ../../../components/parameters/project-id.yaml
   requestBody:

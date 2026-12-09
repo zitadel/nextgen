@@ -90,10 +90,12 @@ is made of), the login flows (the steps of sign-in and sign-up), policies,
 identity providers, applications, branding and OAuth settings. It is live on
 every primary origin of the project.
 
-1. `getLoginConfig`, then read what you change with its tool and the
-   `revision_id` the config names: `getFlowDefinition`, `getSchema`,
-   `getPolicy`, `getBranding`, `getIdp`, `getApplication`. The answer holds
-   the resource in the shape `applyLoginConfig` takes back.
+1. `getLoginConfig`, then read what you change by the `revision_id` the
+   config names, with the tool `skill://zitadel-login-config/SKILL.md` names
+   for its kind (`getPolicyRevision`, `getIdpRevision`,
+   `getApplicationRevision`, `getFlowDefinition`, `listSchemas`,
+   `getBranding`). The answer holds the resource in the shape
+   `applyLoginConfig` takes back.
 2. `applyLoginConfig` with `set` holding only the resources you change,
    whole, and `expected_version` set to the `version` you read. A resource
    replaces the one of the same kind and handle; `remove` drops one. The

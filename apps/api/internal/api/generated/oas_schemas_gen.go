@@ -16731,6 +16731,7 @@ type BuildReleaseErrorResponse struct {
 	RelNotFound              RelNotFound
 	RelPermissionDenied      RelPermissionDenied
 	RelProjectNotFound       RelProjectNotFound
+	RelRevisionNotFound      RelRevisionNotFound
 	RelRevisionUnpinnable    RelRevisionUnpinnable
 	RelUnresolvedReference   RelUnresolvedReference
 	ReqInvalid               ReqInvalid
@@ -16767,6 +16768,7 @@ const (
 	RelNotFoundBuildReleaseErrorResponse              BuildReleaseErrorResponseType = "rel.not_found"
 	RelPermissionDeniedBuildReleaseErrorResponse      BuildReleaseErrorResponseType = "rel.permission_denied"
 	RelProjectNotFoundBuildReleaseErrorResponse       BuildReleaseErrorResponseType = "rel.project_not_found"
+	RelRevisionNotFoundBuildReleaseErrorResponse      BuildReleaseErrorResponseType = "rel.revision_not_found"
 	RelRevisionUnpinnableBuildReleaseErrorResponse    BuildReleaseErrorResponseType = "rel.revision_unpinnable"
 	RelUnresolvedReferenceBuildReleaseErrorResponse   BuildReleaseErrorResponseType = "rel.unresolved_reference"
 	ReqInvalidBuildReleaseErrorResponse               BuildReleaseErrorResponseType = "req.invalid"
@@ -16892,6 +16894,11 @@ func (s BuildReleaseErrorResponse) IsRelPermissionDenied() bool {
 // IsRelProjectNotFound reports whether BuildReleaseErrorResponse is RelProjectNotFound.
 func (s BuildReleaseErrorResponse) IsRelProjectNotFound() bool {
 	return s.Type == RelProjectNotFoundBuildReleaseErrorResponse
+}
+
+// IsRelRevisionNotFound reports whether BuildReleaseErrorResponse is RelRevisionNotFound.
+func (s BuildReleaseErrorResponse) IsRelRevisionNotFound() bool {
+	return s.Type == RelRevisionNotFoundBuildReleaseErrorResponse
 }
 
 // IsRelRevisionUnpinnable reports whether BuildReleaseErrorResponse is RelRevisionUnpinnable.
@@ -17420,6 +17427,27 @@ func (s BuildReleaseErrorResponse) GetRelProjectNotFound() (v RelProjectNotFound
 func NewRelProjectNotFoundBuildReleaseErrorResponse(v RelProjectNotFound) BuildReleaseErrorResponse {
 	var s BuildReleaseErrorResponse
 	s.SetRelProjectNotFound(v)
+	return s
+}
+
+// SetRelRevisionNotFound sets BuildReleaseErrorResponse to RelRevisionNotFound.
+func (s *BuildReleaseErrorResponse) SetRelRevisionNotFound(v RelRevisionNotFound) {
+	s.Type = RelRevisionNotFoundBuildReleaseErrorResponse
+	s.RelRevisionNotFound = v
+}
+
+// GetRelRevisionNotFound returns RelRevisionNotFound and true boolean if BuildReleaseErrorResponse is RelRevisionNotFound.
+func (s BuildReleaseErrorResponse) GetRelRevisionNotFound() (v RelRevisionNotFound, ok bool) {
+	if !s.IsRelRevisionNotFound() {
+		return v, false
+	}
+	return s.RelRevisionNotFound, true
+}
+
+// NewRelRevisionNotFoundBuildReleaseErrorResponse returns new BuildReleaseErrorResponse from RelRevisionNotFound.
+func NewRelRevisionNotFoundBuildReleaseErrorResponse(v RelRevisionNotFound) BuildReleaseErrorResponse {
+	var s BuildReleaseErrorResponse
+	s.SetRelRevisionNotFound(v)
 	return s
 }
 
@@ -72898,15 +72926,15 @@ type LoginConfig struct {
 	AppliedAt time.Time `json:"applied_at"`
 	// The message the change that made this version was applied with.
 	Message OptString `json:"message"`
-	// The origins this config is live on: the project's origins. Add one with `addProjectOrigin`
-	// (`POST /projects/{project_id}/origins`); the config is live on it at once.
+	// The origins this config is live on: the project's origins. Add one with the MCP server's
+	// `addProjectOrigin` tool; the config is live on it at once.
 	Origins []string `json:"origins"`
 	// The resources of the config, each with the revision live. Read the live revision by its
-	// `revision_id`: a schema's is its `$id`, which `listSchemas` lists; a flow's is the
-	// `flow_definition_id` of `getFlowDefinition`; a branding's the `branding_id` of `getBranding`; a
-	// policy's, an identity provider's and an application's go to `getPolicyRevision`, `getIdpRevision`
-	// and `getApplicationRevision`. `getPolicy`, `getIdp` and `getApplication` answer the newest revision,
-	// which is not always the live one.
+	// `revision_id` with the MCP server's tools, which this reference does not list: a schema's is its
+	// `$id`, which `listSchemas` lists; a flow's is the `flow_definition_id` of `getFlowDefinition`; a
+	// branding's the `branding_id` of `getBranding`; a policy's, an identity provider's and an
+	// application's go to `getPolicyRevision`, `getIdpRevision` and `getApplicationRevision`. `getPolicy`,
+	// `getIdp` and `getApplication` answer the newest revision, which is not always the live one.
 	Resources []ReleasePointer `json:"resources"`
 }
 

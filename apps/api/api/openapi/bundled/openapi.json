@@ -1200,7 +1200,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-takes-secret": true,
         "summary": "Set a user's password",
-        "description": "Sets a user's password, hashed with the project's current password hashing\npolicy.\n\nThe new password replaces the current one, and setting it emits\n`auth.factor.password.set`. A password the project's password policy\nrefuses answers `user.password_policy_violation`; send one that meets the\npolicy.\n\nSetting the password of a person in the platform project also ends every\npersonal access token of theirs that has not expired, in the same\ntransaction: a CI job or an agent that uses one is refused from its next\ncall, and the person creates a new token for it. One `auth.token.revoked`\nevent records it, with `reason` `password_set` and the `count` of tokens\nthat ended.\n\nThe password policy is the one in the release that serves the caller's\n`Origin`, chosen as `createFlow` (`POST /flows`) chooses it. A frontend on a\npreview URL gets that preview's policy, and one on a primary origin the\nnewest primary deployment's. A request with no `Origin`, or from the\nconsole when the project does not list the console's origin, gets the\nproject's newest primary deployment.\n\nIf the request is refused:\n- `403 proj.origin_not_allowed`: the project admits no such origin. Add it\n  with `zitadel origin add`.\n- `403 proj.preview_not_live`: the origin matches a preview pattern but has\n  no live preview. Run `zitadel preview` on the branch.\n- `409 rel.not_deployed`: nothing is deployed to the origin. Run\n  `zitadel deploy`.\n- `409 rel.no_default`: the request names no origin and the project has no\n  primary deployment. Run `zitadel deploy`.\n- `409 rel.revoked`: the release that serves the origin is revoked.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only an operator may call it there (reason `operators_only`); on a\ndeployment that names no operator, its admins may, under the same check. A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n\nA person's token, or one of their personal access tokens, calls it with\nthe `user.set_password` scope, which no other operation takes.\n",
+        "description": "Sets a user's password, hashed with the project's current password hashing\npolicy.\n\nThe new password replaces the current one, and setting it emits\n`auth.factor.password.set`. A password the project's password policy\nrefuses answers `user.password_policy_violation`; send one that meets the\npolicy.\n\nSetting the password of a person in the platform project also ends every\npersonal access token of theirs that has not expired, in the same\ntransaction: a CI job or an agent that uses one is refused from its next\ncall, and the person creates a new token for it. One `auth.token.revoked`\nevent records it, with `reason` `password_set` and the `count` of tokens\nthat ended.\n\nThe password policy is the one in the release that serves the caller's\n`Origin`, chosen as `createFlow` (`POST /flows`) chooses it. A frontend on a\npreview URL gets that preview's policy, and one on a primary origin the\nnewest primary deployment's. A request with no `Origin`, or from the\nconsole when the project does not list the console's origin, gets the\nproject's newest primary deployment.\n\nIf the request is refused:\n- `403 proj.origin_not_allowed`: the project admits no such origin. Add it\n  with `addProjectOrigin`.\n- `403 proj.preview_not_live`: the origin matches a preview pattern but has\n  no live preview.\n- `409 rel.not_deployed`: nothing is deployed to the origin. Apply a login\n  config with `applyLoginConfig`.\n- `409 rel.no_default`: the request names no origin and the project has no\n  primary deployment. Apply a login config with `applyLoginConfig`.\n- `409 rel.revoked`: the release that serves the origin is revoked.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only an operator may call it there (reason `operators_only`); on a\ndeployment that names no operator, its admins may, under the same check. A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n\nA person's token, or one of their personal access tokens, calls it with\nthe `user.set_password` scope, which no other operation takes.\n",
         "tags": [
           "Users"
         ],
@@ -2604,7 +2604,7 @@
         "x-zitadel-surface": "runtime",
         "x-zitadel-returns-secret": true,
         "summary": "Start a flow",
-        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the flow's cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `zitadel origin add`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added\n  since the last deploy serves nothing until the next one.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it with\n  `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.\n- A revoked release answers `409` with `rel.revoked`.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`,\ncontaining the flow's orchestration state (current step, collected\ndata, history). The server is stateless between requests: all flow state\nlives in this cookie. The browser sends it automatically on subsequent\nrequests. Each flow has a cookie of its own, so two sign-ins in one\nbrowser do not end each other. A browser keeps at most three: starting\na flow deletes the oldest flow cookies the request carried beyond that,\nand ends their flows.\n\nA flow for an authorization request can end as it starts: the step is\nterminal, with `complete: redirect`, and no cookie is set, since nothing\nis left to continue. See `auth_request_id`.\n",
+        "description": "Starts a flow: resolves a flow definition from the request's purpose and\naudience, and returns the first step.\n\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step. It starts a flow here, renders the\nstep it gets back, and submits the user's input with `submitFlowStep` (`POST /flows/{flow_id}/submit`) to\nget the next step. This call creates a new session implicitly, unless\n`session_id` is provided together with that session's `session_token`\n(for step-up or reauthentication on an existing session).\n\nThe browser `Origin` header selects which deployment serves this attempt.\nThe server checks the origin against the project's origin patterns and live\npreviews, and the deployment that origin serves is the target: the\nproject's newest primary deployment when it names a primary origin, or the\nnewest live deployment to a preview URL. A\ndeployment is a release, the immutable bundle of the project's\nconfiguration, made live at an origin. The deployment's release supplies\nflow definitions, user schemas and branding. The resolved deployment is\nsealed into the flow's cookie so later steps keep the same\nconfiguration.\n\n- An origin that matches no pattern answers `403` with\n  `proj.origin_not_allowed`, including when the project lists no origins.\n  Add the origin with `addProjectOrigin`.\n- An origin that matches a preview pattern with no live preview answers\n  `403` with `proj.preview_not_live`: no login config is live there.\n- Nothing deployed to a listed origin or a live preview answers `409`\n  with `rel.not_deployed`. Apply a login config with `applyLoginConfig`:\n  it serves every primary origin, and a primary origin added later serves\n  the live config as soon as it is added.\n- A loopback origin the project does not list answers `409` with\n  `rel.not_deployed` too, as no deployment can name it. Add it as a\n  primary origin with `addProjectOrigin`.\n- A revoked release answers `409` with `rel.revoked`.\n\nA request with no `Origin` passes the check, and so does the server's own\norigin, from which its console previews a project's login. Both are served\nthe project's newest primary deployment unless the project lists that\norigin; with no primary deployment they answer `409` with\n`rel.no_default`. A loopback origin passes the check and is its own\ntarget. A step submitted from the server's own origin is still refused\nunless the project lists it.\n\nThe response contains an `id` field, the flow handle. Use it as the path\nparameter for all subsequent `/flows/{flow_id}/submit` calls.\n\nThe response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`,\ncontaining the flow's orchestration state (current step, collected\ndata, history). The server is stateless between requests: all flow state\nlives in this cookie. The browser sends it automatically on subsequent\nrequests. Each flow has a cookie of its own, so two sign-ins in one\nbrowser do not end each other. A browser keeps at most three: starting\na flow deletes the oldest flow cookies the request carried beyond that,\nand ends their flows.\n\nA flow for an authorization request can end as it starts: the step is\nterminal, with `complete: redirect`, and no cookie is set, since nothing\nis left to continue. See `auth_request_id`.\n",
         "tags": [
           "Flows"
         ],
@@ -2680,7 +2680,7 @@
                     "summary": "Preview pattern matched but no live preview",
                     "value": {
                       "code": "proj.preview_not_live",
-                      "message": "no live preview for https://acme-k3x9v2-acmeinc.vercel.app; run zitadel preview on this branch"
+                      "message": "no live preview for https://acme-k3x9v2-acmeinc.vercel.app"
                     }
                   }
                 }
@@ -3192,7 +3192,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Complete an authentication attempt and create a handoff token",
-        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this after every required factor is verified and\nthe attempt is in `completed` state. Otherwise it answers `409` with\n`att.not_completed`: verify the remaining factors, then call again.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n",
+        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this after every required factor is verified and\nthe attempt is in `completed` state. Otherwise it answers `409` with\n`att.not_completed`: verify the remaining factors, then call again.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the login config that `applyLoginConfig` publishes.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -4393,7 +4393,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Exchange a handoff token for a session",
-        "description": "Exchanges a handoff token for a session and a `session_token`.\n\nA handoff token is the short-lived, single-use credential that\n`createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) returns as `handoff_token` once an authentication attempt is\ncomplete. This call consumes it. It is the last step of the sign-in sequence:\ncreate the attempt, issue a challenge, verify the proof, create the handoff,\nexchange it.\n\nThe server resolves the originating authentication attempt from the token and then:\n\n| Originating authentication attempt | Outcome |\n|---|---|\n| No `session_id` | A new authenticated session is **created**. |\n| `session_id` points to an anonymous session | Existing session is **upgraded**: user and factors written in, lifetime reset to the full session lifetime. |\n| `session_id` points to an active session (step-up) | Existing session is **upgraded**: new factors merged, `assurance_levels[]` expanded. |\n\nThe response shape is identical in all three cases.\n\nThe `session_token` supersedes any previously issued `session_token` for the\nsame session. Clients must replace their stored token at this point.\n\nRequires a project service key (OAuth2 client credentials). The project comes\nfrom the project secret. A query `project_id` that disagrees answers `403`\nwith `proj.mismatch`.\n\nThe exchange resolves a deployment the same way as other runtime operations.\nA deployment makes a release live, and a release is the configuration that\n`zitadel deploy` publishes. With no browser `Origin` and\nnothing deployed to the resolved target, the response is `409` with\n`rel.not_deployed`: run `zitadel deploy`, then retry. A revoked release\nanswers `409` with `rel.revoked`.\n",
+        "description": "Exchanges a handoff token for a session and a `session_token`.\n\nA handoff token is the short-lived, single-use credential that\n`createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) returns as `handoff_token` once an authentication attempt is\ncomplete. This call consumes it. It is the last step of the sign-in sequence:\ncreate the attempt, issue a challenge, verify the proof, create the handoff,\nexchange it.\n\nThe server resolves the originating authentication attempt from the token and then:\n\n| Originating authentication attempt | Outcome |\n|---|---|\n| No `session_id` | A new authenticated session is **created**. |\n| `session_id` points to an anonymous session | Existing session is **upgraded**: user and factors written in, lifetime reset to the full session lifetime. |\n| `session_id` points to an active session (step-up) | Existing session is **upgraded**: new factors merged, `assurance_levels[]` expanded. |\n\nThe response shape is identical in all three cases.\n\nThe `session_token` supersedes any previously issued `session_token` for the\nsame session. Clients must replace their stored token at this point.\n\nRequires a project service key (OAuth2 client credentials). The project comes\nfrom the project secret. A query `project_id` that disagrees answers `403`\nwith `proj.mismatch`.\n\nThe exchange resolves a deployment the same way as other runtime operations.\nA deployment makes a release live, and a release is the login config\nthat `applyLoginConfig` publishes. With no browser `Origin` and\nnothing deployed to the resolved target, the response is `409` with\n`rel.not_deployed`: apply a login config with `applyLoginConfig`, then\nretry. A revoked release\nanswers `409` with `rel.revoked`.\n",
         "tags": [
           "Sessions"
         ],
@@ -4479,7 +4479,7 @@
             }
           },
           "409": {
-            "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), or the\nrelease of that deployment is revoked (`rel.revoked`). For\n`rel.not_deployed`, run `zitadel deploy` and retry.\n",
+            "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), or the\nrelease of that deployment is revoked (`rel.revoked`). For\n`rel.not_deployed`, apply a login config with `applyLoginConfig` and\nretry.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -9203,14 +9203,15 @@
         "x-zitadel-agent-schema": "shallow",
         "x-zitadel-agent-note": "Read skill://zitadel-login-config/SKILL.md first; it holds each kind's fields and worked examples. Send only what changes; it is live on return.",
         "summary": "Apply a change to the login config",
-        "description": "Changes the project's login config and makes it live on every origin of\nthe project, in one call. There is no build and no deploy step.\n\nSend only what changes. Each resource in `set` replaces the live\nresource of the same kind and handle (a schema's `objectType`, a flow's\n`name`, an identity provider's or application's `slug`, a policy's\n`policy`), or adds one. `remove` drops resources. Everything else stays\nas it is live. Resources reference each other by handle: a flow names\nits user schema by `objectType`, a flow step offers identity providers\nby `slug`.\n\nThe whole config is checked before anything goes live, as one: a flow\nagainst the schema it names, every reference against what it names. A\nfailure answers `400` with `rel.invalid` and changes nothing that\nserves; `details.resources` lists each resource that failed.\n\nPass `expected_version` to apply only on top of the version you read.\nA config identical to the live one answers `200` and changes nothing.\nUndo the last change with `undoLoginConfig`\n(`POST /login_config/undo`).\n\nApplying writes revisions, so besides `release.write` it needs the write\nscope of every kind `set` carries: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`.\n",
+        "description": "Changes the project's login config and makes it live on every origin of\nthe project, in one call. There is no build and no deploy step.\n\nSend only what changes. Each resource in `set` replaces the live\nresource of the same kind and handle (a schema's `objectType`, a flow's\n`name`, an identity provider's or application's `slug`, a policy's\n`policy`), or adds one. `remove` drops resources. Everything else stays\nas it is live. Resources reference each other by handle: a flow names\nits user schema by `objectType`, a flow step offers identity providers\nby `slug`.\n\nThe whole config is checked before anything goes live, as one: a flow\nagainst the schema it names, every reference against what it names. A\nfailure answers `400` with `rel.invalid` and changes nothing that\nserves; `details.resources` lists each resource that failed.\n\nPass `expected_version` to apply only on top of the version you read.\nA config identical to the live one answers `200` and changes nothing.\nUndo the last change with `undoLoginConfig`\n(`POST /login_config/undo`).\n\nApplying writes revisions and makes them live, so besides\n`release.write` and `deployment.write` it needs the write scope of every\nkind `set` carries or `remove` names: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`.\n",
         "tags": [
           "Login Config"
         ],
         "security": [
           {
             "oauth2": [
-              "release.write"
+              "release.write",
+              "deployment.write"
             ]
           }
         ],
@@ -9227,38 +9228,20 @@
                 "$ref": "#/components/schemas/apply-login-config-request"
               },
               "examples": {
-                "passkeyFirst": {
-                  "summary": "Turn on passkeys for the default user schema",
+                "longerPasswords": {
+                  "summary": "Require passwords of 20 characters or more",
                   "value": {
                     "set": {
-                      "schemas": [
+                      "policies": [
                         {
-                          "kind": "user-schema",
-                          "objectType": "human-user",
-                          "metaSchema": "https://auth.acme.com/user-schema.json",
-                          "x-identifier": "email",
-                          "x-auth-methods": {
-                            "password": {
-                              "enabled": true
-                            },
-                            "passkey": {
-                              "enabled": true
-                            }
-                          },
-                          "type": "object",
-                          "required": [
-                            "email"
-                          ],
-                          "properties": {
-                            "email": {
-                              "type": "string",
-                              "format": "email"
-                            }
+                          "policy": "password",
+                          "config": {
+                            "min_length": 20
                           }
                         }
                       ]
                     },
-                    "message": "turn on passkeys"
+                    "message": "passwords of 20 or more"
                   }
                 }
               }
@@ -9296,16 +9279,16 @@
       "post": {
         "operationId": "undoLoginConfig",
         "x-zitadel-surface": "runtime",
-        "x-zitadel-destructive": true,
         "summary": "Undo the last login config change",
-        "description": "Makes the login config live before the current one live again, on every\norigin of the project. Undoing twice goes back two changes; a change\nthat only served the same config on a new origin is no change of its\nown.\n\nPass `expected_version` to undo only while the version you read is live.\n",
+        "description": "Makes the login config live before the current one live again, on every\norigin of the project. Undoing twice goes back two changes; a change\nthat only served the same config on a new origin is no change of its\nown.\n\nPass `expected_version` to undo only while the version you read is live.\n\nAn undo may change any kind the config holds, so besides\n`release.write` and `deployment.write` it needs the write scope of every\nkind: `schema.write`, `flow_definition.write`, `branding.write`,\n`idp.write`, `application.write`, `policy.write` and\n`oauth_settings.write`.\n",
         "tags": [
           "Login Config"
         ],
         "security": [
           {
             "oauth2": [
-              "release.write"
+              "release.write",
+              "deployment.write"
             ]
           }
         ],
@@ -15993,7 +15976,7 @@
         ]
       },
       "proj-preview_not_live": {
-        "description": "No live preview for this origin; run zitadel preview on this branch\n\nError code: proj.preview_not_live\n",
+        "description": "No live preview for this origin\n\nError code: proj.preview_not_live\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -24568,14 +24551,14 @@
           },
           "origins": {
             "type": "array",
-            "description": "The origins this config is live on: the project's origins. Add one\nwith `addProjectOrigin` (`POST /projects/{project_id}/origins`); the\nconfig is live on it at once.\n",
+            "description": "The origins this config is live on: the project's origins. Add one\nwith the MCP server's `addProjectOrigin` tool; the config is live on\nit at once.\n",
             "items": {
               "type": "string"
             }
           },
           "resources": {
             "type": "array",
-            "description": "The resources of the config, each with the revision live. Read the\nlive revision by its `revision_id`: a schema's is its `$id`, which\n`listSchemas` lists; a flow's is the `flow_definition_id` of\n`getFlowDefinition`; a branding's the `branding_id` of `getBranding`;\na policy's, an identity provider's and an application's go to\n`getPolicyRevision`, `getIdpRevision` and `getApplicationRevision`.\n`getPolicy`, `getIdp` and `getApplication` answer the newest\nrevision, which is not always the live one.\n",
+            "description": "The resources of the config, each with the revision live. Read the\nlive revision by its `revision_id` with the MCP server's tools, which\nthis reference does not list: a schema's is its `$id`, which\n`listSchemas` lists; a flow's is the `flow_definition_id` of\n`getFlowDefinition`; a branding's the `branding_id` of `getBranding`;\na policy's, an identity provider's and an application's go to\n`getPolicyRevision`, `getIdpRevision` and `getApplicationRevision`.\n`getPolicy`, `getIdp` and `getApplication` answer the newest\nrevision, which is not always the live one.\n",
             "items": {
               "$ref": "#/components/schemas/release-pointer"
             }
@@ -30635,7 +30618,7 @@
         "summary": "proj.preview_not_live",
         "value": {
           "code": "proj.preview_not_live",
-          "message": "no live preview for this origin; run zitadel preview on this branch"
+          "message": "no live preview for this origin"
         }
       },
       "rel-no_default": {
@@ -41940,6 +41923,9 @@
                   "$ref": "#/components/schemas/rel-project_not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
                   "$ref": "#/components/schemas/rel-revision_unpinnable"
                 },
                 {
@@ -41982,6 +41968,7 @@
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "rel.permission_denied": "#/components/schemas/rel-permission_denied",
                   "rel.project_not_found": "#/components/schemas/rel-project_not_found",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
                   "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
                   "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -42062,6 +42049,9 @@
               },
               "rel.project_not_found": {
                 "$ref": "#/components/examples/rel-project_not_found"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
               },
               "rel.revision_unpinnable": {
                 "$ref": "#/components/examples/rel-revision_unpinnable"

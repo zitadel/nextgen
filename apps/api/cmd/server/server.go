@@ -562,7 +562,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if defaultProject != nil {
 		slog.Info("default project resolved", slog.String("project_id", defaultProject.ID))
 	} else {
-		slog.Info("no project exists yet; the first project created (e.g. by `zitadel setup`) becomes the default")
+		slog.Info("no project exists yet; the first project created (e.g. by the MCP tool `createProject`) becomes the default")
 	}
 
 	// ── HTTP Server ─────────────────
@@ -738,7 +738,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off.
 	var mounts []muxMount
 	if cfg.MCP.Enabled {
-		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
+		accountPage := ""
+		if cfg.Server.ConsoleEnabled {
+			accountPage = strings.TrimSuffix(cfg.Server.ConsolePath, "/") + "/account"
+		}
+		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery, accountPage))
 	}
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
@@ -1554,7 +1558,7 @@ type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Ha
 // token nor a session cookie. Each tool call is the operation's own request
 // to the API behind the whole chain, with the caller's credential, so it is
 // authorized, limited and recorded as that request is over HTTP.
-func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount {
+func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery, accountPage string) muxMount {
 	return func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
 		handler, err := mcp.New(mcp.Config{
 			Version:    build.Version(),
@@ -1572,9 +1576,10 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
 			},
 			// What the client says it is, on the call's request.api event.
-			Annotate:  annotateMCPCall,
-			Logger:    slog.Default(),
-			Discovery: discovery,
+			Annotate:    annotateMCPCall,
+			Logger:      slog.Default(),
+			Discovery:   discovery,
+			AccountPage: accountPage,
 		})
 		if err != nil {
 			return fmt.Errorf("build the MCP endpoint: %w", err)

@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { closeSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,6 +19,12 @@ const STOP_GRACE_MS = 10_000;
 
 /** The file in the state dir that names the running server's pid. */
 const PID_FILE = "server.pid";
+
+// The line the server logs just before it binds its port. A failed bind ends
+// the process right after it, so a child still running a moment after this
+// line is the one answering.
+const LISTENING_LINE = "server listening for requests";
+const BIND_SETTLE_MS = 500;
 
 /**
  * Settings a local server gets unless the environment sets them: the server
@@ -74,14 +80,16 @@ export async function bootLocalServer(options: BootServerOptions = {}): Promise<
     const port = options.port ?? (await getFreePort());
     // localhost, not 127.0.0.1: a passkey needs a host name as its RP ID.
     const baseUrl = `http://localhost:${String(port)}`;
+    // The log is appended to across attempts: read only what this one wrote.
+    const logStart = logSize(logPath);
     const child = launch(binary, dir, port, baseUrl, logPath);
-    const outcome = await ready(child, baseUrl, timeoutMs);
+    const outcome = await ready(child, baseUrl, timeoutMs, () => attemptLog(logPath, logStart));
     if (outcome === "ready" && child.pid !== undefined) {
       const pid = child.pid;
       writeFileSync(join(dir, PID_FILE), String(pid), { mode: 0o600 });
       return booted(baseUrl, { port, pid, dir, logPath }, ownsDir && !options.keep);
     }
-    const log = await readFile(logPath, "utf8").catch(() => "");
+    const log = await attemptLog(logPath, logStart);
     if (outcome === "timeout") {
       await terminate(child.pid);
     }
@@ -89,8 +97,11 @@ export async function bootLocalServer(options: BootServerOptions = {}): Promise<
       continue;
     }
     // Keep the dir on failure: server.log inside it is the diagnostic.
+    const hint = log.includes(LISTENING_LINE)
+      ? ""
+      : ` The boot waits for the log line "${LISTENING_LINE}"; a log level above info hides it.`;
     throw new Error(
-      `the Zitadel server ${outcome === "timeout" ? `did not become ready in ${String(timeoutMs)}ms` : "exited before it was ready"}.\n` +
+      `the Zitadel server ${outcome === "timeout" ? `did not become ready in ${String(timeoutMs)}ms.${hint}` : "exited before it was ready."}\n` +
         `log: ${tail(log) || "(empty)"}\n` +
         `state dir kept for inspection: ${dir}`,
     );
@@ -154,10 +165,24 @@ function launch(
   }
 }
 
+function logSize(logPath: string): number {
+  try {
+    return statSync(logPath).size;
+  } catch {
+    return 0;
+  }
+}
+
+async function attemptLog(logPath: string, start: number): Promise<string> {
+  const bytes = await readFile(logPath).catch(() => Buffer.alloc(0));
+  return bytes.subarray(start).toString("utf8");
+}
+
 async function ready(
   child: ChildProcess,
   baseUrl: string,
   timeoutMs: number,
+  log: () => Promise<string>,
 ): Promise<"ready" | "exited" | "timeout"> {
   let exited = false;
   child.once("exit", () => {
@@ -173,8 +198,11 @@ async function ready(
     }
     try {
       const res = await fetch(`${baseUrl}/readyz`, { signal: AbortSignal.timeout(1000) });
-      if (res.ok) {
-        return "ready";
+      // Another process that took the port answers /readyz too: count it
+      // only once this child has reached its bind and is still running after.
+      if (res.ok && (await log()).includes(LISTENING_LINE)) {
+        await new Promise((resolve) => setTimeout(resolve, BIND_SETTLE_MS));
+        return exited ? "exited" : "ready";
       }
     } catch {
       // Not listening yet.

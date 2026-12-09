@@ -352,7 +352,12 @@ func (s *releaseService) getByContentHash(ctx context.Context, projectID, conten
 // loadContent reads each requested revision from the project; its handle
 // comes from the revision itself.
 func (s *releaseService) loadContent(ctx context.Context, projectID string, requested []CreateReleasePointer) (domain.ReleaseContent, error) {
-	stmts := s.v2Pool.Statements()
+	return s.loadContentOn(ctx, s.v2Pool.Statements(), projectID, requested)
+}
+
+// loadContentOn is loadContent on the given statements, so a build can read
+// the revisions it merges in its own transaction.
+func (s *releaseService) loadContentOn(ctx context.Context, stmts AllStatements, projectID string, requested []CreateReleasePointer) (domain.ReleaseContent, error) {
 	var content domain.ReleaseContent
 	for _, pointer := range requested {
 		switch pointer.Kind {

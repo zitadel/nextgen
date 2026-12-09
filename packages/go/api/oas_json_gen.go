@@ -26132,6 +26132,22 @@ func (s BuildReleaseErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case RelRevisionNotFoundBuildReleaseErrorResponse:
+		e.FieldStart("code")
+		e.Str("rel.revision_not_found")
+		{
+			s := s.RelRevisionNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case RelRevisionUnpinnableBuildReleaseErrorResponse:
 		e.FieldStart("code")
 		e.Str("rel.revision_unpinnable")
@@ -26310,6 +26326,9 @@ func (s *BuildReleaseErrorResponse) Decode(d *jx.Decoder) error {
 				case "rel.project_not_found":
 					s.Type = RelProjectNotFoundBuildReleaseErrorResponse
 					found = true
+				case "rel.revision_not_found":
+					s.Type = RelRevisionNotFoundBuildReleaseErrorResponse
+					found = true
 				case "rel.revision_unpinnable":
 					s.Type = RelRevisionUnpinnableBuildReleaseErrorResponse
 					found = true
@@ -26433,6 +26452,10 @@ func (s *BuildReleaseErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case RelProjectNotFoundBuildReleaseErrorResponse:
 		if err := s.RelProjectNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionNotFoundBuildReleaseErrorResponse:
+		if err := s.RelRevisionNotFound.Decode(d); err != nil {
 			return err
 		}
 	case RelRevisionUnpinnableBuildReleaseErrorResponse:

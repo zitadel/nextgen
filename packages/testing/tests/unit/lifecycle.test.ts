@@ -1,4 +1,5 @@
 import { access, mkdtemp, readFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -63,6 +64,39 @@ describe("bootLocalServer", () => {
       bootLocalServer({ serverBinary: fake.binPath, port: await getFreePort() }),
     ).rejects.toThrow(/address already in use/);
     expect(await fake.starts()).toHaveLength(1);
+  });
+
+  it("does not take another process answering on its port for its server", async () => {
+    const port = await getFreePort();
+    const other = createServer((_req, res) => {
+      res.end();
+    });
+    await new Promise<void>((resolve) => other.listen(port, "127.0.0.1", resolve));
+    try {
+      const fake = await fakeServerBin({ portInUseBeforeSuccess: 1, delayMs: 1000 });
+      await expect(bootLocalServer({ serverBinary: fake.binPath, port })).rejects.toThrow(
+        /exited before it was ready/,
+      );
+    } finally {
+      await new Promise((resolve) => other.close(resolve));
+    }
+  });
+
+  it("retries on the bind failure of the attempt itself, not an earlier one", async () => {
+    const fake = await fakeServerBin({ portInUseBeforeSuccess: 1 });
+    const dir = await mkdtemp(join(tmpdir(), "zitadel-testing-log-"));
+    await expect(
+      bootLocalServer({ serverBinary: fake.binPath, dir, port: await getFreePort() }),
+    ).rejects.toThrow(/address already in use/);
+
+    const failing = await fakeServerBin({ exitCode: 1 });
+    const error = (await bootLocalServer({ serverBinary: failing.binPath, dir }).then(
+      () => new Error("booted"),
+      (e: unknown) => e as Error,
+    )) as Error;
+    expect(error.message).toContain("boom: migration failed");
+    expect(error.message).not.toContain("address already in use");
+    expect(await failing.starts()).toHaveLength(1);
   });
 
   it("keeps the state dir and shows the log when the server exits", async () => {

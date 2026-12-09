@@ -2,4 +2,4 @@
 summary: proj.preview_not_live
 value:
   code: proj.preview_not_live
-  message: 'no live preview for this origin; run zitadel preview on this branch'
+  message: 'no live preview for this origin'

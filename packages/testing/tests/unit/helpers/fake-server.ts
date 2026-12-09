@@ -9,6 +9,8 @@ export interface FakeServerBehavior {
   exitCode?: number;
   /** Ignore SIGTERM, so only a SIGKILL ends it. */
   ignoreTerm?: boolean;
+  /** Wait this long before the bind, as the real server's migrations do. */
+  delayMs?: number;
 }
 
 export interface FakeServer {
@@ -33,17 +35,21 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.sta
 env.PID = String(process.pid);
 fs.appendFileSync(${JSON.stringify(recordPath)}, JSON.stringify(env) + "\\n");
 const starts = fs.readFileSync(${JSON.stringify(recordPath)}, "utf8").trim().split("\\n").length;
-if (starts <= ${JSON.stringify(behavior.portInUseBeforeSuccess ?? 0)}) {
-  console.error("listen tcp " + env.NEXTGEN_SERVER_ADDRESS + ": bind: address already in use");
-  process.exit(1);
-}
-if (${JSON.stringify(behavior.exitCode ?? null)} !== null) {
-  console.error("boom: migration failed");
-  process.exit(${JSON.stringify(behavior.exitCode ?? 0)});
-}
-if (${JSON.stringify(behavior.ignoreTerm ?? false)}) process.on("SIGTERM", () => {});
-const [host, port] = env.NEXTGEN_SERVER_ADDRESS.split(":");
-http.createServer((req, res) => { res.statusCode = req.url === "/readyz" ? 200 : 404; res.end(); }).listen(Number(port), host);
+setTimeout(() => {
+  if (${JSON.stringify(behavior.exitCode ?? null)} !== null) {
+    console.error("boom: migration failed");
+    process.exit(${JSON.stringify(behavior.exitCode ?? 0)});
+  }
+  // The real server logs this line, then binds.
+  console.error('level=INFO msg="server listening for requests" address=' + env.NEXTGEN_SERVER_ADDRESS);
+  if (starts <= ${JSON.stringify(behavior.portInUseBeforeSuccess ?? 0)}) {
+    console.error("listen tcp " + env.NEXTGEN_SERVER_ADDRESS + ": bind: address already in use");
+    process.exit(1);
+  }
+  if (${JSON.stringify(behavior.ignoreTerm ?? false)}) process.on("SIGTERM", () => {});
+  const [host, port] = env.NEXTGEN_SERVER_ADDRESS.split(":");
+  http.createServer((req, res) => { res.statusCode = req.url === "/readyz" ? 200 : 404; res.end(); }).listen(Number(port), host);
+}, ${JSON.stringify(behavior.delayMs ?? 0)});
 `;
   await writeFile(binPath, script);
   await chmod(binPath, 0o755);
