@@ -1509,7 +1509,13 @@ export class ZitadelLogin extends ZitadelSurface {
     };
 
     let raw: string;
-    const prepared = prepareContext(engine, context, this.resolveLocale());
+    let prepared: ReturnType<typeof prepareContext>;
+    try {
+      prepared = prepareContext(engine, context, this.resolveLocale());
+    } catch (error) {
+      console.error("[zitadel-login] Preparing the step failed:", error);
+      return `<zl-alert severity="error">We couldn't render this step.</zl-alert>`;
+    }
     try {
       if (tenantSource) {
         const compiled =
