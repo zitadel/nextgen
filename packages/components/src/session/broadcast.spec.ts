@@ -47,6 +47,10 @@ interface BroadcastFixtures extends OtherTabFixtures {
   listening: Listening;
 }
 
+/**
+ * The Vitest `it`, extended with the other tab and the real channels a test
+ * starts broadcasts on.
+ */
 const it = base.extend<BroadcastFixtures>({
   otherTab,
   // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern

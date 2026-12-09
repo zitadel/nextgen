@@ -48,6 +48,10 @@ import { en } from "./locales/en.js";
 
 const API_BASE = "https://flow.test.invalid";
 
+/**
+ * The Vitest `it`, extended with the other tab that hears what this one
+ * announces.
+ */
 const it = base.extend<OtherTabFixtures>({
   otherTab,
 });

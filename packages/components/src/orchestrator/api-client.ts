@@ -120,6 +120,7 @@ export async function exchangeSession(
  * @param client - The API client to send the read with.
  * @param projectId - The project whose session to read; empty reads any.
  * @returns The session, or `null` when it belongs to another project.
+ * @throws {ApiError} When the read fails for any other reason.
  */
 export async function getSession(
   client: ZitadelClient,

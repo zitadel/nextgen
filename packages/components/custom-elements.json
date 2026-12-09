@@ -9436,7 +9436,7 @@
               "name": "signOut",
               "return": {
                 "type": {
-                  "text": "Promise<boolean>"
+                  "text": ""
                 }
               },
               "parameters": [
@@ -9445,10 +9445,11 @@
                   "optional": true,
                   "type": {
                     "text": "() => void"
-                  }
+                  },
+                  "description": "Called once the session is revoked, before\n`zitadel-signout` fires; `<zitadel-logout>` uses it to close its menu."
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays. Once revoked, a read still running is\nstopped, so its answer cannot show the user again."
+              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays. Once revoked, a\nread still running is stopped, so its answer cannot show the user again."
             },
             {
               "kind": "method",

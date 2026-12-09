@@ -167,8 +167,12 @@ export class SessionController implements ReactiveController {
    * The revoke is sent whatever the identity read found, since the cookie may
    * have changed since: a session that is already gone, or one of another
    * project that the server refuses to revoke, leaves nobody signed in here, so
-   * sign-out completes and the other project's session stays. Once revoked, a read still running is
-   * stopped, so its answer cannot show the user again.
+   * sign-out completes and the other project's session stays. Once revoked, a
+   * read still running is stopped, so its answer cannot show the user again.
+   *
+   * @param onRevoked - Called once the session is revoked, before
+   *   `zitadel-signout` fires; `<zitadel-logout>` uses it to close its menu.
+   * @returns `true` once the session is revoked, `false` when sign-out failed.
    */
   async signOut(onRevoked?: () => void): Promise<boolean> {
     this.loading = true;

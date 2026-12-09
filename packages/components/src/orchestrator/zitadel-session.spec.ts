@@ -44,6 +44,9 @@ let sessionStatus = 200;
 let revokeStatus = 204;
 let csrfStatus = 200;
 const getLog: string[] = [];
+/**
+ * The session endpoint the held read answers on.
+ */
 const SESSION_URL = `${API_BASE}/api/v1/sessions/me`;
 
 /**
@@ -154,6 +157,10 @@ interface SessionFixtures extends OtherTabFixtures {
   heldRead: HeldRead;
 }
 
+/**
+ * The Vitest `it`, extended with the other tab and a session read the test
+ * holds until it releases it.
+ */
 const it = base.extend<SessionFixtures>({
   otherTab,
   // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
