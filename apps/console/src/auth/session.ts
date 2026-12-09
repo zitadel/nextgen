@@ -150,16 +150,24 @@ export async function fetchSession(): Promise<ConsoleSession | null> {
   try {
     session = await readSession();
   } catch (cause) {
-    // The session is gone, and with it the token and the reads cached for it.
-    if (cause instanceof ApiError && cause.status === 401) {
-      invalidateSessionCache();
-      return null;
+    // A server that could not answer, or a region that refused the request on
+    // its way (a `cell.` reason other than a 401's, such as an edge that does
+    // not keep the origin), says nothing about the session and keeps
+    // everything cached for it.
+    const body = cause instanceof ApiError ? cause.body : undefined;
+    const reason = (body as { details?: { reason?: unknown } } | undefined)?.details?.reason;
+    if (
+      !(cause instanceof ApiError) ||
+      cause.status >= 500 ||
+      cause.status === 429 ||
+      (cause.status !== 401 && typeof reason === "string" && reason.startsWith("cell."))
+    ) {
+      throw cause;
     }
-    // Any other refusal is an answer about this session: there is none to use.
-    if (cause instanceof ApiError && cause.status < 500 && cause.status !== 429) return null;
-    // The server could not answer. That says nothing about the session and
-    // keeps everything cached for it.
-    throw cause;
+    // Any other refusal is an answer about this session: there is none to
+    // use. A 401 says it is gone, with the token and the reads cached for it.
+    if (cause.status === 401) invalidateSessionCache();
+    return null;
   }
   if (reloading) return startOver();
   if (!session || session.state !== "active" || !session.user_id) {

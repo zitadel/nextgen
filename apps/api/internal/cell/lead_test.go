@@ -49,7 +49,7 @@ func TestTheLeadsCellHandsTheControlPlaneItsPath(t *testing.T) {
 	h := wrap(withLocal(Config{Self: "eu1", Lead: "eu1", Base: "https://edge.example", Secret: []byte("hop-secret")}, cp),
 		http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
 
-	for _, path := range []string{"/cp/api/v1/users/me?x=1", "/eu1/cp/api/v1/users/me?x=1"} {
+	for _, path := range []string{"/cp/api/v1/platform/me?x=1", "/eu1/cp/api/v1/platform/me?x=1"} {
 		got, body = nil, ""
 		r := httptest.NewRequest(http.MethodPost, "https://app.example"+path, strings.NewReader("payload"))
 		r.Header.Set(RelayedHeader, "signed")
@@ -60,7 +60,7 @@ func TestTheLeadsCellHandsTheControlPlaneItsPath(t *testing.T) {
 		assert.Equal(t, http.StatusCreated, w.Code, path)
 		assert.Equal(t, "cp", w.Header().Get("X-From"), path)
 		assert.Equal(t, "answer", w.Body.String(), path)
-		assert.Equal(t, "/cp/api/v1/users/me", got.URL.Path, path)
+		assert.Equal(t, "/cp/api/v1/platform/me", got.URL.Path, path)
 		assert.Equal(t, "x=1", got.URL.RawQuery, path)
 		assert.Equal(t, "app.example", got.Host, path)
 		assert.Equal(t, "signed", got.Header.Get(RelayedHeader), path)
@@ -123,7 +123,7 @@ func TestACellSendsWhatWasTheServersToTheLead(t *testing.T) {
 	for _, tc := range []struct{ name, method, path, auth string }{
 		{"project create", http.MethodPost, "/api/v1/projects", ""},
 		{"platform project create", http.MethodPost, "/api/v1/projects", ""},
-		{"platform call with a project secret", http.MethodGet, "/api/v1/platform/users/me", "Bearer zsk_proj_1.a.b.c.d.e"},
+		{"platform call with a project secret", http.MethodGet, "/api/v1/platform/me", "Bearer zsk_proj_1.a.b.c.d.e"},
 	} {
 		got = nil
 		r := httptest.NewRequest(tc.method, "https://app.example"+tc.path, strings.NewReader("{}"))
@@ -197,7 +197,7 @@ func TestTheLeadsCellGivesTheControlPlaneTheCallersHost(t *testing.T) {
 	cfg := withLocal(Config{Self: "eu1", Lead: "eu1", Base: "https://edge.example", Secret: []byte("hop-secret")}, cp)
 	h := wrap(cfg, http.NotFoundHandler())
 
-	r := httptest.NewRequest(http.MethodGet, "https://lead.example/eu1/cp/api/v1/users/me", nil)
+	r := httptest.NewRequest(http.MethodGet, "https://lead.example/eu1/cp/api/v1/platform/me", nil)
 	r.Header.Set(HostHeader, cfg.signHost(ControlPlanePath, "app.example", time.Now()))
 	h.ServeHTTP(httptest.NewRecorder(), r)
 	require.NotNil(t, got)
@@ -206,7 +206,7 @@ func TestTheLeadsCellGivesTheControlPlaneTheCallersHost(t *testing.T) {
 	assert.Empty(t, got.Header.Get(HostHeader))
 
 	got = nil
-	r = httptest.NewRequest(http.MethodGet, "https://lead.example/eu1/cp/api/v1/users/me", nil)
+	r = httptest.NewRequest(http.MethodGet, "https://lead.example/eu1/cp/api/v1/platform/me", nil)
 	r.Header.Set(HostHeader, "evil.example 1 forged")
 	h.ServeHTTP(httptest.NewRecorder(), r)
 	require.NotNil(t, got)
@@ -266,9 +266,9 @@ func TestTheControlPlaneAloneTakesTheLeadsPath(t *testing.T) {
 
 	// The edge's own requests reach it as they came.
 	got = nil
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "https://app.example/api/v1/users/me", nil))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "https://app.example/api/v1/platform/me", nil))
 	require.NotNil(t, got)
-	assert.Equal(t, "/api/v1/users/me", got.URL.Path)
+	assert.Equal(t, "/api/v1/platform/me", got.URL.Path)
 	assert.Equal(t, "app.example", got.Host)
 }
 

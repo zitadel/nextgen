@@ -24,11 +24,12 @@ type fakePlatformData struct {
 	src        cell.PlatformSource
 	neg        map[string]bool
 	epoch      time.Time
+	epochErr   error
 	overBudget bool
 }
 
 func (f *fakePlatformData) Source(context.Context) cell.PlatformSource { return f.src }
-func (f *fakePlatformData) Confirm(_ cell.ConfirmKind, key string) cell.ConfirmVerdict {
+func (f *fakePlatformData) Confirm(_ cell.ConfirmKind, _, key string) cell.ConfirmVerdict {
 	switch {
 	case f.neg[key]:
 		return cell.ConfirmKnownNegative
@@ -37,8 +38,8 @@ func (f *fakePlatformData) Confirm(_ cell.ConfirmKind, key string) cell.ConfirmV
 	}
 	return cell.ConfirmAsk
 }
-func (f *fakePlatformData) ConfirmedNegative(key string)      { f.neg[key] = true }
-func (f *fakePlatformData) EpochAt(context.Context) time.Time { return f.epoch }
+func (f *fakePlatformData) ConfirmedNegative(key string)               { f.neg[key] = true }
+func (f *fakePlatformData) EpochAt(context.Context) (time.Time, error) { return f.epoch, f.epochErr }
 
 // A credential the copy refuses is looked at once more on the primary; the
 // primary's answer wins, its refusal is remembered, and a primary that cannot
@@ -115,18 +116,72 @@ func TestCellPlatformConfirmsARefusalOnThePrimary(t *testing.T) {
 	assert.Equal(t, []string{"primary"}, asked, "a stale copy is not read at all")
 }
 
+// fixedAccessTokens answers every access token with err.
+type fixedAccessTokens struct {
+	err   error
+	asked *int
+}
+
+func (f fixedAccessTokens) Verify(context.Context, string) (*service.AccessToken, error) {
+	*f.asked++
+	return nil, f.err
+}
+
+// An access token the copy refuses is looked at on the primary only when the
+// copy may not know enough: the key it names, or its grant or session. A
+// signature, issuer or expiry that fails on a key the copy has fails on the
+// primary too, so a made-up token on a known key spends no second look.
+func TestCellPlatformLooksAgainOnlyAtAnAccessTokenTheCopyMayNotKnow(t *testing.T) {
+	const token = "eyJhbGciOiJFZERTQSIsImtpZCI6ImsxIiwidHlwIjoiYXQrand0In0.e30.AAAA"
+	for _, tt := range []struct {
+		name        string
+		copyErr     error
+		wantPrimary int
+	}{
+		{name: "a bad signature on a key the copy has", copyErr: domain.ErrInvalidToken()},
+		{name: "a key the copy does not have", copyErr: domain.ErrInvalidToken().WithParent(service.ErrUnknownSigningKey), wantPrimary: 1},
+		{name: "a grant the copy does not have", copyErr: domain.ErrTokenRevoked(), wantPrimary: 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var copyAsked, primaryAsked int
+			cp := &CellPlatform{
+				platform:          &fakePlatformData{neg: map[string]bool{}},
+				platformProjectID: "proj_platform",
+				reader:            CellPlatformSide{AccessTokens: fixedAccessTokens{err: tt.copyErr, asked: &copyAsked}},
+				primary:           CellPlatformSide{AccessTokens: fixedAccessTokens{err: domain.ErrInvalidToken(), asked: &primaryAsked}},
+			}
+			_, err := cellPlatformAccessTokens{cp: cp}.Verify(t.Context(), token)
+			assert.True(t, isRejectedToken(err))
+			assert.Equal(t, 1, copyAsked)
+			assert.Equal(t, tt.wantPrimary, primaryAsked)
+		})
+	}
+}
+
 // A platform credential issued before the platform epoch was last raised is
-// refused; a project's own and one without a creation time are not.
+// refused; a project's own and one without a creation time are not. While
+// no epoch can be read, a platform credential is answered 503.
 func TestCellPlatformEpochRefusesOlderPlatformCredentials(t *testing.T) {
 	ctx := context.Background()
 	epoch := time.Now().Add(-time.Minute)
-	cp := &CellPlatform{platform: &fakePlatformData{epoch: epoch}, platformProjectID: "proj_platform"}
-	assert.True(t, cp.beforeEpoch(ctx, &domain.Token{ProjectID: "proj_platform", CreatedAt: epoch.Add(-time.Second)}))
-	assert.False(t, cp.beforeEpoch(ctx, &domain.Token{ProjectID: "proj_platform", CreatedAt: epoch.Add(time.Second)}))
-	assert.False(t, cp.beforeEpoch(ctx, &domain.Token{ProjectID: "proj_other", CreatedAt: epoch.Add(-time.Second)}))
-	assert.False(t, cp.beforeEpoch(ctx, &domain.Token{ProjectID: "proj_platform"}))
-	never := &CellPlatform{platform: &fakePlatformData{epoch: time.Unix(0, 0)}, platformProjectID: "proj_platform"}
-	assert.False(t, never.beforeEpoch(ctx, &domain.Token{ProjectID: "proj_platform", CreatedAt: epoch}), "an epoch never raised refuses nothing")
+	pf := &fakePlatformData{epoch: epoch}
+	cp := &CellPlatform{platform: pf, platformProjectID: "proj_platform"}
+	refused := func(t *domain.Token) bool {
+		_, err := cp.epoch().check(ctx, t, nil)
+		return errors.Is(err, domain.ErrTokenRevoked())
+	}
+	assert.True(t, refused(&domain.Token{ProjectID: "proj_platform", CreatedAt: epoch.Add(-time.Second)}))
+	assert.False(t, refused(&domain.Token{ProjectID: "proj_platform", CreatedAt: epoch.Add(time.Second)}))
+	assert.False(t, refused(&domain.Token{ProjectID: "proj_other", CreatedAt: epoch.Add(-time.Second)}))
+	assert.False(t, refused(&domain.Token{ProjectID: "proj_platform"}))
+	pf.epoch = time.Unix(0, 0)
+	assert.False(t, refused(&domain.Token{ProjectID: "proj_platform", CreatedAt: epoch}), "an epoch never raised refuses nothing")
+
+	pf.epochErr = cell.ErrPlatformUnavailable()
+	_, err := cp.epoch().check(ctx, &domain.Token{ProjectID: "proj_platform", CreatedAt: epoch}, nil)
+	assert.ErrorIs(t, err, domain.ErrUnavailable(), "no epoch read: 503, never the credential")
+	_, err = cp.epoch().check(ctx, &domain.Token{ProjectID: "proj_other", CreatedAt: epoch}, nil)
+	assert.NoError(t, err, "a project's own credential needs no epoch")
 }
 
 // recordingTokens is a token service that names itself on every token it is
@@ -232,7 +287,7 @@ func TestTheControlPlaneRefusesPlatformCredentialsBeforeTheEpoch(t *testing.T) {
 	platformSession := domain.SessionTokenString("proj_platform", "tkn_1", secret)
 
 	for _, created := range []time.Time{epoch.Add(-time.Second), epoch.Add(time.Second)} {
-		s := NewSecurityHandler(createdTokens{created: created}).WithPlatformProject("proj_platform").
+		s := NewSecurityHandler(PlatformEpochTokens(createdTokens{created: created}, "proj_platform", at)).WithPlatformProject("proj_platform").
 			WithPersonalAccessTokens(createdPATs(created)).WithPlatformEpoch(at)
 		_, err := s.tokenService.IntrospectToken(t.Context(), platformSession)
 		_, perr := s.personalAccessTokens.Verify(t.Context(), "zpat_x")
@@ -248,12 +303,10 @@ func TestTheControlPlaneRefusesPlatformCredentialsBeforeTheEpoch(t *testing.T) {
 	}
 
 	epochErr = assert.AnError
-	s := NewSecurityHandler(createdTokens{created: epoch.Add(time.Second)}).WithPlatformProject("proj_platform").WithPlatformEpoch(at)
-	_, err = s.tokenService.IntrospectToken(t.Context(), platformSession)
+	_, err = PlatformEpochTokens(createdTokens{created: epoch.Add(time.Second)}, "proj_platform", at).IntrospectToken(t.Context(), platformSession)
 	assert.ErrorIs(t, err, domain.ErrUnavailable())
 	assert.False(t, isRejectedToken(err))
 
-	plain := NewSecurityHandler(createdTokens{created: epoch.Add(-time.Second)}).WithPlatformEpoch(nil)
-	_, err = plain.tokenService.IntrospectToken(t.Context(), platformSession)
+	_, err = PlatformEpochTokens(createdTokens{created: epoch.Add(-time.Second)}, "proj_platform", nil).IntrospectToken(t.Context(), platformSession)
 	assert.NoError(t, err, "a server without cells has no epoch")
 }

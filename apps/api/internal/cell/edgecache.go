@@ -44,9 +44,10 @@ func credentialed(r *http.Request, h http.Header) bool {
 }
 
 // limitEdgeCaching rewrites an answer's caching headers so no shared cache
-// (Vercel's CDN, a proxy) keeps it, unless the project's policy is global
-// and the answer is nobody's own. A browser may still keep its own copy.
-// It runs before the headers are written.
+// (Vercel's CDN, which reads CDN-Cache-Control, or one that reads only
+// Cache-Control, such as CloudFront) keeps it, unless the project's policy
+// is global and the answer is nobody's own. A browser may still keep its own
+// copy of an answer that says so. It runs before the headers are written.
 func limitEdgeCaching(r *http.Request, h http.Header, policy, projectJurisdiction string) {
 	if policy != "" {
 		h.Set(EdgeCacheHeader, policy)
@@ -61,6 +62,8 @@ func limitEdgeCaching(r *http.Request, h http.Header, policy, projectJurisdictio
 	h.Del("Surrogate-Control")
 	if cc := h.Get("Cache-Control"); cc != "" {
 		h.Set("Cache-Control", privateCacheControl(cc))
+	} else {
+		h.Set("Cache-Control", "private, no-store")
 	}
 	h.Set("CDN-Cache-Control", "no-store")
 }

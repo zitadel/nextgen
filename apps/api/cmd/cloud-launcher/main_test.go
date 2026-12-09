@@ -31,6 +31,7 @@ import (
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
+	"github.com/zitadel/nextgen/internal/staticui/console"
 )
 
 // Public test-only key: never use it outside tests.
@@ -341,6 +342,39 @@ func TestPrepareServerLeavesThePurgeToTheCronJob(t *testing.T) {
 	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret leaves the environment once it is on disk")
 }
 
+// Off Vercel no cron job calls the server: without CRON_SECRET it purges and
+// drains jobs itself, and with it waits for the calls as on Vercel.
+func TestPrepareServerOffVercelRunsThePurgeWithoutACronSecret(t *testing.T) {
+	for secret, want := range map[string]string{"": "", testCronSecret: testCronSecret} {
+		dataDir := t.TempDir()
+		setLauncherEnv(t, dataDir)
+		t.Setenv("VERCEL", "")
+		t.Setenv("NEXTGEN_DEPLOYMENT_ENV", "production")
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://api.example.test")
+		t.Setenv("CRON_SECRET", secret)
+
+		_, err := prepareServer(nil)
+		require.NoError(t, err)
+
+		raw, err := os.ReadFile(filepath.Join(dataDir, "nextgen.yaml"))
+		require.NoError(t, err)
+		var config struct {
+			Events struct {
+				Retention struct {
+					TriggerSecret string `yaml:"trigger_secret"`
+				} `yaml:"retention"`
+			} `yaml:"events"`
+			Jobs struct {
+				TriggerSecret string `yaml:"trigger_secret"`
+			} `yaml:"jobs"`
+		}
+		require.NoError(t, yaml.Unmarshal(raw, &config))
+		assert.Equal(t, want, config.Events.Retention.TriggerSecret)
+		assert.Equal(t, want, config.Jobs.TriggerSecret)
+	}
+}
+
 func TestPrepareServerServesAPreviewFromItsOwnDatabase(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 	t.Setenv("VERCEL_ENV", "preview")
@@ -447,6 +481,67 @@ func TestPrepareServerOffVercelKeepsConsoleAndRequestID(t *testing.T) {
 	assert.Equal(t, "true", os.Getenv("NEXTGEN_SERVER_CONSOLE_ENABLED"), "a build with the console embedded serves it")
 	assert.Empty(t, os.Getenv("NEXTGEN_SERVER_REQUEST_ID_HEADER"), "a client could choose its own x-vercel-id")
 	assert.Equal(t, "/console", os.Getenv("NEXTGEN_SERVER_CONSOLE_PATH"))
+}
+
+// Off Vercel nothing pauses the server between requests and no Vercel
+// intake or log drain stands behind it: it keeps its own defaults.
+func TestPrepareServerOffVercelKeepsTheServersDefaults(t *testing.T) {
+	original := systemMemory
+	t.Cleanup(func() { systemMemory = original })
+	systemMemory = func() (uint64, error) { return 2 << 30, nil }
+	prepare := func(t *testing.T, env ...string) {
+		t.Helper()
+		setLauncherEnv(t, t.TempDir())
+		t.Setenv("VERCEL", "")
+		t.Setenv("NEXTGEN_DEPLOYMENT_ENV", "production")
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://api.example.test")
+		for i := 0; i+1 < len(env); i += 2 {
+			t.Setenv(env[i], env[i+1])
+		}
+		_, err := prepareServer(nil)
+		require.NoError(t, err)
+	}
+
+	t.Run("serving", func(t *testing.T) {
+		prepare(t)
+		assert.Empty(t, os.Getenv("NEXTGEN_SERVER_IDLE_TIMEOUT"))
+		assert.Empty(t, os.Getenv("NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT"), "a request does not wait for its audit event")
+		assert.Empty(t, os.Getenv("GOMEMLIMIT"), "the server reads its container's limit")
+	})
+	t.Run("an idle timeout of its own stands", func(t *testing.T) {
+		prepare(t, "NEXTGEN_SERVER_IDLE_TIMEOUT", "60s")
+		assert.Equal(t, "60s", os.Getenv("NEXTGEN_SERVER_IDLE_TIMEOUT"))
+	})
+	t.Run("telemetry", func(t *testing.T) {
+		prepare(t, "OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "no log drain carries the logs")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "no Vercel edge stands in front")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "nothing pauses the server")
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_TIMEOUT"))
+		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
+	})
+	t.Run("a Datadog key goes to no Vercel intake", func(t *testing.T) {
+		prepare(t, "DD_API_KEY", "key123", "DD_SITE", "datadoghq.eu")
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"))
+	})
+}
+
+// Off Vercel a binary without the console (build-launcher.sh builds with
+// -tags noconsole) does not ask the server to serve one, which would stop
+// it at start.
+func TestPrepareServerOffVercelServesTheConsoleOnlyWhenEmbedded(t *testing.T) {
+	setLauncherEnv(t, t.TempDir())
+	t.Setenv("VERCEL", "")
+	t.Setenv("NEXTGEN_DEPLOYMENT_ENV", "production")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://api.example.test")
+
+	_, err := prepareServer(nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, strconv.FormatBool(console.ValidateDist() == nil), os.Getenv("NEXTGEN_SERVER_CONSOLE_ENABLED"))
 }
 
 // The server starts only with a host list the client_admission policy takes:
@@ -1581,7 +1676,7 @@ func TestRunSeedRefusesABuildThatDoesNotKnowItsURL(t *testing.T) {
 
 	err := runSeed()
 	require.ErrorIs(t, err, errPrepareFailed)
-	assert.ErrorContains(t, err, "does not know the deployment's URL")
+	assert.ErrorContains(t, err, "does not know the deployment's URL: set NEXTGEN_SERVER_PUBLIC_BASE, or on Vercel")
 	assert.Empty(t, *executed)
 	assert.Empty(t, *locked)
 	assert.NoFileExists(t, filepath.Join(dataDir, configFile))
@@ -1943,6 +2038,19 @@ func TestPrepareMigrationRefusesWhatTheFunctionWouldRefuse(t *testing.T) {
 		_, err := prepareMigration(nil)
 		require.NoError(t, err)
 	})
+}
+
+// Off Vercel no build carries a branch: the operator picks the image, and
+// production migrates from it.
+func TestPrepareMigrationOffVercelMigratesProductionFromItsImage(t *testing.T) {
+	setLauncherEnv(t, t.TempDir())
+	t.Setenv("VERCEL", "")
+	t.Setenv("NEXTGEN_DEPLOYMENT_ENV", "production")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+
+	_, err := prepareMigration(nil)
+	assert.NoError(t, err)
 }
 
 func TestPrepareMigrationMigratesProductionOnlyFromItsBranch(t *testing.T) {

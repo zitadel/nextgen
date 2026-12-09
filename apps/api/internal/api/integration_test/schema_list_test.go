@@ -103,8 +103,8 @@ func TestListSchemasPagination(t *testing.T) {
 			PageToken: api.NewOptPageToken("not-a-cursor"),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListSchemasErrorResponseStatusCode{}, res, helpers.MustMarshal(t, res))
-		errRes := res.(*api.ListSchemasErrorResponseStatusCode)
+		require.IsType(t, &api.ListSchemasErrorResponseStatusCodeWithHeaders{}, res, helpers.MustMarshal(t, res))
+		errRes := res.(*api.ListSchemasErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusBadRequest, errRes.StatusCode)
 		assert.Equal(t, api.ListSchemasErrorResponseType(domain.ErrRequestInvalid().Code), errRes.Response.Type)
 	})
@@ -260,8 +260,8 @@ func TestListSchemasRevisions(t *testing.T) {
 			PageToken: api.NewOptPageToken(token),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListSchemasErrorResponseStatusCode{}, res, helpers.MustMarshal(t, res))
-		errRes := res.(*api.ListSchemasErrorResponseStatusCode)
+		require.IsType(t, &api.ListSchemasErrorResponseStatusCodeWithHeaders{}, res, helpers.MustMarshal(t, res))
+		errRes := res.(*api.ListSchemasErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusBadRequest, errRes.StatusCode)
 		assert.Equal(t, api.ListSchemasErrorResponseType(domain.ErrRequestInvalid().Code), errRes.Response.Type)
 	})

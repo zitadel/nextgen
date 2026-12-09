@@ -97,14 +97,20 @@ does not sign anyone out of the console. So does a hop a cell cannot verify
 
 A refusal the copy gives is confirmed once on the writer, because the copy
 may not have a new credential or grant yet: a confirmed refusal is kept 2 s,
-and confirmations are limited to 20 per second per instance. Above that the
-answer is 503. A check the copy cannot answer goes to the writer within the
+and confirmations are limited to 20 per second per instance, and a
+credential's to 2 per second (10 at once) per client address, so one caller
+sending made-up credentials does not spend the others'. Above either the
+answer is 503. An access token that fails on a signing key the copy has is
+refused without a confirmation: only an unknown key, grant or session may
+be newer than the copy. A check the copy cannot answer goes to the writer within the
 same limit, and neither goes to a writer the last probe found down: 503. A
-confirmation waits at most 800 ms for the writer, and a
+confirmation, and any check read on the writer while the copy is behind,
+waits at most 800 ms for the writer, and a
 cell's lookup of which cell holds a project at most 800 ms for both
 databases together; one that fails is not tried again for 5 s, and the
-placement read before is served meanwhile, or 503 for a project this
-instance never placed. A customer's end user never
+placement read before is served meanwhile. A project this instance never
+placed is served when the cell's own database holds it (asked within
+another 800 ms), else answered 503. A customer's end user never
 waits on the control plane's databases for longer. The review of 2026-12-08 recommends answering a refusal from
 the copy without confirming it, with a short retry hint; open.
 
@@ -117,6 +123,9 @@ platform epoch (`cell_platform_epoch`, runbook
 and the control plane's read side in each region refuse every platform
 session token and personal access token created before it, so platform
 accounts sign in again, and no new credential is minted for an older one.
+A cell keeps the highest epoch it has read on the copy or the writer; one
+that has read none yet reads it on the writer, and answers a platform
+credential 503 while neither can be read.
 
 Open gaps: access tokens are not covered, so a refresh grant from before the
 epoch keeps getting new ones until it ends, and role assignments made just

@@ -365,8 +365,8 @@ func TestProjectSessionCaller(t *testing.T) {
 
 		patchResp, err := viewer.UpdateProject(t.Context(), &api.PatchProjectRequest{Name: api.NewOptNilString("viewer rename")}, api.UpdateProjectParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
-		require.IsType(t, &api.UpdateProjectErrorResponseStatusCode{}, patchResp, helpers.MustMarshal(t, patchResp))
-		denied := patchResp.(*api.UpdateProjectErrorResponseStatusCode)
+		require.IsType(t, &api.UpdateProjectErrorResponseStatusCodeWithHeaders{}, patchResp, helpers.MustMarshal(t, patchResp))
+		denied := patchResp.(*api.UpdateProjectErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusForbidden, denied.StatusCode)
 		assert.Equal(t, api.UpdateProjectErrorResponseType(domain.ErrProjectPermissionDenied().Code), denied.Response.Type)
 	})

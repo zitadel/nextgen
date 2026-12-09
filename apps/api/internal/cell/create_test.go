@@ -3,6 +3,7 @@ package cell
 import (
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -119,4 +120,66 @@ func TestNoHopSecretTrustsNothing(t *testing.T) {
 	if bare.hopKey("us1") != nil || bare.hopKey("eu1") != nil {
 		t.Fatal("a key without a secret")
 	}
+}
+
+// TestACellRelaysAnEdgeCreateToItsOwnControlPlane: with the control plane as
+// a server of its own (no lead), a create the edge sent to a cell is the
+// control plane's to place, not a 403.
+func TestACellRelaysAnEdgeCreateToItsOwnControlPlane(t *testing.T) {
+	var got string
+	cp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Path
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer cp.Close()
+	served := false
+	h := wrap(Config{Self: "us1", Secret: []byte("hop-secret"), Base: cp.URL},
+		http.HandlerFunc(func(http.ResponseWriter, *http.Request) { served = true }))
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/projects", strings.NewReader(`{"name":"acme"}`)))
+
+	assert.Equal(t, http.StatusCreated, w.Code)
+	assert.Equal(t, "/cp/api/v1/projects", got)
+	assert.False(t, served)
+}
+
+// TestACellRefusesInTheAPIsCodes: what the cell's router refuses itself, a
+// create sent at the cell's own prefix without the control plane's signature
+// or a request with two Authorization values, is answered with a code of the
+// API's catalogue, so a client decodes it; the router's own code is the
+// reason.
+func TestACellRefusesInTheAPIsCodes(t *testing.T) {
+	served := false
+	h := wrap(Config{Self: "us1", Secret: []byte("hop-secret"), Base: "http://127.0.0.1:1"},
+		http.HandlerFunc(func(http.ResponseWriter, *http.Request) { served = true }))
+	create := httptest.NewRequest(http.MethodPost, "/us1/api/v1/projects", strings.NewReader(`{"name":"acme"}`))
+	same := httptest.NewRequest(http.MethodGet, "/api/v1/projects/proj_1/users", nil)
+	same.Header.Add("Authorization", "Bearer a")
+	same.Header.Add("Authorization", "Bearer a")
+	two := httptest.NewRequest(http.MethodGet, "/api/v1/projects/proj_1/users", nil)
+	two.Header.Add("Authorization", "Bearer zsk_proj_1.a")
+	two.Header.Add("Authorization", "Bearer pat_b")
+	for _, c := range []struct {
+		name         string
+		r            *http.Request
+		status       int
+		code, reason string
+	}{
+		{"unsigned create", create, http.StatusForbidden, "proj.cell_forbidden", "cell.create_forbidden"},
+		{"one Authorization twice", same, http.StatusBadRequest, "req.invalid", "cell.authorization"},
+		{"two Authorization values", two, http.StatusBadRequest, "req.invalid", "cell.authorization"},
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, c.r)
+		var body struct {
+			Code    string            `json:"code"`
+			Details map[string]string `json:"details"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body), c.name)
+		assert.Equal(t, c.status, w.Code, c.name)
+		assert.Equal(t, c.code, body.Code, c.name)
+		assert.Equal(t, c.reason, body.Details["reason"], c.name)
+	}
+	assert.False(t, served)
 }

@@ -273,8 +273,10 @@ names the function that also runs the control plane:
   unreachable), the cell keeps serving its own requests, the control plane
   is built again with backoff, and its requests get 503 meanwhile. If the
   cell cannot start (its database unreachable), the control plane serves,
-  the cell is built again the same way, and its own projects get 503. Its build
-  migrates and seeds the control plane's database first, then the cell's.
+  the cell is built again the same way, and its own projects wait up to 10 s
+  for it, then get 503 (`cell.starting`); every other region's cell does the
+  same. Its build migrates and seeds the control plane's database first, then
+  the cell's.
 - **The other functions** answer the control plane's reads themselves
   where they can ([Platform reads in every
   region](#platform-reads-in-every-region)) and send the rest of what is

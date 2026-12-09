@@ -187,12 +187,6 @@ func fromEnv(getenv func(string) string) Config {
 	return loaded
 }
 
-// Regional reports whether the control plane runs in a cell's function (the
-// lead's) rather than as a server of its own.
-func (c Config) Regional() bool {
-	return c.IsCell() && (c.Lead != "" || c.localPlatform() != nil)
-}
-
 // ReadsPlatform reports whether this cell can read platform data: both of
 // the control plane's databases are named.
 func (c Config) ReadsPlatform() bool {
@@ -244,8 +238,8 @@ type Hop struct {
 	Request string
 }
 
-// RequestBinding names one request: its method, path (decoded, without a
-// cell prefix), raw query and body. The control plane signs it into a hop and
+// RequestBinding names one request: its method, path (escaped, see
+// boundPath, without a cell prefix), raw query and body. The control plane signs it into a hop and
 // the cell compares it with the request it got.
 func RequestBinding(method, path, rawQuery string, body []byte) string {
 	h := sha256.Sum256([]byte("cell-request:" + method + "\n" + path + "\n" + rawQuery + "\n" + bodyHash(body)))

@@ -165,8 +165,12 @@ func (o *Outbox) Send(ctx context.Context) {
 			slog.WarnContext(ctx, "cell: queued events were not handed to the control plane; they stay queued", slog.String("err", err.Error()))
 			var dropped int64
 			if pool, err := o.db(ctx); err == nil {
-				_ = pool.QueryRow(ctx, `WITH d AS (DELETE FROM zitadel_nextgen.cell_event_outbox
+				// Bounded: it waits on the row locks of another instance's
+				// open batch.
+				tctx, cancel := context.WithTimeout(ctx, eventsTimeout)
+				_ = pool.QueryRow(tctx, `WITH d AS (DELETE FROM zitadel_nextgen.cell_event_outbox
 					WHERE seq <= (SELECT max(seq) FROM zitadel_nextgen.cell_event_outbox) - $1 RETURNING 1) SELECT count(*) FROM d`, outboxMax).Scan(&dropped)
+				cancel()
 			}
 			if dropped > 0 {
 				slog.ErrorContext(ctx, "cell: the event outbox is full; dropped its oldest events", slog.Int64("dropped", dropped))
@@ -261,7 +265,7 @@ func (c *controlPlane) serveEvents(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cell.events_invalid", "the events could not be read")
 		return
 	}
-	cellID, err := c.cfg.verifyAsk(eventsPurpose, bearerOf(r), time.Now(), raw)
+	cellID, err := c.cfg.verifyAsk(eventsPurpose, BearerOf(r), time.Now(), raw)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "cell.events_unauthorized", "events are handed over by cells only")
 		return

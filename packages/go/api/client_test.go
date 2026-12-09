@@ -136,3 +136,43 @@ func TestNewRefusesAnEmptyPathParam(t *testing.T) {
 	assert.IsType(t, &api.GetUserNotFound{}, res)
 	assert.Equal(t, 1, sent)
 }
+
+// A 503 the server answers while it cannot complete a request comes back as
+// the operation's error response, not as an error, with the seconds its
+// Retry-After asks the caller to wait. What a region refuses decodes too: its
+// codes are the API's own, with the region's in details.reason.
+func TestAnUnavailableAnswerSaysWhenToRetry(t *testing.T) {
+	t.Parallel()
+	answers := map[string]struct {
+		status     int
+		retryAfter string
+		body       string
+	}{
+		"proj_down":   {http.StatusServiceUnavailable, "5", `{"code":"unavailable","message":"Try again shortly.","details":{"reason":"cell.directory_unavailable"}}`},
+		"proj_twice":  {http.StatusBadRequest, "", `{"code":"req.invalid","message":"A request carries one Authorization header at most.","details":{"reason":"cell.authorization"}}`},
+		"proj_origin": {http.StatusForbidden, "", `{"code":"auth.scope_insufficient","message":"The credential does not cover this request.","details":{"reason":"cell.not_forwarded"}}`},
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		a := answers[filepath.Base(r.URL.Path)]
+		if a.retryAfter != "" {
+			w.Header().Set("Retry-After", a.retryAfter)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(a.status)
+		_, _ = w.Write([]byte(a.body))
+	}))
+	t.Cleanup(srv.Close)
+	c, err := api.New(srv.URL, bearer("zps_test"), api.WithClient(srv.Client()))
+	require.NoError(t, err)
+
+	for id, a := range answers {
+		res, err := c.GetProject(t.Context(), api.GetProjectParams{ProjectID: api.ProjectID(id)})
+		require.NoError(t, err, id)
+		e, ok := res.(*api.GetProjectErrorResponseStatusCodeWithHeaders)
+		require.True(t, ok, "%s: %T", id, res)
+		assert.Equal(t, a.status, e.StatusCode, id)
+		if a.retryAfter != "" {
+			assert.Equal(t, api.NewOptInt(5), e.RetryAfter, id)
+		}
+	}
+}

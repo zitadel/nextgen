@@ -4,7 +4,6 @@ import (
 	"crypto/subtle"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/ogen-go/ogen/ogenerrors"
 
@@ -21,14 +20,14 @@ import (
 // a failure to decide is an error, never a "no".
 func (s SecurityHandler) CellPerson(r *http.Request) (cell.Person, bool, error) {
 	ctx := r.Context()
-	if authz := r.Header.Get("Authorization"); authz != "" {
+	if len(r.Header.Values("Authorization")) > 0 {
 		// A request with any Authorization is judged by it alone, never by a
 		// cookie beside it: the control plane let it skip the origin test.
-		bearer, ok := strings.CutPrefix(authz, "Bearer ")
-		if !ok {
+		bearer := cell.BearerOf(r)
+		if bearer == "" {
 			return cell.Person{}, false, nil
 		}
-		authed, err := s.HandleOAuth2(ctx, "", api.OAuth2{Token: strings.TrimSpace(bearer)})
+		authed, err := s.HandleOAuth2(ctx, "", api.OAuth2{Token: bearer})
 		if err != nil {
 			return cell.Person{}, false, cellPersonBearerFailure(err)
 		}

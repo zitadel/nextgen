@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -63,4 +65,22 @@ func TestProvenSessionID(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+// A sign-in on a control plane takes no platform session from before the
+// platform epoch as its session (ADR 098 §4).
+func TestProvenSessionIDRefusesAPlatformSessionFromBeforeTheEpoch(t *testing.T) {
+	epoch := time.Now().Add(-time.Minute)
+	secret, _, err := domain.NewSessionTokenSecret()
+	require.NoError(t, err)
+	raw := domain.SessionTokenString("proj_platform", "tkn_1", secret)
+	tokens := mocks.NewMockTokenService(gomock.NewController(t))
+	tokens.EXPECT().IntrospectToken(gomock.Any(), raw).Return(&domain.Token{
+		Type: domain.TokenTypeSessionToken, ProjectID: "proj_platform", SessionID: new("sess_a"), CreatedAt: epoch.Add(-time.Second),
+	}, nil)
+	h := Handler{tokenService: PlatformEpochTokens(tokens, "proj_platform", func(context.Context) (time.Time, error) { return epoch, nil })}
+
+	got, err := h.provenSessionID(t.Context(), "proj_platform", "sess_a", raw, domain.ErrRequestInvalid)
+	require.ErrorIs(t, err, domain.ErrRequestInvalid())
+	assert.Nil(t, got)
 }

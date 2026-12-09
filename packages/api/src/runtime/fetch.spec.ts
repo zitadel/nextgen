@@ -125,6 +125,29 @@ describe("customFetch", () => {
     expect(calls).toBe(2);
   });
 
+  it("sends a read once more after a 502 only when it says when", async () => {
+    let calls = 0;
+    const http = createHttpServer((req, res) => {
+      calls += 1;
+      const proxy = req.url?.endsWith("/proxy") ?? false;
+      if (calls === 1 || proxy) {
+        const retry = proxy ? {} : { "retry-after": "0" };
+        res.writeHead(502, { "content-type": "application/json", ...retry });
+        res.end(JSON.stringify({ code: "unavailable", message: "the region did not answer" }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+    });
+    const base = await listening(http as unknown as Server);
+
+    expect(await send(clientOf(base), "/health", { method: "GET" })).toEqual({ ok: true });
+    expect(calls).toBe(2);
+    const error = await send(clientOf(base), "/proxy", { method: "GET" }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: "ApiError", status: 502 });
+    expect(calls).toBe(3);
+  });
+
   it("gives up after one retry and reports the wait the server asked for", async () => {
     let calls = 0;
     const http = createHttpServer((_req, res) => {

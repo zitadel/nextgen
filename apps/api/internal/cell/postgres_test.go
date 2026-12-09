@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"sync"
 	"testing"
@@ -120,8 +121,35 @@ func TestControlPlaneDatabaseOnTheServersSchema(t *testing.T) {
 	assert.Equal(t, "app", source, "without pg_cron the control plane beats")
 	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_epoch SET epoch = epoch + 1, at = now() WHERE id`)
 	require.NoError(t, err)
-	st = p.probe(ctx)
-	assert.WithinDuration(t, time.Now(), st.epochAt, time.Minute, "a raised epoch reaches the cell")
+	p.probe(ctx)
+	epoch, err := p.EpochAt(ctx)
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now(), epoch, time.Minute, "a raised epoch reaches the cell")
+}
+
+// TestAColdCellReadsTheEpochWhereItReadsCredentials: an instance that has
+// read no epoch yet, its copy unreachable, reads the epoch on the primary,
+// where it reads credentials then; with neither readable there is no epoch.
+func TestAColdCellReadsTheEpochWhereItReadsCredentials(t *testing.T) {
+	ctx := context.Background()
+	dsn, admin := migratedDSN(t)
+	require.NoError(t, migrate(ctx, Config{Cells: []string{"us1"}, Directory: dsn}))
+	_, err := admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_epoch SET epoch = epoch + 1, at = now() WHERE id`)
+	require.NoError(t, err)
+	const unreachable = "postgres://nobody@127.0.0.1:1/none?connect_timeout=1"
+
+	p := newPlatform(Config{Self: "us1", PlatformDSN: unreachable, PlatformPrimaryDSN: dsn})
+	p.probeLoop.Do(func() {})
+	assert.True(t, p.Source(ctx).Primary, "credentials are read on the primary")
+	epoch, err := p.EpochAt(ctx)
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now(), epoch, time.Minute)
+
+	down := newPlatform(Config{Self: "us1", PlatformDSN: unreachable, PlatformPrimaryDSN: unreachable})
+	down.probeLoop.Do(func() {})
+	_, err = down.EpochAt(ctx)
+	assert.ErrorIs(t, err, ErrPlatformUnavailable())
+
 }
 
 // TestOutboxQueuesDurablyAndSendsEachEventOnce: a cell's queue keeps what it
@@ -201,4 +229,81 @@ func TestOutboxQueuesDurablyAndSendsEachEventOnce(t *testing.T) {
 	for i, id := range ids {
 		assert.Equal(t, fmt.Sprintf("evt_%04d", i), id, "in the order queued")
 	}
+}
+
+// TestARequestThatWentAwayDoesNotHideAPlacement: a request cancelled while
+// its project is placed leaves the placement for the next one, not its own
+// cancellation for placementRetry.
+func TestARequestThatWentAwayDoesNotHideAPlacement(t *testing.T) {
+	ctx := context.Background()
+	dsn, admin := migratedDSN(t)
+	const id = "proj_cellpg_cancelled"
+	_, err := admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, jurisdiction) VALUES ($1, 'Cancelled', 'us1', 'US')`, id)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DELETE FROM zitadel_nextgen.project_registry WHERE project_id = $1`, id)
+	})
+	p := newPlatform(Config{Self: "us1", PlatformDSN: dsn, PlatformPrimaryDSN: dsn})
+	p.probeLoop.Do(func() {})
+	p.state.Store(&platformState{replicaOK: true, primaryOK: true, primaryKnown: true, probedAt: time.Now()})
+
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	_, _, _ = p.Placement(gone, id)
+
+	pl, found, err := p.Placement(ctx, id)
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Equal(t, "us1", pl.Cell)
+}
+
+// TestACellServesItsOwnProjectsWhileTheDirectoryCannotBeRead: with neither
+// of the control plane's databases readable, an instance that never placed
+// a project serves it when the cell's own database holds it, and answers
+// 503 for one it does not hold.
+func TestACellServesItsOwnProjectsWhileTheDirectoryCannotBeRead(t *testing.T) {
+	ctx := context.Background()
+	dsn, admin := migratedDSN(t)
+	const id = "proj_cellpg_own"
+	_, err := admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name) VALUES ($1, 'Own')`, id)
+	require.NoError(t, err)
+	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.projects (id, name) VALUES ($1, 'Own')`, id)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DELETE FROM zitadel_nextgen.project_registry WHERE project_id = $1`, id)
+	})
+	const unreachable = "postgres://nobody@127.0.0.1:1/none?connect_timeout=1"
+	rt := New(Config{Self: "us1", PlatformDSN: unreachable, PlatformPrimaryDSN: unreachable, Directory: dsn, Secret: []byte("s")})
+	h := rt.Wrap(servedHere)
+
+	took, code := serveTimed(h, "/oauth/"+id+"/authorize")
+	assert.Equal(t, http.StatusOK, code)
+	assert.Less(t, took, 2*PlatformReadTimeout+500*time.Millisecond)
+	_, code = serveTimed(h, "/oauth/proj_cellpg_elsewhere/authorize")
+	assert.Equal(t, http.StatusServiceUnavailable, code)
+}
+
+// TestACopysMissStandsWhileThePrimaryHangs: the copy names no cell for a
+// project and the primary, asked to confirm, hangs: the copy's answer stands,
+// and it is kept, so a second Placement within the window reads neither
+// database (a row added meanwhile is not seen).
+func TestACopysMissStandsWhileThePrimaryHangs(t *testing.T) {
+	ctx := context.Background()
+	dsn, admin := migratedDSN(t)
+	id := "proj_cellpg_missing"
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DELETE FROM zitadel_nextgen.project_registry WHERE project_id = $1`, id)
+	})
+	p := newPlatform(Config{Self: "us1", PlatformDSN: dsn, PlatformPrimaryDSN: hungDSN(t)})
+	p.probeLoop.Do(func() {})
+	p.state.Store(&platformState{replicaOK: true, primaryOK: true, primaryKnown: true, probedAt: time.Now()})
+
+	_, found, err := p.Placement(ctx, id)
+	require.NoError(t, err, "the copy's answer stands")
+	assert.False(t, found)
+	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, jurisdiction) VALUES ($1, 'Late', 'us1', 'US')`, id)
+	require.NoError(t, err)
+	_, found, err = p.Placement(ctx, id)
+	require.NoError(t, err)
+	assert.False(t, found, "kept: not read again")
 }

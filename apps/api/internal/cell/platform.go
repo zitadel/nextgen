@@ -40,9 +40,10 @@ const (
 	// longer knows nothing about the primary until the next one.
 	primaryFresh = 10 * time.Second
 	staleSwitch  = 5 * time.Second
-	// platformConnLifetime is how long a connection to either database
-	// lives: a new one resolves the endpoint's name again, so a writer that
-	// moved region (a global database switchover) is found within it.
+	// platformConnLifetime is how long a connection to the control plane's
+	// databases lives, a cell's and the control plane's own: a new one
+	// resolves the endpoint's name again, so a writer that moved region (a
+	// global database switchover) is found within it.
 	platformConnLifetime = 30 * time.Second
 	// confirmNegativeTTL is how long a negative the primary confirmed stays
 	// confirmed: a made-up credential or project id costs the primary one
@@ -50,9 +51,14 @@ const (
 	confirmNegativeTTL = 2 * time.Second
 	confirmNegativeMax = 10000
 	// confirmRate and confirmBurst bound the primary reads negatives cost an
-	// instance, whatever the callers send.
-	confirmRate  = 20.0
-	confirmBurst = 40.0
+	// instance, whatever the callers send; confirmClientRate and
+	// confirmClientBurst what one client's credentials cost it, so a client
+	// that sends made-up ones does not spend the others' looks.
+	confirmRate        = 20.0
+	confirmBurst       = 40.0
+	confirmClientRate  = 2.0
+	confirmClientBurst = 10.0
+	confirmClientsMax  = 10000
 	// placementTTL is how long a cell keeps a project's cell from the copy.
 	placementTTL = 30 * time.Second
 	// placementMissTTL is how long a project no cell holds stays so: a
@@ -63,7 +69,10 @@ const (
 	// not read again: the requests meanwhile get the placement read before,
 	// or none, at once.
 	placementRetry = 5 * time.Second
-	placementMax   = 50000
+	// placementMax bounds the misses and errors kept, which made-up ids
+	// fill. A found placement is never dropped: it keeps the cell serving
+	// while no database can be read.
+	placementMax = 50000
 )
 
 // PlatformReadTimeout bounds what a request waits for the control plane's
@@ -132,8 +141,14 @@ type Platform struct {
 	// background: a request never waits for a read across regions.
 	primaryState   atomic.Pointer[primaryProbe]
 	primaryProbing atomic.Bool
+	// epoch is the highest platform epoch a read of either database gave: it
+	// is only ever raised, so a read that fails later does not lose it.
+	epoch   atomic.Pointer[time.Time]
+	epochMu sync.Mutex
 
 	confirm confirmer
+	// own is the cell's own database (the outbox's pool), nil without one.
+	own func(context.Context) (*pgxpool.Pool, error)
 
 	plMu sync.RWMutex
 	pl   map[string]placementEntry
@@ -153,8 +168,6 @@ type platformState struct {
 	staleMs int64
 	// dbBeat says the database writes the heartbeat (pg_cron).
 	dbBeat bool
-	// epochAt is when the platform epoch was last raised.
-	epochAt time.Time
 	// primaryDownFor is how long the primary's probes have failed in a row,
 	// zero while it answers or is not known.
 	primaryDownFor time.Duration
@@ -207,8 +220,9 @@ func newPlatform(cfg Config) *Platform {
 }
 
 // OpenPlatformPool opens a pool on one of the control plane's databases for
-// a cell's probes and placements: one connection, living
-// platformConnLifetime, so a moved writer is found by name again.
+// a cell's probes and placements: one connection unless the DSN names
+// pool_max_conns, each living platformConnLifetime, so a moved writer is
+// found by name again.
 func OpenPlatformPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	cfg, err := PlatformPoolConfig(dsn, 1)
 	if err != nil {
@@ -218,16 +232,13 @@ func OpenPlatformPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 }
 
 // PlatformPoolConfig is the pool configuration of OpenPlatformPool with
-// maxConns connections, for a caller that opens the pool itself.
+// maxConns connections, or the DSN's pool_max_conns, for a caller that opens
+// the pool itself.
 func PlatformPoolConfig(dsn string, maxConns int32) (*pgxpool.Config, error) {
-	if dsn == "" {
-		return nil, errNoPool
-	}
-	cfg, err := pgxpool.ParseConfig(dsn)
+	cfg, err := poolConfig(dsn, maxConns)
 	if err != nil {
 		return nil, err
 	}
-	cfg.MaxConns = maxConns
 	if cfg.ConnConfig.ConnectTimeout == 0 {
 		cfg.ConnConfig.ConnectTimeout = primaryProbeTimeout
 	}
@@ -366,10 +377,40 @@ func (src PlatformSource) Annotate(span trace.Span) {
 	)
 }
 
-// EpochAt is when the platform epoch was last raised: a platform credential
-// issued before it is refused.
-func (p *Platform) EpochAt(ctx context.Context) time.Time {
-	return p.current(ctx).epochAt
+// EpochAt is when the platform epoch was last raised, the highest either
+// database gave this instance: a platform credential issued before it is
+// refused. While none gave one (a cold instance whose copy cannot be read),
+// the primary is read for it, as the credential is; an error means no epoch
+// could be read, and the credential is answered 503.
+func (p *Platform) EpochAt(ctx context.Context) (time.Time, error) {
+	p.current(ctx)
+	if e := p.epoch.Load(); e != nil {
+		return *e, nil
+	}
+	p.epochMu.Lock()
+	defer p.epochMu.Unlock()
+	if e := p.epoch.Load(); e != nil {
+		return *e, nil
+	}
+	b := p.readBeat(context.WithoutCancel(ctx), p.primaryPool, PlatformReadTimeout)
+	p.storePrimary(b)
+	if b.err != nil {
+		return time.Time{}, ErrPlatformUnavailable()
+	}
+	return *p.epoch.Load(), nil
+}
+
+// seeEpoch keeps at if it is the highest epoch read yet.
+func (p *Platform) seeEpoch(at time.Time) {
+	for {
+		seen := p.epoch.Load()
+		if seen != nil && !at.After(*seen) {
+			return
+		}
+		if p.epoch.CompareAndSwap(seen, &at) {
+			return
+		}
+	}
 }
 
 func (p *Platform) current(ctx context.Context) platformState {
@@ -432,9 +473,9 @@ func (p *Platform) storePrimary(b heartbeatRead) {
 	p.primaryState.Store(pr)
 }
 
-// heartbeatRead is one database's heartbeat row and epoch.
+// heartbeatRead is one database's heartbeat row.
 type heartbeatRead struct {
-	at, epochAt time.Time
+	at time.Time
 	// ageMs is the row's age by that database's own clock.
 	ageMs  int64
 	dbBeat bool
@@ -473,8 +514,12 @@ func (p *Platform) readBeat(ctx context.Context, open func(context.Context) (*pg
 	if source != nil {
 		out.dbBeat = *source == "db"
 	}
-	if epochAt != nil {
-		out.epochAt = *epochAt
+	if out.err == nil {
+		seen := time.Unix(0, 0) // no epoch row: never raised
+		if epochAt != nil {
+			seen = *epochAt
+		}
+		p.seeEpoch(seen)
 	}
 	return out
 }
@@ -514,10 +559,6 @@ func (st *platformState) fold(replica heartbeatRead, primary *primaryProbe) {
 	default:
 		st.staleMs = -1
 	}
-	st.epochAt = replica.epochAt
-	if st.primaryOK && primary.epochAt.After(st.epochAt) {
-		st.epochAt = primary.epochAt
-	}
 }
 
 // ConfirmKind names a budget of second looks at the primary. Each kind has
@@ -549,13 +590,10 @@ const (
 
 // Confirm says whether a negative answer about key (a hash of the
 // credential, a grant question, a project id) may be read again on the
-// primary.
-func (p *Platform) Confirm(kind ConfirmKind, key string) ConfirmVerdict {
-	return p.confirm.decide(kind, key, time.Now())
-}
-
-func (p *Platform) allowConfirm(kind ConfirmKind, key string) bool {
-	return p.Confirm(kind, key) == ConfirmAsk
+// primary. A client (the caller's address) has a budget of its own as well;
+// "" is none.
+func (p *Platform) Confirm(kind ConfirmKind, client, key string) ConfirmVerdict {
+	return p.confirm.decide(kind, client, key, time.Now())
 }
 
 // ConfirmedNegative records that the primary said no to key too.
@@ -566,17 +604,27 @@ func (p *Platform) ConfirmedNegative(key string) {
 // Confirmer is what ReadConfirmed asks of the platform reader.
 type Confirmer interface {
 	Source(ctx context.Context) PlatformSource
-	Confirm(kind ConfirmKind, key string) ConfirmVerdict
+	Confirm(kind ConfirmKind, client, key string) ConfirmVerdict
 	ConfirmedNegative(key string)
 }
 
+// Final marks err, a refusal read on the copy, as one the primary would
+// repeat (a signature that does not hold on a key the copy has):
+// ReadConfirmed returns it without a second look.
+func Final(err error) error { return finalError{err} }
+
+type finalError struct{ error }
+
+func (e finalError) Unwrap() error { return e.error }
+
 // ReadConfirmed reads on the source the platform picks. What the copy
 // refuses (refused) or could not say is read once more on the primary,
-// within the instance's budget of second looks for kind and not while the
-// primary is down; a refusal the primary repeats is remembered under key.
-// Only an answer refuses: when nobody can tell, the answer is 503, which
-// clients retry, never a 401 or 403, which would sign the console out.
-func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, key string,
+// within the budget of second looks for kind, the instance's and client's,
+// and not while the primary is down; a refusal the primary repeats is
+// remembered under key. Only an answer refuses: when nobody can tell, the
+// answer is 503, which clients retry, never a 401 or 403, which would sign
+// the console out.
+func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, client, key string,
 	read func(ctx context.Context, primary bool) (T, error), refused func(T, error) bool) (T, error) {
 	var zero T
 	src := pf.Source(ctx)
@@ -586,13 +634,18 @@ func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, k
 		return zero, ErrPlatformUnavailable()
 	}
 	if src.Primary {
-		return read(ctx, true)
+		pctx, cancel := context.WithTimeout(ctx, PlatformReadTimeout)
+		defer cancel()
+		return read(pctx, true)
 	}
 	got, err := read(ctx, false)
 	if err == nil && !refused(got, err) {
 		return got, nil
 	}
-	verdict := pf.Confirm(kind, key)
+	if final, ok := errors.AsType[finalError](err); ok {
+		return got, final.error
+	}
+	verdict := pf.Confirm(kind, client, key)
 	if verdict == ConfirmKnownNegative && refused(got, err) {
 		return got, err
 	}
@@ -619,6 +672,7 @@ func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, k
 type confirmer struct {
 	mu      sync.Mutex
 	buckets [confirmKinds]bucket
+	clients map[string]*bucket
 	neg     map[string]time.Time
 }
 
@@ -627,7 +681,18 @@ type bucket struct {
 	last   time.Time
 }
 
-func (c *confirmer) decide(kind ConfirmKind, key string, now time.Time) ConfirmVerdict {
+// fill refills b for now and says whether it holds a look.
+func (b *bucket) fill(now time.Time, rate, burst float64) bool {
+	if b.last.IsZero() {
+		b.tokens = burst
+	} else {
+		b.tokens = min(burst, b.tokens+now.Sub(b.last).Seconds()*rate)
+	}
+	b.last = now
+	return b.tokens >= 1
+}
+
+func (c *confirmer) decide(kind ConfirmKind, client, key string, now time.Time) ConfirmVerdict {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if until, ok := c.neg[key]; ok {
@@ -637,14 +702,22 @@ func (c *confirmer) decide(kind ConfirmKind, key string, now time.Time) ConfirmV
 		delete(c.neg, key)
 	}
 	b := &c.buckets[kind]
-	if b.last.IsZero() {
-		b.tokens = confirmBurst
-	} else {
-		b.tokens = min(confirmBurst, b.tokens+now.Sub(b.last).Seconds()*confirmRate)
-	}
-	b.last = now
-	if b.tokens < 1 {
+	if !b.fill(now, confirmRate, confirmBurst) {
 		return ConfirmOverBudget
+	}
+	if client != "" {
+		cb := c.clients[client]
+		if cb == nil {
+			if c.clients == nil || len(c.clients) >= confirmClientsMax {
+				c.clients = map[string]*bucket{}
+			}
+			cb = &bucket{}
+			c.clients[client] = cb
+		}
+		if !cb.fill(now, confirmClientRate, confirmClientBurst) {
+			return ConfirmOverBudget
+		}
+		cb.tokens--
 	}
 	b.tokens--
 	return ConfirmAsk
@@ -663,9 +736,10 @@ func (c *confirmer) negative(key string, now time.Time) {
 // once more on the primary when the copy does not have it (a project created
 // a moment ago). found=false with err=nil means no cell holds the project;
 // err means neither database could say, and then a placement this instance
-// read before is served however old it is: a project's cell changes only by
-// a move, and a control plane database that cannot be read must not stop a
-// cell from serving its own projects. Both reads together take at most
+// read before is served however old it is, or this cell when its own
+// database holds the project: a project's cell changes only by a move, and a
+// control plane database that cannot be read must not stop a cell from
+// serving its own projects. Both reads together take at most
 // PlatformReadTimeout, and a placement that could not be read is not read
 // again for placementRetry: an end user's request never waits on the
 // control plane's databases for longer.
@@ -685,22 +759,19 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 		return e.pl, e.found, e.err
 	}
 	src := p.lastSource()
-	rctx, cancel := context.WithTimeout(ctx, PlatformReadTimeout)
+	// Not cancelled with the request: its answer is kept for the others, so
+	// a caller that went away must not leave its cancellation there.
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), PlatformReadTimeout)
 	defer cancel()
 	open := p.replicaPool
 	if src.Primary {
 		open = p.primaryPool
 	}
-	pl, found, err := p.readPlacement(rctx, open, projectID)
-	if err != nil {
-		slog.ErrorContext(ctx, "cell: placement read failed", slog.String("source", src.Name()), slog.Any("err", err))
-	}
-	if !found && !src.Primary && !src.PrimaryDown && p.allowConfirm(confirmPlacement, "placement:"+projectID) {
-		var perr error
+	pl, found, cerr := p.readPlacement(rctx, open, projectID)
+	err := cerr
+	var perr error
+	if !found && !src.Primary && !src.PrimaryDown && p.Confirm(confirmPlacement, "", "placement:"+projectID) == ConfirmAsk {
 		pl, found, perr = p.readPlacement(rctx, p.primaryPool, projectID)
-		if perr != nil {
-			slog.ErrorContext(ctx, "cell: placement read on the primary failed", slog.Any("err", perr))
-		}
 		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
 		switch {
 		case perr == nil:
@@ -722,6 +793,10 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	case err != nil && cached && e.err == nil:
 		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
 		entry = placementEntry{pl: e.pl, found: e.found, stale: true, until: time.Now().Add(placementRetry)}
+	case err != nil && p.holds(ctx, projectID):
+		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
+		entry = placementEntry{pl: Placement{ProjectID: projectID, Cell: p.cfg.Self, Jurisdiction: Jurisdiction(p.cfg.Self), EdgeCache: EdgeCacheNone},
+			found: true, stale: true, until: time.Now().Add(placementRetry)}
 	case err != nil:
 		entry = placementEntry{err: err, until: time.Now().Add(placementRetry)}
 	case !found:
@@ -729,11 +804,39 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	}
 	p.plMu.Lock()
 	if len(p.pl) >= placementMax {
-		p.pl = map[string]placementEntry{}
+		for id, e := range p.pl {
+			if !e.found {
+				delete(p.pl, id)
+			}
+		}
 	}
+	prev, ok := p.pl[projectID]
+	// Requests that read at once log one failure, not one each.
+	first := !ok || !time.Now().Before(prev.until)
 	p.pl[projectID] = entry
 	p.plMu.Unlock()
+	if first && (cerr != nil || perr != nil) {
+		slog.ErrorContext(ctx, "cell: placement read failed", slog.String("source", src.Name()), slog.Any("err", cerr), slog.Any("primary_err", perr))
+	}
 	return entry.pl, entry.found, entry.err
+}
+
+// holds says whether the cell's own database holds projectID, which then is
+// the cell's to serve when the directory cannot be read (ADR 097 §5). It
+// waits at most PlatformReadTimeout.
+func (p *Platform) holds(ctx context.Context, projectID string) bool {
+	if p.own == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), PlatformReadTimeout)
+	defer cancel()
+	pool, err := p.own(ctx)
+	if err != nil {
+		return false
+	}
+	var held bool
+	err = pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM zitadel_nextgen.projects WHERE id = $1)`, projectID).Scan(&held)
+	return err == nil && held
 }
 
 func (p *Platform) readPlacement(ctx context.Context, open func(context.Context) (*pgxpool.Pool, error), projectID string) (Placement, bool, error) {

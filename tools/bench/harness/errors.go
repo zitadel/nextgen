@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strconv"
 	"time"
 
@@ -103,15 +104,17 @@ func classifyResponse(op string, status int, res any) *OpError {
 // they share is that the body marshals back to the error-details document,
 // so that is how it is read.
 func defaultErrorDetails(res any) (api.ErrorDetails, bool) {
-	b, err := json.Marshal(res)
+	get := reflect.ValueOf(res).MethodByName("GetResponse")
+	if !get.IsValid() || get.Type().NumIn() != 0 || get.Type().NumOut() != 1 {
+		return api.ErrorDetails{}, false
+	}
+	b, err := json.Marshal(get.Call(nil)[0].Interface())
 	if err != nil {
 		return api.ErrorDetails{}, false
 	}
-	var w struct {
-		Response api.ErrorDetails `json:"Response"`
-	}
-	if err := json.Unmarshal(b, &w); err != nil || w.Response.Code == "" {
+	var d api.ErrorDetails
+	if err := json.Unmarshal(b, &d); err != nil || d.Code == "" {
 		return api.ErrorDetails{}, false
 	}
-	return w.Response, true
+	return d, true
 }

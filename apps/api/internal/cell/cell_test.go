@@ -1,7 +1,10 @@
 package cell
 
 import (
+	"log/slog"
+	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -104,4 +107,52 @@ func TestBasesAddressServersDirectly(t *testing.T) {
 	if got := direct.ControlPlaneBase(); got != "https://cp.run.app" {
 		t.Fatalf("direct control plane base = %q", got)
 	}
+}
+
+// TestACellAnswersItsHealthChecksItself: a load balancer that checks a cell
+// keeps it while the control plane is down.
+func TestACellAnswersItsHealthChecksItself(t *testing.T) {
+	h := wrap(Config{Self: "eu1", Secret: []byte("hop-secret"), Base: "http://127.0.0.1:1"},
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	for _, path := range []string{"/livez", "/readyz", "/api/v1/livez"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		assert.Equal(t, http.StatusOK, w.Code, path)
+	}
+}
+
+// TestAServerWithNowhereToRelayToSaysSo: a cell or control plane with no
+// base fails every relay, so it logs an error at start.
+func TestAServerWithNowhereToRelayToSaysSo(t *testing.T) {
+	var logged atomic.Int32
+	previous := slog.Default()
+	slog.SetDefault(slog.New(countingHandler{msg: "cell: no NEXTGEN_CELL_BASE or NEXTGEN_CELL_BASES: every relay to another server fails", n: &logged}))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	for _, c := range []struct {
+		cfg  Config
+		logs int32
+	}{
+		{Config{Self: "eu1"}, 1},
+		{Config{Cells: []string{"eu1"}}, 1},
+		{Config{Self: "eu1", Base: "https://auth.example.test"}, 0},
+		{Config{Cells: []string{"eu1"}, Bases: map[string]string{"eu1": "http://eu1.internal"}}, 0},
+		{Config{}, 0},
+	} {
+		logged.Store(0)
+		wrap(c.cfg, http.NotFoundHandler())
+		assert.Equal(t, c.logs, logged.Load(), "%+v", c.cfg)
+	}
+}
+
+// TestTheRegionFallsBackToAWS: on ECS only AWS_REGION names the region; on
+// Vercel, whose functions have it too, VERCEL_REGION wins.
+func TestTheRegionFallsBackToAWS(t *testing.T) {
+	t.Setenv("NEXTGEN_REGION", "")
+	t.Setenv("VERCEL_REGION", "")
+	t.Setenv("AWS_REGION", "eu-central-1")
+	assert.Equal(t, "eu-central-1", servingRegion())
+	t.Setenv("VERCEL_REGION", "fra1")
+	assert.Equal(t, "fra1", servingRegion())
+	t.Setenv("NEXTGEN_REGION", "eu")
+	assert.Equal(t, "eu", servingRegion())
 }

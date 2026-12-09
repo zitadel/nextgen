@@ -58,8 +58,11 @@ export class ApiError extends Error {
  */
 export const RETRY_AFTER_CAP_MS = 5_000;
 
-/** Statuses whose `Retry-After` a read honours: unavailable and too many requests. */
-const RETRYABLE_STATUSES = new Set([429, 503]);
+/**
+ * Statuses whose `Retry-After` a read honours: too many requests, unavailable,
+ * and a region that did not answer (`502` with a `Retry-After`).
+ */
+const RETRYABLE_STATUSES = new Set([429, 502, 503]);
 
 /** Methods sent again after a `Retry-After`: those that change nothing. */
 const IDEMPOTENT_READS = new Set(["GET", "HEAD"]);

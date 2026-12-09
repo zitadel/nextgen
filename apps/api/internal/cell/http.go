@@ -13,9 +13,11 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/ogen-go/ogen/uri"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
@@ -70,6 +72,9 @@ func keepRedirect(*http.Request, []*http.Request) error { return http.ErrUseLast
 // cell (controlPlane). Anything else gets next as it is.
 func wrap(cfg Config, next http.Handler) http.Handler {
 	region := servingRegion()
+	if (cfg.IsCell() || cfg.IsControlPlane()) && cfg.Base == "" && len(cfg.Bases) == 0 {
+		slog.Error("cell: no NEXTGEN_CELL_BASE or NEXTGEN_CELL_BASES: every relay to another server fails")
+	}
 	switch {
 	case cfg.IsCell():
 		slog.Info("cell: serving as a cell", slog.String("cell", cfg.Self), slog.Bool("hop_secret", len(cfg.Secret) > 0))
@@ -136,6 +141,12 @@ type destination struct {
 var platformRelay = destination{target: ControlPlanePath, route: "platform_relay", asCame: true}
 
 func (c *cellRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// A health check asks after this server, not the control plane.
+	switch strings.TrimPrefix(r.URL.Path, apiPrefix) {
+	case "/livez", "/readyz":
+		c.next.ServeHTTP(w, r)
+		return
+	}
 	if len(r.Header.Values("Authorization")) > 1 {
 		writeError(w, http.StatusBadRequest, "cell.authorization", "a request carries one Authorization header at most")
 		return
@@ -167,9 +178,9 @@ func (c *cellRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r, in.relayed = c.arrived(r)
 	span := trace.SpanFromContext(r.Context())
 	span.SetAttributes(attribute.String("zitadel.cell", c.cfg.Self), attribute.String("cloud.region", c.region))
-	// With the control plane in the lead's function, a create the edge sent
-	// here is the control plane's to place. A signed create is its answer.
-	if !in.relayed && !in.prefixed && c.cfg.Regional() && isProjectCreate(r) && r.Header.Get(CreateHeader) == "" {
+	// A create the edge sent here is the control plane's to place. A signed
+	// create is its answer.
+	if !in.relayed && !in.prefixed && isProjectCreate(r) && r.Header.Get(CreateHeader) == "" {
 		c.relay(w, r, span, platformRelay)
 		return
 	}
@@ -219,7 +230,7 @@ func (c *cellRouter) admitSigned(w http.ResponseWriter, r *http.Request, span tr
 		}
 		signed = true
 	}
-	if bearer := bearerOf(r); strings.HasPrefix(bearer, HopPrefix) {
+	if bearer := BearerOf(r); strings.HasPrefix(bearer, HopPrefix) {
 		h, err := c.cfg.VerifyHop(bearer)
 		if err != nil {
 			slog.WarnContext(r.Context(), "cell: a hop could not be verified", slog.Any("err", err))
@@ -593,7 +604,9 @@ func writeSessionError(w http.ResponseWriter, err error) {
 // control plane's databases could say.
 func placementUnknown(w http.ResponseWriter, span trace.Span, projectID string) {
 	span.SetAttributes(attribute.Bool("zitadel.cell.placement_unknown", true), attribute.String("zitadel.project_id", projectID))
-	writeUnavailable(w, "cell.directory_unavailable", "the project's cell could not be looked up")
+	// The answer is kept that long: a retry sooner gets it again.
+	w.Header().Set("Retry-After", strconv.Itoa(int(placementRetry/time.Second)))
+	writeError(w, http.StatusServiceUnavailable, "cell.directory_unavailable", "the project's cell could not be looked up")
 }
 
 // writeUnavailable answers 503 with a short Retry-After.
@@ -698,7 +711,7 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 	if !ok {
 		return
 	}
-	hop, err := c.cfg.SignHop(projectID, cellID, person, RequestBinding(r.Method, r.URL.Path, r.URL.RawQuery, body))
+	hop, err := c.cfg.SignHop(projectID, cellID, person, RequestBinding(r.Method, boundPath(r.URL), r.URL.RawQuery, body))
 	if err != nil {
 		slog.ErrorContext(r.Context(), "cell: hop unavailable", slog.Any("err", err))
 		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", "the hop to the project's cell could not be signed")
@@ -723,11 +736,21 @@ func admitHop(w http.ResponseWriter, r *http.Request, bearer string, h Hop) (*ht
 	if !ok {
 		return r, false
 	}
-	if RequestBinding(r.Method, r.URL.Path, r.URL.RawQuery, body) != h.Request {
+	if RequestBinding(r.Method, boundPath(r.URL), r.URL.RawQuery, body) != h.Request {
 		writeError(w, http.StatusForbidden, "cell.hop_request", "the hop is for another request")
 		return r, false
 	}
 	return r.WithContext(context.WithValue(r.Context(), admittedHopKey{}, bearer)), true
+}
+
+// boundPath is the path a hop binds: escaped, with the escapes of unreserved
+// characters undone, as the API's generated router matches it, so a hop for
+// .../a%2Fb is none for .../a/b.
+func boundPath(u *url.URL) string {
+	if p, ok := uri.NormalizeEscapedPath(u.EscapedPath()); ok {
+		return p
+	}
+	return u.EscapedPath()
 }
 
 // ProjectOfPath is the project a path under /api/v1/projects/ names: the
@@ -1148,7 +1171,7 @@ func requestProject(path string) (string, bool) {
 // secretOf is the project a request's bearer names when it is a cell's
 // secret (zsk_<project>.<jwe>), whose cell the placements say.
 func secretOf(r *http.Request) (projectID string, ok bool) {
-	secret, ok := domain.SplitCellSecret(bearerOf(r))
+	secret, ok := domain.SplitCellSecret(BearerOf(r))
 	return secret.Project, ok
 }
 
@@ -1263,11 +1286,15 @@ type PublicErrorBody struct {
 	Message string
 }
 
-// The API's own codes for the two things a caller can do something about:
-// wait (domain.ErrUnavailable's) and sign in again (domain's unauthorized).
+// The API's own codes, from its error catalogue, that this package's
+// answers go out as.
 const (
 	publicUnavailable  = "unavailable"
 	publicUnauthorized = "auth.unauthorized"
+	publicInvalid      = "req.invalid"
+	publicCSRF         = "auth.csrf_invalid"
+	publicScope        = "auth.scope_insufficient"
+	publicCellCreate   = "proj.cell_forbidden"
 )
 
 var publicErrors = map[string]PublicErrorBody{
@@ -1278,25 +1305,36 @@ var publicErrors = map[string]PublicErrorBody{
 	"cell.session_unavailable":   {publicUnavailable, "The session could not be checked right now. Try again shortly."},
 	"cell.platform_elsewhere":    {publicUnavailable, "The service could not complete the request right now. Try again shortly."},
 	"cell.platform_unavailable":  {publicUnavailable, "The service is starting. Try again shortly."},
+	"cell.starting":              {publicUnavailable, "The service is starting. Try again shortly."},
 	"cell.platform_loop":         {publicUnavailable, "The service could not complete the request right now. Try again shortly."},
 	"cell.forward_failed":        {publicUnavailable, "The project's region did not answer. Try again shortly."},
 	"cell.not_provisioned":       {publicUnavailable, "This region is not available in this deployment."},
 	// The credential no longer signs anyone in.
 	"cell.session":         {publicUnauthorized, "The session is no longer valid. Sign in again."},
 	"cell.unauthenticated": {publicUnauthorized, "The session or token is no longer valid. Sign in again."},
+	// The request is refused as it was sent.
+	"cell.authorization":    {publicInvalid, "A request carries one Authorization header at most."},
+	"cell.path":             {publicInvalid, "The path must not contain two slashes in a row."},
+	"cell.unknown":          {publicInvalid, "There is no such region."},
+	"cell.body_too_large":   {publicInvalid, "The request body is too large."},
+	"cell.origin":           {publicCSRF, "A request with a session cookie must come from this site's own origin."},
+	"cell.create_forbidden": {publicCellCreate, "Create a project at the API's own address, not at a region's."},
+	"cell.not_forwarded":    {publicScope, "Only a person's session or token can make this call for a project in another region."},
+	"cell.hop_project":      {publicScope, "The credential does not cover this request."},
+	"cell.hop_request":      {publicScope, "The credential does not cover this request."},
 }
 
 // PublicError is what a caller reads for one of this package's codes: ok is
-// false for a code that goes out as it is (a refusal between servers, which
-// no caller of the API meets).
+// false for a code that goes out as it is (a claim, events or abandon
+// answer, which only our servers ask for).
 func PublicError(code string) (PublicErrorBody, bool) {
 	pub, ok := publicErrors[code]
 	return pub, ok
 }
 
 // PublicErrorJSON is the error body for one of this package's codes, for a
-// server that answers before this package's handler is built (the launcher,
-// the control plane beside a cell while it starts).
+// server that answers before an app is built (the launcher, a cell or the
+// control plane beside it while it starts).
 func PublicErrorJSON(code, message string) []byte {
 	body := map[string]any{"code": code, "message": message}
 	if pub, ok := PublicError(code); ok {
@@ -1341,12 +1379,15 @@ func hasSessionCookie(r *http.Request) bool {
 
 // servingRegion names where this server runs, for the region header and
 // spans: NEXTGEN_REGION where the platform says nothing (Cloud Run), else
-// Vercel's VERCEL_REGION.
+// Vercel's VERCEL_REGION, else AWS_REGION (ECS; a Vercel function has it
+// too, hence last).
 func servingRegion() string {
-	if r := strings.TrimSpace(os.Getenv("NEXTGEN_REGION")); r != "" {
-		return r
+	for _, key := range []string{"NEXTGEN_REGION", "VERCEL_REGION", "AWS_REGION"} {
+		if r := strings.TrimSpace(os.Getenv(key)); r != "" {
+			return r
+		}
 	}
-	return os.Getenv("VERCEL_REGION")
+	return ""
 }
 
 // lookupPlacement is the cell of projectID from the cell's copy of the
@@ -1363,10 +1404,10 @@ func lookupPlacement(ctx context.Context, cfg Config, projectID string) (Placeme
 
 var errNoPlatform = errors.New("cell: no platform databases")
 
-// bearerOf is the request's bearer token, read as the API's generated server
+// BearerOf is the request's bearer token, read as the API's generated server
 // reads it (the scheme in any case), and "" without one or with more than one
 // Authorization header, which a cell refuses.
-func bearerOf(r *http.Request) string {
+func BearerOf(r *http.Request) string {
 	values := r.Header.Values("Authorization")
 	if len(values) != 1 {
 		return ""

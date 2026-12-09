@@ -2,6 +2,8 @@ package cell
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -137,6 +139,46 @@ func TestPlatformFailClosedAfterIsConfigurable(t *testing.T) {
 	st := platformState{replicaOK: true, primaryKnown: true, staleMs: 61_000}
 	assert.True(t, st.source(time.Minute).FailClosed)
 	assert.False(t, st.source(2*time.Minute).FailClosed)
+}
+
+// TestPlatformKeepsTheHighestEpochItRead: an epoch is only raised, so a
+// lower one read later (a copy behind) or none (both databases unreachable)
+// does not lower it; with none read at all there is no epoch, and the
+// credential is answered 503.
+func TestPlatformKeepsTheHighestEpochItRead(t *testing.T) {
+	p := platformAt(platformState{})
+	_, err := p.EpochAt(t.Context())
+	assert.ErrorIs(t, err, ErrPlatformUnavailable(), "no epoch read yet, and the primary cannot be read")
+
+	raised := time.Now().Add(-time.Minute)
+	p.seeEpoch(raised)
+	p.seeEpoch(time.Unix(0, 0))
+	got, err := p.EpochAt(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, raised, got)
+}
+
+// TestOneClientCannotSpendTheOthersConfirmations: a client that sends many
+// made-up credentials, each refused by the copy, spends its own looks at the
+// primary and then gets 503, while a credential another client was given a
+// moment ago, which the copy does not have yet, is still confirmed.
+func TestOneClientCannotSpendTheOthersConfirmations(t *testing.T) {
+	ctx := t.Context()
+	p := platformAt(platformState{replicaOK: true, primaryOK: true, primaryKnown: true})
+	check := func(client, credential string, primaryHasIt bool) error {
+		_, err := ReadConfirmed(ctx, p, ConfirmCredential, client, credential,
+			func(_ context.Context, primary bool) (bool, error) { return primary && primaryHasIt, nil },
+			func(found bool, err error) bool { return err == nil && !found })
+		return err
+	}
+	unavailable := 0
+	for i := range 200 {
+		if errors.Is(check("203.0.113.7", fmt.Sprintf("made-up-%d", i), false), domain.ErrUnavailable()) {
+			unavailable++
+		}
+	}
+	assert.Equal(t, 200-int(confirmClientBurst), unavailable, "past its own budget the flooding client gets 503")
+	assert.NoError(t, check("198.51.100.4", "fresh", true), "another client's fresh credential is confirmed")
 }
 
 // TestConfirmerRemembersNegativesAndKeepsItsRate: a key the primary refused
@@ -293,4 +335,20 @@ func TestThePlatformProjectIsPlacedWithoutAskingADatabase(t *testing.T) {
 	assert.False(t, found)
 	assert.Equal(t, Placement{}, pl)
 	assert.True(t, p.confirm.allow("placement:"+domain.PlatformProjectID, time.Now()), "no second look was spent")
+}
+
+// TestAReadOnTheWriterHasTheConfirmationsDeadline: with the copy behind or
+// unreachable, a read on a writer that hangs waits PlatformReadTimeout, as a
+// confirmation does, not until the probe marks the writer down.
+func TestAReadOnTheWriterHasTheConfirmationsDeadline(t *testing.T) {
+	p := platformAt(platformState{primaryOK: true, primaryKnown: true})
+	require.True(t, p.Source(t.Context()).Primary)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	start := time.Now()
+	_, err := ReadConfirmed(ctx, p, ConfirmCheck, "", "k",
+		func(ctx context.Context, _ bool) (bool, error) { <-ctx.Done(); return false, ctx.Err() },
+		func(found bool, err error) bool { return err == nil && !found })
+	assert.Error(t, err)
+	assert.Less(t, time.Since(start), PlatformReadTimeout+500*time.Millisecond)
 }

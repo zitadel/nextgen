@@ -46,7 +46,7 @@ type CellPlatform struct {
 // the primary, and the platform epoch.
 type platformData interface {
 	cell.Confirmer
-	EpochAt(ctx context.Context) time.Time
+	EpochAt(ctx context.Context) (time.Time, error)
 }
 
 // NewCellPlatform is the cell's CellPlatform, nil off a cell (or a cell that
@@ -93,11 +93,16 @@ func (s SecurityHandler) withCellPlatformRemote(ctx context.Context, scope Scope
 }
 
 // cellPlatformCheck runs verify on the reader, and on the primary for a
-// credential the reader refused or could not check (cell.ReadConfirmed). A
+// credential the reader refused or could not check (cell.ReadConfirmed),
+// within the caller's budget of such looks as well as the instance's. A
 // credential that can never be valid (not well formed, a wrong checksum) is
 // refused before, by its caller: it spends no second look.
 func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential string, verify func(context.Context, CellPlatformSide) (T, error)) (T, error) {
-	return cell.ReadConfirmed(ctx, cp.platform, cell.ConfirmCredential, "credential:"+credentialKey(credential),
+	var client string
+	if ua, ok := middleware.UserAgentFromContext(ctx); ok {
+		client = ua.IP
+	}
+	return cell.ReadConfirmed(ctx, cp.platform, cell.ConfirmCredential, client, "credential:"+credentialKey(credential),
 		func(ctx context.Context, primary bool) (T, error) {
 			if primary {
 				return verify(ctx, cp.primary)
@@ -125,11 +130,10 @@ func credentialKey(credential string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// beforeEpoch reports whether a platform credential was issued before the
-// platform epoch was last raised (after an unplanned promotion of a copy),
-// which refuses it.
-func (cp *CellPlatform) beforeEpoch(ctx context.Context, t *domain.Token) bool {
-	return t != nil && t.ProjectID == cp.platformProjectID && issuedBefore(t, cp.platform.EpochAt(ctx))
+// epoch refuses a platform credential issued before the platform epoch was
+// last raised (after an unplanned promotion of a copy).
+func (cp *CellPlatform) epoch() platformEpoch {
+	return platformEpoch{platformProjectID: cp.platformProjectID, at: cp.platform.EpochAt}
 }
 
 // issuedBefore reports whether t was created before epoch; an epoch never
@@ -138,21 +142,27 @@ func issuedBefore(t *domain.Token, epoch time.Time) bool {
 	return !t.CreatedAt.IsZero() && epoch.Unix() > 0 && t.CreatedAt.Before(epoch)
 }
 
-// WithPlatformEpoch makes a control plane, and its read side in a region,
-// refuse a platform session token or personal access token issued before
-// the platform epoch was last raised, as a cell does (ADR 098 §4): a
-// credential minted here from an older one (a personal access token, a
-// handoff) would otherwise carry it past the epoch. epochAt reads the epoch;
-// one that cannot be read answers 503, never 401. A nil epochAt changes
-// nothing.
-func (s *SecurityHandler) WithPlatformEpoch(epochAt func(context.Context) (time.Time, error)) *SecurityHandler {
+// PlatformEpochTokens makes a control plane, and its read side in a region,
+// refuse a platform session token issued before the platform epoch was last
+// raised, as a cell does (ADR 098 §4), wherever it reads one: a request's
+// credential, the browser's session at a flow's start, a sign-in's session
+// proof. A credential minted from an older one would otherwise carry it past
+// the epoch. epochAt reads the epoch; one that cannot be read answers 503,
+// never 401. A nil epochAt returns ts.
+func PlatformEpochTokens(ts service.TokenService, platformProjectID string, epochAt func(context.Context) (time.Time, error)) service.TokenService {
 	if epochAt == nil {
-		return s
+		return ts
 	}
-	e := platformEpoch{platformProjectID: s.platformProjectID, at: epochAt}
-	s.tokenService = epochTokens{TokenService: s.tokenService, epoch: e}
-	if s.personalAccessTokens != nil {
-		s.personalAccessTokens = epochPATs{PersonalAccessTokenVerifier: s.personalAccessTokens, epoch: e}
+	return epochTokens{TokenService: ts, epoch: platformEpoch{platformProjectID: platformProjectID, at: epochAt}}
+}
+
+// WithPlatformEpoch refuses a platform personal access token issued before
+// the platform epoch, as PlatformEpochTokens does a session token. A nil
+// epochAt changes nothing.
+func (s *SecurityHandler) WithPlatformEpoch(epochAt func(context.Context) (time.Time, error)) *SecurityHandler {
+	if epochAt != nil && s.personalAccessTokens != nil {
+		s.personalAccessTokens = epochPATs{PersonalAccessTokenVerifier: s.personalAccessTokens,
+			epoch: platformEpoch{platformProjectID: s.platformProjectID, at: epochAt}}
 	}
 	return s
 }
@@ -220,10 +230,7 @@ func (t cellPlatformTokens) IntrospectToken(ctx context.Context, token string) (
 		got, err := cellPlatformCheck(ctx, t.cp, token, func(ctx context.Context, side CellPlatformSide) (*domain.Token, error) {
 			return side.Tokens.IntrospectToken(ctx, token)
 		})
-		if err == nil && t.cp.beforeEpoch(ctx, got) {
-			return nil, domain.ErrTokenRevoked()
-		}
-		return got, err
+		return t.cp.epoch().check(ctx, got, err)
 	}
 	if !t.cp.isPlatformToken(ctx, token) {
 		return t.TokenService.IntrospectToken(ctx, token)
@@ -257,15 +264,14 @@ func (p cellPlatformPATs) Verify(ctx context.Context, bearer string) (*domain.To
 	got, err := cellPlatformCheck(ctx, p.cp, bearer, func(ctx context.Context, side CellPlatformSide) (*domain.Token, error) {
 		return side.PersonalAccessTokens.Verify(ctx, bearer)
 	})
-	if err == nil && p.cp.beforeEpoch(ctx, got) {
-		return nil, domain.ErrTokenRevoked()
-	}
-	return got, err
+	return p.cp.epoch().check(ctx, got, err)
 }
 
 // cellPlatformAccessTokens verifies an access token the platform project's
 // issuer signed for a person, on the control plane's database. It is
-// short-lived, so the platform epoch does not reach it.
+// short-lived, so the platform epoch does not reach it. Only a token whose
+// key the copy does not have, or whose grant or session it does not, is
+// looked at on the primary: what fails on a key the copy has is final.
 type cellPlatformAccessTokens struct{ cp *CellPlatform }
 
 func (a cellPlatformAccessTokens) Verify(ctx context.Context, token string) (*service.AccessToken, error) {
@@ -273,7 +279,11 @@ func (a cellPlatformAccessTokens) Verify(ctx context.Context, token string) (*se
 		return nil, domain.ErrInvalidToken().WithParent(err)
 	}
 	return cellPlatformCheck(ctx, a.cp, token, func(ctx context.Context, side CellPlatformSide) (*service.AccessToken, error) {
-		return side.AccessTokens.Verify(ctx, token)
+		got, err := side.AccessTokens.Verify(ctx, token)
+		if errors.Is(err, domain.ErrInvalidToken()) && !errors.Is(err, service.ErrUnknownSigningKey) {
+			return nil, cell.Final(err)
+		}
+		return got, err
 	})
 }
 

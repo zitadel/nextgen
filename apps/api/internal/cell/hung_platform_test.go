@@ -2,15 +2,15 @@ package cell
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -105,34 +105,36 @@ func TestARequestDoesNotProbeTheCopy(t *testing.T) {
 	}
 }
 
-// TestAPlacementIsKeptFromWhenItWasRead: the copy names no cell for a
-// project and the primary hangs, so the copy's answer stands after the
-// confirmation's wait; it is kept placementMissTTL from then, not from
-// before the reads. Runs against Postgres (ZITADEL_TEST_POSTGRES_URL) as
-// the copy.
-func TestAPlacementIsKeptFromWhenItWasRead(t *testing.T) {
-	dsn := os.Getenv("ZITADEL_TEST_POSTGRES_URL")
-	if dsn == "" {
-		t.Skip("ZITADEL_TEST_POSTGRES_URL not set")
-	}
-	ctx := context.Background()
-	admin, err := pgxpool.New(ctx, dsn)
-	require.NoError(t, err)
-	defer admin.Close()
-	_, err = admin.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS zitadel_nextgen;
-		CREATE TABLE IF NOT EXISTS zitadel_nextgen.project_registry (
-		project_id TEXT PRIMARY KEY, name TEXT NOT NULL, origins JSONB NOT NULL DEFAULT '[]',
-		cell TEXT NOT NULL DEFAULT '', jurisdiction TEXT NOT NULL DEFAULT '', edge_cache TEXT NOT NULL DEFAULT 'jurisdiction',
-		state TEXT NOT NULL DEFAULT 'active', created_by TEXT,
-		created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
-	require.NoError(t, err)
+// TestRequestsThatReadAtOnceLogOneFailure: requests that find the same
+// placement unread and both databases hanging wait together and log the
+// failure once.
+func TestRequestsThatReadAtOnceLogOneFailure(t *testing.T) {
+	var logged atomic.Int32
+	previous := slog.Default()
+	slog.SetDefault(slog.New(countingHandler{msg: "cell: placement read failed", n: &logged}))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	rt := New(Config{Self: "us1", PlatformDSN: hungDSN(t), PlatformPrimaryDSN: hungDSN(t), Secret: []byte("s")})
+	h := rt.Wrap(servedHere)
 
-	p := newPlatform(Config{Self: "us1", PlatformDSN: dsn, PlatformPrimaryDSN: hungDSN(t)})
-	p.probeLoop.Do(func() {})
-	p.state.Store(&platformState{replicaOK: true, primaryOK: true, primaryKnown: true, probedAt: time.Now()})
-	_, found, err := p.Placement(ctx, "proj_nowhere")
-	require.NoError(t, err)
-	assert.False(t, found)
-	read := time.Now()
-	assert.WithinDuration(t, read.Add(placementMissTTL), p.pl["proj_nowhere"].until, 100*time.Millisecond)
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() { serveTimed(h, "/oauth/proj_new/authorize") })
+	}
+	wg.Wait()
+	assert.Equal(t, int32(1), logged.Load())
 }
+
+type countingHandler struct {
+	msg string
+	n   *atomic.Int32
+}
+
+func (h countingHandler) Enabled(context.Context, slog.Level) bool { return true }
+func (h countingHandler) Handle(_ context.Context, r slog.Record) error {
+	if r.Message == h.msg {
+		h.n.Add(1)
+	}
+	return nil
+}
+func (h countingHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
+func (h countingHandler) WithGroup(string) slog.Handler      { return h }

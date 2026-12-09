@@ -120,8 +120,8 @@ func TestCreateSchema(t *testing.T) {
 
 			resp, err := client.PublishSchema(t.Context(), req, params)
 			assert.NoError(t, err)
-			require.IsType(t, &api.PublishSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusBadRequest, resp.(*api.PublishSchemaErrorResponseStatusCode).StatusCode)
+			require.IsType(t, &api.PublishSchemaErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+			assert.Equal(t, http.StatusBadRequest, resp.(*api.PublishSchemaErrorResponseStatusCodeWithHeaders).StatusCode)
 		})
 
 		t.Run("duplicates are not allowed", func(t *testing.T) {
@@ -168,8 +168,8 @@ func TestCreateSchema(t *testing.T) {
 			resp, err := client.PublishSchema(t.Context(), req, params)
 			assert.NoError(t, err)
 
-			require.IsType(t, &api.PublishSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusConflict, resp.(*api.PublishSchemaErrorResponseStatusCode).StatusCode)
+			require.IsType(t, &api.PublishSchemaErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+			assert.Equal(t, http.StatusConflict, resp.(*api.PublishSchemaErrorResponseStatusCodeWithHeaders).StatusCode)
 		})
 
 		t.Run("password without a designated identifier is rejected with the rule named", func(t *testing.T) {
@@ -199,8 +199,8 @@ func TestCreateSchema(t *testing.T) {
 				UserSchema: apiSchema,
 			}, api.PublishSchemaParams{ProjectID: api.ProjectID(project.ID)})
 			assert.NoError(t, err)
-			require.IsType(t, &api.PublishSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusBadRequest, resp.(*api.PublishSchemaErrorResponseStatusCode).StatusCode)
+			require.IsType(t, &api.PublishSchemaErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+			assert.Equal(t, http.StatusBadRequest, resp.(*api.PublishSchemaErrorResponseStatusCodeWithHeaders).StatusCode)
 			// The rule text must reach the client, not vanish into an
 			// unserialized Parent.
 			assert.Contains(t, helpers.MustMarshal(t, resp), "x-identifier")
@@ -286,8 +286,8 @@ func TestGetSchema(t *testing.T) {
 				ProjectID: api.ProjectID(other.ID),
 			})
 			assert.NoError(t, err)
-			require.IsType(t, &api.GetSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusNotFound, resp.(*api.GetSchemaErrorResponseStatusCode).StatusCode)
+			require.IsType(t, &api.GetSchemaErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+			assert.Equal(t, http.StatusNotFound, resp.(*api.GetSchemaErrorResponseStatusCodeWithHeaders).StatusCode)
 		})
 
 		t.Run("schema not found", func(t *testing.T) {
@@ -298,8 +298,8 @@ func TestGetSchema(t *testing.T) {
 			})
 			assert.NoError(t, err)
 
-			require.IsType(t, &api.GetSchemaErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-			assert.Equal(t, http.StatusNotFound, resp.(*api.GetSchemaErrorResponseStatusCode).StatusCode)
+			require.IsType(t, &api.GetSchemaErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+			assert.Equal(t, http.StatusNotFound, resp.(*api.GetSchemaErrorResponseStatusCodeWithHeaders).StatusCode)
 		})
 	})
 }
