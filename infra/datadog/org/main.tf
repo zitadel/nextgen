@@ -1,6 +1,6 @@
 # Datadog Cloud Cost for the whole AWS organization: the management account
-# is registered with Datadog for billing only (no metrics, no resource
-# collection), through a role that may read nothing but the CUR 2.0 export
+# is registered with Datadog for billing only (AWS/Billing metrics, no
+# resource collection), through a role that may read nothing but the CUR 2.0 export
 # that aws/org makes, Cost Explorer and the organization's account list.
 #
 # Applied by CI in the infra-org GitHub environment, with the same scoped
@@ -74,7 +74,8 @@ resource "aws_iam_role" "datadog" {
 }
 
 # Datadog's documented Cloud Cost policy, scoped to our export, plus the
-# Cost Optimization Hub reads its recommendations use.
+# Cost Optimization Hub reads its recommendations use, and the CloudWatch and
+# tag reads the integration itself needs for the billing metrics.
 resource "aws_iam_role_policy" "cloud_cost" {
   name = "cloud-cost"
   role = aws_iam_role.datadog.name
@@ -105,6 +106,12 @@ resource "aws_iam_role_policy" "cloud_cost" {
           "organizations:List*",
           "cost-optimization-hub:GetRecommendation",
           "cost-optimization-hub:ListRecommendations",
+          "cloudwatch:Get*",
+          "cloudwatch:List*",
+          "cloudwatch:Describe*",
+          "tag:GetResources",
+          "tag:GetTagKeys",
+          "tag:GetTagValues",
         ]
         Resource = "*"
       },
@@ -129,8 +136,14 @@ resource "datadog_integration_aws_account" "this" {
     }
   }
 
+  # Datadog treats an account with nothing collected as disabled and then
+  # refuses its CUR config, so it collects the one billing namespace (a few
+  # series, us-east-1 only) and nothing else.
   metrics_config {
-    enabled = false
+    enabled                   = true
+    automute_enabled          = false
+    collect_cloudwatch_alarms = false
+    collect_custom_metrics    = false
     namespace_filters {
       include_only = ["AWS/Billing"]
     }

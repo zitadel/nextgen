@@ -35,6 +35,11 @@ fi
 
 TAGS="Key=project,Value=nextgen Key=environment,Value=org Key=managed-by,Value=opentofu"
 
+# --- organization trusted access ----------------------------------------------------
+# An organization trail needs CloudTrail's trusted access in AWS Organizations.
+aws organizations enable-aws-service-access --service-principal cloudtrail.amazonaws.com
+echo "cloudtrail trusted access ok"
+
 # --- state bucket ---------------------------------------------------------------
 B=$NAME-tofu-state
 if ! aws s3api head-bucket --bucket "$B" 2>/dev/null; then
@@ -92,6 +97,17 @@ aws iam put-role-policy --role-name $NAME-tofu-plan --policy-name tofu-state --p
     ]
   }'
 )"
+# ReadOnlyAccess has no Data Exports reads, so the plan could not refresh the CUR export.
+aws iam put-role-policy --role-name $NAME-tofu-plan --policy-name cost-export-read --policy-document "$(
+  jq -n '{
+    Version: "2012-10-17",
+    Statement: [
+      { Effect: "Allow", Resource: "*",
+        Action: ["bcm-data-exports:GetExport", "bcm-data-exports:ListExports", "bcm-data-exports:GetTable",
+                 "bcm-data-exports:ListTables", "bcm-data-exports:ListTagsForResource", "cur:DescribeReportDefinitions"] }
+    ]
+  }'
+)"
 
 # --- permissions boundary for the roles aws/org makes -------------------------------
 BOUNDARY=arn:aws:iam::$ACCT:policy/$NAME-boundary
@@ -114,7 +130,9 @@ BOUNDARY_DOC=$(jq -n --arg a "$ACCT" --arg n "$NAME" '{
     { Sid: "DatadogCloudCostReads", Effect: "Allow",
       Action: ["ce:Get*", "cur:DescribeReportDefinitions", "bcm-data-exports:GetExport", "bcm-data-exports:ListExports",
                "organizations:Describe*", "organizations:List*",
-               "cost-optimization-hub:GetRecommendation", "cost-optimization-hub:ListRecommendations"],
+               "cost-optimization-hub:GetRecommendation", "cost-optimization-hub:ListRecommendations",
+               "cloudwatch:Get*", "cloudwatch:List*", "cloudwatch:Describe*",
+               "tag:GetResources", "tag:GetTagKeys", "tag:GetTagValues"],
       Resource: "*" }
   ]
 }')
@@ -135,7 +153,9 @@ echo "boundary $NAME-boundary ok"
 role $NAME-tofu-apply "$(trust "[\"repo:$REPO:environment:infra-org\"]")"
 # The organization's CUR 2.0 export for Datadog Cloud Cost (cost.tf). Data
 # Exports lives in us-east-1; creating a CUR export also needs
-# cur:PutReportDefinition.
+# cur:PutReportDefinition. CreateExport, and TagResource for the tags it
+# carries, are checked against export/* (the export has no id yet); every
+# later call against the export itself.
 aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name cost-export --policy-document "$(
   jq -n --arg a "$ACCT" --arg n "$NAME" '{
     Version: "2012-10-17",
@@ -144,6 +164,8 @@ aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name cost-export -
         Resource: ["arn:aws:bcm-data-exports:us-east-1:\($a):export/\($n)-*",
                    "arn:aws:bcm-data-exports:us-east-1:\($a):table/COST_AND_USAGE_REPORT",
                    "arn:aws:billing::\($a):billingview/*"] },
+      { Sid: "CreateExport", Effect: "Allow", Action: ["bcm-data-exports:CreateExport", "bcm-data-exports:TagResource"],
+        Resource: "arn:aws:bcm-data-exports:us-east-1:\($a):export/*" },
       { Sid: "ListExports", Effect: "Allow",
         Action: ["bcm-data-exports:ListExports", "bcm-data-exports:ListTables", "bcm-data-exports:GetTable"],
         Resource: "*" },
