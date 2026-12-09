@@ -270,8 +270,9 @@ export async function request<R = undefined>(
   let res = await sendOnce();
   const delay = retryDelay(res, method);
   if (delay !== undefined) {
-    // The first answer is not read; let its connection go.
-    await res.body?.cancel().catch(() => undefined);
+    // The first answer is not read; let its connection go. Not awaited: a
+    // stream may settle its cancel only once it is read.
+    res.body?.cancel().catch(() => undefined);
     try {
       await wait(delay, signal);
     } catch (error) {

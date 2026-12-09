@@ -107,13 +107,25 @@ const USERS_QUERY = `*/api/v1/projects/:projectId/users/query`;
 const TEAMS_QUERY = `*/api/v1/projects/:projectId/teams/query`;
 // `/settings` lands on the profile, which reads the signed-in person's own record.
 const MY_USER = `*/api/v1/projects/:projectId/users/me`;
-// The reserved platform project (D42): the console signs in to it. Whether its
-// read answers says whether the person may act on it.
+// The reserved platform project (D42): the console signs in to it. Whether the
+// person's own list names it says whether they may act on it.
 const PLATFORM = "*/api/v1/projects/proj_platform";
 
 /** Makes the signed-in person someone who may act on the platform project. */
 function actsOnPlatform() {
   server.use(
+    // Their own list names the platform project where a read leaves it in, as
+    // the server lists it for an operator or anyone with a role there.
+    http.get(MY_PROJECTS, ({ request }) =>
+      HttpResponse.json({
+        projects: [
+          { id: "proj_1", name: "console-dev" },
+          ...(new URL(request.url).searchParams.has("exclude_platform")
+            ? []
+            : [{ id: "proj_platform", name: "Platform" }]),
+        ],
+      }),
+    ),
     http.get(PLATFORM, () =>
       HttpResponse.json({
         id: "proj_platform",

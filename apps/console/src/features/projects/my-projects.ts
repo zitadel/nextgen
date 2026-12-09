@@ -3,6 +3,7 @@ import { useAsync } from "@/hooks/use-async";
 import { TYPING_PAUSE_MS, useDebounced } from "@/hooks/use-debounced";
 import { LIST_PAGE_SIZE } from "@/lib/paging";
 import { sessionCached, sessionKept } from "@/lib/session-cache";
+import { getPlatformProjectId } from "@/runtime/runtime";
 
 import { type ProjectRef, toProjectRef } from "./model";
 
@@ -15,14 +16,36 @@ import { type ProjectRef, toProjectRef } from "./model";
 const CUSTOMER_PROJECTS = { exclude_platform: true } as const;
 
 /**
- * `GET /platform/me/projects`, shared by the `_authed` guard and the project
- * switcher: on a landing both need it, and one request answers both. The
- * Projects screen pages the list itself and does not use this.
+ * The list's order, by creation time rather than by id: an id says nothing
+ * about when a project was made (root ADR 047).
  */
-export const listMyProjectsCached = sessionCached(
-  () => api.listMyProjects(CUSTOMER_PROJECTS),
+const NEWEST_FIRST = "desc";
+
+/**
+ * `GET /platform/me/projects` with the platform project left in: the one read
+ * a landing makes of the person's projects, the newest first page. It answers the `_authed` guard's
+ * default selection, the project switcher, the Projects screen's first page
+ * (`startProjectsFirstPage`) and whether the person may act on the platform
+ * (`readPlatformAccess`), which is the platform project being listed.
+ */
+export const listMyProjectsWithPlatform = sessionCached(
+  () => api.listMyProjects({ limit: LIST_PAGE_SIZE, order: NEWEST_FIRST }),
   15_000,
 );
+
+/**
+ * The person's first page of projects without the platform's own (D42), from
+ * {@link listMyProjectsWithPlatform}: shared by the `_authed` guard and the
+ * project switcher. The Projects screen pages the list itself.
+ */
+export async function listMyProjectsCached(): Promise<
+  Awaited<ReturnType<typeof listMyProjectsWithPlatform>>
+> {
+  const page = await listMyProjectsWithPlatform();
+  const platform = getPlatformProjectId();
+  if (!platform) return page;
+  return { ...page, projects: page.projects.filter((project) => project.id !== platform) };
+}
 
 /**
  * The person's projects for chrome (the switcher, search), from
@@ -87,12 +110,6 @@ export function useProjectSearch(query: string, limit: number): ProjectMatches |
 }
 
 /**
- * The list's order, by creation time rather than by id: an id says nothing
- * about when a project was made (root ADR 047).
- */
-const NEWEST_FIRST = "desc";
-
-/**
  * One page of the Projects screen's list: the projects the signed-in person
  * can act on (root ADR 053 §6), newest first, narrowed to the names that
  * contain `q`. Read with the session cookie, not `POST /projects/query`, which
@@ -128,10 +145,23 @@ const ahead = sessionKept((): { page?: ReturnType<typeof listProjectsPage>; at: 
  */
 export function startProjectsFirstPage(): void {
   const state = ahead();
-  state.page = listProjectsPage(undefined);
+  state.page = firstPageFromShared();
   state.at = Date.now();
   // Whoever takes it meets a failure; one nobody takes is not an error.
   state.page.catch(() => undefined);
+}
+
+/**
+ * The list's first page from the landing's shared read, which asks for the
+ * same page, when that read holds every project; otherwise a read of its own,
+ * since the shared read's page token continues a list with the platform
+ * project in it. Most people have fewer projects than a page, so a landing
+ * reads them once rather than twice.
+ */
+async function firstPageFromShared(): ReturnType<typeof listProjectsPage> {
+  const all = await listMyProjectsCached().catch(() => undefined);
+  if (!all || all.next_page_token) return listProjectsPage(undefined);
+  return { projects: all.projects, nextPageToken: undefined, q: undefined };
 }
 
 /**
