@@ -138,8 +138,9 @@ type ProjectRegistryStatements interface {
 	// false when none carries the id.
 	DropProjectReservation(ctx context.Context, id string) (changed bool, err error)
 	// UnsettledProjectEntries lists at most limit entries that are not active
-	// and were reserved before before, oldest first.
-	UnsettledProjectEntries(ctx context.Context, before time.Time, limit int) ([]*domain.ProjectEntry, error)
+	// and were reserved before before, ordered by created_at and project_id,
+	// starting after the entry after or at the oldest where after is nil.
+	UnsettledProjectEntries(ctx context.Context, before time.Time, after *domain.ProjectEntry, limit int) ([]*domain.ProjectEntry, error)
 	// GetProjectEntry reads one entry in any state, or returns a
 	// [database.NoRowFoundError].
 	GetProjectEntry(ctx context.Context, id string) (*domain.ProjectEntry, error)

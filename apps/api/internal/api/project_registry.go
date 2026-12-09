@@ -61,35 +61,38 @@ func NewProjectReservations(registry service.ProjectRegistry, cells ProjectAband
 }
 
 // Perform settles the reservations older than projectReservationAge, a
-// batch at a time, until a batch comes back short or one could not be
-// settled. Idempotent: a run that dies half way leaves entries abandoning,
-// and the next run takes them again.
+// batch at a time, until a batch comes back short. It pages past what it
+// could not settle, and asks a cell that failed once in a run nothing more in
+// that run, so one unreachable cell neither holds up the reservations of the
+// others nor costs a timeout per entry. Idempotent: a run that dies half way
+// leaves entries abandoning, and the next run takes them again.
 func (r *ProjectReservations) Perform(ctx context.Context) error {
 	settled, left := 0, 0
+	down := map[string]bool{}
+	var after *domain.ProjectEntry
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		entries, err := r.registry.Unsettled(ctx, time.Now().Add(-projectReservationAge), projectReservationBatch)
+		entries, err := r.registry.Unsettled(ctx, time.Now().Add(-projectReservationAge), after, projectReservationBatch)
 		if err != nil {
 			return err
 		}
-		stuck := 0
 		for _, entry := range entries {
-			ok, err := r.settle(ctx, entry)
+			ok, err := r.settle(ctx, entry, down)
 			if err != nil {
 				return err
 			}
 			if ok {
 				settled++
 			} else {
-				stuck++
+				left++
 			}
 		}
-		left += stuck
-		if len(entries) < projectReservationBatch || stuck > 0 {
+		if len(entries) < projectReservationBatch {
 			break
 		}
+		after = entries[len(entries)-1]
 	}
 	if settled > 0 || left > 0 {
 		zlog.Info(ctx, "projects.reservations: settled reservations", slog.Int("settled", settled), slog.Int("left", left))
@@ -98,8 +101,9 @@ func (r *ProjectReservations) Perform(ctx context.Context) error {
 }
 
 // settle abandons entry and drops it once its cell holds no project under
-// its id. false means the cell could not say so yet.
-func (r *ProjectReservations) settle(ctx context.Context, entry *domain.ProjectEntry) (bool, error) {
+// its id. false means the cell could not say so yet; a cell in down is not
+// asked, and a cell that fails joins it.
+func (r *ProjectReservations) settle(ctx context.Context, entry *domain.ProjectEntry, down map[string]bool) (bool, error) {
 	if entry.State == domain.ProjectEntryReserving {
 		abandoned, err := r.registry.AbandonReservation(ctx, entry.ProjectID)
 		if err != nil {
@@ -111,6 +115,9 @@ func (r *ProjectReservations) settle(ctx context.Context, entry *domain.ProjectE
 		}
 	}
 	if entry.Cell != "" {
+		if down[entry.Cell] {
+			return false, nil
+		}
 		status, body, err := r.cells.AbandonIn(ctx, entry.Cell, entry.ProjectID)
 		if err != nil || status != http.StatusNoContent {
 			if err == nil {
@@ -118,6 +125,7 @@ func (r *ProjectReservations) settle(ctx context.Context, entry *domain.ProjectE
 			}
 			slog.WarnContext(ctx, "projects.reservations: the cell could not remove an abandoned project; trying again later",
 				slog.String("project_id", entry.ProjectID), slog.String("cell", entry.Cell), slog.Any("err", err))
+			down[entry.Cell] = true
 			return false, nil
 		}
 	}

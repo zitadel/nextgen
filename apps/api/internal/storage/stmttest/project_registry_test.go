@@ -124,7 +124,7 @@ func TestProjectRegistryStatements(t *testing.T) {
 			require.NoError(t, err)
 
 			ids := func(before time.Time) []string {
-				entries, err := d.stmts.UnsettledProjectEntries(t.Context(), before, 1000)
+				entries, err := d.stmts.UnsettledProjectEntries(t.Context(), before, nil, 1000)
 				require.NoError(t, err)
 				var out []string
 				for _, e := range entries {
@@ -137,6 +137,68 @@ func TestProjectRegistryStatements(t *testing.T) {
 			assert.Contains(t, later, reserving.ProjectID)
 			assert.Contains(t, later, abandoning.ProjectID)
 			assert.NotContains(t, later, active.ProjectID)
+		})
+
+		t.Run("unsettled pages past the entries a sweep could not settle", func(t *testing.T) {
+			first, second := reserve(t, "us1"), reserve(t, "eu1")
+			before := time.Now().Add(time.Minute)
+			// Other tests reserve in parallel: page through all of it and
+			// check the order and that both entries come back once.
+			var seen []*domain.ProjectEntry
+			var after *domain.ProjectEntry
+			for {
+				page, err := d.stmts.UnsettledProjectEntries(t.Context(), before, after, 1)
+				require.NoError(t, err)
+				if len(page) == 0 {
+					break
+				}
+				require.Len(t, page, 1)
+				seen = append(seen, page[0])
+				after = page[0]
+			}
+			var got []string
+			for i, e := range seen {
+				if i > 0 {
+					prev := seen[i-1]
+					assert.True(t, prev.CreatedAt.Before(e.CreatedAt) ||
+						(prev.CreatedAt.Equal(e.CreatedAt) && prev.ProjectID < e.ProjectID), "ordered by created_at, project_id")
+				}
+				if e.ProjectID == first.ProjectID || e.ProjectID == second.ProjectID {
+					got = append(got, e.ProjectID)
+				}
+			}
+			assert.ElementsMatch(t, []string{first.ProjectID, second.ProjectID}, got, "each once")
+		})
+
+		t.Run("a deployment sink keeps its place in a project a cell holds", func(t *testing.T) {
+			if d.name == "sqlite" {
+				t.Skip("a SQLite server holds every project itself")
+			}
+			entry := reserve(t, "eu1")
+			_, err := d.stmts.ActivateProject(t.Context(), entry.ProjectID, entry.Name, nil)
+			require.NoError(t, err)
+
+			sink := &domain.EventSink{
+				Type:    domain.EventSinkTypeWebhook,
+				Scope:   domain.EventSinkScopeDeployment,
+				URL:     "https://example.invalid/sink-" + uniqueSuffix(t),
+				Enabled: true,
+			}
+			require.NoError(t, d.stmts.EnsureEventSink(t.Context(), sink))
+			at := time.Now().UTC().Truncate(time.Microsecond)
+			require.NoError(t, d.stmts.UpsertEventSinkCursor(t.Context(), &domain.EventSinkCursor{
+				SinkID: sink.ID, ProjectID: entry.ProjectID, LastCreatedAt: at, LastEventID: "evt-1",
+			}), "the shipper saves its place, or it sends the same events on every run")
+			got, err := d.stmts.GetEventSinkCursor(t.Context(), sink.ID, entry.ProjectID)
+			require.NoError(t, err)
+			require.NotNil(t, got)
+			assert.Equal(t, "evt-1", got.LastEventID)
+
+			_, err = d.stmts.DeleteProjectByID(t.Context(), entry.ProjectID)
+			require.NoError(t, err)
+			got, err = d.stmts.GetEventSinkCursor(t.Context(), sink.ID, entry.ProjectID)
+			require.NoError(t, err)
+			assert.Nil(t, got, "the cursor goes with the entry")
 		})
 
 		t.Run("an entry's id is unique", func(t *testing.T) {
