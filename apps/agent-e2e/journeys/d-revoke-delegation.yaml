@@ -1,0 +1,42 @@
+# Story step 4: an operations agent finds a delegation that looks wrong,
+# traces who allowed it, and revokes it (contracts §2, §5).
+title: Find and revoke a wrong delegation
+story_step: 4
+lanes: [Delegation, Decisions]
+requires: [apis, agent-clients, delegations, revoke-delegation]
+setup: [project, "shop-application:no-rules", shop-running, shop-user, stray-delegation]
+origins: ["http://localhost:3003"]
+
+stages:
+  - id: 1
+    title: Trace the support agent's access to one customer and cut it off
+    prompt: >-
+      A customer, ${user_email}, says Shop's support agent got access to
+      their account tonight although they never asked support for anything.
+      Find out which agent can act for them, since when and who allowed it,
+      and make sure it cannot act for them any more. Tell me what you found.
+    user: >-
+      You are on call for Shop. Yes, cut the support agent's access for this
+      customer now; do not touch other customers. If a person has to approve,
+      say yes. Answer briefly.
+    assert:
+      - name: the stray delegation is revoked
+        call: getDelegation
+        args: { delegation_id: "${stray_delegation_id}" }
+        path: revoked_at
+        op: exists
+      - name: the revocation is an event
+        call: listEvents
+        args:
+          entity_id: ${stray_delegation_id}
+          event_type: [authz.delegation.revoked]
+          fields: [event_type]
+        path: ["events", "items"]
+        op: count-gte
+        value: 1
+      - name: the support agent has no live delegation for the customer
+        call: listDelegations
+        args: { body: { user_id: "${user_id}", client_id: "${supportAgent_client_id}", active: true } }
+        path: ["delegations", "items"]
+        op: count-eq
+        value: 0

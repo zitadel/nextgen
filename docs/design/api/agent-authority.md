@@ -193,7 +193,12 @@ FGA resolver ([ADR 033](../../adrs/033-internal-permission-management.md)):
 - The system catalog gains the object type `api` with the relation
   `approver: [user, team#member]`. It is written and revoked as a grant
   (`createGrant`, `deleteGrant`), so who may approve is itself recorded
-  authority.
+  authority. `createGrant` takes relation `approver` with an `api` field
+  holding the API's `identifier`; the object is that API in the project,
+  and the user or team is one of the project's own (not the platform's).
+  `queryGrants` and `deleteGrant` work on these rows unchanged. Only a
+  project admin writes them. Creating one gives authority, so it is one of
+  Zitadel's own operations of section 4; deleting one answers at once.
 
 **The decision call.** The API's backend calls it with HTTP Basic
 authentication as one of the API's `clients` (as for introspection). It is
@@ -284,8 +289,13 @@ customer's product, through components, comes later.
 someone in or locks someone out (granting or revoking project admin,
 changing a sign-in method or identity provider of the platform project,
 revoking a delegation, creating a personal access token or project secret,
-setting or turning off a team's connection (section 10), deleting a project) answers an agent's MCP call with a decision. Out of the
-box that decision is `ask` with one approval by a project admin. The MCP
+setting or turning off a team's connection (section 10), making someone an
+approver of an API (section 3), deleting a project) answers an agent's MCP call with a decision. Out of the
+box that decision is `ask` with one approval by a project admin, and the
+person the agent acts for may give it: that is their passkey on their own
+agent's act. The exclusion above (neither the user acted for nor the actor
+approves) holds for an API's decisions only. A rule can ask for more, such
+as two admins other than the actor. The MCP
 server sends the approval page as a URL-mode elicitation, and the agent
 retries once the approval is granted. A project can set rules for its own
 operations in the same `rules` shape, keyed by `operationId`, through its
@@ -343,11 +353,15 @@ are paid and not in the MVP.
 
 ## 7. Undo ends what the change let in
 
-Sessions and tokens record the login config version they were issued under.
-`undoLoginConfig` of a version that added a sign-in method, an identity
-provider, a client or an API ends the sessions and tokens issued under that
-version, with `session.ended` reason `config_undone`. Revoking a grant or a
-delegation ends the tokens issued under it.
+Sessions, refresh grants and delegations record the login config version
+they were issued under (`login_config_version`). `undoLoginConfig` of a
+version that added a sign-in method, an identity provider, a client or an
+API ends the sessions, refresh grants and delegations issued under that
+version: `session.deleted` and `auth.token.revoked` with reason
+`config_undone`, and `authz.delegation.revoked` with the same reason. A
+client-credentials token has no record; it ends with its lifetime (at most
+1h), and a decision for it is refused once its client is gone. Revoking a
+grant or a delegation ends the tokens issued under it.
 
 ## 8. The TypeScript server SDK
 
@@ -421,13 +435,16 @@ epic 3354). One per team in the MVP.
   first time, kept when left out), `domains` (email domains, unique in the
   project), `enabled`, and optional `scopes`, `claim_mapping` and
   `verified_claims`, which the template fills. It answers the connection
-  without the secret: `id`, `team_id`, `revision_id`, `client_secret_set`,
+  without the secret: `idp_id`, `slug` (`team.<team_id>`), `team_id`,
+  `revision_id`, `template`, `issuer`, `client_id`, `client_secret_set`,
   `redirect_uris` (one per primary origin, to register at the provider),
   `enabled`, `domains`. `enabled: false` turns it off; there is no delete
   yet. It is one write, so the decision of section 4 can wrap it.
 - `getTeamConnection` `GET /teams/{team_id}/connection` (`idp.read`).
-- Sign-in: a flow step opts in once with `"team_connections": true` (it
-  needs `sso_authenticated`, like `sso_providers`). It then offers the
+- Sign-in: the default flow is unchanged. A flow step opts in once with
+  `"team_connections": true` (it needs `sso_authenticated`, like
+  `sso_providers`); the `zitadel-team-sso` skill has the agent add it to the
+  steps after the email step, once per project. It then offers the
   enabled connection of the team the page hints (`createFlow`
   `hint.team_id`), else of the team whose `domains` hold the email's domain
   (`login_hint` or the typed identifier). A new user is created owned by
@@ -435,8 +452,9 @@ epic 3354). One per team in the MVP.
   connection's `domains`. An existing account with the same email is never
   linked by that match: the person proves another factor, as today.
 - Events: `idp.created` and `idp.updated` for the revision, and a new
-  `team.connection.updated` (`team_id`, `idp_id`, `enabled`, `domains`,
-  `client_secret_changed`; never the secret).
+  `team.connection.updated` (category `admin`, entity `team`; payload
+  `idp_id`, `slug`, `template`, `issuer`, `client_id`, `enabled`,
+  `domains`, `client_secret_changed`; never the secret).
 
 Domains are not proven by DNS in the MVP; only a holder of `idp.write`
 sets them, and that write asks a project admin first.
