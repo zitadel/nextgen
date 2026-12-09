@@ -110,7 +110,7 @@ func serveAbandon(w http.ResponseWriter, r *http.Request, cfg Config) {
 	if p := cfg.platform(); p != nil {
 		active, err := p.entryActive(r.Context(), req.ProjectID)
 		if err != nil {
-			slog.ErrorContext(r.Context(), "cell: abandon could not read the registry", slog.String("project_id", req.ProjectID), slog.Any("err", err))
+			slog.ErrorContext(r.Context(), "cell: abandon could not read the registry", slog.String("project_id", logText(req.ProjectID)), slog.Any("err", err))
 			writeUnavailable(w, "cell.abandon_unavailable", "the registry could not be read right now")
 			return
 		}
@@ -121,11 +121,19 @@ func serveAbandon(w http.ResponseWriter, r *http.Request, cfg Config) {
 	}
 	trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("zitadel.project_id", req.ProjectID))
 	if err := abandon(r.Context(), req.ProjectID); err != nil {
-		slog.ErrorContext(r.Context(), "cell: abandon failed", slog.String("project_id", req.ProjectID), slog.Any("err", err))
+		slog.ErrorContext(r.Context(), "cell: abandon failed", slog.String("project_id", logText(req.ProjectID)), slog.Any("err", err))
 		writeUnavailable(w, "cell.abandon_failed", "the project could not be removed right now")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// logText is text without its line breaks, for a log attribute that came
+// with a request. The project id it gets here was checked already, but code
+// scanning does not see that check; ReplaceAll is the sanitizer its
+// log-injection query recognizes (as in the API's request log).
+func logText(text string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
 }
 
 // abandonIn asks cellID to remove projectID, which the control plane reserved
