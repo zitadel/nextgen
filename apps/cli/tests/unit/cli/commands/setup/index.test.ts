@@ -1968,7 +1968,11 @@ describe("setup", () => {
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
         const cwd = join(dir, "my-app");
         await aNextApp(cwd);
-        server.use(hostingThePlatform(LOCAL_SERVER), ...signingInTheAdmin(LOCAL_SERVER_IPV4));
+        server.use(
+          hostingThePlatform(LOCAL_SERVER),
+          hostingThePlatform(LOCAL_SERVER_IPV4),
+          ...signingInTheAdmin(LOCAL_SERVER_IPV4),
+        );
 
         await runCliForTest(against(cwd, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -1993,7 +1997,11 @@ describe("setup", () => {
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
         const cwd = join(dir, "my-app");
         await aNextApp(cwd);
-        server.use(hostingThePlatform(LOCAL_SERVER), ...signingInTheAdmin(LOCAL_SERVER_IPV4));
+        server.use(
+          hostingThePlatform(LOCAL_SERVER),
+          hostingThePlatform(LOCAL_SERVER_IPV4),
+          ...signingInTheAdmin(LOCAL_SERVER_IPV4),
+        );
 
         const res = await runCliForTest(against(cwd, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -2008,7 +2016,11 @@ describe("setup", () => {
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
         const cwd = join(dir, "my-app");
         await aNextApp(cwd);
-        server.use(hostingThePlatform(LOCAL_SERVER), ...signingInTheAdmin(LOCAL_SERVER_IPV4));
+        server.use(
+          hostingThePlatform(LOCAL_SERVER),
+          hostingThePlatform(LOCAL_SERVER_IPV4),
+          ...signingInTheAdmin(LOCAL_SERVER_IPV4),
+        );
 
         const res = await runCliForTest(against(cwd, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -2032,7 +2044,11 @@ describe("setup", () => {
         await aNextApp(dir);
         await aLocalAdmin(dir);
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
-        server.use(hostingThePlatform(LOCAL_SERVER), failingTheClaim(LOCAL_SERVER_IPV4));
+        server.use(
+          hostingThePlatform(LOCAL_SERVER),
+          hostingThePlatform(LOCAL_SERVER_IPV4),
+          failingTheClaim(LOCAL_SERVER_IPV4),
+        );
 
         const res = await runCliForTest(against(dir, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -2043,7 +2059,11 @@ describe("setup", () => {
         await aNextApp(dir);
         await aLocalAdmin(dir);
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
-        server.use(hostingThePlatform(LOCAL_SERVER), failingTheClaim(LOCAL_SERVER_IPV4));
+        server.use(
+          hostingThePlatform(LOCAL_SERVER),
+          hostingThePlatform(LOCAL_SERVER_IPV4),
+          failingTheClaim(LOCAL_SERVER_IPV4),
+        );
 
         await runCliForTest(against(dir, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
@@ -2054,7 +2074,11 @@ describe("setup", () => {
         await aNextApp(dir);
         await aLocalAdmin(dir);
         await recordStartedServer(dir, LOCAL_SERVER, (await aServerOf(daemon, dir)).pid);
-        server.use(hostingThePlatform(LOCAL_SERVER), failingTheClaim(LOCAL_SERVER_IPV4));
+        server.use(
+          hostingThePlatform(LOCAL_SERVER),
+          hostingThePlatform(LOCAL_SERVER_IPV4),
+          failingTheClaim(LOCAL_SERVER_IPV4),
+        );
 
         const res = await runCliForTest(against(dir, LOCAL_SERVER, ...SCRIPTED_NEXT));
 
