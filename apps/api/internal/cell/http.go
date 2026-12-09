@@ -83,18 +83,10 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// A path under the cell's own prefix was sent to this cell by
 			// name; anything else entered here as the deployment's entry
 			// cell and is routed by its project.
-			prefixed := false
-			if p, under, local := cutPathPrefix(r.URL.Path, prefix); under {
-				prefixed = true
-				if !local {
-					writeError(w, http.StatusBadRequest, "cell.path", "the path after the cell prefix must not start with two slashes")
-					return
-				}
-				r2 := r.Clone(r.Context())
-				r2.URL.Path = p
-				r2.URL.RawPath = ""
-				r2.RequestURI = r2.URL.RequestURI()
-				r = r2
+			r, prefixed, local := stripPathPrefix(r, prefix)
+			if prefixed && !local {
+				writeError(w, http.StatusBadRequest, "cell.path", "the path after the cell prefix must not start with two slashes")
+				return
 			}
 			// The control plane's explicit path: what a cell relayed to the
 			// control plane, which runs in the lead's function. The lead's
@@ -318,23 +310,15 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 // them, and serves the rest as the edge sent it.
 func platformAlone(cfg Config, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r = r.Clone(r.Context())
-		p, local := r.URL.Path, true
-		if rest, under, ok := cutPathPrefix(p, "/"+cfg.Lead); under {
-			p, local = rest, ok
+		r, under, local := stripPathPrefix(r, "/"+cfg.Lead)
+		if local || !under {
+			r, under, local = stripPathPrefix(r, "/"+ControlPlanePath)
 		}
-		if rest, under, ok := cutPathPrefix(p, "/"+ControlPlanePath); local && under {
-			p, local = rest, ok
-		}
-		if !local {
+		if under && !local {
 			writeError(w, http.StatusBadRequest, "cell.path", "the path after the control plane prefix must not start with two slashes")
 			return
 		}
-		if p != r.URL.Path {
-			r.URL.Path = p
-			r.URL.RawPath = ""
-			r.RequestURI = r.URL.RequestURI()
-		}
+		r = r.Clone(r.Context())
 		now := time.Now()
 		if host, ok := cfg.trustedHost(r, ControlPlanePath, now); ok {
 			r.Host = host
@@ -386,16 +370,10 @@ var propagator = propagation.TraceContext{}
 func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Zitadel-Control-Plane-Region", c.region)
 	r = c.cfg.trustClientIP(r, ControlPlanePath, time.Now())
-	if p, under, local := cutPathPrefix(r.URL.Path, "/"+ControlPlanePath); under {
-		if !local {
-			writeError(w, http.StatusBadRequest, "cell.path", "the path after the control plane prefix must not start with two slashes")
-			return
-		}
-		r2 := r.Clone(r.Context())
-		r2.URL.Path = p
-		r2.URL.RawPath = ""
-		r2.RequestURI = r2.URL.RequestURI()
-		r = r2
+	r, under, local := stripPathPrefix(r, "/"+ControlPlanePath)
+	if under && !local {
+		writeError(w, http.StatusBadRequest, "cell.path", "the path after the control plane prefix must not start with two slashes")
+		return
 	}
 	if r.URL.Path == ClaimPath && r.Method == http.MethodPost {
 		c.serveClaim(w, r)
@@ -939,6 +917,24 @@ func cutPathPrefix(path, prefix string) (rest string, under, local bool) {
 		return rest, true, false
 	}
 	return rest, true, true
+}
+
+// stripPathPrefix is r with prefix cut off its path (cutPathPrefix), and off
+// its escaped path alike, so an id that holds an escaped "/" stays one
+// segment. It is r itself when the path is not under prefix or not local.
+func stripPathPrefix(r *http.Request, prefix string) (_ *http.Request, under, local bool) {
+	rest, under, local := cutPathPrefix(r.URL.Path, prefix)
+	if !under || !local {
+		return r, under, local
+	}
+	r = r.Clone(r.Context())
+	raw, ok := strings.CutPrefix(r.URL.RawPath, prefix)
+	if !ok || !strings.HasPrefix(raw, "/") {
+		raw = ""
+	}
+	r.URL.Path, r.URL.RawPath = rest, raw
+	r.RequestURI = r.URL.RequestURI()
+	return r, true, true
 }
 
 // isControlPlanePath reports whether path is under the control plane's

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/ogen-go/ogen/uri"
+
 	"github.com/zitadel/nextgen/api/client"
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -59,6 +61,12 @@ type pathProjectRouter struct {
 }
 
 func (p pathProjectRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// The generated router matches the escaped path with the escapes of
+	// unreserved characters undone, so every path check here reads that path:
+	// "/projects/%70roj_platform" is the platform project's.
+	if normalized, ok := uri.NormalizeEscapedPath(r.URL.RawPath); ok && normalized != r.URL.RawPath {
+		r = onPath(r, normalized)
+	}
 	if refusePlatformProjectPath(w, r, p.platformProjectID) {
 		return
 	}
