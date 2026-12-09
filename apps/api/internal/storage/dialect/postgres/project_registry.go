@@ -34,8 +34,9 @@ WHERE project_id = $1 AND state = 'reserving'`
 	unsettledProjectEntriesStmt = `SELECT project_id, name, origins, cell, jurisdiction, edge_cache, state, COALESCE(created_by, ''), created_at, updated_at
 FROM zitadel_nextgen.project_registry
 WHERE state <> 'active' AND created_at < $1
+    AND ($2::text IS NULL OR (created_at, project_id) > ($3, $2::text))
 ORDER BY created_at, project_id
-LIMIT $2`
+LIMIT $4`
 
 	getProjectEntryStmt = `SELECT project_id, name, origins, cell, jurisdiction, edge_cache, state, COALESCE(created_by, ''), created_at, updated_at
 FROM zitadel_nextgen.project_registry WHERE project_id = $1`
@@ -111,8 +112,13 @@ func (rs projectRegistryStatements) DropProjectReservation(ctx context.Context, 
 }
 
 // UnsettledProjectEntries implements [service.ProjectRegistryStatements].
-func (rs projectRegistryStatements) UnsettledProjectEntries(ctx context.Context, before time.Time, limit int) ([]*domain.ProjectEntry, error) {
-	rows, err := rs.client.Query(ctx, unsettledProjectEntriesStmt, before, limit)
+func (rs projectRegistryStatements) UnsettledProjectEntries(ctx context.Context, before time.Time, after *domain.ProjectEntry, limit int) ([]*domain.ProjectEntry, error) {
+	var afterID *string
+	afterAt := before
+	if after != nil {
+		afterID, afterAt = &after.ProjectID, after.CreatedAt
+	}
+	rows, err := rs.client.Query(ctx, unsettledProjectEntriesStmt, before, afterID, afterAt, limit)
 	if err != nil {
 		return nil, wrapError(err)
 	}

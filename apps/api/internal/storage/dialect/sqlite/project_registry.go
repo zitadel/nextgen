@@ -31,6 +31,7 @@ WHERE project_id = ? AND state = 'reserving'`
 	unsettledProjectEntriesStmt = `SELECT project_id, name, origins, cell, jurisdiction, edge_cache, state, COALESCE(created_by, ''), created_at, updated_at
 FROM project_registry
 WHERE state <> 'active' AND created_at < ?
+    AND (? IS NULL OR (created_at, project_id) > (?, ?))
 ORDER BY created_at, project_id
 LIMIT ?`
 
@@ -112,8 +113,13 @@ func (projectRegistryStatements) changed(res sql.Result, err error) (bool, error
 }
 
 // UnsettledProjectEntries implements [service.ProjectRegistryStatements].
-func (rs projectRegistryStatements) UnsettledProjectEntries(ctx context.Context, before time.Time, limit int) ([]*domain.ProjectEntry, error) {
-	rows, err := rs.client.Query(ctx, unsettledProjectEntriesStmt, before.UTC().UnixNano(), limit)
+func (rs projectRegistryStatements) UnsettledProjectEntries(ctx context.Context, before time.Time, after *domain.ProjectEntry, limit int) ([]*domain.ProjectEntry, error) {
+	var afterID *string
+	afterAt := before.UTC().UnixNano()
+	if after != nil {
+		afterID, afterAt = &after.ProjectID, after.CreatedAt.UTC().UnixNano()
+	}
+	rows, err := rs.client.Query(ctx, unsettledProjectEntriesStmt, before.UTC().UnixNano(), afterID, afterAt, afterID, limit)
 	if err != nil {
 		return nil, wrapError(err)
 	}

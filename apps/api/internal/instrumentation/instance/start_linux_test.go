@@ -3,6 +3,8 @@
 package instance
 
 import (
+	"fmt"
+	"os/exec"
 	"testing"
 	"time"
 )
@@ -32,13 +34,46 @@ func TestUptimeSince(t *testing.T) {
 	}
 }
 
-// The process started a moment before its packages did, not up to a second
-// before (the boot time's whole seconds).
+// A process's start is read to the hundredth of a second, not up to a second
+// early (the boot time's whole seconds). The test starts a child, so the
+// bounds are measured around the fork, whatever the load: this process's own
+// time from exec to its package init is not bounded on a busy runner.
 func TestReadProcessStartHere(t *testing.T) {
 	if _, ok := readProcessStart(); !ok {
 		t.Skip("this system does not say when the process started")
 	}
-	if early := packageInit.Sub(Started()); early < 0 || early > 100*time.Millisecond {
-		t.Fatalf("the process started %s before its packages", early)
+	// The kernel counts in ticks of 10 ms and /proc/uptime in hundredths;
+	// reading the clock and the uptime one after the other adds a little.
+	const slack = 50 * time.Millisecond
+	var last string
+	// A preemption between the clock read and the uptime read shifts one
+	// reading; three in a row are not a busy runner but a wrong start.
+	for range 3 {
+		before := time.Now()
+		cmd := exec.Command("sleep", "5")
+		if err := cmd.Start(); err != nil {
+			t.Skipf("cannot start a child: %v", err)
+		}
+		after := time.Now()
+		got, ok := readStart(fmt.Sprintf("/proc/%d/stat", cmd.Process.Pid))
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		if !ok {
+			t.Fatal("the child's start could not be read")
+		}
+		if !got.Before(before.Add(-slack)) && !got.After(after.Add(slack)) {
+			return
+		}
+		last = fmt.Sprintf("started at %s, forked between %s and %s", got.Format(time.StampMicro), before.Format(time.StampMicro), after.Format(time.StampMicro))
+	}
+	t.Fatalf("the child's start is off: %s", last)
+}
+
+func TestStartedIsBeforeThePackages(t *testing.T) {
+	if _, ok := readProcessStart(); !ok {
+		t.Skip("this system does not say when the process started")
+	}
+	if early := packageInit.Sub(Started()); early < 0 {
+		t.Fatalf("the process started %s after its packages", -early)
 	}
 }
