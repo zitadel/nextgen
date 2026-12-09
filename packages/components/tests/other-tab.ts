@@ -1,6 +1,11 @@
 import { SESSION_CHANNEL_NAME } from "../src/session/broadcast.js";
 
 /**
+ * The message {@link OtherTab.caughtUp} posts and waits for; never one the page sends.
+ */
+const CAUGHT_UP = "other-tab-caught-up";
+
+/**
  * Another tab of the site, open on the session channel.
  */
 export interface OtherTab {
@@ -15,6 +20,15 @@ export interface OtherTab {
    * @param message - The message to post.
    */
   post(message: unknown): void;
+
+  /**
+   * Waits until every message posted so far has reached this tab, so that a test can check what
+   * was not sent. A channel delivers a moment after the post, in the order the posts were made, so
+   * this tab posts a marker from a channel of its own and waits for the marker.
+   *
+   * @returns Once the marker has arrived.
+   */
+  caughtUp(): Promise<void>;
 }
 
 /**
@@ -44,8 +58,17 @@ export interface OtherTabFixtures {
 // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
 export async function otherTab({}: object, use: (tab: OtherTab) => Promise<void>): Promise<void> {
   const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+  const marker = new BroadcastChannel(SESSION_CHANNEL_NAME);
   const heard: unknown[] = [];
+  const waiting = new Set<() => void>();
   channel.addEventListener("message", (message) => {
+    if (message.data === CAUGHT_UP) {
+      for (const resolve of waiting) {
+        resolve();
+      }
+      waiting.clear();
+      return;
+    }
     heard.push(message.data);
   });
   await use({
@@ -53,6 +76,13 @@ export async function otherTab({}: object, use: (tab: OtherTab) => Promise<void>
     post: (message) => {
       channel.postMessage(message);
     },
+    caughtUp: () => {
+      return new Promise<void>((resolve) => {
+        waiting.add(resolve);
+        marker.postMessage(CAUGHT_UP);
+      });
+    },
   });
+  marker.close();
   channel.close();
 }

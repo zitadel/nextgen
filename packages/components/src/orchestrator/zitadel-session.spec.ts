@@ -476,6 +476,7 @@ describe("<zitadel-session>", () => {
 
     activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
     await flush(element);
+    await otherTab.caughtUp();
 
     expect(otherTab.heard).toEqual([]);
     expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(

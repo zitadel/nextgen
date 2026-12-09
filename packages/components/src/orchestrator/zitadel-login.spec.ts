@@ -815,6 +815,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
       );
       expect(element.shadowRoot?.textContent).not.toContain("You're signed in");
       expect(element.getAttribute("aria-busy")).toBe("false");
+      await otherTab.caughtUp();
       expect(otherTab.heard).toEqual([]);
     } finally {
       Object.defineProperty(window, "location", {
