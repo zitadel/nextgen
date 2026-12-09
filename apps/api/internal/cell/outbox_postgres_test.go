@@ -16,6 +16,7 @@ import (
 func TestTheOutboxKeepsItsNewestEvents(t *testing.T) {
 	ctx := context.Background()
 	dsn, admin := migratedDSN(t)
+	require.NoError(t, migrate(ctx, Config{Self: "eu1", Directory: dsn}))
 	_, err := admin.Exec(ctx, `TRUNCATE zitadel_nextgen.cell_event_outbox`)
 	require.NoError(t, err)
 	t.Cleanup(func() {

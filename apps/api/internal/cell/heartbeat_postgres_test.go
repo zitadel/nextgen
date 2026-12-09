@@ -23,6 +23,7 @@ func TestTheControlPlaneTakesOverAStoppedDatabaseBeat(t *testing.T) {
 	dir := &Directory{dsn: dsn}
 	p := newPlatform(Config{Self: "us1", PlatformDSN: dsn, PlatformPrimaryDSN: dsn})
 	p.probeLoop.Do(func() {})
+	require.NoError(t, dir.beat(ctx))
 
 	_, err := admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET source = 'db', at = clock_timestamp() - interval '1 second'`)
 	require.NoError(t, err)
