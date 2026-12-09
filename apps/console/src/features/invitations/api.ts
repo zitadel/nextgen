@@ -145,9 +145,9 @@ export async function createUserActivationInvitation(
  * until it finds the matching row (newest first from the API) or the list ends.
  *
  * Returns only the newest match: the user detail Authentication tab is built
- * around one pending link. The server should refuse a second pending activation
- * for the same user; until it does, older duplicates stay invisible here (and
- * off the Members tab, which filters `user_activation` out).
+ * around one pending link. The API refuses a second pending activation for the
+ * same user (#3736), so this should see at most one. A `user_id` list filter
+ * would still avoid the page walk.
  */
 export async function readPendingUserActivation(
   projectId: string,
