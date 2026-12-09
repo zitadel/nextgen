@@ -9570,11 +9570,12 @@ func (c *MockAllStatementsUpdateTeamCall) DoAndReturn(f func(context.Context, *d
 }
 
 // UpdateTeamMembershipStatus mocks base method.
-func (m *MockAllStatements) UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) error {
+func (m *MockAllStatements) UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) (bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "UpdateTeamMembershipStatus", ctx, projectID, teamID, userID, status)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // UpdateTeamMembershipStatus indicates an expected call of UpdateTeamMembershipStatus.
@@ -9590,19 +9591,19 @@ type MockAllStatementsUpdateTeamMembershipStatusCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsUpdateTeamMembershipStatusCall) Return(arg0 error) *MockAllStatementsUpdateTeamMembershipStatusCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockAllStatementsUpdateTeamMembershipStatusCall) Return(changed bool, err error) *MockAllStatementsUpdateTeamMembershipStatusCall {
+	c.Call = c.Call.Return(changed, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsUpdateTeamMembershipStatusCall) Do(f func(context.Context, string, string, string, domain.MembershipStatus) error) *MockAllStatementsUpdateTeamMembershipStatusCall {
+func (c *MockAllStatementsUpdateTeamMembershipStatusCall) Do(f func(context.Context, string, string, string, domain.MembershipStatus) (bool, error)) *MockAllStatementsUpdateTeamMembershipStatusCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsUpdateTeamMembershipStatusCall) DoAndReturn(f func(context.Context, string, string, string, domain.MembershipStatus) error) *MockAllStatementsUpdateTeamMembershipStatusCall {
+func (c *MockAllStatementsUpdateTeamMembershipStatusCall) DoAndReturn(f func(context.Context, string, string, string, domain.MembershipStatus) (bool, error)) *MockAllStatementsUpdateTeamMembershipStatusCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -11855,11 +11856,12 @@ func (c *MockTeamMembershipStatementsListUserTeamsCall) DoAndReturn(f func(conte
 }
 
 // UpdateTeamMembershipStatus mocks base method.
-func (m *MockTeamMembershipStatements) UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) error {
+func (m *MockTeamMembershipStatements) UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) (bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "UpdateTeamMembershipStatus", ctx, projectID, teamID, userID, status)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // UpdateTeamMembershipStatus indicates an expected call of UpdateTeamMembershipStatus.
@@ -11875,19 +11877,19 @@ type MockTeamMembershipStatementsUpdateTeamMembershipStatusCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockTeamMembershipStatementsUpdateTeamMembershipStatusCall) Return(arg0 error) *MockTeamMembershipStatementsUpdateTeamMembershipStatusCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockTeamMembershipStatementsUpdateTeamMembershipStatusCall) Return(changed bool, err error) *MockTeamMembershipStatementsUpdateTeamMembershipStatusCall {
+	c.Call = c.Call.Return(changed, err)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockTeamMembershipStatementsUpdateTeamMembershipStatusCall) Do(f func(context.Context, string, string, string, domain.MembershipStatus) error) *MockTeamMembershipStatementsUpdateTeamMembershipStatusCall {
+func (c *MockTeamMembershipStatementsUpdateTeamMembershipStatusCall) Do(f func(context.Context, string, string, string, domain.MembershipStatus) (bool, error)) *MockTeamMembershipStatementsUpdateTeamMembershipStatusCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockTeamMembershipStatementsUpdateTeamMembershipStatusCall) DoAndReturn(f func(context.Context, string, string, string, domain.MembershipStatus) error) *MockTeamMembershipStatementsUpdateTeamMembershipStatusCall {
+func (c *MockTeamMembershipStatementsUpdateTeamMembershipStatusCall) DoAndReturn(f func(context.Context, string, string, string, domain.MembershipStatus) (bool, error)) *MockTeamMembershipStatementsUpdateTeamMembershipStatusCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

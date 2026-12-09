@@ -177,7 +177,8 @@ func TestUserStatements_DeleteWaitsForAMembershipBeingReactivated(t *testing.T) 
 
 		err := waitsForCommit(t, d,
 			func(ctx context.Context, stmts service.AllStatements) error {
-				return stmts.UpdateTeamMembershipStatus(ctx, home, teamID, userID, domain.MembershipStatusActive)
+				_, err := stmts.UpdateTeamMembershipStatus(ctx, home, teamID, userID, domain.MembershipStatusActive)
+				return err
 			},
 			func(ctx context.Context) error { return d.stmts.DeleteUserByID(ctx, home, userID) })
 		require.NoError(t, err)
