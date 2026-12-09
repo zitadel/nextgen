@@ -20,6 +20,18 @@ import { TEST_PROJECT_ID } from "./project-scope.fixture";
  * relative `/api/v1` of the empty default.
  */
 
+/** The default project body for `GET /projects/{id}` in console specs. */
+export function testProject(id: string = TEST_PROJECT_ID) {
+  return {
+    id,
+    name: "Test project",
+    origins: [] as string[],
+    owning_team_id: null,
+    created_at: "2026-07-01T00:00:00Z",
+    updated_at: "2026-07-01T00:00:00Z",
+  };
+}
+
 /**
  * The reads every `_authed` screen makes for its chrome rather than for the
  * screen under test: the context switcher and the `_authed` guard both list the
@@ -40,14 +52,7 @@ const shellHandlers = [
     HttpResponse.json({ projects: [{ id: TEST_PROJECT_ID, name: "Test project" }] }),
   ),
   http.get("*/api/v1/projects/:projectId", ({ params }) =>
-    HttpResponse.json({
-      id: String(params.projectId),
-      name: "Test project",
-      origins: [],
-      owning_team_id: null,
-      created_at: "2026-07-01T00:00:00Z",
-      updated_at: "2026-07-01T00:00:00Z",
-    }),
+    HttpResponse.json(testProject(String(params.projectId))),
   ),
   // The signed-in person's own schema (account settings' profile): the shipped
   // default, email only, nothing designated for display.
@@ -93,14 +98,7 @@ export const server = setupServer(...shellHandlers);
 export function stubProjectRead() {
   server.use(
     http.get("*/api/v1/projects/:projectId", ({ params }) =>
-      HttpResponse.json({
-        id: String(params.projectId),
-        name: "Test project",
-        origins: [],
-        owning_team_id: null,
-        created_at: "2026-07-01T00:00:00Z",
-        updated_at: "2026-07-01T00:00:00Z",
-      }),
+      HttpResponse.json(testProject(String(params.projectId))),
     ),
   );
 }
