@@ -977,9 +977,10 @@ So the two have separate jobs:
 | On a failed rule | Reports it | Rejects the request, or keeps it open and asks the user for more |
 
 The policy never names a method, lists pending factors, adds a step to a
-flow or says what the user should do next. The operation does not go ahead
-on a `deny`. The audit mode of [Enforcement modes](#enforcement-modes), which
-records a `deny` and does not block, would be the one exception.
+flow or says what the user should do next. The operation does not complete
+on a `deny`: a sign-in is not handed off until the rules are met. The audit
+mode of [Enforcement modes](#enforcement-modes), which records a `deny` and
+does not block, would be the one exception.
 
 A caller gets two answers from the operation:
 
@@ -991,3 +992,8 @@ This replaces the third outcome in [Decisions](#decisions) and "`require` is
 a field on a rule" in [The rule language: CEL](#the-rule-language-cel).
 Events ([ADR 093](093-policy-decision-events.md)), `evaluatePolicy` and
 `zitadel policy test` do not change.
+
+A `policy.evaluate.denied` event during a sign-in records a requirement that
+is not met yet, not a failed sign-in. The events of the sign-in itself say
+how it ended, and the request, flow and correlation IDs of the events join
+them into one journey.
