@@ -35,13 +35,13 @@ const PLATFORM_IS_NO_PROJECT_REFUSAL = {
 
 /**
  * The project a project secret is for, as its prefix names it:
- * `zsk_<project>.<jwe>`, or the older `zsk_<cell>_<project>.<jwe>`.
+ * `zsk_<project>.<jwe>`.
  *
  * @param secret - The secret.
  * @returns The project's id, or undefined when the secret names none.
  */
 export function projectOfSecret(secret: string): string | undefined {
-  const named = /^zsk_(?:[a-z0-9]{1,16}_)?(proj_[A-Za-z0-9_-]{1,64})\.[^.]/.exec(secret);
+  const named = /^zsk_(proj_[A-Za-z0-9_-]{1,64})\.[^.]/.exec(secret);
   return named?.[1];
 }
 

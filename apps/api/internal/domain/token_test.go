@@ -150,14 +150,14 @@ func TestParseAndValidateToken(t *testing.T) {
 		require.NoError(t, err)
 		decrypter := func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) { return crypter, nil }
 
-		got, err := domain.ParseAndValidateToken(t.Context(), "zsk_eu1_proj_1."+sealed, decrypter)
+		got, err := domain.ParseAndValidateToken(t.Context(), "zsk_proj_1."+sealed, decrypter)
 		require.NoError(t, err)
 		require.Equal(t, "proj_1", got.ProjectID)
 
-		_, err = domain.ParseAndValidateToken(t.Context(), "zsk_eu1_"+sealed, decrypter)
-		require.NoError(t, err, "a secret minted before the project was in front still works")
+		_, err = domain.ParseAndValidateToken(t.Context(), "zsk_eu1_proj_1."+sealed, decrypter)
+		require.Error(t, err, "a secret that names a cell is no secret")
 
-		_, err = domain.ParseAndValidateToken(t.Context(), "zsk_eu1_proj_2."+sealed, decrypter)
+		_, err = domain.ParseAndValidateToken(t.Context(), "zsk_proj_2."+sealed, decrypter)
 		require.ErrorIs(t, err, domain.ErrInvalidToken())
 	})
 

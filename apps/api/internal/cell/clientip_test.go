@@ -68,20 +68,6 @@ func TestOnlyASignedRelayCountsAsOne(t *testing.T) {
 	}
 }
 
-// TestACellSendsNoSecretToACellTheCallerNames: an older secret names its
-// cell; one of another cell is refused, never relayed where it points.
-func TestACellSendsNoSecretToACellTheCallerNames(t *testing.T) {
-	called := false
-	h := wrap(Config{Self: "eu1", Base: "http://127.0.0.1:1", Secret: []byte("hop-secret")},
-		http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
-	r := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
-	r.Header.Set("Authorization", "Bearer zsk_us1_a.b.c.d.e")
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, r)
-	assert.Equal(t, http.StatusMisdirectedRequest, w.Code)
-	assert.False(t, called)
-}
-
 // TestRelayCarriesTheCallersHostAndFetchMetadata: a cell relaying a browser's
 // request to another cell sends the host the caller asked, signed for the
 // receiver, and the fetch metadata, so the receiver's CSRF origin check sees

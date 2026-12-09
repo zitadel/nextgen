@@ -152,9 +152,6 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			}
 			span := trace.SpanFromContext(r.Context())
 			span.SetAttributes(attribute.String("zitadel.cell", cfg.Self), attribute.String("cloud.region", region))
-			// A secret another cell issued reached this one (an edge without
-			// the prefix rules, or a stale route): send it on once, as it
-			// came. The other cell authenticates it; this one cannot.
 			// A hop serves the one project the control plane forwarded it for.
 			if strings.HasPrefix(bearerOf(r), HopPrefix) {
 				if h, err := cfg.VerifyHop(bearerOf(r)); err == nil {
@@ -166,7 +163,7 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 					span.SetAttributes(attribute.String("zitadel.cell.credential", "hop"))
 				}
 			}
-			other, secretProject, hasSecret := secretOf(r)
+			secretProject, hasSecret := secretOf(r)
 			// The platform's own paths are the control plane's, whatever
 			// credential comes with them: a cell has no platform data to
 			// answer them from. A project's own paths, also those the
@@ -178,40 +175,30 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 				relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), true)
 				return
 			}
-			if hasSecret && other == "" {
-				// A secret that names only its project: relayed here, it is
-				// this cell's to authenticate; entered here, its cell is the
-				// one the placements say, or the control plane's to find.
-				if route == "relay" {
-					other = cfg.Self
-				} else if pl, found, err := lookupPlacement(r.Context(), cfg, secretProject); err != nil {
-					// Nothing can say where the project is: serve it here,
-					// where it is if it is anywhere near. A secret of
-					// another cell's project is refused, as any unknown one.
-					other = cfg.Self
-				} else if found {
-					other = pl.Cell
-				}
-				if other == "" {
+			// A secret is its project's cell's to authenticate: relayed here,
+			// that is this cell; entered here, the one the placements say, or
+			// the control plane's to find. When nothing can say where the
+			// project is, it is served here, where it is if it is anywhere
+			// near, and a secret of another cell's project is refused as any
+			// unknown one.
+			if hasSecret && route != "relay" {
+				pl, found, err := lookupPlacement(r.Context(), cfg, secretProject)
+				switch {
+				case err != nil:
+				case !found:
 					span.SetAttributes(attribute.String("zitadel.cell.route", "platform_relay"), attribute.String("zitadel.project_id", secretProject))
 					relay(w, r, cfg, ControlPlanePath, r.Header.Get("Authorization"), false, attribute.String("zitadel.project_id", secretProject))
 					return
-				}
-			}
-			if hasSecret && other != cfg.Self {
-				// An older secret names its cell (zsk_<cell>_...): this cell
-				// sends no request to a cell a caller names.
-				if route == "relay" || secretProject == "" {
-					writeError(w, http.StatusMisdirectedRequest, "cell.misdirected", "the secret belongs to a project in another region")
+				case pl.Cell != cfg.Self:
+					span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
+					// As it came: the SDK proxy sends the browser's cookies
+					// and its forwarded origin with the secret (the session
+					// exchange), and the session cookie the home cell sets
+					// has to reach the browser, as it does when the request
+					// enters there.
+					relay(w, r, cfg, pl.Cell, r.Header.Get("Authorization"), true)
 					return
 				}
-				span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
-				// As it came: the SDK proxy sends the browser's cookies and
-				// its forwarded origin with the secret (the session
-				// exchange), and the session cookie the home cell sets has to
-				// reach the browser, as it does when the request enters there.
-				relay(w, r, cfg, other, r.Header.Get("Authorization"), true)
-				return
 			}
 			// A request for a project another cell holds (it reached the
 			// nearest cell, not the project's): send it there once, as it
@@ -394,7 +381,6 @@ var propagator = propagation.TraceContext{}
 
 func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Zitadel-Control-Plane-Region", c.region)
-	relayed := c.cfg.relayedTo(r, ControlPlanePath, time.Now())
 	r = c.cfg.trustClientIP(r, ControlPlanePath, time.Now())
 	if p, under, local := cutPathPrefix(r.URL.Path, "/"+ControlPlanePath); under {
 		if !local {
@@ -417,18 +403,15 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	span := trace.SpanFromContext(r.Context())
 	span.SetAttributes(attribute.String("zitadel.cell", "control-plane"), attribute.String("cloud.region", c.region))
-	// A cell-issued secret the edge did not route (no prefix rule matched):
-	// relay it once to its cell, unchanged. The miss is on the span, so
-	// Datadog counts what the edge should have taken.
 	// A platform call is the control plane's own, whatever the credential:
 	// a project secret on one is refused here, never relayed to its cell,
 	// unless it is for a project's own platform resources, which the
 	// secret's cell authenticates.
-	// A secret that names only its project is relayed to the cell the
-	// directory names, also when a cell relayed it here (its copy did not
-	// have the project yet): the cell it reaches serves it.
-	other, secretProject, hasSecret := secretOf(r)
-	if hasSecret && other == "" && secretProject != "" && c.dir != nil && !secretGoesToPlatform(r) {
+	// A secret is relayed to the cell the directory names for its project,
+	// also when a cell relayed it here (its copy did not have the project
+	// yet): the cell it reaches serves it.
+	secretProject, hasSecret := secretOf(r)
+	if hasSecret && c.dir != nil && !secretGoesToPlatform(r) {
 		got, err := c.dir.Get(r.Context(), secretProject)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "cell: directory lookup failed", slog.Any("err", err))
@@ -440,11 +423,6 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			relay(w, r, c.cfg, got, r.Header.Get("Authorization"), false, attribute.String("zitadel.project_id", secretProject))
 			return
 		}
-	}
-	if hasSecret && other != "" && !secretGoesToPlatform(r) && !relayed && c.cfg.Knows(other) {
-		span.SetAttributes(attribute.String("zitadel.cell.route", "relay_out"), attribute.Bool("zitadel.cell.edge_miss", true))
-		relay(w, r, c.cfg, other, r.Header.Get("Authorization"), false)
-		return
 	}
 	// What a browser or an SDK proxy calls without a credential for a cell
 	// project (its OAuth server, its end-user session, its flows): the
@@ -1114,16 +1092,11 @@ func requestProject(path string) (string, bool) {
 	return cellProjectOf(rest)
 }
 
-// secretOf is what a request's bearer names when it is a cell's credential:
-// the cell of an older secret (zsk_<cell>_...), or the project of a secret
-// (zsk_<project>.<jwe>), whose cell the placements say.
-func secretOf(r *http.Request) (cellID, projectID string, ok bool) {
-	bearer := bearerOf(r)
-	if bearer == "" {
-		return "", "", false
-	}
-	secret, ok := domain.SplitCellSecret(bearer)
-	return secret.Cell, secret.Project, ok
+// secretOf is the project a request's bearer names when it is a cell's
+// secret (zsk_<project>.<jwe>), whose cell the placements say.
+func secretOf(r *http.Request) (projectID string, ok bool) {
+	secret, ok := domain.SplitCellSecret(bearerOf(r))
+	return secret.Project, ok
 }
 
 // createIn creates a project in a cell under the id the control plane
