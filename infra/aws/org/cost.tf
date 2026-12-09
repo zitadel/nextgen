@@ -48,23 +48,34 @@ resource "aws_s3_bucket_lifecycle_configuration" "cur" {
   }
 }
 
-# The bucket policy AWS requires for Data Exports: write only, and only for
-# exports of this account.
+# The bucket policy AWS requires for Data Exports: writes only for exports of
+# this account, plus the bucket ACL and policy reads Data Exports uses to check
+# the bucket before delivering (as in AWS's Cloud Intelligence Dashboards).
 resource "aws_s3_bucket_policy" "cur" {
   bucket = aws_s3_bucket.cur.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Sid       = "DataExportsWrite"
-      Effect    = "Allow"
-      Principal = { Service = "bcm-data-exports.amazonaws.com" }
-      Action    = "s3:PutObject"
-      Resource  = "${aws_s3_bucket.cur.arn}/*"
-      Condition = {
-        ArnLike      = { "aws:SourceArn" = "arn:aws:bcm-data-exports:us-east-1:${var.account_id}:export/*" }
-        StringEquals = { "aws:SourceAccount" = var.account_id }
-      }
-    }]
+    Statement = [
+      {
+        Sid       = "DataExportsWrite"
+        Effect    = "Allow"
+        Principal = { Service = "bcm-data-exports.amazonaws.com" }
+        Action    = "s3:PutObject"
+        Resource  = "${aws_s3_bucket.cur.arn}/*"
+        Condition = {
+          ArnLike      = { "aws:SourceArn" = "arn:aws:bcm-data-exports:us-east-1:${var.account_id}:export/*" }
+          StringEquals = { "aws:SourceAccount" = var.account_id }
+        }
+      },
+      {
+        Sid       = "DataExportsCheckBucket"
+        Effect    = "Allow"
+        Principal = { Service = "bcm-data-exports.amazonaws.com" }
+        Action    = ["s3:GetBucketAcl", "s3:GetBucketPolicy"]
+        Resource  = aws_s3_bucket.cur.arn
+        Condition = { StringEquals = { "aws:SourceAccount" = var.account_id } }
+      },
+    ]
   })
 }
 
