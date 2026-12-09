@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { chmod, mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { describe, expect } from "vitest";
 
@@ -126,11 +127,11 @@ describe("local server runtime metadata", () => {
     expect(read).toEqual(aDockerRecord({ container_name: localContainerName(cwd) }));
   });
 
-  it("keeps a recorded data directory that is a project's local data, as after a move", async ({
+  it("keeps a recorded data directory of a project folder that is gone, as after a move", async ({
     dir: cwd,
     other,
   }) => {
-    const moved = localRuntimePaths(other).dataDir;
+    const moved = localRuntimePaths(join(other, "moved-away")).dataDir;
     await writeRuntimeMetadata(cwd, aBinaryRecord({ data_dir: moved }));
 
     const read = await readRuntimeMetadata(cwd);
@@ -138,17 +139,34 @@ describe("local server runtime metadata", () => {
     expect(read?.data_dir).toBe(moved);
   });
 
-  it("keeps a recorded container that is a local server's, as one an older CLI named", async ({
+  it("reads a recorded data directory of another project that exists as the directory's own", async ({
     dir: cwd,
+    other,
   }) => {
-    await writeRuntimeMetadata(
-      cwd,
-      aDockerRecord({ container_name: "zitadel-server-7ea08c3c335e" }),
-    );
+    await writeRuntimeMetadata(cwd, aBinaryRecord({ data_dir: localRuntimePaths(other).dataDir }));
 
     const read = await readRuntimeMetadata(cwd);
 
-    expect(read).toEqual(aDockerRecord({ container_name: "zitadel-server-7ea08c3c335e" }));
+    expect(read?.data_dir).toBe(localRuntimePaths(cwd).dataDir);
+  });
+
+  it("keeps a recorded container an older CLI named for the directory", async ({ dir: cwd }) => {
+    await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: olderContainerName(cwd) }));
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read).toEqual(aDockerRecord({ container_name: olderContainerName(cwd) }));
+  });
+
+  it("reads a recorded container of another project that exists as the directory's own", async ({
+    dir: cwd,
+    other,
+  }) => {
+    await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: localContainerName(other) }));
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read).toEqual(aDockerRecord({ container_name: localContainerName(cwd) }));
   });
 
   it("reads a record's address as localhost on its port, whatever host the record names", async ({
@@ -505,3 +523,14 @@ describe("localContainerName", () => {
     expect(localContainerName(join(dir, "one"))).not.toBe(localContainerName(join(dir, "two")));
   });
 });
+
+/**
+ * The name an older CLI gave a project's container: a hash of the path as spelled, not its real
+ * path.
+ *
+ * @param cwd - The project folder.
+ * @returns The container name.
+ */
+function olderContainerName(cwd: string): string {
+  return `zitadel-server-${createHash("sha256").update(resolve(cwd)).digest("hex").slice(0, 12)}`;
+}

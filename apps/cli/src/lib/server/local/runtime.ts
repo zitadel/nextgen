@@ -205,6 +205,18 @@ export function localContainerName(cwd: string): string {
   return `zitadel-server-${hash}`;
 }
 
+/**
+ * Every name a local server's container for a project may have: the one this CLI gives it, and
+ * the one an older CLI gave it, a hash of the path as spelled rather than its real path.
+ *
+ * @param cwd - The project folder.
+ * @returns The container names.
+ */
+function containerNamesFor(cwd: string): string[] {
+  const legacy = createHash("sha256").update(resolve(cwd)).digest("hex").slice(0, 12);
+  return [localContainerName(cwd), `zitadel-server-${legacy}`];
+}
+
 export function localServerUrl(port: number): string {
   return `http://localhost:${port}`;
 }
@@ -436,7 +448,7 @@ export async function readRuntimeMetadata(cwd: string): Promise<RuntimeMetadata 
   }
 
   const parsed = parseJsonObject(raw, LOCAL_RUNTIME_FILE);
-  return normalizeRuntimeMetadata(parsed, cwd);
+  return await normalizeRuntimeMetadata(parsed, cwd);
 }
 
 export async function writeRuntimeMetadata(cwd: string, metadata: RuntimeMetadata): Promise<void> {
@@ -551,15 +563,17 @@ async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
 
 /**
  * A runtime record as the CLI uses it, checked field by field. A binary server's log is
- * the directory's own `.zitadel/local/server.log`, never the path the record holds. Its data
- * directory is the one the record holds when that is some project's `.zitadel/local/nextgen-data`,
- * so a project that was moved still finds the server started before the move, and else the
- * directory's own: the data directory is what a server's identity is checked against before it
- * is stopped, so a planted record can name no other folder. A pid of 1 or less is malformed:
- * signalling the group of pid 1 reaches every process. A container is the one the record names
- * when that is a local server's name, so a project that was moved or started by an older CLI
- * still finds its container, and else the one named for the directory: `stop` and `reset` stop
- * and remove it, so a planted record can name no other container. The server's address is `localhost` on the recorded port, as
+ * the directory's own `.zitadel/local/server.log`, never the path the record holds.
+ *
+ * Its data directory is the directory's own, or the one the record holds when that is the
+ * `.zitadel/local/nextgen-data` of a project folder that no longer exists, as a project that was
+ * moved leaves it. The data directory is what a server's identity is checked against before it
+ * is stopped, so a record committed to a repository cannot name another project that exists.
+ *
+ * A container is the one named for the directory, by this CLI or an older one, or for the moved
+ * project the data directory names; `stop` and `reset` stop and remove it, so a record cannot
+ * name another project's container either. A pid of 1 or less is malformed: signalling the group
+ * of pid 1 reaches every process. The server's address is `localhost` on the recorded port, as
  * `start` records it, never the host the record names: the console and `setup` send the local
  * admin's password there.
  *
@@ -569,10 +583,10 @@ async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
  * @throws {LocalServerError} `record-malformed` when a field is missing or has the wrong type,
  *   or a binary record's pid is 1 or less.
  */
-function normalizeRuntimeMetadata(
+async function normalizeRuntimeMetadata(
   input: Record<string, unknown>,
   directory: string,
-): RuntimeMetadata {
+): Promise<RuntimeMetadata> {
   if (
     input.schema_version !== 1 ||
     typeof input.port !== "number" ||
@@ -590,16 +604,32 @@ function normalizeRuntimeMetadata(
     return value !== undefined;
   });
   const env = (isEnvSummary(input.env) && input.env) || undefined;
+  const ownDataDir = localRuntimePaths(directory).dataDir;
+  const suffix = `${sep}${normalize(LOCAL_DATA_DIR)}`;
+  const recordedDataDir =
+    typeof input.data_dir === "string" ? normalize(input.data_dir) : ownDataDir;
+  const movedFrom =
+    isAbsolute(recordedDataDir) && recordedDataDir.endsWith(suffix)
+      ? recordedDataDir.slice(0, -suffix.length)
+      : undefined;
+  const moved =
+    movedFrom !== undefined &&
+    recordedDataDir !== ownDataDir &&
+    (await Folder.file(movedFrom)
+      .stat()
+      .then(
+        (entry) => {
+          return entry === undefined;
+        },
+        () => {
+          return false;
+        },
+      ));
   const base = {
     schema_version: 1 as const,
     port: input.port,
     server_url: localServerUrl(input.port),
-    data_dir:
-      typeof input.data_dir === "string" &&
-      isAbsolute(input.data_dir) &&
-      normalize(input.data_dir).endsWith(`${sep}${normalize(LOCAL_DATA_DIR)}`)
-        ? input.data_dir
-        : localRuntimePaths(directory).dataDir,
+    data_dir: moved ? recordedDataDir : ownDataDir,
     created_at: input.created_at,
     cli_version: input.cli_version,
     env,
@@ -641,7 +671,10 @@ function normalizeRuntimeMetadata(
     backend: "docker",
     container_name:
       typeof input.container_name === "string" &&
-      /^zitadel-server-[0-9a-f]{12}$/.test(input.container_name)
+      [
+        ...containerNamesFor(directory),
+        ...(moved && movedFrom !== undefined ? containerNamesFor(movedFrom) : []),
+      ].includes(input.container_name)
         ? input.container_name
         : localContainerName(directory),
     container_id: input.container_id,
