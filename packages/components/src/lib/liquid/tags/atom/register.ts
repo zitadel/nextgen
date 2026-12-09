@@ -31,10 +31,20 @@ function filterHandler(engine: Liquid, name: string): FilterHandler | undefined 
 }
 
 // What a binder can read while the tag renders.
-function createScope(engine: Liquid, context: { getSync: (path: string[]) => unknown }): AtomScope {
+function createScope(
+  engine: Liquid,
+  context: {
+    getSync: (path: string[]) => unknown;
+  },
+): AtomScope {
   return {
     filter(name, ...args) {
-      return filterHandler(engine, name)?.call({ context }, ...args);
+      return filterHandler(engine, name)?.call(
+        {
+          context,
+        },
+        ...args,
+      );
     },
     variable(name) {
       return context.getSync([name]);
@@ -51,17 +61,26 @@ function defaultBinding(
 ): AtomBinding {
   const copied = forward(source, (name) => accepted.has(name) || allowAttribute(name));
   if (copied.children === "") {
-    return { attributes: copied.attributes };
+    return {
+      attributes: copied.attributes,
+    };
   }
-  return { attributes: copied.attributes, children: copied.children };
+  return {
+    attributes: copied.attributes,
+    children: copied.children,
+  };
 }
 
 // The attributes of the binder, then the ones the template wrote over them.
 function collectAttributes(
-  binding: { attributes: AtomAttributes },
+  binding: {
+    attributes: AtomAttributes;
+  },
   templateKeys: Record<string, unknown>,
 ): AtomAttributes {
-  const attributes = { ...binding.attributes };
+  const attributes = {
+    ...binding.attributes,
+  };
   for (const [name, value] of Object.entries(templateKeys)) {
     if (!RESERVED_KEYS.includes(name)) {
       attributes[name] = literal(value);

@@ -20,7 +20,9 @@ import type { FlowError, FlowMessage, LiquidContext } from "./template-context.j
 export type Props = Record<string, string | boolean | undefined>;
 
 // A value of the context with the props of the atom that draws it.
-export type WithProps<T> = T & { props: Props };
+export type WithProps<T> = T & {
+  props: Props;
+};
 
 export type PreparedContext = Omit<
   LiquidContext,
@@ -51,16 +53,27 @@ type Field = {
   autocomplete?: string;
   read_only?: boolean;
   required?: boolean;
-  validation?: { const?: unknown; enum?: unknown; min_length?: number };
+  validation?: {
+    const?: unknown;
+    enum?: unknown;
+    min_length?: number;
+  };
 };
 
 // Only the parts of an action the props read.
-type Action = { name?: string; kind?: string; text_key?: string; primary?: boolean };
+type Action = {
+  name?: string;
+  kind?: string;
+  text_key?: string;
+  primary?: boolean;
+};
 
 type PasskeyChallenge = {
   method?: string;
   challenge_id?: string;
-  options?: { user?: unknown };
+  options?: {
+    user?: unknown;
+  };
 };
 
 type FilterHandler = (this: unknown, ...args: unknown[]) => unknown;
@@ -88,7 +101,12 @@ function runFilter(
         context,
       ),
   };
-  return handler?.call({ context: scope }, ...args);
+  return handler?.call(
+    {
+      context: scope,
+    },
+    ...args,
+  );
 }
 
 function filterText(env: Env, name: string, ...args: unknown[]): string {
@@ -108,7 +126,10 @@ function withProps<T extends object>(
   if (!value) {
     return null;
   }
-  return { ...value, props: build(value) };
+  return {
+    ...value,
+    props: build(value),
+  };
 }
 
 // What every field atom has: its name, test hook, label and inline error.
@@ -335,7 +356,9 @@ function errorWords(notice: FlowError, env: Env): string {
 // The heading and words of an error. The heading is left off when the error
 // has no title.
 function errorProps(notice: FlowError, env: Env): Props {
-  const props: Props = { words: errorWords(notice, env) };
+  const props: Props = {
+    words: errorWords(notice, env),
+  };
   const headingKey = filterText(env, "alertHeading", notice.text_key);
   if (headingKey !== "") {
     props.heading = translate(env, headingKey);
@@ -359,19 +382,35 @@ export function prepareContext(
   context: LiquidContext,
   locale: Locale,
 ): PreparedContext {
-  const env: Env = { engine, context, locale };
+  const env: Env = {
+    engine,
+    context,
+    locale,
+  };
 
   return {
     ...context,
-    fields: context.fields.map((field) => ({ ...field, props: fieldProps(field, env) })),
-    actions: context.actions.map((action) => ({ ...action, props: buttonProps(action, env) })),
+    fields: context.fields.map((field) => ({
+      ...field,
+      props: fieldProps(field, env),
+    })),
+    actions: context.actions.map((action) => ({
+      ...action,
+      props: buttonProps(action, env),
+    })),
     identifier: withProps(context.identifier, (identifier) => identifierProps(identifier, env)),
     consent: withProps(context.consent, (consent) => consentProps(consent, env)),
     challenge: withProps(context.challenge, (challenge) =>
       passkeyProps(challenge as PasskeyChallenge, env),
     ),
-    messages: context.messages.map((notice) => ({ ...notice, props: messageProps(notice, env) })),
-    errors: context.errors.map((notice) => ({ ...notice, props: errorProps(notice, env) })),
+    messages: context.messages.map((notice) => ({
+      ...notice,
+      props: messageProps(notice, env),
+    })),
+    errors: context.errors.map((notice) => ({
+      ...notice,
+      props: errorProps(notice, env),
+    })),
     sso_props: ssoProps(env),
   };
 }

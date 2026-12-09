@@ -69,12 +69,18 @@ export function writeAttribute(name: string, value: AtomValue): string {
 export function forward(
   source: unknown,
   allowed: (name: string) => boolean,
-): { attributes: AtomAttributes; children: string } {
+): {
+  attributes: AtomAttributes;
+  children: string;
+} {
   const attributes: AtomAttributes = {};
   let inner = "";
   let slots = "";
   if (typeof source !== "object" || source === null) {
-    return { attributes, children: "" };
+    return {
+      attributes,
+      children: "",
+    };
   }
   for (const [key, value] of Object.entries(source)) {
     if (key === "text" && typeof value === "string") {
@@ -102,5 +108,8 @@ export function forward(
       attributes[name] = value;
     }
   }
-  return { attributes, children: inner + slots };
+  return {
+    attributes,
+    children: inner + slots,
+  };
 }

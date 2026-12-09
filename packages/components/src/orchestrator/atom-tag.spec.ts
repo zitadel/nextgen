@@ -39,27 +39,65 @@ function contextOf(overrides: Partial<LiquidContext>): LiquidContext {
 
 // The step that draws each atom, and the prepared value the template passes
 // to it. An atom without one is drawn with no `from:`.
-const sources: Record<string, { context: Partial<LiquidContext>; from: string }> = {
+const sources: Record<
+  string,
+  {
+    context: Partial<LiquidContext>;
+    from: string;
+  }
+> = {
   "zl-account": {
-    context: { identifier: { value: "ada@acme.com", autocomplete: "username" } },
+    context: {
+      identifier: {
+        value: "ada@acme.com",
+        autocomplete: "username",
+      },
+    },
     from: "identifier.props",
   },
   "zl-alert": {
-    context: { messages: [{ level: "info", text_key: "register.action.sign_in.lead" }] },
+    context: {
+      messages: [
+        {
+          level: "info",
+          text_key: "register.action.sign_in.lead",
+        },
+      ],
+    },
     from: "messages[0].props",
   },
   "zl-button": {
-    context: { actions: [{ name: "submit", kind: "submit", text_key: "action.cancel" }] },
+    context: {
+      actions: [
+        {
+          name: "submit",
+          kind: "submit",
+          text_key: "action.cancel",
+        },
+      ],
+    },
     from: "actions[0].props",
   },
   "zl-checkbox": {
-    context: { fields: [{ name: "accept", type: "checkbox", text_key: "identifier.field.email" }] },
+    context: {
+      fields: [
+        {
+          name: "accept",
+          type: "checkbox",
+          text_key: "identifier.field.email",
+        },
+      ],
+    },
     from: "fields[0].props",
   },
   "zl-consent": {
     context: {
       consent: {
-        client: { client_id: "acme", name: "Acme Notes", redirect_host: "notes.acme.com" },
+        client: {
+          client_id: "acme",
+          name: "Acme Notes",
+          redirect_host: "notes.acme.com",
+        },
         resource: "https://api.acme.com",
         scopes: [],
       },
@@ -67,11 +105,24 @@ const sources: Record<string, { context: Partial<LiquidContext>; from: string }>
     from: "consent.props",
   },
   "zl-field": {
-    context: { fields: [{ name: "email", type: "text", text_key: "identifier.field.email" }] },
+    context: {
+      fields: [
+        {
+          name: "email",
+          type: "text",
+          text_key: "identifier.field.email",
+        },
+      ],
+    },
     from: "fields[0].props",
   },
   "zl-passkey": {
-    context: { challenge: { method: "passkey", challenge_id: "c1" } },
+    context: {
+      challenge: {
+        method: "passkey",
+        challenge_id: "c1",
+      },
+    },
     from: "challenge.props",
   },
   "zl-select": {
@@ -81,14 +132,24 @@ const sources: Record<string, { context: Partial<LiquidContext>; from: string }>
           name: "country",
           type: "select",
           text_key: "identifier.field.email",
-          validation: { enum: ["de", "fr"] },
+          validation: {
+            enum: ["de", "fr"],
+          },
         },
       ],
     },
     from: "fields[0].props",
   },
   "zl-sso-providers": {
-    context: { sso_providers: [{ id: "google", name: "Google", template: "google" }] },
+    context: {
+      sso_providers: [
+        {
+          id: "google",
+          name: "Google",
+          template: "google",
+        },
+      ],
+    },
     from: "sso_props",
   },
 };
@@ -127,7 +188,9 @@ describe("registerZitadelAtomTag", () => {
     "draws the %s element from its prepared props",
     async (tag) => {
       const source = sources[tag];
-      const engine = await createLiquidEngine({ locale: en });
+      const engine = await createLiquidEngine({
+        locale: en,
+      });
       const prepared = prepareContext(engine, contextOf(source?.context ?? {}), en);
       const from = source ? `, from: ${source.from}` : "";
 

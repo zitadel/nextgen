@@ -13,7 +13,10 @@ const render = async <S extends AtomScope = AtomScope>(
   context: Record<string, unknown> = {},
   filters: Record<string, Filter> = {},
 ): Promise<string> => {
-  const engine = new Liquid({ outputEscape: "escape", jsTruthy: true });
+  const engine = new Liquid({
+    outputEscape: "escape",
+    jsTruthy: true,
+  });
   for (const [name, filter] of Object.entries(filters)) {
     engine.registerFilter(name, filter);
   }
@@ -30,88 +33,219 @@ const CARD_TEMPLATE = '{% atom tag: "x-card", from: card %}';
 
 describe("the default binding", () => {
   it("writes the source's attributes on the element", async () => {
-    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { heading: "Hi" } });
+    const html = await render(
+      CARD_TEMPLATE,
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          heading: "Hi",
+        },
+      },
+    );
     expect(html).toBe('<x-card heading="Hi"></x-card>');
   });
 
   it("reads a snake_case source key as a kebab-case attribute", async () => {
-    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { footer_text: "F" } });
+    const html = await render(
+      CARD_TEMPLATE,
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          footer_text: "F",
+        },
+      },
+    );
     expect(html).toBe('<x-card footer-text="F"></x-card>');
   });
 
   it("drops a source key the element does not accept", async () => {
-    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { title: "Hi" } });
+    const html = await render(
+      CARD_TEMPLATE,
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          title: "Hi",
+        },
+      },
+    );
     expect(html).toBe("<x-card></x-card>");
   });
 
   it("drops a source value that is an object", async () => {
     const html = await render(
       CARD_TEMPLATE,
-      { atoms: [CARD] },
-      { card: { heading: { text: "Hi" } } },
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          heading: {
+            text: "Hi",
+          },
+        },
+      },
     );
     expect(html).toBe("<x-card></x-card>");
   });
 
   it("writes a source number as its text", async () => {
-    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { count: 3 } });
+    const html = await render(
+      CARD_TEMPLATE,
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          count: 3,
+        },
+      },
+    );
     expect(html).toBe('<x-card count="3"></x-card>');
   });
 
   it("writes a source true as a bare attribute", async () => {
-    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { required: true } });
+    const html = await render(
+      CARD_TEMPLATE,
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          required: true,
+        },
+      },
+    );
     expect(html).toBe("<x-card required></x-card>");
   });
 
   it("leaves off a source false", async () => {
-    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { required: false } });
+    const html = await render(
+      CARD_TEMPLATE,
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          required: false,
+        },
+      },
+    );
     expect(html).toBe("<x-card></x-card>");
   });
 
   it("reads nothing from a source that is not an object", async () => {
-    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: "Hi" });
+    const html = await render(
+      CARD_TEMPLATE,
+      {
+        atoms: [CARD],
+      },
+      {
+        card: "Hi",
+      },
+    );
     expect(html).toBe("<x-card></x-card>");
   });
 
   it("reads nothing when the template gives no source", async () => {
-    const html = await render('{% atom tag: "x-card" %}', { atoms: [CARD] });
+    const html = await render('{% atom tag: "x-card" %}', {
+      atoms: [CARD],
+    });
     expect(html).toBe("<x-card></x-card>");
   });
 
   it("escapes a source value in an attribute", async () => {
-    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { heading: 'a"b<c>&d' } });
+    const html = await render(
+      CARD_TEMPLATE,
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          heading: 'a"b<c>&d',
+        },
+      },
+    );
     expect(html).toBe('<x-card heading="a&quot;b&lt;c&gt;&amp;d"></x-card>');
   });
 
   it("copies a data key by its kebab-case name, although the element does not list it", async () => {
-    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { data_testid: "t" } });
+    const html = await render(
+      CARD_TEMPLATE,
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          data_testid: "t",
+        },
+      },
+    );
     expect(html).toBe('<x-card data-testid="t"></x-card>');
   });
 
   it("copies an aria key by its kebab-case name, although the element does not list it", async () => {
-    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { aria_label: "Close" } });
+    const html = await render(
+      CARD_TEMPLATE,
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          aria_label: "Close",
+        },
+      },
+    );
     expect(html).toBe('<x-card aria-label="Close"></x-card>');
   });
 
   it("drops a data key when a custom allowAttribute replaces the default", async () => {
     const html = await render(
       CARD_TEMPLATE,
-      { atoms: [CARD], allowAttribute: (name) => name.startsWith("x-") },
-      { card: { data_testid: "t" } },
+      {
+        atoms: [CARD],
+        allowAttribute: (name) => name.startsWith("x-"),
+      },
+      {
+        card: {
+          data_testid: "t",
+        },
+      },
     );
     expect(html).toBe("<x-card></x-card>");
   });
 
   it("writes a text key as the inner text, escaped", async () => {
-    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { text: "Hi <b>" } });
+    const html = await render(
+      CARD_TEMPLATE,
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          text: "Hi <b>",
+        },
+      },
+    );
     expect(html).toBe("<x-card>Hi &lt;b&gt;</x-card>");
   });
 
   it("writes a slot key as a span in that slot", async () => {
     const html = await render(
       CARD_TEMPLATE,
-      { atoms: [CARD] },
-      { card: { slot_help: "Need help" } },
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          slot_help: "Need help",
+        },
+      },
     );
     expect(html).toBe('<x-card><span slot="help">Need help</span></x-card>');
   });
@@ -119,14 +253,31 @@ describe("the default binding", () => {
   it("writes the text key before the slot spans", async () => {
     const html = await render(
       CARD_TEMPLATE,
-      { atoms: [CARD] },
-      { card: { slot_help: "Need help", text: "Hi" } },
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          slot_help: "Need help",
+          text: "Hi",
+        },
+      },
     );
     expect(html).toBe('<x-card>Hi<span slot="help">Need help</span></x-card>');
   });
 
   it("skips a slot key whose value is blank", async () => {
-    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { slot_help: " " } });
+    const html = await render(
+      CARD_TEMPLATE,
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          slot_help: " ",
+        },
+      },
+    );
     expect(html).toBe("<x-card></x-card>");
   });
 });
@@ -135,8 +286,14 @@ describe("literals written in the template", () => {
   it("removes a binder attribute when the literal is nil", async () => {
     const html = await render(
       '{% atom tag: "x-card", from: card, heading: nil %}',
-      { atoms: [CARD] },
-      { card: { heading: "Hi" } },
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          heading: "Hi",
+        },
+      },
     );
     expect(html).toBe("<x-card></x-card>");
   });
@@ -144,8 +301,14 @@ describe("literals written in the template", () => {
   it("writes an empty attribute when the literal is an empty string", async () => {
     const html = await render(
       '{% atom tag: "x-card", from: card, heading: "" %}',
-      { atoms: [CARD] },
-      { card: { heading: "Hi" } },
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          heading: "Hi",
+        },
+      },
     );
     expect(html).toBe('<x-card heading=""></x-card>');
   });
@@ -153,8 +316,14 @@ describe("literals written in the template", () => {
   it("writes an empty attribute when the literal is blank", async () => {
     const html = await render(
       '{% atom tag: "x-card", from: card, heading: blank %}',
-      { atoms: [CARD] },
-      { card: { heading: "Hi" } },
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          heading: "Hi",
+        },
+      },
     );
     expect(html).toBe('<x-card heading=""></x-card>');
   });
@@ -162,8 +331,14 @@ describe("literals written in the template", () => {
   it("writes an empty attribute when the literal is empty", async () => {
     const html = await render(
       '{% atom tag: "x-card", from: card, heading: empty %}',
-      { atoms: [CARD] },
-      { card: { heading: "Hi" } },
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          heading: "Hi",
+        },
+      },
     );
     expect(html).toBe('<x-card heading=""></x-card>');
   });
@@ -171,8 +346,12 @@ describe("literals written in the template", () => {
   it("writes a bare attribute when the literal is true", async () => {
     const html = await render(
       '{% atom tag: "x-card", from: card, required: true %}',
-      { atoms: [CARD] },
-      { card: {} },
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {},
+      },
     );
     expect(html).toBe("<x-card required></x-card>");
   });
@@ -180,28 +359,44 @@ describe("literals written in the template", () => {
   it("drops a binder attribute when the literal is false", async () => {
     const html = await render(
       '{% atom tag: "x-card", from: card, required: false %}',
-      { atoms: [CARD] },
-      { card: { required: true } },
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          required: true,
+        },
+      },
     );
     expect(html).toBe("<x-card></x-card>");
   });
 
   it("writes a number literal as its text", async () => {
-    const html = await render('{% atom tag: "x-card", count: 5 %}', { atoms: [CARD] });
+    const html = await render('{% atom tag: "x-card", count: 5 %}', {
+      atoms: [CARD],
+    });
     expect(html).toBe('<x-card count="5"></x-card>');
   });
 
   it("overrides a binder attribute with the literal", async () => {
     const html = await render(
       '{% atom tag: "x-card", from: card, heading: "Yo" %}',
-      { atoms: [CARD] },
-      { card: { heading: "Hi" } },
+      {
+        atoms: [CARD],
+      },
+      {
+        card: {
+          heading: "Hi",
+        },
+      },
     );
     expect(html).toBe('<x-card heading="Yo"></x-card>');
   });
 
   it("escapes a string literal in an attribute", async () => {
-    const html = await render('{% atom tag: "x-card", heading: "a & b" %}', { atoms: [CARD] });
+    const html = await render('{% atom tag: "x-card", heading: "a & b" %}', {
+      atoms: [CARD],
+    });
     expect(html).toBe('<x-card heading="a &amp; b"></x-card>');
   });
 });
@@ -210,8 +405,17 @@ describe("reserved keys", () => {
   it("never writes the tag key, even when the element lists it", async () => {
     const html = await render(
       CARD_TEMPLATE,
-      { atoms: [{ tag: "x-card", attrs: ["tag"] }] },
-      { card: {} },
+      {
+        atoms: [
+          {
+            tag: "x-card",
+            attrs: ["tag"],
+          },
+        ],
+      },
+      {
+        card: {},
+      },
     );
     expect(html).toBe("<x-card></x-card>");
   });
@@ -219,8 +423,17 @@ describe("reserved keys", () => {
   it("never writes the from key, even when the element lists it", async () => {
     const html = await render(
       CARD_TEMPLATE,
-      { atoms: [{ tag: "x-card", attrs: ["from"] }] },
-      { card: {} },
+      {
+        atoms: [
+          {
+            tag: "x-card",
+            attrs: ["from"],
+          },
+        ],
+      },
+      {
+        card: {},
+      },
     );
     expect(html).toBe("<x-card></x-card>");
   });
@@ -228,8 +441,13 @@ describe("reserved keys", () => {
   it("never writes the tag key, even when allowAttribute accepts every name", async () => {
     const html = await render(
       CARD_TEMPLATE,
-      { atoms: [CARD], allowAttribute: () => true },
-      { card: {} },
+      {
+        atoms: [CARD],
+        allowAttribute: () => true,
+      },
+      {
+        card: {},
+      },
     );
     expect(html).toBe("<x-card></x-card>");
   });
@@ -237,7 +455,9 @@ describe("reserved keys", () => {
 
 describe("attributes outside the definition", () => {
   it("drops a template attribute the element does not list", async () => {
-    const html = await render('{% atom tag: "x-card", title: "Hi" %}', { atoms: [CARD] });
+    const html = await render('{% atom tag: "x-card", title: "Hi" %}', {
+      atoms: [CARD],
+    });
     expect(html).toBe("<x-card></x-card>");
   });
 
@@ -247,12 +467,16 @@ describe("attributes outside the definition", () => {
     ["class", "wide"],
     ["slot", "footer"],
   ])("writes %s by default", async (name, value) => {
-    const html = await render(`{% atom tag: "x-card", ${name}: "${value}" %}`, { atoms: [CARD] });
+    const html = await render(`{% atom tag: "x-card", ${name}: "${value}" %}`, {
+      atoms: [CARD],
+    });
     expect(html).toBe(`<x-card ${name}="${value}"></x-card>`);
   });
 
   it.each(["dataset", "data", "onclick", "aria"])("drops %s by default", async (name) => {
-    const html = await render(`{% atom tag: "x-card", ${name}: "1" %}`, { atoms: [CARD] });
+    const html = await render(`{% atom tag: "x-card", ${name}: "1" %}`, {
+      atoms: [CARD],
+    });
     expect(html).toBe("<x-card></x-card>");
   });
 
@@ -289,14 +513,24 @@ describe("tag name and definitions", () => {
         atoms: [CARD],
         name: "zl",
       },
-      { card: { heading: "Hi" } },
+      {
+        card: {
+          heading: "Hi",
+        },
+      },
     );
     expect(html).toBe('<x-card heading="Hi"></x-card>');
   });
 
   it("draws the atom registered under the tag", async () => {
     const html = await render('{% atom tag: "x-other" %}', {
-      atoms: [CARD, { tag: "x-other", attrs: ["heading"] }],
+      atoms: [
+        CARD,
+        {
+          tag: "x-other",
+          attrs: ["heading"],
+        },
+      ],
     });
     expect(html).toBe("<x-other></x-other>");
   });
@@ -311,11 +545,17 @@ describe("binders", () => {
           {
             tag: "x-card",
             attrs: ["heading"],
-            bind: (source) => ({ attributes: { heading: String(source) } }),
+            bind: (source) => ({
+              attributes: {
+                heading: String(source),
+              },
+            }),
           },
         ],
       },
-      { card: "Hi" },
+      {
+        card: "Hi",
+      },
     );
     expect(html).toBe('<x-card heading="Hi"></x-card>');
   });
@@ -328,11 +568,16 @@ describe("binders", () => {
           {
             tag: "x-card",
             attrs: ["heading"],
-            bind: () => ({ attributes: {}, children: "<b>Hi</b>" }),
+            bind: () => ({
+              attributes: {},
+              children: "<b>Hi</b>",
+            }),
           },
         ],
       },
-      { card: {} },
+      {
+        card: {},
+      },
     );
     expect(html).toBe("<x-card><b>Hi</b></x-card>");
   });
@@ -345,11 +590,16 @@ describe("binders", () => {
           {
             tag: "x-card",
             attrs: ["heading"],
-            bind: () => ({ attributes: {}, children: "a &amp; <i>b</i>" }),
+            bind: () => ({
+              attributes: {},
+              children: "a &amp; <i>b</i>",
+            }),
           },
         ],
       },
-      { card: {} },
+      {
+        card: {},
+      },
     );
     expect(html).toBe("<x-card>a &amp; <i>b</i></x-card>");
   });
@@ -362,18 +612,26 @@ describe("binders", () => {
           {
             tag: "x-card",
             attrs: ["heading"],
-            bind: () => ({ attributes: {} }),
+            bind: () => ({
+              attributes: {},
+            }),
           },
         ],
       },
-      { card: { heading: "Hi" } },
+      {
+        card: {
+          heading: "Hi",
+        },
+      },
     );
     expect(html).toBe("<x-card></x-card>");
   });
 });
 
 describe("scope", () => {
-  type Greeting = AtomScope & { readonly greeting: string };
+  type Greeting = AtomScope & {
+    readonly greeting: string;
+  };
 
   it("gives the binder the scope the host extends", async () => {
     const html = await render<Greeting>('{% atom tag: "x-card" %}', {
@@ -381,10 +639,17 @@ describe("scope", () => {
         {
           tag: "x-card",
           attrs: ["heading"],
-          bind: (_source, scope) => ({ attributes: { heading: scope.greeting } }),
+          bind: (_source, scope) => ({
+            attributes: {
+              heading: scope.greeting,
+            },
+          }),
         },
       ],
-      scope: (base) => ({ ...base, greeting: "hello" }),
+      scope: (base) => ({
+        ...base,
+        greeting: "hello",
+      }),
     });
     expect(html).toBe('<x-card heading="hello"></x-card>');
   });
@@ -398,7 +663,9 @@ describe("scope", () => {
             tag: "x-card",
             attrs: ["heading"],
             bind: (_source, scope) => ({
-              attributes: { heading: String(scope.filter("shout", "hi")) },
+              attributes: {
+                heading: String(scope.filter("shout", "hi")),
+              },
             }),
           },
         ],
@@ -420,7 +687,9 @@ describe("scope", () => {
             tag: "x-card",
             attrs: ["heading"],
             bind: (_source, scope) => ({
-              attributes: { heading: String(scope.filter("shout", "hi")) },
+              attributes: {
+                heading: String(scope.filter("shout", "hi")),
+              },
             }),
           },
         ],
@@ -445,14 +714,22 @@ describe("scope", () => {
             tag: "x-card",
             attrs: ["heading"],
             bind: (_source, scope) => ({
-              attributes: { heading: String(scope.filter("name")) },
+              attributes: {
+                heading: String(scope.filter("name")),
+              },
             }),
           },
         ],
       },
-      { name: "Ada" },
       {
-        name: function (this: { context: { getSync: (path: string[]) => unknown } }) {
+        name: "Ada",
+      },
+      {
+        name: function (this: {
+          context: {
+            getSync: (path: string[]) => unknown;
+          };
+        }) {
           return this.context.getSync(["name"]);
         },
       },
@@ -474,7 +751,9 @@ describe("scope", () => {
           tag: "x-card",
           attrs: ["heading"],
           bind: (_source, scope) => ({
-            attributes: { heading: typeof scope.filter("nope") },
+            attributes: {
+              heading: typeof scope.filter("nope"),
+            },
           }),
         },
       ],
@@ -491,12 +770,16 @@ describe("scope", () => {
             tag: "x-card",
             attrs: ["heading"],
             bind: (_source, scope) => ({
-              attributes: { heading: String(scope.variable("title")) },
+              attributes: {
+                heading: String(scope.variable("title")),
+              },
             }),
           },
         ],
       },
-      { title: "Hi" },
+      {
+        title: "Hi",
+      },
     );
     expect(html).toBe('<x-card heading="Hi"></x-card>');
   });
@@ -507,7 +790,11 @@ describe("scope", () => {
         {
           tag: "x-card",
           attrs: ["heading"],
-          bind: (_source, scope) => ({ attributes: { heading: String(scope.variable("title")) } }),
+          bind: (_source, scope) => ({
+            attributes: {
+              heading: String(scope.variable("title")),
+            },
+          }),
         },
       ],
     });
@@ -548,13 +835,17 @@ describe("unknown atoms", () => {
           unknown.push(tag);
         },
       },
-      { card: {} },
+      {
+        card: {},
+      },
     );
     expect(unknown).toEqual([]);
   });
 
   it("returns empty markup for an unknown atom when no callback is given", async () => {
-    const html = await render('{% atom tag: "nope" %}', { atoms: [CARD] });
+    const html = await render('{% atom tag: "nope" %}', {
+      atoms: [CARD],
+    });
     expect(html).toBe("");
   });
 
@@ -568,7 +859,11 @@ describe("unknown atoms", () => {
           unknown.push(tag);
         },
       },
-      { card: { heading: "Hi" } },
+      {
+        card: {
+          heading: "Hi",
+        },
+      },
     );
     expect(html).toBe("");
     expect(unknown).toEqual([""]);
