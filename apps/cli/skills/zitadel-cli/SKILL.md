@@ -1366,6 +1366,17 @@ starts with `policy factor_enrollment`), or when a user schema enables
 the schema's object type). A schema whose flow definition has a step with
 `sso_providers` is refused the same way. Set the setting or enable `passkey` in the
 schema's `x-auth-methods`, then deploy again.
+The server also refuses a flow of such a schema whose `login` purpose reaches
+no step with a `kind: passkey` action, or whose `register` purpose reaches no
+step with a `kind: passkey_register` action (the message starts with
+`flow_definition` and the flow's name; the details list the steps that
+count). The default login flow has no passkey action and is refused. To
+recover, edit the flow file in `.zitadel/flows/`: add a `passkey` action to
+one of the listed login steps and a `passkey_register` action to a register
+step, each with a transition of the same name ("Offer a password or a
+passkey" in `.zitadel/flows/README.md`), then deploy again. Do not run
+`setup --preset passkey-first` for this: `setup` skips an app that is
+already set up.
 
 An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain
 rewrite of `/__nextgen` to the server at `ZITADEL_URL`. It adds no header and no

@@ -29,7 +29,7 @@ settings `first_enrollment` and `factor_enrollment_link_seconds`. Zitadel
 accepts and deploys both files, but does not evaluate them yet, so they change
 no sign-in and no enrollment in your project.
 
-With `"mfa_enabled": true`, Zitadel refuses a release unless both of these
+With `"mfa_enabled": true`, Zitadel refuses a release unless all of these
 hold:
 
 - The `factor_enrollment` policy sets `first_enrollment`.
@@ -37,9 +37,21 @@ hold:
   `passkey`. Only a passkey meets `mfa_enabled` so far. A schema that enables
   none of the three is checked only when one of its flow definitions offers an
   SSO provider.
+- Every flow of a checked schema offers a passkey. Its `login` purpose reaches
+  a step with a `passkey` action, and its `register` purpose, if it has one,
+  reaches a step with a `passkey_register` action. A step that the purpose
+  reaches only by changing to the other purpose does not count. Under `login`,
+  a step reached only through `user_already_exists` does not count either.
 
-The error shows the policy or the schema to change. Set `first_enrollment`, or
-enable `passkey` in the schema's `x-auth-methods`, and deploy again.
+The error shows the policy, the schema or the flow to change. Set
+`first_enrollment`, or enable `passkey` in the schema's `x-auth-methods`, and
+deploy again. For a flow, the error lists the steps that count.
+
+The default login flow has no passkey action, so it cannot be deployed with
+`"mfa_enabled": true`. Add a `passkey` action to a sign-in step and a
+`passkey_register` action to a sign-up step, as
+[Enable passkeys](/docs/guides/sign-in-methods#enable-passkeys) shows, and
+deploy again.
 
 ## Defaults
 
