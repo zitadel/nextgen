@@ -662,6 +662,8 @@ Each invocation prints one JSON object:
   one `{path, status, previous_path?, patch}` per changed file (`status` is
   `added`, `modified`, `deleted`, `renamed` or `copied`; `patch` is its unified
   diff), including rapid same-size edits and untracked configuration files.
+  The diff never carries colour codes, and any other control character a file
+  holds is shown escaped, so a file cannot hide a line of the change.
   It covers `schemas/`, `flows/`, `branding/`, `idps/`, `applications/` and
   `oauth/` under `.zitadel/`,
   the `*.json` files at the top of `.zitadel/policies/` but not their
