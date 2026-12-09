@@ -58,6 +58,7 @@ func openPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 		return nil, err
 	}
 	cfg.MaxConns = 2
+	cfg.MaxConnLifetime = platformConnLifetime
 	// Through the transaction pooler: no prepared statements.
 	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 	for key := range cfg.ConnConfig.RuntimeParams {

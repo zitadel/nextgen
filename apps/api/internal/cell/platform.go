@@ -40,9 +40,10 @@ const (
 	// longer knows nothing about the primary until the next one.
 	primaryFresh = 10 * time.Second
 	staleSwitch  = 5 * time.Second
-	// platformConnLifetime is how long a connection to either database
-	// lives: a new one resolves the endpoint's name again, so a writer that
-	// moved region (a global database switchover) is found within it.
+	// platformConnLifetime is how long a connection to the control plane's
+	// databases lives, a cell's and the control plane's own: a new one
+	// resolves the endpoint's name again, so a writer that moved region (a
+	// global database switchover) is found within it.
 	platformConnLifetime = 30 * time.Second
 	// confirmNegativeTTL is how long a negative the primary confirmed stays
 	// confirmed: a made-up credential or project id costs the primary one
