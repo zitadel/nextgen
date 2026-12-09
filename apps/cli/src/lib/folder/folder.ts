@@ -183,8 +183,9 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
  * - P3 (CWE-59): a read of the user's own file follows every link, also one out of the project,
  *   through {@link Folder.file}.
  * - P4 (CWE-59, CWE-367, CWE-379, CWE-732): a credential the CLI writes is never read, written
- *   or given a mode through a link. It is written to a temporary file in the same folder, moved
- *   into place, then set to its mode, 0600 unless the caller names another.
+ *   or given a mode through a link. It is written to a temporary file in the same folder that
+ *   has its mode, 0600 unless the caller names another, before it holds anything, then moved
+ *   into place in one step.
  * - P5: a reader that tolerated an unreadable file keeps doing so, and a probe answers "absent"
  *   on `ELOOP` instead of throwing.
  * - P6 (CWE-755): no raw errno reaches the user. The command maps `ELINK`, `EOUTSIDE` and `EACCES`
@@ -363,30 +364,31 @@ export class Folder {
       const handle = await open(
         temporary,
         "wx",
-        inPlace ? (existing?.mode ?? mode) : (options.mode ?? existing?.mode ?? mode),
+        options.credential === true
+          ? mode
+          : inPlace
+            ? (existing?.mode ?? mode)
+            : (options.mode ?? existing?.mode ?? mode),
       );
       try {
-        await handle.writeFile(text, "utf8");
-        if (
-          existing !== undefined &&
-          options.credential !== true &&
-          (inPlace || options.mode === undefined)
-        ) {
+        // A credential gets its mode before it holds anything, so it is never readable with a
+        // wider one, and it is moved into place with that mode already set.
+        if (options.credential === true) {
+          await handle.chmod(mode);
+        } else if (existing !== undefined && (inPlace || options.mode === undefined)) {
           await handle.chmod(existing.mode & 0o7777);
         }
+        await handle.writeFile(text, "utf8");
       } finally {
         await handle.close();
       }
       if (options.exclusive === true) {
-        await Folder.publishExclusive(temporary, target, text, mode);
+        await Folder.publishExclusive(temporary, target, text, mode, options.credential === true);
       } else {
         await rename(temporary, target);
       }
     } finally {
       await rm(temporary, { force: true });
-    }
-    if (options.credential === true) {
-      await chmod(target, mode);
     }
   }
 
@@ -692,6 +694,7 @@ export class Folder {
    * @param target - Where it goes.
    * @param text - What the temporary file holds.
    * @param mode - The file's mode.
+   * @param exact - Whether the file gets exactly `mode`, umask or not, before it holds anything.
    * @throws `EEXIST` when something is at `target`.
    */
   private static async publishExclusive(
@@ -699,6 +702,7 @@ export class Folder {
     target: string,
     text: string | Uint8Array,
     mode: number,
+    exact: boolean,
   ): Promise<void> {
     try {
       await link(temporary, target);
@@ -712,6 +716,9 @@ export class Folder {
         mode,
       );
       try {
+        if (exact) {
+          await handle.chmod(mode);
+        }
         await handle.writeFile(text, "utf8");
       } catch (writeError) {
         await handle.close();
