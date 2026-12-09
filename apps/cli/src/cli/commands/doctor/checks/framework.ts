@@ -9,7 +9,7 @@ export class FrameworkCheck extends AbstractSanityCheck {
 
   protected async verify(ctx: CheckContext): Promise<void> {
     const config = await Project.at(ctx.folder).config();
-    const detected = await ctx.orca.detect(ctx.folder.rootDir);
+    const detected = await ctx.orca.detect(ctx.folder);
     const recorded = config.frameworkId;
     if (recorded !== detected.id) {
       throw new Error(`expected ${String(recorded)}, detected ${detected.id}`);

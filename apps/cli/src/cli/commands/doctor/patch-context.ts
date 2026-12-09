@@ -33,10 +33,11 @@ export async function loadPatchContext(
 ): Promise<PatchContext> {
   const config = await Project.at(Folder.of(cwd)).config();
   const secret = await Project.at(Folder.of(cwd)).secret();
-  const framework = await orca.detect(cwd);
-  const scaffold = await Orca.readManifest(cwd);
+  const framework = await orca.detect(Folder.of(cwd));
+  const scaffold = await Orca.readManifest(Folder.of(cwd));
   const configured = await configuredIssuer(cwd);
-  const issuerScaffold = configured === undefined ? await Orca.readManifest(cwd) : undefined;
+  const issuerScaffold =
+    configured === undefined ? await Orca.readManifest(Folder.of(cwd)) : undefined;
   const issuer =
     configured ??
     (typeof issuerScaffold?.dev_port === "number"

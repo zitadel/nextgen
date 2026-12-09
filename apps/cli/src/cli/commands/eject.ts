@@ -42,7 +42,7 @@ async function resolveEjectActions(cwd: string): Promise<EjectActions> {
     guidanceFiles: ["AGENTS.md", "README.md"],
   };
   const orca = createOrca(LocalRuntime.DIR);
-  const framework = await orca.tryDetect(cwd);
+  const framework = await orca.tryDetect(Folder.of(cwd));
   if (!framework) {
     return fallback;
   }

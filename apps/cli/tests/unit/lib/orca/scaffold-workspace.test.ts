@@ -7,6 +7,7 @@ import { describe, expect } from "vitest";
 import { ScaffoldWorkspace } from "@/lib/orca/scaffold-workspace";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 async function aProjectHolding(dir: string, files: Record<string, string>): Promise<string> {
   const cwd = join(dir, "app");
@@ -19,26 +20,26 @@ async function aProjectHolding(dir: string, files: Record<string, string>): Prom
 
 describe("ScaffoldWorkspace", () => {
   it("is not opened for an empty project", async ({ dir }) => {
-    expect(await ScaffoldWorkspace.open(join(dir, "app"), [])).toBeUndefined();
+    expect(await ScaffoldWorkspace.open(Folder.of(join(dir, "app")), [])).toBeUndefined();
   });
 
   it("runs in an empty directory named as the project is, beside it", async ({ dir }) => {
     const cwd = await aProjectHolding(dir, { "a.txt": "x" });
 
-    const workspace = await ScaffoldWorkspace.open(cwd, ["a.txt"]);
+    const workspace = await ScaffoldWorkspace.open(Folder.of(cwd), ["a.txt"]);
 
-    expect(basename(workspace?.work ?? "")).toBe("app");
-    expect(dirname(dirname(dirname(workspace?.work ?? "")))).toBe(await realpath(dir));
-    expect(await readdir(workspace?.work ?? "")).toEqual([]);
+    expect(basename(workspace?.work.rootDir ?? "")).toBe("app");
+    expect(dirname(dirname(dirname(workspace?.work.rootDir ?? "")))).toBe(await realpath(dir));
+    expect(await readdir(workspace?.work.rootDir ?? "")).toEqual([]);
   });
 
   it("moves in what the scaffold made, backs up what it replaced, and restores it", async ({
     dir,
   }) => {
     const cwd = await aProjectHolding(dir, { "keep.txt": "kept", "clash.txt": "mine" });
-    const workspace = await ScaffoldWorkspace.open(cwd, ["keep.txt", "clash.txt"]);
-    await writeFile(join(workspace?.work ?? "", "clash.txt"), "theirs");
-    await writeFile(join(workspace?.work ?? "", "new.txt"), "new");
+    const workspace = await ScaffoldWorkspace.open(Folder.of(cwd), ["keep.txt", "clash.txt"]);
+    await writeFile(join(workspace?.work.rootDir ?? "", "clash.txt"), "theirs");
+    await writeFile(join(workspace?.work.rootDir ?? "", "new.txt"), "new");
 
     await workspace?.moveInto();
 
@@ -56,8 +57,8 @@ describe("ScaffoldWorkspace", () => {
 
   it("merges the replaced .gitignore rules into the scaffold's", async ({ dir }) => {
     const cwd = await aProjectHolding(dir, { ".gitignore": ".zitadel/local/\n" });
-    const workspace = await ScaffoldWorkspace.open(cwd, [".gitignore"]);
-    await writeFile(join(workspace?.work ?? "", ".gitignore"), "node_modules\n");
+    const workspace = await ScaffoldWorkspace.open(Folder.of(cwd), [".gitignore"]);
+    await writeFile(join(workspace?.work.rootDir ?? "", ".gitignore"), "node_modules\n");
 
     await workspace?.moveInto();
 
@@ -67,8 +68,8 @@ describe("ScaffoldWorkspace", () => {
   it("backs up a link whose target is missing instead of overwriting it", async ({ dir }) => {
     const cwd = await aProjectHolding(dir, {});
     await symlink(join(dir, "missing"), join(cwd, ".env"));
-    const workspace = await ScaffoldWorkspace.open(cwd, [".env"]);
-    await writeFile(join(workspace?.work ?? "", ".env"), "theirs");
+    const workspace = await ScaffoldWorkspace.open(Folder.of(cwd), [".env"]);
+    await writeFile(join(workspace?.work.rootDir ?? "", ".env"), "theirs");
 
     await workspace?.moveInto();
 
@@ -82,8 +83,8 @@ describe("ScaffoldWorkspace", () => {
       await mkdir(join(dir, "ssh"));
       await writeFile(join(dir, "ssh/id_rsa"), "PRIVATE-KEY-LINE\n");
       await symlink("../../ssh/id_rsa", join(cwd, ".gitignore"));
-      const workspace = await ScaffoldWorkspace.open(cwd, [".gitignore"]);
-      await writeFile(join(workspace?.work ?? "", ".gitignore"), "node_modules\n");
+      const workspace = await ScaffoldWorkspace.open(Folder.of(cwd), [".gitignore"]);
+      await writeFile(join(workspace?.work.rootDir ?? "", ".gitignore"), "node_modules\n");
 
       await workspace?.moveInto();
 
@@ -95,9 +96,9 @@ describe("ScaffoldWorkspace", () => {
     const cwd = await aProjectHolding(dir, {});
     await mkdir(join(cwd, "src"));
     await writeFile(join(cwd, "src/old.txt"), "original");
-    const workspace = await ScaffoldWorkspace.open(cwd, ["src"]);
-    await mkdir(join(workspace?.work ?? "", "src"));
-    await writeFile(join(workspace?.work ?? "", "src/new.txt"), "scaffolded");
+    const workspace = await ScaffoldWorkspace.open(Folder.of(cwd), ["src"]);
+    await mkdir(join(workspace?.work.rootDir ?? "", "src"));
+    await writeFile(join(workspace?.work.rootDir ?? "", "src/new.txt"), "scaffolded");
     await workspace?.moveInto();
 
     await workspace?.restoreInto();
@@ -110,9 +111,9 @@ describe("ScaffoldWorkspace", () => {
     const cwd = await aProjectHolding(dir, {});
     await mkdir(join(cwd, ".git"));
     await writeFile(join(cwd, ".git/HEAD"), "mine");
-    const workspace = await ScaffoldWorkspace.open(cwd, [".git"]);
-    await mkdir(join(workspace?.work ?? "", ".git"));
-    await writeFile(join(workspace?.work ?? "", ".git/HEAD"), "theirs");
+    const workspace = await ScaffoldWorkspace.open(Folder.of(cwd), [".git"]);
+    await mkdir(join(workspace?.work.rootDir ?? "", ".git"));
+    await writeFile(join(workspace?.work.rootDir ?? "", ".git/HEAD"), "theirs");
 
     await workspace?.moveInto();
 
@@ -122,8 +123,8 @@ describe("ScaffoldWorkspace", () => {
 
   it("fails when the scaffold removed the directory it ran in", async ({ dir }) => {
     const cwd = await aProjectHolding(dir, { "a.txt": "x" });
-    const workspace = await ScaffoldWorkspace.open(cwd, ["a.txt"]);
-    await rm(workspace?.work ?? "", { recursive: true });
+    const workspace = await ScaffoldWorkspace.open(Folder.of(cwd), ["a.txt"]);
+    await rm(workspace?.work.rootDir ?? "", { recursive: true });
 
     expect(
       await rejectionOf(() => {
@@ -134,8 +135,8 @@ describe("ScaffoldWorkspace", () => {
 
   it.skipIf(process.platform === "win32")("keeps the backup to its owner", async ({ dir }) => {
     const cwd = await aProjectHolding(dir, { "a.txt": "x" });
-    const workspace = await ScaffoldWorkspace.open(cwd, ["a.txt"]);
-    await writeFile(join(workspace?.work ?? "", "a.txt"), "y");
+    const workspace = await ScaffoldWorkspace.open(Folder.of(cwd), ["a.txt"]);
+    await writeFile(join(workspace?.work.rootDir ?? "", "a.txt"), "y");
     await workspace?.moveInto();
 
     const [entry] = (await readdir(dir)).filter((name) => {
@@ -152,8 +153,8 @@ describe("ScaffoldWorkspace", () => {
       await mkdir(join(dir, "work"));
       const cwd = join(dir, "work", "app");
       await symlink(real, cwd);
-      const workspace = await ScaffoldWorkspace.open(cwd, ["a.txt"]);
-      await writeFile(join(workspace?.work ?? "", "new.txt"), "new");
+      const workspace = await ScaffoldWorkspace.open(Folder.of(cwd), ["a.txt"]);
+      await writeFile(join(workspace?.work.rootDir ?? "", "new.txt"), "new");
 
       await workspace?.moveInto();
       await workspace?.drop();
@@ -168,8 +169,8 @@ describe("ScaffoldWorkspace", () => {
   }) => {
     const cwd = await aProjectHolding(dir, { "readme.md": "mine" });
     const caseless = existsSync(join(cwd, "README.md"));
-    const workspace = await ScaffoldWorkspace.open(cwd, ["readme.md"]);
-    await writeFile(join(workspace?.work ?? "", "README.md"), "theirs");
+    const workspace = await ScaffoldWorkspace.open(Folder.of(cwd), ["readme.md"]);
+    await writeFile(join(workspace?.work.rootDir ?? "", "README.md"), "theirs");
 
     await workspace?.moveInto();
 

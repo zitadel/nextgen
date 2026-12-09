@@ -34,6 +34,7 @@ import { Promptable } from "@/cli/core/promptable";
 import { ChangeCommand } from "@/cli/commands/bases";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { Telemetered } from "@/cli/telemetry/telemetered";
+import { Folder } from "@/lib/folder";
 
 /**
  * What every `auth-method` command reads before changing anything.
@@ -206,7 +207,7 @@ export async function readSchemaTarget(input: {
       url: String(schema.body.url),
     });
   }
-  const published = await publishedIds(input.cwd, [schema.path]);
+  const published = await publishedIds(Folder.of(input.cwd), [schema.path]);
   const config = loaded.withOptions({ published }).refuseBroken(store);
   const schemaFlag = config.schemas.nameUniquely(schema);
   return {

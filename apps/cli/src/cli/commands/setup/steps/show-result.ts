@@ -344,7 +344,7 @@ export class ShowResult extends WizardStep<"result", Readonly<{ answer: CommandR
               return entry !== undefined;
             }),
           PM.detect(this.deps.cwd),
-          PM.manifest(this.deps.cwd).catch(() => {
+          PM.manifest(Folder.of(this.deps.cwd)).catch(() => {
             return undefined;
           }),
         ]).then(([typescript, packageManager, packageJson]) => {

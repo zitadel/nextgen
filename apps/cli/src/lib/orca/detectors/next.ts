@@ -1,7 +1,6 @@
-import { join } from "node:path";
+import type { Folder } from "@/lib/folder";
 
 import { ZitadelError } from "@/lib/errors";
-import { File } from "@/lib/folder";
 
 import { dependencyVersionMajor, hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
@@ -22,25 +21,25 @@ export class NextDetector implements Detector {
   readonly versionFloorNote = "Earlier releases let a request skip middleware (CVE-2025-29927).";
 
   /**
-   * Returns `null` when `cwd` is not a Next.js project (no `next` dependency),
+   * Returns `null` when the folder is not a Next.js project (no `next` dependency),
    * so the orchestrator can try other detectors. Throws
    * `E_UNSUPPORTED_PROJECT_SHAPE` when it is Next.js but lacks an App Router
    * directory (e.g. a Pages Router project), which is a hard error rather than
    * an empty directory to scaffold.
    */
-  async detect(cwd: string): Promise<FrameworkFacts | null> {
-    const pkg = await readPackageJson(cwd).catch(() => {
+  async detect(folder: Folder): Promise<FrameworkFacts | null> {
+    const pkg = await readPackageJson(folder).catch(() => {
       return undefined;
     });
     if (!pkg || !hasDependency(pkg, "next")) {
       return null;
     }
 
-    await enforceVersionFloor(this, pkg, cwd);
+    await enforceVersionFloor(this, pkg, folder.rootDir);
 
-    const appDir = (await dirExists(join(cwd, "app")))
+    const appDir = (await dirExists(folder, "app"))
       ? "app"
-      : (await dirExists(join(cwd, "src/app")))
+      : (await dirExists(folder, "src/app"))
         ? "src/app"
         : undefined;
     if (!appDir) {
@@ -51,7 +50,7 @@ export class NextDetector implements Detector {
       );
     }
 
-    const devPort = await detectDevPort(cwd, pkg);
+    const devPort = await detectDevPort(folder, pkg);
     const versionMajor = dependencyVersionMajor(pkg, "next");
     return {
       id: "next",
@@ -66,9 +65,10 @@ export class NextDetector implements Detector {
 /**
  * Whether `path` is a folder.
  *
- * @param path - The path to look at.
+ * @param folder - The folder the path is in.
+ * @param path - The path to look at, relative to the folder.
  * @returns Whether a folder is there.
  */
-async function dirExists(path: string): Promise<boolean> {
-  return (await File.of(path).stat())?.isDirectory === true;
+async function dirExists(folder: Folder, path: string): Promise<boolean> {
+  return (await folder.stat(path))?.isDirectory === true;
 }

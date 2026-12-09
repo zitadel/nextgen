@@ -46,7 +46,7 @@ export class ManagedFilesCheck implements SanityCheck {
   readonly name = "managed-files";
 
   async run(ctx: CheckContext): Promise<CheckOutcome> {
-    const manifest = await Orca.readManifest(ctx.folder.rootDir);
+    const manifest = await Orca.readManifest(ctx.folder);
     const evaluated = manifest
       ? await evaluateManifest(ctx.folder.rootDir, manifest)
       : await evaluateTemplates(ctx);
@@ -214,7 +214,7 @@ export class ManagedFilesCheck implements SanityCheck {
    * @returns Once the files are restored, or once the preview is made on a dry run.
    */
   async fix(ctx: CheckContext): Promise<void> {
-    const manifest = await Orca.readManifest(ctx.folder.rootDir);
+    const manifest = await Orca.readManifest(ctx.folder);
     const missingBefore = manifest ? await missingManifestPaths(ctx.folder.rootDir, manifest) : [];
     const patchCtx = await loadPatchContext(ctx.folder.rootDir, ctx.orca, ctx.cliVersion);
     const patcher = ctx.orca.patcherFor(patchCtx.framework.id);
@@ -298,7 +298,7 @@ export class ManagedFilesCheck implements SanityCheck {
         };
       }
     }
-    await updateScaffold(ctx.folder.rootDir, {
+    await updateScaffold(ctx.folder, {
       ...manifest,
       files,
     });
@@ -423,7 +423,7 @@ async function materializeManifest(
       return;
     }
     await Orca.writeManifest({
-      cwd: ctx.folder.rootDir,
+      folder: ctx.folder,
       actions,
       written: marked,
     });
@@ -502,7 +502,7 @@ async function evaluateTemplates(
  * this one only degrades to "cannot enumerate".
  */
 export async function resolveArtifacts(ctx: CheckContext): Promise<EjectActions | undefined> {
-  const framework = await ctx.orca.tryDetect(ctx.folder.rootDir);
+  const framework = await ctx.orca.tryDetect(ctx.folder);
   if (!framework) {
     return undefined;
   }

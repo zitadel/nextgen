@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import { hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
 import type { Detector, FrameworkFacts } from "./types";
@@ -21,8 +22,8 @@ export class SolidStartDetector implements Detector {
   readonly versionPackage = "@solidjs/start";
   readonly versionFloor = "2";
 
-  async detect(cwd: string): Promise<FrameworkFacts | null> {
-    const pkg = await readPackageJson(cwd).catch(() => {
+  async detect(folder: Folder): Promise<FrameworkFacts | null> {
+    const pkg = await readPackageJson(folder).catch(() => {
       return undefined;
     });
     if (!pkg || !hasDependency(pkg, "solid-js") || !hasDependency(pkg, "@solidjs/start")) {
@@ -32,9 +33,9 @@ export class SolidStartDetector implements Detector {
     // SolidStart 1 registers middleware in app.config.ts and has no
     // vite.config, which the patch edits; refuse up front with a clear reason
     // instead of failing later on a missing config file.
-    await enforceVersionFloor(this, pkg, cwd);
+    await enforceVersionFloor(this, pkg, folder.rootDir);
 
-    const devPort = await detectDevPort(cwd, pkg);
+    const devPort = await detectDevPort(folder, pkg);
     return { id: "solid-start", appDir: "src", devPort, url: issuerFromPort(devPort) };
   }
 }

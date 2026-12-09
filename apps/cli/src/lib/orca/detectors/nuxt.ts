@@ -1,6 +1,5 @@
-import { join } from "node:path";
+import type { Folder } from "@/lib/folder";
 
-import { File } from "@/lib/folder";
 import { hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
 import type { Detector, FrameworkFacts } from "./types";
@@ -23,28 +22,28 @@ export class NuxtDetector implements Detector {
   readonly versionPackage = "nuxt";
   readonly versionFloor = "4";
 
-  async detect(cwd: string): Promise<FrameworkFacts | null> {
-    const pkg = await readPackageJson(cwd).catch(() => {
+  async detect(folder: Folder): Promise<FrameworkFacts | null> {
+    const pkg = await readPackageJson(folder).catch(() => {
       return undefined;
     });
     if (!pkg || !hasDependency(pkg, this.versionPackage)) {
       return null;
     }
 
-    await enforceVersionFloor(this, pkg, cwd);
+    await enforceVersionFloor(this, pkg, folder.rootDir);
 
-    const appDir = await detectSrcDir(cwd);
-    const devPort = await detectDevPort(cwd, pkg);
+    const appDir = await detectSrcDir(folder);
+    const devPort = await detectDevPort(folder, pkg);
     return { id: "nuxt", appDir, devPort, url: issuerFromPort(devPort) };
   }
 }
 
-async function detectSrcDir(cwd: string): Promise<string> {
-  if (await dirExists(join(cwd, "app"))) {
+async function detectSrcDir(folder: Folder): Promise<string> {
+  if (await dirExists(folder, "app")) {
     return "app";
   }
   for (const dir of ["assets", "layouts", "middleware", "pages", "plugins"]) {
-    if (await dirExists(join(cwd, dir))) {
+    if (await dirExists(folder, dir)) {
       return ".";
     }
   }
@@ -54,9 +53,10 @@ async function detectSrcDir(cwd: string): Promise<string> {
 /**
  * Whether `path` is a folder.
  *
- * @param path - The path to look at.
+ * @param folder - The folder the path is in.
+ * @param path - The path to look at, relative to the folder.
  * @returns Whether a folder is there.
  */
-async function dirExists(path: string): Promise<boolean> {
-  return (await File.of(path).stat())?.isDirectory === true;
+async function dirExists(folder: Folder, path: string): Promise<boolean> {
+  return (await folder.stat(path))?.isDirectory === true;
 }

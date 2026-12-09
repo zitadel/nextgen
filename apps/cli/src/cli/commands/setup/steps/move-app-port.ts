@@ -221,9 +221,9 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
             preview_origins: rewrite(secret.data.preview_origins),
           })
           .write();
-        const manifest = await Orca.readManifest(this.deps.cwd);
+        const manifest = await Orca.readManifest(Folder.of(this.deps.cwd));
         if (manifest !== undefined) {
-          await updateScaffold(this.deps.cwd, {
+          await updateScaffold(Folder.of(this.deps.cwd), {
             ...manifest,
             dev_port: devPort,
           });

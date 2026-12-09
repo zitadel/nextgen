@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import { hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
 import type { Detector, FrameworkFacts } from "./types";
@@ -21,25 +22,25 @@ export class SvelteKitDetector implements Detector {
   readonly versionPackage = "@sveltejs/kit";
   readonly versionFloor = "3";
 
-  async detect(cwd: string): Promise<FrameworkFacts | null> {
-    const pkg = await readPackageJson(cwd).catch(() => {
+  async detect(folder: Folder): Promise<FrameworkFacts | null> {
+    const pkg = await readPackageJson(folder).catch(() => {
       return undefined;
     });
     if (!pkg || !hasDependency(pkg, "@sveltejs/kit")) {
       return null;
     }
 
-    await enforceVersionFloor(this, pkg, cwd);
+    await enforceVersionFloor(this, pkg, folder.rootDir);
 
     // The widgets come from @zitadel/sdk-svelte, which peers Svelte 5 and is
     // written with runes; a Svelte 4 app cannot install or compile it.
     await enforceVersionFloor(
       { displayName: "Svelte", versionPackage: "svelte", versionFloor: "5" },
       pkg,
-      cwd,
+      folder.rootDir,
     );
 
-    const devPort = await detectDevPort(cwd, pkg);
+    const devPort = await detectDevPort(folder, pkg);
     return { id: "sveltekit", appDir: "src", devPort, url: issuerFromPort(devPort) };
   }
 }

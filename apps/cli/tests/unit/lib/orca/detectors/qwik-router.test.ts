@@ -5,6 +5,7 @@ import { describe, expect } from "vitest";
 
 import { QwikRouterDetector } from "@/lib/orca/detectors/qwik-router";
 import { it } from "@tests/fixtures";
+import { Folder } from "@/lib/folder";
 
 /**
  * Writes a package.json that declares the dependencies.
@@ -12,15 +13,15 @@ import { it } from "@tests/fixtures";
  * @param cwd - The project directory.
  * @param deps - The dependencies it declares.
  * @param field - Which dependency field declares them.
- * @returns The project directory.
+ * @returns The project folder.
  */
 async function project(
   cwd: string,
   deps: Record<string, string>,
   field: "dependencies" | "devDependencies" = "dependencies",
-): Promise<string> {
+): Promise<Folder> {
   await writeFile(join(cwd, "package.json"), JSON.stringify({ [field]: deps }));
-  return cwd;
+  return Folder.of(cwd);
 }
 
 describe("QwikRouterDetector", () => {
@@ -69,6 +70,6 @@ describe("QwikRouterDetector", () => {
   });
 
   it("returns null without a package.json", async ({ dir }) => {
-    expect(await new QwikRouterDetector().detect(dir)).toBeNull();
+    expect(await new QwikRouterDetector().detect(Folder.of(dir))).toBeNull();
   });
 });

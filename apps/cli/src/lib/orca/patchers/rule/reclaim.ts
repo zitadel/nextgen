@@ -4,6 +4,7 @@ import { File } from "@/lib/folder";
 import { PM } from "@/lib/pm";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import type { FileOp, ScaffoldPlan } from "./file-writer/types";
+import { Folder } from "@/lib/folder";
 
 /**
  * The subset of a patcher plan's operations that `doctor --fix` re-applies:
@@ -96,7 +97,7 @@ export async function withoutExistingTargets(
  * error handling reports the real problem.
  */
 async function dependencyDeclared(cwd: string, name: string): Promise<boolean> {
-  const pkg = await PM.manifest(cwd).catch(() => {
+  const pkg = await PM.manifest(Folder.of(cwd)).catch(() => {
     return undefined;
   });
   return pkg?.dependencies?.[name] !== undefined || pkg?.devDependencies?.[name] !== undefined;

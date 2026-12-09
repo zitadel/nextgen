@@ -1,3 +1,4 @@
+import { Folder } from "@/lib/folder";
 import type { Fact, SetupServices } from "@/cli/commands/setup/shared";
 import { toZitadelError } from "@/lib/errors";
 import { warnings } from "@/lib/ui";
@@ -55,7 +56,7 @@ export class WriteManifest extends WizardStep<"manifest", object, Needs> {
     if (framework !== undefined && !this.deps.dryRun) {
       try {
         await Orca.writeManifest({
-          cwd: this.deps.cwd,
+          folder: Folder.of(this.deps.cwd),
           actions: orca.patcherFor(framework.id).artifacts({
             framework,
             rendererId,

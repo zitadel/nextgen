@@ -5,6 +5,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { frameworkCli } from "@/lib/orca/scaffolders/framework-clis";
 import { NextScaffolder } from "@/lib/orca/scaffolders/next";
 import { SUPPORTED_NODE, describeNodeEngines, scaffoldingCalls } from "@tests/helpers/node-engines";
+import { Folder } from "@/lib/folder";
 
 vi.mock("execa", () => ({ execaSync: vi.fn() }));
 const mockSpawn = vi.mocked(execaSync);
@@ -21,7 +22,7 @@ describe("NextScaffolder", () => {
   it("invokes create-next-app with the expected command and args", async () => {
     mockSpawn.mockReturnValue(spawnResult(0));
 
-    await new NextScaffolder(SUPPORTED_NODE).scaffold("/tmp/proj", "next");
+    await new NextScaffolder(SUPPORTED_NODE).scaffold(Folder.of("/tmp/proj"), "next");
 
     expect(scaffoldingCalls()).toHaveLength(1);
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
@@ -43,7 +44,7 @@ describe("NextScaffolder", () => {
   it("throws E_VALIDATION when the command exits non-zero", async () => {
     mockSpawn.mockReturnValue(spawnResult(1, "boom", "hello"));
     await expect(
-      new NextScaffolder(SUPPORTED_NODE).scaffold("/tmp/proj", "next"),
+      new NextScaffolder(SUPPORTED_NODE).scaffold(Folder.of("/tmp/proj"), "next"),
     ).rejects.toMatchObject({
       code: "E_VALIDATION",
       hint: expect.stringContaining("boom"),
@@ -62,7 +63,7 @@ describe("NextScaffolder", () => {
     } as unknown as ReturnType<typeof execaSync>);
 
     await expect(
-      new NextScaffolder(SUPPORTED_NODE).scaffold("/tmp/proj", "next"),
+      new NextScaffolder(SUPPORTED_NODE).scaffold(Folder.of("/tmp/proj"), "next"),
     ).rejects.toMatchObject({
       code: "E_VALIDATION",
       message: expect.stringContaining("Command not found"),

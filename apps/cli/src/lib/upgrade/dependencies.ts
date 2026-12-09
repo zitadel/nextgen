@@ -1,6 +1,7 @@
 import semver from "semver";
 
 import { PM } from "@/lib/pm";
+import { Folder } from "@/lib/folder";
 
 /**
  * One dependency of a project: its package name and the specifier its
@@ -93,7 +94,7 @@ export class Dependencies {
    * @throws A `SyntaxError` when the `package.json` is not valid JSON.
    */
   static async read(cwd: string, scope: string): Promise<Dependencies | undefined> {
-    const pkg = await PM.manifestIfExists(cwd);
+    const pkg = await PM.manifestIfExists(Folder.of(cwd));
     if (pkg === undefined) {
       return undefined;
     }

@@ -5,6 +5,7 @@ import { describe, expect } from "vitest";
 
 import { NuxtDetector } from "@/lib/orca/detectors/nuxt";
 import { it } from "@tests/fixtures";
+import { Folder } from "@/lib/folder";
 
 /**
  * Writes a Nuxt (or Vue-only) `package.json` and the named folders.
@@ -27,25 +28,31 @@ async function project(
 
 describe("NuxtDetector", () => {
   it("reports appDir 'app' for a Nuxt 4 project", async ({ dir }) => {
-    const facts = await new NuxtDetector().detect(await project(dir));
+    const facts = await new NuxtDetector().detect(Folder.of(await project(dir)));
     expect(facts?.id).toBe("nuxt");
     expect(facts?.appDir).toBe("app");
   });
 
   it("reports appDir 'app' when an app/ srcDir exists", async ({ dir }) => {
-    const facts = await new NuxtDetector().detect(await project(dir, { dirs: ["app", "pages"] }));
+    const facts = await new NuxtDetector().detect(
+      Folder.of(await project(dir, { dirs: ["app", "pages"] })),
+    );
     expect(facts?.appDir).toBe("app");
   });
 
   it.for(["pages", "plugins", "layouts", "middleware", "assets"])(
     "reports appDir '.' for a Nuxt 4 root-layout project with a root %s/",
     async (folder, { dir }) => {
-      const facts = await new NuxtDetector().detect(await project(dir, { dirs: [folder] }));
+      const facts = await new NuxtDetector().detect(
+        Folder.of(await project(dir, { dirs: [folder] })),
+      );
       expect(facts?.appDir).toBe(".");
     },
   );
 
   it("returns null without a nuxt dependency", async ({ dir }) => {
-    expect(await new NuxtDetector().detect(await project(dir, { nuxt: false }))).toBeNull();
+    expect(
+      await new NuxtDetector().detect(Folder.of(await project(dir, { nuxt: false }))),
+    ).toBeNull();
   });
 });

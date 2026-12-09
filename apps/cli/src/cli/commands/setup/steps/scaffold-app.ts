@@ -3,6 +3,7 @@ import { toZitadelError } from "@/lib/errors";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { warnings } from "@/lib/ui";
 import { WizardStep } from "@/lib/wizard";
+import { Folder } from "@/lib/folder";
 
 /**
  * What the step reads from what is known.
@@ -68,7 +69,7 @@ export class ScaffoldApp extends WizardStep<"scaffold", Fact<"newApp" | "framewo
       : undefined;
     const newApp = scaffolding
       ? await orca
-          .scaffoldUndoably(this.deps.cwd, app.framework, this.deps.force)
+          .scaffoldUndoably(Folder.of(this.deps.cwd), app.framework, this.deps.force)
           .catch((error) => {
             current?.fail();
             throw error;

@@ -328,7 +328,7 @@ export default class TestsAdd extends Telemetered(Previewable(BaseCommand)) {
         throw refusalError(PLAYWRIGHT_CONFIG_REFUSAL, { config });
       }
     }
-    const packageJson = await PM.manifest(this.cwd).catch(() => undefined);
+    const packageJson = await PM.manifest(this.folder).catch(() => undefined);
     if (packageJson === undefined) {
       throw refusalError(MANIFEST_REFUSAL, {});
     }

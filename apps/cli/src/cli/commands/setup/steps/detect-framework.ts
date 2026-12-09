@@ -10,6 +10,7 @@ import {
   type SetupServices,
   setupRetryFlags,
 } from "@/cli/commands/setup/shared";
+import { Folder } from "@/lib/folder";
 
 /**
  * The framework a rerun is told to scaffold when the available ones include it.
@@ -99,7 +100,7 @@ export class DetectFramework extends WizardStep<
       )}`,
     );
     const found = await orca
-      .detect(this.deps.cwd, flags.framework)
+      .detect(Folder.of(this.deps.cwd), flags.framework)
       .then((facts) => {
         detecting.done(
           `Detected ${orca.displayName(facts.id)}${facts.devPort ? ` (dev port ${facts.devPort})` : ""}`,
@@ -118,7 +119,7 @@ export class DetectFramework extends WizardStep<
           detecting.fail();
           throw error;
         }
-        const target = await orca.inspectScaffoldTarget(this.deps.cwd);
+        const target = await orca.inspectScaffoldTarget(Folder.of(this.deps.cwd));
         if (!target.scaffoldable && !this.deps.force) {
           detecting.fail();
           throw new ZitadelError(
@@ -165,7 +166,7 @@ export class DetectFramework extends WizardStep<
         }
         return {
           app: await orca.planScaffold(
-            this.deps.cwd,
+            Folder.of(this.deps.cwd),
             flags.framework ||
               (await this.deps.ask.select({
                 name: "framework",

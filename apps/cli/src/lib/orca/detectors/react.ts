@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import { dependencyVersionMajor, hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
 import type { Detector, FrameworkFacts } from "./types";
@@ -19,8 +20,8 @@ export class ReactDetector implements Detector {
   readonly versionPackage = "react";
   readonly versionFloor = "18";
 
-  async detect(cwd: string): Promise<FrameworkFacts | null> {
-    const pkg = await readPackageJson(cwd).catch(() => {
+  async detect(folder: Folder): Promise<FrameworkFacts | null> {
+    const pkg = await readPackageJson(folder).catch(() => {
       return undefined;
     });
     if (
@@ -33,9 +34,9 @@ export class ReactDetector implements Detector {
       return null;
     }
 
-    await enforceVersionFloor(this, pkg, cwd);
+    await enforceVersionFloor(this, pkg, folder.rootDir);
 
-    const devPort = await detectDevPort(cwd, pkg);
+    const devPort = await detectDevPort(folder, pkg);
     const versionMajor = dependencyVersionMajor(pkg, this.versionPackage);
     return {
       id: "react",
