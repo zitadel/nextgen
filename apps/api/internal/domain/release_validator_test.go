@@ -194,6 +194,17 @@ func TestValidateReleaseMFA(t *testing.T) {
 	passwordOnly := schema("human-user", `{"password": {"enabled": true}}`)
 	withPasskey := schema("human-user", `{"password": {"enabled": true}, "passkey": {"enabled": true}}`)
 
+	// loginFlow collects email, so its schema needs the property.
+	withoutMethod := humanUser([]byte(`{
+  "type": "object",
+  "x-identifier": "email",
+  "x-auth-methods": {"sso": {"enabled": false}},
+  "properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}
+}`))
+	ssoFlow := loginFlow()
+	ssoFlow.Steps[0].SSOProviders = []string{"google"}
+	ssoFlow.Steps[0].Transitions["sso_authenticated"] = domain.FlowStepTransition{Target: "done"}
+
 	const (
 		enrollmentInvalid = "policy factor_enrollment: invalid"
 		schemaInvalid     = "schema human-user: invalid"
@@ -202,6 +213,7 @@ func TestValidateReleaseMFA(t *testing.T) {
 		name     string
 		policies []*domain.Policy
 		schemas  []*domain.JSONSchema
+		flows    []*domain.FlowDefinition
 		// message is empty when the release is accepted; details then must
 		// hold the setting or the method to change.
 		message, details string
@@ -280,6 +292,33 @@ func TestValidateReleaseMFA(t *testing.T) {
 			schemas:  []*domain.JSONSchema{withPasskey, schema("service-user", `{"otp": {"enabled": true}}`)},
 		},
 		{
+			name:     "row 9: a schema with no sign-in method and a flow without SSO is not checked",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{withoutMethod},
+			flows:    []*domain.FlowDefinition{loginFlow()},
+		},
+		{
+			name:     "a schema with no sign-in method whose flow offers SSO",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{withoutMethod},
+			flows:    []*domain.FlowDefinition{ssoFlow},
+			message:  schemaInvalid, details: "passkey",
+		},
+		{
+			name:     "another schema's flow that offers SSO does not count",
+			policies: mfa,
+			schemas: []*domain.JSONSchema{
+				humanUser([]byte(`{
+  "type": "object",
+  "x-identifier": "email",
+  "x-auth-methods": {"passkey": {"enabled": true}},
+  "properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}
+}`)),
+				schema("service-user", `{"otp": {"enabled": true}}`),
+			},
+			flows: []*domain.FlowDefinition{ssoFlow},
+		},
+		{
 			name:     "row 17: first_enrollment without an authentication policy checks no schema",
 			policies: []*domain.Policy{enrollment(`{"first_enrollment": "none"}`)},
 			schemas:  []*domain.JSONSchema{passwordOnly},
@@ -306,7 +345,12 @@ func TestValidateReleaseMFA(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := domain.ValidateRelease(domain.ReleaseContent{Policies: tt.policies, Schemas: tt.schemas})
+			err := domain.ValidateRelease(domain.ReleaseContent{
+				Policies:        tt.policies,
+				Schemas:         tt.schemas,
+				FlowDefinitions: tt.flows,
+				IDPConnections:  []*domain.IDPConnection{google},
+			})
 			if tt.message == "" {
 				assert.NoError(t, err)
 				return
