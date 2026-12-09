@@ -315,6 +315,9 @@ type PlatformSource struct {
 	// CopyOK says the copy answered the last probe; PrimaryOK the same of
 	// the primary's last probe (in the background, within primaryFresh).
 	CopyOK, PrimaryOK bool
+	// PrimaryDown says the primary's last probe, within primaryFresh,
+	// failed: it is not asked in the request path.
+	PrimaryDown bool
 	// StaleMs is how far the copy is behind, as the last probe measured; -1
 	// when unknown (the copy unreachable included).
 	StaleMs int64
@@ -349,7 +352,7 @@ func (st platformState) source(failClosedAfter time.Duration) PlatformSource {
 	if failClosedAfter <= 0 {
 		failClosedAfter = DefaultPlatformFailClosedAfter
 	}
-	src := PlatformSource{StaleMs: st.staleMs, CopyOK: st.replicaOK, PrimaryOK: st.primaryOK}
+	src := PlatformSource{StaleMs: st.staleMs, CopyOK: st.replicaOK, PrimaryOK: st.primaryOK, PrimaryDown: st.primaryKnown && !st.primaryOK}
 	switch {
 	case !st.replicaOK:
 		src.Primary = st.primaryOK
@@ -700,7 +703,7 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	if err != nil {
 		slog.ErrorContext(ctx, "cell: placement read failed", slog.String("source", src.Name()), slog.Any("err", err))
 	}
-	if !found && !src.Primary && p.allowConfirm(confirmPlacement, "placement:"+projectID) {
+	if !found && !src.Primary && !src.PrimaryDown && p.allowConfirm(confirmPlacement, "placement:"+projectID) {
 		var perr error
 		pl, found, perr = p.readPlacement(rctx, p.primaryPool, projectID)
 		if perr != nil {

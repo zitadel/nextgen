@@ -89,7 +89,18 @@ func TestCellPlatformConfirmsARefusalOnThePrimary(t *testing.T) {
 	_, err = cellPlatformCheck(ctx, cp, "flooded", verify(domain.ErrInvalidToken(), nil))
 	assert.True(t, errors.Is(err, domain.ErrUnavailable()), "past the rate of second looks a refusal is 503, never a false 401")
 	assert.Equal(t, []string{"replica"}, asked)
+	asked = nil
+	_, err = cellPlatformCheck(ctx, cp, "restarting", verify(domain.ErrUnavailable(), nil))
+	assert.True(t, errors.Is(err, domain.ErrUnavailable()), "a copy that cannot be read spends the same budget")
+	assert.Equal(t, []string{"replica"}, asked)
 	pf.overBudget = false
+
+	pf.src = cell.PlatformSource{PrimaryDown: true}
+	asked = nil
+	_, err = cellPlatformCheck(ctx, cp, "down", verify(domain.ErrInvalidToken(), nil))
+	assert.True(t, errors.Is(err, domain.ErrUnavailable()), "a primary the probe found down is not asked")
+	assert.Equal(t, []string{"replica"}, asked)
+	pf.src = cell.PlatformSource{}
 
 	pf.src = cell.PlatformSource{FailClosed: true}
 	asked = nil

@@ -94,7 +94,9 @@ does not sign anyone out of the console.
 A refusal the copy gives is confirmed once on the writer, because the copy
 may not have a new credential or grant yet: a confirmed refusal is kept 2 s,
 and confirmations are limited to 20 per second per instance. Above that the
-answer is 503. A confirmation waits at most 800 ms for the writer, and a
+answer is 503. A check the copy cannot answer goes to the writer within the
+same limit, and neither goes to a writer the last probe found down: 503. A
+confirmation waits at most 800 ms for the writer, and a
 cell's lookup of which cell holds a project at most 800 ms for both
 databases together; one that fails is not tried again for 5 s, and the
 placement read before is served meanwhile. A customer's end user never

@@ -88,8 +88,9 @@ func (pr *PlatformRemote) GrantScopes(ctx context.Context, p domain.AuthzCheckPa
 	return *a.Scopes, nil
 }
 
-// ask answers q from the source the platform picks. With confirm, an answer
-// ok refuses is asked once more on the primary, when the copy answered it.
+// ask answers q from the source the platform picks. A copy that could not
+// answer, and with confirm an answer ok refuses, are asked once more on the
+// primary.
 func (pr *PlatformRemote) ask(ctx context.Context, q CheckQuestion, confirm bool, ok func(CheckAnswer) bool) (CheckAnswer, error) {
 	src := pr.platform.Source(ctx)
 	if src.FailClosed {
@@ -99,36 +100,32 @@ func (pr *PlatformRemote) ask(ctx context.Context, q CheckQuestion, confirm bool
 		return pr.primary(ctx, q)
 	}
 	a, err := pr.reader(ctx, q)
-	pctx, cancel := context.WithTimeout(ctx, PlatformReadTimeout)
-	defer cancel()
-	if err != nil {
-		// The copy could not say (it is restarting, say): the primary can.
-		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
-		return pr.primary(pctx, q)
-	}
-	if !confirm || ok(a) {
+	if err == nil && (!confirm || ok(a)) {
 		return a, nil
 	}
+	// A copy that could not say (it is restarting, say), or a denial it may
+	// only not have caught up on, is asked of the primary: within the
+	// instance's budget of second looks, and not while the primary is down.
 	key := "check:" + questionKey(q)
-	switch pr.platform.Confirm(ConfirmCheck, key) {
-	case ConfirmKnownNegative:
+	verdict := pr.platform.Confirm(ConfirmCheck, key)
+	if verdict == ConfirmKnownNegative && err == nil {
 		return a, nil
-	case ConfirmOverBudget:
-		// A denial nobody could confirm may be the copy's lag: 503, which
-		// clients retry, not 403.
+	}
+	if verdict != ConfirmAsk || src.PrimaryDown {
+		// Nobody can say: 503, which clients retry, not 403.
 		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformUnconfirmed, true))
 		return CheckAnswer{}, ErrPlatformUnavailable()
 	}
 	RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
+	pctx, cancel := context.WithTimeout(ctx, PlatformReadTimeout)
+	defer cancel()
 	confirmed, err := pr.primary(pctx, q)
 	if err != nil {
-		// The primary could not say: neither can we. A denial that may be
-		// the copy's lag answers 503, which clients retry, not 403.
 		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformUnconfirmed, true))
-		slog.WarnContext(ctx, "cell: a denial the copy gave could not be confirmed on the primary", slog.Any("err", err))
+		slog.WarnContext(ctx, "cell: a check the copy could not answer or denied could not be asked of the primary", slog.Any("err", err))
 		return CheckAnswer{}, ErrPlatformUnavailable()
 	}
-	if !ok(confirmed) {
+	if confirm && !ok(confirmed) {
 		pr.platform.ConfirmedNegative(key)
 	}
 	return confirmed, nil

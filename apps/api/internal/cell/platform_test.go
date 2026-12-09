@@ -218,6 +218,23 @@ func TestPlatformRemoteConfirmsADenialOnThePrimary(t *testing.T) {
 	assert.True(t, allowed)
 	assert.Equal(t, 1, asked)
 
+	// A primary the probe found down is not asked, and a copy that cannot be
+	// read spends the same budget of second looks as a denial.
+	asked = 0
+	restarting.platform = platformAt(platformState{replicaOK: true, primaryKnown: true})
+	_, err = restarting.CheckPlatformOperator(ctx, domain.AuthzPlatformCheckParams{UserID: "usr_1", PlatformProjectID: "proj_p"})
+	assert.ErrorIs(t, err, domain.ErrUnavailable())
+	pr.platform = platformAt(platformState{replicaOK: true, primaryKnown: true})
+	params.PrincipalID = "usr_4"
+	_, _, err = pr.CheckAuthz(ctx, params)
+	assert.ErrorIs(t, err, domain.ErrUnavailable(), "a denial the primary cannot be asked about is 503, not 403")
+	restarting.platform = platformAt(platformState{replicaOK: true, primaryOK: true})
+	for range int(confirmBurst) + 1 {
+		_, err = restarting.CheckPlatformOperator(ctx, domain.AuthzPlatformCheckParams{UserID: "usr_1", PlatformProjectID: "proj_p"})
+	}
+	assert.ErrorIs(t, err, domain.ErrUnavailable())
+	assert.Equal(t, int(confirmBurst), asked, "past the budget the primary is not asked")
+
 	pr.platform = platformAt(platformState{staleMs: 1 << 40})
 	_, _, err = pr.CheckAuthz(ctx, params)
 	assert.ErrorIs(t, err, domain.ErrUnavailable(), "neither database: fail closed")

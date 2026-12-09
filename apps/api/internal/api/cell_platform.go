@@ -98,15 +98,15 @@ func (s SecurityHandler) withCellPlatformRemote(ctx context.Context, scope Scope
 }
 
 // check runs verify on the reader, then once on the primary when the reader
-// refused the credential and the primary may be asked (cell.Platform's
-// negative cache and rate). A refusal the primary repeats is remembered.
-// A credential that can never be valid (not well formed, a wrong checksum)
-// is refused before, by its caller: it spends no second look.
+// refused the credential or could not be read, and the primary may be asked
+// (cell.Platform's negative cache and rate, and the primary not known to be
+// down). A refusal the primary repeats is remembered. A credential that can
+// never be valid (not well formed, a wrong checksum) is refused before, by
+// its caller: it spends no second look.
 //
-// Only an answer refuses. A copy that could not be read is read on the
-// primary instead; a refusal the primary could not confirm (it failed, the
-// writer moving in a switchover) answers 503, which clients retry, never 401:
-// a false 401 signs the console out.
+// Only an answer refuses. A credential the primary could not be asked about
+// or could not check (it failed, the writer moving in a switchover) answers
+// 503, which clients retry, never 401: a false 401 signs the console out.
 func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential string, verify func(context.Context, CellPlatformSide) (T, error)) (T, error) {
 	src := cp.platform.Source(ctx)
 	span := serverSpanOf(ctx)
@@ -122,26 +122,22 @@ func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential 
 	if err == nil {
 		return got, nil
 	}
-	pctx, cancel := context.WithTimeout(ctx, cell.PlatformReadTimeout)
-	defer cancel()
-	if !isRejectedToken(err) {
-		// The copy could not say (it is restarting, say): the primary can.
-		span.SetAttributes(attribute.Bool(cell.AttrPlatformConfirmed, true))
-		return verify(pctx, cp.primary)
-	}
 	key := "credential:" + credentialKey(credential)
-	switch cp.platform.Confirm(cell.ConfirmCredential, key) {
-	case cell.ConfirmKnownNegative:
+	verdict := cp.platform.Confirm(cell.ConfirmCredential, key)
+	if verdict == cell.ConfirmKnownNegative && isRejectedToken(err) {
 		// The primary refused it a moment ago: the copy's refusal stands.
 		return got, err
-	case cell.ConfirmOverBudget:
+	}
+	if verdict != cell.ConfirmAsk || src.PrimaryDown {
 		// Past the instance's rate of second looks (a flood of made-up
-		// credentials): nobody can tell whether this one is new, so 503,
+		// credentials), or with the primary down: nobody can tell, so 503,
 		// which clients retry, never a false 401.
 		span.SetAttributes(attribute.Bool(cell.AttrPlatformUnconfirmed, true))
 		return zero, cell.ErrPlatformUnavailable()
 	}
 	span.SetAttributes(attribute.Bool(cell.AttrPlatformConfirmed, true))
+	pctx, cancel := context.WithTimeout(ctx, cell.PlatformReadTimeout)
+	defer cancel()
 	confirmed, cerr := verify(pctx, cp.primary)
 	switch {
 	case cerr == nil:
@@ -152,7 +148,7 @@ func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential 
 	default:
 		// The primary could not say: neither can we.
 		span.SetAttributes(attribute.Bool(cell.AttrPlatformUnconfirmed, true))
-		slog.WarnContext(ctx, "cell: a platform credential the copy refused could not be confirmed on the primary", slog.Any("err", cerr))
+		slog.WarnContext(ctx, "cell: a platform credential the copy could not check or refused could not be checked on the primary", slog.Any("err", cerr))
 		return zero, cell.ErrPlatformUnavailable()
 	}
 }
