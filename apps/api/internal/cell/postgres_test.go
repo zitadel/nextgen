@@ -1,0 +1,212 @@
+//go:build postgres_integration
+
+package cell
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	v2postgres "github.com/zitadel/nextgen/internal/storage/dialect/postgres"
+	"github.com/zitadel/nextgen/internal/storage/testdb"
+)
+
+// testDSN is a Postgres database the server's migrations ran on, as a
+// control plane's and a cell's own database are before the cell migrations.
+var testDSN string
+
+func TestMain(m *testing.M) {
+	os.Exit(runWithPostgres(m))
+}
+
+func runWithPostgres(m *testing.M) int {
+	ctx := context.Background()
+	dsn, stop, err := testdb.PostgresDSN(ctx)
+	if err != nil {
+		slog.Error("failed to start the test database", "error", err)
+		return 1
+	}
+	defer stop()
+	dialect, err := v2postgres.DecodeConfig(dsn)
+	if err != nil {
+		slog.Error("failed to read the test database's config", "error", err)
+		return 1
+	}
+	pool, err := dialect.Connect(ctx)
+	if err != nil {
+		slog.Error("failed to connect to the test database", "error", err)
+		return 1
+	}
+	err = pool.Migrate(ctx)
+	_ = pool.Close(ctx)
+	if err != nil {
+		slog.Error("failed to migrate the test database", "error", err)
+		return 1
+	}
+	testDSN = dsn
+	return m.Run()
+}
+
+func migratedDSN(t *testing.T) (string, *pgxpool.Pool) {
+	t.Helper()
+	admin, err := pgxpool.New(context.Background(), testDSN)
+	require.NoError(t, err)
+	t.Cleanup(admin.Close)
+	return testDSN, admin
+}
+
+// TestControlPlaneDatabaseOnTheServersSchema: the control plane's migrate
+// runs on the server's own registry, again on every deploy, and drops its
+// views before the server migrates; a cell then reads placement, entries and
+// the heartbeat from it.
+func TestControlPlaneDatabaseOnTheServersSchema(t *testing.T) {
+	ctx := context.Background()
+	dsn, admin := migratedDSN(t)
+	newID, heldID := "proj_cellpg_new", "proj_cellpg_held"
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DELETE FROM zitadel_nextgen.project_registry WHERE project_id IN ($1, $2)`, newID, heldID)
+	})
+
+	cp := Config{Cells: []string{"eu1", "us1"}, Directory: dsn}
+	require.NoError(t, migrate(ctx, cp))
+	require.NoError(t, migrate(ctx, cp), "migrate runs again on every deploy")
+	var views int
+	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1' AND viewname = 'project_registry'`).Scan(&views))
+	assert.Equal(t, 1, views, "the read contract covers the registry")
+	require.NoError(t, beforeMigrate(ctx, cp))
+	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1'`).Scan(&views))
+	assert.Zero(t, views, "no view holds a column a migration changes")
+	require.NoError(t, migrate(ctx, cp))
+
+	dir := &Directory{dsn: dsn}
+	require.NoError(t, dir.beat(ctx))
+
+	p := newPlatform(Config{Self: "us1", PlatformDSN: dsn, PlatformPrimaryDSN: dsn})
+	p.probeLoop.Do(func() {})
+	st := p.probe(ctx)
+	assert.True(t, st.replicaOK)
+	assert.True(t, st.primaryOK)
+	assert.False(t, p.Source(ctx).Primary)
+
+	_, found, err := p.Placement(ctx, "proj_cellpg_unknown")
+	require.NoError(t, err)
+	assert.False(t, found)
+	assert.False(t, p.confirm.allow("placement:proj_cellpg_unknown", time.Now()), "the primary's no is remembered briefly")
+
+	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, jurisdiction) VALUES ($1, 'New', 'us1', 'US')`, newID)
+	require.NoError(t, err)
+	pl, found, err := p.Placement(ctx, newID)
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, "us1", pl.Cell)
+	assert.Equal(t, "US", pl.Jurisdiction)
+
+	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, state) VALUES ($1, 'Held', 'us1', 'abandoning')`, heldID)
+	require.NoError(t, err)
+	active, err := p.entryActive(ctx, newID)
+	require.NoError(t, err)
+	assert.True(t, active)
+	active, err = p.entryActive(ctx, heldID)
+	require.NoError(t, err)
+	assert.False(t, active, "an abandoning entry is not active")
+	_, found, err = p.Placement(ctx, heldID)
+	require.NoError(t, err)
+	assert.False(t, found, "nothing routes to an entry that is not active")
+
+	var source string
+	require.NoError(t, admin.QueryRow(ctx, `SELECT source FROM zitadel_nextgen.cell_platform_heartbeat`).Scan(&source))
+	assert.Equal(t, "app", source, "without pg_cron the control plane beats")
+	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_epoch SET epoch = epoch + 1, at = now() WHERE id`)
+	require.NoError(t, err)
+	st = p.probe(ctx)
+	assert.WithinDuration(t, time.Now(), st.epochAt, time.Minute, "a raised epoch reaches the cell")
+}
+
+// TestOutboxQueuesDurablyAndSendsEachEventOnce: a cell's queue keeps what it
+// could not hand over, hands it over in batches, in the order queued, once
+// the control plane takes it, and keeps nothing it handed over.
+func TestOutboxQueuesDurablyAndSendsEachEventOnce(t *testing.T) {
+	ctx := context.Background()
+	dsn, admin := migratedDSN(t)
+	cfg := Config{Self: "eu1", Directory: dsn}
+	require.NoError(t, migrate(ctx, cfg))
+	require.NoError(t, migrate(ctx, cfg), "migrate runs again on every deploy")
+	_, err := admin.Exec(ctx, `TRUNCATE zitadel_nextgen.cell_event_outbox`)
+	require.NoError(t, err)
+
+	var (
+		mu      sync.Mutex
+		fail    = true
+		batches [][]QueuedEvent
+	)
+	o := newOutbox(cfg)
+	o.send = func(_ context.Context, _ Config, events []QueuedEvent) error {
+		mu.Lock()
+		defer mu.Unlock()
+		if fail {
+			return errors.New("the control plane is not there")
+		}
+		batches = append(batches, events)
+		return nil
+	}
+	t.Cleanup(func() {
+		if pool, err := o.db(context.Background()); err == nil {
+			pool.Close()
+		}
+	})
+	queued := func() int {
+		var n int
+		require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM zitadel_nextgen.cell_event_outbox`).Scan(&n))
+		return n
+	}
+
+	assert.Error(t, o.Queue(ctx, []json.RawMessage{json.RawMessage(`{"id":"evt_a"}`), json.RawMessage(`not json`)}))
+	assert.Zero(t, queued(), "a queue takes all events or none")
+
+	total := eventsBatch + 5
+	events := make([]json.RawMessage, total)
+	for i := range events {
+		events[i] = json.RawMessage(fmt.Sprintf(`{"id":"evt_%04d"}`, i))
+	}
+	require.NoError(t, o.Queue(ctx, events))
+	assert.Equal(t, total, queued(), "durable before the answer leaves")
+	o.Send(ctx) // the control plane is down: nothing is lost
+	assert.Equal(t, total, queued())
+
+	mu.Lock()
+	fail = false
+	mu.Unlock()
+	require.Eventually(t, func() bool {
+		o.Send(ctx)
+		return queued() == 0
+	}, 10*time.Second, 20*time.Millisecond, "the queue drains once the control plane takes it")
+
+	mu.Lock()
+	defer mu.Unlock()
+	var ids []string
+	for _, b := range batches {
+		assert.LessOrEqual(t, len(b), eventsBatch)
+		for _, e := range b {
+			var ev struct {
+				ID string `json:"id"`
+			}
+			require.NoError(t, json.Unmarshal(e.Event, &ev))
+			ids = append(ids, ev.ID)
+			assert.GreaterOrEqual(t, e.WaitedMs, int64(0))
+		}
+	}
+	require.Len(t, ids, total, "each event once")
+	for i, id := range ids {
+		assert.Equal(t, fmt.Sprintf("evt_%04d", i), id, "in the order queued")
+	}
+}
