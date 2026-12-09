@@ -46,8 +46,7 @@ test("a platform operator reaches every management screen without an error", asy
     await page.goto(`/ui/console/${path}`);
     // Opened without a selection, so the guard picks the one granted project.
     await expect(page).toHaveURL(selected);
-    // `.first()`: Branding repeats its title on the settings panel.
-    await expect(page.getByRole("heading", { name: heading, exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expectNoErrorBoundary(page);
   }
 

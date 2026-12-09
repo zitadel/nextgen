@@ -28,7 +28,6 @@ function Separator() {
   return <BaseSeparator className="-my-px" />;
 }
 
-const PANEL_TITLE = "font-serif text-base leading-5 font-normal text-foreground";
 const SECTION_TITLE = "font-serif text-sm leading-5 font-normal text-foreground";
 const SECTION = "flex flex-col gap-2.5 py-2";
 
@@ -83,28 +82,11 @@ export function SettingsPanel({ revision }: Props) {
   const radius = revision.shape?.radius;
 
   return (
-    // A landmark named by its own title, so the panel is addressable as a
-    // region: the screen's h1 is "Branding" too, and a test that walks up
-    // from the h2 lands on the header, not the panel.
-    <section
-      aria-labelledby="branding-panel-title"
-      className="flex h-full flex-col gap-2 overflow-y-auto px-3 py-4"
-    >
-      <header className="flex flex-col gap-2 py-2">
-        <h2 id="branding-panel-title" className={PANEL_TITLE}>
-          Branding
-        </h2>
-        {/* The design ends this with a "Learn more" link. Held back until the
-            docs page it should point at exists — the current branding page
-            covers ejecting Liquid templates, not these settings. */}
-        <p className="text-xs leading-4 text-muted-foreground">
-          Override the corresponding theme tokens in your project configuration.
-        </p>
-      </header>
-
-      <Separator />
+    // A landmark, so the panel is addressable as a region. It has no heading
+    // of its own: the screen's h1 already says "Branding".
+    <section aria-label="Branding" className="flex h-full flex-col gap-2 overflow-y-auto px-3 py-4">
       <section className={SECTION}>
-        <h3 className={SECTION_TITLE}>Appearance</h3>
+        <h2 className={SECTION_TITLE}>Appearance</h2>
         <dl className="contents">
           <ValueRow label="Theme" value={THEME_LABELS[revision.theme?.mode ?? "auto"]} />
         </dl>
@@ -112,7 +94,7 @@ export function SettingsPanel({ revision }: Props) {
 
       <Separator />
       <section className={SECTION}>
-        <h3 className={SECTION_TITLE}>Typography</h3>
+        <h2 className={SECTION_TITLE}>Typography</h2>
         <dl className="contents">
           <ValueRow
             label="Font family"
@@ -125,7 +107,7 @@ export function SettingsPanel({ revision }: Props) {
 
       <Separator />
       <section className={SECTION}>
-        <h3 className={SECTION_TITLE}>Shape</h3>
+        <h2 className={SECTION_TITLE}>Shape</h2>
         <dl className="contents">
           <ValueRow
             label="Corner radius"
@@ -138,7 +120,7 @@ export function SettingsPanel({ revision }: Props) {
 
       <Separator />
       <section className={SECTION}>
-        <h3 className={SECTION_TITLE}>Assets</h3>
+        <h2 className={SECTION_TITLE}>Assets</h2>
         <dl className="contents">
           <ValueRow label="Logo light" value={revision.theme?.light?.logo_url ?? "None"} />
           <ValueRow label="Logo dark" value={revision.theme?.dark?.logo_url ?? "None"} />
