@@ -52,11 +52,10 @@ Everything else is a Nit.
   generated-file drift check, the OpenAPI spec lint, and the PR title check.
 - Style taste, "consider" suggestions, and worries without a concrete case.
 
-## Evidence and nits
+## Evidence
 
-- Every finding names `file:line` and the concrete input or situation that
-  breaks.
-- Report at most five Nits; keep the five that matter most.
+Every finding names `file:line` and the concrete input or situation that
+breaks.
 
 ## Rubric
 
