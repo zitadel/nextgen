@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,7 +27,11 @@ type Directory struct {
 	// cost a query. Bounded; it starts over when full.
 	missMu  sync.Mutex
 	missing map[string]time.Time
+
+	epoch atomic.Pointer[epochRead]
 }
+
+type epochRead struct{ at, readAt time.Time }
 
 const (
 	// dirMissTTL is how long an unknown project stays unknown. Ids are
@@ -133,6 +138,25 @@ func (d *Directory) Get(ctx context.Context, projectID string) (string, error) {
 	}
 	d.cache.Store(projectID, dirEntry{cell: cell, until: time.Now().Add(dirTTL)})
 	return cell, nil
+}
+
+// EpochAt is when the platform epoch was last raised (ADR 098 §4), read from
+// the server's own database (the region's copy, on the control plane's read
+// side) at most every probeFresh.
+func (d *Directory) EpochAt(ctx context.Context) (time.Time, error) {
+	if e := d.epoch.Load(); e != nil && time.Since(e.readAt) < probeFresh {
+		return e.at, nil
+	}
+	pool, err := d.open(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var at time.Time
+	if err := pool.QueryRow(ctx, `SELECT at FROM zitadel_nextgen.cell_platform_epoch WHERE id`).Scan(&at); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, fmt.Errorf("cell directory: epoch: %w", err)
+	}
+	d.epoch.Store(&epochRead{at: at, readAt: time.Now()})
+	return at, nil
 }
 
 // Placement is one project's cell, with the policy every cell applies to the

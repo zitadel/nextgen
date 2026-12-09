@@ -191,3 +191,58 @@ func TestCellPlatformRefusesAMalformedCredentialWithoutConfirming(t *testing.T) 
 	_, err = cellPlatformAccessTokens{cp: cp}.Verify(t.Context(), "a.b.c")
 	assert.ErrorIs(t, err, domain.ErrInvalidToken())
 }
+
+type createdTokens struct {
+	service.TokenService
+	created time.Time
+}
+
+func (c createdTokens) IntrospectToken(_ context.Context, token string) (*domain.Token, error) {
+	return &domain.Token{ProjectID: domain.SessionTokenProject(token), Type: domain.TokenTypeSessionToken, CreatedAt: c.created}, nil
+}
+
+type createdPATs time.Time
+
+func (c createdPATs) Verify(context.Context, string) (*domain.Token, error) {
+	return &domain.Token{ProjectID: "proj_platform", CreatedAt: time.Time(c)}, nil
+}
+
+// A control plane and its read side in a region refuse a platform session
+// token or personal access token issued before the platform epoch, as a
+// cell does, so neither mints a credential for one; a project's own session
+// tokens are not the platform's to refuse, and an epoch that cannot be read
+// answers 503, never 401.
+func TestTheControlPlaneRefusesPlatformCredentialsBeforeTheEpoch(t *testing.T) {
+	epoch := time.Now().Add(-time.Minute)
+	var epochErr error
+	at := func(context.Context) (time.Time, error) { return epoch, epochErr }
+	secret, _, err := domain.NewSessionTokenSecret()
+	require.NoError(t, err)
+	platformSession := domain.SessionTokenString("proj_platform", "tkn_1", secret)
+
+	for _, created := range []time.Time{epoch.Add(-time.Second), epoch.Add(time.Second)} {
+		s := NewSecurityHandler(createdTokens{created: created}).WithPlatformProject("proj_platform").
+			WithPersonalAccessTokens(createdPATs(created)).WithPlatformEpoch(at)
+		_, err := s.tokenService.IntrospectToken(t.Context(), platformSession)
+		_, perr := s.personalAccessTokens.Verify(t.Context(), "zpat_x")
+		if created.Before(epoch) {
+			assert.ErrorIs(t, err, domain.ErrTokenRevoked())
+			assert.ErrorIs(t, perr, domain.ErrTokenRevoked())
+		} else {
+			assert.NoError(t, err)
+			assert.NoError(t, perr)
+		}
+		_, err = s.tokenService.IntrospectToken(t.Context(), domain.SessionTokenString("proj_customer", "tkn_2", secret))
+		assert.NoError(t, err, "a project's own session token")
+	}
+
+	epochErr = assert.AnError
+	s := NewSecurityHandler(createdTokens{created: epoch.Add(time.Second)}).WithPlatformProject("proj_platform").WithPlatformEpoch(at)
+	_, err = s.tokenService.IntrospectToken(t.Context(), platformSession)
+	assert.ErrorIs(t, err, domain.ErrUnavailable())
+	assert.False(t, isRejectedToken(err))
+
+	plain := NewSecurityHandler(createdTokens{created: epoch.Add(-time.Second)}).WithPlatformEpoch(nil)
+	_, err = plain.tokenService.IntrospectToken(t.Context(), platformSession)
+	assert.NoError(t, err, "a server without cells has no epoch")
+}

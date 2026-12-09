@@ -856,6 +856,9 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 		personalAccessTokens = service.NewPersonalAccessTokenService(serviceDBPool, domain.PlatformProjectID, api.PersonScopes)
 		securityHandler.WithPersonalAccessTokens(personalAccessTokens)
 	}
+	// A control plane, and its read side in a region, applies the platform
+	// epoch as its cells do (ADR 098 §4).
+	securityHandler.WithPlatformEpoch(cellRT.PlatformEpoch())
 	apiServers, err := api.NewServers(
 		api.NewHandler(
 			flowService,

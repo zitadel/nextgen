@@ -102,14 +102,15 @@ the copy without confirming it, with a short retry hint; open.
 An unplanned promotion of a copy may lose the last writes of the old
 writer, a revocation among them. After one, an operator raises the
 platform epoch (`cell_platform_epoch`, runbook
-[AWS databases](../runbooks/aws-databases.md)). A cell refuses every
-platform session token and personal access token created before it, so
-platform accounts sign in again.
+[AWS databases](../runbooks/aws-databases.md)). A cell, the control plane
+and the control plane's read side in each region refuse every platform
+session token and personal access token created before it, so platform
+accounts sign in again, and no new credential is minted for an older one.
 
-Open gaps: the control plane does not apply the epoch to its own requests,
-access tokens are not covered, and role assignments made just before the
-failover are not re-checked. The failover procedure should raise the epoch
-itself rather than rely on an operator.
+Open gaps: access tokens are not covered, so a refresh grant from before the
+epoch keeps getting new ones until it ends, and role assignments made just
+before the failover are not re-checked. The failover procedure should raise
+the epoch itself rather than rely on an operator.
 
 ### 5. One server has none of this
 

@@ -173,15 +173,78 @@ func credentialKey(credential string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// beforeEpoch reports whether a platform credential created at createdAt was
-// issued before the platform epoch was last raised (after an unplanned
-// promotion of a copy), which refuses it.
+// beforeEpoch reports whether a platform credential was issued before the
+// platform epoch was last raised (after an unplanned promotion of a copy),
+// which refuses it.
 func (cp *CellPlatform) beforeEpoch(ctx context.Context, t *domain.Token) bool {
-	if t == nil || t.ProjectID != cp.platformProjectID || t.CreatedAt.IsZero() {
-		return false
+	return t != nil && t.ProjectID == cp.platformProjectID && issuedBefore(t, cp.platform.EpochAt(ctx))
+}
+
+// issuedBefore reports whether t was created before epoch; an epoch never
+// raised is before everything.
+func issuedBefore(t *domain.Token, epoch time.Time) bool {
+	return !t.CreatedAt.IsZero() && epoch.Unix() > 0 && t.CreatedAt.Before(epoch)
+}
+
+// WithPlatformEpoch makes a control plane, and its read side in a region,
+// refuse a platform session token or personal access token issued before
+// the platform epoch was last raised, as a cell does (ADR 098 §4): a
+// credential minted here from an older one (a personal access token, a
+// handoff) would otherwise carry it past the epoch. epochAt reads the epoch;
+// one that cannot be read answers 503, never 401. A nil epochAt changes
+// nothing.
+func (s *SecurityHandler) WithPlatformEpoch(epochAt func(context.Context) (time.Time, error)) *SecurityHandler {
+	if epochAt == nil {
+		return s
 	}
-	epoch := cp.platform.EpochAt(ctx)
-	return !epoch.IsZero() && epoch.Unix() > 0 && t.CreatedAt.Before(epoch)
+	e := platformEpoch{platformProjectID: s.platformProjectID, at: epochAt}
+	s.tokenService = epochTokens{TokenService: s.tokenService, epoch: e}
+	if s.personalAccessTokens != nil {
+		s.personalAccessTokens = epochPATs{PersonalAccessTokenVerifier: s.personalAccessTokens, epoch: e}
+	}
+	return s
+}
+
+type platformEpoch struct {
+	platformProjectID string
+	at                func(context.Context) (time.Time, error)
+}
+
+func (e platformEpoch) check(ctx context.Context, t *domain.Token, err error) (*domain.Token, error) {
+	if err != nil || t.ProjectID != e.platformProjectID {
+		return t, err
+	}
+	epoch, err := e.at(ctx)
+	if err != nil {
+		return nil, domain.ErrUnavailable().WithParent(err)
+	}
+	if issuedBefore(t, epoch) {
+		return nil, domain.ErrTokenRevoked()
+	}
+	return t, nil
+}
+
+type epochTokens struct {
+	service.TokenService
+	epoch platformEpoch
+}
+
+func (t epochTokens) IntrospectToken(ctx context.Context, token string) (*domain.Token, error) {
+	got, err := t.TokenService.IntrospectToken(ctx, token)
+	if !domain.IsSessionTokenString(token) {
+		return got, err
+	}
+	return t.epoch.check(ctx, got, err)
+}
+
+type epochPATs struct {
+	PersonalAccessTokenVerifier
+	epoch platformEpoch
+}
+
+func (p epochPATs) Verify(ctx context.Context, bearer string) (*domain.Token, error) {
+	got, err := p.PersonalAccessTokenVerifier.Verify(ctx, bearer)
+	return p.epoch.check(ctx, got, err)
 }
 
 // cellPlatformTokens is a cell's token service in the global control plane

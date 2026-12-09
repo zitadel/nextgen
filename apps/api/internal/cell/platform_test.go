@@ -358,10 +358,17 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 	require.NoError(t, admin.QueryRow(ctx, `SELECT source FROM zitadel_nextgen.cell_platform_heartbeat`).Scan(&source))
 	assert.Equal(t, "app", source, "migrate without pg_cron hands the beat back to the app")
 
+	epoch, err := dir.EpochAt(ctx)
+	require.NoError(t, err)
+	assert.Zero(t, epoch.Unix(), "an epoch never raised is the start of time")
 	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_epoch SET epoch = epoch + 1, at = now() WHERE id`)
 	require.NoError(t, err)
 	st = p.probe(ctx)
 	assert.WithinDuration(t, time.Now(), st.epochAt, time.Minute, "a raised epoch reaches the cell")
+	time.Sleep(probeFresh)
+	epoch, err = dir.EpochAt(ctx)
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now(), epoch, time.Minute, "and the control plane")
 }
 
 // The start log names the platform databases by host, never with their

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"time"
 )
 
 // Runtime is the cell layer of one server: its configuration and what it
@@ -195,6 +196,15 @@ func (rt *Runtime) LogPlatformMode() { logPlatformMode(rt.Config()) }
 // StartHeartbeat makes a control plane write its heartbeat every second,
 // until ctx ends.
 func (rt *Runtime) StartHeartbeat(ctx context.Context) { startHeartbeat(ctx, rt.Config()) }
+
+// PlatformEpoch reads when the platform epoch was last raised, on a control
+// plane (and its read side in a region) from its own database; nil off one.
+func (rt *Runtime) PlatformEpoch() func(context.Context) (time.Time, error) {
+	if d := rt.Config().directory(); d != nil {
+		return d.EpochAt
+	}
+	return nil
+}
 
 func (c Config) directory() *Directory {
 	if c.s == nil {
