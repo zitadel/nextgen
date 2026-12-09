@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { PROJECT_FILE_SCHEMA_REF } from "@zitadel/config/meta-schemas";
 
 import { Origins } from "@/lib/backend";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 import { stableStringify } from "@/lib/json";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { CONFIG_DIRECTORIES } from "@/lib/zitadel";
@@ -87,7 +87,7 @@ function candidatesOf(path: string | ReadonlyArray<string>): ReadonlyArray<strin
 async function keepingLegacyProxy(
   ops: ReadonlyArray<FileOp>,
   proxyPaths: ReadonlySet<string>,
-  cwd: string,
+  folder: Folder,
   keep: (source: string, out: string) => string,
 ): Promise<FileOp[]> {
   const kept: FileOp[] = [];
@@ -96,7 +96,7 @@ async function keepingLegacyProxy(
       kept.push(op);
       continue;
     }
-    const existing = await firstExisting(candidatesOf(op.path), cwd);
+    const existing = await firstExisting(candidatesOf(op.path), folder);
     if (existing === undefined) {
       continue;
     }
@@ -111,10 +111,10 @@ async function keepingLegacyProxy(
 
 async function firstExisting(
   candidates: ReadonlyArray<string>,
-  cwd: string,
+  folder: Folder,
 ): Promise<string | undefined> {
   for (const candidate of candidates) {
-    if ((await Folder.of(cwd).readIfReadable(candidate)) !== undefined) {
+    if ((await folder.readIfReadable(candidate)) !== undefined) {
       return candidate;
     }
   }
@@ -141,13 +141,13 @@ export abstract class AbstractRulePatcher implements Patcher {
    *   planned file holds something else and `force` is not set.
    */
   async patch(ctx: PatchContext, opts: PatchExecOptions): Promise<PatchResult> {
-    await this.preflight(ctx, opts.cwd);
+    await this.preflight(ctx, opts.folder);
     const result = await new FileWriter(opts).scaffold(this.plan(ctx));
-    const meta = await MetaSchemas.of(ctx.cliVersion).write(opts.cwd, {
+    const meta = await MetaSchemas.of(ctx.cliVersion).write(opts.folder.rootDir, {
       dryRun: opts.dryRun,
     });
     const metaFiles = meta.written.map((artifact) => {
-      return { ...artifact, path: join(opts.cwd, artifact.path) };
+      return { ...artifact, path: join(opts.folder.rootDir, artifact.path) };
     });
     return {
       ...result,
@@ -165,7 +165,7 @@ export abstract class AbstractRulePatcher implements Patcher {
       filesSkipped: [
         ...result.filesSkipped,
         ...meta.unchanged.map((path) => {
-          return join(opts.cwd, path);
+          return join(opts.folder.rootDir, path);
         }),
       ],
     };
@@ -180,7 +180,7 @@ export abstract class AbstractRulePatcher implements Patcher {
    * plan's paths, and these files sit elsewhere. `repair` does not run it —
    * `doctor` reports what it finds instead. Defaults to nothing to check.
    */
-  protected async preflight(_ctx: PatchContext, _cwd: string): Promise<void> {}
+  protected async preflight(_ctx: PatchContext, _folder: Folder): Promise<void> {}
 
   /**
    * Re-apply only the reclaimable subset — env files, gitignore, the SDK
@@ -194,9 +194,9 @@ export abstract class AbstractRulePatcher implements Patcher {
   async repair(ctx: PatchContext, opts: PatchExecOptions): Promise<PatchResult> {
     const plan = this.plan(ctx);
     const reclaimable = opts.missingOnly
-      ? await withoutExistingTargets(reclaimableOps(plan), opts.cwd)
+      ? await withoutExistingTargets(reclaimableOps(plan), opts.folder)
       : reclaimableOps(plan);
-    const legacy = await this.keepsLegacyClient(opts.cwd);
+    const legacy = await this.keepsLegacyClient(opts.folder);
     const excluded = new Set(opts.excludePaths ?? []);
     const unexcluded =
       excluded.size === 0
@@ -217,7 +217,7 @@ export abstract class AbstractRulePatcher implements Patcher {
       ? await keepingLegacyProxy(
           unexcluded,
           new Set(this.proxyWiringPaths()),
-          opts.cwd,
+          opts.folder,
           (source, out) => {
             return this.keepLegacyProxy(source, out);
           },
@@ -254,12 +254,12 @@ export abstract class AbstractRulePatcher implements Patcher {
    * proxy an earlier CLI wrote, since replacing it would leave sign-in unauthenticated. A missing
    * client counts as predating it; the next repair, with the client restored, migrates the proxy.
    */
-  private async keepsLegacyClient(cwd: string): Promise<boolean> {
+  private async keepsLegacyClient(folder: Folder): Promise<boolean> {
     const client = this.publishableKeyClient();
     if (client === undefined) {
       return false;
     }
-    const source = await Folder.of(cwd).readIfReadable(client);
+    const source = await folder.readIfReadable(client);
     return source === undefined || !wiresPublishableKey(source);
   }
 
@@ -293,7 +293,7 @@ export abstract class AbstractRulePatcher implements Patcher {
    */
   async verify(
     ctx: PatchContext,
-    opts: { cwd: string },
+    opts: { folder: Folder },
   ): Promise<ReadonlyArray<ConfigWiringStatus>> {
     const statuses: ConfigWiringStatus[] = [];
     for (const op of this.plan(ctx).ops) {
@@ -304,7 +304,7 @@ export abstract class AbstractRulePatcher implements Patcher {
       let path = candidates[0] ?? "";
       let source: string | undefined;
       for (const candidate of candidates) {
-        const contents = await Folder.of(opts.cwd).readIfReadable(candidate);
+        const contents = await opts.folder.readIfReadable(candidate);
         if (contents !== undefined) {
           path = candidate;
           source = contents;
@@ -337,7 +337,7 @@ export abstract class AbstractRulePatcher implements Patcher {
         });
       }
     }
-    if (!(await this.keepsLegacyClient(opts.cwd))) {
+    if (!(await this.keepsLegacyClient(opts.folder))) {
       return statuses;
     }
     const proxyPaths = new Set(this.proxyWiringPaths());

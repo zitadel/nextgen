@@ -1,10 +1,7 @@
-import { join } from "node:path";
-
-import { File } from "@/lib/folder";
 import { PM } from "@/lib/pm";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import type { FileOp, ScaffoldPlan } from "./file-writer/types";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 
 /**
  * The subset of a patcher plan's operations that `doctor --fix` re-applies:
@@ -52,17 +49,17 @@ export function reclaimableOps(plan: ScaffoldPlan): FileOp[] {
  * a differing existing version, so under missing-only semantics the op is
  * dropped whenever the dependency is already declared at *any* version —
  * repairing an unrelated missing file must never rewrite a user-pinned
- * range. Reads the filesystem; paths resolve against `cwd` like the
+ * range. Reads the filesystem; paths resolve against the folder like the
  * file-writer's.
  */
 export async function withoutExistingTargets(
   ops: ReadonlyArray<FileOp>,
-  cwd: string,
+  folder: Folder,
 ): Promise<FileOp[]> {
   const kept: FileOp[] = [];
   for (const op of ops) {
     if (op.kind === "write") {
-      if ((await File.of(join(cwd, op.path)).stat()) === undefined) {
+      if ((await folder.stat(op.path)) === undefined) {
         kept.push(op);
       }
       continue;
@@ -71,7 +68,7 @@ export async function withoutExistingTargets(
       const candidates = typeof op.path === "string" ? [op.path] : op.path;
       const present = await Promise.all(
         candidates.map(async (candidate) => {
-          return (await File.of(join(cwd, candidate)).stat()) !== undefined;
+          return (await folder.stat(candidate)) !== undefined;
         }),
       );
       if (!present.includes(true)) {
@@ -80,7 +77,7 @@ export async function withoutExistingTargets(
       continue;
     }
     if (op.kind === "add-dep") {
-      if (!(await dependencyDeclared(cwd, op.name))) {
+      if (!(await dependencyDeclared(folder, op.name))) {
         kept.push(op);
       }
       continue;
@@ -96,8 +93,8 @@ export async function withoutExistingTargets(
  * counts as "not declared" so the op is kept and the file-writer's own
  * error handling reports the real problem.
  */
-async function dependencyDeclared(cwd: string, name: string): Promise<boolean> {
-  const pkg = await PM.manifest(Folder.of(cwd)).catch(() => {
+async function dependencyDeclared(folder: Folder, name: string): Promise<boolean> {
+  const pkg = await PM.manifest(folder).catch(() => {
     return undefined;
   });
   return pkg?.dependencies?.[name] !== undefined || pkg?.devDependencies?.[name] !== undefined;

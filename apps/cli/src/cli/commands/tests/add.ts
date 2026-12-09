@@ -200,7 +200,7 @@ export default class TestsAdd extends Telemetered(Previewable(BaseCommand)) {
   protected async apply({ flags }: Admitted<typeof TestsAdd>): Promise<CommandResult> {
     const { framework, manifest, plan } = await this.planned();
     const result = await new FileWriter({
-      cwd: this.cwd,
+      folder: this.folder,
       dryRun: false,
       force: this.force,
     }).scaffold(plan);
@@ -346,7 +346,7 @@ export default class TestsAdd extends Telemetered(Previewable(BaseCommand)) {
       scripts: new Set(Object.keys(manifest.scripts)),
     });
     const planned = await new FileWriter({
-      cwd: this.cwd,
+      folder: this.folder,
       dryRun: true,
       force: this.force,
     }).scaffold(plan);

@@ -1,6 +1,7 @@
 import { WizardStep } from "@/lib/wizard";
 
 import type { Fact, SetupServices } from "@/cli/commands/setup/shared";
+import { Folder } from "@/lib/folder";
 
 /**
  * What the step reads from what is known.
@@ -69,7 +70,7 @@ export class CheckPatch extends WizardStep<"patchCheck", object, Needs> {
           created_at: "2026-04-21T14:03:11.000Z",
         }),
         {
-          cwd: this.deps.cwd,
+          folder: Folder.of(this.deps.cwd),
           dryRun: true,
           force: this.deps.force,
         },

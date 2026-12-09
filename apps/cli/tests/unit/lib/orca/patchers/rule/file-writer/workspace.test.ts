@@ -6,9 +6,14 @@ import { describe, expect } from "vitest";
 import { it } from "@tests/fixtures";
 
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
+import { Folder } from "@/lib/folder";
 
 function workspaceIn(cwd: string, options: { dryRun?: boolean; force?: boolean } = {}) {
-  return new Workspace({ cwd, dryRun: options.dryRun ?? false, force: options.force ?? false });
+  return new Workspace({
+    folder: Folder.of(cwd),
+    dryRun: options.dryRun ?? false,
+    force: options.force ?? false,
+  });
 }
 
 describe("Workspace", () => {

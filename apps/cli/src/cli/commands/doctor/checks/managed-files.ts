@@ -247,7 +247,7 @@ export class ManagedFilesCheck implements SanityCheck {
       }
     }
     await patcher.repair(patchCtx, {
-      cwd: ctx.folder.rootDir,
+      folder: ctx.folder,
       dryRun: ctx.dryRun,
       force: false,
       missingOnly: true,
@@ -366,7 +366,7 @@ async function probeConfigWiring(ctx: CheckContext): Promise<ReadonlyArray<Confi
     const patchCtx = await loadPatchContext(ctx.folder.rootDir, ctx.orca, ctx.cliVersion);
     return await ctx.orca
       .patcherFor(patchCtx.framework.id)
-      .verify(patchCtx, { cwd: ctx.folder.rootDir });
+      .verify(patchCtx, { folder: ctx.folder });
   } catch {
     return [];
   }

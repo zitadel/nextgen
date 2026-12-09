@@ -114,7 +114,7 @@ export class PatchApp extends WizardStep<
     );
     const patched = await patcher
       .patch(patchContext(framework, project), {
-        cwd: this.deps.cwd,
+        folder: Folder.of(this.deps.cwd),
         dryRun: this.deps.dryRun,
         force: this.deps.force,
       })

@@ -1,6 +1,6 @@
 import { join, relative, sep } from "node:path";
 
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 import type { Change, DirChange, FileChange } from "./operation";
 import type { Outcome } from "./report";
 import { Project } from "@/lib/project";
@@ -10,8 +10,8 @@ import { SecretFile } from "@/lib/project/secret-file";
  * How a run is executed.
  */
 export type WorkspaceOptions = Readonly<{
-  /** The directory every path in the plan is resolved against. */
-  cwd: string;
+  /** The folder every path in the plan is resolved against. */
+  folder: Folder;
   /** Report what would change without changing anything. */
   dryRun: boolean;
   /** Replace files the plan would otherwise refuse to overwrite. */
@@ -56,10 +56,10 @@ export class Workspace {
    * @param options - Where and how plans are applied.
    */
   constructor(options: WorkspaceOptions) {
-    this.cwd = options.cwd;
+    this.cwd = options.folder.rootDir;
     this.dryRun = options.dryRun;
     this.force = options.force;
-    this.files = Folder.of(options.cwd);
+    this.files = options.folder;
 
     Object.freeze(this);
   }

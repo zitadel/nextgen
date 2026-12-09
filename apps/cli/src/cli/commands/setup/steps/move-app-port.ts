@@ -204,7 +204,7 @@ export class MoveAppPort extends EndStep<"moveDevPort", CommandResult, Needs> {
         },
         previousIssuer,
         {
-          cwd: this.deps.cwd,
+          folder: Folder.of(this.deps.cwd),
           dryRun: this.deps.dryRun,
           force: false,
         },

@@ -7,9 +7,10 @@ import { it } from "@tests/fixtures";
 
 import { EditOp } from "@/lib/orca/patchers/rule/file-writer/ops/edit";
 import { Workspace } from "@/lib/orca/patchers/rule/file-writer/workspace";
+import { Folder } from "@/lib/folder";
 
 function workspaceIn(cwd: string) {
-  return new Workspace({ cwd, dryRun: false, force: false });
+  return new Workspace({ folder: Folder.of(cwd), dryRun: false, force: false });
 }
 
 describe("EditOp", () => {
