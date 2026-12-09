@@ -107,7 +107,7 @@ func (s SecurityHandler) withCellPlatformRemote(ctx context.Context, scope Scope
 // primary instead; a refusal the primary could not confirm (it failed, the
 // writer moving in a switchover) answers 503, which clients retry, never 401:
 // a false 401 signs the console out.
-func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential string, verify func(CellPlatformSide) (T, error)) (T, error) {
+func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential string, verify func(context.Context, CellPlatformSide) (T, error)) (T, error) {
 	src := cp.platform.Source(ctx)
 	span := serverSpanOf(ctx)
 	src.Annotate(span)
@@ -116,16 +116,18 @@ func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential 
 		return zero, cell.ErrPlatformUnavailable()
 	}
 	if src.Primary {
-		return verify(cp.primary)
+		return verify(ctx, cp.primary)
 	}
-	got, err := verify(cp.reader)
+	got, err := verify(ctx, cp.reader)
 	if err == nil {
 		return got, nil
 	}
+	pctx, cancel := context.WithTimeout(ctx, cell.PlatformReadTimeout)
+	defer cancel()
 	if !isRejectedToken(err) {
 		// The copy could not say (it is restarting, say): the primary can.
 		span.SetAttributes(attribute.Bool(cell.AttrPlatformConfirmed, true))
-		return verify(cp.primary)
+		return verify(pctx, cp.primary)
 	}
 	key := "credential:" + credentialKey(credential)
 	switch cp.platform.Confirm(cell.ConfirmCredential, key) {
@@ -140,7 +142,7 @@ func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential 
 		return zero, cell.ErrPlatformUnavailable()
 	}
 	span.SetAttributes(attribute.Bool(cell.AttrPlatformConfirmed, true))
-	confirmed, cerr := verify(cp.primary)
+	confirmed, cerr := verify(pctx, cp.primary)
 	switch {
 	case cerr == nil:
 		return confirmed, nil
@@ -265,7 +267,7 @@ func (t cellPlatformTokens) IntrospectToken(ctx context.Context, token string) (
 		if _, _, _, err := domain.ParseSessionToken(token); err != nil {
 			return nil, err
 		}
-		got, err := cellPlatformCheck(ctx, t.cp, token, func(side CellPlatformSide) (*domain.Token, error) {
+		got, err := cellPlatformCheck(ctx, t.cp, token, func(ctx context.Context, side CellPlatformSide) (*domain.Token, error) {
 			return side.Tokens.IntrospectToken(ctx, token)
 		})
 		if err == nil && t.cp.beforeEpoch(ctx, got) {
@@ -303,7 +305,7 @@ func (p cellPlatformPATs) Verify(ctx context.Context, bearer string) (*domain.To
 	if _, _, err := domain.ParsePersonalAccessToken(bearer); err != nil {
 		return nil, err
 	}
-	got, err := cellPlatformCheck(ctx, p.cp, bearer, func(side CellPlatformSide) (*domain.Token, error) {
+	got, err := cellPlatformCheck(ctx, p.cp, bearer, func(ctx context.Context, side CellPlatformSide) (*domain.Token, error) {
 		return side.PersonalAccessTokens.Verify(ctx, bearer)
 	})
 	if err == nil && p.cp.beforeEpoch(ctx, got) {
@@ -321,7 +323,7 @@ func (a cellPlatformAccessTokens) Verify(ctx context.Context, token string) (*se
 	if _, err := jwt.ParseSigned(token, service.AccessTokenAlgorithms); err != nil {
 		return nil, domain.ErrInvalidToken().WithParent(err)
 	}
-	return cellPlatformCheck(ctx, a.cp, token, func(side CellPlatformSide) (*service.AccessToken, error) {
+	return cellPlatformCheck(ctx, a.cp, token, func(ctx context.Context, side CellPlatformSide) (*service.AccessToken, error) {
 		return side.AccessTokens.Verify(ctx, token)
 	})
 }

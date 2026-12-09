@@ -95,18 +95,19 @@ func (pr *PlatformRemote) ask(ctx context.Context, q CheckQuestion, confirm bool
 	if src.FailClosed {
 		return CheckAnswer{}, ErrPlatformUnavailable()
 	}
-	answer := pr.reader
 	if src.Primary {
-		answer = pr.primary
-	}
-	a, err := answer(ctx, q)
-	if err != nil && !src.Primary {
-		// The copy could not say (it is restarting, say): the primary can.
-		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
 		return pr.primary(ctx, q)
 	}
-	if err != nil || !confirm || src.Primary || ok(a) {
-		return a, err
+	a, err := pr.reader(ctx, q)
+	pctx, cancel := context.WithTimeout(ctx, PlatformReadTimeout)
+	defer cancel()
+	if err != nil {
+		// The copy could not say (it is restarting, say): the primary can.
+		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
+		return pr.primary(pctx, q)
+	}
+	if !confirm || ok(a) {
+		return a, nil
 	}
 	key := "check:" + questionKey(q)
 	switch pr.platform.Confirm(ConfirmCheck, key) {
@@ -119,7 +120,7 @@ func (pr *PlatformRemote) ask(ctx context.Context, q CheckQuestion, confirm bool
 		return CheckAnswer{}, ErrPlatformUnavailable()
 	}
 	RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
-	confirmed, err := pr.primary(ctx, q)
+	confirmed, err := pr.primary(pctx, q)
 	if err != nil {
 		// The primary could not say: neither can we. A denial that may be
 		// the copy's lag answers 503, which clients retry, not 403.

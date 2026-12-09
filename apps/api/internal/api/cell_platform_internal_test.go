@@ -49,8 +49,8 @@ func TestCellPlatformConfirmsARefusalOnThePrimary(t *testing.T) {
 	pf := &fakePlatformData{neg: map[string]bool{}}
 	cp := &CellPlatform{platform: pf, platformProjectID: "proj_platform"}
 	var asked []string
-	verify := func(replica, primary error) func(CellPlatformSide) (string, error) {
-		return func(side CellPlatformSide) (string, error) {
+	verify := func(replica, primary error) func(context.Context, CellPlatformSide) (string, error) {
+		return func(_ context.Context, side CellPlatformSide) (string, error) {
 			if side.Tokens == nil {
 				asked = append(asked, "replica")
 				return "replica", replica

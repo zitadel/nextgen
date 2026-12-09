@@ -274,7 +274,7 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			}
 			span.SetAttributes(attribute.String("zitadel.cell.edge_cache", policy))
 			if pf := cfg.platform(); pf != nil {
-				pf.Source(r.Context()).Annotate(RequestSpan(r.Context()))
+				pf.lastSource().Annotate(RequestSpan(r.Context()))
 			}
 			w = &policyWriter{ResponseWriter: w, r: r, policy: policy, jurisdiction: jurisdiction}
 			w.Header().Set(ServedByHeader, cfg.Self)

@@ -94,7 +94,11 @@ does not sign anyone out of the console.
 A refusal the copy gives is confirmed once on the writer, because the copy
 may not have a new credential or grant yet: a confirmed refusal is kept 2 s,
 and confirmations are limited to 20 per second per instance. Above that the
-answer is 503. The review of 2026-12-08 recommends answering a refusal from
+answer is 503. A confirmation waits at most 800 ms for the writer, and a
+cell's lookup of which cell holds a project at most 800 ms for both
+databases together; one that fails is not tried again for 5 s, and the
+placement read before is served meanwhile. A customer's end user never
+waits on the control plane's databases for longer. The review of 2026-12-08 recommends answering a refusal from
 the copy without confirming it, with a short retry hint; open.
 
 ### 4. The epoch after an unplanned failover

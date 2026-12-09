@@ -89,8 +89,17 @@ const (
 	// platform project, or one created a moment ago, which the control plane
 	// relays on if its directory names a cell by now.
 	placementMissTTL = 10 * time.Second
-	placementMax     = 50000
+	// placementRetry is how long a placement neither database could read is
+	// not read again: the requests meanwhile get the placement read before,
+	// or none, at once.
+	placementRetry = 5 * time.Second
+	placementMax   = 50000
 )
+
+// PlatformReadTimeout bounds what a request waits for the control plane's
+// databases to place its project or to confirm a refusal on the primary: a
+// database that does not answer within it is one that cannot be read.
+const PlatformReadTimeout = 800 * time.Millisecond
 
 // heartbeatDDL is the control plane's heartbeat and platform epoch. The epoch
 // is raised by an operator after an unplanned promotion of a copy (writes the
@@ -202,6 +211,10 @@ type placementEntry struct {
 	pl    Placement
 	found bool
 	until time.Time
+	// err is why neither database could place the project, which nothing
+	// placed before; stale marks a placement kept past its time for that.
+	err   error
+	stale bool
 }
 
 // logPlatformMode says at start which of the control plane's databases this
@@ -261,6 +274,9 @@ func PlatformPoolConfig(dsn string, maxConns int32) (*pgxpool.Config, error) {
 		return nil, err
 	}
 	cfg.MaxConns = maxConns
+	if cfg.ConnConfig.ConnectTimeout == 0 {
+		cfg.ConnConfig.ConnectTimeout = primaryProbeTimeout
+	}
 	cfg.MaxConnLifetime = platformConnLifetime
 	cfg.MaxConnLifetimeJitter = 5 * time.Second
 	cfg.MaxConnIdleTime = platformConnLifetime
@@ -370,6 +386,18 @@ const (
 // where the API sets this (only server spans are indexed), else the span of
 // ctx.
 var RequestSpan = trace.SpanFromContext
+
+// lastSource is where platform reads went at the last probe, without
+// probing: what a request that must not wait on the control plane's
+// databases goes by. Before the first probe it is the copy.
+func (p *Platform) lastSource() PlatformSource {
+	p.probeLoop.Do(func() { go p.loop() })
+	st := p.state.Load()
+	if st == nil {
+		return PlatformSource{StaleMs: -1}
+	}
+	return st.source(p.cfg.PlatformFailClosedAfter)
+}
 
 // Annotate puts src on span, the request's server span.
 func (src PlatformSource) Annotate(span trace.Span) {
@@ -640,7 +668,10 @@ func (c *confirmer) negative(key string, now time.Time) {
 // err means neither database could say, and then a placement this instance
 // read before is served however old it is: a project's cell changes only by
 // a move, and a control plane database that cannot be read must not stop a
-// cell from serving its own projects.
+// cell from serving its own projects. Both reads together take at most
+// PlatformReadTimeout, and a placement that could not be read is not read
+// again for placementRetry: an end user's request never waits on the
+// control plane's databases for longer.
 func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, bool, error) {
 	if projectID == domain.PlatformProjectID {
 		// The control plane's own project: no cell holds it and no
@@ -654,20 +685,25 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	e, cached := p.pl[projectID]
 	p.plMu.RUnlock()
 	if cached && now.Before(e.until) {
-		return e.pl, e.found, nil
+		if e.stale {
+			RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
+		}
+		return e.pl, e.found, e.err
 	}
-	src := p.Source(ctx)
+	src := p.lastSource()
+	rctx, cancel := context.WithTimeout(ctx, PlatformReadTimeout)
+	defer cancel()
 	open := p.replicaPool
 	if src.Primary {
 		open = p.primaryPool
 	}
-	pl, found, err := p.readPlacement(ctx, open, projectID)
+	pl, found, err := p.readPlacement(rctx, open, projectID)
 	if err != nil {
 		slog.ErrorContext(ctx, "cell: placement read failed", slog.String("source", src.Name()), slog.Any("err", err))
 	}
 	if !found && !src.Primary && p.allowConfirm(confirmPlacement, "placement:"+projectID) {
 		var perr error
-		pl, found, perr = p.readPlacement(ctx, p.primaryPool, projectID)
+		pl, found, perr = p.readPlacement(rctx, p.primaryPool, projectID)
 		if perr != nil {
 			slog.ErrorContext(ctx, "cell: placement read on the primary failed", slog.Any("err", perr))
 		}
@@ -685,24 +721,23 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 			err = perr
 		}
 	}
-	if err != nil {
-		if cached {
-			RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
-			return e.pl, e.found, nil
-		}
-		return Placement{}, false, err
-	}
-	ttl := placementTTL
-	if !found {
-		ttl = placementMissTTL
+	entry := placementEntry{pl: pl, found: found, until: now.Add(placementTTL)}
+	switch {
+	case err != nil && cached && e.err == nil:
+		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
+		entry = placementEntry{pl: e.pl, found: e.found, stale: true, until: time.Now().Add(placementRetry)}
+	case err != nil:
+		entry = placementEntry{err: err, until: time.Now().Add(placementRetry)}
+	case !found:
+		entry.until = now.Add(placementMissTTL)
 	}
 	p.plMu.Lock()
 	if len(p.pl) >= placementMax {
 		p.pl = map[string]placementEntry{}
 	}
-	p.pl[projectID] = placementEntry{pl: pl, found: found, until: now.Add(ttl)}
+	p.pl[projectID] = entry
 	p.plMu.Unlock()
-	return pl, found, nil
+	return entry.pl, entry.found, entry.err
 }
 
 func (p *Platform) readPlacement(ctx context.Context, open func(context.Context) (*pgxpool.Pool, error), projectID string) (Placement, bool, error) {
