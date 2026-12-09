@@ -170,8 +170,10 @@ export class ScaffoldWorkspace {
     if (entry?.isFile !== true || entry.isLink) {
       return;
     }
-    const from = (await this.parent.readIfExists(backup)) ?? "";
-    const into = (await this.parent.readIfExists(dest)) ?? "";
+    const [from = "", into = ""] = await Promise.all([
+      this.parent.readIfExists(backup),
+      this.parent.readIfExists(dest),
+    ]);
     const present = new Set(
       into.split("\n").map((line) => {
         return line.trim();
