@@ -140,8 +140,9 @@ echo "boundary $NAME-boundary ok"
 role $NAME-tofu-apply "$(trust "[\"repo:$REPO:environment:infra-org\"]")"
 # The organization's CUR 2.0 export for Datadog Cloud Cost (cost.tf). Data
 # Exports lives in us-east-1; creating a CUR export also needs
-# cur:PutReportDefinition. CreateExport is checked against export/* (the
-# export has no id yet), every later call against the export itself.
+# cur:PutReportDefinition. CreateExport, and TagResource for the tags it
+# carries, are checked against export/* (the export has no id yet); every
+# later call against the export itself.
 aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name cost-export --policy-document "$(
   jq -n --arg a "$ACCT" --arg n "$NAME" '{
     Version: "2012-10-17",
@@ -150,7 +151,7 @@ aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name cost-export -
         Resource: ["arn:aws:bcm-data-exports:us-east-1:\($a):export/\($n)-*",
                    "arn:aws:bcm-data-exports:us-east-1:\($a):table/COST_AND_USAGE_REPORT",
                    "arn:aws:billing::\($a):billingview/*"] },
-      { Sid: "CreateExport", Effect: "Allow", Action: "bcm-data-exports:CreateExport",
+      { Sid: "CreateExport", Effect: "Allow", Action: ["bcm-data-exports:CreateExport", "bcm-data-exports:TagResource"],
         Resource: "arn:aws:bcm-data-exports:us-east-1:\($a):export/*" },
       { Sid: "ListExports", Effect: "Allow",
         Action: ["bcm-data-exports:ListExports", "bcm-data-exports:ListTables", "bcm-data-exports:GetTable"],
