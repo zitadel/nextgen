@@ -1352,6 +1352,13 @@ and is refused with `clientdoc.not_admitted`, or `clientdoc.invalid` for a
 client ID that is no such URL. No project's own issuer admits such clients
 yet, so the file changes nothing when deployed; a self-hosted server sets it
 for its own API with `oauth.client_document_hosts`.
+Two more policies are ones `setup` does not write: `authentication`
+(`mfa_enabled`: `true` or `false`) and `factor_enrollment`
+(`first_enrollment`: `none`; `factor_enrollment_link_seconds`: 1 to
+2147483647), in `authentication.json` and `factor_enrollment.json`. `deploy`
+carries both and the release pins them, but the server does not evaluate
+either yet, so deploying them changes no sign-in and no enrollment.
+`policy test` takes no test file for either.
 
 An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain
 rewrite of `/__nextgen` to the server at `ZITADEL_URL`. It adds no header and no
