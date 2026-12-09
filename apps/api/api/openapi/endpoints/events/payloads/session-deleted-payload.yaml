@@ -7,6 +7,10 @@ properties:
     enum:
       - revoked
       - user_deleted
+      - config_undone
     description: |
       Why the session ended. `revoked`: someone revoked it through the API.
-      `user_deleted`: its user was deleted.
+      `user_deleted`: its user was deleted. `config_undone`: an undo
+      (`undoLoginConfig`) took back the login config version it was signed
+      in under, and that version had added a sign-in method, an identity
+      provider, a client or an API.

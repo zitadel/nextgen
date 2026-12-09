@@ -27,7 +27,7 @@ func newLoginConfigProject(t *testing.T, origins bool) (*service.LiveConfigServi
 	}
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), listed, true)
 	require.NoError(t, err)
-	live := service.NewLiveConfigService(harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t), helpers.BuiltinSchemaBaseURL)
+	live := service.NewLiveConfigService(harness.EnsureReleaseService(t), harness.EnsureDeploymentService(t), helpers.BuiltinSchemaBaseURL, service.NewUndoneVersionEnder(harness.DB))
 	require.NoError(t, live.Seed(t.Context(), project.ID))
 	return live, project.ID
 }
