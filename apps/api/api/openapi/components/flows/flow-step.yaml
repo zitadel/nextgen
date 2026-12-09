@@ -221,6 +221,31 @@ properties:
           `PublicKeyCredentialCreationOptions` (register). Passed directly
           to the browser's `navigator.credentials` API.
         additionalProperties: true
+  auto_action:
+    type: object
+    required: [kind]
+    description: |
+      When present, the client should run this action once as soon as the step
+      has rendered, without waiting for a click. The engine sets it after
+      enrollment narrowing leaves a single auto-startable method: passkey-only,
+      or a single SSO provider with no local fields or passkey action.
+
+      Absent when the visitor should choose among methods. A refused submit that
+      echoes the same step must not re-run it — the client keeps a one-shot
+      flag (or step fingerprint) for that.
+    properties:
+      kind:
+        type: string
+        enum: [passkey, sso]
+        description: |
+          `passkey` starts the WebAuthn ceremony (the engine may already have
+          issued a challenge on this step). `sso` submits the reserved SSO
+          action for `provider_id`.
+      provider_id:
+        type: string
+        description: |
+          The SSO provider id (`sso_providers[].id`) to auto-start. Present
+          when `kind` is `sso`; absent for `passkey`.
   consent:
     type: object
     required: [client, scopes]

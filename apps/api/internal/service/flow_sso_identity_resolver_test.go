@@ -1084,8 +1084,8 @@ func TestFlowSSOIdentityResolver_FindUniqueOwner(t *testing.T) {
 }
 
 // One passkey row is enough to answer, so the read asks for one, of this
-// user in this project.
-func TestFlowSSOIdentityResolver_UserHasPasskey(t *testing.T) {
+// user in this project. Lives on EnrollmentReader, not SSOIdentityService.
+func TestFlowEnrollmentReader_LoadEnrolledFactors_Passkey(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
 		name string
@@ -1097,16 +1097,27 @@ func TestFlowSSOIdentityResolver_UserHasPasskey(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			f := newSSOResolverFixture(t)
-			f.stmts.EXPECT().
+			ctrl := gomock.NewController(t)
+			pool := servicemocks.NewMockStatementPool(ctrl)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			pool.EXPECT().Statements().Return(stmts).AnyTimes()
+			stmts.EXPECT().
+				GetUserPassword(gomock.Any(), gomock.Any()).
+				Return(nil, &database.NoRowFoundError{})
+			stmts.EXPECT().
 				ListUserPasskeys(gomock.Any(), gomock.Cond(func(opts *database.ListOptions[domain.UserPasskeyField]) bool {
 					return opts.Pagination.Limit == 1 && opts.Filter != nil
 				})).
 				Return(&database.ListResult[*domain.UserPasskey]{Items: tt.keys}, nil)
+			stmts.EXPECT().
+				ListIDPIdentityLinks(gomock.Any(), gomock.Any()).
+				Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
 
-			got, err := f.resolver.UserHasPasskey(t.Context(), ssoProjectID, "user-1")
+			got, err := service.NewFlowEnrollmentReader(pool).LoadEnrolledFactors(t.Context(), ssoProjectID, "user-1")
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, tt.want, got.Passkey)
+			assert.False(t, got.Password)
+			assert.Empty(t, got.LinkedConnectionIDs)
 		})
 	}
 }

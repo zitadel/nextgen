@@ -112,6 +112,7 @@ type flowTestWorld struct {
 	createUser         *flowenginemock.MockOnSuccessHandler
 	ssoProviders       *flowenginemock.MockSSOProviderResolver
 	ssoIdentities      *flowenginemock.MockSSOIdentityService
+	enrollmentReader   *flowenginemock.MockEnrollmentReader
 	ssoRedirects       *flowenginemock.MockSSORedirectIssuer
 	passwords          *fakePasswordPolicy
 	deps               flowengine.Deps
@@ -163,6 +164,7 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 	createUser := flowenginemock.NewMockOnSuccessHandler(mock)
 	ssoProviders := flowenginemock.NewMockSSOProviderResolver(mock)
 	ssoIdentities := flowenginemock.NewMockSSOIdentityService(mock)
+	enrollmentReader := flowenginemock.NewMockEnrollmentReader(mock)
 	ssoRedirects := flowenginemock.NewMockSSORedirectIssuer(mock)
 	passwords := &fakePasswordPolicy{}
 
@@ -178,6 +180,7 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 		AuthAttempts:  authAttemptService,
 		SSOProviders:  ssoProviders,
 		SSOIdentities: ssoIdentities,
+		Enrollment:    enrollmentReader,
 		SSORedirects:  ssoRedirects,
 		Passwords:     passwords,
 		Now:           now,
@@ -192,6 +195,7 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 		createUser:         createUser,
 		ssoProviders:       ssoProviders,
 		ssoIdentities:      ssoIdentities,
+		enrollmentReader:   enrollmentReader,
 		ssoRedirects:       ssoRedirects,
 		passwords:          passwords,
 		deps:               deps,
@@ -199,22 +203,14 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 	}
 	// Adaptive credential probes: nothing enrolled by default so the step
 	// renders as authored. Tests that need a specific shape flip w.enrollment.
-	ssoIdentities.EXPECT().
-		UserHasPassword(gomock.Any(), gomock.Any(), gomock.Any()).
-		DoAndReturn(func(context.Context, string, string) (bool, error) {
-			return w.enrollment.password, nil
-		}).
-		AnyTimes()
-	ssoIdentities.EXPECT().
-		UserHasPasskey(gomock.Any(), gomock.Any(), gomock.Any()).
-		DoAndReturn(func(context.Context, string, string) (bool, error) {
-			return w.enrollment.passkey, nil
-		}).
-		AnyTimes()
-	ssoIdentities.EXPECT().
-		UserLinkedConnectionIDs(gomock.Any(), gomock.Any(), gomock.Any()).
-		DoAndReturn(func(context.Context, string, string) ([]string, error) {
-			return w.enrollment.linked, nil
+	enrollmentReader.EXPECT().
+		LoadEnrolledFactors(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(context.Context, string, string) (flowengine.EnrolledFactors, error) {
+			return flowengine.EnrolledFactors{
+				Password:            w.enrollment.password,
+				Passkey:             w.enrollment.passkey,
+				LinkedConnectionIDs: w.enrollment.linked,
+			}, nil
 		}).
 		AnyTimes()
 	return w

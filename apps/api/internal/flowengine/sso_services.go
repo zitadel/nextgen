@@ -47,19 +47,6 @@ type SSOIdentityService interface {
 	// CreateLinked creates the user, its identity link and the attempt
 	// factors in one transaction, and returns the new user's id.
 	CreateLinked(ctx context.Context, in SSOCreateInput) (userID string, err error)
-	// UserHasPasskey reports whether the user has a passkey registered, so
-	// the step shown after a collision offers a passkey only to an account
-	// that can use one, and so a post-identifier credential step can hide
-	// the action when the account cannot use it.
-	UserHasPasskey(ctx context.Context, projectID, userID string) (bool, error)
-	// UserHasPassword reports whether the user has a password set, so a
-	// post-identifier credential step can hide the password field when the
-	// account cannot use one.
-	UserHasPassword(ctx context.Context, projectID, userID string) (bool, error)
-	// UserLinkedConnectionIDs lists the IdP connection ids linked to the
-	// user, so a post-identifier credential step can offer only those
-	// providers among the ones the step declares.
-	UserLinkedConnectionIDs(ctx context.Context, projectID, userID string) ([]string, error)
 }
 
 type SSOLoadInput struct {

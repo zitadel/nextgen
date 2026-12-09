@@ -104,18 +104,21 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 			return p.ConnectionID == conflict
 		})
 	}
-	enrolled, filterByEnrollment, err := r.loadEnrolledCredentials(ctx, state, step, providers)
+	// One enrollment policy when a user is bound: load factors once, filter
+	// when anything among the step's methods is enrolled, and fold the SSO
+	// conflict passkey gate into that same result (no second probe).
+	enrolled, factors, filterByEnrollment, err := r.loadEnrolledCredentials(ctx, state, step, providers)
 	if err != nil {
 		return nil, err
 	}
 	offerPasskey := true
-	if !filterByEnrollment {
-		// Fall back to the conflict-only passkey gate when the account has
-		// none of the step's methods enrolled (or no user is bound yet).
-		offerPasskey, err = r.offersPasskey(ctx, state, step)
-		if err != nil {
-			return nil, err
-		}
+	if state.CollectedData.UserID != "" &&
+		conflict != "" &&
+		stepHasActionKind(step, domain.FlowActionKindPasskey) &&
+		!filterByEnrollment {
+		// Authored chooser kept (nothing enrolled among offered methods), but
+		// a collision-bound account without a passkey must not see the action.
+		offerPasskey = factors.Passkey
 	}
 	// Surface only user-selectable actions declared on the step.
 	// Implicit outcomes (e.g. user_not_found) live in step.Transitions
@@ -182,6 +185,7 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 		Actions:      actions,
 		SSOProviders: providers,
 		Identifier:   pairedIdentifier(paired, state.CollectedData.UserData),
+		AutoAction:   stepAutoAction(fields, actions, providers),
 	}, nil
 }
 
