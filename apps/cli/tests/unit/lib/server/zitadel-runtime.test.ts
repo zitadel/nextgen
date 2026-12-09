@@ -29,6 +29,7 @@ import type { Daemons } from "@tests/fixtures/daemon";
 import { aDockerEngine, someProcesses } from "@tests/helpers/local-collaborators";
 import { aFakeServerBinary, aServerOf } from "@tests/helpers/local-server";
 import { aBinaryRecord, aDockerRecord } from "@tests/helpers/runtime-record";
+import { nextPort } from "@tests/helpers/ports";
 import { it } from "@tests/unit/lib/server/local/occupied-port";
 import type { Serve } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
@@ -71,6 +72,12 @@ async function directoryWithAGoneServer(cwd: string): Promise<void> {
  * @param command - The command the record says it was started with.
  * @returns Once the record is written.
  */
+/**
+ * The port a recorded server is on: a free one, since a server another program runs on a
+ * fixed port could answer on `[::1]`, which a credential is never sent past.
+ */
+const PORT = nextPort();
+
 async function directoryRecording(cwd: string, pid: number, command: string): Promise<void> {
   await mkdir(join(cwd, LOCAL_DATA_DIR), { recursive: true });
   await writeRuntimeMetadata(
@@ -78,6 +85,7 @@ async function directoryRecording(cwd: string, pid: number, command: string): Pr
     aBinaryRecord({
       pid,
       command,
+      port: PORT,
       log_path: localRuntimePaths(cwd).logFile,
       data_dir: join(cwd, LOCAL_DATA_DIR),
     }),
@@ -508,7 +516,7 @@ describe("LocalRuntime", () => {
   });
 
   describe("finding the server of a directory", () => {
-    const url = "http://localhost:8099";
+    const url = `http://localhost:${PORT}`;
 
     function answeringAt(...origins: string[]): typeof fetch {
       return async (input: RequestInfo | URL) => {
@@ -693,7 +701,7 @@ describe("LocalRuntime", () => {
     ])(
       "names the server $started another directory started, when this one started none",
       async ({ machine }, { dir, other }) => {
-        await writeRuntimeMetadata(other, aBinaryRecord());
+        await writeRuntimeMetadata(other, aBinaryRecord({ port: PORT }));
 
         await expect(
           LocalRuntime.resolveUrl(dir, answeringAt(url), machine(other)),

@@ -72,6 +72,7 @@ import {
   withStartLock,
   writeRuntimeMetadata,
 } from "./local";
+import { answersOnIpv6Loopback } from "./local/ports";
 import { PsLocalServers } from "./local/processes";
 import { isLoopbackHost } from "./host";
 
@@ -695,17 +696,20 @@ export class LocalRuntime extends ZitadelRuntime {
   }
 
   /**
-   * Whether a record's own server is running and known to be it: its process, whose identity
-   * must be confirmed rather than merely not refuted, or its container.
+   * Whether a record's own server is running and known to be the one that answers at its
+   * address, so a credential may be sent there: its process, whose identity must be confirmed
+   * rather than merely not refuted, or its container, and nothing else listening on `[::1]` at
+   * its port, where `localhost` reaches first.
    *
    * @param runtime - The record.
    * @returns Whether that server runs and is known to be it.
    */
-  private static async isRecordedServerOurs(runtime: RuntimeMetadata): Promise<boolean> {
-    if (runtime.backend === "binary") {
-      return BinaryLauncher.isRecordOurs(runtime);
-    }
-    return LocalRuntime.isRecordedServerRunning(runtime);
+  static async isRecordedServerOurs(runtime: RuntimeMetadata): Promise<boolean> {
+    const runs =
+      runtime.backend === "binary"
+        ? await BinaryLauncher.isRecordOurs(runtime)
+        : await LocalRuntime.isRecordedServerRunning(runtime);
+    return runs && !(await answersOnIpv6Loopback(runtime.port));
   }
 
   /**

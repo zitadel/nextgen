@@ -438,8 +438,13 @@ export default class Status extends Telemetered(ProjectCommand) {
     const targetsLocal =
       this.local ||
       (server.runtime !== undefined && LocalRuntime.same(target, server.runtime.server_url));
+    const localIsOurs =
+      targetsLocal &&
+      serverLifecycle === "running" &&
+      server.runtime !== undefined &&
+      (await LocalRuntime.isRecordedServerOurs(server.runtime));
     const users =
-      project.lifecycle === "configured" && (!targetsLocal || serverLifecycle === "running")
+      project.lifecycle === "configured" && (!targetsLocal || localIsOurs)
         ? await detectUserPresence(() => {
             return this.connect({
               prompt: false,
