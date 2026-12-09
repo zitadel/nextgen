@@ -1,0 +1,232 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/storage/database"
+)
+
+// Approver is a person signed in to a project to answer an approval, and how
+// recently they proved it was them.
+type Approver struct {
+	UserID string
+	// Method is the newest check of the sign-in that counts for an
+	// approval: domain.ApprovalMethodPasskey for a passkey with user
+	// verification, domain.ApprovalMethodSSO for the company's identity
+	// provider. Empty when the sign-in has neither.
+	Method string
+	// CheckedAt is when that check happened.
+	CheckedAt time.Time
+}
+
+// ApproverAuthenticator reads who signed in to a project from the token the
+// approval page holds. A token it refuses is any error that is no server
+// fault.
+type ApproverAuthenticator interface {
+	AuthenticateApprover(ctx context.Context, projectID, token string) (*Approver, error)
+}
+
+// ApproverChecker answers whether a user of a project holds approver on an
+// API, directly or through a team.
+type ApproverChecker interface {
+	IsApprover(ctx context.Context, projectID, api, userID string) (bool, error)
+}
+
+// Approval is an approval with the decision it belongs to and the answers
+// given so far.
+type Approval struct {
+	Decision *domain.Decision
+	Answers  []*domain.ApprovalAnswer
+}
+
+// ApprovalService lets the people who hold approver on an API answer the
+// approvals its rules ask for (docs/design/api/agent-authority.md §4).
+type ApprovalService struct {
+	db        StatementPool
+	approvers ApproverAuthenticator
+	checker   ApproverChecker
+	now       func() time.Time
+}
+
+// NewApprovalService builds the service.
+func NewApprovalService(db StatementPool, approvers ApproverAuthenticator, checker ApproverChecker) *ApprovalService {
+	return &ApprovalService{db: db, approvers: approvers, checker: checker, now: time.Now}
+}
+
+// GetApproval reads an approval for a person who may answer it.
+func (s *ApprovalService) GetApproval(ctx context.Context, token, approvalID string) (_ *Approval, err error) {
+	ctx, end := startSpan(ctx, "ApprovalService.GetApproval")
+	defer end(&err)
+	decision, approver, err := s.approverDecision(ctx, token, approvalID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.mayAnswer(ctx, decision, approver); err != nil {
+		return nil, err
+	}
+	lapse(decision, s.now())
+	answers, err := s.db.Statements().ListApprovalAnswers(ctx, decision.ProjectID, decision.ApprovalID)
+	if err != nil {
+		return nil, mapStorageError(err)
+	}
+	return &Approval{Decision: decision, Answers: answers}, nil
+}
+
+// Answer records one person's approve or decline. Enough approvals grant
+// the approval and allow the decision for five minutes; one decline ends
+// it.
+func (s *ApprovalService) Answer(ctx context.Context, token, approvalID, answer string) (_ *Approval, err error) {
+	ctx, end := startSpan(ctx, "ApprovalService.Answer")
+	defer end(&err)
+	if answer != domain.ApprovalAnswerApprove && answer != domain.ApprovalAnswerDecline {
+		return nil, domain.ErrApprovalConflict("an answer is approve or decline")
+	}
+	decision, approver, err := s.approverDecision(ctx, token, approvalID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.mayAnswer(ctx, decision, approver); err != nil {
+		return nil, err
+	}
+	now := s.now()
+	if approver.Method != domain.ApprovalMethodPasskey && approver.Method != domain.ApprovalMethodSSO ||
+		approver.CheckedAt.IsZero() || now.Sub(approver.CheckedAt) > domain.ApprovalStepUpMaxAge {
+		return nil, domain.ErrApprovalStepUpRequired()
+	}
+	lapse(decision, now)
+	if decision.ApprovalStatus != domain.ApprovalStatusPending {
+		return nil, domain.ErrApprovalConflict("this approval is " + string(decision.ApprovalStatus))
+	}
+
+	given := &domain.ApprovalAnswer{
+		ProjectID:  decision.ProjectID,
+		ApprovalID: decision.ApprovalID,
+		DecisionID: decision.ID,
+		ApproverID: approver.UserID,
+		Answer:     answer,
+		Method:     approver.Method,
+	}
+	audit.JoinCorrelation(ctx, decision.ID)
+	fromStatus, fromApproval := decision.Status, decision.ApprovalStatus
+	switch answer {
+	case domain.ApprovalAnswerDecline:
+		decision.Status = domain.DecisionStatusDeclined
+		decision.ApprovalStatus = domain.ApprovalStatusDeclined
+	default:
+		decision.ApprovalsGiven++
+		if decision.ApprovalsGiven >= decision.ApprovalsRequired {
+			decision.Status = domain.DecisionStatusAllowed
+			decision.ApprovalStatus = domain.ApprovalStatusGranted
+			decision.ExpiresAt = now.Add(domain.DecisionAllowTTL)
+		}
+	}
+	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		stmts := tx.Statements()
+		if err := stmts.CreateApprovalAnswer(ctx, given); err != nil {
+			return err
+		}
+		// The compare-and-set keeps two answers that race from both counting
+		// against one stored count.
+		if err := stmts.UpdateDecision(ctx, decision, fromStatus, fromApproval); err != nil {
+			return err
+		}
+		if err := emitApprovalAnswered(ctx, stmts, decision, given); err != nil {
+			return err
+		}
+		if decision.ApprovalStatus == domain.ApprovalStatusPending {
+			return nil
+		}
+		return emitApprovalClosed(ctx, stmts, decision, false)
+	})
+	if _, ok := errors.AsType[*database.UniqueError](err); ok {
+		return nil, domain.ErrApprovalConflict("you already answered this approval")
+	}
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return nil, domain.ErrApprovalConflict("this approval changed while you answered; read it again")
+	}
+	if err != nil {
+		return nil, mapStorageError(err)
+	}
+	answers, err := s.db.Statements().ListApprovalAnswers(ctx, decision.ProjectID, decision.ApprovalID)
+	if err != nil {
+		return nil, mapStorageError(err)
+	}
+	return &Approval{Decision: decision, Answers: answers}, nil
+}
+
+// approverDecision reads the approval's decision and the person signed in
+// to its project. An unknown approval is not found.
+func (s *ApprovalService) approverDecision(ctx context.Context, token, approvalID string) (*domain.Decision, *Approver, error) {
+	if !domain.PrefixApproval.Matches(approvalID) {
+		return nil, nil, domain.ErrApprovalNotFound()
+	}
+	if token == "" {
+		return nil, nil, domain.ErrApprovalUnauthorized()
+	}
+	decision, err := s.db.Statements().GetDecisionByApproval(ctx, approvalID)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return nil, nil, domain.ErrApprovalNotFound()
+	}
+	if err != nil {
+		return nil, nil, mapStorageError(err)
+	}
+	approver, err := s.approvers.AuthenticateApprover(ctx, decision.ProjectID, token)
+	if err != nil {
+		if e, ok := errors.AsType[domain.Error](err); ok && domain.IsServerFault(e) {
+			return nil, nil, err
+		}
+		if errors.Is(err, domain.ErrUnavailable()) {
+			return nil, nil, err
+		}
+		return nil, nil, domain.ErrApprovalUnauthorized().WithParent(err)
+	}
+	return decision, approver, nil
+}
+
+// mayAnswer lets through a person who holds approver on the decision's API
+// and is neither the user it acts for nor anyone in the chain that acts.
+func (s *ApprovalService) mayAnswer(ctx context.Context, decision *domain.Decision, approver *Approver) error {
+	if approver.UserID == "" || excludedApprover(decision, approver.UserID) {
+		return domain.ErrApprovalForbidden()
+	}
+	ok, err := s.checker.IsApprover(ctx, decision.ProjectID, decision.API, approver.UserID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain.ErrApprovalForbidden()
+	}
+	return nil
+}
+
+// excludedApprover is the user a decision acts for, the one who granted the
+// delegation, and any subject of the act chain.
+func excludedApprover(decision *domain.Decision, userID string) bool {
+	caller := decision.Caller
+	if userID == caller.UserID || userID == caller.Grantor {
+		return true
+	}
+	type actor struct {
+		Subject string `json:"sub"`
+		Actor   *actor `json:"act"`
+	}
+	if len(caller.Act) == 0 {
+		return false
+	}
+	var act actor
+	if err := json.Unmarshal(caller.Act, &act); err != nil {
+		// An unreadable chain may hide the person: refuse.
+		return true
+	}
+	for a := &act; a != nil; a = a.Actor {
+		if a.Subject == userID {
+			return true
+		}
+	}
+	return false
+}

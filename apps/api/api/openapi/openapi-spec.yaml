@@ -378,6 +378,8 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-token-issued.yaml
   auth.token.revoked:
     $ref: endpoints/events/webhooks/auth-token-revoked.yaml
+  authz.approval.answered:
+    $ref: endpoints/events/webhooks/authz-approval-answered.yaml
   authz.approval.closed:
     $ref: endpoints/events/webhooks/authz-approval-closed.yaml
   authz.decision.allowed:

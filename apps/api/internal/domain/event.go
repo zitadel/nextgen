@@ -170,6 +170,7 @@ const (
 	EventTypeAuthzDecisionAllowed EventType = "authz.decision.allowed"
 	EventTypeAuthzDecisionDenied  EventType = "authz.decision.denied"
 	EventTypeAuthzDecisionAsked   EventType = "authz.decision.asked"
+	EventTypeAuthzApprovalAnswered EventType = "authz.approval.answered"
 	EventTypeAuthzApprovalClosed  EventType = "authz.approval.closed"
 	EventTypeAuthzOutcomeReported EventType = "authz.outcome.reported"
 	EventTypeAuthzOutcomeUnknown  EventType = "authz.outcome.unknown"
