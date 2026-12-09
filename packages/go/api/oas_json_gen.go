@@ -4021,6 +4021,12 @@ func (s *ApplicationClientGrantTypesItem) Decode(d *jx.Decoder) error {
 		*s = ApplicationClientGrantTypesItemAuthorizationCode
 	case ApplicationClientGrantTypesItemRefreshToken:
 		*s = ApplicationClientGrantTypesItemRefreshToken
+	case ApplicationClientGrantTypesItemClientCredentials:
+		*s = ApplicationClientGrantTypesItemClientCredentials
+	case ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeTokenExchange:
+		*s = ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeTokenExchange
+	case ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeJwtBearer:
+		*s = ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeJwtBearer
 	default:
 		*s = ApplicationClientGrantTypesItem(v)
 	}
@@ -22594,6 +22600,12 @@ func (s *AuthzDelegationRevokedPayloadReason) Decode(d *jx.Decoder) error {
 		*s = AuthzDelegationRevokedPayloadReasonParentRevoked
 	case AuthzDelegationRevokedPayloadReasonConsentRevoked:
 		*s = AuthzDelegationRevokedPayloadReasonConsentRevoked
+	case AuthzDelegationRevokedPayloadReasonAppsDisconnected:
+		*s = AuthzDelegationRevokedPayloadReasonAppsDisconnected
+	case AuthzDelegationRevokedPayloadReasonPasswordSet:
+		*s = AuthzDelegationRevokedPayloadReasonPasswordSet
+	case AuthzDelegationRevokedPayloadReasonUserDeleted:
+		*s = AuthzDelegationRevokedPayloadReasonUserDeleted
 	default:
 		*s = AuthzDelegationRevokedPayloadReason(v)
 	}

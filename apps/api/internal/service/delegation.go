@@ -178,23 +178,19 @@ func endConsentOf(ctx context.Context, stmts AllStatements, delegation *domain.D
 }
 
 // revokeUserDelegations revokes every active delegation of a user, as
-// ending all of their grants does.
+// ending all of their grants does, and writes authz.delegation.revoked for
+// each. The caller ends the user's consents and grants itself.
 func revokeUserDelegations(ctx context.Context, stmts AllStatements, projectID, userID, reason string, now time.Time) error {
-	active := true
-	for {
-		page, err := stmts.ListDelegations(ctx, domain.DelegationFilter{ProjectID: projectID, UserID: userID, Active: &active, Now: now}, "", maxDelegationPage)
-		if err != nil {
+	revoked, err := stmts.RevokeUserDelegations(ctx, projectID, userID, now, reason)
+	if err != nil {
+		return err
+	}
+	for _, delegation := range revoked {
+		if err := emitDelegationEvent(ctx, stmts, domain.EventTypeAuthzDelegationRevoked, delegation, domain.AuthzDelegationRevokedPayload{Reason: delegation.RevokedReason}); err != nil {
 			return err
 		}
-		if len(page) == 0 {
-			return nil
-		}
-		for _, delegation := range page {
-			if err := revokeDelegationChain(ctx, stmts, projectID, delegation.ID, reason, now); err != nil {
-				return err
-			}
-		}
 	}
+	return nil
 }
 
 // rememberConsentDelegation gives consent the delegation it is: the one it

@@ -9145,6 +9145,45 @@ func (c *MockAllStatementsRevokeReleaseCall) DoAndReturn(f func(context.Context,
 	return c
 }
 
+// RevokeUserDelegations mocks base method.
+func (m *MockAllStatements) RevokeUserDelegations(ctx context.Context, projectID, userID string, now time.Time, reason string) ([]*domain.Delegation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RevokeUserDelegations", ctx, projectID, userID, now, reason)
+	ret0, _ := ret[0].([]*domain.Delegation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RevokeUserDelegations indicates an expected call of RevokeUserDelegations.
+func (mr *MockAllStatementsMockRecorder) RevokeUserDelegations(ctx, projectID, userID, now, reason any) *MockAllStatementsRevokeUserDelegationsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevokeUserDelegations", reflect.TypeOf((*MockAllStatements)(nil).RevokeUserDelegations), ctx, projectID, userID, now, reason)
+	return &MockAllStatementsRevokeUserDelegationsCall{Call: call}
+}
+
+// MockAllStatementsRevokeUserDelegationsCall wrap *gomock.Call
+type MockAllStatementsRevokeUserDelegationsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsRevokeUserDelegationsCall) Return(arg0 []*domain.Delegation, arg1 error) *MockAllStatementsRevokeUserDelegationsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsRevokeUserDelegationsCall) Do(f func(context.Context, string, string, time.Time, string) ([]*domain.Delegation, error)) *MockAllStatementsRevokeUserDelegationsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsRevokeUserDelegationsCall) DoAndReturn(f func(context.Context, string, string, time.Time, string) ([]*domain.Delegation, error)) *MockAllStatementsRevokeUserDelegationsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // RotateRefreshGrant mocks base method.
 func (m *MockAllStatements) RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error {
 	m.ctrl.T.Helper()

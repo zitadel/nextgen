@@ -31,6 +31,9 @@ const (
 		` revoked_reason = CASE WHEN id = $2 THEN $4 ELSE $5 END` +
 		` WHERE project_id = $1 AND revoked_at IS NULL AND id IN (SELECT id FROM chain)` +
 		` RETURNING ` + delegationColumns
+	revokeUserDelegationsStmt = `UPDATE zitadel_nextgen.delegations SET revoked_at = $3, revoked_reason = $4` +
+		` WHERE project_id = $1 AND user_id = $2 AND revoked_at IS NULL` +
+		` RETURNING ` + delegationColumns
 )
 
 type delegationStatements struct{ statement }
@@ -143,6 +146,19 @@ func (s delegationStatements) UpdateDelegation(ctx context.Context, delegation *
 // RevokeDelegations implements [service.DelegationStatements].
 func (s delegationStatements) RevokeDelegations(ctx context.Context, projectID, id string, now time.Time, reason string) ([]*domain.Delegation, error) {
 	rows, err := s.client.Query(ctx, revokeDelegationsStmt, projectID, id, now, reason, domain.DelegationRevokedReasonParent)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	revoked, err := pgx.CollectRows(rows, scanDelegation)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return revoked, nil
+}
+
+// RevokeUserDelegations implements [service.DelegationStatements].
+func (s delegationStatements) RevokeUserDelegations(ctx context.Context, projectID, userID string, now time.Time, reason string) ([]*domain.Delegation, error) {
+	rows, err := s.client.Query(ctx, revokeUserDelegationsStmt, projectID, userID, now, reason)
 	if err != nil {
 		return nil, wrapError(err)
 	}

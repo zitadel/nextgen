@@ -173,7 +173,7 @@ func (a *endUserGrantsAction) Apply(ctx context.Context, stmts AllStatements) er
 func endUserGrants(ctx context.Context, stmts AllStatements, projectID, userID, reason string) error {
 	// Every client that acts for the person stops: their consents' and
 	// exchanges' delegations end before the consents go.
-	if err := revokeUserDelegations(ctx, stmts, projectID, userID, domain.DelegationRevokedReasonConsent, time.Now().UTC()); err != nil {
+	if err := revokeUserDelegations(ctx, stmts, projectID, userID, reason, time.Now().UTC()); err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to end the person's delegations")
 	}
 	ended, err := stmts.EndUserGrants(ctx, projectID, userID)

@@ -981,6 +981,10 @@ type DelegationStatements interface {
 	// [domain.DelegationRevokedReasonParent]. A delegation already revoked
 	// keeps its revocation. It returns the delegations it revoked.
 	RevokeDelegations(ctx context.Context, projectID, id string, now time.Time, reason string) ([]*domain.Delegation, error)
+	// RevokeUserDelegations revokes every delegation of the user that is
+	// not revoked, at now with reason, and returns them. A chain holds the
+	// delegations of one user, so it ends whole.
+	RevokeUserDelegations(ctx context.Context, projectID, userID string, now time.Time, reason string) ([]*domain.Delegation, error)
 }
 
 // ConsentStatements persists what people consented to clients doing (ADR 082

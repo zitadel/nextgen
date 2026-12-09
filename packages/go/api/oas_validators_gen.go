@@ -445,6 +445,12 @@ func (s ApplicationClientGrantTypesItem) Validate() error {
 		return nil
 	case "refresh_token":
 		return nil
+	case "client_credentials":
+		return nil
+	case "urn:ietf:params:oauth:grant-type:token-exchange":
+		return nil
+	case "urn:ietf:params:oauth:grant-type:jwt-bearer":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -4069,6 +4075,12 @@ func (s AuthzDelegationRevokedPayloadReason) Validate() error {
 	case "parent_revoked":
 		return nil
 	case "consent_revoked":
+		return nil
+	case "apps_disconnected":
+		return nil
+	case "password_set":
+		return nil
+	case "user_deleted":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

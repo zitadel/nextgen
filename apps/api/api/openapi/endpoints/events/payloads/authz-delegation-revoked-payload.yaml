@@ -13,10 +13,16 @@ properties:
       - admin_revoked
       - parent_revoked
       - consent_revoked
+      - apps_disconnected
+      - password_set
+      - user_deleted
     description: |
-      `admin_revoked` when `revokeDelegation` ended it, `parent_revoked` when
-      a delegation its chain leads to was revoked, `consent_revoked` when the
-      user revoked the consent it is.
+      `admin_revoked` when an administrator ended it (`revokeDelegation`, or
+      every consent of the user), `parent_revoked` when a delegation its
+      chain leads to was revoked, `consent_revoked` when the user revoked the
+      consent it is. `apps_disconnected`, `password_set` and `user_deleted`
+      when every grant of the user ended: they disconnected all apps, set a
+      new password, or were deleted.
   revoked_children:
     type: integer
     minimum: 0

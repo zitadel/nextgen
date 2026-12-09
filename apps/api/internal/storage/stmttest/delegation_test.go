@@ -106,6 +106,32 @@ func TestDelegationStatements_RevokeChain(t *testing.T) {
 	})
 }
 
+func TestDelegationStatements_RevokeUserDelegations(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureConsentUsers(t, d)
+		expires := authRequestNow().Add(time.Hour)
+		root := createDelegation(t, d, projectID, domain.DelegationTypeConsent, consentUser, "client_web", "", expires)
+		child := createDelegation(t, d, projectID, domain.DelegationTypeExchange, consentUser, "client_agent", root.ID, expires)
+		done := createDelegation(t, d, projectID, domain.DelegationTypeExchange, consentUser, "client_sub", "", expires)
+		_, err := d.stmts.RevokeDelegations(t.Context(), projectID, done.ID, authRequestNow(), domain.DelegationRevokedReasonAdmin)
+		require.NoError(t, err)
+
+		now := authRequestNow().Add(time.Minute)
+		revoked, err := d.stmts.RevokeUserDelegations(t.Context(), projectID, consentUser, now, domain.AuthTokenRevokedReasonUserDeleted)
+		require.NoError(t, err)
+		ids := []string{}
+		for _, delegation := range revoked {
+			ids = append(ids, delegation.ID)
+			assert.Equal(t, domain.AuthTokenRevokedReasonUserDeleted, delegation.RevokedReason)
+		}
+		assert.ElementsMatch(t, []string{root.ID, child.ID}, ids, "every delegation of the user not yet revoked")
+
+		got, err := d.stmts.GetDelegation(t.Context(), projectID, done.ID)
+		require.NoError(t, err)
+		assert.Equal(t, domain.DelegationRevokedReasonAdmin, got.RevokedReason, "one revoked before keeps its revocation")
+	})
+}
+
 func TestDelegationStatements_Update(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureConsentUsers(t, d)

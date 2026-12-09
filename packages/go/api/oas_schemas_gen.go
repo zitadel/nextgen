@@ -2014,7 +2014,11 @@ type ApplicationClient struct {
 	// The grant types the client may use, named as in RFC 7591. `authorization_code` signs a user in and
 	// needs `redirect_uris`. `refresh_token` lets the client renew its access tokens without a new
 	// sign-in; a refresh token is issued on sign-in, so it is only valid together with
-	// `authorization_code`.
+	// `authorization_code`. `client_credentials` gets the client a token for an API in its own name.
+	// `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693) trades a user's access token from a
+	// client of the same application for one that acts for the user, such as an agent's.
+	// `urn:ietf:params:oauth:grant-type:jwt-bearer` takes an identity assertion (ID-JAG) from a trusted
+	// identity provider. These three need a `confidential` client and no `redirect_uris`.
 	GrantTypes []ApplicationClientGrantTypesItem `json:"grant_types"`
 	// Where the authorization endpoint may send the user back. Required with `authorization_code`; omit it
 	// otherwise, an empty list is refused. Each is an `https` URL, or an `http` URL on a loopback host for
@@ -2121,8 +2125,11 @@ func (s *ApplicationClient) SetFirstParty(val OptBool) {
 type ApplicationClientGrantTypesItem string
 
 const (
-	ApplicationClientGrantTypesItemAuthorizationCode ApplicationClientGrantTypesItem = "authorization_code"
-	ApplicationClientGrantTypesItemRefreshToken      ApplicationClientGrantTypesItem = "refresh_token"
+	ApplicationClientGrantTypesItemAuthorizationCode                        ApplicationClientGrantTypesItem = "authorization_code"
+	ApplicationClientGrantTypesItemRefreshToken                             ApplicationClientGrantTypesItem = "refresh_token"
+	ApplicationClientGrantTypesItemClientCredentials                        ApplicationClientGrantTypesItem = "client_credentials"
+	ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeTokenExchange ApplicationClientGrantTypesItem = "urn:ietf:params:oauth:grant-type:token-exchange"
+	ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeJwtBearer     ApplicationClientGrantTypesItem = "urn:ietf:params:oauth:grant-type:jwt-bearer"
 )
 
 // AllValues returns all ApplicationClientGrantTypesItem values.
@@ -2130,6 +2137,9 @@ func (ApplicationClientGrantTypesItem) AllValues() []ApplicationClientGrantTypes
 	return []ApplicationClientGrantTypesItem{
 		ApplicationClientGrantTypesItemAuthorizationCode,
 		ApplicationClientGrantTypesItemRefreshToken,
+		ApplicationClientGrantTypesItemClientCredentials,
+		ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeTokenExchange,
+		ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeJwtBearer,
 	}
 }
 
@@ -2139,6 +2149,12 @@ func (s ApplicationClientGrantTypesItem) MarshalText() ([]byte, error) {
 	case ApplicationClientGrantTypesItemAuthorizationCode:
 		return []byte(s), nil
 	case ApplicationClientGrantTypesItemRefreshToken:
+		return []byte(s), nil
+	case ApplicationClientGrantTypesItemClientCredentials:
+		return []byte(s), nil
+	case ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeTokenExchange:
+		return []byte(s), nil
+	case ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeJwtBearer:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -2153,6 +2169,15 @@ func (s *ApplicationClientGrantTypesItem) UnmarshalText(data []byte) error {
 		return nil
 	case ApplicationClientGrantTypesItemRefreshToken:
 		*s = ApplicationClientGrantTypesItemRefreshToken
+		return nil
+	case ApplicationClientGrantTypesItemClientCredentials:
+		*s = ApplicationClientGrantTypesItemClientCredentials
+		return nil
+	case ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeTokenExchange:
+		*s = ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeTokenExchange
+		return nil
+	case ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeJwtBearer:
+		*s = ApplicationClientGrantTypesItemUrnIetfParamsOAuthGrantTypeJwtBearer
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -15182,8 +15207,10 @@ func (s *AuthzDelegationRevokedEventDelegationType) UnmarshalText(data []byte) e
 // below it ended with it.
 // Ref: #
 type AuthzDelegationRevokedPayload struct {
-	// `admin_revoked` when `revokeDelegation` ended it, `parent_revoked` when a delegation its chain leads
-	// to was revoked, `consent_revoked` when the user revoked the consent it is.
+	// `admin_revoked` when an administrator ended it (`revokeDelegation`, or every consent of the user),
+	// `parent_revoked` when a delegation its chain leads to was revoked, `consent_revoked` when the user
+	// revoked the consent it is. `apps_disconnected`, `password_set` and `user_deleted` when every grant
+	// of the user ended: they disconnected all apps, set a new password, or were deleted.
 	Reason AuthzDelegationRevokedPayloadReason `json:"reason"`
 	// How many delegations below this one were revoked with it.
 	RevokedChildren int `json:"revoked_children"`
@@ -15209,14 +15236,19 @@ func (s *AuthzDelegationRevokedPayload) SetRevokedChildren(val int) {
 	s.RevokedChildren = val
 }
 
-// `admin_revoked` when `revokeDelegation` ended it, `parent_revoked` when a delegation its chain leads
-// to was revoked, `consent_revoked` when the user revoked the consent it is.
+// `admin_revoked` when an administrator ended it (`revokeDelegation`, or every consent of the user),
+// `parent_revoked` when a delegation its chain leads to was revoked, `consent_revoked` when the user
+// revoked the consent it is. `apps_disconnected`, `password_set` and `user_deleted` when every grant
+// of the user ended: they disconnected all apps, set a new password, or were deleted.
 type AuthzDelegationRevokedPayloadReason string
 
 const (
-	AuthzDelegationRevokedPayloadReasonAdminRevoked   AuthzDelegationRevokedPayloadReason = "admin_revoked"
-	AuthzDelegationRevokedPayloadReasonParentRevoked  AuthzDelegationRevokedPayloadReason = "parent_revoked"
-	AuthzDelegationRevokedPayloadReasonConsentRevoked AuthzDelegationRevokedPayloadReason = "consent_revoked"
+	AuthzDelegationRevokedPayloadReasonAdminRevoked     AuthzDelegationRevokedPayloadReason = "admin_revoked"
+	AuthzDelegationRevokedPayloadReasonParentRevoked    AuthzDelegationRevokedPayloadReason = "parent_revoked"
+	AuthzDelegationRevokedPayloadReasonConsentRevoked   AuthzDelegationRevokedPayloadReason = "consent_revoked"
+	AuthzDelegationRevokedPayloadReasonAppsDisconnected AuthzDelegationRevokedPayloadReason = "apps_disconnected"
+	AuthzDelegationRevokedPayloadReasonPasswordSet      AuthzDelegationRevokedPayloadReason = "password_set"
+	AuthzDelegationRevokedPayloadReasonUserDeleted      AuthzDelegationRevokedPayloadReason = "user_deleted"
 )
 
 // AllValues returns all AuthzDelegationRevokedPayloadReason values.
@@ -15225,6 +15257,9 @@ func (AuthzDelegationRevokedPayloadReason) AllValues() []AuthzDelegationRevokedP
 		AuthzDelegationRevokedPayloadReasonAdminRevoked,
 		AuthzDelegationRevokedPayloadReasonParentRevoked,
 		AuthzDelegationRevokedPayloadReasonConsentRevoked,
+		AuthzDelegationRevokedPayloadReasonAppsDisconnected,
+		AuthzDelegationRevokedPayloadReasonPasswordSet,
+		AuthzDelegationRevokedPayloadReasonUserDeleted,
 	}
 }
 
@@ -15236,6 +15271,12 @@ func (s AuthzDelegationRevokedPayloadReason) MarshalText() ([]byte, error) {
 	case AuthzDelegationRevokedPayloadReasonParentRevoked:
 		return []byte(s), nil
 	case AuthzDelegationRevokedPayloadReasonConsentRevoked:
+		return []byte(s), nil
+	case AuthzDelegationRevokedPayloadReasonAppsDisconnected:
+		return []byte(s), nil
+	case AuthzDelegationRevokedPayloadReasonPasswordSet:
+		return []byte(s), nil
+	case AuthzDelegationRevokedPayloadReasonUserDeleted:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -15253,6 +15294,15 @@ func (s *AuthzDelegationRevokedPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case AuthzDelegationRevokedPayloadReasonConsentRevoked:
 		*s = AuthzDelegationRevokedPayloadReasonConsentRevoked
+		return nil
+	case AuthzDelegationRevokedPayloadReasonAppsDisconnected:
+		*s = AuthzDelegationRevokedPayloadReasonAppsDisconnected
+		return nil
+	case AuthzDelegationRevokedPayloadReasonPasswordSet:
+		*s = AuthzDelegationRevokedPayloadReasonPasswordSet
+		return nil
+	case AuthzDelegationRevokedPayloadReasonUserDeleted:
+		*s = AuthzDelegationRevokedPayloadReasonUserDeleted
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
