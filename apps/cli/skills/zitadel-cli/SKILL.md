@@ -1359,6 +1359,12 @@ Two more policies are ones `setup` does not write: `authentication`
 carries both and the release pins them, but the server does not evaluate
 either yet, so deploying them changes no sign-in and no enrollment.
 `policy test` takes no test file for either.
+With `mfa_enabled: true` the server refuses the release with `rel.invalid`
+when `factor_enrollment.json` does not set `first_enrollment` (the message
+starts with `policy factor_enrollment`), or when a user schema enables
+`password` or `sso` but not `passkey` (the message starts with `schema` and
+the schema's object type). Set the setting or enable `passkey` in the
+schema's `x-auth-methods`, then deploy again.
 
 An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain
 rewrite of `/__nextgen` to the server at `ZITADEL_URL`. It adds no header and no
