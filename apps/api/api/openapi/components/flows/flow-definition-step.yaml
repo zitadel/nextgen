@@ -169,8 +169,8 @@ properties:
       are written at runtime (setTeamConnection), so the flow names none: it
       opts in once, and each new customer's connection is offered without a
       change to the login config. A step that sets it routes
-      `sso_authenticated`, as one with `sso_providers` does.
-    default: false
+      `sso_authenticated`, as one with `sso_providers` does. Absent means
+      false.
 
   on_success:
     type: string

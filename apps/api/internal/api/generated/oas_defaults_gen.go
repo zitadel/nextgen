@@ -68,10 +68,6 @@ func (s *FlowDefinitionStep) setDefaults() {
 		var defaultVal0 []string
 		s.SSOProviders = defaultVal0
 	}
-	{
-		val := bool(false)
-		s.TeamConnections.SetTo(val)
-	}
 }
 
 // setDefaults set default value of fields.

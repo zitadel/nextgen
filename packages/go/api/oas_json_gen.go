@@ -182506,6 +182506,22 @@ func (s SetTeamConnectionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case TeamProjectNotFoundSetTeamConnectionErrorResponse:
+		e.FieldStart("code")
+		e.Str("team.project_not_found")
+		{
+			s := s.TeamProjectNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UnavailableSetTeamConnectionErrorResponse:
 		e.FieldStart("code")
 		e.Str("unavailable")
@@ -182623,6 +182639,9 @@ func (s *SetTeamConnectionErrorResponse) Decode(d *jx.Decoder) error {
 				case "team.permission_denied":
 					s.Type = TeamPermissionDeniedSetTeamConnectionErrorResponse
 					found = true
+				case "team.project_not_found":
+					s.Type = TeamProjectNotFoundSetTeamConnectionErrorResponse
+					found = true
 				case "unavailable":
 					s.Type = UnavailableSetTeamConnectionErrorResponse
 					found = true
@@ -182738,6 +182757,10 @@ func (s *SetTeamConnectionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case TeamPermissionDeniedSetTeamConnectionErrorResponse:
 		if err := s.TeamPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case TeamProjectNotFoundSetTeamConnectionErrorResponse:
+		if err := s.TeamProjectNotFound.Decode(d); err != nil {
 			return err
 		}
 	case UnavailableSetTeamConnectionErrorResponse:

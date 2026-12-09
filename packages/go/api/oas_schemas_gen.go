@@ -41511,7 +41511,8 @@ type FlowDefinitionStep struct {
 	// for the domain of the email the flow knows (the request's `login_hint`, or the email typed on an
 	// earlier step). Teams' connections are written at runtime (setTeamConnection), so the flow names
 	// none: it opts in once, and each new customer's connection is offered without a change to the login
-	// config. A step that sets it routes `sso_authenticated`, as one with `sso_providers` does.
+	// config. A step that sets it routes `sso_authenticated`, as one with `sso_providers` does. Absent
+	// means false.
 	TeamConnections OptBool `json:"team_connections"`
 	// Server-side mutation to execute when this step completes successfully. Runs after field validation
 	// passes, before the transition fires.
@@ -125432,6 +125433,7 @@ type SetTeamConnectionErrorResponse struct {
 	TeamConnectionSecretRequired TeamConnectionSecretRequired
 	TeamTeamNotFound             TeamTeamNotFound
 	TeamPermissionDenied         TeamPermissionDenied
+	TeamProjectNotFound          TeamProjectNotFound
 	Unavailable                  Unavailable
 }
 
@@ -125465,6 +125467,7 @@ const (
 	TeamConnectionSecretRequiredSetTeamConnectionErrorResponse SetTeamConnectionErrorResponseType = "team.connection_secret_required"
 	TeamTeamNotFoundSetTeamConnectionErrorResponse             SetTeamConnectionErrorResponseType = "team.team_not_found"
 	TeamPermissionDeniedSetTeamConnectionErrorResponse         SetTeamConnectionErrorResponseType = "team.permission_denied"
+	TeamProjectNotFoundSetTeamConnectionErrorResponse          SetTeamConnectionErrorResponseType = "team.project_not_found"
 	UnavailableSetTeamConnectionErrorResponse                  SetTeamConnectionErrorResponseType = "unavailable"
 )
 
@@ -125591,6 +125594,11 @@ func (s SetTeamConnectionErrorResponse) IsTeamTeamNotFound() bool {
 // IsTeamPermissionDenied reports whether SetTeamConnectionErrorResponse is TeamPermissionDenied.
 func (s SetTeamConnectionErrorResponse) IsTeamPermissionDenied() bool {
 	return s.Type == TeamPermissionDeniedSetTeamConnectionErrorResponse
+}
+
+// IsTeamProjectNotFound reports whether SetTeamConnectionErrorResponse is TeamProjectNotFound.
+func (s SetTeamConnectionErrorResponse) IsTeamProjectNotFound() bool {
+	return s.Type == TeamProjectNotFoundSetTeamConnectionErrorResponse
 }
 
 // IsUnavailable reports whether SetTeamConnectionErrorResponse is Unavailable.
@@ -126120,6 +126128,27 @@ func (s SetTeamConnectionErrorResponse) GetTeamPermissionDenied() (v TeamPermiss
 func NewTeamPermissionDeniedSetTeamConnectionErrorResponse(v TeamPermissionDenied) SetTeamConnectionErrorResponse {
 	var s SetTeamConnectionErrorResponse
 	s.SetTeamPermissionDenied(v)
+	return s
+}
+
+// SetTeamProjectNotFound sets SetTeamConnectionErrorResponse to TeamProjectNotFound.
+func (s *SetTeamConnectionErrorResponse) SetTeamProjectNotFound(v TeamProjectNotFound) {
+	s.Type = TeamProjectNotFoundSetTeamConnectionErrorResponse
+	s.TeamProjectNotFound = v
+}
+
+// GetTeamProjectNotFound returns TeamProjectNotFound and true boolean if SetTeamConnectionErrorResponse is TeamProjectNotFound.
+func (s SetTeamConnectionErrorResponse) GetTeamProjectNotFound() (v TeamProjectNotFound, ok bool) {
+	if !s.IsTeamProjectNotFound() {
+		return v, false
+	}
+	return s.TeamProjectNotFound, true
+}
+
+// NewTeamProjectNotFoundSetTeamConnectionErrorResponse returns new SetTeamConnectionErrorResponse from TeamProjectNotFound.
+func NewTeamProjectNotFoundSetTeamConnectionErrorResponse(v TeamProjectNotFound) SetTeamConnectionErrorResponse {
+	var s SetTeamConnectionErrorResponse
+	s.SetTeamProjectNotFound(v)
 	return s
 }
 

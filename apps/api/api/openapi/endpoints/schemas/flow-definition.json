@@ -481,8 +481,7 @@
         },
         "team_connections": {
           "type": "boolean",
-          "description": "Offers, beside `sso_providers`, the sign-in of the team the flow is\nfor: the enabled connection of the team the page hints\n(`hint.team_id` on createFlow), else of the team whose connection\nanswers for the domain of the email the flow knows (the request's\n`login_hint`, or the email typed on an earlier step). Teams' connections\nare written at runtime (setTeamConnection), so the flow names none: it\nopts in once, and each new customer's connection is offered without a\nchange to the login config. A step that sets it routes\n`sso_authenticated`, as one with `sso_providers` does.\n",
-          "default": false
+          "description": "Offers, beside `sso_providers`, the sign-in of the team the flow is\nfor: the enabled connection of the team the page hints\n(`hint.team_id` on createFlow), else of the team whose connection\nanswers for the domain of the email the flow knows (the request's\n`login_hint`, or the email typed on an earlier step). Teams' connections\nare written at runtime (setTeamConnection), so the flow names none: it\nopts in once, and each new customer's connection is offered without a\nchange to the login config. A step that sets it routes\n`sso_authenticated`, as one with `sso_providers` does. Absent means\nfalse.\n"
         },
         "on_success": {
           "type": "string",

@@ -29,6 +29,7 @@ content:
         - $ref: '../../../../components/schemas/errors/team-connection_secret_required.yaml'
         - $ref: '../../../../components/schemas/errors/team-team_not_found.yaml'
         - $ref: '../../../../components/schemas/errors/team-permission_denied.yaml'
+        - $ref: '../../../../components/schemas/errors/team-project_not_found.yaml'
         - $ref: '../../../../components/schemas/errors/unavailable.yaml'
       discriminator:
         propertyName: code
@@ -58,6 +59,7 @@ content:
           team.connection_secret_required: '../../../../components/schemas/errors/team-connection_secret_required.yaml'
           team.team_not_found: '../../../../components/schemas/errors/team-team_not_found.yaml'
           team.permission_denied: '../../../../components/schemas/errors/team-permission_denied.yaml'
+          team.project_not_found: '../../../../components/schemas/errors/team-project_not_found.yaml'
           unavailable: '../../../../components/schemas/errors/unavailable.yaml'
     examples:
       auth.csrf_invalid:
@@ -110,5 +112,7 @@ content:
         $ref: '../../../../components/examples/errors/team-team_not_found.yaml'
       team.permission_denied:
         $ref: '../../../../components/examples/errors/team-permission_denied.yaml'
+      team.project_not_found:
+        $ref: '../../../../components/examples/errors/team-project_not_found.yaml'
       unavailable:
         $ref: '../../../../components/examples/errors/unavailable.yaml'
