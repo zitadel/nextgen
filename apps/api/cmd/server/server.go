@@ -733,7 +733,10 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
 	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection, clientDirectory)
-	tokenService := service.NewTokenService(keyService, serviceDBPool)
+	// A control plane, and its read side in a region, applies the platform
+	// epoch as its cells do (ADR 098 §4).
+	tokenService := api.PlatformEpochTokens(service.NewTokenService(keyService, serviceDBPool),
+		cfg.Platform.ResolvedProjectID(), cellRT.PlatformEpoch())
 
 	// ── Default project resolution ──
 	// Console ADR 0004 §2's cutover rule: until a human-usable seed transport
@@ -849,8 +852,6 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 		personalAccessTokens = service.NewPersonalAccessTokenService(serviceDBPool, domain.PlatformProjectID, api.PersonScopes)
 		securityHandler.WithPersonalAccessTokens(personalAccessTokens)
 	}
-	// A control plane, and its read side in a region, applies the platform
-	// epoch as its cells do (ADR 098 §4).
 	securityHandler.WithPlatformEpoch(cellRT.PlatformEpoch())
 	apiServers, err := api.NewServers(
 		api.NewHandler(

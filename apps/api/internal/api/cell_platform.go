@@ -138,21 +138,27 @@ func issuedBefore(t *domain.Token, epoch time.Time) bool {
 	return !t.CreatedAt.IsZero() && epoch.Unix() > 0 && t.CreatedAt.Before(epoch)
 }
 
-// WithPlatformEpoch makes a control plane, and its read side in a region,
-// refuse a platform session token or personal access token issued before
-// the platform epoch was last raised, as a cell does (ADR 098 §4): a
-// credential minted here from an older one (a personal access token, a
-// handoff) would otherwise carry it past the epoch. epochAt reads the epoch;
-// one that cannot be read answers 503, never 401. A nil epochAt changes
-// nothing.
-func (s *SecurityHandler) WithPlatformEpoch(epochAt func(context.Context) (time.Time, error)) *SecurityHandler {
+// PlatformEpochTokens makes a control plane, and its read side in a region,
+// refuse a platform session token issued before the platform epoch was last
+// raised, as a cell does (ADR 098 §4), wherever it reads one: a request's
+// credential, the browser's session at a flow's start, a sign-in's session
+// proof. A credential minted from an older one would otherwise carry it past
+// the epoch. epochAt reads the epoch; one that cannot be read answers 503,
+// never 401. A nil epochAt returns ts.
+func PlatformEpochTokens(ts service.TokenService, platformProjectID string, epochAt func(context.Context) (time.Time, error)) service.TokenService {
 	if epochAt == nil {
-		return s
+		return ts
 	}
-	e := platformEpoch{platformProjectID: s.platformProjectID, at: epochAt}
-	s.tokenService = epochTokens{TokenService: s.tokenService, epoch: e}
-	if s.personalAccessTokens != nil {
-		s.personalAccessTokens = epochPATs{PersonalAccessTokenVerifier: s.personalAccessTokens, epoch: e}
+	return epochTokens{TokenService: ts, epoch: platformEpoch{platformProjectID: platformProjectID, at: epochAt}}
+}
+
+// WithPlatformEpoch refuses a platform personal access token issued before
+// the platform epoch, as PlatformEpochTokens does a session token. A nil
+// epochAt changes nothing.
+func (s *SecurityHandler) WithPlatformEpoch(epochAt func(context.Context) (time.Time, error)) *SecurityHandler {
+	if epochAt != nil && s.personalAccessTokens != nil {
+		s.personalAccessTokens = epochPATs{PersonalAccessTokenVerifier: s.personalAccessTokens,
+			epoch: platformEpoch{platformProjectID: s.platformProjectID, at: epochAt}}
 	}
 	return s
 }

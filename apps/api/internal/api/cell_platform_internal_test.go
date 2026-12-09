@@ -232,7 +232,7 @@ func TestTheControlPlaneRefusesPlatformCredentialsBeforeTheEpoch(t *testing.T) {
 	platformSession := domain.SessionTokenString("proj_platform", "tkn_1", secret)
 
 	for _, created := range []time.Time{epoch.Add(-time.Second), epoch.Add(time.Second)} {
-		s := NewSecurityHandler(createdTokens{created: created}).WithPlatformProject("proj_platform").
+		s := NewSecurityHandler(PlatformEpochTokens(createdTokens{created: created}, "proj_platform", at)).WithPlatformProject("proj_platform").
 			WithPersonalAccessTokens(createdPATs(created)).WithPlatformEpoch(at)
 		_, err := s.tokenService.IntrospectToken(t.Context(), platformSession)
 		_, perr := s.personalAccessTokens.Verify(t.Context(), "zpat_x")
@@ -248,12 +248,10 @@ func TestTheControlPlaneRefusesPlatformCredentialsBeforeTheEpoch(t *testing.T) {
 	}
 
 	epochErr = assert.AnError
-	s := NewSecurityHandler(createdTokens{created: epoch.Add(time.Second)}).WithPlatformProject("proj_platform").WithPlatformEpoch(at)
-	_, err = s.tokenService.IntrospectToken(t.Context(), platformSession)
+	_, err = PlatformEpochTokens(createdTokens{created: epoch.Add(time.Second)}, "proj_platform", at).IntrospectToken(t.Context(), platformSession)
 	assert.ErrorIs(t, err, domain.ErrUnavailable())
 	assert.False(t, isRejectedToken(err))
 
-	plain := NewSecurityHandler(createdTokens{created: epoch.Add(-time.Second)}).WithPlatformEpoch(nil)
-	_, err = plain.tokenService.IntrospectToken(t.Context(), platformSession)
+	_, err = PlatformEpochTokens(createdTokens{created: epoch.Add(-time.Second)}, "proj_platform", nil).IntrospectToken(t.Context(), platformSession)
 	assert.NoError(t, err, "a server without cells has no epoch")
 }

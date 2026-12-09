@@ -168,6 +168,13 @@ func newTestServerSealing(t *testing.T, sealErr error, middleware ...func(http.H
 // cookie fail with openErr, and sealing a new one fail with sealErr.
 func newTestServerKeys(t *testing.T, openErr, sealErr error, middleware ...func(http.Handler) http.Handler) *testServer {
 	t.Helper()
+	return newTestServerTokens(t, nil, openErr, sealErr, middleware...)
+}
+
+// newTestServerTokens gives the handlers the token service wrap makes of the
+// mock, as a server's start does.
+func newTestServerTokens(t *testing.T, wrap func(service.TokenService) service.TokenService, openErr, sealErr error, middleware ...func(http.Handler) http.Handler) *testServer {
+	t.Helper()
 
 	crypter := op.NewAES256GCMCrypto(fixedKey, fixedKeyID)
 
@@ -193,10 +200,14 @@ func newTestServerKeys(t *testing.T, openErr, sealErr error, middleware ...func(
 	// The project service is read only when a submit carries an Origin, so
 	// a test that sends one sets its expectation.
 	projects := mocks.NewMockProjectService(mock)
-	handler := api.NewHandler(fake, stubAuthAttempt{}, nil, projects, nil, nil, nil, nil, nil, releaseService, nil, nil, nil, nil, tokenService, keyService, nil, nil, nil, nil, "")
+	var tokens service.TokenService = tokenService
+	if wrap != nil {
+		tokens = wrap(tokens)
+	}
+	handler := api.NewHandler(fake, stubAuthAttempt{}, nil, projects, nil, nil, nil, nil, nil, releaseService, nil, nil, nil, nil, tokens, keyService, nil, nil, nil, nil, "")
 	oas, err := gen.NewServer(
 		handler,
-		api.NewSecurityHandler(tokenService),
+		api.NewSecurityHandler(tokens),
 		gen.WithErrorHandler(api.OgenErrorHandler(0)),
 	)
 	require.NoError(t, err)
@@ -524,6 +535,53 @@ func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
 			require.NoError(t, json.Unmarshal(respBody, &fr))
 			assert.Equal(t, answer, fr.RedirectURI.Value.String())
 			assert.False(t, fr.HandoffToken.IsSet())
+		})
+	}
+}
+
+// On a control plane the browser's platform session answers an
+// authorization request only when it was signed in after the platform epoch
+// (ADR 098 §4): an older one signs in again, so no new credential is minted
+// for it.
+func TestCreateFlow_TakesNoPlatformSessionFromBeforeTheEpoch(t *testing.T) {
+	epoch := time.Now().Add(-time.Minute)
+	secret, _, err := domain.NewSessionTokenSecret()
+	require.NoError(t, err)
+	cookie := domain.SessionTokenString("proj_1", "tkn_1", secret)
+	for _, tt := range []struct {
+		name        string
+		created     time.Time
+		wantSession *service.BrowserSession
+	}{
+		{name: "signed in before the epoch", created: epoch.Add(-time.Second)},
+		{name: "signed in after the epoch", created: epoch.Add(time.Second), wantSession: &service.BrowserSession{ID: "sess_live", UserID: "user_alice"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			withCookie := func(next http.Handler) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					r.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: cookie})
+					next.ServeHTTP(w, r)
+				})
+			}
+			ts := newTestServerTokens(t, func(tokens service.TokenService) service.TokenService {
+				return api.PlatformEpochTokens(tokens, "proj_1", func(context.Context) (time.Time, error) { return epoch, nil })
+			}, nil, nil, withCookie)
+			ts.tokens.EXPECT().IntrospectToken(gomock.Any(), cookie).Return(&domain.Token{
+				ProjectID: "proj_1", UserID: "user_alice", Type: domain.TokenTypeSessionToken, SessionID: new("sess_live"), CreatedAt: tt.created,
+			}, nil)
+			ts.fake.def = &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+			ts.fake.admitResult = &service.AdmittedAuthRequest{AuthRequest: &domain.AuthRequest{ID: "authreq_1"}}
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", IssuedAt: time.Now()},
+				Step:  &flowengine.Step{Name: "identify"},
+			}
+
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", map[string]any{
+				"project_id": "proj_1", "purpose": "login", "auth_request_id": "authreq_1",
+			}, "", "https://app.test")
+
+			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+			assert.Equal(t, tt.wantSession, ts.fake.gotStartReq.BrowserSession)
 		})
 	}
 }
