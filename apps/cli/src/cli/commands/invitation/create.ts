@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import {
   type Invitation,
+  type InvitationInput,
   type InvitationRelation,
   type InvitationType,
   InvitationService,
@@ -158,8 +159,31 @@ const REPLACES_USER_REFUSAL: Refusal = {
   next: [{ id: "invitation:create", help: true }],
 };
 
+/**
+ * Wrong-flag refusals keyed by the type the run resolved to. Looked up once so
+ * both intend paths refuse the same way.
+ */
+const WRONG_FLAGS = {
+  user_activation: USER_ACTIVATION_FLAGS_REFUSAL,
+  project_member: PROJECT_MEMBER_FLAGS_REFUSAL,
+} as const satisfies Record<"user_activation" | "project_member", Refusal>;
+
 /** Says the link cannot be read again, in the console's words. */
 const SHOWN_ONCE = "This link is shown only once. Copy it now.";
+
+/** What {@link InvitationCreate.intended} settles for a dry run or a real run. */
+type Intended =
+  | {
+      kind: "project_member";
+      name: string | undefined;
+      relation: InvitationRelation;
+      replaced: Invitation | undefined;
+    }
+  | {
+      kind: "user_activation";
+      userId: string;
+      replaced: Invitation | undefined;
+    };
 
 /**
  * `zitadel invitation create` — invite someone into the project with a link, or
@@ -224,23 +248,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
     return dryRunResult({
       verb: "create",
       topic: "invitation",
-      body:
-        intended.kind === "user_activation"
-          ? {
-              type: "user_activation",
-              user_activation: { user_id: intended.userId },
-              ...(intended.replaced === undefined
-                ? {}
-                : { replaces_invitation_id: intended.replaced.id }),
-            }
-          : {
-              type: "project_member",
-              project_member: { relation: intended.relation },
-              ...(intended.name === undefined ? {} : { metadata: { name: intended.name } }),
-              ...(intended.replaced === undefined
-                ? {}
-                : { replaces_invitation_id: intended.replaced.id }),
-            },
+      body: this.toCreateBody(intended),
       next: await this.realRun(),
     });
   }
@@ -255,27 +263,11 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
   protected async apply({ flags }: Admitted<typeof InvitationCreate>): Promise<CommandResult> {
     const intended = await this.intended(flags);
     const invitationService = await this.service(InvitationService);
-    const confirm =
-      intended.kind === "user_activation"
-        ? (() => {
-            const replacing =
-              intended.replaced?.id === undefined ? "" : `, replacing ${intended.replaced.id}`;
-            return `Create a user-activation invitation for ${intended.userId}${replacing}?`;
-          })()
-        : (() => {
-            const whom =
-              (intended.name ?? intended.replaced?.metadata?.name) === undefined
-                ? "an invitation"
-                : `an invitation for ${intended.name ?? intended.replaced?.metadata?.name}`;
-            const replacing =
-              intended.replaced?.id === undefined ? "" : `, replacing ${intended.replaced.id}`;
-            return `Create ${whom} as ${intended.relation}${replacing}?`;
-          })();
     if (
       !this.nonInteractive &&
       !(await this.ask.yesNo({
         name: "creation",
-        message: confirm,
+        message: this.confirmMessage(intended),
         initialValue: true,
       }))
     ) {
@@ -290,18 +282,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
       };
     }
 
-    const invitation =
-      intended.kind === "user_activation"
-        ? await invitationService.create({
-            type: "user_activation",
-            userId: intended.userId,
-            replaces: flags.replaces,
-          })
-        : await invitationService.create({
-            relation: intended.relation,
-            name: intended.name,
-            replaces: flags.replaces,
-          });
+    const invitation = await invitationService.create(this.toCreateInput(intended, flags.replaces));
     this.trackEvent(INVITATION_CREATED, {
       role: invitationGrant(invitation),
       invitation_journey_id: invitation.journey_id,
@@ -336,27 +317,11 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
    * What the invitation is for, settled the same way for a dry run and a real
    * run. The original is read before anything is asked, a dry run included, so
    * an accepted one is refused first and a dry run predicts what the run does.
-   * A replacement without a name keeps the original's, so it is not asked.
-   * Who it is for is asked of a person and left out for a script, as is a blank
-   * answer: the API takes none. The role is asked when `--relation` did not
-   * give it, and an accepted original is refused, as the server would.
    *
    * @param flags - The flags the command was given.
    * @returns The settled create intent.
    */
-  private async intended(flags: Admitted<typeof InvitationCreate>["flags"]): Promise<
-    | {
-        kind: "project_member";
-        name: string | undefined;
-        relation: InvitationRelation;
-        replaced: Invitation | undefined;
-      }
-    | {
-        kind: "user_activation";
-        userId: string;
-        replaced: Invitation | undefined;
-      }
-  > {
+  private async intended(flags: Admitted<typeof InvitationCreate>["flags"]): Promise<Intended> {
     const replaced =
       flags.replaces === undefined
         ? undefined
@@ -365,14 +330,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
       throw refusalError(REPLACES_ACCEPTED_REFUSAL, { id: replaced.id });
     }
 
-    const type =
-      flags.type ??
-      (flags.user !== undefined
-        ? "user_activation"
-        : replaced?.type === "user_activation"
-          ? "user_activation"
-          : "project_member");
-
+    const type = this.resolveType(flags, replaced);
     // A replacement must keep the original's type (and, for user_activation,
     // its user). The server should refuse a mismatch too; refuse here so dry
     // runs and interactive prompts never claim otherwise.
@@ -383,45 +341,93 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
       });
     }
 
-    if (type === "user_activation") {
-      if (flags.relation !== undefined || flags.name !== undefined) {
-        throw refusalError(USER_ACTIVATION_FLAGS_REFUSAL, {});
-      }
-      const originalUserId =
-        replaced?.type === "user_activation" ? replaced.user_activation.user_id : undefined;
-      if (
-        flags.user !== undefined &&
-        originalUserId !== undefined &&
-        flags.user !== originalUserId
-      ) {
-        throw refusalError(REPLACES_USER_REFUSAL, {
-          id: replaced?.id ?? flags.replaces ?? "",
-          original: originalUserId,
-        });
-      }
-      const userId = flags.user ?? originalUserId;
-      if (userId === undefined) {
-        if (this.nonInteractive) {
-          throw refusalError(USER_REQUIRED_REFUSAL, {});
-        }
-        const answered = await this.ask.text({
-          name: "user",
-          message: "Which user should this activation invitation be for?",
-          flag: "--user",
-          parse: (value) => {
-            const parsed = GetUserParams.shape.user_id.safeParse(value.trim());
-            return parsed.success
-              ? { ok: true, value: parsed.data }
-              : { ok: false, problem: parsed.error.issues[0]?.message ?? "it is not valid" };
-          },
-        });
-        return { kind: "user_activation", userId: answered, replaced };
-      }
-      return { kind: "user_activation", userId, replaced };
-    }
+    return type === "user_activation"
+      ? this.intendUserActivation(flags, replaced)
+      : this.intendProjectMember(flags, replaced);
+  }
 
+  /**
+   * Resolves the invitation type from `--type`, `--user`, or a replacement's
+   * inherited type. Defaults to project_member.
+   *
+   * @param flags - The flags the command was given.
+   * @param replaced - The invitation `--replaces` named, when any.
+   * @returns The type the run will create.
+   */
+  private resolveType(
+    flags: Admitted<typeof InvitationCreate>["flags"],
+    replaced: Invitation | undefined,
+  ): "project_member" | "user_activation" {
+    if (flags.type === "user_activation" || flags.type === "project_member") {
+      return flags.type;
+    }
     if (flags.user !== undefined) {
-      throw refusalError(PROJECT_MEMBER_FLAGS_REFUSAL, {});
+      return "user_activation";
+    }
+    if (replaced?.type === "user_activation") {
+      return "user_activation";
+    }
+    return "project_member";
+  }
+
+  /**
+   * Settles a user-activation create: refuse project-member flags, keep the
+   * original user on replace, and ask for `--user` when a person can answer.
+   *
+   * @param flags - The flags the command was given.
+   * @param replaced - The invitation `--replaces` named, when any.
+   * @returns The settled user-activation intent.
+   */
+  private async intendUserActivation(
+    flags: Admitted<typeof InvitationCreate>["flags"],
+    replaced: Invitation | undefined,
+  ): Promise<Extract<Intended, { kind: "user_activation" }>> {
+    if (flags.relation !== undefined || flags.name !== undefined) {
+      throw refusalError(WRONG_FLAGS.user_activation, {});
+    }
+    const originalUserId =
+      replaced?.type === "user_activation" ? replaced.user_activation.user_id : undefined;
+    if (flags.user !== undefined && originalUserId !== undefined && flags.user !== originalUserId) {
+      throw refusalError(REPLACES_USER_REFUSAL, {
+        id: replaced?.id ?? flags.replaces ?? "",
+        original: originalUserId,
+      });
+    }
+    const userId = flags.user ?? originalUserId;
+    if (userId === undefined) {
+      if (this.nonInteractive) {
+        throw refusalError(USER_REQUIRED_REFUSAL, {});
+      }
+      const answered = await this.ask.text({
+        name: "user",
+        message: "Which user should this activation invitation be for?",
+        flag: "--user",
+        parse: (value) => {
+          const parsed = GetUserParams.shape.user_id.safeParse(value.trim());
+          return parsed.success
+            ? { ok: true, value: parsed.data }
+            : { ok: false, problem: parsed.error.issues[0]?.message ?? "it is not valid" };
+        },
+      });
+      return { kind: "user_activation", userId: answered, replaced };
+    }
+    return { kind: "user_activation", userId, replaced };
+  }
+
+  /**
+   * Settles a project-member create: refuse `--user`, ask for a name when a
+   * person can answer, and take or ask for the role.
+   *
+   * @param flags - The flags the command was given.
+   * @param replaced - The invitation `--replaces` named, when any.
+   * @returns The settled project-member intent.
+   */
+  private async intendProjectMember(
+    flags: Admitted<typeof InvitationCreate>["flags"],
+    replaced: Invitation | undefined,
+  ): Promise<Extract<Intended, { kind: "project_member" }>> {
+    if (flags.user !== undefined) {
+      throw refusalError(WRONG_FLAGS.project_member, {});
     }
 
     const answer =
@@ -478,6 +484,71 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
       name,
       relation,
       replaced,
+    };
+  }
+
+  /**
+   * The confirmation a person answers before a real create.
+   *
+   * @param intended - The settled create intent.
+   * @returns The yes/no question.
+   */
+  private confirmMessage(intended: Intended): string {
+    const replacing =
+      intended.replaced?.id === undefined ? "" : `, replacing ${intended.replaced.id}`;
+    if (intended.kind === "user_activation") {
+      return `Create a user-activation invitation for ${intended.userId}${replacing}?`;
+    }
+    const whom =
+      (intended.name ?? intended.replaced?.metadata?.name) === undefined
+        ? "an invitation"
+        : `an invitation for ${intended.name ?? intended.replaced?.metadata?.name}`;
+    return `Create ${whom} as ${intended.relation}${replacing}?`;
+  }
+
+  /**
+   * The body a dry run reports for the settled intent.
+   *
+   * @param intended - The settled create intent.
+   * @returns The create body without the one-shot link.
+   */
+  private toCreateBody(intended: Intended): Record<string, unknown> {
+    if (intended.kind === "user_activation") {
+      return {
+        type: "user_activation",
+        user_activation: { user_id: intended.userId },
+        ...(intended.replaced === undefined
+          ? {}
+          : { replaces_invitation_id: intended.replaced.id }),
+      };
+    }
+    return {
+      type: "project_member",
+      project_member: { relation: intended.relation },
+      ...(intended.name === undefined ? {} : { metadata: { name: intended.name } }),
+      ...(intended.replaced === undefined ? {} : { replaces_invitation_id: intended.replaced.id }),
+    };
+  }
+
+  /**
+   * The input {@link InvitationService.create} takes for the settled intent.
+   *
+   * @param intended - The settled create intent.
+   * @param replaces - The `--replaces` flag value, when any.
+   * @returns The service create input.
+   */
+  private toCreateInput(intended: Intended, replaces: string | undefined): InvitationInput {
+    if (intended.kind === "user_activation") {
+      return {
+        type: "user_activation",
+        userId: intended.userId,
+        replaces,
+      };
+    }
+    return {
+      relation: intended.relation,
+      name: intended.name,
+      replaces,
     };
   }
 }
