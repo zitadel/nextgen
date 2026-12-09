@@ -121,6 +121,12 @@ Every server reads its database and master key as a single server does
   10 s of real lag.
 - **Each cell** has its own Postgres in its region, with the same two roles a
   single server uses (one that migrates, one that serves).
+- **Pool sizes.** A cell's pools on the control plane's databases are sized
+  for one Vercel function instance: 2 connections for sign-in checks, 1 for
+  placements and probes, and 2 on `NEXTGEN_CELL_DIRECTORY_DSN`. A long-lived
+  server takes all its requests through them, so give each DSN a
+  `pool_max_conns` (`?pool_max_conns=10`) that fits its load and the
+  cluster's `max_connections`.
 
 ## Start and migrate order
 

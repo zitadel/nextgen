@@ -220,8 +220,9 @@ func newPlatform(cfg Config) *Platform {
 }
 
 // OpenPlatformPool opens a pool on one of the control plane's databases for
-// a cell's probes and placements: one connection, living
-// platformConnLifetime, so a moved writer is found by name again.
+// a cell's probes and placements: one connection unless the DSN names
+// pool_max_conns, each living platformConnLifetime, so a moved writer is
+// found by name again.
 func OpenPlatformPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	cfg, err := PlatformPoolConfig(dsn, 1)
 	if err != nil {
@@ -231,16 +232,13 @@ func OpenPlatformPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 }
 
 // PlatformPoolConfig is the pool configuration of OpenPlatformPool with
-// maxConns connections, for a caller that opens the pool itself.
+// maxConns connections, or the DSN's pool_max_conns, for a caller that opens
+// the pool itself.
 func PlatformPoolConfig(dsn string, maxConns int32) (*pgxpool.Config, error) {
-	if dsn == "" {
-		return nil, errNoPool
-	}
-	cfg, err := pgxpool.ParseConfig(dsn)
+	cfg, err := poolConfig(dsn, maxConns)
 	if err != nil {
 		return nil, err
 	}
-	cfg.MaxConns = maxConns
 	if cfg.ConnConfig.ConnectTimeout == 0 {
 		cfg.ConnConfig.ConnectTimeout = primaryProbeTimeout
 	}

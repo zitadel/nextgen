@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -31,15 +32,31 @@ func (l *lazyPool) get(ctx context.Context, open func(context.Context) (*pgxpool
 
 var errNoPool = errors.New("no pool")
 
-func openPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+// poolConfig parses a pool's DSN: maxConns connections, unless the DSN
+// names its own pool_max_conns.
+func poolConfig(dsn string, maxConns int32) (*pgxpool.Config, error) {
 	if dsn == "" {
 		return nil, errNoPool
+	}
+	conn, err := pgconn.ParseConfig(dsn)
+	if err != nil {
+		return nil, err
 	}
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, err
 	}
-	cfg.MaxConns = 2
+	if _, own := conn.RuntimeParams["pool_max_conns"]; !own {
+		cfg.MaxConns = maxConns
+	}
+	return cfg, nil
+}
+
+func openPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+	cfg, err := poolConfig(dsn, 2)
+	if err != nil {
+		return nil, err
+	}
 	cfg.MaxConnLifetime = platformConnLifetime
 	// Through the transaction pooler: no prepared statements.
 	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
