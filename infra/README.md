@@ -11,7 +11,7 @@ account is the boundary: IAM, quotas, blast radius and the bill.
 
 | Account | What runs there |
 | --- | --- |
-| management | billing, the organization and its CloudTrail trail (`aws/org`); nothing else |
+| management | billing, the organization, its CloudTrail trail and the Cost and Usage Report for Datadog Cloud Cost (`aws/org`, `datadog/org`); nothing else |
 | `nextgen-preview` | preview.zitadel.com and branch previews (one database per branch on shared clusters) |
 | `nextgen-prod` | the hosted cloud at go-live |
 
@@ -29,12 +29,15 @@ infra/
     modules/environment   cp global database + cells eu1 and us1, composed from the above
     modules/log-forwarder CloudWatch Logs groups -> Firehose -> Datadog logs, per region
     bootstrap/            once per member account, by a person: state bucket, GitHub OIDC roles
-    org/                  management account: organization CloudTrail trail -> S3 + Datadog
+    org/                  management account: organization CloudTrail trail -> S3 + Datadog,
+                          CUR 2.0 export of the whole organization -> S3 (cost.tf)
     preview/, prod/       one root per account, same modules
   datadog/
-    modules/aws-integration   the Datadog role and account registration
+    modules/aws-integration   the Datadog role (with SecurityAudit for resource collection) and account registration
     modules/aurora-monitors   replication lag, RPO lag, writer changes, commit latency, connections, fail closed
     modules/aurora-catalog    Software Catalog datastores per database (cp, eu1, us1); APM links zitadel.server to them
+    org/                      the management account for Cloud Cost only: a billing-read role, the
+                              account registration (no metrics) and the CUR config
     preview/, prod/
 ```
 
@@ -46,6 +49,14 @@ What each environment holds today:
   writer endpoint, which follows a switchover.
 - **Cells**: `eu1` in eu-central-1 and `us1` in us-east-1, one regional
   cluster each.
+
+Cost: `aws/org` makes a CUR 2.0 export (AWS Data Exports, hourly, with
+resource ids) of every account in the organization into an S3 bucket in the
+management account, and `datadog/org` points Datadog Cloud Cost at it. In
+each member account the Datadog role also carries AWS's `SecurityAudit`
+policy, which Cloud Cost's resource collection needs. The first report
+arrives within a day of the export's creation; Datadog then needs up to
+72 hours to show it.
 
 Logs: every cluster exports its Postgres log to CloudWatch Logs (30 days),
 and a subscription filter per log group sends it through Firehose to Datadog
@@ -64,7 +75,7 @@ Regional resilience is added later by raising `cp_instance_count` and
 - every pull request touching `infra/`: `fmt` and `validate` for every root,
   then a plan of `aws/preview`, `aws/prod` and `aws/org` with a read-only role. The job
   summary lists only resource addresses and actions.
-- `main`: apply in order preview, org, then prod, each behind its GitHub
+- `main`: apply in order preview, org (`aws/org`, then `datadog/org`), then prod, each behind its GitHub
   environment (`infra-preview`, `infra-org`, `infra-prod`) with required
   reviewers.
 
@@ -105,6 +116,11 @@ Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository;
    never touch the CI roles or the boundary itself.
 3. Put the values it prints into the secrets above, then rerun `infra` on
    `main` and approve `aws/org`.
+4. For `datadog/org` (Cloud Cost), `infra-org` also needs the secret
+   `DD_APP_KEY` (scopes `aws_configuration_*` and `cloud_cost_management_*`)
+   and the variable `DD_HOST`; without the key CI skips that root. Run
+   `bootstrap.sh` again after it changes: the boundary and the apply role's
+   policies are only ever updated by it, never by CI.
 
 ## Open follow-ups
 

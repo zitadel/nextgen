@@ -10,8 +10,9 @@
 #   nextgen-org-tofu-plan   read-only, for pull requests and main
 #   nextgen-org-tofu-apply  only from the infra-org GitHub environment; may
 #                           change nothing but the trail, its bucket, log
-#                           group, Firehose stream, secret and nextgen-org-*
-#                           roles that carry the boundary below
+#                           group, Firehose stream, secret, the CUR export
+#                           and its bucket, and nextgen-org-* roles that
+#                           carry the boundary below
 #
 # and the managed policy nextgen-org-boundary: every role the apply role
 # creates or changes must carry it as permissions boundary, so CI cannot
@@ -106,7 +107,15 @@ BOUNDARY_DOC=$(jq -n --arg a "$ACCT" --arg n "$NAME" '{
     { Sid: "TrailLogGroup", Effect: "Allow", Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
       Resource: "arn:aws:logs:*:\($a):log-group:/aws/cloudtrail/\($n):*" },
     { Sid: "DatadogKey", Effect: "Allow", Action: "secretsmanager:GetSecretValue",
-      Resource: "arn:aws:secretsmanager:*:\($a):secret:\($n)-*" }
+      Resource: "arn:aws:secretsmanager:*:\($a):secret:\($n)-*" },
+    { Sid: "DatadogCloudCostBucket", Effect: "Allow",
+      Action: ["s3:GetBucketLocation", "s3:GetObject", "s3:ListBucket"],
+      Resource: ["arn:aws:s3:::\($n)-cur-*", "arn:aws:s3:::\($n)-cur-*/*"] },
+    { Sid: "DatadogCloudCostReads", Effect: "Allow",
+      Action: ["ce:Get*", "cur:DescribeReportDefinitions", "bcm-data-exports:GetExport", "bcm-data-exports:ListExports",
+               "organizations:Describe*", "organizations:List*",
+               "cost-optimization-hub:GetRecommendation", "cost-optimization-hub:ListRecommendations"],
+      Resource: "*" }
   ]
 }')
 if aws iam get-policy --policy-arn "$BOUNDARY" >/dev/null 2>&1; then
@@ -124,6 +133,24 @@ echo "boundary $NAME-boundary ok"
 
 # --- apply role: only what infra/aws/org manages ----------------------------------------
 role $NAME-tofu-apply "$(trust "[\"repo:$REPO:environment:infra-org\"]")"
+# The organization's CUR 2.0 export for Datadog Cloud Cost (cost.tf). Data
+# Exports lives in us-east-1; creating a CUR export also needs
+# cur:PutReportDefinition.
+aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name cost-export --policy-document "$(
+  jq -n --arg a "$ACCT" --arg n "$NAME" '{
+    Version: "2012-10-17",
+    Statement: [
+      { Sid: "OurExport", Effect: "Allow", Action: "bcm-data-exports:*",
+        Resource: ["arn:aws:bcm-data-exports:us-east-1:\($a):export/\($n)-*",
+                   "arn:aws:bcm-data-exports:us-east-1:\($a):table/COST_AND_USAGE_REPORT",
+                   "arn:aws:billing::\($a):billingview/*"] },
+      { Sid: "ListExports", Effect: "Allow",
+        Action: ["bcm-data-exports:ListExports", "bcm-data-exports:ListTables", "bcm-data-exports:GetTable"],
+        Resource: "*" },
+      { Sid: "CurDefinition", Effect: "Allow", Action: "cur:PutReportDefinition", Resource: "*" }
+    ]
+  }'
+)"
 aws iam put-role-policy --role-name $NAME-tofu-apply --policy-name org-root --policy-document "$(
   jq -n --arg a "$ACCT" --arg n "$NAME" --arg boundary "$BOUNDARY" '{
     Version: "2012-10-17",
@@ -172,3 +199,5 @@ echo "  repository secret AWS_ORG_ACCOUNT_ID    = $ACCT"
 echo "  environment infra-org, secret AWS_APPLY_ROLE_ARN = $(aws iam get-role --role-name $NAME-tofu-apply --query Role.Arn --output text)"
 echo "  environment infra-org, secret AWS_ACCOUNT_ID     = $ACCT"
 echo "  environment infra-org, secret DD_API_KEY         = the same Datadog API key as infra-preview"
+echo "  environment infra-org, secret DD_APP_KEY         = a Datadog app key with aws_configuration_* and cloud_cost_management_* scopes"
+echo "  environment infra-org, variable DD_HOST          = https://api.datadoghq.eu"
