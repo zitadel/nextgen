@@ -1880,6 +1880,7 @@ describe("setup", () => {
       it.each([
         { preset: "passkey-first", entersOn: "passkey-first" },
         { preset: "password-first", entersOn: "identifier" },
+        { preset: "password-passkey", entersOn: "identifier" },
       ])("enters the $preset journey on $entersOn", async ({ preset, entersOn }) => {
         const app = await anApp();
 
@@ -1894,6 +1895,7 @@ describe("setup", () => {
       it.each([
         { preset: "passkey-first", method: "passkey" },
         { preset: "password-first", method: "password" },
+        { preset: "password-passkey", method: "passkey" },
       ])("enables $method for the $preset preset", async ({ preset, method }) => {
         const app = await anApp();
 
