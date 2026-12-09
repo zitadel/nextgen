@@ -46,7 +46,7 @@ type CellPlatform struct {
 // the primary, and the platform epoch.
 type platformData interface {
 	cell.Confirmer
-	EpochAt(ctx context.Context) time.Time
+	EpochAt(ctx context.Context) (time.Time, error)
 }
 
 // NewCellPlatform is the cell's CellPlatform, nil off a cell (or a cell that
@@ -125,11 +125,10 @@ func credentialKey(credential string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// beforeEpoch reports whether a platform credential was issued before the
-// platform epoch was last raised (after an unplanned promotion of a copy),
-// which refuses it.
-func (cp *CellPlatform) beforeEpoch(ctx context.Context, t *domain.Token) bool {
-	return t != nil && t.ProjectID == cp.platformProjectID && issuedBefore(t, cp.platform.EpochAt(ctx))
+// epoch refuses a platform credential issued before the platform epoch was
+// last raised (after an unplanned promotion of a copy).
+func (cp *CellPlatform) epoch() platformEpoch {
+	return platformEpoch{platformProjectID: cp.platformProjectID, at: cp.platform.EpochAt}
 }
 
 // issuedBefore reports whether t was created before epoch; an epoch never
@@ -226,10 +225,7 @@ func (t cellPlatformTokens) IntrospectToken(ctx context.Context, token string) (
 		got, err := cellPlatformCheck(ctx, t.cp, token, func(ctx context.Context, side CellPlatformSide) (*domain.Token, error) {
 			return side.Tokens.IntrospectToken(ctx, token)
 		})
-		if err == nil && t.cp.beforeEpoch(ctx, got) {
-			return nil, domain.ErrTokenRevoked()
-		}
-		return got, err
+		return t.cp.epoch().check(ctx, got, err)
 	}
 	if !t.cp.isPlatformToken(ctx, token) {
 		return t.TokenService.IntrospectToken(ctx, token)
@@ -263,10 +259,7 @@ func (p cellPlatformPATs) Verify(ctx context.Context, bearer string) (*domain.To
 	got, err := cellPlatformCheck(ctx, p.cp, bearer, func(ctx context.Context, side CellPlatformSide) (*domain.Token, error) {
 		return side.PersonalAccessTokens.Verify(ctx, bearer)
 	})
-	if err == nil && p.cp.beforeEpoch(ctx, got) {
-		return nil, domain.ErrTokenRevoked()
-	}
-	return got, err
+	return p.cp.epoch().check(ctx, got, err)
 }
 
 // cellPlatformAccessTokens verifies an access token the platform project's

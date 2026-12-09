@@ -120,8 +120,35 @@ func TestControlPlaneDatabaseOnTheServersSchema(t *testing.T) {
 	assert.Equal(t, "app", source, "without pg_cron the control plane beats")
 	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_epoch SET epoch = epoch + 1, at = now() WHERE id`)
 	require.NoError(t, err)
-	st = p.probe(ctx)
-	assert.WithinDuration(t, time.Now(), st.epochAt, time.Minute, "a raised epoch reaches the cell")
+	p.probe(ctx)
+	epoch, err := p.EpochAt(ctx)
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now(), epoch, time.Minute, "a raised epoch reaches the cell")
+}
+
+// TestAColdCellReadsTheEpochWhereItReadsCredentials: an instance that has
+// read no epoch yet, its copy unreachable, reads the epoch on the primary,
+// where it reads credentials then; with neither readable there is no epoch.
+func TestAColdCellReadsTheEpochWhereItReadsCredentials(t *testing.T) {
+	ctx := context.Background()
+	dsn, admin := migratedDSN(t)
+	require.NoError(t, migrate(ctx, Config{Cells: []string{"us1"}, Directory: dsn}))
+	_, err := admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_epoch SET epoch = epoch + 1, at = now() WHERE id`)
+	require.NoError(t, err)
+	const unreachable = "postgres://nobody@127.0.0.1:1/none?connect_timeout=1"
+
+	p := newPlatform(Config{Self: "us1", PlatformDSN: unreachable, PlatformPrimaryDSN: dsn})
+	p.probeLoop.Do(func() {})
+	assert.True(t, p.Source(ctx).Primary, "credentials are read on the primary")
+	epoch, err := p.EpochAt(ctx)
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now(), epoch, time.Minute)
+
+	down := newPlatform(Config{Self: "us1", PlatformDSN: unreachable, PlatformPrimaryDSN: unreachable})
+	down.probeLoop.Do(func() {})
+	_, err = down.EpochAt(ctx)
+	assert.ErrorIs(t, err, ErrPlatformUnavailable())
+
 }
 
 // TestOutboxQueuesDurablyAndSendsEachEventOnce: a cell's queue keeps what it

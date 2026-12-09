@@ -132,6 +132,10 @@ type Platform struct {
 	// background: a request never waits for a read across regions.
 	primaryState   atomic.Pointer[primaryProbe]
 	primaryProbing atomic.Bool
+	// epoch is the highest platform epoch a read of either database gave: it
+	// is only ever raised, so a read that fails later does not lose it.
+	epoch   atomic.Pointer[time.Time]
+	epochMu sync.Mutex
 
 	confirm confirmer
 
@@ -153,8 +157,6 @@ type platformState struct {
 	staleMs int64
 	// dbBeat says the database writes the heartbeat (pg_cron).
 	dbBeat bool
-	// epochAt is when the platform epoch was last raised.
-	epochAt time.Time
 	// primaryDownFor is how long the primary's probes have failed in a row,
 	// zero while it answers or is not known.
 	primaryDownFor time.Duration
@@ -366,10 +368,40 @@ func (src PlatformSource) Annotate(span trace.Span) {
 	)
 }
 
-// EpochAt is when the platform epoch was last raised: a platform credential
-// issued before it is refused.
-func (p *Platform) EpochAt(ctx context.Context) time.Time {
-	return p.current(ctx).epochAt
+// EpochAt is when the platform epoch was last raised, the highest either
+// database gave this instance: a platform credential issued before it is
+// refused. While none gave one (a cold instance whose copy cannot be read),
+// the primary is read for it, as the credential is; an error means no epoch
+// could be read, and the credential is answered 503.
+func (p *Platform) EpochAt(ctx context.Context) (time.Time, error) {
+	p.current(ctx)
+	if e := p.epoch.Load(); e != nil {
+		return *e, nil
+	}
+	p.epochMu.Lock()
+	defer p.epochMu.Unlock()
+	if e := p.epoch.Load(); e != nil {
+		return *e, nil
+	}
+	b := p.readBeat(context.WithoutCancel(ctx), p.primaryPool, PlatformReadTimeout)
+	p.storePrimary(b)
+	if b.err != nil {
+		return time.Time{}, ErrPlatformUnavailable()
+	}
+	return *p.epoch.Load(), nil
+}
+
+// seeEpoch keeps at if it is the highest epoch read yet.
+func (p *Platform) seeEpoch(at time.Time) {
+	for {
+		seen := p.epoch.Load()
+		if seen != nil && !at.After(*seen) {
+			return
+		}
+		if p.epoch.CompareAndSwap(seen, &at) {
+			return
+		}
+	}
 }
 
 func (p *Platform) current(ctx context.Context) platformState {
@@ -432,9 +464,9 @@ func (p *Platform) storePrimary(b heartbeatRead) {
 	p.primaryState.Store(pr)
 }
 
-// heartbeatRead is one database's heartbeat row and epoch.
+// heartbeatRead is one database's heartbeat row.
 type heartbeatRead struct {
-	at, epochAt time.Time
+	at time.Time
 	// ageMs is the row's age by that database's own clock.
 	ageMs  int64
 	dbBeat bool
@@ -473,8 +505,12 @@ func (p *Platform) readBeat(ctx context.Context, open func(context.Context) (*pg
 	if source != nil {
 		out.dbBeat = *source == "db"
 	}
-	if epochAt != nil {
-		out.epochAt = *epochAt
+	if out.err == nil {
+		seen := time.Unix(0, 0) // no epoch row: never raised
+		if epochAt != nil {
+			seen = *epochAt
+		}
+		p.seeEpoch(seen)
 	}
 	return out
 }
@@ -513,10 +549,6 @@ func (st *platformState) fold(replica heartbeatRead, primary *primaryProbe) {
 		st.staleMs = max(primary.at.Sub(replica.at).Milliseconds(), 0)
 	default:
 		st.staleMs = -1
-	}
-	st.epochAt = replica.epochAt
-	if st.primaryOK && primary.epochAt.After(st.epochAt) {
-		st.epochAt = primary.epochAt
 	}
 }
 

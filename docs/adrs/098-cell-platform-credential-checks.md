@@ -117,6 +117,9 @@ platform epoch (`cell_platform_epoch`, runbook
 and the control plane's read side in each region refuse every platform
 session token and personal access token created before it, so platform
 accounts sign in again, and no new credential is minted for an older one.
+A cell keeps the highest epoch it has read on the copy or the writer; one
+that has read none yet reads it on the writer, and answers a platform
+credential 503 while neither can be read.
 
 Open gaps: access tokens are not covered, so a refresh grant from before the
 epoch keeps getting new ones until it ends, and role assignments made just

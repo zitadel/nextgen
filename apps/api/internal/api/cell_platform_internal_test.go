@@ -24,6 +24,7 @@ type fakePlatformData struct {
 	src        cell.PlatformSource
 	neg        map[string]bool
 	epoch      time.Time
+	epochErr   error
 	overBudget bool
 }
 
@@ -37,8 +38,8 @@ func (f *fakePlatformData) Confirm(_ cell.ConfirmKind, key string) cell.ConfirmV
 	}
 	return cell.ConfirmAsk
 }
-func (f *fakePlatformData) ConfirmedNegative(key string)      { f.neg[key] = true }
-func (f *fakePlatformData) EpochAt(context.Context) time.Time { return f.epoch }
+func (f *fakePlatformData) ConfirmedNegative(key string)               { f.neg[key] = true }
+func (f *fakePlatformData) EpochAt(context.Context) (time.Time, error) { return f.epoch, f.epochErr }
 
 // A credential the copy refuses is looked at once more on the primary; the
 // primary's answer wins, its refusal is remembered, and a primary that cannot
@@ -116,17 +117,29 @@ func TestCellPlatformConfirmsARefusalOnThePrimary(t *testing.T) {
 }
 
 // A platform credential issued before the platform epoch was last raised is
-// refused; a project's own and one without a creation time are not.
+// refused; a project's own and one without a creation time are not. While
+// no epoch can be read, a platform credential is answered 503.
 func TestCellPlatformEpochRefusesOlderPlatformCredentials(t *testing.T) {
 	ctx := context.Background()
 	epoch := time.Now().Add(-time.Minute)
-	cp := &CellPlatform{platform: &fakePlatformData{epoch: epoch}, platformProjectID: "proj_platform"}
-	assert.True(t, cp.beforeEpoch(ctx, &domain.Token{ProjectID: "proj_platform", CreatedAt: epoch.Add(-time.Second)}))
-	assert.False(t, cp.beforeEpoch(ctx, &domain.Token{ProjectID: "proj_platform", CreatedAt: epoch.Add(time.Second)}))
-	assert.False(t, cp.beforeEpoch(ctx, &domain.Token{ProjectID: "proj_other", CreatedAt: epoch.Add(-time.Second)}))
-	assert.False(t, cp.beforeEpoch(ctx, &domain.Token{ProjectID: "proj_platform"}))
-	never := &CellPlatform{platform: &fakePlatformData{epoch: time.Unix(0, 0)}, platformProjectID: "proj_platform"}
-	assert.False(t, never.beforeEpoch(ctx, &domain.Token{ProjectID: "proj_platform", CreatedAt: epoch}), "an epoch never raised refuses nothing")
+	pf := &fakePlatformData{epoch: epoch}
+	cp := &CellPlatform{platform: pf, platformProjectID: "proj_platform"}
+	refused := func(t *domain.Token) bool {
+		_, err := cp.epoch().check(ctx, t, nil)
+		return errors.Is(err, domain.ErrTokenRevoked())
+	}
+	assert.True(t, refused(&domain.Token{ProjectID: "proj_platform", CreatedAt: epoch.Add(-time.Second)}))
+	assert.False(t, refused(&domain.Token{ProjectID: "proj_platform", CreatedAt: epoch.Add(time.Second)}))
+	assert.False(t, refused(&domain.Token{ProjectID: "proj_other", CreatedAt: epoch.Add(-time.Second)}))
+	assert.False(t, refused(&domain.Token{ProjectID: "proj_platform"}))
+	pf.epoch = time.Unix(0, 0)
+	assert.False(t, refused(&domain.Token{ProjectID: "proj_platform", CreatedAt: epoch}), "an epoch never raised refuses nothing")
+
+	pf.epochErr = cell.ErrPlatformUnavailable()
+	_, err := cp.epoch().check(ctx, &domain.Token{ProjectID: "proj_platform", CreatedAt: epoch}, nil)
+	assert.ErrorIs(t, err, domain.ErrUnavailable(), "no epoch read: 503, never the credential")
+	_, err = cp.epoch().check(ctx, &domain.Token{ProjectID: "proj_other", CreatedAt: epoch}, nil)
+	assert.NoError(t, err, "a project's own credential needs no epoch")
 }
 
 // recordingTokens is a token service that names itself on every token it is

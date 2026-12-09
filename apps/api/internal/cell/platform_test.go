@@ -139,6 +139,23 @@ func TestPlatformFailClosedAfterIsConfigurable(t *testing.T) {
 	assert.False(t, st.source(2*time.Minute).FailClosed)
 }
 
+// TestPlatformKeepsTheHighestEpochItRead: an epoch is only raised, so a
+// lower one read later (a copy behind) or none (both databases unreachable)
+// does not lower it; with none read at all there is no epoch, and the
+// credential is answered 503.
+func TestPlatformKeepsTheHighestEpochItRead(t *testing.T) {
+	p := platformAt(platformState{})
+	_, err := p.EpochAt(t.Context())
+	assert.ErrorIs(t, err, ErrPlatformUnavailable(), "no epoch read yet, and the primary cannot be read")
+
+	raised := time.Now().Add(-time.Minute)
+	p.seeEpoch(raised)
+	p.seeEpoch(time.Unix(0, 0))
+	got, err := p.EpochAt(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, raised, got)
+}
+
 // TestConfirmerRemembersNegativesAndKeepsItsRate: a key the primary refused
 // is not asked again within confirmNegativeTTL, and no key past the rate.
 func TestConfirmerRemembersNegativesAndKeepsItsRate(t *testing.T) {
