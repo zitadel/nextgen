@@ -116,7 +116,7 @@ func TestOgenErrorHandlerGrantSecurityStaysCredentialNeutral(t *testing.T) {
 	t.Parallel()
 
 	const want = `{"code":"auth.unauthorized","message":"The request lacks valid authentication credentials."}`
-	require.False(t, sessionCookieOperations[api.QueryGrantsOperation])
+	require.False(t, sessionCookieOperations[api.QueryRoleAssignmentsOperation])
 
 	t.Run("missing credentials", func(t *testing.T) {
 		t.Parallel()
@@ -127,19 +127,19 @@ func TestOgenErrorHandlerGrantSecurityStaysCredentialNeutral(t *testing.T) {
 		}{
 			{
 				name: "create",
-				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/grants", strings.NewReader(`{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`)),
+				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/role_assignments", strings.NewReader(`{"principal_type":"user","principal_id":"user_1","role":"viewer"}`)),
 			},
 			{
 				name: "get",
-				req:  httptest.NewRequest(http.MethodGet, "/projects/proj_1/grants/asgn_1", nil),
+				req:  httptest.NewRequest(http.MethodGet, "/projects/proj_1/role_assignments/asgn_1", nil),
 			},
 			{
 				name: "delete",
-				req:  httptest.NewRequest(http.MethodDelete, "/projects/proj_1/grants/asgn_1", nil),
+				req:  httptest.NewRequest(http.MethodDelete, "/projects/proj_1/role_assignments/asgn_1", nil),
 			},
 			{
 				name: "query",
-				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/grants/query", strings.NewReader(`{}`)),
+				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/role_assignments/query", strings.NewReader(`{}`)),
 			},
 		}
 		for _, tc := range tests {
@@ -164,11 +164,11 @@ func TestOgenErrorHandlerGrantSecurityStaysCredentialNeutral(t *testing.T) {
 		}{
 			{
 				name: "create",
-				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/grants", strings.NewReader(`{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`)),
+				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/role_assignments", strings.NewReader(`{"principal_type":"user","principal_id":"user_1","role":"viewer"}`)),
 			},
 			{
 				name: "query",
-				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/grants/query", strings.NewReader(`{}`)),
+				req:  httptest.NewRequest(http.MethodPost, "/projects/proj_1/role_assignments/query", strings.NewReader(`{}`)),
 			},
 		}
 		for _, tc := range tests {
@@ -235,10 +235,10 @@ var dualSchemeRequests = []struct {
 	path   string
 	body   string
 }{
-	{"grant create", http.MethodPost, "/projects/proj_1/grants", `{"principal_type":"user","principal_id":"user_1","relation":"viewer"}`},
-	{"grant get", http.MethodGet, "/projects/proj_1/grants/asgn_1", ""},
-	{"grant delete", http.MethodDelete, "/projects/proj_1/grants/asgn_1", ""},
-	{"grant query", http.MethodPost, "/projects/proj_1/grants/query", `{}`},
+	{"grant create", http.MethodPost, "/projects/proj_1/role_assignments", `{"principal_type":"user","principal_id":"user_1","role":"viewer"}`},
+	{"grant get", http.MethodGet, "/projects/proj_1/role_assignments/asgn_1", ""},
+	{"grant delete", http.MethodDelete, "/projects/proj_1/role_assignments/asgn_1", ""},
+	{"grant query", http.MethodPost, "/projects/proj_1/role_assignments/query", `{}`},
 	{"users query", http.MethodPost, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/users/query", `{}`},
 	{"teams query", http.MethodPost, "/projects/proj_1/teams/query", `{}`},
 	{"team get", http.MethodGet, "/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/team_1", ""},
@@ -271,10 +271,10 @@ func TestOgenErrorHandlerDualSchemeInvalidCookieStaysCredentialNeutral(t *testin
 
 	const want = `{"code":"auth.unauthorized","message":"The request lacks valid authentication credentials."}`
 	for _, op := range []api.OperationName{
-		api.CreateGrantOperation,
-		api.GetGrantOperation,
-		api.DeleteGrantOperation,
-		api.QueryGrantsOperation,
+		api.CreateRoleAssignmentOperation,
+		api.GetRoleAssignmentOperation,
+		api.DeleteRoleAssignmentOperation,
+		api.QueryRoleAssignmentsOperation,
 		api.QueryUsersOperation,
 		api.QueryTeamsOperation,
 		api.SearchOperation,

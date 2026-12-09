@@ -93,7 +93,7 @@ func TestEventToAPI_InvitationPayloads(t *testing.T) {
 	}{
 		{"created", domain.EventTypeInvitationCreated, domain.InvitationCreatedPayload{
 			Type:                 "project_member",
-			ProjectMember:        &domain.InvitationProjectMemberPayload{Relation: "admin"},
+			ProjectMember:        &domain.InvitationProjectMemberPayload{Role: "admin"},
 			JourneyID:            "journey_1",
 			ReplacesInvitationID: "inv_0",
 			ExpiresAt:            now.Add(72 * time.Hour),

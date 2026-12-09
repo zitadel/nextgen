@@ -79,8 +79,8 @@
       "event": {
         "description": "View events."
       },
-      "grant": {
-        "description": "Manage access grants."
+      "role-assignment": {
+        "description": "Assign roles on a project to users and teams."
       },
       "project": {
         "description": "View and update projects."

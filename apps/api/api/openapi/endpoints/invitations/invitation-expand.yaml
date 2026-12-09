@@ -6,7 +6,7 @@ description: |
     reference. It is null when a project secret created the invitation. The
     property is omitted when not requested.
 
-    It needs no permission beyond listing: like the user on a grant, the
+    It needs no permission beyond listing: like the user on a role assignment, the
     reference carries only `user_id`, `identifier` and `display`, never the
     user's record.
 enum:

@@ -26,13 +26,13 @@ func TestAdmitCellPersonHoldsAHopToWhatThePersonMayCall(t *testing.T) {
 	require.True(t, errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied), "got %v", err)
 
 	// A Console operation is the session person's.
-	require.NoError(t, admitCellPerson(api.CreateGrantOperation, []string{"grant.write"}, session))
+	require.NoError(t, admitCellPerson(api.CreateRoleAssignmentOperation, []string{"role_assignment.write"}, session))
 	require.NoError(t, admitCellPerson(api.GetUserOperation, []string{"user.read"}, session))
 
 	// A limited person (an access token) keeps its scopes as the ceiling.
 	limited := cell.Person{User: "user_a", Home: "proj_platform", Limited: true, Ceiling: []string{"user.read"}}
 	require.NoError(t, admitCellPerson(api.GetUserOperation, []string{"user.read"}, limited))
-	require.Error(t, admitCellPerson(api.CreateGrantOperation, []string{"grant.write"}, limited))
+	require.Error(t, admitCellPerson(api.CreateRoleAssignmentOperation, []string{"role_assignment.write"}, limited))
 }
 
 // TestCellPersonBearerFailureAsksForSignInOnlyForABadCredential: a bearer

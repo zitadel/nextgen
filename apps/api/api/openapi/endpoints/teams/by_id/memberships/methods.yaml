@@ -5,7 +5,7 @@ post:
     Adds an existing user of the team's project to the team as an active member.
 
     The caller needs the `admin` role on the team's project: a member of a team
-    that owns a project, or that holds a grant, gets that team's role.
+    that owns a project, or that holds a role assignment, gets that team's role.
 
     The request is idempotent. Adding a user who is already an active member
     answers `201` with the membership and changes nothing. Adding a user who
@@ -19,7 +19,7 @@ post:
     A membership confers the team's roles
     ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7).
     For a team of the deployment's platform project, the caller must hold, on
-    every project the team owns or holds a grant on, at least the role it gives
+    every project the team owns or holds a role assignment on, at least the role it gives
     (owning a project gives admin), or the call answers `403` with
     `details.details.reason` `target_holds_more`; to a team that owns a
     project, only one of its active members or an operator adds a member, not

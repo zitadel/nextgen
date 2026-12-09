@@ -41,7 +41,7 @@ Runtime resources:
 | `team`    | list, get, create, update, deactivate | `POST /teams/query`, `/teams/{id}`              |
 | `session` | list, get, revoke                     | `POST /sessions/query`, `DELETE /sessions/{id}` |
 | `event`   | list, get                             | `GET /events`, `GET /events/{event_id}`         |
-| `grant`   | list, get, create, delete             | `POST /grants/query`, `/grants/{grant_id}`      |
+| `role-assignment` | list, get, create, delete | `POST /role_assignments/query`, `/role_assignments/{role_assignment_id}` |
 | `project` | list, get, update                     | `POST /projects/query`, `/projects/{id}`        |
 
 Configuration resources, read-only — they are authored as files and shipped

@@ -10,7 +10,7 @@ get:
     method and owning team.
 
     Authenticate with the project secret, or with the session of a signed-in
-    person who holds a grant on the project.
+    person who holds a role assignment on the project.
   tags:
     - Platform
   security:
@@ -19,7 +19,7 @@ get:
         # browser-plane preview secret, so it cannot gate an operator read
         # until ADR 036 splits the credential planes into distinct schemes.
         - project.write
-    # A signed-in person holding a grant on the project (root ADR 053 §6):
+    # A signed-in person holding a role assignment on the project (root ADR 053 §6):
     # `GET /platform/me/projects` lists it for them, so they must be able to
     # open it. Authorization is the same project check the secret goes
     # through, evaluated for the session's user principal.

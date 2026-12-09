@@ -100,7 +100,7 @@ function InviteForm({
     // Unreachable from the form, whose only submit button is disabled until a
     // role is picked; it narrows the type.
     if (!relation) return;
-    onCreated(await createProjectInvitation(projectId, { relation, name: name.trim() }));
+    onCreated(await createProjectInvitation(projectId, { role: relation, name: name.trim() }));
   }, "The invitation could not be created.");
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -146,17 +146,17 @@ function InviteForm({
             }}
           >
             {PROJECT_ROLES.map((role) => {
-              const itemId = `${id}-${role.relation}`;
+              const itemId = `${id}-${role.role}`;
               return (
                 // A plain label, not `FieldLabel`: around a `Field` that one
                 // draws a choice card, and the design draws bare radios.
                 <label
-                  key={role.relation}
+                  key={role.role}
                   htmlFor={itemId}
                   className="flex cursor-pointer items-start gap-3"
                 >
                   <RadioGroupItem
-                    value={role.relation}
+                    value={role.role}
                     id={itemId}
                     // Named by the role alone; what it allows is its description.
                     aria-labelledby={`${itemId}-label`}

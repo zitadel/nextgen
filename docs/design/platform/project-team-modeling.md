@@ -76,7 +76,7 @@ scope for this guide and belongs to [#333](https://github.com/zitadel/nextgen/is
 ### Project
 
 A Project is the top-level identity/auth boundary. It contains users, teams,
-memberships, apps, IdPs, sessions, flows, policies, roles/grants, branding, and
+memberships, apps, IdPs, sessions, flows, policies, roles/role assignments, branding, and
 declared issuers for one identity space.
 
 Choose a separate Project when the boundary should be independently owned,

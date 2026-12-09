@@ -60,7 +60,7 @@ func TestControlPlaneServesAProjectsLifecycle(t *testing.T) {
 		{http.MethodPatch, "/projects/proj_1", true},
 		{http.MethodGet, "/projects/proj_1/members", true},
 		{http.MethodPost, "/projects/proj_1/claim/init", true},
-		{http.MethodPost, "/projects/proj_1/grants/query", true},
+		{http.MethodPost, "/projects/proj_1/role_assignments/query", true},
 		{http.MethodDelete, "/projects/proj_1/invitations/inv_1", true},
 		{http.MethodGet, "/projects/proj_1/users/usr_1", false},
 		{http.MethodPost, "/projects/proj_1/teams/query", false},

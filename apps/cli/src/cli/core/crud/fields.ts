@@ -417,7 +417,7 @@ const parsePair = (
 
 /**
  * Whether a run made of required flags alone may still be an incomplete body.
- * A nested object can carry rules the required list cannot — a grant names
+ * A nested object can carry rules the required list cannot — a role assignment names
  * exactly one of `user` and `team` — and a field without a flag cannot be
  * given that way at all. Such a command offers no generated flags-only
  * example; its registry entry may declare one that is complete.

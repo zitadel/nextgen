@@ -140,8 +140,8 @@ included.
 | Chain | Starts with | Ends with |
 |-------|-------------|-----------|
 | A sign-in | `auth.request.created` at the OAuth authorization endpoint, else the first `auth.attempt.created` of the login flow | `session.established` and `auth.token.issued` of the handoff exchange, or the `auth.token.issued` of the code's redemption |
-| An invitation | `invitation.created` | `invitation.accepted` with its `authz.granted`, `invitation.rejected`, or `invitation.cancelled`; a replacement stays in the chain |
-| A project claim | the init's `request.api` | the completion's `authz.granted` |
+| An invitation | `invitation.created` | `invitation.accepted` with its `role_assignment.created`, `invitation.rejected`, or `invitation.cancelled`; a replacement stays in the chain |
+| A project claim | the init's `request.api` | the completion's `role_assignment.created` |
 
 An event of a request that reads no carrier has none: `request_id` joins the
 events of that request. A session and a token are no carriers, so what they
@@ -164,13 +164,13 @@ event's payload equals its `correlation_id`.
   `auth.sso.exchange.succeeded`.
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
-- A grant to a user: `authz.granted`, `authz.revoked`.
+- A role assignment to a user: `role_assignment.created`, `role_assignment.deleted`.
 - A user's membership of a team: `team.membership.updated`.
 - A policy decision on the password of an existing user:
   `policy.evaluate.denied`, `policy.evaluate.allowed`.
 
 An event of these types that concerns no user leaves it empty: an anonymous
-session, a check before the identifier resolved, a grant to a team or a key,
+session, a check before the identifier resolved, a role assignment to a team or a key,
 a policy decision at sign-up.
 `TestUserEventsSetUserID` holds the emitters to this list. The payload's
 `user_id` stays where it is.
@@ -269,15 +269,15 @@ tracked below.
 | DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to` |
 | VariableService set (one event per row written; entering and replacing are the same event, since the value is the only difference and it never appears; a value written for both kinds is two rows) | `variable.set` | `entity` | `variable` | `kind` (with `entity_id`, the row key), `secret` |
 | VariableService delete, a `null` in a patch, or a secret patched without a kind clearing its preview value (one event per row actually removed; a name the project did not hold emits nothing) | `variable.removed` | `entity` | `variable` | `kind` (no `secret`: a removal learns nothing about the row) |
-| Project create seed `CreateAuthzAssignment` (sk_proj) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| GrantService create (`CreateAuthzAssignment` for user/team on project.viewer, editor, or admin) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| GrantService revoke (`RevokeAuthzAssignment`) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| `DeleteUserByID` revoking the user's assignments (`RevokeAuthzAssignmentsByPrincipal`; one event per assignment, on its own project) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| `deleteTeamMembership` revoking the user's assignments limited to the team (`RevokeAuthzAssignment`; one event per assignment) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| Startup reconcile of the platform operators configuration (`CreateAuthzAssignment` / `RevokeAuthzAssignment` on the platform operator relation, [ADR 075](../../adrs/075-platform-operators.md)); actor type `system` | `authz.granted`, `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
+| Project create seed `CreateAuthzAssignment` (sk_proj) | `role_assignment.created` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| RoleAssignmentService create (`CreateAuthzAssignment` for user/team on project.viewer, editor, or admin) | `role_assignment.created` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| RoleAssignmentService revoke (`RevokeAuthzAssignment`) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| `DeleteUserByID` revoking the user's assignments (`RevokeAuthzAssignmentsByPrincipal`; one event per assignment, on its own project) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| `deleteTeamMembership` revoking the user's assignments limited to the team (`RevokeAuthzAssignment`; one event per assignment) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| Startup reconcile of the platform operators configuration (`CreateAuthzAssignment` / `RevokeAuthzAssignment` on the platform operator relation, [ADR 075](../../adrs/075-platform-operators.md)); actor type `system` | `role_assignment.created`, `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
 | InvitationService create, and the new row of a replace | `invitation.created` | `admin` | `invitation` | `type` and its object (`project_member` with `relation`), `journey_id`, `replaces_invitation_id`, `expires_at`; never the metadata or the token |
 | InvitationService cancel of a pending invitation, and the original a replace deletes | `invitation.cancelled` | `admin` | `invitation` | `journey_id`, `reason` (`cancelled` or `replaced`), `replaced_by_invitation_id` |
-| InvitationService accept, sharing its `request_id` with the grant service's `authz.granted` and `authz.revoked` when it writes any (none when the user already holds an identical active grant) | `invitation.accepted` | `admin` | `invitation` | `type` and its object, `journey_id`, `user_id` (secondary) |
+| InvitationService accept, sharing its `request_id` with the role assignment service's `role_assignment.created` and `role_assignment.deleted` when it writes any (none when the user already holds an identical active role assignment) | `invitation.accepted` | `admin` | `invitation` | `type` and its object, `journey_id`, `user_id` (secondary) |
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |

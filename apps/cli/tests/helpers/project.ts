@@ -1308,7 +1308,7 @@ export class ScaffoldedApp {
    * @returns The invitation's id.
    */
   async invite(): Promise<string> {
-    const result = await this.cli(["invitation", "create", "--relation", "viewer", "--json"]);
+    const result = await this.cli(["invitation", "create", "--role", "viewer", "--json"]);
     expect(result, "invitation create should have succeeded").toSucceed();
     return this.envelopeOf<{ id: string }>(result).data.id;
   }

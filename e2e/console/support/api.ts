@@ -17,16 +17,16 @@ const CSRF_HEADER = "X-Zitadel-CSRF";
 /**
  * Makes a seeded user an admin of the instance's project.
  *
- * A seeded user can sign in to the console but holds no grant, and the console
+ * A seeded user can sign in to the console but holds no role, and the console
  * lists only the projects a person can act on (`GET /users/me/projects`,
  * #1237) — so without this the project pill and the Projects screen are
- * honestly empty. The grant is one a project's Members page lists.
+ * honestly empty. The role assignment is one a project's Members page lists.
  */
-export async function grantProjectAdmin(zitadel: ConnectedZitadel, userId: string): Promise<void> {
+export async function assignProjectAdmin(zitadel: ConnectedZitadel, userId: string): Promise<void> {
   await withErrorBody(
-    zitadel.api.createGrant(zitadel.handle.projectId, {
+    zitadel.api.createRoleAssignment(zitadel.handle.projectId, {
       user: { user_id: userId },
-      relation: "admin",
+      role: "admin",
     }),
   );
 }
@@ -36,7 +36,7 @@ export async function grantProjectAdmin(zitadel: ConnectedZitadel, userId: strin
  * the endpoints `zitadel claim` uses: `claim/init` with the project secret
  * from the test process, then `claim/complete` on the page's session cookie
  * and its CSRF token. The claimer is then admin through the owning team. A
- * project must be claimed before it grants a platform user (ADR 054 §4).
+ * project must be claimed before it assigns a role to a platform user (ADR 054 §4).
  *
  * The lane runs without retries, so a second attempt would find the project
  * already claimed.

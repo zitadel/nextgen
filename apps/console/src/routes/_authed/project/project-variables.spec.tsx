@@ -33,8 +33,8 @@ beforeEach(() =>
         updated_at: "2026-07-08T09:00:00Z",
       }),
     ),
-    http.post(`http://localhost/api/v1/projects/:projectId/grants/query`, () =>
-      HttpResponse.json({ grants: [] }),
+    http.post(`http://localhost/api/v1/projects/:projectId/role_assignments/query`, () =>
+      HttpResponse.json({ role_assignments: [] }),
     ),
     http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
       HttpResponse.json({ deployments: [], next_page_token: null }),

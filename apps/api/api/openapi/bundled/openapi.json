@@ -98,8 +98,8 @@
       "description": "Previews are the preview URLs that are live. A deployment to a URL\nmatching one of the project's preview patterns creates or renews its\npreview. These operations list previews and remove one before it expires.\n"
     },
     {
-      "name": "Grants",
-      "description": "Grants give a user or a team the project.viewer, project.editor or\nproject.admin role on a project. These operations create, get, query and\nrevoke grants. There is no operation to change a grant's role yet.\n"
+      "name": "Role assignments",
+      "description": "Role assignments give a user or a team the project.viewer, project.editor or\nproject.admin role on a project. These operations create, get, query and\ndelete role assignments. There is no operation to change an assignment's\nrole yet.\n"
     },
     {
       "name": "Invitations",
@@ -580,7 +580,7 @@
         "operationId": "deleteUser",
         "x-zitadel-cli": "user delete",
         "summary": "Delete a user by ID",
-        "description": "Deletes a user, removes them from every team they belong to, and revokes\nevery grant they hold, on any project.\n\nThe user is removed, not deactivated, and the deletion emits `user.deleted`,\nplus `authz.revoked` for each grant on that grant's project.\nWith a project secret the request is idempotent: deleting a user that exists\nin no project succeeds without changing anything. Deleting the last active\nmember of a project's owning team returns 409 `proj.last_owner` and changes\nnothing.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only an operator may call it there (reason `operators_only`); on a\ndeployment that names no operator, its admins may, under the same check. A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n",
+        "description": "Deletes a user, removes them from every team they belong to, and revokes\nevery role assignment they hold, on any project.\n\nThe user is removed, not deactivated, and the deletion emits `user.deleted`,\nplus `role_assignment.deleted` for each role assignment, on its project.\nWith a project secret the request is idempotent: deleting a user that exists\nin no project succeeds without changing anything. Deleting the last active\nmember of a project's owning team returns 409 `proj.last_owner` and changes\nnothing.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only an operator may call it there (reason `operators_only`); on a\ndeployment that names no operator, its admins may, under the same check. A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n",
         "tags": [
           "Users"
         ],
@@ -2018,7 +2018,7 @@
         "x-zitadel-returns-secret": true,
         "x-zitadel-agent-note": "Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.",
         "summary": "Create a personal access token",
-        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's grants at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword`), while its owner is not active, and when its owner is\ndeleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Neither creates one when its session\nsigned in before the person's current password was set: after a password\nset, the person signs in again first. Created with an access token, the\nPAT holds no scope that token lacks, and its record names the token's\nclient. A personal access token never creates another. The person must be\nhomed in the platform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
+        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's role assignments at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword`), while its owner is not active, and when its owner is\ndeleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Neither creates one when its session\nsigned in before the person's current password was set: after a password\nset, the person signs in again first. Created with an access token, the\nPAT holds no scope that token lacks, and its record names the token's\nclient. A personal access token never creates another. The person must be\nhomed in the platform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
         "tags": [
           "Users"
         ],
@@ -2258,7 +2258,7 @@
         "operationId": "listMyProjects",
         "x-zitadel-self": true,
         "summary": "List the projects I can act on",
-        "description": "Lists the projects the signed-in user can act on: those they hold an active\ngrant on, either directly or through a team they are a member of. For a\nplatform operator, someone who runs the deployment, that is every project of\nthe deployment. Ordered by project ID unless `order` asks for creation\ntime, and paged with an opaque cursor.\n\nThis is not the same question as `queryProjects` (`POST /projects/query`), which answers with the one\nproject the calling credential is bound to. Here the person signed in is\nthe caller and the grants are the answer, so the list spans projects.\n\nWith `name_contains`, only the projects whose name contains that text are\nlisted. The search runs on the server together with the grants, so it\nreaches every project the user can act on, however many there are, and\npages like the full list.\n\nWith `project_id`, the projects are listed only when the session belongs to\nthat project. It names the project the session was signed in to, not one to\nlist.\n\nWith `exclude_platform`, the deployment's reserved platform project is left\nout: the project the console signs in to, which holds the console's\naccounts rather than an application's users. A deployment without one lists\nthe same projects either way.\n\nA token issued for the person reads the projects too, when it carries\n`project.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Lists the projects the signed-in user can act on: those they hold an active\nrole assignment on, either directly or through a team they are a member of. For a\nplatform operator, someone who runs the deployment, that is every project of\nthe deployment. Ordered by project ID unless `order` asks for creation\ntime, and paged with an opaque cursor.\n\nThis is not the same question as `queryProjects` (`POST /projects/query`), which answers with the one\nproject the calling credential is bound to. Here the person signed in is\nthe caller and the role assignments are the answer, so the list spans projects.\n\nWith `name_contains`, only the projects whose name contains that text are\nlisted. The search runs on the server together with the role assignments, so it\nreaches every project the user can act on, however many there are, and\npages like the full list.\n\nWith `project_id`, the projects are listed only when the session belongs to\nthat project. It names the project the session was signed in to, not one to\nlist.\n\nWith `exclude_platform`, the deployment's reserved platform project is left\nout: the project the console signs in to, which holds the console's\naccounts rather than an application's users. A deployment without one lists\nthe same projects either way.\n\nA token issued for the person reads the projects too, when it carries\n`project.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Projects"
         ],
@@ -3454,7 +3454,7 @@
         "x-zitadel-cli": "project get",
         "x-zitadel-control-plane": true,
         "summary": "Get a project by ID",
-        "description": "Returns a project's current state: its name, origins, password hashing\nmethod and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a grant on the project.\n",
+        "description": "Returns a project's current state: its name, origins, password hashing\nmethod and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a role assignment on the project.\n",
         "tags": [
           "Projects"
         ],
@@ -3597,7 +3597,7 @@
         "x-zitadel-control-plane": true,
         "x-zitadel-agent-note": "The people who run the deployment, its platform operators, can act on every project and are not listed.",
         "summary": "List the members of a project",
-        "description": "Lists the people who have a role on a project, with each person's strongest\nrole and how they hold it.\n\nA person appears once, with their strongest `relation` (`viewer`, `editor`\nor `admin`; a stronger role includes the weaker ones) and one entry in\n`sources` per way they hold that role:\n\n- `owning_team`: an active member of the team that owns the project, the\n  team a claim attaches the project to. It holds `admin`. Removing a grant\n  does not remove this access. It ends only when the person leaves the\n  team or the project changes owner.\n- `grant`: an unexpired grant on the project, which is a role given to the\n  person (`grant_id` only) or to a team they are an active member of\n  (`grant_id` and `team`). Revoking that grant removes this source.\n\nGrants of a weaker role than the person's strongest are not in `sources`;\nthey still show in the project's grants (`queryGrants`,\n`POST /projects/{project_id}/grants/query`).\n\nPass `relation` to list only the people whose strongest role is at least\nthat strong: `relation=admin` lists the people who can administer the\nproject.\n\nFor those two sources the list follows the authorization check. A person\nwho left a team, or whose team or user was deactivated, is not listed\nthrough it. Expired\ngrants are left out. Like the check, a direct user grant requires an\nactive user, so a suspended person's direct grant is not listed.\n\nThe people who run the deployment, its platform operators, can act on\nevery project and are not listed: they hold no role on the project itself.\n\nEvery caller who passes the project read check sees every listed person\nand every team name on `sources`. Co-membership no longer filters the\nroster.\n\nThe list is ordered by `user_id` and paginated with `page_token`.\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can read the project.\n",
+        "description": "Lists the people who have a role on a project, with each person's strongest\nrole and how they hold it.\n\nA person appears once, with their strongest `role` (`viewer`, `editor`\nor `admin`; a stronger role includes the weaker ones) and one entry in\n`sources` per way they hold that role:\n\n- `owning_team`: an active member of the team that owns the project, the\n  team a claim attaches the project to. It holds `admin`. Removing a role assignment\n  does not remove this access. It ends only when the person leaves the\n  team or the project changes owner.\n- `role_assignment`: an unexpired role assignment on the project, which is a role given to the\n  person (`role_assignment_id` only) or to a team they are an active member of\n  (`role_assignment_id` and `team`). Revoking that role assignment removes this source.\n\nRole assignments of a weaker role than the person's strongest are not in `sources`;\nthey still show in the project's role assignments (`queryRoleAssignments`,\n`POST /projects/{project_id}/role_assignments/query`).\n\nPass `role` to list only the people whose strongest role is at least\nthat strong: `role=admin` lists the people who can administer the\nproject.\n\nFor those two sources the list follows the authorization check. A person\nwho left a team, or whose team or user was deactivated, is not listed\nthrough it. Expired\nrole assignments are left out. Like the check, a direct user role assignment requires an\nactive user, so a suspended person's direct role assignment is not listed.\n\nThe people who run the deployment, its platform operators, can act on\nevery project and are not listed: they hold no role on the project itself.\n\nEvery caller who passes the project read check sees every listed person\nand every team name on `sources`. Co-membership no longer filters the\nroster.\n\nThe list is ordered by `user_id` and paginated with `page_token`.\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can read the project.\n",
         "tags": [
           "Projects"
         ],
@@ -3617,7 +3617,7 @@
             }
           },
           {
-            "name": "relation",
+            "name": "role",
             "in": "query",
             "required": false,
             "description": "Only the people whose strongest role is at least this strong. Absent\nlists everyone with a role.\n",
@@ -6349,7 +6349,7 @@
         "operationId": "deactivateTeam",
         "x-zitadel-cli": "team deactivate",
         "summary": "Deactivate a team",
-        "description": "Deactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /projects/{project_id}/teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active member of a team that owns\na project is refused with `409 proj.last_owner`, which names those\nprojects: add another member to that team first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by an operator (`403 team.permission_denied`, reason\n`operators_only`).\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a grant on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n",
+        "description": "Deactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /projects/{project_id}/teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active member of a team that owns\na project is refused with `409 proj.last_owner`, which names those\nprojects: add another member to that team first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by an operator (`403 team.permission_denied`, reason\n`operators_only`).\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n",
         "tags": [
           "Teams"
         ],
@@ -6525,7 +6525,7 @@
       "post": {
         "operationId": "createTeamMembership",
         "summary": "Create a team membership",
-        "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project: a member of a team\nthat owns a project, or that holds a grant, gets that team's role.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nA membership confers the team's roles\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a grant on, at least the role it gives\n(owning a project gives admin), or the call answers `403` with\n`details.details.reason` `target_holds_more`; to a team that owns a\nproject, only one of its active members or an operator adds a member, not\nan admin of the team's own project (reason `owning_team_members_only`).\nThe one exception: on a deployment that names no operator, an admin of\nthe platform project adds a member to such a team that has no active\nmember ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8),\nand the request's events carry `metadata.authorization.path`\n`owning_team_recovery`. A team of any other project is that project's to\nmanage.\n",
+        "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project: a member of a team\nthat owns a project, or that holds a role assignment, gets that team's role.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nA membership confers the team's roles\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a role assignment on, at least the role it gives\n(owning a project gives admin), or the call answers `403` with\n`details.details.reason` `target_holds_more`; to a team that owns a\nproject, only one of its active members or an operator adds a member, not\nan admin of the team's own project (reason `owning_team_members_only`).\nThe one exception: on a deployment that names no operator, an admin of\nthe platform project adds a member to such a team that has no active\nmember ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8),\nand the request's events carry `metadata.authorization.path`\n`owning_team_recovery`. A team of any other project is that project's to\nmanage.\n",
         "tags": [
           "Teams"
         ],
@@ -6628,7 +6628,7 @@
       "delete": {
         "operationId": "deleteTeamMembership",
         "summary": "Delete a team membership",
-        "description": "Removes a user from a team, and revokes the user's grants that are limited to that team.\n\nThe caller needs the `admin` role on the team's project. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and an `authz.revoked` event for each\nrevoked grant.\n\nRemoving the last active member of a team that owns a project is refused\nwith `409 proj.last_owner`, which names those projects: add another member\nto the team with `createTeamMembership` (`POST /projects/{project_id}/teams/{team_id}/memberships`),\nthen try again.\n\nRemoving a member ends the roles the team gave them, so it is held to the\nrule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a grant on, at least the role it\ngives (reason `target_holds_more`), and from a team that owns a project\nonly one of its active members or an operator removes a member (reason\n`owning_team_members_only`), both answering `403 team.permission_denied`.\n",
+        "description": "Removes a user from a team, and revokes the user's role assignments that are limited to that team.\n\nThe caller needs the `admin` role on the team's project. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and a `role_assignment.deleted` event for each\nrevoked role assignment.\n\nRemoving the last active member of a team that owns a project is refused\nwith `409 proj.last_owner`, which names those projects: add another member\nto the team with `createTeamMembership` (`POST /projects/{project_id}/teams/{team_id}/memberships`),\nthen try again.\n\nRemoving a member ends the roles the team gave them, so it is held to the\nrule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a role assignment on, at least the role it\ngives (reason `target_holds_more`), and from a team that owns a project\nonly one of its active members or an operator removes a member (reason\n`owning_team_members_only`), both answering `403 team.permission_denied`.\n",
         "tags": [
           "Teams"
         ],
@@ -10134,20 +10134,20 @@
         }
       }
     },
-    "/projects/{project_id}/grants": {
+    "/projects/{project_id}/role_assignments": {
       "post": {
-        "operationId": "createGrant",
-        "x-zitadel-cli": "grant create",
+        "operationId": "createRoleAssignment",
+        "x-zitadel-cli": "role-assignment create",
         "x-zitadel-control-plane": true,
-        "summary": "Create a grant",
-        "description": "Creates a grant that gives a user or a team the `project.viewer`, `project.editor` or `project.admin` role on a project.\n\nThe project is the one named by the `project_id` query parameter. Name the\nprincipal with `user` (`user_id` or `identifier`) or `team` (`team_id` or\n`name`). The `id` in the response (`asgn_<opaque>`) is the grant ID that\n`getGrant` (`GET /projects/{project_id}/grants/{grant_id}`) and `deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) take. Owning-team (`project.team`) grants are not\ncreated here: a claim, which attaches a project to a team, creates them.\n\nAn unrevoked grant with the same principal and relation holds that binding\neven after `expires_at`. Revoke it with `deleteGrant` before you create it\nagain.\n\nCreate does not accept `expand`. The `user_id` and team locators return `201`,\nwhose `user` and `team` carry only `user_id` and `team_id`. They still answer\n`404` or `409` when the principal is missing or the grant already exists.\nCreating by `user.identifier` answers `202` with no body on every outcome.\nGranting the session caller's own user is `grant.invalid` on either user\nlocator. A `201` grant names its user or team by ID only: read it back\nwith `getGrant` for the identifier and display name. A `202` returns no\ngrant ID: find the grant with `queryGrants` (`POST /projects/{project_id}/grants/query`), filtered by `user_id`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A session caller is authorized as the signed-in person\nagainst the target project, even when the session belongs to another project.\nCookie requests follow that scheme's CSRF rules.\n",
+        "summary": "Create a role assignment",
+        "description": "Creates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or `project.admin` role on a project.\n\nThe project is the one named by the `project_id` query parameter. Name the\nprincipal with `user` (`user_id` or `identifier`) or `team` (`team_id` or\n`name`). The `id` in the response (`asgn_<opaque>`) is the role assignment ID that\n`getRoleAssignment` (`GET /projects/{project_id}/role_assignments/{role_assignment_id}`) and `deleteRoleAssignment` (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`) take. Owning-team (`project.team`) role assignments are not\ncreated here: a claim, which attaches a project to a team, creates them.\n\nAn unrevoked role assignment with the same principal and role holds that binding\neven after `expires_at`. Revoke it with `deleteRoleAssignment` before you create it\nagain.\n\nCreate does not accept `expand`. The `user_id` and team locators return `201`,\nwhose `user` and `team` carry only `user_id` and `team_id`. They still answer\n`404` or `409` when the principal is missing or the role assignment already exists.\nCreating by `user.identifier` answers `202` with no body on every outcome.\nAssigning a role to the session caller's own user is `role_assignment.invalid` on either user\nlocator. A `201` role assignment names its user or team by ID only: read it back\nwith `getRoleAssignment` for the identifier and display name. A `202` returns no\nrole assignment ID: find the role assignment with `queryRoleAssignments` (`POST /projects/{project_id}/role_assignments/query`), filtered by `user_id`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A session caller is authorized as the signed-in person\nagainst the target project, even when the session belongs to another project.\nCookie requests follow that scheme's CSRF rules.\n",
         "tags": [
-          "Grants"
+          "Role assignments"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.create"
+              "role_assignment.create"
             ]
           },
           {
@@ -10164,24 +10164,24 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/create-grant-request"
+                "$ref": "#/components/schemas/create-role-assignment-request"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "The grant was created. Returned for the `user.user_id` and team\nlocators only.\n",
+            "description": "The role assignment was created. Returned for the `user.user_id` and team\nlocators only.\n",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/grant"
+                  "$ref": "#/components/schemas/role-assignment"
                 }
               }
             }
           },
           "202": {
-            "description": "Accepted. Returned only for the `user.identifier` locator, on\nevery outcome. The server does not disclose whether a grant was\nwritten, whether one already existed, or whether the identifier\nmatched a user. Read the grant list to see the result.\n"
+            "description": "Accepted. Returned only for the `user.identifier` locator, on\nevery outcome. The server does not disclose whether a role assignment was\nwritten, whether one already existed, or whether the identifier\nmatched a user. Read the role assignment list to see the result.\n"
           },
           "400": {
             "description": "The provided parameters were not acceptable.",
@@ -10224,7 +10224,7 @@
             }
           },
           "409": {
-            "description": "An unrevoked grant with this principal and relation already\nexists on the project. Identifier create answers 202 instead. Revoke\nthe existing grant first if you need to replace it.\n",
+            "description": "An unrevoked role assignment with this principal and role already\nexists on the project. Identifier create answers 202 instead. Revoke\nthe existing role assignment first if you need to replace it.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -10244,26 +10244,26 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/createGrant-error-response"
+            "$ref": "#/components/responses/createRoleAssignment-error-response"
           }
         }
       }
     },
-    "/projects/{project_id}/grants/query": {
+    "/projects/{project_id}/role_assignments/query": {
       "post": {
-        "operationId": "queryGrants",
-        "x-zitadel-cli": "grant list",
+        "operationId": "queryRoleAssignments",
+        "x-zitadel-cli": "role-assignment list",
         "x-zitadel-control-plane": true,
         "x-zitadel-read-only": true,
-        "summary": "Query grants",
-        "description": "Returns a page of a project's grants.\n\nOnly unrevoked grants this API manages are listed, which bind a user or team\nto the viewer, editor or admin role. Expired grants are included, so a client\ncan revoke them with `deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) before it grants the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are\nnot returned. It answers a project secret, and a console session whose\nperson holds `viewer` on the project. The scope it declares is `grant.read`,\nwhich the server does not check yet.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
+        "summary": "Query role assignments",
+        "description": "Returns a page of a project's role assignments.\n\nOnly unrevoked role assignments this API manages are listed, which bind a user or team\nto the viewer, editor or admin role. Expired role assignments are included, so a client\ncan revoke them with `deleteRoleAssignment` (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`) before it assigns the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`project.team`) rows are\nnot returned. It answers a project secret, and a console session whose\nperson holds `viewer` on the project. The scope it declares is `role_assignment.read`,\nwhich the server does not check yet.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
-          "Grants"
+          "Role assignments"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.read"
+              "role_assignment.read"
             ]
           },
           {
@@ -10276,23 +10276,23 @@
           }
         ],
         "requestBody": {
-          "description": "Request to query the grants of a project.",
+          "description": "Request to query the role assignments of a project.",
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/query-grants-request"
+                "$ref": "#/components/schemas/query-role-assignments-request"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "A page of the project's grants.",
+            "description": "A page of the project's role assignments.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/query-grants-response"
+                  "$ref": "#/components/schemas/query-role-assignments-response"
                 }
               }
             }
@@ -10328,25 +10328,25 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/queryGrants-error-response"
+            "$ref": "#/components/responses/queryRoleAssignments-error-response"
           }
         }
       }
     },
-    "/projects/{project_id}/grants/{grant_id}": {
+    "/projects/{project_id}/role_assignments/{role_assignment_id}": {
       "get": {
-        "operationId": "getGrant",
-        "x-zitadel-cli": "grant get",
+        "operationId": "getRoleAssignment",
+        "x-zitadel-cli": "role-assignment get",
         "x-zitadel-control-plane": true,
-        "summary": "Get a grant by ID",
-        "description": "Returns a grant by ID, when this API manages it and it has not been revoked.\n\nThis API manages grants that bind a user or team to the viewer, editor or\nadmin role. An expired grant is still returned, so you can revoke it with\n`deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) before you grant the same binding again. Authorization still\nignores expired grants. Send `project_id` as well as the grant ID.\nMisses, revoked grants, project-secret setup rows (`sk_proj`), owning-team\n(`relation=team`) rows and grants of another project all return `404`.\n\n`expand=principal` adds envelope fields on `user` or `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
+        "summary": "Get a role assignment by ID",
+        "description": "Returns a role assignment by ID, when this API manages it and it has not been revoked.\n\nThis API manages role assignments that bind a user or team to the viewer, editor or\nadmin role. An expired role assignment is still returned, so you can revoke it with\n`deleteRoleAssignment` (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`) before you assign the same binding again. Authorization still\nignores expired role assignments. Send `project_id` as well as the role assignment ID.\nMisses, revoked role assignments, project-secret setup rows (`sk_proj`), owning-team\n(`project.team`) rows and role assignments of another project all return `404`.\n\n`expand=principal` adds envelope fields on `user` or `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
-          "Grants"
+          "Role assignments"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.read"
+              "role_assignment.read"
             ]
           },
           {
@@ -10355,7 +10355,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/grant-id"
+            "$ref": "#/components/parameters/role-assignment-id"
           },
           {
             "$ref": "#/components/parameters/project-id-path"
@@ -10364,23 +10364,23 @@
             "name": "expand",
             "in": "query",
             "required": false,
-            "description": "Extra principal fields to add onto `user` or `team`. It takes the same\nvalues and needs the same `user.read` and `team.read` scopes as\n`POST /projects/{project_id}/grants/query`.\n",
+            "description": "Extra principal fields to add onto `user` or `team`. It takes the same\nvalues and needs the same `user.read` and `team.read` scopes as\n`POST /projects/{project_id}/role_assignments/query`.\n",
             "schema": {
               "type": "array",
               "uniqueItems": true,
               "items": {
-                "$ref": "#/components/schemas/grant-expand"
+                "$ref": "#/components/schemas/role-assignment-expand"
               }
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "The grant.",
+            "description": "The role assignment.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/grant"
+                  "$ref": "#/components/schemas/role-assignment"
                 }
               }
             }
@@ -10406,7 +10406,7 @@
             }
           },
           "404": {
-            "description": "No unrevoked collaboration grant was found for the given project and\nid (including setup and owning-team rows this API does not manage).\n",
+            "description": "No unrevoked collaboration role assignment was found for the given project and\nid (including setup and owning-team rows this API does not manage).\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -10416,23 +10416,23 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/getGrant-error-response"
+            "$ref": "#/components/responses/getRoleAssignment-error-response"
           }
         }
       },
       "delete": {
-        "operationId": "deleteGrant",
-        "x-zitadel-cli": "grant delete",
+        "operationId": "deleteRoleAssignment",
+        "x-zitadel-cli": "role-assignment delete",
         "x-zitadel-control-plane": true,
-        "summary": "Delete a grant",
-        "description": "Revokes a grant this API manages and emits `authz.revoked`.\n\nA revoked grant cannot be restored: create a new one. Already-revoked, missing,\nproject-secret setup and owning-team grants return `404`. Expired grants can\nstill be revoked, so the binding can be reused.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
+        "summary": "Delete a role assignment",
+        "description": "Revokes a role assignment this API manages and emits `role_assignment.deleted`.\n\nA revoked role assignment cannot be restored: create a new one. Already-revoked, missing,\nproject-secret setup and owning-team role assignments return `404`. Expired role assignments can\nstill be revoked, so the binding can be reused.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
-          "Grants"
+          "Role assignments"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.delete"
+              "role_assignment.delete"
             ]
           },
           {
@@ -10441,7 +10441,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/grant-id"
+            "$ref": "#/components/parameters/role-assignment-id"
           },
           {
             "$ref": "#/components/parameters/project-id-path"
@@ -10449,7 +10449,7 @@
         ],
         "responses": {
           "204": {
-            "description": "The grant was revoked."
+            "description": "The role assignment was revoked."
           },
           "401": {
             "description": "Missing or invalid credentials.",
@@ -10472,7 +10472,7 @@
             }
           },
           "404": {
-            "description": "No unrevoked collaboration grant was found for the given project and\nid (including setup and owning-team rows this API does not manage).\n",
+            "description": "No unrevoked collaboration role assignment was found for the given project and\nid (including setup and owning-team rows this API does not manage).\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -10482,7 +10482,7 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/deleteGrant-error-response"
+            "$ref": "#/components/responses/deleteRoleAssignment-error-response"
           }
         }
       }
@@ -10494,14 +10494,14 @@
         "x-zitadel-control-plane": true,
         "x-zitadel-returns-secret": true,
         "summary": "Create an invitation",
-        "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`relation` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createGrant` (`POST /projects/{project_id}/grants`), and of a token its scope, `grant.create`:\nan invitation ends in a grant. A replace also needs `grant.delete` of an\naccess token issued for a person, since it deletes the original, and\n`grant.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
+        "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`role` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createRoleAssignment` (`POST /projects/{project_id}/role_assignments`), and of a token its scope, `role_assignment.create`:\nan invitation ends in a role assignment. A replace also needs `role_assignment.delete` of an\naccess token issued for a person, since it deletes the original, and\n`role_assignment.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Invitations"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.create"
+              "role_assignment.create"
             ]
           },
           {
@@ -10526,7 +10526,7 @@
                   "value": {
                     "type": "project_member",
                     "project_member": {
-                      "relation": "viewer"
+                      "role": "viewer"
                     },
                     "metadata": {
                       "name": "John Doe"
@@ -10538,7 +10538,7 @@
                   "value": {
                     "type": "project_member",
                     "project_member": {
-                      "relation": "editor"
+                      "role": "editor"
                     },
                     "metadata": {
                       "name": "John Doe"
@@ -10641,14 +10641,14 @@
         "x-zitadel-cli": "invitation list",
         "x-zitadel-control-plane": true,
         "summary": "List invitations",
-        "description": "Lists a project's invitations, newest first, in any status, paginated with\n`limit` and `page_token`.\n\nOptional `status` and `type` filters narrow the page. Repeat `status` to\nmatch any of several statuses, for example\n`status=pending&status=expired&status=rejected`. `expired` is derived on\nread from `expires_at`. `expand=inviter` adds `inviter` to each\ninvitation; an access token issued for a person needs `user.read` for it.\nAuthenticate with a project secret (`oauth2`) or\na console session cookie (`sessionCookie`). Listing needs the same project\n`admin` check as `createGrant` (`POST /projects/{project_id}/grants`).\n",
+        "description": "Lists a project's invitations, newest first, in any status, paginated with\n`limit` and `page_token`.\n\nOptional `status` and `type` filters narrow the page. Repeat `status` to\nmatch any of several statuses, for example\n`status=pending&status=expired&status=rejected`. `expired` is derived on\nread from `expires_at`. `expand=inviter` adds `inviter` to each\ninvitation; an access token issued for a person needs `user.read` for it.\nAuthenticate with a project secret (`oauth2`) or\na console session cookie (`sessionCookie`). Listing needs the same project\n`admin` check as `createRoleAssignment` (`POST /projects/{project_id}/role_assignments`).\n",
         "tags": [
           "Invitations"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.read"
+              "role_assignment.read"
             ]
           },
           {
@@ -10772,14 +10772,14 @@
         "x-zitadel-self": true,
         "x-zitadel-read-only": true,
         "summary": "Look up an invitation by token",
-        "description": "Returns a lean view of the invitation for the signed-in accept page:\nproject, role, inviter and expiry.\n\nIt also returns the access the signed-in user already has to the project\nas `membership`; a user with access can neither accept nor decline the\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Every unknown\nor finished token answers the same opaque `404`. Authenticate as a\nplatform-project user: with their session cookie (`sessionCookie`), or\nwith a token issued for them or one of their personal access tokens, with\nthe `grant.read` scope. A project secret names no person and is never\ntaken. Lookup is a read: same-origin cookie requests need no\n`X-Zitadel-CSRF` token (accept and reject still do).\n",
+        "description": "Returns a lean view of the invitation for the signed-in accept page:\nproject, role, inviter and expiry.\n\nIt also returns the access the signed-in user already has to the project\nas `membership`; a user with access can neither accept nor decline the\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Every unknown\nor finished token answers the same opaque `404`. Authenticate as a\nplatform-project user: with their session cookie (`sessionCookie`), or\nwith a token issued for them or one of their personal access tokens, with\nthe `role_assignment.read` scope. A project secret names no person and is never\ntaken. Lookup is a read: same-origin cookie requests need no\n`X-Zitadel-CSRF` token (accept and reject still do).\n",
         "tags": [
           "Invitations"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.read"
+              "role_assignment.read"
             ]
           },
           {
@@ -10848,14 +10848,14 @@
         "operationId": "acceptInvitation",
         "x-zitadel-self": true,
         "summary": "Accept an invitation",
-        "description": "Accepts a pending invitation for the signed-in user and returns the updated\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Acceptance\ngrants the invitation's role (a project grant for `project_member`) when\nthe invitation is pending and unexpired, the project is claimed, and the\ncreator still holds `admin` unless `created_by` is null. The\ninviter cannot accept their own invitation. Every unknown or finished token\nanswers the same opaque `404`.\n\nAuthenticate as a platform-project user: with their session cookie\n(`sessionCookie`), whose requests follow that scheme's CSRF rules, or with\na token issued for them or one of their personal access tokens, with the\n`grant.create` scope, since acceptance ends in a grant. A project secret\nnames no person and is never taken.\n",
+        "description": "Accepts a pending invitation for the signed-in user and returns the updated\ninvitation.\n\nSend the plaintext token from the invitation link fragment. Acceptance\ngives the invitation's role (a project role assignment for `project_member`) when\nthe invitation is pending and unexpired, the project is claimed, and the\ncreator still holds `admin` unless `created_by` is null. The\ninviter cannot accept their own invitation. Every unknown or finished token\nanswers the same opaque `404`.\n\nAuthenticate as a platform-project user: with their session cookie\n(`sessionCookie`), whose requests follow that scheme's CSRF rules, or with\na token issued for them or one of their personal access tokens, with the\n`role_assignment.create` scope, since acceptance ends in a role assignment. A project secret\nnames no person and is never taken.\n",
         "tags": [
           "Invitations"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.create"
+              "role_assignment.create"
             ]
           },
           {
@@ -10924,7 +10924,7 @@
             }
           },
           "409": {
-            "description": "The user already has access to the project (`inv.already_member`,\nwith their strongest role as `details.details.relation`; the\ninvitation stays pending), the project is unclaimed, or the server has\nno platform project.\n",
+            "description": "The user already has access to the project (`inv.already_member`,\nwith their strongest role as `details.details.role`; the\ninvitation stays pending), the project is unclaimed, or the server has\nno platform project.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -10944,14 +10944,14 @@
         "operationId": "rejectInvitation",
         "x-zitadel-self": true,
         "summary": "Reject an invitation",
-        "description": "Declines a pending invitation for the signed-in user and returns the\nupdated invitation with status `rejected`.\n\nSend the plaintext token from the invitation link fragment. The\ninvitation keeps its metadata for administrators, but this response\nreturns `metadata` as null. The inviter cannot decline their own invitation; an administrator\ncancels it instead. Every unknown or finished token answers the same\nopaque `404`.\nAuthenticate as a platform-project user: with their session cookie\n(`sessionCookie`), whose requests follow that scheme's CSRF rules, or with\na token issued for them or one of their personal access tokens, with the\n`grant.create` scope, the scope of answering an invitation either way. A\nproject secret names no person and is never taken.\n",
+        "description": "Declines a pending invitation for the signed-in user and returns the\nupdated invitation with status `rejected`.\n\nSend the plaintext token from the invitation link fragment. The\ninvitation keeps its metadata for administrators, but this response\nreturns `metadata` as null. The inviter cannot decline their own invitation; an administrator\ncancels it instead. Every unknown or finished token answers the same\nopaque `404`.\nAuthenticate as a platform-project user: with their session cookie\n(`sessionCookie`), whose requests follow that scheme's CSRF rules, or with\na token issued for them or one of their personal access tokens, with the\n`role_assignment.create` scope, the scope of answering an invitation either way. A\nproject secret names no person and is never taken.\n",
         "tags": [
           "Invitations"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.create"
+              "role_assignment.create"
             ]
           },
           {
@@ -11020,7 +11020,7 @@
             }
           },
           "409": {
-            "description": "The user already has access to the project (`inv.already_member`,\nwith their strongest role as `details.details.relation`); the\ninvitation stays pending.\n",
+            "description": "The user already has access to the project (`inv.already_member`,\nwith their strongest role as `details.details.role`); the\ninvitation stays pending.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -11041,14 +11041,14 @@
         "x-zitadel-cli": "invitation get",
         "x-zitadel-control-plane": true,
         "summary": "Get an invitation",
-        "description": "Returns one invitation by ID for the project named by `project_id`.\n\nThe response never includes the redeem token or the create-time `link`.\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Reading needs the same project `admin` check as\n`createGrant` (`POST /projects/{project_id}/grants`).\n",
+        "description": "Returns one invitation by ID for the project named by `project_id`.\n\nThe response never includes the redeem token or the create-time `link`.\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Reading needs the same project `admin` check as\n`createRoleAssignment` (`POST /projects/{project_id}/role_assignments`).\n",
         "tags": [
           "Invitations"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.read"
+              "role_assignment.read"
             ]
           },
           {
@@ -11115,14 +11115,14 @@
         "x-zitadel-control-plane": true,
         "x-zitadel-unasked": true,
         "summary": "Cancel an invitation",
-        "description": "Deletes a pending, expired or rejected invitation, with its metadata. A\npending invitation's link can no longer be redeemed. An accepted\ninvitation answers the same opaque `404` as a miss.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cancelling needs the same project `admin` check as\n`createGrant` (`POST /projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF\nrules.\n",
+        "description": "Deletes a pending, expired or rejected invitation, with its metadata. A\npending invitation's link can no longer be redeemed. An accepted\ninvitation answers the same opaque `404` as a miss.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cancelling needs the same project `admin` check as\n`createRoleAssignment` (`POST /projects/{project_id}/role_assignments`). Cookie requests follow that scheme's CSRF\nrules.\n",
         "tags": [
           "Invitations"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.delete"
+              "role_assignment.delete"
             ]
           },
           {
@@ -12948,7 +12948,7 @@
         "operationId": "deletePlatformUser",
         "x-zitadel-cli": "platform user delete",
         "summary": "Platform: Delete a user by ID",
-        "description": "The platform's own `deleteUser`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nDeletes a user, removes them from every team they belong to, and revokes\nevery grant they hold, on any project.\n\nThe user is removed, not deactivated, and the deletion emits `user.deleted`,\nplus `authz.revoked` for each grant on that grant's project.\nWith a project secret the request is idempotent: deleting a user that exists\nin no project succeeds without changing anything. Deleting the last active\nmember of a project's owning team returns 409 `proj.last_owner` and changes\nnothing.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only an operator may call it there (reason `operators_only`); on a\ndeployment that names no operator, its admins may, under the same check. A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n",
+        "description": "The platform's own `deleteUser`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nDeletes a user, removes them from every team they belong to, and revokes\nevery role assignment they hold, on any project.\n\nThe user is removed, not deactivated, and the deletion emits `user.deleted`,\nplus `role_assignment.deleted` for each role assignment, on its project.\nWith a project secret the request is idempotent: deleting a user that exists\nin no project succeeds without changing anything. Deleting the last active\nmember of a project's owning team returns 409 `proj.last_owner` and changes\nnothing.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only an operator may call it there (reason `operators_only`); on a\ndeployment that names no operator, its admins may, under the same check. A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -15221,7 +15221,7 @@
       "get": {
         "operationId": "getPlatform",
         "summary": "Platform: Get a project by ID",
-        "description": "The platform's own `getProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nReturns a project's current state: its name, origins, password hashing\nmethod and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a grant on the project.\n",
+        "description": "The platform's own `getProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nReturns a project's current state: its name, origins, password hashing\nmethod and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a role assignment on the project.\n",
         "tags": [
           "Platform"
         ],
@@ -15352,7 +15352,7 @@
       "get": {
         "operationId": "listPlatformMembers",
         "summary": "Platform: List the members of a project",
-        "description": "The platform's own `listProjectMembers`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nLists the people who have a role on a project, with each person's strongest\nrole and how they hold it.\n\nA person appears once, with their strongest `relation` (`viewer`, `editor`\nor `admin`; a stronger role includes the weaker ones) and one entry in\n`sources` per way they hold that role:\n\n- `owning_team`: an active member of the team that owns the project, the\n  team a claim attaches the project to. It holds `admin`. Removing a grant\n  does not remove this access. It ends only when the person leaves the\n  team or the project changes owner.\n- `grant`: an unexpired grant on the project, which is a role given to the\n  person (`grant_id` only) or to a team they are an active member of\n  (`grant_id` and `team`). Revoking that grant removes this source.\n\nGrants of a weaker role than the person's strongest are not in `sources`;\nthey still show in the project's grants (`queryGrants`,\n`POST /projects/{project_id}/grants/query`).\n\nPass `relation` to list only the people whose strongest role is at least\nthat strong: `relation=admin` lists the people who can administer the\nproject.\n\nFor those two sources the list follows the authorization check. A person\nwho left a team, or whose team or user was deactivated, is not listed\nthrough it. Expired\ngrants are left out. Like the check, a direct user grant requires an\nactive user, so a suspended person's direct grant is not listed.\n\nThe people who run the deployment, its platform operators, can act on\nevery project and are not listed: they hold no role on the project itself.\n\nEvery caller who passes the project read check sees every listed person\nand every team name on `sources`. Co-membership no longer filters the\nroster.\n\nThe list is ordered by `user_id` and paginated with `page_token`.\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can read the project.\n",
+        "description": "The platform's own `listProjectMembers`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nLists the people who have a role on a project, with each person's strongest\nrole and how they hold it.\n\nA person appears once, with their strongest `role` (`viewer`, `editor`\nor `admin`; a stronger role includes the weaker ones) and one entry in\n`sources` per way they hold that role:\n\n- `owning_team`: an active member of the team that owns the project, the\n  team a claim attaches the project to. It holds `admin`. Removing a role assignment\n  does not remove this access. It ends only when the person leaves the\n  team or the project changes owner.\n- `role_assignment`: an unexpired role assignment on the project, which is a role given to the\n  person (`role_assignment_id` only) or to a team they are an active member of\n  (`role_assignment_id` and `team`). Revoking that role assignment removes this source.\n\nRole assignments of a weaker role than the person's strongest are not in `sources`;\nthey still show in the project's role assignments (`queryRoleAssignments`,\n`POST /projects/{project_id}/role_assignments/query`).\n\nPass `role` to list only the people whose strongest role is at least\nthat strong: `role=admin` lists the people who can administer the\nproject.\n\nFor those two sources the list follows the authorization check. A person\nwho left a team, or whose team or user was deactivated, is not listed\nthrough it. Expired\nrole assignments are left out. Like the check, a direct user role assignment requires an\nactive user, so a suspended person's direct role assignment is not listed.\n\nThe people who run the deployment, its platform operators, can act on\nevery project and are not listed: they hold no role on the project itself.\n\nEvery caller who passes the project read check sees every listed person\nand every team name on `sources`. Co-membership no longer filters the\nroster.\n\nThe list is ordered by `user_id` and paginated with `page_token`.\nAuthenticate with a project secret (`oauth2`), or with the session cookie\n(`sessionCookie`) of a signed-in person who can read the project.\n",
         "tags": [
           "Platform"
         ],
@@ -15364,7 +15364,7 @@
             "$ref": "#/components/parameters/page-token"
           },
           {
-            "name": "relation",
+            "name": "role",
             "in": "query",
             "required": false,
             "description": "Only the people whose strongest role is at least this strong. Absent\nlists everyone with a role.\n",
@@ -17636,7 +17636,7 @@
         "operationId": "deactivatePlatformTeam",
         "x-zitadel-cli": "platform team deactivate",
         "summary": "Platform: Deactivate a team",
-        "description": "The platform's own `deactivateTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nDeactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /projects/{project_id}/teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active member of a team that owns\na project is refused with `409 proj.last_owner`, which names those\nprojects: add another member to that team first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by an operator (`403 team.permission_denied`, reason\n`operators_only`).\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a grant on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n",
+        "description": "The platform's own `deactivateTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nDeactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /projects/{project_id}/teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active member of a team that owns\na project is refused with `409 proj.last_owner`, which names those\nprojects: add another member to that team first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by an operator (`403 team.permission_denied`, reason\n`operators_only`).\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -17808,7 +17808,7 @@
       "post": {
         "operationId": "createPlatformTeamMembership",
         "summary": "Platform: Create a team membership",
-        "description": "The platform's own `createTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nAdds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project: a member of a team\nthat owns a project, or that holds a grant, gets that team's role.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nA membership confers the team's roles\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a grant on, at least the role it gives\n(owning a project gives admin), or the call answers `403` with\n`details.details.reason` `target_holds_more`; to a team that owns a\nproject, only one of its active members or an operator adds a member, not\nan admin of the team's own project (reason `owning_team_members_only`).\nThe one exception: on a deployment that names no operator, an admin of\nthe platform project adds a member to such a team that has no active\nmember ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8),\nand the request's events carry `metadata.authorization.path`\n`owning_team_recovery`. A team of any other project is that project's to\nmanage.\n",
+        "description": "The platform's own `createTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nAdds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project: a member of a team\nthat owns a project, or that holds a role assignment, gets that team's role.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nA membership confers the team's roles\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a role assignment on, at least the role it gives\n(owning a project gives admin), or the call answers `403` with\n`details.details.reason` `target_holds_more`; to a team that owns a\nproject, only one of its active members or an operator adds a member, not\nan admin of the team's own project (reason `owning_team_members_only`).\nThe one exception: on a deployment that names no operator, an admin of\nthe platform project adds a member to such a team that has no active\nmember ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8),\nand the request's events carry `metadata.authorization.path`\n`owning_team_recovery`. A team of any other project is that project's to\nmanage.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -17909,7 +17909,7 @@
       "delete": {
         "operationId": "deletePlatformTeamMembership",
         "summary": "Platform: Delete a team membership",
-        "description": "The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nRemoves a user from a team, and revokes the user's grants that are limited to that team.\n\nThe caller needs the `admin` role on the team's project. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and an `authz.revoked` event for each\nrevoked grant.\n\nRemoving the last active member of a team that owns a project is refused\nwith `409 proj.last_owner`, which names those projects: add another member\nto the team with `createTeamMembership` (`POST /projects/{project_id}/teams/{team_id}/memberships`),\nthen try again.\n\nRemoving a member ends the roles the team gave them, so it is held to the\nrule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a grant on, at least the role it\ngives (reason `target_holds_more`), and from a team that owns a project\nonly one of its active members or an operator removes a member (reason\n`owning_team_members_only`), both answering `403 team.permission_denied`.\n",
+        "description": "The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n\nRemoves a user from a team, and revokes the user's role assignments that are limited to that team.\n\nThe caller needs the `admin` role on the team's project. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and a `role_assignment.deleted` event for each\nrevoked role assignment.\n\nRemoving the last active member of a team that owns a project is refused\nwith `409 proj.last_owner`, which names those projects: add another member\nto the team with `createTeamMembership` (`POST /projects/{project_id}/teams/{team_id}/memberships`),\nthen try again.\n\nRemoving a member ends the roles the team gave them, so it is held to the\nrule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a role assignment on, at least the role it\ngives (reason `target_holds_more`), and from a team that owns a project\nonly one of its active members or an operator removes a member (reason\n`owning_team_members_only`), both answering `403 team.permission_denied`.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -21232,18 +21232,18 @@
         "x-zitadel-platform-of": "revokeRelease"
       }
     },
-    "/platform/grants": {
+    "/platform/role_assignments": {
       "post": {
-        "operationId": "createPlatformGrant",
-        "summary": "Platform: Create a grant",
-        "description": "The platform's own `createGrant`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nCreates a grant that gives a user or a team the `project.viewer`, `project.editor` or `project.admin` role on a project.\n\nThe project is the one named by the `project_id` query parameter. Name the\nprincipal with `user` (`user_id` or `identifier`) or `team` (`team_id` or\n`name`). The `id` in the response (`asgn_<opaque>`) is the grant ID that\n`getGrant` (`GET /projects/{project_id}/grants/{grant_id}`) and `deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) take. Owning-team (`project.team`) grants are not\ncreated here: a claim, which attaches a project to a team, creates them.\n\nAn unrevoked grant with the same principal and relation holds that binding\neven after `expires_at`. Revoke it with `deleteGrant` before you create it\nagain.\n\nCreate does not accept `expand`. The `user_id` and team locators return `201`,\nwhose `user` and `team` carry only `user_id` and `team_id`. They still answer\n`404` or `409` when the principal is missing or the grant already exists.\nCreating by `user.identifier` answers `202` with no body on every outcome.\nGranting the session caller's own user is `grant.invalid` on either user\nlocator. A `201` grant names its user or team by ID only: read it back\nwith `getGrant` for the identifier and display name. A `202` returns no\ngrant ID: find the grant with `queryGrants` (`POST /projects/{project_id}/grants/query`), filtered by `user_id`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A session caller is authorized as the signed-in person\nagainst the target project, even when the session belongs to another project.\nCookie requests follow that scheme's CSRF rules.\n",
+        "operationId": "createPlatformRoleAssignment",
+        "summary": "Platform: Create a role assignment",
+        "description": "The platform's own `createRoleAssignment`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nCreates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or `project.admin` role on a project.\n\nThe project is the one named by the `project_id` query parameter. Name the\nprincipal with `user` (`user_id` or `identifier`) or `team` (`team_id` or\n`name`). The `id` in the response (`asgn_<opaque>`) is the role assignment ID that\n`getRoleAssignment` (`GET /projects/{project_id}/role_assignments/{role_assignment_id}`) and `deleteRoleAssignment` (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`) take. Owning-team (`project.team`) role assignments are not\ncreated here: a claim, which attaches a project to a team, creates them.\n\nAn unrevoked role assignment with the same principal and role holds that binding\neven after `expires_at`. Revoke it with `deleteRoleAssignment` before you create it\nagain.\n\nCreate does not accept `expand`. The `user_id` and team locators return `201`,\nwhose `user` and `team` carry only `user_id` and `team_id`. They still answer\n`404` or `409` when the principal is missing or the role assignment already exists.\nCreating by `user.identifier` answers `202` with no body on every outcome.\nAssigning a role to the session caller's own user is `role_assignment.invalid` on either user\nlocator. A `201` role assignment names its user or team by ID only: read it back\nwith `getRoleAssignment` for the identifier and display name. A `202` returns no\nrole assignment ID: find the role assignment with `queryRoleAssignments` (`POST /projects/{project_id}/role_assignments/query`), filtered by `user_id`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A session caller is authorized as the signed-in person\nagainst the target project, even when the session belongs to another project.\nCookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Platform"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.create"
+              "role_assignment.create"
             ]
           },
           {
@@ -21255,24 +21255,24 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/create-grant-request"
+                "$ref": "#/components/schemas/create-role-assignment-request"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "The grant was created. Returned for the `user.user_id` and team\nlocators only.\n",
+            "description": "The role assignment was created. Returned for the `user.user_id` and team\nlocators only.\n",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/grant"
+                  "$ref": "#/components/schemas/role-assignment"
                 }
               }
             }
           },
           "202": {
-            "description": "Accepted. Returned only for the `user.identifier` locator, on\nevery outcome. The server does not disclose whether a grant was\nwritten, whether one already existed, or whether the identifier\nmatched a user. Read the grant list to see the result.\n"
+            "description": "Accepted. Returned only for the `user.identifier` locator, on\nevery outcome. The server does not disclose whether a role assignment was\nwritten, whether one already existed, or whether the identifier\nmatched a user. Read the role assignment list to see the result.\n"
           },
           "400": {
             "description": "The provided parameters were not acceptable.",
@@ -21315,7 +21315,7 @@
             }
           },
           "409": {
-            "description": "An unrevoked grant with this principal and relation already\nexists on the project. Identifier create answers 202 instead. Revoke\nthe existing grant first if you need to replace it.\n",
+            "description": "An unrevoked role assignment with this principal and role already\nexists on the project. Identifier create answers 202 instead. Revoke\nthe existing role assignment first if you need to replace it.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -21335,25 +21335,25 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/createGrant-error-response"
+            "$ref": "#/components/responses/createRoleAssignment-error-response"
           }
         },
-        "x-zitadel-platform-of": "createGrant"
+        "x-zitadel-platform-of": "createRoleAssignment"
       }
     },
-    "/platform/grants/query": {
+    "/platform/role_assignments/query": {
       "post": {
-        "operationId": "queryPlatformGrants",
+        "operationId": "queryPlatformRoleAssignments",
         "x-zitadel-read-only": true,
-        "summary": "Platform: Query grants",
-        "description": "The platform's own `queryGrants`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nReturns a page of a project's grants.\n\nOnly unrevoked grants this API manages are listed, which bind a user or team\nto the viewer, editor or admin role. Expired grants are included, so a client\ncan revoke them with `deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) before it grants the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are\nnot returned. It answers a project secret, and a console session whose\nperson holds `viewer` on the project. The scope it declares is `grant.read`,\nwhich the server does not check yet.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
+        "summary": "Platform: Query role assignments",
+        "description": "The platform's own `queryRoleAssignments`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nReturns a page of a project's role assignments.\n\nOnly unrevoked role assignments this API manages are listed, which bind a user or team\nto the viewer, editor or admin role. Expired role assignments are included, so a client\ncan revoke them with `deleteRoleAssignment` (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`) before it assigns the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`project.team`) rows are\nnot returned. It answers a project secret, and a console session whose\nperson holds `viewer` on the project. The scope it declares is `role_assignment.read`,\nwhich the server does not check yet.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Platform"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.read"
+              "role_assignment.read"
             ]
           },
           {
@@ -21361,23 +21361,23 @@
           }
         ],
         "requestBody": {
-          "description": "Request to query the grants of a project.",
+          "description": "Request to query the role assignments of a project.",
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/query-grants-request"
+                "$ref": "#/components/schemas/query-role-assignments-request"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "A page of the project's grants.",
+            "description": "A page of the project's role assignments.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/query-grants-response"
+                  "$ref": "#/components/schemas/query-role-assignments-response"
                 }
               }
             }
@@ -21413,24 +21413,24 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/queryGrants-error-response"
+            "$ref": "#/components/responses/queryRoleAssignments-error-response"
           }
         },
-        "x-zitadel-platform-of": "queryGrants"
+        "x-zitadel-platform-of": "queryRoleAssignments"
       }
     },
-    "/platform/grants/{grant_id}": {
+    "/platform/role_assignments/{role_assignment_id}": {
       "get": {
-        "operationId": "getPlatformGrant",
-        "summary": "Platform: Get a grant by ID",
-        "description": "The platform's own `getGrant`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nReturns a grant by ID, when this API manages it and it has not been revoked.\n\nThis API manages grants that bind a user or team to the viewer, editor or\nadmin role. An expired grant is still returned, so you can revoke it with\n`deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) before you grant the same binding again. Authorization still\nignores expired grants. Send `project_id` as well as the grant ID.\nMisses, revoked grants, project-secret setup rows (`sk_proj`), owning-team\n(`relation=team`) rows and grants of another project all return `404`.\n\n`expand=principal` adds envelope fields on `user` or `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
+        "operationId": "getPlatformRoleAssignment",
+        "summary": "Platform: Get a role assignment by ID",
+        "description": "The platform's own `getRoleAssignment`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nReturns a role assignment by ID, when this API manages it and it has not been revoked.\n\nThis API manages role assignments that bind a user or team to the viewer, editor or\nadmin role. An expired role assignment is still returned, so you can revoke it with\n`deleteRoleAssignment` (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`) before you assign the same binding again. Authorization still\nignores expired role assignments. Send `project_id` as well as the role assignment ID.\nMisses, revoked role assignments, project-secret setup rows (`sk_proj`), owning-team\n(`project.team`) rows and role assignments of another project all return `404`.\n\n`expand=principal` adds envelope fields on `user` or `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Platform"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.read"
+              "role_assignment.read"
             ]
           },
           {
@@ -21439,29 +21439,29 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/grant-id"
+            "$ref": "#/components/parameters/role-assignment-id"
           },
           {
             "name": "expand",
             "in": "query",
             "required": false,
-            "description": "Extra principal fields to add onto `user` or `team`. It takes the same\nvalues and needs the same `user.read` and `team.read` scopes as\n`POST /projects/{project_id}/grants/query`.\n",
+            "description": "Extra principal fields to add onto `user` or `team`. It takes the same\nvalues and needs the same `user.read` and `team.read` scopes as\n`POST /projects/{project_id}/role_assignments/query`.\n",
             "schema": {
               "type": "array",
               "uniqueItems": true,
               "items": {
-                "$ref": "#/components/schemas/grant-expand"
+                "$ref": "#/components/schemas/role-assignment-expand"
               }
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "The grant.",
+            "description": "The role assignment.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/grant"
+                  "$ref": "#/components/schemas/role-assignment"
                 }
               }
             }
@@ -21487,7 +21487,7 @@
             }
           },
           "404": {
-            "description": "No unrevoked collaboration grant was found for the given project and\nid (including setup and owning-team rows this API does not manage).\n",
+            "description": "No unrevoked collaboration role assignment was found for the given project and\nid (including setup and owning-team rows this API does not manage).\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -21497,22 +21497,22 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/getGrant-error-response"
+            "$ref": "#/components/responses/getRoleAssignment-error-response"
           }
         },
-        "x-zitadel-platform-of": "getGrant"
+        "x-zitadel-platform-of": "getRoleAssignment"
       },
       "delete": {
-        "operationId": "deletePlatformGrant",
-        "summary": "Platform: Delete a grant",
-        "description": "The platform's own `deleteGrant`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nRevokes a grant this API manages and emits `authz.revoked`.\n\nA revoked grant cannot be restored: create a new one. Already-revoked, missing,\nproject-secret setup and owning-team grants return `404`. Expired grants can\nstill be revoked, so the binding can be reused.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
+        "operationId": "deletePlatformRoleAssignment",
+        "summary": "Platform: Delete a role assignment",
+        "description": "The platform's own `deleteRoleAssignment`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nRevokes a role assignment this API manages and emits `role_assignment.deleted`.\n\nA revoked role assignment cannot be restored: create a new one. Already-revoked, missing,\nproject-secret setup and owning-team role assignments return `404`. Expired role assignments can\nstill be revoked, so the binding can be reused.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Platform"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.delete"
+              "role_assignment.delete"
             ]
           },
           {
@@ -21521,12 +21521,12 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/grant-id"
+            "$ref": "#/components/parameters/role-assignment-id"
           }
         ],
         "responses": {
           "204": {
-            "description": "The grant was revoked."
+            "description": "The role assignment was revoked."
           },
           "401": {
             "description": "Missing or invalid credentials.",
@@ -21549,7 +21549,7 @@
             }
           },
           "404": {
-            "description": "No unrevoked collaboration grant was found for the given project and\nid (including setup and owning-team rows this API does not manage).\n",
+            "description": "No unrevoked collaboration role assignment was found for the given project and\nid (including setup and owning-team rows this API does not manage).\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -21559,10 +21559,10 @@
             }
           },
           "default": {
-            "$ref": "#/components/responses/deleteGrant-error-response"
+            "$ref": "#/components/responses/deleteRoleAssignment-error-response"
           }
         },
-        "x-zitadel-platform-of": "deleteGrant"
+        "x-zitadel-platform-of": "deleteRoleAssignment"
       }
     },
     "/platform/invitations": {
@@ -21570,14 +21570,14 @@
         "operationId": "createPlatformInvitation",
         "x-zitadel-returns-secret": true,
         "summary": "Platform: Create an invitation",
-        "description": "The platform's own `createInvitation`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nCreates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`relation` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createGrant` (`POST /projects/{project_id}/grants`), and of a token its scope, `grant.create`:\nan invitation ends in a grant. A replace also needs `grant.delete` of an\naccess token issued for a person, since it deletes the original, and\n`grant.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
+        "description": "The platform's own `createInvitation`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nCreates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`role` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createRoleAssignment` (`POST /projects/{project_id}/role_assignments`), and of a token its scope, `role_assignment.create`:\nan invitation ends in a role assignment. A replace also needs `role_assignment.delete` of an\naccess token issued for a person, since it deletes the original, and\n`role_assignment.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Platform"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.create"
+              "role_assignment.create"
             ]
           },
           {
@@ -21597,7 +21597,7 @@
                   "value": {
                     "type": "project_member",
                     "project_member": {
-                      "relation": "viewer"
+                      "role": "viewer"
                     },
                     "metadata": {
                       "name": "John Doe"
@@ -21609,7 +21609,7 @@
                   "value": {
                     "type": "project_member",
                     "project_member": {
-                      "relation": "editor"
+                      "role": "editor"
                     },
                     "metadata": {
                       "name": "John Doe"
@@ -21711,14 +21711,14 @@
       "get": {
         "operationId": "listPlatformInvitations",
         "summary": "Platform: List invitations",
-        "description": "The platform's own `listInvitations`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nLists a project's invitations, newest first, in any status, paginated with\n`limit` and `page_token`.\n\nOptional `status` and `type` filters narrow the page. Repeat `status` to\nmatch any of several statuses, for example\n`status=pending&status=expired&status=rejected`. `expired` is derived on\nread from `expires_at`. `expand=inviter` adds `inviter` to each\ninvitation; an access token issued for a person needs `user.read` for it.\nAuthenticate with a project secret (`oauth2`) or\na console session cookie (`sessionCookie`). Listing needs the same project\n`admin` check as `createGrant` (`POST /projects/{project_id}/grants`).\n",
+        "description": "The platform's own `listInvitations`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nLists a project's invitations, newest first, in any status, paginated with\n`limit` and `page_token`.\n\nOptional `status` and `type` filters narrow the page. Repeat `status` to\nmatch any of several statuses, for example\n`status=pending&status=expired&status=rejected`. `expired` is derived on\nread from `expires_at`. `expand=inviter` adds `inviter` to each\ninvitation; an access token issued for a person needs `user.read` for it.\nAuthenticate with a project secret (`oauth2`) or\na console session cookie (`sessionCookie`). Listing needs the same project\n`admin` check as `createRoleAssignment` (`POST /projects/{project_id}/role_assignments`).\n",
         "tags": [
           "Platform"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.read"
+              "role_assignment.read"
             ]
           },
           {
@@ -21838,14 +21838,14 @@
       "get": {
         "operationId": "getPlatformInvitation",
         "summary": "Platform: Get an invitation",
-        "description": "The platform's own `getInvitation`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nReturns one invitation by ID for the project named by `project_id`.\n\nThe response never includes the redeem token or the create-time `link`.\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Reading needs the same project `admin` check as\n`createGrant` (`POST /projects/{project_id}/grants`).\n",
+        "description": "The platform's own `getInvitation`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nReturns one invitation by ID for the project named by `project_id`.\n\nThe response never includes the redeem token or the create-time `link`.\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Reading needs the same project `admin` check as\n`createRoleAssignment` (`POST /projects/{project_id}/role_assignments`).\n",
         "tags": [
           "Platform"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.read"
+              "role_assignment.read"
             ]
           },
           {
@@ -21907,14 +21907,14 @@
       "delete": {
         "operationId": "cancelPlatformInvitation",
         "summary": "Platform: Cancel an invitation",
-        "description": "The platform's own `cancelInvitation`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nDeletes a pending, expired or rejected invitation, with its metadata. A\npending invitation's link can no longer be redeemed. An accepted\ninvitation answers the same opaque `404` as a miss.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cancelling needs the same project `admin` check as\n`createGrant` (`POST /projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF\nrules.\n",
+        "description": "The platform's own `cancelInvitation`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n\nDeletes a pending, expired or rejected invitation, with its metadata. A\npending invitation's link can no longer be redeemed. An accepted\ninvitation answers the same opaque `404` as a miss.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cancelling needs the same project `admin` check as\n`createRoleAssignment` (`POST /projects/{project_id}/role_assignments`). Cookie requests follow that scheme's CSRF\nrules.\n",
         "tags": [
           "Platform"
         ],
         "security": [
           {
             "oauth2": [
-              "grant.delete"
+              "role_assignment.delete"
             ]
           },
           {
@@ -23866,64 +23866,6 @@
         }
       }
     },
-    "authz.granted": {
-      "post": {
-        "operationId": "authzGranted",
-        "summary": "authz.granted",
-        "description": "A role on a project was granted.\n\nThe body is the event as `GET /events` returns it.\n",
-        "tags": [
-          "Event Webhooks"
-        ],
-        "security": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/authz-granted-event"
-              }
-            }
-          }
-        },
-        "responses": {
-          "2XX": {
-            "$ref": "#/components/responses/webhook-delivered"
-          },
-          "default": {
-            "$ref": "#/components/responses/webhook-not-delivered"
-          }
-        }
-      }
-    },
-    "authz.revoked": {
-      "post": {
-        "operationId": "authzRevoked",
-        "summary": "authz.revoked",
-        "description": "A role on a project was revoked.\n\nThe body is the event as `GET /events` returns it.\n",
-        "tags": [
-          "Event Webhooks"
-        ],
-        "security": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/authz-revoked-event"
-              }
-            }
-          }
-        },
-        "responses": {
-          "2XX": {
-            "$ref": "#/components/responses/webhook-delivered"
-          },
-          "default": {
-            "$ref": "#/components/responses/webhook-not-delivered"
-          }
-        }
-      }
-    },
     "branding.created": {
       "post": {
         "operationId": "brandingCreated",
@@ -24162,7 +24104,7 @@
       "post": {
         "operationId": "invitationAccepted",
         "summary": "invitation.accepted",
-        "description": "An invitation was accepted. Grant events the acceptance writes carry\nthis event's `request_id`; there are none when the user already holds an\nidentical active grant.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "An invitation was accepted. Role assignment events the acceptance writes\ncarry this event's `request_id`; there are none when the user already\nholds an identical active role assignment.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -24680,6 +24622,64 @@
         }
       }
     },
+    "role_assignment.created": {
+      "post": {
+        "operationId": "roleAssignmentCreated",
+        "summary": "role_assignment.created",
+        "description": "A role on a project was assigned to a user or a team.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/role_assignment-created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "role_assignment.deleted": {
+      "post": {
+        "operationId": "roleAssignmentDeleted",
+        "summary": "role_assignment.deleted",
+        "description": "A role assignment on a project was revoked.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/role_assignment-deleted-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "schema.created": {
       "post": {
         "operationId": "schemaCreated",
@@ -25116,9 +25116,9 @@
               "flow_definition.delete": "Permission to delete flow definitions",
               "project.read": "Permission to read projects",
               "project.write": "Permission to create and manage projects",
-              "grant.create": "Permission to create grants",
-              "grant.read": "Permission to read grants",
-              "grant.delete": "Permission to delete grants",
+              "role_assignment.create": "Permission to create role assignments",
+              "role_assignment.read": "Permission to read role assignments",
+              "role_assignment.delete": "Permission to delete role assignments",
               "branding.read": "Permission to read branding revisions",
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
@@ -25181,9 +25181,9 @@
               "flow_definition.delete": "Permission to delete flow definitions",
               "project.read": "Permission to read projects",
               "project.write": "Permission to create and manage projects",
-              "grant.create": "Permission to create grants",
-              "grant.read": "Permission to read grants",
-              "grant.delete": "Permission to delete grants",
+              "role_assignment.create": "Permission to create role assignments",
+              "role_assignment.read": "Permission to read role assignments",
+              "role_assignment.delete": "Permission to delete role assignments",
               "branding.read": "Permission to read branding revisions",
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
@@ -25756,7 +25756,7 @@
       },
       "user-expand": {
         "type": "string",
-        "description": "A related object to embed on each returned user.\n\n- `teams`: the user's team memberships, as `teams` on each user. The property\n  is omitted entirely when not requested and `[]` when the user has none, so\n  \"did not ask\" is distinguishable from \"there are none\". Embedded lists are\n  capped and are not paginated: past the cap the user carries\n  `teams_truncated: true` and the whole list is read with `listUserTeams` (`GET /projects/{project_id}/users/{user_id}/teams`)\n  (`GET /projects/{project_id}/users/{user_id}/teams`).\n\n  Membership is team participation, not lifecycle ownership. The\n  owning team stays at `metadata.lifecycle_owner_team_id`.\n\n  Requires `team_membership.read` in addition to `user.read`.\n\n- `lifecycle_owner_team`: the team that owns the user's identity lifecycle,\n  as `metadata.lifecycle_owner_team`. It resolves the ID already carried at\n  `metadata.lifecycle_owner_team_id`, and serves the same representation as\n  `getTeam` (`GET /projects/{project_id}/teams/{team_id}`). The property is omitted when not requested and\n  `null` when the user is self-owned. One team, so no cap and no truncation\n  flag.\n\n  Requires `team.read` in addition to `user.read`.\n\nThe two are independent: asking for one says nothing about the other, and\nneither implies the other's permission.\n\nThe scope requirements apply to project secrets. A console session carries\nno scopes; it may use both expansions when it may read the whole project\n(the `viewer` role or above). A session whose grant covers only part of the\nproject still lists users, but an expansion is refused with\n`403 user.permission_denied`.\n",
+        "description": "A related object to embed on each returned user.\n\n- `teams`: the user's team memberships, as `teams` on each user. The property\n  is omitted entirely when not requested and `[]` when the user has none, so\n  \"did not ask\" is distinguishable from \"there are none\". Embedded lists are\n  capped and are not paginated: past the cap the user carries\n  `teams_truncated: true` and the whole list is read with `listUserTeams` (`GET /projects/{project_id}/users/{user_id}/teams`)\n  (`GET /projects/{project_id}/users/{user_id}/teams`).\n\n  Membership is team participation, not lifecycle ownership. The\n  owning team stays at `metadata.lifecycle_owner_team_id`.\n\n  Requires `team_membership.read` in addition to `user.read`.\n\n- `lifecycle_owner_team`: the team that owns the user's identity lifecycle,\n  as `metadata.lifecycle_owner_team`. It resolves the ID already carried at\n  `metadata.lifecycle_owner_team_id`, and serves the same representation as\n  `getTeam` (`GET /projects/{project_id}/teams/{team_id}`). The property is omitted when not requested and\n  `null` when the user is self-owned. One team, so no cap and no truncation\n  flag.\n\n  Requires `team.read` in addition to `user.read`.\n\nThe two are independent: asking for one says nothing about the other, and\nneither implies the other's permission.\n\nThe scope requirements apply to project secrets. A console session carries\nno scopes; it may use both expansions when it may read the whole project\n(the `viewer` role or above). A session whose role assignment covers only part of the\nproject still lists users, but an expansion is refused with\n`403 user.permission_denied`.\n",
         "enum": [
           "teams",
           "lifecycle_owner_team"
@@ -25782,7 +25782,7 @@
       },
       "user-filter-field": {
         "type": "string",
-        "description": "The field to filter users by, one of:\n- `created_at`: RFC3339 timestamp\n- `id`: user ID\n- `identifier`: the value returned as the user's `identifier`: the property\n  designated by `x-identifier` in the revision of the schema the user is on.\n  `starts_with`, a case-insensitive match on the start of the value, is the\n  only operation. Case is folded as for a unique property, so a value found\n  here is the value sign-in resolves. The value may not be empty or longer\n  than 256 characters, only string values match, and the filter may be given\n  once. An index answers it, and the users come back ordered by identifier,\n  then `id`: `sorting` cannot be combined with it.\n- `schema`: the schema the user's attributes satisfy, matched against the\n  value the user carries as `schema`. Each revision of a schema has its own\n  URL, so `equals` selects the users on one revision and `not_equals` the\n  users on any other.\n- `schema_object_type`: the `object_type` of the user's schema, which every\n  revision of that schema shares. It may be repeated, like any field: give\n  `not_equals` once per object type to exclude several. A schema without an\n  object type reads as `\"\"`, so `not_equals` matches its users and `equals`\n  `\"\"` selects them. Combine `equals` here with `schema` `not_equals` the\n  newest revision to find the users still on an older one.\n- `status`: one of `active`, `suspended`, `deactivated`, `pending_purge`\n- `team_id`: restricts the result to users holding an **active** membership\n  in that team. A user who has been invited but has not accepted does not\n  match. `equals` is the only operation, and the field may be given once,\n  because it names one team, not a set.\n- `lifecycle_owner_team_id`: the team that owns the user's identity\n  lifecycle. A self-owned user has no owning team, and a null filter value\n  is rejected, so self-owned users cannot be selected by this field.\n\n**The two team fields answer different questions.** `team_id` is membership:\nwhich team the user collaborates in, readable per user at\n`GET /projects/{project_id}/users/{user_id}/teams`. `lifecycle_owner_team_id` is ownership: which\nteam may deprovision the user. A user can belong to many teams while owning\ntheir own lifecycle, so the two disagree often and neither implies the other.\n\n`identifier`, `team_id` and `schema_object_type` are filterable but not\nsortable, so none is a valid sort field.\n\nFiltering on `team_id` requires `team_membership.read` in addition to\n`user.read`: it reads the same memberships that `expand: [\"teams\"]` embeds.\nA console session, which carries no scopes, may filter on it when it may read\nthe whole project (the `viewer` role or above); with a grant covering only\npart of the project the filter is refused with `403 user.permission_denied`.\n",
+        "description": "The field to filter users by, one of:\n- `created_at`: RFC3339 timestamp\n- `id`: user ID\n- `identifier`: the value returned as the user's `identifier`: the property\n  designated by `x-identifier` in the revision of the schema the user is on.\n  `starts_with`, a case-insensitive match on the start of the value, is the\n  only operation. Case is folded as for a unique property, so a value found\n  here is the value sign-in resolves. The value may not be empty or longer\n  than 256 characters, only string values match, and the filter may be given\n  once. An index answers it, and the users come back ordered by identifier,\n  then `id`: `sorting` cannot be combined with it.\n- `schema`: the schema the user's attributes satisfy, matched against the\n  value the user carries as `schema`. Each revision of a schema has its own\n  URL, so `equals` selects the users on one revision and `not_equals` the\n  users on any other.\n- `schema_object_type`: the `object_type` of the user's schema, which every\n  revision of that schema shares. It may be repeated, like any field: give\n  `not_equals` once per object type to exclude several. A schema without an\n  object type reads as `\"\"`, so `not_equals` matches its users and `equals`\n  `\"\"` selects them. Combine `equals` here with `schema` `not_equals` the\n  newest revision to find the users still on an older one.\n- `status`: one of `active`, `suspended`, `deactivated`, `pending_purge`\n- `team_id`: restricts the result to users holding an **active** membership\n  in that team. A user who has been invited but has not accepted does not\n  match. `equals` is the only operation, and the field may be given once,\n  because it names one team, not a set.\n- `lifecycle_owner_team_id`: the team that owns the user's identity\n  lifecycle. A self-owned user has no owning team, and a null filter value\n  is rejected, so self-owned users cannot be selected by this field.\n\n**The two team fields answer different questions.** `team_id` is membership:\nwhich team the user collaborates in, readable per user at\n`GET /projects/{project_id}/users/{user_id}/teams`. `lifecycle_owner_team_id` is ownership: which\nteam may deprovision the user. A user can belong to many teams while owning\ntheir own lifecycle, so the two disagree often and neither implies the other.\n\n`identifier`, `team_id` and `schema_object_type` are filterable but not\nsortable, so none is a valid sort field.\n\nFiltering on `team_id` requires `team_membership.read` in addition to\n`user.read`: it reads the same memberships that `expand: [\"teams\"]` embeds.\nA console session, which carries no scopes, may filter on it when it may read\nthe whole project (the `viewer` role or above); with a role assignment covering only\npart of the project the filter is refused with `403 user.permission_denied`.\n",
         "enum": [
           "created_at",
           "id",
@@ -26812,7 +26812,7 @@
           },
           "scopes": {
             "type": "array",
-            "description": "The scopes it may be used with. They cap what its owner's grants allow\nand never grant anything themselves.\n",
+            "description": "The scopes it may be used with. They cap what its owner's role assignments allow\nand never grant anything themselves.\n",
             "items": {
               "type": "string"
             },
@@ -30456,7 +30456,7 @@
             ],
             "properties": {
               "owning_team_id": {
-                "description": "The team that owns the project, which is how its members administer\nit. Null when no team owns the project, for example before it is\nclaimed.\n\nThe team lives in the platform project, so treat this ID as opaque.\n`GET /projects/{project_id}/members?relation=admin` lists the people\nwho administer the project, through it or through a grant.\n",
+                "description": "The team that owns the project, which is how its members administer\nit. Null when no team owns the project, for example before it is\nclaimed.\n\nThe team lives in the platform project, so treat this ID as opaque.\n`GET /projects/{project_id}/members?relation=admin` lists the people\nwho administer the project, through it or through a role assignment.\n",
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/team-id"
@@ -30520,7 +30520,7 @@
       "team-ref": {
         "type": "object",
         "title": "TeamRef",
-        "description": "A resolved reference to a team. It carries the team's ID and name, so a grant\nlist is readable without embedding the full team. Reading it needs only\n`project.read`, because it holds just the ID and the name. A missing or\ndeleted team degrades to `team_id` only.\n",
+        "description": "A resolved reference to a team. It carries the team's ID and name, so a role assignment\nlist is readable without embedding the full team. Reading it needs only\n`project.read`, because it holds just the ID and the name. A missing or\ndeleted team degrades to `team_id` only.\n",
         "required": [
           "team_id"
         ],
@@ -30558,47 +30558,47 @@
           }
         }
       },
-      "project-member-grant-source": {
-        "title": "ProjectMemberGrantSource",
-        "description": "A role through a grant on the project, to the person or to a team they are\nan active member of.\n",
+      "project-member-role-assignment-source": {
+        "title": "ProjectMemberRoleAssignmentSource",
+        "description": "A role through a role assignment on the project, to the person or to a team they are\nan active member of.\n",
         "type": "object",
         "required": [
           "type",
-          "grant_id"
+          "role_assignment_id"
         ],
         "properties": {
           "type": {
             "type": "string",
             "enum": [
-              "grant"
+              "role_assignment"
             ]
           },
-          "grant_id": {
+          "role_assignment_id": {
             "type": "string",
-            "description": "The grant (`asgn_<opaque>`), as served by `GET /projects/{project_id}/grants/{id}`."
+            "description": "The role assignment (`asgn_<opaque>`), as served by `GET /projects/{project_id}/role_assignments/{id}`."
           },
           "team": {
-            "description": "The team the grant is to, absent for a grant to the person directly.",
+            "description": "The team the role assignment is to, absent for a role assignment to the person directly.",
             "$ref": "#/components/schemas/team-ref"
           }
         }
       },
       "project-member-source": {
         "title": "ProjectMemberSource",
-        "description": "One way a person holds their role on the project. Discriminate on `type`.\n\n- `owning_team`: the person is an active member of the owning team named by\n  `team`, which holds `admin`. There is no `grant_id`: this access is not a\n  grant, so the grants API cannot revoke it.\n- `grant`: a grant on the project, named by `grant_id`. `team` is present\n  when the grant is to a team the person is an active member of. It is\n  absent when the grant is to the person directly.\n",
+        "description": "One way a person holds their role on the project. Discriminate on `type`.\n\n- `owning_team`: the person is an active member of the owning team named by\n  `team`, which holds `admin`. There is no `role_assignment_id`: this access is not a\n  role assignment, so the role assignments API cannot revoke it.\n- `role_assignment`: a role assignment on the project, named by `role_assignment_id`. `team` is present\n  when the role assignment is to a team the person is an active member of. It is\n  absent when the role assignment is to the person directly.\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/project-member-owning-team-source"
           },
           {
-            "$ref": "#/components/schemas/project-member-grant-source"
+            "$ref": "#/components/schemas/project-member-role-assignment-source"
           }
         ],
         "discriminator": {
           "propertyName": "type",
           "mapping": {
             "owning_team": "#/components/schemas/project-member-owning-team-source",
-            "grant": "#/components/schemas/project-member-grant-source"
+            "role_assignment": "#/components/schemas/project-member-role-assignment-source"
           }
         }
       },
@@ -30608,7 +30608,7 @@
         "type": "object",
         "required": [
           "user",
-          "relation",
+          "role",
           "sources"
         ],
         "properties": {
@@ -30616,7 +30616,7 @@
             "description": "The person. A user-ref: render `display`, falling back to `identifier`,\nthen `user_id`.\n",
             "$ref": "#/components/schemas/user-ref"
           },
-          "relation": {
+          "role": {
             "type": "string",
             "enum": [
               "viewer",
@@ -30628,7 +30628,7 @@
           "sources": {
             "type": "array",
             "minItems": 1,
-            "description": "How the person holds `relation`: owning-team access first, then grants\nto teams, then grants to the person. Grants of a weaker role are left\nout; they still show in the project's grants.\n",
+            "description": "How the person holds `role`: owning-team access first, then role assignments\nto teams, then role assignments to the person. Role assignments of a weaker role are left\nout; they still show in the project's role assignments.\n",
             "items": {
               "$ref": "#/components/schemas/project-member-source"
             }
@@ -35533,25 +35533,25 @@
       },
       "user-locator": {
         "title": "UserLocator",
-        "description": "Names a user with exactly one of `user_id` or `identifier`. Sending both\nor neither is `grant.invalid`. Unknown properties are rejected as\n`req.invalid`.\n",
+        "description": "Names a user with exactly one of `user_id` or `identifier`. Sending both\nor neither is `role_assignment.invalid`. Unknown properties are rejected as\n`req.invalid`.\n",
         "type": "object",
         "additionalProperties": false,
         "properties": {
           "user_id": {
             "$ref": "#/components/schemas/user-id",
-            "description": "Platform-homed user id (`user_<opaque>`). The user must be active.\nGranting the session caller's own user id is `grant.invalid`.\n"
+            "description": "Platform-homed user id (`user_<opaque>`). The user must be active.\nAssigning a role to the session caller's own user id is `role_assignment.invalid`.\n"
           },
           "identifier": {
             "type": "string",
             "minLength": 1,
-            "description": "The user schema's designated identifier (`x-identifier`), looked\nup in the platform project. Create answers `202` with no body on\nevery outcome. A hit, a duplicate, a miss and several matches are\nindistinguishable, and a miss or several matches write nothing.\nThe server logs the lookup outcome. Granting the session caller's\nown resolved user is `grant.invalid`.\n",
+            "description": "The user schema's designated identifier (`x-identifier`), looked\nup in the platform project. Create answers `202` with no body on\nevery outcome. A hit, a duplicate, a miss and several matches are\nindistinguishable, and a miss or several matches write nothing.\nThe server logs the lookup outcome. Assigning a role to the session caller's\nown resolved user is `role_assignment.invalid`.\n",
             "example": "alice@acme.com"
           }
         }
       },
       "team-locator": {
         "title": "TeamLocator",
-        "description": "Names a team with exactly one of `team_id` or `name`. Sending both\nor neither is `grant.invalid`. Unknown properties are rejected as\n`req.invalid`.\n",
+        "description": "Names a team with exactly one of `team_id` or `name`. Sending both\nor neither is `role_assignment.invalid`. Unknown properties are rejected as\n`req.invalid`.\n",
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -35567,15 +35567,15 @@
           }
         }
       },
-      "create-grant-request": {
-        "title": "CreateGrantRequest",
-        "description": "Gives a user or a team a role on the project. Send exactly one of `user` or\n`team`. Shared fields are `relation` and optional `expires_at`. Sending both\nlocators or neither is `grant.invalid`.\n",
+      "create-role-assignment-request": {
+        "title": "CreateRoleAssignmentRequest",
+        "description": "Gives a user or a team a role on the project. Send exactly one of `user` or\n`team`. Shared fields are `role` and optional `expires_at`. Sending both\nlocators or neither is `role_assignment.invalid`.\n",
         "type": "object",
         "required": [
-          "relation"
+          "role"
         ],
         "properties": {
-          "relation": {
+          "role": {
             "type": "string",
             "enum": [
               "viewer",
@@ -35587,7 +35587,7 @@
           "expires_at": {
             "type": "string",
             "format": "date-time",
-            "description": "Optional expiry. Must be in the future when set. Expiry stops\nauthorization but does not free the binding: delete the grant\nbefore creating the same principal and relation again.\n"
+            "description": "Optional expiry. Must be in the future when set. Expiry stops\nauthorization but does not free the binding: delete the role assignment\nbefore creating the same principal and role again.\n"
           },
           "user": {
             "description": "The user to give the role. Send exactly one of `user_id` or `identifier`.\nThe user must exist in the platform project when a platform project is\nconfigured. Mutually exclusive with `team`.\n",
@@ -35599,8 +35599,8 @@
           }
         }
       },
-      "grant-already_exists": {
-        "description": "An unrevoked grant with this principal and relation already exists on the project\n\nError code: grant.already_exists\n",
+      "role_assignment-already_exists": {
+        "description": "An unrevoked role assignment with this principal and role already exists on the project\n\nError code: role_assignment.already_exists\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -35610,7 +35610,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "grant.already_exists"
+                "const": "role_assignment.already_exists"
               }
             },
             "required": [
@@ -35619,8 +35619,8 @@
           }
         ]
       },
-      "grant-invalid": {
-        "description": "The grant request is invalid\n\nError code: grant.invalid\n",
+      "role_assignment-invalid": {
+        "description": "The role assignment request is invalid\n\nError code: role_assignment.invalid\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -35630,7 +35630,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "grant.invalid"
+                "const": "role_assignment.invalid"
               }
             },
             "required": [
@@ -35639,8 +35639,8 @@
           }
         ]
       },
-      "grant-not_found": {
-        "description": "Grant not found\n\nError code: grant.not_found\n",
+      "role_assignment-not_found": {
+        "description": "Role assignment not found\n\nError code: role_assignment.not_found\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -35650,7 +35650,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "grant.not_found"
+                "const": "role_assignment.not_found"
               }
             },
             "required": [
@@ -35659,8 +35659,8 @@
           }
         ]
       },
-      "grant-permission_denied": {
-        "description": "Insufficient permissions to manage grants\n\nError code: grant.permission_denied\n",
+      "role_assignment-permission_denied": {
+        "description": "Insufficient permissions to manage role assignments\n\nError code: role_assignment.permission_denied\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -35670,7 +35670,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "grant.permission_denied"
+                "const": "role_assignment.permission_denied"
               }
             },
             "required": [
@@ -35679,8 +35679,8 @@
           }
         ]
       },
-      "grant-principal_not_found": {
-        "description": "The principal could not be resolved\n\nError code: grant.principal_not_found\n",
+      "role_assignment-principal_not_found": {
+        "description": "The principal could not be resolved\n\nError code: role_assignment.principal_not_found\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -35690,7 +35690,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "grant.principal_not_found"
+                "const": "role_assignment.principal_not_found"
               }
             },
             "required": [
@@ -35699,8 +35699,8 @@
           }
         ]
       },
-      "grant-project_unclaimed": {
-        "description": "Claim the project before granting access to it\n\nError code: grant.project_unclaimed\n",
+      "role_assignment-project_unclaimed": {
+        "description": "Claim the project before assigning roles on it\n\nError code: role_assignment.project_unclaimed\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -35710,7 +35710,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "grant.project_unclaimed"
+                "const": "role_assignment.project_unclaimed"
               }
             },
             "required": [
@@ -35719,9 +35719,9 @@
           }
         ]
       },
-      "grant-user": {
-        "title": "GrantUser",
-        "description": "The user who holds this grant. Always a user-ref (`user_id`, never `id`).\n`expand: [\"principal\"]` adds the User envelope fields `schema`,\n`attributes` and `metadata` on this same object. A missing user degrades to\n`user_id` only, with or without expand.\n",
+      "role-assignment-user": {
+        "title": "RoleAssignmentUser",
+        "description": "The user who holds this role assignment. Always a user-ref (`user_id`, never `id`).\n`expand: [\"principal\"]` adds the User envelope fields `schema`,\n`attributes` and `metadata` on this same object. A missing user degrades to\n`user_id` only, with or without expand.\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/user-ref"
@@ -35738,16 +35738,16 @@
                 "$ref": "#/components/schemas/user-attributes"
               },
               "metadata": {
-                "description": "Server-owned user envelope. Present only when the request asked\nfor `expand: [\"principal\"]` and the user could be loaded. Grant\nexpand does not populate `lifecycle_owner_team`.\n",
+                "description": "Server-owned user envelope. Present only when the request asked\nfor `expand: [\"principal\"]` and the user could be loaded. Role assignment\nexpand does not populate `lifecycle_owner_team`.\n",
                 "$ref": "#/components/schemas/user-metadata"
               }
             }
           }
         ]
       },
-      "grant-team": {
-        "title": "GrantTeam",
-        "description": "The team that holds this grant. Always a team-ref (`team_id`, never `id`).\n`expand: [\"principal\"]` adds `status`, `created_at` and `updated_at` on\nthis same object. A missing team degrades to `team_id` only, with or\nwithout expand.\n",
+      "role-assignment-team": {
+        "title": "RoleAssignmentTeam",
+        "description": "The team that holds this role assignment. Always a team-ref (`team_id`, never `id`).\n`expand: [\"principal\"]` adds `status`, `created_at` and `updated_at` on\nthis same object. A missing team degrades to `team_id` only, with or\nwithout expand.\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/team-ref"
@@ -35773,15 +35773,15 @@
           }
         ]
       },
-      "grant": {
-        "title": "Grant",
-        "description": "A collaboration grant: it gives a user or a team a role on a project.\nCheck which of `user` or `team` is present. Those objects are always refs\n(`user_id` / `team_id`); expand adds extra fields on the same object rather\nthan a sibling.\n",
+      "role-assignment": {
+        "title": "RoleAssignment",
+        "description": "A collaboration role assignment: it gives a user or a team a role on a project.\nCheck which of `user` or `team` is present. Those objects are always refs\n(`user_id` / `team_id`); expand adds extra fields on the same object rather\nthan a sibling.\n",
         "type": "object",
         "required": [
           "id",
           "project_id",
           "object_type",
-          "relation",
+          "role",
           "created_at"
         ],
         "properties": {
@@ -35791,7 +35791,7 @@
           },
           "project_id": {
             "type": "string",
-            "description": "The project this grant is scoped to."
+            "description": "The project this role assignment is scoped to."
           },
           "object_type": {
             "type": "string",
@@ -35800,7 +35800,7 @@
             ],
             "description": "The type of object the role applies to. Always `project` for this API."
           },
-          "relation": {
+          "role": {
             "type": "string",
             "enum": [
               "viewer",
@@ -35812,10 +35812,10 @@
           "created_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the grant was created."
+            "description": "When the role assignment was created."
           },
           "expires_at": {
-            "description": "When the grant expires. Null when it does not expire. GET still\nreturns expired unrevoked grants; authorization ignores them.\n",
+            "description": "When the role assignment expires. Null when it does not expire. GET still\nreturns expired unrevoked role assignments; authorization ignores them.\n",
             "oneOf": [
               {
                 "type": "string",
@@ -35827,45 +35827,45 @@
             ]
           },
           "user": {
-            "description": "Present on a user grant. Omit on a team grant. Always a user-ref\n(`user_id`); expand adds envelope fields on this same object.\n",
-            "$ref": "#/components/schemas/grant-user"
+            "description": "Present on a user role assignment. Omit on a team role assignment. Always a user-ref\n(`user_id`); expand adds envelope fields on this same object.\n",
+            "$ref": "#/components/schemas/role-assignment-user"
           },
           "team": {
-            "description": "Present on a team grant. Omit on a user grant. Always a team-ref\n(`team_id`); expand adds envelope fields on this same object.\n",
-            "$ref": "#/components/schemas/grant-team"
+            "description": "Present on a team role assignment. Omit on a user role assignment. Always a team-ref\n(`team_id`); expand adds envelope fields on this same object.\n",
+            "$ref": "#/components/schemas/role-assignment-team"
           }
         }
       },
-      "grant-expand": {
+      "role-assignment-expand": {
         "type": "string",
-        "description": "Ask for extra fields on the bound user or team. Those extras land on\n`user` or `team` themselves; there is no sibling `principal` object.\n\n`principal` adds `schema`, `attributes`, and `metadata` on `user`, or\n`status`, `created_at`, and `updated_at` on `team`. The id (`user_id` /\n`team_id`) is always present. If the user or team cannot be loaded, the\nobject stays id-only — the same shape as not expanding.\n\nExpanding requires read on the whole of the principal's home project (the\nplatform project when the server has one), checked once per home project.\nA project secret of another project never has it, and a session has it\nonly with a grant that covers the whole of that project. A caller without\nit gets 403 `user.permission_denied`; extras\nare never omitted silently. An access token issued for a person also needs\nthe scope `user.read`, and gets 403 `auth.scope_insufficient` without it. Without `expand`, every caller who may read\nthe grants sees `user_id`, `identifier` and `display`, or the team's\n`name`.\n",
+        "description": "Ask for extra fields on the bound user or team. Those extras land on\n`user` or `team` themselves; there is no sibling `principal` object.\n\n`principal` adds `schema`, `attributes`, and `metadata` on `user`, or\n`status`, `created_at`, and `updated_at` on `team`. The id (`user_id` /\n`team_id`) is always present. If the user or team cannot be loaded, the\nobject stays id-only — the same shape as not expanding.\n\nExpanding requires read on the whole of the principal's home project (the\nplatform project when the server has one), checked once per home project.\nA project secret of another project never has it, and a session has it\nonly with a role assignment that covers the whole of that project. A caller without\nit gets 403 `user.permission_denied`; extras\nare never omitted silently. An access token issued for a person also needs\nthe scope `user.read`, and gets 403 `auth.scope_insufficient` without it. Without `expand`, every caller who may read\nthe role assignments sees `user_id`, `identifier` and `display`, or the team's\n`name`.\n",
         "enum": [
           "principal"
         ]
       },
-      "grant-sorting-field": {
+      "role-assignment-sorting-field": {
         "type": "string",
-        "description": "Field to sort grants by. Default is `created_at` ascending with `id` as\nthe tiebreaker.\n",
+        "description": "Field to sort role assignments by. Default is `created_at` ascending with `id` as\nthe tiebreaker.\n",
         "enum": [
           "created_at",
           "expires_at",
           "id"
         ]
       },
-      "grant-filter-field": {
+      "role-assignment-filter-field": {
         "type": "string",
-        "description": "Field to filter grants by:\n- `created_at`: RFC3339 timestamp\n- `user_id`: user principal id (`user_<opaque>`)\n- `team_id`: team principal id (`team_<opaque>`)\n- `relation`: `viewer`, `editor`, or `admin`\n- `expires_at`: RFC3339 timestamp (null when the grant does not expire)\n",
+        "description": "Field to filter role assignments by:\n- `created_at`: RFC3339 timestamp\n- `user_id`: user principal id (`user_<opaque>`)\n- `team_id`: team principal id (`team_<opaque>`)\n- `role`: `viewer`, `editor`, or `admin`\n- `expires_at`: RFC3339 timestamp (null when the role assignment does not expire)\n",
         "enum": [
           "created_at",
           "user_id",
           "team_id",
-          "relation",
+          "role",
           "expires_at"
         ]
       },
-      "query-grants-request": {
+      "query-role-assignments-request": {
         "type": "object",
-        "description": "Request to query the grants of a project.",
+        "description": "Request to query the role assignments of a project.",
         "properties": {
           "limit": {
             "$ref": "#/components/schemas/limit"
@@ -35883,10 +35883,10 @@
           },
           "expand": {
             "type": "array",
-            "description": "Extra principal fields to add onto each grant's `user` or `team`. Omit\nit and those objects stay refs. An unrecognised value is rejected.\n",
+            "description": "Extra principal fields to add onto each role assignment's `user` or `team`. Omit\nit and those objects stay refs. An unrecognised value is rejected.\n",
             "uniqueItems": true,
             "items": {
-              "$ref": "#/components/schemas/grant-expand"
+              "$ref": "#/components/schemas/role-assignment-expand"
             }
           },
           "sorting": {
@@ -35897,7 +35897,7 @@
             ],
             "properties": {
               "field": {
-                "$ref": "#/components/schemas/grant-sorting-field",
+                "$ref": "#/components/schemas/role-assignment-sorting-field",
                 "description": "The field to sort by."
               },
               "direction": {
@@ -35908,7 +35908,7 @@
           },
           "filter": {
             "type": "array",
-            "description": "Filter criteria for querying grants. Combined with AND.",
+            "description": "Filter criteria for querying role assignments. Combined with AND.",
             "items": {
               "type": "object",
               "required": [
@@ -35917,7 +35917,7 @@
               ],
               "properties": {
                 "field": {
-                  "$ref": "#/components/schemas/grant-filter-field",
+                  "$ref": "#/components/schemas/role-assignment-filter-field",
                   "description": "The field to filter by."
                 },
                 "value": {
@@ -35931,17 +35931,17 @@
           }
         }
       },
-      "query-grants-response": {
+      "query-role-assignments-response": {
         "type": "object",
-        "description": "Paginated list of grants.",
+        "description": "Paginated list of role assignments.",
         "required": [
-          "grants"
+          "role_assignments"
         ],
         "properties": {
-          "grants": {
+          "role_assignments": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/grant"
+              "$ref": "#/components/schemas/role-assignment"
             }
           },
           "next_page_token": {
@@ -35970,7 +35970,7 @@
       },
       "invitation-expand": {
         "type": "string",
-        "description": "A related object to embed on each returned invitation.\n\n- `inviter`: the user who created the invitation, as `inviter`, a user\n  reference. It is null when a project secret created the invitation. The\n  property is omitted when not requested.\n\n  It needs no permission beyond listing: like the user on a grant, the\n  reference carries only `user_id`, `identifier` and `display`, never the\n  user's record.\n",
+        "description": "A related object to embed on each returned invitation.\n\n- `inviter`: the user who created the invitation, as `inviter`, a user\n  reference. It is null when a project secret created the invitation. The\n  property is omitted when not requested.\n\n  It needs no permission beyond listing: like the user on a role assignment, the\n  reference carries only `user_id`, `identifier` and `display`, never the\n  user's record.\n",
         "enum": [
           "inviter"
         ]
@@ -36166,23 +36166,23 @@
         "description": "Type-specific input for a `project_member` invitation.",
         "type": "object",
         "required": [
-          "relation"
+          "role"
         ],
         "properties": {
-          "relation": {
+          "role": {
             "type": "string",
             "enum": [
               "viewer",
               "editor",
               "admin"
             ],
-            "description": "The project role the accepter receives, as in `POST /projects/{project_id}/grants`."
+            "description": "The project role the accepter receives, as in `POST /projects/{project_id}/role_assignments`."
           }
         }
       },
       "invitation-project-member": {
         "title": "ProjectMemberInvitation",
-        "description": "An invitation that grants a project role (`viewer`, `editor` or `admin`) to\nwhoever redeems its link.\n",
+        "description": "An invitation that gives a project role (`viewer`, `editor` or `admin`) to\nwhoever redeems its link.\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/invitation-common"
@@ -36257,7 +36257,7 @@
       },
       "invitation": {
         "title": "Invitation",
-        "description": "An invitation is a link, valid for 72 hours, that grants a role to whoever\nredeems it. Discriminate on `type`; the object named after the type holds\neverything specific to that type.\n",
+        "description": "An invitation is a link, valid for 72 hours, that gives a role to whoever\nredeems it. Discriminate on `type`; the object named after the type holds\neverything specific to that type.\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/invitation-project-member"
@@ -36605,17 +36605,17 @@
         "description": "The access the signed-in user already has to the project.\n",
         "type": "object",
         "required": [
-          "relation"
+          "role"
         ],
         "properties": {
-          "relation": {
+          "role": {
             "type": "string",
             "enum": [
               "viewer",
               "editor",
               "admin"
             ],
-            "description": "The user's strongest role on the project, by any path: a grant to them\nor to a team they're in, the owning team, or operating the deployment.\nA stronger role includes the weaker ones.\n"
+            "description": "The user's strongest role on the project, by any path: a role assignment to them\nor to a team they're in, the owning team, or operating the deployment.\nA stronger role includes the weaker ones.\n"
           }
         }
       },
@@ -36829,7 +36829,7 @@
         "additionalProperties": true,
         "properties": {
           "authorization": {
-            "description": "What authorized the request, when it was not a grant on the event's\nproject. Every event of such a request carries it.\n",
+            "description": "What authorized the request, when it was not a role assignment on the event's\nproject. Every event of such a request carries it.\n",
             "type": "object",
             "additionalProperties": false,
             "required": [
@@ -37678,72 +37678,6 @@
           }
         ]
       },
-      "authz-granted-payload": {
-        "title": "AuthzGrantedPayload",
-        "type": "object",
-        "description": "Payload for `authz.granted` events.",
-        "properties": {
-          "principal_type": {
-            "type": "string"
-          },
-          "principal_id": {
-            "type": "string"
-          },
-          "relation": {
-            "type": "string"
-          }
-        }
-      },
-      "authz-granted-event": {
-        "title": "AuthzGrantedEvent",
-        "description": "An event of type authz.granted, with the shared event fields and its own payload.\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/event-base"
-          },
-          {
-            "type": "object",
-            "required": [
-              "event_type",
-              "payload"
-            ],
-            "properties": {
-              "event_type": {
-                "type": "string",
-                "const": "authz.granted"
-              },
-              "payload": {
-                "$ref": "#/components/schemas/authz-granted-payload"
-              }
-            }
-          }
-        ]
-      },
-      "authz-revoked-event": {
-        "title": "AuthzRevokedEvent",
-        "description": "An event of type authz.revoked, with the shared event fields and its own payload.\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/event-base"
-          },
-          {
-            "type": "object",
-            "required": [
-              "event_type",
-              "payload"
-            ],
-            "properties": {
-              "event_type": {
-                "type": "string",
-                "const": "authz.revoked"
-              },
-              "payload": {
-                "$ref": "#/components/schemas/authz-granted-payload"
-              }
-            }
-          }
-        ]
-      },
       "branding-created-payload": {
         "title": "BrandingCreatedPayload",
         "type": "object",
@@ -38195,7 +38129,7 @@
       },
       "invitation-accepted-payload": {
         "title": "InvitationAcceptedPayload",
-        "description": "Payload for `invitation.accepted`. The invitation ID is the event's\n`entity_id`, and `user_id` is the user who redeemed the link. Discriminate\non `type`; the object named after it says what the invitation granted. Grant\nevents the acceptance writes, such as `authz.granted`, carry this event's\n`request_id`. There are none when the user already holds an identical\nactive grant.\n",
+        "description": "Payload for `invitation.accepted`. The invitation ID is the event's\n`entity_id`, and `user_id` is the user who redeemed the link. Discriminate\non `type`; the object named after it says what the invitation granted. Role assignment\nevents the acceptance writes, such as `role_assignment.created`, carry this event's\n`request_id`. There are none when the user already holds an identical\nactive role assignment.\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/invitation-accepted-project-member-payload"
@@ -38407,7 +38341,7 @@
       },
       "invitation-created-payload": {
         "title": "InvitationCreatedPayload",
-        "description": "Payload for `invitation.created`. The invitation ID is the event's\n`entity_id`. Discriminate on `type`; the object named after it says what\nthe invitation's link grants. The metadata entered at creation and the\nlink's token never appear.\n",
+        "description": "Payload for `invitation.created`. The invitation ID is the event's\n`entity_id`. Discriminate on `type`; the object named after it says what\nthe invitation's link gives. The metadata entered at creation and the\nlink's token never appear.\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/invitation-created-project-member-payload"
@@ -39038,6 +38972,72 @@
           }
         ]
       },
+      "role-assignment-payload": {
+        "title": "RoleAssignmentPayload",
+        "type": "object",
+        "description": "Payload for `role_assignment.created` and `role_assignment.deleted` events.",
+        "properties": {
+          "principal_type": {
+            "type": "string"
+          },
+          "principal_id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "role_assignment-created-event": {
+        "title": "RoleAssignmentCreatedEvent",
+        "description": "An event of type role_assignment.created, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "role_assignment.created"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/role-assignment-payload"
+              }
+            }
+          }
+        ]
+      },
+      "role_assignment-deleted-event": {
+        "title": "RoleAssignmentDeletedEvent",
+        "description": "An event of type role_assignment.deleted, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "role_assignment.deleted"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/role-assignment-payload"
+              }
+            }
+          }
+        ]
+      },
       "schema-created-payload": {
         "title": "SchemaCreatedPayload",
         "type": "object",
@@ -39591,12 +39591,6 @@
             "$ref": "#/components/schemas/auth-token-revoked-event"
           },
           {
-            "$ref": "#/components/schemas/authz-granted-event"
-          },
-          {
-            "$ref": "#/components/schemas/authz-revoked-event"
-          },
-          {
             "$ref": "#/components/schemas/branding-created-event"
           },
           {
@@ -39681,6 +39675,12 @@
             "$ref": "#/components/schemas/request-api-event"
           },
           {
+            "$ref": "#/components/schemas/role_assignment-created-event"
+          },
+          {
+            "$ref": "#/components/schemas/role_assignment-deleted-event"
+          },
+          {
             "$ref": "#/components/schemas/schema-created-event"
           },
           {
@@ -39742,8 +39742,6 @@
             "auth.sso.exchange.succeeded": "#/components/schemas/auth-sso-exchange-succeeded-event",
             "auth.token.issued": "#/components/schemas/auth-token-issued-event",
             "auth.token.revoked": "#/components/schemas/auth-token-revoked-event",
-            "authz.granted": "#/components/schemas/authz-granted-event",
-            "authz.revoked": "#/components/schemas/authz-revoked-event",
             "branding.created": "#/components/schemas/branding-created-event",
             "deployment.created": "#/components/schemas/deployment-created-event",
             "flow.signup_challenge.consumed": "#/components/schemas/flow-signup_challenge-consumed-event",
@@ -39772,6 +39770,8 @@
             "release.created": "#/components/schemas/release-created-event",
             "release.revoked": "#/components/schemas/release-revoked-event",
             "request.api": "#/components/schemas/request-api-event",
+            "role_assignment.created": "#/components/schemas/role_assignment-created-event",
+            "role_assignment.deleted": "#/components/schemas/role_assignment-deleted-event",
             "schema.created": "#/components/schemas/schema-created-event",
             "session.deleted": "#/components/schemas/session-deleted-event",
             "session.established": "#/components/schemas/session-established-event",
@@ -41799,46 +41799,46 @@
           "message": "release: still served by an origin"
         }
       },
-      "grant-already_exists": {
-        "summary": "grant.already_exists",
+      "role_assignment-already_exists": {
+        "summary": "role_assignment.already_exists",
         "value": {
-          "code": "grant.already_exists",
-          "message": "an unrevoked grant with this principal and relation already exists on the project"
+          "code": "role_assignment.already_exists",
+          "message": "an unrevoked role assignment with this principal and role already exists on the project"
         }
       },
-      "grant-invalid": {
-        "summary": "grant.invalid",
+      "role_assignment-invalid": {
+        "summary": "role_assignment.invalid",
         "value": {
-          "code": "grant.invalid",
-          "message": "the grant request is invalid"
+          "code": "role_assignment.invalid",
+          "message": "the role assignment request is invalid"
         }
       },
-      "grant-not_found": {
-        "summary": "grant.not_found",
+      "role_assignment-not_found": {
+        "summary": "role_assignment.not_found",
         "value": {
-          "code": "grant.not_found",
-          "message": "grant not found"
+          "code": "role_assignment.not_found",
+          "message": "role assignment not found"
         }
       },
-      "grant-permission_denied": {
-        "summary": "grant.permission_denied",
+      "role_assignment-permission_denied": {
+        "summary": "role_assignment.permission_denied",
         "value": {
-          "code": "grant.permission_denied",
-          "message": "insufficient permissions to manage grants"
+          "code": "role_assignment.permission_denied",
+          "message": "insufficient permissions to manage role assignments"
         }
       },
-      "grant-principal_not_found": {
-        "summary": "grant.principal_not_found",
+      "role_assignment-principal_not_found": {
+        "summary": "role_assignment.principal_not_found",
         "value": {
-          "code": "grant.principal_not_found",
+          "code": "role_assignment.principal_not_found",
           "message": "the principal could not be resolved"
         }
       },
-      "grant-project_unclaimed": {
-        "summary": "grant.project_unclaimed",
+      "role_assignment-project_unclaimed": {
+        "summary": "role_assignment.project_unclaimed",
         "value": {
-          "code": "grant.project_unclaimed",
-          "message": "claim the project before granting access to it"
+          "code": "role_assignment.project_unclaimed",
+          "message": "claim the project before assigning roles on it"
         }
       },
       "inv-not_found": {
@@ -51661,7 +51661,7 @@
           }
         }
       },
-      "createGrant-error-response": {
+      "createRoleAssignment-error-response": {
         "description": "Error response",
         "content": {
           "application/json": {
@@ -51680,24 +51680,6 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
-                  "$ref": "#/components/schemas/grant-already_exists"
-                },
-                {
-                  "$ref": "#/components/schemas/grant-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/grant-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/grant-permission_denied"
-                },
-                {
-                  "$ref": "#/components/schemas/grant-principal_not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/grant-project_unclaimed"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -51705,6 +51687,24 @@
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-already_exists"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-principal_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-project_unclaimed"
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
@@ -51717,15 +51717,15 @@
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
-                  "grant.already_exists": "#/components/schemas/grant-already_exists",
-                  "grant.invalid": "#/components/schemas/grant-invalid",
-                  "grant.not_found": "#/components/schemas/grant-not_found",
-                  "grant.permission_denied": "#/components/schemas/grant-permission_denied",
-                  "grant.principal_not_found": "#/components/schemas/grant-principal_not_found",
-                  "grant.project_unclaimed": "#/components/schemas/grant-project_unclaimed",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "role_assignment.already_exists": "#/components/schemas/role_assignment-already_exists",
+                  "role_assignment.invalid": "#/components/schemas/role_assignment-invalid",
+                  "role_assignment.not_found": "#/components/schemas/role_assignment-not_found",
+                  "role_assignment.permission_denied": "#/components/schemas/role_assignment-permission_denied",
+                  "role_assignment.principal_not_found": "#/components/schemas/role_assignment-principal_not_found",
+                  "role_assignment.project_unclaimed": "#/components/schemas/role_assignment-project_unclaimed",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
@@ -51743,24 +51743,6 @@
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
               },
-              "grant.already_exists": {
-                "$ref": "#/components/examples/grant-already_exists"
-              },
-              "grant.invalid": {
-                "$ref": "#/components/examples/grant-invalid"
-              },
-              "grant.not_found": {
-                "$ref": "#/components/examples/grant-not_found"
-              },
-              "grant.permission_denied": {
-                "$ref": "#/components/examples/grant-permission_denied"
-              },
-              "grant.principal_not_found": {
-                "$ref": "#/components/examples/grant-principal_not_found"
-              },
-              "grant.project_unclaimed": {
-                "$ref": "#/components/examples/grant-project_unclaimed"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
@@ -51770,6 +51752,24 @@
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
               },
+              "role_assignment.already_exists": {
+                "$ref": "#/components/examples/role_assignment-already_exists"
+              },
+              "role_assignment.invalid": {
+                "$ref": "#/components/examples/role_assignment-invalid"
+              },
+              "role_assignment.not_found": {
+                "$ref": "#/components/examples/role_assignment-not_found"
+              },
+              "role_assignment.permission_denied": {
+                "$ref": "#/components/examples/role_assignment-permission_denied"
+              },
+              "role_assignment.principal_not_found": {
+                "$ref": "#/components/examples/role_assignment-principal_not_found"
+              },
+              "role_assignment.project_unclaimed": {
+                "$ref": "#/components/examples/role_assignment-project_unclaimed"
+              },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
               }
@@ -51777,7 +51777,7 @@
           }
         }
       },
-      "queryGrants-error-response": {
+      "queryRoleAssignments-error-response": {
         "description": "Error response",
         "content": {
           "application/json": {
@@ -51793,15 +51793,6 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
-                  "$ref": "#/components/schemas/grant-invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/grant-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/grant-permission_denied"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -51809,6 +51800,15 @@
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-permission_denied"
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
@@ -51823,12 +51823,12 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
-                  "grant.invalid": "#/components/schemas/grant-invalid",
-                  "grant.not_found": "#/components/schemas/grant-not_found",
-                  "grant.permission_denied": "#/components/schemas/grant-permission_denied",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "role_assignment.invalid": "#/components/schemas/role_assignment-invalid",
+                  "role_assignment.not_found": "#/components/schemas/role_assignment-not_found",
+                  "role_assignment.permission_denied": "#/components/schemas/role_assignment-permission_denied",
                   "unavailable": "#/components/schemas/unavailable",
                   "user.permission_denied": "#/components/schemas/user-permission_denied"
                 }
@@ -51844,15 +51844,6 @@
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
-              "grant.invalid": {
-                "$ref": "#/components/examples/grant-invalid"
-              },
-              "grant.not_found": {
-                "$ref": "#/components/examples/grant-not_found"
-              },
-              "grant.permission_denied": {
-                "$ref": "#/components/examples/grant-permission_denied"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
@@ -51861,6 +51852,15 @@
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "role_assignment.invalid": {
+                "$ref": "#/components/examples/role_assignment-invalid"
+              },
+              "role_assignment.not_found": {
+                "$ref": "#/components/examples/role_assignment-not_found"
+              },
+              "role_assignment.permission_denied": {
+                "$ref": "#/components/examples/role_assignment-permission_denied"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
@@ -51872,7 +51872,7 @@
           }
         }
       },
-      "getGrant-error-response": {
+      "getRoleAssignment-error-response": {
         "description": "Error response",
         "content": {
           "application/json": {
@@ -51885,12 +51885,6 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
-                  "$ref": "#/components/schemas/grant-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/grant-permission_denied"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -51898,6 +51892,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-permission_denied"
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
@@ -51911,11 +51911,11 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
-                  "grant.not_found": "#/components/schemas/grant-not_found",
-                  "grant.permission_denied": "#/components/schemas/grant-permission_denied",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "role_assignment.not_found": "#/components/schemas/role_assignment-not_found",
+                  "role_assignment.permission_denied": "#/components/schemas/role_assignment-permission_denied",
                   "unavailable": "#/components/schemas/unavailable",
                   "user.permission_denied": "#/components/schemas/user-permission_denied"
                 }
@@ -51928,12 +51928,6 @@
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
               },
-              "grant.not_found": {
-                "$ref": "#/components/examples/grant-not_found"
-              },
-              "grant.permission_denied": {
-                "$ref": "#/components/examples/grant-permission_denied"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
@@ -51942,6 +51936,12 @@
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "role_assignment.not_found": {
+                "$ref": "#/components/examples/role_assignment-not_found"
+              },
+              "role_assignment.permission_denied": {
+                "$ref": "#/components/examples/role_assignment-permission_denied"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
@@ -51953,7 +51953,7 @@
           }
         }
       },
-      "deleteGrant-error-response": {
+      "deleteRoleAssignment-error-response": {
         "description": "Error response",
         "content": {
           "application/json": {
@@ -51972,12 +51972,6 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
-                  "$ref": "#/components/schemas/grant-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/grant-permission_denied"
-                },
-                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -51985,6 +51979,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/role_assignment-permission_denied"
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
@@ -51997,11 +51997,11 @@
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
-                  "grant.not_found": "#/components/schemas/grant-not_found",
-                  "grant.permission_denied": "#/components/schemas/grant-permission_denied",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
+                  "role_assignment.not_found": "#/components/schemas/role_assignment-not_found",
+                  "role_assignment.permission_denied": "#/components/schemas/role_assignment-permission_denied",
                   "unavailable": "#/components/schemas/unavailable"
                 }
               }
@@ -52019,12 +52019,6 @@
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
               },
-              "grant.not_found": {
-                "$ref": "#/components/examples/grant-not_found"
-              },
-              "grant.permission_denied": {
-                "$ref": "#/components/examples/grant-permission_denied"
-              },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
@@ -52033,6 +52027,12 @@
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "role_assignment.not_found": {
+                "$ref": "#/components/examples/role_assignment-not_found"
+              },
+              "role_assignment.permission_denied": {
+                "$ref": "#/components/examples/role_assignment-permission_denied"
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
@@ -54078,11 +54078,11 @@
         },
         "example": "rel_01KX3RG8A7F0N9WD3P2E4YM5C1"
       },
-      "grant-id": {
-        "name": "grant_id",
+      "role-assignment-id": {
+        "name": "role_assignment_id",
         "in": "path",
         "required": true,
-        "description": "The grant ID (`asgn_<opaque>`): the `id` that `createGrant` (`POST /projects/{project_id}/grants`) returns or `queryGrants` (`POST /projects/{project_id}/grants/query`) lists.\n",
+        "description": "The role assignment ID (`asgn_<opaque>`): the `id` that `createRoleAssignment` (`POST /projects/{project_id}/role_assignments`) returns or `queryRoleAssignments` (`POST /projects/{project_id}/role_assignments/query`) lists.\n",
         "schema": {
           "type": "string"
         },

@@ -77,7 +77,7 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 	brandingID := revision.ID
 
 	proj, noProj := other.ID, unknownLike(other.ID)
-	grantBody := `{"principal_type":"user","principal_id":"` + strangerID + `","relation":"viewer"}`
+	grantBody := `{"principal_type":"user","principal_id":"` + strangerID + `","role":"viewer"}`
 	userBody := helpers.MustMarshal(t, map[string]any{
 		"schema":     test_data.UserSchemaURL,
 		"attributes": map[string]any{"email": "boundary-" + strangerID + "@example.com", "password": "my-strong-password"},
@@ -102,8 +102,8 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 		{"get schema", http.MethodGet, "/projects/" + proj + "/schemas/" + schemaID, "/projects/" + proj + "/schemas/" + unknownLike(schemaID), "", 0},
 		{"get flow definition", http.MethodGet, "/projects/" + proj + "/flow_definitions/" + flowID, "/projects/" + proj + "/flow_definitions/" + unknownLike(flowID), "", 0},
 		{"get branding", http.MethodGet, "/projects/" + proj + "/branding/" + brandingID, "/projects/" + proj + "/branding/" + unknownLike(brandingID), "", 0},
-		{"get grant", http.MethodGet, "/projects/" + proj + "/grants/" + grant.ID, "/projects/" + noProj + "/grants/" + unknownLike(grant.ID), "", 0},
-		{"delete grant", http.MethodDelete, "/projects/" + proj + "/grants/" + grant.ID, "/projects/" + noProj + "/grants/" + unknownLike(grant.ID), "", 0},
+		{"get grant", http.MethodGet, "/projects/" + proj + "/role_assignments/" + grant.ID, "/projects/" + noProj + "/role_assignments/" + unknownLike(grant.ID), "", 0},
+		{"delete grant", http.MethodDelete, "/projects/" + proj + "/role_assignments/" + grant.ID, "/projects/" + noProj + "/role_assignments/" + unknownLike(grant.ID), "", 0},
 		// Project-scoped: a foreign project vs a project that does not exist.
 		{"get project", http.MethodGet, "/projects/" + proj, "/projects/" + noProj, "", 0},
 		{"patch project", http.MethodPatch, "/projects/" + proj, "/projects/" + noProj, `{"name":"x"}`, 0},
@@ -114,8 +114,8 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 		{"list schemas", http.MethodGet, "/projects/" + proj + "/schemas", "/projects/" + noProj + "/schemas", "", 0},
 		{"list flow definitions", http.MethodGet, "/projects/" + proj + "/flow_definitions", "/projects/" + noProj + "/flow_definitions", "", 0},
 		{"list branding", http.MethodGet, "/projects/" + proj + "/branding", "/projects/" + noProj + "/branding", "", 0},
-		{"query grants", http.MethodPost, "/projects/" + proj + "/grants/query", "/projects/" + noProj + "/grants/query", `{}`, 0},
-		{"create grant", http.MethodPost, "/projects/" + proj + "/grants", "/projects/" + noProj + "/grants", grantBody, 0},
+		{"query grants", http.MethodPost, "/projects/" + proj + "/role_assignments/query", "/projects/" + noProj + "/role_assignments/query", `{}`, 0},
+		{"create grant", http.MethodPost, "/projects/" + proj + "/role_assignments", "/projects/" + noProj + "/role_assignments", grantBody, 0},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -172,8 +172,8 @@ func TestConsoleSessionFootholdWithoutPermissionIsForbidden(t *testing.T) {
 		{"update team", http.MethodPatch, "/projects/" + proj + "/teams/" + otherTeamID, `{"name":"x"}`},
 		{"create team", http.MethodPost, "/projects/" + proj + "/teams", `{"name":"x"}`},
 		{"patch project", http.MethodPatch, "/projects/" + proj, `{"name":"x"}`},
-		{"create grant", http.MethodPost, "/projects/" + proj + "/grants", `{"principal_type":"user","principal_id":"` + otherUserID + `","relation":"editor"}`},
-		{"delete grant", http.MethodDelete, "/projects/" + proj + "/grants/" + grant.ID, ""},
+		{"create grant", http.MethodPost, "/projects/" + proj + "/role_assignments", `{"principal_type":"user","principal_id":"` + otherUserID + `","role":"editor"}`},
+		{"delete grant", http.MethodDelete, "/projects/" + proj + "/role_assignments/" + grant.ID, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

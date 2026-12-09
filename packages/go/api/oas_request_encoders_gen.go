@@ -178,20 +178,6 @@ func encodeCreateFlowRequest(
 	return nil
 }
 
-func encodeCreateGrantRequest(
-	req *CreateGrantRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeCreateInvitationRequest(
 	req CreateInvitationRequest,
 	r *http.Request,
@@ -276,20 +262,6 @@ func encodeCreatePlatformFlowRequest(
 	return nil
 }
 
-func encodeCreatePlatformGrantRequest(
-	req *CreateGrantRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeCreatePlatformInvitationRequest(
 	req CreateInvitationRequest,
 	r *http.Request,
@@ -306,6 +278,20 @@ func encodeCreatePlatformInvitationRequest(
 
 func encodeCreatePlatformReleaseRequest(
 	req *CreateReleaseRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreatePlatformRoleAssignmentRequest(
+	req *CreateRoleAssignmentRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -404,6 +390,20 @@ func encodeCreateProjectRequest(
 
 func encodeCreateReleaseRequest(
 	req *CreateReleaseRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreateRoleAssignmentRequest(
+	req *CreateRoleAssignmentRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -738,20 +738,6 @@ func encodeQueryApplicationsRequest(
 	return nil
 }
 
-func encodeQueryGrantsRequest(
-	req *QueryGrantsRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeQueryIdpsRequest(
 	req *QueryIdpsRequest,
 	r *http.Request,
@@ -780,8 +766,8 @@ func encodeQueryPlatformApplicationsRequest(
 	return nil
 }
 
-func encodeQueryPlatformGrantsRequest(
-	req *QueryGrantsRequest,
+func encodeQueryPlatformIdpsRequest(
+	req *QueryIdpsRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -794,8 +780,8 @@ func encodeQueryPlatformGrantsRequest(
 	return nil
 }
 
-func encodeQueryPlatformIdpsRequest(
-	req *QueryIdpsRequest,
+func encodeQueryPlatformRoleAssignmentsRequest(
+	req *QueryRoleAssignmentsRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -852,6 +838,20 @@ func encodeQueryPlatformUsersRequest(
 
 func encodeQueryProjectsRequest(
 	req *QueryProjectsRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeQueryRoleAssignmentsRequest(
+	req *QueryRoleAssignmentsRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

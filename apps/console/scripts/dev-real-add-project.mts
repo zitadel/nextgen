@@ -1,16 +1,16 @@
 /**
- * Adds a second project to a running `@zitadel/console#dev:real` instance and grants the
+ * Adds a second project to a running `@zitadel/console#dev:real` instance and gives the
  * dev account access to it, so screens that list what a person can act on —
  * the project pill, Projects, each project's members — have more than one project
  * to show.
  *
  * `dev-real` boots one project and signs the console into it. A second project
  * is one `POST /projects` away (unauthenticated; the server answers with the
- * new project's secret exactly once), and access is a grant its Members
- * page then lists: `POST /grants?project_id=<new>` with the
+ * new project's secret exactly once), and access is a role assignment its Members
+ * page then lists: `POST /role_assignments?project_id=<new>` with the
  * new project's secret, binding the dev user by id. The server allows a user homed in the
  * seeded project to be bound on another one because dev-real pins no platform
- * project (`internal/service/grant.go`, `resolvePrincipalHome`).
+ * project (`internal/service/role_assignment.go`, `resolvePrincipalHome`).
  *
  * The user id is read from `.dev-real/users.json`, which `dev-real` writes after
  * seeding (ids and emails only — the project secret never leaves `dev-real`).
@@ -25,17 +25,17 @@
  *
  * Options:
  *   --name <name>           project name (default: "Second project")
- *   --email <email>         the account to grant (default: CONSOLE_DEV_EMAIL
+ *   --email <email>         the account to assign the role to (default: CONSOLE_DEV_EMAIL
  *                           or dev@zitadel.local — the dev-real sign-in)
- *   --user-id <user_…>      grant this id instead of resolving --email
+ *   --user-id <user_…>      assign the role to this id instead of resolving --email
  *   --identifier <email>    send the address as a locator and let the server
- *                           resolve it — in the project the grant targets, or
+ *                           resolve it — in the project the role assignment targets, or
  *                           in the platform project when one is pinned (claim
  *                           mode), which is where colleagues registered
  *                           through /login live and where the picker cannot
  *                           look (#1236 makes the dialog do the same)
- *   --relation <r>          viewer | editor | admin (default: admin)
- *   --project-id <proj_…>   grant on an existing project instead of creating
+ *   --role <r>              viewer | editor | admin (default: admin)
+ *   --project-id <proj_…>   assign the role on an existing project instead of creating
  *   --secret <secret>       that project's secret (printed when this script
  *                           created it); required with --project-id.
  *
@@ -62,9 +62,9 @@ const createdSecrets = new Map<string, string>();
 const args = readArgs();
 const name = args.name ?? "Second project";
 const email = args.email ?? process.env.CONSOLE_DEV_EMAIL ?? "dev@zitadel.local";
-const relation = args.relation ?? "admin";
-if (!["viewer", "editor", "admin"].includes(relation)) {
-  fail(`--relation must be viewer, editor or admin, got ${relation}`);
+const role = args.role ?? "admin";
+if (!["viewer", "editor", "admin"].includes(role)) {
+  fail(`--role must be viewer, editor or admin, got ${role}`);
 }
 
 const principal: Principal = args.identifier
@@ -77,22 +77,22 @@ if (args["project-id"] && !args.secret) {
 }
 const projectId = args["project-id"] ?? (await createProject(name));
 if (args["project-id"] && args.secret) createdSecrets.set(projectId, args.secret);
-await grant(projectId, principal, relation);
-const grants = await readBack(projectId);
+await assignRole(projectId, principal, role);
+const assignments = await readBack(projectId);
 
 console.log(
   [
     "",
     "  ┌─ project added ─────────────────────────────────────────",
     `  │  project    ${projectId}${args["project-id"] ? "" : `  (${name})`}`,
-    `  │  ${relation.padEnd(10)} ${"identifier" in principal ? principal.identifier : `${email}  (${principal.user_id})`}`,
+    `  │  ${role.padEnd(10)} ${"identifier" in principal ? principal.identifier : `${email}  (${principal.user_id})`}`,
     "  │",
     ...(createdSecrets.has(projectId) && !args.secret
       ? [`  │  secret     ${createdSecrets.get(projectId)}  (shown once; keep it for --secret)`]
       : []),
     "  │",
-    `  │  grants on ${projectId} as the server lists them:`,
-    ...grants.map((row) => `  │    ${JSON.stringify(row)}`),
+    `  │  role assignments on ${projectId} as the server lists them:`,
+    ...assignments.map((row) => `  │    ${JSON.stringify(row)}`),
     "  │",
     `  │  open   ${consoleOrigin}/projects/${projectId}`,
     "  └─────────────────────────────────────────────────────────",
@@ -128,7 +128,7 @@ async function createProject(projectName: string): Promise<string> {
     body: JSON.stringify({
       name: projectName,
       origins: [{ pattern: consoleOrigin, kind: "primary" }],
-      // The project only has to exist and be grantable; a schema and login flow
+      // The project only has to exist and be assignable; a schema and login flow
       // are what a project needs to sign users in, which this one never does.
       seed_defaults: false,
     }),
@@ -138,18 +138,22 @@ async function createProject(projectName: string): Promise<string> {
   return project.id;
 }
 
-/** The `user` locator `POST /grants` takes: by id, or by identifier for the server to resolve. */
+/** The `user` locator `POST /role_assignments` takes: by id, or by identifier for the server to resolve. */
 type Principal = { user_id: string } | { identifier: string };
 
-async function grant(targetProjectId: string, principal: Principal, rel: string): Promise<void> {
+async function assignRole(
+  targetProjectId: string,
+  principal: Principal,
+  role: string,
+): Promise<void> {
   const query = new URLSearchParams({ project_id: targetProjectId });
-  await request(`${api}/grants?${query.toString()}`, {
+  await request(`${api}/role_assignments?${query.toString()}`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${secretFor(targetProjectId)}`,
       "content-type": "application/json",
     },
-    body: JSON.stringify({ user: principal, relation: rel }),
+    body: JSON.stringify({ user: principal, role }),
   });
 }
 
@@ -161,13 +165,13 @@ function secretFor(targetProjectId: string): string {
 }
 
 /**
- * `POST /grants/query` on the project, read back so the run shows what the
- * server stored — the id, principal and relation the console will later look
+ * `POST /role_assignments/query` on the project, read back so the run shows what the
+ * server stored — the id, principal and role the console will later look
  * for through `GET /users/me/projects`.
  */
 async function readBack(targetProjectId: string): Promise<unknown[]> {
   const query = new URLSearchParams({ project_id: targetProjectId });
-  const response = await request(`${api}/grants/query?${query.toString()}`, {
+  const response = await request(`${api}/role_assignments/query?${query.toString()}`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${secretFor(targetProjectId)}`,
@@ -175,8 +179,8 @@ async function readBack(targetProjectId: string): Promise<unknown[]> {
     },
     body: JSON.stringify({ limit: 100, expand: ["principal"] }),
   });
-  const { grants } = (await response.json()) as { grants: unknown[] };
-  return grants;
+  const { role_assignments } = (await response.json()) as { role_assignments: unknown[] };
+  return role_assignments;
 }
 
 async function request(url: string, init: RequestInit): Promise<Response> {
@@ -201,7 +205,7 @@ function readArgs(): Partial<Record<string, string>> {
         email: { type: "string" },
         "user-id": { type: "string" },
         identifier: { type: "string" },
-        relation: { type: "string" },
+        role: { type: "string" },
         "project-id": { type: "string" },
         secret: { type: "string" },
       },

@@ -36,7 +36,7 @@ export { IdpService } from "./services/idp";
 export {
   type Invitation,
   invitationGrant,
-  type InvitationRelation,
+  type InvitationProjectRole,
   invitationRole,
   InvitationService,
   type InvitationStatus,

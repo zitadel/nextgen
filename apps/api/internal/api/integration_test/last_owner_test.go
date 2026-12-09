@@ -54,7 +54,7 @@ func TestLastProjectOwner(t *testing.T) {
 		userID := harness.CreateUserWithTeam(t, f.platform.ID)
 		team := createLastOwnerTeam(t, f.platform.ID, userID)
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
-		createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDGrant(harness.CreateUserWithTeam(t, f.platform.ID), api.CreateGrantRequestRelationAdmin))
+		createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDRoleAssignment(harness.CreateUserWithTeam(t, f.platform.ID), api.CreateRoleAssignmentRequestRoleAdmin))
 
 		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
@@ -69,14 +69,14 @@ func TestLastProjectOwner(t *testing.T) {
 		// Owned by another team, so the grantee below is no owner.
 		claimProject(t, f.customer.ID)
 		userID := harness.CreateUserWithTeam(t, f.platform.ID)
-		grantID := createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDGrant(userID, api.CreateGrantRequestRelationAdmin))
+		grantID := createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDRoleAssignment(userID, api.CreateRoleAssignmentRequestRoleAdmin))
 
-		resp, err := f.customerClient.DeleteGrant(t.Context(), api.DeleteGrantParams{
-			GrantID:   grantID,
-			ProjectID: api.ProjectID(f.customer.ID),
+		resp, err := f.customerClient.DeleteRoleAssignment(t.Context(), api.DeleteRoleAssignmentParams{
+			RoleAssignmentID: grantID,
+			ProjectID:        api.ProjectID(f.customer.ID),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.DeleteGrantNoContent{}, resp, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.DeleteRoleAssignmentNoContent{}, resp, helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("deleting the only admin grantee succeeds", func(t *testing.T) {
@@ -85,7 +85,7 @@ func TestLastProjectOwner(t *testing.T) {
 		// Owned by another team, so the grantee below is no owner.
 		claimProject(t, f.customer.ID)
 		userID := harness.CreateUserWithTeam(t, f.platform.ID)
-		createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDGrant(userID, api.CreateGrantRequestRelationAdmin))
+		createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDRoleAssignment(userID, api.CreateRoleAssignmentRequestRoleAdmin))
 
 		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
@@ -230,11 +230,11 @@ func createLastOwnerTeam(t *testing.T, projectID string, members ...string) *dom
 	return team
 }
 
-func createLastOwnerGrant(t *testing.T, client *helpers.ApiClient, projectID string, req *api.CreateGrantRequest) string {
+func createLastOwnerGrant(t *testing.T, client *helpers.ApiClient, projectID string, req *api.CreateRoleAssignmentRequest) string {
 	t.Helper()
-	resp, err := client.CreateGrant(t.Context(), req, api.CreateGrantParams{ProjectID: api.ProjectID(projectID)})
+	resp, err := client.CreateRoleAssignment(t.Context(), req, api.CreateRoleAssignmentParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
-	grant, ok := resp.(*api.Grant)
+	grant, ok := resp.(*api.RoleAssignment)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
 	return grant.ID
 }

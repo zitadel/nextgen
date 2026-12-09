@@ -1,6 +1,6 @@
 title: Invitation
 description: |
-  An invitation is a link, valid for 72 hours, that grants a role to whoever
+  An invitation is a link, valid for 72 hours, that gives a role to whoever
   redeems it. Discriminate on `type`; the object named after the type holds
   everything specific to that type.
 oneOf:

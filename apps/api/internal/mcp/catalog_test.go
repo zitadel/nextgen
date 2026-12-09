@@ -471,9 +471,10 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{
 		"applications", "branding", "build_release", "deployments", "events",
-		"flow_definitions", "grants", "identity_providers", "invitations",
+		"flow_definitions", "identity_providers", "invitations",
 		"oauth_settings", "policies", "previews", "projects", "releases",
-		"schemas", "search", "sessions", "teams", "users", "variables",
+		"role_assignments", "schemas", "search", "sessions", "teams", "users",
+		"variables",
 	}, sets)
 	for _, op := range embeddedCatalog(t).operations {
 		if op.offered() {

@@ -24,7 +24,7 @@ const grace: Reader = { user_id: "usr_docs_grace", display: "Grace from the docs
 
 /** The API's paths these tests send to; the stub answers each of them. */
 const stubbed =
-  /^\/api\/v1\/(?:platform\/sessions\/me|projects\/[^/]*\/(?:sessions\/me|teams(?:\/query)?|users\/me|grants\/[^/]+))$/;
+  /^\/api\/v1\/(?:platform\/sessions\/me|projects\/[^/]*\/(?:sessions\/me|teams(?:\/query)?|users\/me|role_assignments\/[^/]+))$/;
 
 /** Where the page reads the reader's session: the platform's own. */
 const sessionRead = "/api/v1/platform/sessions/me";
@@ -116,7 +116,7 @@ test("the session sends no write: a POST and a DELETE", async ({ page, context, 
   const { sent, sessionReads } = await stubSession(context, baseURL!, () => ada);
   const writes = [
     { operation: "teams/createTeam", title: "Create a team" },
-    { operation: "grants/deleteGrant", title: "Delete a grant" },
+    { operation: "role-assignments/deleteRoleAssignment", title: "Delete a role assignment" },
   ];
   for (const { operation, title } of writes) {
     const { playground, readsOnly, send } = await openPlayground(page, operation, title);

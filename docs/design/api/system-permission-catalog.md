@@ -285,21 +285,21 @@ grant them via `team.write`.
 | `app_group.write` | `POST /app_groups`, `PATCH /app_groups/{id}` | Create + manage. |
 | `app_group.delete` | `DELETE /app_groups/{id}` | |
 
-### Grants (access bindings)
+### Role assignments (access bindings)
 
-> **Verb model:** soft split — `create` vs `write` useful for delegation; default bundles grant full CRUD.
+> **Verb model:** soft split — `create` vs `write` useful for delegation; default bundles give full CRUD.
 
-A **grant** is an explicit access record: who may access what, at which scope
+A **role assignment** is an explicit access record: who may access what, at which scope
 (user ↔ application, team ↔ project, user ↔ role in an app_group, or a raw permission
-assignment). This is the `/grants` management resource — **not** OAuth
+assignment). This is the `/role_assignments` management resource — **not** OAuth
 `grant_type` on `/oauth/token`.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `grant.create` | `POST /grants` | Bind a principal to an application, role, or permission at a scope. |
-| `grant.read` | `GET /grants/{grant_id}` | |
-| `grant.write` | `PATCH /grants/{grant_id}` | Update an existing binding (e.g. role change on an application grant). |
-| `grant.delete` | `DELETE /grants/{grant_id}` | Revoke access. |
+| `role_assignment.create` | `POST /role_assignments` | Bind a principal to an application, role, or permission at a scope. |
+| `role_assignment.read` | `GET /role_assignments/{role_assignment_id}` | |
+| `role_assignment.write` | `PATCH /role_assignments/{role_assignment_id}` | Update an existing binding (e.g. a role change). |
+| `role_assignment.delete` | `DELETE /role_assignments/{role_assignment_id}` | Revoke access. |
 
 ### Schemas (user schemas)
 
@@ -433,7 +433,7 @@ team_membership.create, team_membership.read, team_membership.write, team_member
 application.read, application.write, application.delete,
 idp.read, idp.write, idp.delete,
 app_group.read, app_group.write, app_group.delete,
-grant.create, grant.read, grant.write, grant.delete,
+role_assignment.create, role_assignment.read, role_assignment.write, role_assignment.delete,
 schema.read, schema.write, schema.delete,
 flow_definition.read, flow_definition.write, flow_definition.delete,
 session.read, session.delete,
@@ -468,7 +468,7 @@ team_membership.read,
 application.read,
 idp.read,
 app_group.read,
-grant.read,
+role_assignment.read,
 schema.read,
 flow_definition.read,
 auth_attempt.read,
@@ -556,7 +556,7 @@ MUST NEVER:
   idp.*
   application.*
   app_group.*
-  grant.*
+  role_assignment.*
   schema.*
   flow_definition.*
   session.*
@@ -612,9 +612,11 @@ not define that implication. This PR declares `domain.*`, `feature.*`,
 request the final names. Their resource-specific endpoints and enforcement
 remain planned; declaring a scope does not make an absent endpoint available.
 
-**Grants.** OpenAPI names `grant.create`, `grant.read` and `grant.delete` on
-the grant operations, which used the project's scopes before. `grant.write`
-waits for `PATCH /grants/{grant_id}`.
+**Role assignments.** OpenAPI names `role_assignment.create`,
+`role_assignment.read` and `role_assignment.delete` on the role assignment
+operations, which used the project's scopes before. `role_assignment.write`
+waits for `PATCH /role_assignments/{role_assignment_id}`. They were called
+`grant.*` until D96 renamed platform grants to role assignments.
 
 **Removals that stay on a `.write` scope.** An operation that removes names
 its resource's own `.delete` scope, and `check-openapi-rules` holds that.
@@ -628,16 +630,16 @@ Three do not, each where its gate asks `editor` (the `open` rows of
   `release.write`. One ends a preview early and keeps its deployments; the
   other marks a release revoked and keeps it.
 
-**Project invitations take the grant scopes.** An invitation to a project
-([ADR 086](../../adrs/086-invitations.md)) ends in a grant, and its gate asks
-what creating a grant asks. So `createInvitation` names `grant.create`,
-`listInvitations` and `getInvitation` name `grant.read`, and
-`cancelInvitation` names `grant.delete`. They named `project.write` until a
+**Project invitations take the role assignment scopes.** An invitation to a project
+([ADR 086](../../adrs/086-invitations.md)) ends in a role assignment, and its gate asks
+what assigning a role asks. So `createInvitation` names `role_assignment.create`,
+`listInvitations` and `getInvitation` name `role_assignment.read`, and
+`cancelInvitation` names `role_assignment.delete`. They named `project.write` until a
 person's token reached them: a client allowed to change a project could
 then have created an `admin` invitation. Unlike `deleteVariable` above, the
 write does not stand in for the removal: `createInvitation` with
 `replaces_invitation_id` deletes the original, so of a person's token it
-asks `grant.delete` too, and `grant.read` when it sends no `metadata` and so
+asks `role_assignment.delete` too, and `role_assignment.read` when it sends no `metadata` and so
 answers with the original's. Team invitations stay open question 8.
 
 `variable`, `deployment` and `release` have no rows in this catalog yet.

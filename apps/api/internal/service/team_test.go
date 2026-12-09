@@ -1061,7 +1061,7 @@ func TestTeamService_RemoveMember(t *testing.T) {
 				}, nil)
 				s.EXPECT().RevokeAuthzAssignment(gomock.Any(), "proj_1", "asgn_this_team").Return(nil)
 			},
-			wantEvents: []domain.EventType{domain.EventTypeAuthzRevoked, domain.EventTypeTeamMembershipUpdated},
+			wantEvents: []domain.EventType{domain.EventTypeRoleAssignmentDeleted, domain.EventTypeTeamMembershipUpdated},
 		},
 		{
 			name: "a user deleted between the read and the removal is not found",

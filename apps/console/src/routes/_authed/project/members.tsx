@@ -29,7 +29,7 @@ type MembersTab = "members" | "invitations";
  * means and Back returns to the one left. Both tables are read up front:
  * switching reads nothing.
  *
- * The members and the grants are the same viewer check on the same project and
+ * The members and the role assignments are the same viewer check on the same project and
  * succeed or fail as one. A failed invitations read is shown in its tab rather
  * than thrown, so the members stay readable and the API's own message says why.
  *
@@ -62,7 +62,7 @@ const settings = getRouteApi("/_authed/project");
 function ProjectMembersPage() {
   const projectId = useRequiredProjectScope();
   const { project } = settings.useLoaderData();
-  const { members, grants, invitations } = Route.useLoaderData();
+  const { members, roleAssignments, invitations } = Route.useLoaderData();
   const { session } = Route.useRouteContext();
   const tab: MembersTab = Route.useSearch().tab ?? "members";
   const navigate = Route.useNavigate();
@@ -97,7 +97,7 @@ function ProjectMembersPage() {
         <ProjectMembers
           projectId={projectId}
           members={members}
-          grants={grants}
+          roleAssignments={roleAssignments}
           viewerUserId={session.user_id ?? undefined}
           onChanged={reload}
         />

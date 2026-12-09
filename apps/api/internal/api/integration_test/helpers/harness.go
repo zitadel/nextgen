@@ -83,7 +83,7 @@ type Harness struct {
 	keyService            dependency[service.KeyService]
 	variableService       dependency[service.VariableService]
 	tokenService          dependency[service.TokenService]
-	grantService          dependency[*service.GrantService]
+	roleAssignmentService dependency[*service.RoleAssignmentService]
 	invitationService     dependency[*service.InvitationService]
 
 	schemaStore     dependency[domain.JSONSchemaStore]

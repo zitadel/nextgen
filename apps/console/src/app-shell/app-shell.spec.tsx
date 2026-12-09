@@ -74,7 +74,7 @@ const PLATFORM_ROOT_ORDER = [
   "Projects",
   "Teams",
   "Applications",
-  "Users",
+  "Accounts",
   "User schemas",
   "Login flows",
   "Branding",
@@ -452,10 +452,10 @@ describe("platform root", () => {
         PLATFORM_ROOT_ORDER,
       ),
     );
-    // A project's own screens, under a project's names, for the platform project.
-    // Their URLs are the platform's own, `/platform/...`, never the
+    // A project's own screens, under a project's names, for the platform project,
+    // except Users, which the root names Accounts. Their URLs are the platform's own, `/platform/...`, never the
     // platform project's id (D42, amended 2026-12-08).
-    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("href", "/platform/users");
+    expect(nav.getByRole("link", { name: "Accounts" })).toHaveAttribute("href", "/platform/users");
     expect(nav.getByRole("link", { name: "Deployments" })).toHaveAttribute(
       "href",
       "/platform/deployments",
@@ -477,14 +477,14 @@ describe("platform root", () => {
     expect(pill).not.toHaveTextContent("console-dev");
     // None of the platform's rows is marked while the screen is not its own.
     expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("data-active", "true");
-    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("data-active", "false");
+    expect(nav.getByRole("link", { name: "Accounts" })).toHaveAttribute("data-active", "false");
 
-    await userEvent.click(nav.getByRole("link", { name: "Users" }));
+    await userEvent.click(nav.getByRole("link", { name: "Accounts" }));
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/users"));
     expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" });
     // Still the root's list, with the screen marked, and never a project's.
     const root = within(await screen.findByRole("navigation", { name: "Account" }));
-    expect(root.getByRole("link", { name: "Users" })).toHaveAttribute("data-active", "true");
+    expect(root.getByRole("link", { name: "Accounts" })).toHaveAttribute("data-active", "true");
     expect(root.getByRole("link", { name: "Projects" })).toHaveAttribute("data-active", "false");
     expect(screen.queryByRole("navigation", { name: "Primary" })).not.toBeInTheDocument();
     // The bar says the root, the platform, and no project beside it (D44).
@@ -617,8 +617,8 @@ describe("platform root", () => {
         HttpResponse.json({ variables: [] }),
       ),
       http.get("*/api/v1/projects/proj_platform/members", () => HttpResponse.json({ members: [] })),
-      http.post("*/api/v1/projects/:project_id/grants/query", () =>
-        HttpResponse.json({ grants: [] }),
+      http.post("*/api/v1/projects/:project_id/role_assignments/query", () =>
+        HttpResponse.json({ role_assignments: [] }),
       ),
       http.get("*/api/v1/projects/:project_id/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),
@@ -989,8 +989,8 @@ describe("project settings view", () => {
   beforeEach(() => {
     server.use(
       http.get(`${PROJECT_1}/members`, () => HttpResponse.json({ members: [] })),
-      http.post("*/api/v1/projects/:project_id/grants/query", () =>
-        HttpResponse.json({ grants: [] }),
+      http.post("*/api/v1/projects/:project_id/role_assignments/query", () =>
+        HttpResponse.json({ role_assignments: [] }),
       ),
       http.get("*/api/v1/projects/:project_id/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),

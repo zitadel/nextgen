@@ -30,8 +30,8 @@ type ProjectMembers struct {
 	NextPageToken string
 }
 
-func (s *GrantService) ListProjectMembers(ctx context.Context, input ListProjectMembersInput) (_ *ProjectMembers, err error) {
-	ctx, end := startSpan(ctx, "GrantService.ListProjectMembers")
+func (s *RoleAssignmentService) ListProjectMembers(ctx context.Context, input ListProjectMembersInput) (_ *ProjectMembers, err error) {
+	ctx, end := startSpan(ctx, "RoleAssignmentService.ListProjectMembers")
 	defer end(&err)
 
 	if input.ProjectID == "" {
@@ -69,7 +69,7 @@ func (s *GrantService) ListProjectMembers(ctx context.Context, input ListProject
 	return out, nil
 }
 
-func (s *GrantService) resolveMemberRefs(ctx context.Context, byHome map[string][]*ProjectMember) error {
+func (s *RoleAssignmentService) resolveMemberRefs(ctx context.Context, byHome map[string][]*ProjectMember) error {
 	for home, homeMembers := range byHome {
 		userIDs := make([]string, 0, len(homeMembers))
 		for _, member := range homeMembers {

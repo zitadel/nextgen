@@ -8,7 +8,7 @@ import {
   type ListEventsParams,
   type ListSchemas200,
   type ListSchemasParams,
-  QueryGrantsBodyFilterItemOperation,
+  QueryRoleAssignmentsBodyFilterItemOperation,
   QueryApplicationsBodyFilterItemOperation,
   QueryIdpsBodyFilterItemOperation,
   QueryProjectsBodyFilterItemOperation,
@@ -135,8 +135,8 @@ describe("resource registry", () => {
     ["team:create", { action: "create", resource_type: "team" }],
     ["team:update", { action: "update", resource_type: "team" }],
     ["team:deactivate", { action: "deactivate", resource_type: "team" }],
-    ["grant:create", { action: "create", resource_type: "grant" }],
-    ["grant:delete", { action: "delete", resource_type: "grant" }],
+    ["role-assignment:create", { action: "create", resource_type: "role_assignment" }],
+    ["role-assignment:delete", { action: "delete", resource_type: "role_assignment" }],
     ["user:list", {}],
     ["user:get", {}],
     ["session:revoke", {}],
@@ -1529,9 +1529,9 @@ describe("body field flags", () => {
   it("rejects a value outside a field's allowed set before any request", async ({ dir: cwd }) => {
     await makeProject(cwd);
     const res = await run(cwd, [
-      "grant",
+      "role-assignment",
       "create",
-      "--relation",
+      "--role",
       "robot",
       "--data",
       JSON.stringify({ user: { user_id: "user_1" } }),
@@ -1545,9 +1545,9 @@ describe("body field flags", () => {
   it("names the required flags that are missing", async ({ dir: cwd }) => {
     await makeProject(cwd);
     // The locator (`user`/`team`) is a nested object, so it rides in --data;
-    // `relation` is the only required scalar flag the framework knows about.
+    // `role` is the only required scalar flag the framework knows about.
     const res = await run(cwd, [
-      "grant",
+      "role-assignment",
       "create",
       "--data",
       JSON.stringify({ user: { user_id: "user_1" } }),
@@ -1560,9 +1560,9 @@ describe("body field flags", () => {
       details: { missing: string[] };
     };
     expect(json.code).toBe("E_VALIDATION");
-    expect(json.message).toBe("grant create is missing required field: --relation");
-    expect(json.hint).toContain("--relation");
-    expect(json.details.missing).toEqual(["relation"]);
+    expect(json.message).toBe("role-assignment create is missing required field: --role");
+    expect(json.hint).toContain("--role");
+    expect(json.details.missing).toEqual(["role"]);
   });
 
   it("accepts a required field supplied through --data instead of its flag", async ({
@@ -1572,20 +1572,20 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/projects/:projectId/grants`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/role_assignments`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "asgn_1" }, { status: 201 });
       }),
     );
 
     const res = await run(cwd, [
-      "grant",
+      "role-assignment",
       "create",
       "--data",
-      JSON.stringify({ user: { user_id: "user_1" }, relation: "viewer" }),
+      JSON.stringify({ user: { user_id: "user_1" }, role: "viewer" }),
     ]);
     expect(res.exitCode).toBe(0);
-    expect(bodies.at(-1)).toEqual({ user: { user_id: "user_1" }, relation: "viewer" });
+    expect(bodies.at(-1)).toEqual({ user: { user_id: "user_1" }, role: "viewer" });
   });
 
   it("reports a single missing field in the singular", async ({ dir: cwd }) => {
@@ -2492,7 +2492,7 @@ describe("the query resources' filters", () => {
     ["user", QueryUsersBodyFilterItemOperation],
     ["team", QueryTeamsBodyFilterItemOperation],
     ["session", QuerySessionsBodyFilterItemOperation],
-    ["grant", QueryGrantsBodyFilterItemOperation],
+    ["role-assignment", QueryRoleAssignmentsBodyFilterItemOperation],
     ["idp", QueryIdpsBodyFilterItemOperation],
     ["application", QueryApplicationsBodyFilterItemOperation],
     ["project", QueryProjectsBodyFilterItemOperation],
@@ -2939,7 +2939,7 @@ describe("the paged resources' lists", () => {
     ["team", pagedFunctions.queryTeams],
     ["session", pagedFunctions.querySessions],
     ["event", pagedFunctions.listEvents],
-    ["grant", pagedFunctions.queryGrants],
+    ["role-assignment", pagedFunctions.queryRoleAssignments],
     ["idp", pagedFunctions.queryIdps],
     ["application", pagedFunctions.queryApplications],
     ["project", pagedFunctions.queryProjects],

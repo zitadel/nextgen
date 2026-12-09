@@ -55,12 +55,12 @@ func ErrInvitationSelfReject() Error {
 // ErrInvitationAlreadyMember refuses redeeming an invitation for a user who
 // already holds relation on its project, from any source.
 func ErrInvitationAlreadyMember(relation string) Error {
-	return newError(PrefixInvitation.ErrorCodePrefix("already_member"), "you already have access to this project", InvitationAlreadyMemberDetails{Relation: relation}, nil)
+	return newError(PrefixInvitation.ErrorCodePrefix("already_member"), "you already have access to this project", InvitationAlreadyMemberDetails{Role: relation}, nil)
 }
 
 // InvitationAlreadyMemberDetails names the role the user already holds.
 type InvitationAlreadyMemberDetails struct {
-	Relation string `json:"relation"`
+	Role string `json:"role"`
 }
 
 // ErrInvitationInviterNotAdmin refuses an accept whose creator no longer
@@ -99,7 +99,8 @@ const (
 // InvitationProjectMember is the project_member type's object.
 type InvitationProjectMember struct {
 	// Relation is the project role the accepter receives: viewer, editor or
-	// admin, as in POST /grants.
+	// admin, as in POST /role_assignments. The stored payload keeps the
+	// key relation.
 	Relation string `json:"relation"`
 }
 

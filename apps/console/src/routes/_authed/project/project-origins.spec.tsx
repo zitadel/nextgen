@@ -33,12 +33,12 @@ interface Origin {
 const PRIMARY: Origin = { pattern: "https://app.acme.com", kind: "primary" };
 const PREVIEW: Origin = { pattern: "https://*-acmeinc.vercel.app", kind: "preview" };
 
-// The page also reads the project's grants and variables; empty answers keep
+// The page also reads the project's role assignments and variables; empty answers keep
 // these tests about the origins.
 beforeEach(() =>
   server.use(
-    http.post(`http://localhost/api/v1/projects/:projectId/grants/query`, () =>
-      HttpResponse.json({ grants: [] }),
+    http.post(`http://localhost/api/v1/projects/:projectId/role_assignments/query`, () =>
+      HttpResponse.json({ role_assignments: [] }),
     ),
     http.get("http://localhost/api/v1/projects/:id/members", () =>
       HttpResponse.json({ members: [] }),

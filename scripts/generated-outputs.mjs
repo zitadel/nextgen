@@ -30,6 +30,8 @@ export const GENERATED_GLOBS = [
   // Bundled OpenAPI document the server embeds at /api/v1/openapi.json
   // (scripts/bundle-openapi.mjs).
   "apps/api/api/openapi/bundled/openapi.json",
+  // gen_platform_paths: the platform's copies of the project operations.
+  "apps/api/api/openapi/endpoints/platform/**/*.yaml",
   "apps/api/internal/**/*_enumer.go",
   "apps/api/internal/**/*.mock.go",
   // The public Go client (go.zitadel.com/zitadel/v5/api), ogen output of

@@ -44,7 +44,7 @@ Local server
 Users and access
   user                   Create and manage users
   team                   Create and manage teams
-  grant                  Manage access grants
+  role-assignment        Assign roles on a project to users and teams
   session                View and revoke sessions
   invitation             Invite people into the project with a link
   platform               Manage the people who sign in to Zitadel, their teams and sessions

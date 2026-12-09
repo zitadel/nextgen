@@ -27,7 +27,7 @@
     "teams",
     "users",
     "search",
-    "grants",
+    "role-assignments",
     "invitations",
     "events",
     "event-webhooks",

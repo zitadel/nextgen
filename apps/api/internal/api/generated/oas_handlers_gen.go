@@ -37,15 +37,15 @@ func (c *codeRecorder) Unwrap() http.ResponseWriter {
 //
 // Accepts a pending invitation for the signed-in user and returns the updated invitation.
 //
-// Send the plaintext token from the invitation link fragment. Acceptance grants the invitation's role
-// (a project grant for `project_member`) when the invitation is pending and unexpired, the project is
-// claimed, and the creator still holds `admin` unless `created_by` is null. The inviter cannot accept
-// their own invitation. Every unknown or finished token answers the same opaque `404`.
+// Send the plaintext token from the invitation link fragment. Acceptance gives the invitation's role
+// (a project role assignment for `project_member`) when the invitation is pending and unexpired, the
+// project is claimed, and the creator still holds `admin` unless `created_by` is null. The inviter
+// cannot accept their own invitation. Every unknown or finished token answers the same opaque `404`.
 //
 // Authenticate as a platform-project user: with their session cookie (`sessionCookie`), whose requests
 // follow that scheme's CSRF rules, or with a token issued for them or one of their personal access
-// tokens, with the `grant.create` scope, since acceptance ends in a grant. A project secret names no
-// person and is never taken.
+// tokens, with the `role_assignment.create` scope, since acceptance ends in a role assignment. A
+// project secret names no person and is never taken.
 //
 // POST /platform/invitations/accept
 func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -1162,8 +1162,8 @@ func (s *Server) handleBuildReleaseRequest(args [1]string, argsEscaped bool, w h
 // can no longer be redeemed. An accepted invitation answers the same opaque `404` as a miss.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Cancelling needs the same project `admin` check as `createGrant`
-// (`POST /projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF rules.
+// Cancelling needs the same project `admin` check as `createRoleAssignment`
+// (`POST /projects/{project_id}/role_assignments`). Cookie requests follow that scheme's CSRF rules.
 //
 // DELETE /projects/{project_id}/invitations/{invitation_id}
 func (s *Server) handleCancelInvitationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -1379,8 +1379,8 @@ func (s *Server) handleCancelInvitationRequest(args [2]string, argsEscaped bool,
 // can no longer be redeemed. An accepted invitation answers the same opaque `404` as a miss.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Cancelling needs the same project `admin` check as `createGrant`
-// (`POST /projects/{project_id}/grants`). Cookie requests follow that scheme's CSRF rules.
+// Cancelling needs the same project `admin` check as `createRoleAssignment`
+// (`POST /projects/{project_id}/role_assignments`). Cookie requests follow that scheme's CSRF rules.
 //
 // DELETE /platform/invitations/{invitation_id}
 func (s *Server) handleCancelPlatformInvitationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -3379,255 +3379,12 @@ func (s *Server) handleCreateFlowRequest(args [1]string, argsEscaped bool, w htt
 	}
 }
 
-// handleCreateGrantRequest handles createGrant operation.
-//
-// Creates a grant that gives a user or a team the `project.viewer`, `project.editor` or
-// `project.admin` role on a project.
-//
-// The project is the one named by the `project_id` query parameter. Name the principal with `user`
-// (`user_id` or `identifier`) or `team` (`team_id` or `name`). The `id` in the response
-// (`asgn_<opaque>`) is the grant ID that `getGrant` (`GET /projects/{project_id}/grants/{grant_id}`)
-// and `deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) take. Owning-team
-// (`project.team`) grants are not created here: a claim, which attaches a project to a team, creates
-// them.
-//
-// An unrevoked grant with the same principal and relation holds that binding even after `expires_at`.
-// Revoke it with `deleteGrant` before you create it again.
-//
-// Create does not accept `expand`. The `user_id` and team locators return `201`, whose `user` and
-// `team` carry only `user_id` and `team_id`. They still answer `404` or `409` when the principal is
-// missing or the grant already exists. Creating by `user.identifier` answers `202` with no body on
-// every outcome. Granting the session caller's own user is `grant.invalid` on either user locator. A
-// `201` grant names its user or team by ID only: read it back with `getGrant` for the identifier and
-// display name. A `202` returns no grant ID: find the grant with `queryGrants`
-// (`POST /projects/{project_id}/grants/query`), filtered by `user_id`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
-// session caller is authorized as the signed-in person against the target project, even when the
-// session belongs to another project. Cookie requests follow that scheme's CSRF rules.
-//
-// POST /projects/{project_id}/grants
-func (s *Server) handleCreateGrantRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createGrant"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/grants"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateGrantOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: CreateGrantOperation,
-			ID:   "createGrant",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, CreateGrantOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, CreateGrantOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeCreateGrantParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodeCreateGrantRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response CreateGrantRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    CreateGrantOperation,
-			OperationSummary: "Create a grant",
-			OperationID:      "createGrant",
-			Body:             request,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = *CreateGrantRequest
-			Params   = CreateGrantParams
-			Response = CreateGrantRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackCreateGrantParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.CreateGrant(ctx, request, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.CreateGrant(ctx, request, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeCreateGrantResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleCreateInvitationRequest handles createInvitation operation.
 //
 // Creates an invitation for a project, or replaces an existing one, and returns the invitation and its
 // one-shot link.
 //
-// Send `type` and the object named after it. `project_member` takes `relation` (`viewer`, `editor` or
+// Send `type` and the object named after it. `project_member` takes `role` (`viewer`, `editor` or
 // `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
 // invitations ship. Optional `metadata.name` (1–200 characters) labels who the link is for. Optional
 // `replaces_invitation_id` replaces that invitation: the new row keeps the original's `journey_id`,
@@ -3639,11 +3396,12 @@ func (s *Server) handleCreateGrantRequest(args [1]string, argsEscaped bool, w ht
 // without a platform project, and when the project already has 100 pending unexpired invitations.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Creation needs the same project `admin` check as `createGrant`
-// (`POST /projects/{project_id}/grants`), and of a token its scope, `grant.create`: an invitation ends
-// in a grant. A replace also needs `grant.delete` of an access token issued for a person, since it
-// deletes the original, and `grant.read` when it sends no `metadata`, since the answer then holds the
-// original's. Cookie requests follow that scheme's CSRF rules.
+// Creation needs the same project `admin` check as `createRoleAssignment`
+// (`POST /projects/{project_id}/role_assignments`), and of a token its scope,
+// `role_assignment.create`: an invitation ends in a role assignment. A replace also needs
+// `role_assignment.delete` of an access token issued for a person, since it deletes the original, and
+// `role_assignment.read` when it sends no `metadata`, since the answer then holds the original's.
+// Cookie requests follow that scheme's CSRF rules.
 //
 // POST /projects/{project_id}/invitations
 func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -3868,8 +3626,8 @@ func (s *Server) handleCreateInvitationRequest(args [1]string, argsEscaped bool,
 // A personal access token (PAT) acts as the person who created it, capped by its `scopes`: send it as
 // `Authorization: Bearer <token>` to the API or the MCP endpoint, from a CI job or an agent with no
 // person at the keyboard. It reaches the operations an access token issued for a person reaches. On
-// each call the person's grants at that moment decide, and an operation that names a scope the token
-// was not created with is refused with `auth.scope_insufficient`, naming the scope.
+// each call the person's role assignments at that moment decide, and an operation that names a scope
+// the token was not created with is refused with `auth.scope_insufficient`, naming the scope.
 //
 // `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 // when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
@@ -5186,237 +4944,6 @@ func (s *Server) handleCreatePlatformFlowRequest(args [0]string, argsEscaped boo
 	}
 }
 
-// handleCreatePlatformGrantRequest handles createPlatformGrant operation.
-//
-// The platform's own `createGrant`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// Creates a grant that gives a user or a team the `project.viewer`, `project.editor` or
-// `project.admin` role on a project.
-//
-// The project is the one named by the `project_id` query parameter. Name the principal with `user`
-// (`user_id` or `identifier`) or `team` (`team_id` or `name`). The `id` in the response
-// (`asgn_<opaque>`) is the grant ID that `getGrant` (`GET /projects/{project_id}/grants/{grant_id}`)
-// and `deleteGrant` (`DELETE /projects/{project_id}/grants/{grant_id}`) take. Owning-team
-// (`project.team`) grants are not created here: a claim, which attaches a project to a team, creates
-// them.
-//
-// An unrevoked grant with the same principal and relation holds that binding even after `expires_at`.
-// Revoke it with `deleteGrant` before you create it again.
-//
-// Create does not accept `expand`. The `user_id` and team locators return `201`, whose `user` and
-// `team` carry only `user_id` and `team_id`. They still answer `404` or `409` when the principal is
-// missing or the grant already exists. Creating by `user.identifier` answers `202` with no body on
-// every outcome. Granting the session caller's own user is `grant.invalid` on either user locator. A
-// `201` grant names its user or team by ID only: read it back with `getGrant` for the identifier and
-// display name. A `202` returns no grant ID: find the grant with `queryGrants`
-// (`POST /projects/{project_id}/grants/query`), filtered by `user_id`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
-// session caller is authorized as the signed-in person against the target project, even when the
-// session belongs to another project. Cookie requests follow that scheme's CSRF rules.
-//
-// POST /platform/grants
-func (s *Server) handleCreatePlatformGrantRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createPlatformGrant"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/platform/grants"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), CreatePlatformGrantOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: CreatePlatformGrantOperation,
-			ID:   "createPlatformGrant",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, CreatePlatformGrantOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, CreatePlatformGrantOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodeCreatePlatformGrantRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response CreatePlatformGrantRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    CreatePlatformGrantOperation,
-			OperationSummary: "Platform: Create a grant",
-			OperationID:      "createPlatformGrant",
-			Body:             request,
-			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
-		}
-
-		type (
-			Request  = *CreateGrantRequest
-			Params   = struct{}
-			Response = CreatePlatformGrantRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			nil,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.CreatePlatformGrant(ctx, request)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.CreatePlatformGrant(ctx, request)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeCreatePlatformGrantResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleCreatePlatformInvitationRequest handles createPlatformInvitation operation.
 //
 // The platform's own `createInvitation`: the same operation for the platform project, which signs in
@@ -5425,7 +4952,7 @@ func (s *Server) handleCreatePlatformGrantRequest(args [0]string, argsEscaped bo
 // Creates an invitation for a project, or replaces an existing one, and returns the invitation and its
 // one-shot link.
 //
-// Send `type` and the object named after it. `project_member` takes `relation` (`viewer`, `editor` or
+// Send `type` and the object named after it. `project_member` takes `role` (`viewer`, `editor` or
 // `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
 // invitations ship. Optional `metadata.name` (1–200 characters) labels who the link is for. Optional
 // `replaces_invitation_id` replaces that invitation: the new row keeps the original's `journey_id`,
@@ -5437,11 +4964,12 @@ func (s *Server) handleCreatePlatformGrantRequest(args [0]string, argsEscaped bo
 // without a platform project, and when the project already has 100 pending unexpired invitations.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Creation needs the same project `admin` check as `createGrant`
-// (`POST /projects/{project_id}/grants`), and of a token its scope, `grant.create`: an invitation ends
-// in a grant. A replace also needs `grant.delete` of an access token issued for a person, since it
-// deletes the original, and `grant.read` when it sends no `metadata`, since the answer then holds the
-// original's. Cookie requests follow that scheme's CSRF rules.
+// Creation needs the same project `admin` check as `createRoleAssignment`
+// (`POST /projects/{project_id}/role_assignments`), and of a token its scope,
+// `role_assignment.create`: an invitation ends in a role assignment. A replace also needs
+// `role_assignment.delete` of an access token issued for a person, since it deletes the original, and
+// `role_assignment.read` when it sends no `metadata`, since the answer then holds the original's.
+// Cookie requests follow that scheme's CSRF rules.
 //
 // POST /platform/invitations
 func (s *Server) handleCreatePlatformInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5851,6 +5379,239 @@ func (s *Server) handleCreatePlatformReleaseRequest(args [0]string, argsEscaped 
 	}
 
 	if err := encodeCreatePlatformReleaseResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCreatePlatformRoleAssignmentRequest handles createPlatformRoleAssignment operation.
+//
+// The platform's own `createRoleAssignment`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// Creates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or
+// `project.admin` role on a project.
+//
+// The project is the one named by the `project_id` query parameter. Name the principal with `user`
+// (`user_id` or `identifier`) or `team` (`team_id` or `name`). The `id` in the response
+// (`asgn_<opaque>`) is the role assignment ID that `getRoleAssignment`
+// (`GET /projects/{project_id}/role_assignments/{role_assignment_id}`) and `deleteRoleAssignment`
+// (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`) take. Owning-team
+// (`project.team`) role assignments are not created here: a claim, which attaches a project to a team,
+// creates them.
+//
+// An unrevoked role assignment with the same principal and role holds that binding even after
+// `expires_at`. Revoke it with `deleteRoleAssignment` before you create it again.
+//
+// Create does not accept `expand`. The `user_id` and team locators return `201`, whose `user` and
+// `team` carry only `user_id` and `team_id`. They still answer `404` or `409` when the principal is
+// missing or the role assignment already exists. Creating by `user.identifier` answers `202` with no
+// body on every outcome. Assigning a role to the session caller's own user is
+// `role_assignment.invalid` on either user locator. A `201` role assignment names its user or team by
+// ID only: read it back with `getRoleAssignment` for the identifier and display name. A `202` returns
+// no role assignment ID: find the role assignment with `queryRoleAssignments`
+// (`POST /projects/{project_id}/role_assignments/query`), filtered by `user_id`.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
+// session caller is authorized as the signed-in person against the target project, even when the
+// session belongs to another project. Cookie requests follow that scheme's CSRF rules.
+//
+// POST /platform/role_assignments
+func (s *Server) handleCreatePlatformRoleAssignmentRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createPlatformRoleAssignment"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/platform/role_assignments"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), CreatePlatformRoleAssignmentOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreatePlatformRoleAssignmentOperation,
+			ID:   "createPlatformRoleAssignment",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, CreatePlatformRoleAssignmentOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, CreatePlatformRoleAssignmentOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreatePlatformRoleAssignmentRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreatePlatformRoleAssignmentRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreatePlatformRoleAssignmentOperation,
+			OperationSummary: "Platform: Create a role assignment",
+			OperationID:      "createPlatformRoleAssignment",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *CreateRoleAssignmentRequest
+			Params   = struct{}
+			Response = CreatePlatformRoleAssignmentRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreatePlatformRoleAssignment(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreatePlatformRoleAssignment(ctx, request)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCreatePlatformRoleAssignmentResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -6293,7 +6054,7 @@ func (s *Server) handleCreatePlatformTeamRequest(args [0]string, argsEscaped boo
 // Adds an existing user of the team's project to the team as an active member.
 //
 // The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
-// that holds a grant, gets that team's role.
+// that holds a role assignment, gets that team's role.
 //
 // The request is idempotent. Adding a user who is already an active member answers `201` with the
 // membership and changes nothing. Adding a user who was removed makes the membership active again and
@@ -6303,14 +6064,14 @@ func (s *Server) handleCreatePlatformTeamRequest(args [0]string, argsEscaped boo
 // active is refused with `409 team.user_not_active`: reactivate the user first.
 //
 // A membership confers the team's roles ([ADR 094] §7). For a team of the deployment's platform
-// project, the caller must hold, on every project the team owns or holds a grant on, at least the role
-// it gives (owning a project gives admin), or the call answers `403` with `details.details.reason`
-// `target_holds_more`; to a team that owns a project, only one of its active members or an operator
-// adds a member, not an admin of the team's own project (reason `owning_team_members_only`). The one
-// exception: on a deployment that names no operator, an admin of the platform project adds a member to
-// such a team that has no active member ([ADR 054] §8), and the request's events carry
-// `metadata.authorization.path` `owning_team_recovery`. A team of any other project is that project's
-// to manage.
+// project, the caller must hold, on every project the team owns or holds a role assignment on, at
+// least the role it gives (owning a project gives admin), or the call answers `403` with
+// `details.details.reason` `target_holds_more`; to a team that owns a project, only one of its active
+// members or an operator adds a member, not an admin of the team's own project (reason
+// `owning_team_members_only`). The one exception: on a deployment that names no operator, an admin of
+// the platform project adds a member to such a team that has no active member ([ADR 054] §8), and the
+// request's events carry `metadata.authorization.path` `owning_team_recovery`. A team of any other
+// project is that project's to manage.
 //
 // POST /platform/teams/{team_id}/memberships
 //
@@ -7624,6 +7385,251 @@ func (s *Server) handleCreateReleaseRequest(args [1]string, argsEscaped bool, w 
 	}
 }
 
+// handleCreateRoleAssignmentRequest handles createRoleAssignment operation.
+//
+// Creates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or
+// `project.admin` role on a project.
+//
+// The project is the one named by the `project_id` query parameter. Name the principal with `user`
+// (`user_id` or `identifier`) or `team` (`team_id` or `name`). The `id` in the response
+// (`asgn_<opaque>`) is the role assignment ID that `getRoleAssignment`
+// (`GET /projects/{project_id}/role_assignments/{role_assignment_id}`) and `deleteRoleAssignment`
+// (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`) take. Owning-team
+// (`project.team`) role assignments are not created here: a claim, which attaches a project to a team,
+// creates them.
+//
+// An unrevoked role assignment with the same principal and role holds that binding even after
+// `expires_at`. Revoke it with `deleteRoleAssignment` before you create it again.
+//
+// Create does not accept `expand`. The `user_id` and team locators return `201`, whose `user` and
+// `team` carry only `user_id` and `team_id`. They still answer `404` or `409` when the principal is
+// missing or the role assignment already exists. Creating by `user.identifier` answers `202` with no
+// body on every outcome. Assigning a role to the session caller's own user is
+// `role_assignment.invalid` on either user locator. A `201` role assignment names its user or team by
+// ID only: read it back with `getRoleAssignment` for the identifier and display name. A `202` returns
+// no role assignment ID: find the role assignment with `queryRoleAssignments`
+// (`POST /projects/{project_id}/role_assignments/query`), filtered by `user_id`.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
+// session caller is authorized as the signed-in person against the target project, even when the
+// session belongs to another project. Cookie requests follow that scheme's CSRF rules.
+//
+// POST /projects/{project_id}/role_assignments
+func (s *Server) handleCreateRoleAssignmentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createRoleAssignment"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/role_assignments"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateRoleAssignmentOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreateRoleAssignmentOperation,
+			ID:   "createRoleAssignment",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, CreateRoleAssignmentOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, CreateRoleAssignmentOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeCreateRoleAssignmentParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateRoleAssignmentRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreateRoleAssignmentRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreateRoleAssignmentOperation,
+			OperationSummary: "Create a role assignment",
+			OperationID:      "createRoleAssignment",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *CreateRoleAssignmentRequest
+			Params   = CreateRoleAssignmentParams
+			Response = CreateRoleAssignmentRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCreateRoleAssignmentParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreateRoleAssignment(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreateRoleAssignment(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCreateRoleAssignmentResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCreateSessionRequest handles createSession operation.
 //
 // Creates an anonymous session with no user and no factors (`state: building`).
@@ -8079,7 +8085,7 @@ func (s *Server) handleCreateTeamRequest(args [1]string, argsEscaped bool, w htt
 // Adds an existing user of the team's project to the team as an active member.
 //
 // The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
-// that holds a grant, gets that team's role.
+// that holds a role assignment, gets that team's role.
 //
 // The request is idempotent. Adding a user who is already an active member answers `201` with the
 // membership and changes nothing. Adding a user who was removed makes the membership active again and
@@ -8089,14 +8095,14 @@ func (s *Server) handleCreateTeamRequest(args [1]string, argsEscaped bool, w htt
 // active is refused with `409 team.user_not_active`: reactivate the user first.
 //
 // A membership confers the team's roles ([ADR 094] §7). For a team of the deployment's platform
-// project, the caller must hold, on every project the team owns or holds a grant on, at least the role
-// it gives (owning a project gives admin), or the call answers `403` with `details.details.reason`
-// `target_holds_more`; to a team that owns a project, only one of its active members or an operator
-// adds a member, not an admin of the team's own project (reason `owning_team_members_only`). The one
-// exception: on a deployment that names no operator, an admin of the platform project adds a member to
-// such a team that has no active member ([ADR 054] §8), and the request's events carry
-// `metadata.authorization.path` `owning_team_recovery`. A team of any other project is that project's
-// to manage.
+// project, the caller must hold, on every project the team owns or holds a role assignment on, at
+// least the role it gives (owning a project gives admin), or the call answers `403` with
+// `details.details.reason` `target_holds_more`; to a team that owns a project, only one of its active
+// members or an operator adds a member, not an admin of the team's own project (reason
+// `owning_team_members_only`). The one exception: on a deployment that names no operator, an admin of
+// the platform project adds a member to such a team that has no active member ([ADR 054] §8), and the
+// request's events carry `metadata.authorization.path` `owning_team_recovery`. A team of any other
+// project is that project's to manage.
 //
 // POST /projects/{project_id}/teams/{team_id}/memberships
 //
@@ -8804,8 +8810,8 @@ func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [2]string, args
 // deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
-// deployment's platform project, the caller must hold, on every project the team holds a grant on, at
-// least the role it gives, or the call answers `403 team.permission_denied` with
+// deployment's platform project, the caller must hold, on every project the team holds a role
+// assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
 // `details.details.reason` `target_holds_more`.
 //
 // DELETE /platform/teams/{team_id}
@@ -9013,8 +9019,8 @@ func (s *Server) handleDeactivatePlatformTeamRequest(args [1]string, argsEscaped
 // deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
-// deployment's platform project, the caller must hold, on every project the team holds a grant on, at
-// least the role it gives, or the call answers `403 team.permission_denied` with
+// deployment's platform project, the caller must hold, on every project the team holds a role
+// assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
 // `details.details.reason` `target_holds_more`.
 //
 // DELETE /projects/{project_id}/teams/{team_id}
@@ -9206,31 +9212,34 @@ func (s *Server) handleDeactivateTeamRequest(args [2]string, argsEscaped bool, w
 	}
 }
 
-// handleDeleteGrantRequest handles deleteGrant operation.
+// handleDeletePlatformRoleAssignmentRequest handles deletePlatformRoleAssignment operation.
 //
-// Revokes a grant this API manages and emits `authz.revoked`.
+// The platform's own `deleteRoleAssignment`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
-// A revoked grant cannot be restored: create a new one. Already-revoked, missing, project-secret setup
-// and owning-team grants return `404`. Expired grants can still be revoked, so the binding can be
-// reused.
+// Revokes a role assignment this API manages and emits `role_assignment.deleted`.
+//
+// A revoked role assignment cannot be restored: create a new one. Already-revoked, missing,
+// project-secret setup and owning-team role assignments return `404`. Expired role assignments can
+// still be revoked, so the binding can be reused.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// DELETE /projects/{project_id}/grants/{grant_id}
-func (s *Server) handleDeleteGrantRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+// DELETE /platform/role_assignments/{role_assignment_id}
+func (s *Server) handleDeletePlatformRoleAssignmentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("deleteGrant"),
+		otelogen.OperationID("deletePlatformRoleAssignment"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/grants/{grant_id}"),
+		semconv.HTTPRouteKey.String("/platform/role_assignments/{role_assignment_id}"),
 	}
 	// Add attributes from config.
 	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
 
 	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), DeleteGrantOperation,
+	ctx, span := s.cfg.Tracer.Start(r.Context(), DeletePlatformRoleAssignmentOperation,
 		trace.WithAttributes(otelAttrs...),
 		serverSpanKind,
 	)
@@ -9285,15 +9294,15 @@ func (s *Server) handleDeleteGrantRequest(args [2]string, argsEscaped bool, w ht
 		}
 		err          error
 		opErrContext = ogenerrors.OperationContext{
-			Name: DeleteGrantOperation,
-			ID:   "deleteGrant",
+			Name: DeletePlatformRoleAssignmentOperation,
+			ID:   "deletePlatformRoleAssignment",
 		}
 	)
 	{
 		type bitset = [1]uint8
 		var satisfied bitset
 		{
-			sctx, ok, err := s.securityOAuth2(ctx, DeleteGrantOperation, r)
+			sctx, ok, err := s.securityOAuth2(ctx, DeletePlatformRoleAssignmentOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
 					OperationContext: opErrContext,
@@ -9310,7 +9319,7 @@ func (s *Server) handleDeleteGrantRequest(args [2]string, argsEscaped bool, w ht
 			}
 		}
 		{
-			sctx, ok, err := s.securitySessionCookie(ctx, DeleteGrantOperation, r)
+			sctx, ok, err := s.securitySessionCookie(ctx, DeletePlatformRoleAssignmentOperation, r)
 			if err != nil {
 				err = &ogenerrors.SecurityError{
 					OperationContext: opErrContext,
@@ -9351,7 +9360,7 @@ func (s *Server) handleDeleteGrantRequest(args [2]string, argsEscaped bool, w ht
 			return
 		}
 	}
-	params, err := decodeDeleteGrantParams(args, argsEscaped, r)
+	params, err := decodeDeletePlatformRoleAssignmentParams(args, argsEscaped, r)
 	if err != nil {
 		err = &ogenerrors.DecodeParamsError{
 			OperationContext: opErrContext,
@@ -9364,32 +9373,28 @@ func (s *Server) handleDeleteGrantRequest(args [2]string, argsEscaped bool, w ht
 
 	var rawBody []byte
 
-	var response DeleteGrantRes
+	var response DeletePlatformRoleAssignmentRes
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
-			OperationName:    DeleteGrantOperation,
-			OperationSummary: "Delete a grant",
-			OperationID:      "deleteGrant",
+			OperationName:    DeletePlatformRoleAssignmentOperation,
+			OperationSummary: "Platform: Delete a role assignment",
+			OperationID:      "deletePlatformRoleAssignment",
 			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
-					Name: "grant_id",
+					Name: "role_assignment_id",
 					In:   "path",
-				}: params.GrantID,
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
+				}: params.RoleAssignmentID,
 			},
 			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = DeleteGrantParams
-			Response = DeleteGrantRes
+			Params   = DeletePlatformRoleAssignmentParams
+			Response = DeletePlatformRoleAssignmentRes
 		)
 		response, err = middleware.HookMiddleware[
 			Request,
@@ -9398,14 +9403,14 @@ func (s *Server) handleDeleteGrantRequest(args [2]string, argsEscaped bool, w ht
 		](
 			m,
 			mreq,
-			unpackDeleteGrantParams,
+			unpackDeletePlatformRoleAssignmentParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.DeleteGrant(ctx, params)
+				response, err = s.h.DeletePlatformRoleAssignment(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.DeleteGrant(ctx, params)
+		response, err = s.h.DeletePlatformRoleAssignment(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -9413,222 +9418,7 @@ func (s *Server) handleDeleteGrantRequest(args [2]string, argsEscaped bool, w ht
 		return
 	}
 
-	if err := encodeDeleteGrantResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleDeletePlatformGrantRequest handles deletePlatformGrant operation.
-//
-// The platform's own `deleteGrant`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// Revokes a grant this API manages and emits `authz.revoked`.
-//
-// A revoked grant cannot be restored: create a new one. Already-revoked, missing, project-secret setup
-// and owning-team grants return `404`. Expired grants can still be revoked, so the binding can be
-// reused.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// DELETE /platform/grants/{grant_id}
-func (s *Server) handleDeletePlatformGrantRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("deletePlatformGrant"),
-		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.HTTPRouteKey.String("/platform/grants/{grant_id}"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), DeletePlatformGrantOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: DeletePlatformGrantOperation,
-			ID:   "deletePlatformGrant",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, DeletePlatformGrantOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, DeletePlatformGrantOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeDeletePlatformGrantParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response DeletePlatformGrantRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    DeletePlatformGrantOperation,
-			OperationSummary: "Platform: Delete a grant",
-			OperationID:      "deletePlatformGrant",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "grant_id",
-					In:   "path",
-				}: params.GrantID,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = DeletePlatformGrantParams
-			Response = DeletePlatformGrantRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackDeletePlatformGrantParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.DeletePlatformGrant(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.DeletePlatformGrant(ctx, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeDeletePlatformGrantResponse(response, w, span); err != nil {
+	if err := encodeDeletePlatformRoleAssignmentResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -9642,14 +9432,14 @@ func (s *Server) handleDeletePlatformGrantRequest(args [1]string, argsEscaped bo
 // The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
 // are the people who sign in to the console and manage projects.
 //
-// Removes a user from a team, and revokes the user's grants that are limited to that team.
+// Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
 // The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
 // but they no longer carry the team's roles.
 //
 // The request is idempotent. Removing a user who is not a member, or who was already removed, answers
-// `204` and changes nothing. A change sends a `team.membership.updated` event, and an `authz.revoked`
-// event for each revoked grant.
+// `204` and changes nothing. A change sends a `team.membership.updated` event, and a
+// `role_assignment.deleted` event for each revoked role assignment.
 //
 // Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
 // which names those projects: add another member to the team with `createTeamMembership`
@@ -9657,9 +9447,9 @@ func (s *Server) handleDeletePlatformGrantRequest(args [1]string, argsEscaped bo
 //
 // Removing a member ends the roles the team gave them, so it is held to the rule of
 // `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
-// must hold, on every project the team owns or holds a grant on, at least the role it gives (reason
-// `target_holds_more`), and from a team that owns a project only one of its active members or an
-// operator removes a member (reason `owning_team_members_only`), both answering
+// must hold, on every project the team owns or holds a role assignment on, at least the role it gives
+// (reason `target_holds_more`), and from a team that owns a project only one of its active members or
+// an operator removes a member (reason `owning_team_members_only`), both answering
 // `403 team.permission_denied`.
 //
 // DELETE /platform/teams/{team_id}/memberships/{user_id}
@@ -9874,13 +9664,14 @@ func (s *Server) handleDeletePlatformTeamMembershipRequest(args [2]string, argsE
 // The platform's own `deleteUser`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
 //
-// Deletes a user, removes them from every team they belong to, and revokes every grant they hold, on
-// any project.
+// Deletes a user, removes them from every team they belong to, and revokes every role assignment they
+// hold, on any project.
 //
-// The user is removed, not deactivated, and the deletion emits `user.deleted`, plus `authz.revoked`
-// for each grant on that grant's project. With a project secret the request is idempotent: deleting a
-// user that exists in no project succeeds without changing anything. Deleting the last active member
-// of a project's owning team returns 409 `proj.last_owner` and changes nothing.
+// The user is removed, not deactivated, and the deletion emits `user.deleted`, plus
+// `role_assignment.deleted` for each role assignment, on its project. With a project secret the
+// request is idempotent: deleting a user that exists in no project succeeds without changing anything.
+// Deleting the last active member of a project's owning team returns 409 `proj.last_owner` and changes
+// nothing.
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
@@ -10294,16 +10085,232 @@ func (s *Server) handleDeletePlatformVariableRequest(args [1]string, argsEscaped
 	}
 }
 
+// handleDeleteRoleAssignmentRequest handles deleteRoleAssignment operation.
+//
+// Revokes a role assignment this API manages and emits `role_assignment.deleted`.
+//
+// A revoked role assignment cannot be restored: create a new one. Already-revoked, missing,
+// project-secret setup and owning-team role assignments return `404`. Expired role assignments can
+// still be revoked, so the binding can be reused.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
+// requests follow that scheme's CSRF rules.
+//
+// DELETE /projects/{project_id}/role_assignments/{role_assignment_id}
+func (s *Server) handleDeleteRoleAssignmentRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteRoleAssignment"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/role_assignments/{role_assignment_id}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), DeleteRoleAssignmentOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DeleteRoleAssignmentOperation,
+			ID:   "deleteRoleAssignment",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, DeleteRoleAssignmentOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, DeleteRoleAssignmentOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeDeleteRoleAssignmentParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response DeleteRoleAssignmentRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DeleteRoleAssignmentOperation,
+			OperationSummary: "Delete a role assignment",
+			OperationID:      "deleteRoleAssignment",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "role_assignment_id",
+					In:   "path",
+				}: params.RoleAssignmentID,
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = DeleteRoleAssignmentParams
+			Response = DeleteRoleAssignmentRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDeleteRoleAssignmentParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DeleteRoleAssignment(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DeleteRoleAssignment(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeDeleteRoleAssignmentResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleDeleteTeamMembershipRequest handles deleteTeamMembership operation.
 //
-// Removes a user from a team, and revokes the user's grants that are limited to that team.
+// Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
 // The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
 // but they no longer carry the team's roles.
 //
 // The request is idempotent. Removing a user who is not a member, or who was already removed, answers
-// `204` and changes nothing. A change sends a `team.membership.updated` event, and an `authz.revoked`
-// event for each revoked grant.
+// `204` and changes nothing. A change sends a `team.membership.updated` event, and a
+// `role_assignment.deleted` event for each revoked role assignment.
 //
 // Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
 // which names those projects: add another member to the team with `createTeamMembership`
@@ -10311,9 +10318,9 @@ func (s *Server) handleDeletePlatformVariableRequest(args [1]string, argsEscaped
 //
 // Removing a member ends the roles the team gave them, so it is held to the rule of
 // `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
-// must hold, on every project the team owns or holds a grant on, at least the role it gives (reason
-// `target_holds_more`), and from a team that owns a project only one of its active members or an
-// operator removes a member (reason `owning_team_members_only`), both answering
+// must hold, on every project the team owns or holds a role assignment on, at least the role it gives
+// (reason `target_holds_more`), and from a team that owns a project only one of its active members or
+// an operator removes a member (reason `owning_team_members_only`), both answering
 // `403 team.permission_denied`.
 //
 // DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}
@@ -10529,13 +10536,14 @@ func (s *Server) handleDeleteTeamMembershipRequest(args [3]string, argsEscaped b
 
 // handleDeleteUserRequest handles deleteUser operation.
 //
-// Deletes a user, removes them from every team they belong to, and revokes every grant they hold, on
-// any project.
+// Deletes a user, removes them from every team they belong to, and revokes every role assignment they
+// hold, on any project.
 //
-// The user is removed, not deactivated, and the deletion emits `user.deleted`, plus `authz.revoked`
-// for each grant on that grant's project. With a project secret the request is idempotent: deleting a
-// user that exists in no project succeeds without changing anything. Deleting the last active member
-// of a project's owning team returns 409 `proj.last_owner` and changes nothing.
+// The user is removed, not deactivated, and the deletion emits `user.deleted`, plus
+// `role_assignment.deleted` for each role assignment, on its project. With a project secret the
+// request is idempotent: deleting a user that exists in no project succeeds without changing anything.
+// Deleting the last active member of a project's owning team returns 409 `proj.last_owner` and changes
+// nothing.
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
@@ -13530,233 +13538,6 @@ func (s *Server) handleGetFlowStepRequest(args [2]string, argsEscaped bool, w ht
 	}
 }
 
-// handleGetGrantRequest handles getGrant operation.
-//
-// Returns a grant by ID, when this API manages it and it has not been revoked.
-//
-// This API manages grants that bind a user or team to the viewer, editor or admin role. An expired
-// grant is still returned, so you can revoke it with `deleteGrant`
-// (`DELETE /projects/{project_id}/grants/{grant_id}`) before you grant the same binding again.
-// Authorization still ignores expired grants. Send `project_id` as well as the grant ID. Misses,
-// revoked grants, project-secret setup rows (`sk_proj`), owning-team (`relation=team`) rows and grants
-// of another project all return `404`.
-//
-// `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
-// principal's home project (the platform project when the server has one), for project secrets and for
-// console sessions alike. A caller without it gets `403` `user.permission_denied`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// GET /projects/{project_id}/grants/{grant_id}
-func (s *Server) handleGetGrantRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getGrant"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/grants/{grant_id}"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), GetGrantOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: GetGrantOperation,
-			ID:   "getGrant",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, GetGrantOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, GetGrantOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeGetGrantParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response GetGrantRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    GetGrantOperation,
-			OperationSummary: "Get a grant by ID",
-			OperationID:      "getGrant",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "grant_id",
-					In:   "path",
-				}: params.GrantID,
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
-				{
-					Name: "expand",
-					In:   "query",
-				}: params.Expand,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = GetGrantParams
-			Response = GetGrantRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackGetGrantParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetGrant(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.GetGrant(ctx, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeGetGrantResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleGetIdpRequest handles getIdp operation.
 //
 // Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
@@ -14188,7 +13969,7 @@ func (s *Server) handleGetIdpRevisionRequest(args [2]string, argsEscaped bool, w
 //
 // The response never includes the redeem token or the create-time `link`. Authenticate with a project
 // secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
-// `admin` check as `createGrant` (`POST /projects/{project_id}/grants`).
+// `admin` check as `createRoleAssignment` (`POST /projects/{project_id}/role_assignments`).
 //
 // GET /projects/{project_id}/invitations/{invitation_id}
 func (s *Server) handleGetInvitationRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -16730,8 +16511,8 @@ func (s *Server) handleGetOAuthSettingsRequest(args [2]string, argsEscaped bool,
 //
 // Returns a project's current state: its name, origins, password hashing method and owning team.
 //
-// Authenticate with the project secret, or with the session of a signed-in person who holds a grant on
-// the project.
+// Authenticate with the project secret, or with the session of a signed-in person who holds a role
+// assignment on the project.
 //
 // GET /platform
 func (s *Server) handleGetPlatformRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -18556,232 +18337,6 @@ func (s *Server) handleGetPlatformFlowStepRequest(args [1]string, argsEscaped bo
 	}
 }
 
-// handleGetPlatformGrantRequest handles getPlatformGrant operation.
-//
-// The platform's own `getGrant`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// Returns a grant by ID, when this API manages it and it has not been revoked.
-//
-// This API manages grants that bind a user or team to the viewer, editor or admin role. An expired
-// grant is still returned, so you can revoke it with `deleteGrant`
-// (`DELETE /projects/{project_id}/grants/{grant_id}`) before you grant the same binding again.
-// Authorization still ignores expired grants. Send `project_id` as well as the grant ID. Misses,
-// revoked grants, project-secret setup rows (`sk_proj`), owning-team (`relation=team`) rows and grants
-// of another project all return `404`.
-//
-// `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
-// principal's home project (the platform project when the server has one), for project secrets and for
-// console sessions alike. A caller without it gets `403` `user.permission_denied`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// GET /platform/grants/{grant_id}
-func (s *Server) handleGetPlatformGrantRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPlatformGrant"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/platform/grants/{grant_id}"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), GetPlatformGrantOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: GetPlatformGrantOperation,
-			ID:   "getPlatformGrant",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, GetPlatformGrantOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, GetPlatformGrantOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeGetPlatformGrantParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response GetPlatformGrantRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    GetPlatformGrantOperation,
-			OperationSummary: "Platform: Get a grant by ID",
-			OperationID:      "getPlatformGrant",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "grant_id",
-					In:   "path",
-				}: params.GrantID,
-				{
-					Name: "expand",
-					In:   "query",
-				}: params.Expand,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = GetPlatformGrantParams
-			Response = GetPlatformGrantRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackGetPlatformGrantParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetPlatformGrant(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.GetPlatformGrant(ctx, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeGetPlatformGrantResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleGetPlatformIdpRequest handles getPlatformIdp operation.
 //
 // The platform's own `getIdp`: the same operation for the platform project, which signs in the people
@@ -19214,7 +18769,7 @@ func (s *Server) handleGetPlatformIdpRevisionRequest(args [1]string, argsEscaped
 //
 // The response never includes the redeem token or the create-time `link`. Authenticate with a project
 // secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
-// `admin` check as `createGrant` (`POST /projects/{project_id}/grants`).
+// `admin` check as `createRoleAssignment` (`POST /projects/{project_id}/role_assignments`).
 //
 // GET /platform/invitations/{invitation_id}
 func (s *Server) handleGetPlatformInvitationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -20275,6 +19830,232 @@ func (s *Server) handleGetPlatformReleaseRequest(args [1]string, argsEscaped boo
 	}
 
 	if err := encodeGetPlatformReleaseResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetPlatformRoleAssignmentRequest handles getPlatformRoleAssignment operation.
+//
+// The platform's own `getRoleAssignment`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// Returns a role assignment by ID, when this API manages it and it has not been revoked.
+//
+// This API manages role assignments that bind a user or team to the viewer, editor or admin role. An
+// expired role assignment is still returned, so you can revoke it with `deleteRoleAssignment`
+// (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`) before you assign the same
+// binding again. Authorization still ignores expired role assignments. Send `project_id` as well as
+// the role assignment ID. Misses, revoked role assignments, project-secret setup rows (`sk_proj`),
+// owning-team (`project.team`) rows and role assignments of another project all return `404`.
+//
+// `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
+// principal's home project (the platform project when the server has one), for project secrets and for
+// console sessions alike. A caller without it gets `403` `user.permission_denied`.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
+// requests follow that scheme's CSRF rules.
+//
+// GET /platform/role_assignments/{role_assignment_id}
+func (s *Server) handleGetPlatformRoleAssignmentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getPlatformRoleAssignment"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/platform/role_assignments/{role_assignment_id}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), GetPlatformRoleAssignmentOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetPlatformRoleAssignmentOperation,
+			ID:   "getPlatformRoleAssignment",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, GetPlatformRoleAssignmentOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, GetPlatformRoleAssignmentOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeGetPlatformRoleAssignmentParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetPlatformRoleAssignmentRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetPlatformRoleAssignmentOperation,
+			OperationSummary: "Platform: Get a role assignment by ID",
+			OperationID:      "getPlatformRoleAssignment",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "role_assignment_id",
+					In:   "path",
+				}: params.RoleAssignmentID,
+				{
+					Name: "expand",
+					In:   "query",
+				}: params.Expand,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetPlatformRoleAssignmentParams
+			Response = GetPlatformRoleAssignmentRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetPlatformRoleAssignmentParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetPlatformRoleAssignment(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetPlatformRoleAssignment(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetPlatformRoleAssignmentResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -21987,8 +21768,8 @@ func (s *Server) handleGetPolicyRevisionRequest(args [2]string, argsEscaped bool
 //
 // Returns a project's current state: its name, origins, password hashing method and owning team.
 //
-// Authenticate with the project secret, or with the session of a signed-in person who holds a grant on
-// the project.
+// Authenticate with the project secret, or with the session of a signed-in person who holds a role
+// assignment on the project.
 //
 // GET /projects/{project_id}
 func (s *Server) handleGetProjectRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -23036,6 +22817,233 @@ func (s *Server) handleGetResidenciesRequest(args [0]string, argsEscaped bool, w
 	}
 
 	if err := encodeGetResidenciesResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetRoleAssignmentRequest handles getRoleAssignment operation.
+//
+// Returns a role assignment by ID, when this API manages it and it has not been revoked.
+//
+// This API manages role assignments that bind a user or team to the viewer, editor or admin role. An
+// expired role assignment is still returned, so you can revoke it with `deleteRoleAssignment`
+// (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`) before you assign the same
+// binding again. Authorization still ignores expired role assignments. Send `project_id` as well as
+// the role assignment ID. Misses, revoked role assignments, project-secret setup rows (`sk_proj`),
+// owning-team (`project.team`) rows and role assignments of another project all return `404`.
+//
+// `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
+// principal's home project (the platform project when the server has one), for project secrets and for
+// console sessions alike. A caller without it gets `403` `user.permission_denied`.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
+// requests follow that scheme's CSRF rules.
+//
+// GET /projects/{project_id}/role_assignments/{role_assignment_id}
+func (s *Server) handleGetRoleAssignmentRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getRoleAssignment"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/role_assignments/{role_assignment_id}"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), GetRoleAssignmentOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetRoleAssignmentOperation,
+			ID:   "getRoleAssignment",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, GetRoleAssignmentOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, GetRoleAssignmentOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeGetRoleAssignmentParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetRoleAssignmentRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetRoleAssignmentOperation,
+			OperationSummary: "Get a role assignment by ID",
+			OperationID:      "getRoleAssignment",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "role_assignment_id",
+					In:   "path",
+				}: params.RoleAssignmentID,
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+				{
+					Name: "expand",
+					In:   "query",
+				}: params.Expand,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetRoleAssignmentParams
+			Response = GetRoleAssignmentRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetRoleAssignmentParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetRoleAssignment(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetRoleAssignment(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetRoleAssignmentResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -25740,8 +25748,8 @@ func (s *Server) handleListIdpRevisionsRequest(args [2]string, argsEscaped bool,
 // statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
 // from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
 // person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
-// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
-// (`POST /projects/{project_id}/grants`).
+// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createRoleAssignment`
+// (`POST /projects/{project_id}/role_assignments`).
 //
 // GET /projects/{project_id}/invitations
 func (s *Server) handleListInvitationsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -27943,18 +27951,18 @@ func (s *Server) handleListMyPlatformTeamsRequest(args [0]string, argsEscaped bo
 
 // handleListMyProjectsRequest handles listMyProjects operation.
 //
-// Lists the projects the signed-in user can act on: those they hold an active grant on, either
-// directly or through a team they are a member of. For a platform operator, someone who runs the
-// deployment, that is every project of the deployment. Ordered by project ID unless `order` asks for
-// creation time, and paged with an opaque cursor.
+// Lists the projects the signed-in user can act on: those they hold an active role assignment on,
+// either directly or through a team they are a member of. For a platform operator, someone who runs
+// the deployment, that is every project of the deployment. Ordered by project ID unless `order` asks
+// for creation time, and paged with an opaque cursor.
 //
 // This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
-// one project the calling credential is bound to. Here the person signed in is the caller and the
-// grants are the answer, so the list spans projects.
+// one project the calling credential is bound to. Here the person signed in is the caller and the role
+// assignments are the answer, so the list spans projects.
 //
 // With `name_contains`, only the projects whose name contains that text are listed. The search runs on
-// the server together with the grants, so it reaches every project the user can act on, however many
-// there are, and pages like the full list.
+// the server together with the role assignments, so it reaches every project the user can act on,
+// however many there are, and pages like the full list.
 //
 // With `project_id`, the projects are listed only when the session belongs to that project. It names
 // the project the session was signed in to, not one to list.
@@ -30044,8 +30052,8 @@ func (s *Server) handleListPlatformIdpRevisionsRequest(args [1]string, argsEscap
 // statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
 // from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
 // person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
-// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
-// (`POST /projects/{project_id}/grants`).
+// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createRoleAssignment`
+// (`POST /projects/{project_id}/role_assignments`).
 //
 // GET /platform/invitations
 func (s *Server) handleListPlatformInvitationsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -30272,25 +30280,27 @@ func (s *Server) handleListPlatformInvitationsRequest(args [0]string, argsEscape
 // Lists the people who have a role on a project, with each person's strongest role and how they hold
 // it.
 //
-// A person appears once, with their strongest `relation` (`viewer`, `editor` or `admin`; a stronger
-// role includes the weaker ones) and one entry in `sources` per way they hold that role:
+// A person appears once, with their strongest `role` (`viewer`, `editor` or `admin`; a stronger role
+// includes the weaker ones) and one entry in `sources` per way they hold that role:
 //
 //   - `owning_team`: an active member of the team that owns the project, the team a claim attaches the
-//     project to. It holds `admin`. Removing a grant does not remove this access. It ends only when the
-//     person leaves the team or the project changes owner.
-//   - `grant`: an unexpired grant on the project, which is a role given to the person (`grant_id` only)
-//     or to a team they are an active member of (`grant_id` and `team`). Revoking that grant removes
-//     this source.
+//     project to. It holds `admin`. Removing a role assignment does not remove this access. It ends
+//     only when the person leaves the team or the project changes owner.
+//   - `role_assignment`: an unexpired role assignment on the project, which is a role given to the
+//     person (`role_assignment_id` only) or to a team they are an active member of
+//     (`role_assignment_id` and `team`). Revoking that role assignment removes this source.
 //
-// Grants of a weaker role than the person's strongest are not in `sources`; they still show in the
-// project's grants (`queryGrants`, `POST /projects/{project_id}/grants/query`).
+// Role assignments of a weaker role than the person's strongest are not in `sources`; they still show
+// in the project's role assignments (`queryRoleAssignments`,
+// `POST /projects/{project_id}/role_assignments/query`).
 //
-// Pass `relation` to list only the people whose strongest role is at least that strong:
-// `relation=admin` lists the people who can administer the project.
+// Pass `role` to list only the people whose strongest role is at least that strong: `role=admin` lists
+// the people who can administer the project.
 //
 // For those two sources the list follows the authorization check. A person who left a team, or whose
-// team or user was deactivated, is not listed through it. Expired grants are left out. Like the check,
-// a direct user grant requires an active user, so a suspended person's direct grant is not listed.
+// team or user was deactivated, is not listed through it. Expired role assignments are left out. Like
+// the check, a direct user role assignment requires an active user, so a suspended person's direct
+// role assignment is not listed.
 //
 // The people who run the deployment, its platform operators, can act on every project and are not
 // listed: they hold no role on the project itself.
@@ -30468,9 +30478,9 @@ func (s *Server) handleListPlatformMembersRequest(args [0]string, argsEscaped bo
 					In:   "query",
 				}: params.PageToken,
 				{
-					Name: "relation",
+					Name: "role",
 					In:   "query",
-				}: params.Relation,
+				}: params.Role,
 			},
 			Raw: r,
 		}
@@ -32935,25 +32945,27 @@ func (s *Server) handleListPolicyRevisionsRequest(args [2]string, argsEscaped bo
 // Lists the people who have a role on a project, with each person's strongest role and how they hold
 // it.
 //
-// A person appears once, with their strongest `relation` (`viewer`, `editor` or `admin`; a stronger
-// role includes the weaker ones) and one entry in `sources` per way they hold that role:
+// A person appears once, with their strongest `role` (`viewer`, `editor` or `admin`; a stronger role
+// includes the weaker ones) and one entry in `sources` per way they hold that role:
 //
 //   - `owning_team`: an active member of the team that owns the project, the team a claim attaches the
-//     project to. It holds `admin`. Removing a grant does not remove this access. It ends only when the
-//     person leaves the team or the project changes owner.
-//   - `grant`: an unexpired grant on the project, which is a role given to the person (`grant_id` only)
-//     or to a team they are an active member of (`grant_id` and `team`). Revoking that grant removes
-//     this source.
+//     project to. It holds `admin`. Removing a role assignment does not remove this access. It ends
+//     only when the person leaves the team or the project changes owner.
+//   - `role_assignment`: an unexpired role assignment on the project, which is a role given to the
+//     person (`role_assignment_id` only) or to a team they are an active member of
+//     (`role_assignment_id` and `team`). Revoking that role assignment removes this source.
 //
-// Grants of a weaker role than the person's strongest are not in `sources`; they still show in the
-// project's grants (`queryGrants`, `POST /projects/{project_id}/grants/query`).
+// Role assignments of a weaker role than the person's strongest are not in `sources`; they still show
+// in the project's role assignments (`queryRoleAssignments`,
+// `POST /projects/{project_id}/role_assignments/query`).
 //
-// Pass `relation` to list only the people whose strongest role is at least that strong:
-// `relation=admin` lists the people who can administer the project.
+// Pass `role` to list only the people whose strongest role is at least that strong: `role=admin` lists
+// the people who can administer the project.
 //
 // For those two sources the list follows the authorization check. A person who left a team, or whose
-// team or user was deactivated, is not listed through it. Expired grants are left out. Like the check,
-// a direct user grant requires an active user, so a suspended person's direct grant is not listed.
+// team or user was deactivated, is not listed through it. Expired role assignments are left out. Like
+// the check, a direct user role assignment requires an active user, so a suspended person's direct
+// role assignment is not listed.
 //
 // The people who run the deployment, its platform operators, can act on every project and are not
 // listed: they hold no role on the project itself.
@@ -33135,9 +33147,9 @@ func (s *Server) handleListProjectMembersRequest(args [1]string, argsEscaped boo
 					In:   "path",
 				}: params.ProjectID,
 				{
-					Name: "relation",
+					Name: "role",
 					In:   "query",
-				}: params.Relation,
+				}: params.Role,
 			},
 			Raw: r,
 		}
@@ -34721,7 +34733,7 @@ func (s *Server) handleListVariablesRequest(args [1]string, argsEscaped bool, w 
 // Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
 // the same opaque `404`. Authenticate as a platform-project user: with their session cookie
 // (`sessionCookie`), or with a token issued for them or one of their personal access tokens, with the
-// `grant.read` scope. A project secret names no person and is never taken. Lookup is a read:
+// `role_assignment.read` scope. A project secret names no person and is never taken. Lookup is a read:
 // same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 //
 // POST /platform/invitations/lookup
@@ -37757,240 +37769,6 @@ func (s *Server) handleQueryApplicationsRequest(args [1]string, argsEscaped bool
 	}
 }
 
-// handleQueryGrantsRequest handles queryGrants operation.
-//
-// Returns a page of a project's grants.
-//
-// Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
-// or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
-// (`DELETE /projects/{project_id}/grants/{grant_id}`) before it grants the same binding again.
-// Project-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers
-// a project secret, and a console session whose person holds `viewer` on the project. The scope it
-// declares is `grant.read`, which the server does not check yet.
-//
-// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
-// the principal's home project (the platform project when the server has one), for project secrets and
-// for console sessions alike. A caller without it gets `403` `user.permission_denied`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// POST /projects/{project_id}/grants/query
-func (s *Server) handleQueryGrantsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("queryGrants"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/grants/query"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), QueryGrantsOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: QueryGrantsOperation,
-			ID:   "queryGrants",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, QueryGrantsOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, QueryGrantsOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeQueryGrantsParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodeQueryGrantsRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response QueryGrantsRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    QueryGrantsOperation,
-			OperationSummary: "Query grants",
-			OperationID:      "queryGrants",
-			Body:             request,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = *QueryGrantsRequest
-			Params   = QueryGrantsParams
-			Response = QueryGrantsRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackQueryGrantsParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.QueryGrants(ctx, request, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.QueryGrants(ctx, request, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeQueryGrantsResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleQueryIdpsRequest handles queryIdps operation.
 //
 // Returns the identity providers of a project, external sign-ins such as Google, paginated with a
@@ -38430,228 +38208,6 @@ func (s *Server) handleQueryPlatformApplicationsRequest(args [0]string, argsEsca
 	}
 }
 
-// handleQueryPlatformGrantsRequest handles queryPlatformGrants operation.
-//
-// The platform's own `queryGrants`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// Returns a page of a project's grants.
-//
-// Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
-// or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
-// (`DELETE /projects/{project_id}/grants/{grant_id}`) before it grants the same binding again.
-// Project-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers
-// a project secret, and a console session whose person holds `viewer` on the project. The scope it
-// declares is `grant.read`, which the server does not check yet.
-//
-// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
-// the principal's home project (the platform project when the server has one), for project secrets and
-// for console sessions alike. A caller without it gets `403` `user.permission_denied`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// POST /platform/grants/query
-func (s *Server) handleQueryPlatformGrantsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("queryPlatformGrants"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/platform/grants/query"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), QueryPlatformGrantsOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: QueryPlatformGrantsOperation,
-			ID:   "queryPlatformGrants",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, QueryPlatformGrantsOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, QueryPlatformGrantsOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodeQueryPlatformGrantsRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response QueryPlatformGrantsRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    QueryPlatformGrantsOperation,
-			OperationSummary: "Platform: Query grants",
-			OperationID:      "queryPlatformGrants",
-			Body:             request,
-			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
-		}
-
-		type (
-			Request  = *QueryGrantsRequest
-			Params   = struct{}
-			Response = QueryPlatformGrantsRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			nil,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.QueryPlatformGrants(ctx, request)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.QueryPlatformGrants(ctx, request)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeQueryPlatformGrantsResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleQueryPlatformIdpsRequest handles queryPlatformIdps operation.
 //
 // The platform's own `queryIdps`: the same operation for the platform project, which signs in the
@@ -38853,6 +38409,229 @@ func (s *Server) handleQueryPlatformIdpsRequest(args [0]string, argsEscaped bool
 	}
 
 	if err := encodeQueryPlatformIdpsResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleQueryPlatformRoleAssignmentsRequest handles queryPlatformRoleAssignments operation.
+//
+// The platform's own `queryRoleAssignments`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// Returns a page of a project's role assignments.
+//
+// Only unrevoked role assignments this API manages are listed, which bind a user or team to the
+// viewer, editor or admin role. Expired role assignments are included, so a client can revoke them
+// with `deleteRoleAssignment` (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`)
+// before it assigns the same binding again. Project-secret setup (`sk_proj`) and owning-team
+// (`project.team`) rows are not returned. It answers a project secret, and a console session whose
+// person holds `viewer` on the project. The scope it declares is `role_assignment.read`, which the
+// server does not check yet.
+//
+// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
+// the principal's home project (the platform project when the server has one), for project secrets and
+// for console sessions alike. A caller without it gets `403` `user.permission_denied`.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
+// requests follow that scheme's CSRF rules.
+//
+// POST /platform/role_assignments/query
+func (s *Server) handleQueryPlatformRoleAssignmentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("queryPlatformRoleAssignments"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/platform/role_assignments/query"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), QueryPlatformRoleAssignmentsOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: QueryPlatformRoleAssignmentsOperation,
+			ID:   "queryPlatformRoleAssignments",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, QueryPlatformRoleAssignmentsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, QueryPlatformRoleAssignmentsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeQueryPlatformRoleAssignmentsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response QueryPlatformRoleAssignmentsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    QueryPlatformRoleAssignmentsOperation,
+			OperationSummary: "Platform: Query role assignments",
+			OperationID:      "queryPlatformRoleAssignments",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *QueryRoleAssignmentsRequest
+			Params   = struct{}
+			Response = QueryPlatformRoleAssignmentsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.QueryPlatformRoleAssignments(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.QueryPlatformRoleAssignments(ctx, request)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeQueryPlatformRoleAssignmentsResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -39674,6 +39453,241 @@ func (s *Server) handleQueryProjectsRequest(args [0]string, argsEscaped bool, w 
 	}
 }
 
+// handleQueryRoleAssignmentsRequest handles queryRoleAssignments operation.
+//
+// Returns a page of a project's role assignments.
+//
+// Only unrevoked role assignments this API manages are listed, which bind a user or team to the
+// viewer, editor or admin role. Expired role assignments are included, so a client can revoke them
+// with `deleteRoleAssignment` (`DELETE /projects/{project_id}/role_assignments/{role_assignment_id}`)
+// before it assigns the same binding again. Project-secret setup (`sk_proj`) and owning-team
+// (`project.team`) rows are not returned. It answers a project secret, and a console session whose
+// person holds `viewer` on the project. The scope it declares is `role_assignment.read`, which the
+// server does not check yet.
+//
+// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
+// the principal's home project (the platform project when the server has one), for project secrets and
+// for console sessions alike. A caller without it gets `403` `user.permission_denied`.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
+// requests follow that scheme's CSRF rules.
+//
+// POST /projects/{project_id}/role_assignments/query
+func (s *Server) handleQueryRoleAssignmentsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("queryRoleAssignments"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/role_assignments/query"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), QueryRoleAssignmentsOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: QueryRoleAssignmentsOperation,
+			ID:   "queryRoleAssignments",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, QueryRoleAssignmentsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, QueryRoleAssignmentsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeQueryRoleAssignmentsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeQueryRoleAssignmentsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response QueryRoleAssignmentsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    QueryRoleAssignmentsOperation,
+			OperationSummary: "Query role assignments",
+			OperationID:      "queryRoleAssignments",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *QueryRoleAssignmentsRequest
+			Params   = QueryRoleAssignmentsParams
+			Response = QueryRoleAssignmentsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackQueryRoleAssignmentsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.QueryRoleAssignments(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.QueryRoleAssignments(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeQueryRoleAssignmentsResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleQuerySessionsRequest handles querySessions operation.
 //
 // Returns a page of a project's sessions.
@@ -40343,8 +40357,8 @@ func (s *Server) handleQueryUsersRequest(args [1]string, argsEscaped bool, w htt
 // invitation; an administrator cancels it instead. Every unknown or finished token answers the same
 // opaque `404`. Authenticate as a platform-project user: with their session cookie (`sessionCookie`),
 // whose requests follow that scheme's CSRF rules, or with a token issued for them or one of their
-// personal access tokens, with the `grant.create` scope, the scope of answering an invitation either
-// way. A project secret names no person and is never taken.
+// personal access tokens, with the `role_assignment.create` scope, the scope of answering an
+// invitation either way. A project secret names no person and is never taken.
 //
 // POST /platform/invitations/reject
 func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

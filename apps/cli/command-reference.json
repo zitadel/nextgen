@@ -1336,13 +1336,13 @@
       ]
     },
     {
-      "id": "grant create",
+      "id": "role-assignment create",
       "group": "Users and access",
-      "description": "Create a grant.",
+      "description": "Create a role assignment.",
       "args": [],
       "flags": [
         {
-          "name": "relation",
+          "name": "role",
           "description": "(required) The role on the project (`object_type` `project`).",
           "type": "option",
           "options": [
@@ -1432,24 +1432,24 @@
       ],
       "examples": [
         {
-          "command": "grant create --relation viewer --user-identifier alice@acme.com --json"
+          "command": "role-assignment create --role viewer --user-identifier alice@acme.com --json"
         },
         {
-          "command": "grant create --data '{...}' --json"
+          "command": "role-assignment create --data '{...}' --json"
         },
         {
-          "command": "grant create --file ./grant.json"
+          "command": "role-assignment create --file ./role-assignment.json"
         }
       ]
     },
     {
-      "id": "grant delete",
+      "id": "role-assignment delete",
       "group": "Users and access",
-      "description": "Delete a grant by id.",
+      "description": "Delete a role assignment by id.",
       "args": [
         {
           "name": "id",
-          "description": "grant id",
+          "description": "role assignment id",
           "required": true
         }
       ],
@@ -1479,24 +1479,24 @@
         {
           "name": "force",
           "char": "f",
-          "description": "Delete the grant without the confirmation prompt. Required when non-interactive.",
+          "description": "Delete the role assignment without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
         }
       ],
       "examples": [
         {
-          "command": "grant delete <id> --force --json"
+          "command": "role-assignment delete <id> --force --json"
         }
       ]
     },
     {
-      "id": "grant get",
+      "id": "role-assignment get",
       "group": "Users and access",
-      "description": "Get one grant by id.",
+      "description": "Get one role assignment by id.",
       "args": [
         {
           "name": "id",
-          "description": "grant id",
+          "description": "role assignment id",
           "required": true
         }
       ],
@@ -1526,17 +1526,17 @@
       ],
       "examples": [
         {
-          "command": "grant get <id>"
+          "command": "role-assignment get <id>"
         },
         {
-          "command": "grant get <id> --json"
+          "command": "role-assignment get <id> --json"
         }
       ]
     },
     {
-      "id": "grant list",
+      "id": "role-assignment list",
       "group": "Users and access",
-      "description": "List grants.",
+      "description": "List role assignments.",
       "args": [],
       "flags": [
         {
@@ -1567,7 +1567,7 @@
         },
         {
           "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), user_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), relation (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), expires_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), user_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), role (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), expires_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
           "type": "option",
           "multiple": true
         },
@@ -1601,13 +1601,13 @@
       ],
       "examples": [
         {
-          "command": "grant list --json"
+          "command": "role-assignment list --json"
         },
         {
-          "command": "grant list --all --json"
+          "command": "role-assignment list --all --json"
         },
         {
-          "command": "grant list --filter created_at=equals:<value> --sort created_at:desc"
+          "command": "role-assignment list --filter created_at=equals:<value> --sort created_at:desc"
         }
       ]
     },
@@ -1792,7 +1792,7 @@
           "type": "option"
         },
         {
-          "name": "relation",
+          "name": "role",
           "description": "The project role whoever accepts receives.",
           "type": "option",
           "options": [
@@ -1834,10 +1834,10 @@
           "command": "invitation create"
         },
         {
-          "command": "invitation create --name \"John Doe\" --relation editor"
+          "command": "invitation create --name \"John Doe\" --role editor"
         },
         {
-          "command": "invitation create --replaces inv_01JCQK5R7T9V1X3Z5B7D9F1H3J --relation editor"
+          "command": "invitation create --replaces inv_01JCQK5R7T9V1X3Z5B7D9F1H3J --role editor"
         }
       ]
     },
