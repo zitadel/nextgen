@@ -589,7 +589,7 @@ async function ownsProcess(record: BinaryRuntimeMetadata): Promise<Ownership> {
     return undefined;
   });
   if (listing === undefined) {
-    return "unknown";
+    return servesDataDir(record.pid, record.data_dir);
   }
   const candidates = listing.split(/\r?\n/).flatMap((line) => {
     const match = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/);
@@ -631,6 +631,9 @@ const DATA_DIR_VARIABLE = "NEXTGEN_SERVER_DATA_DIR=";
  *
  * @param pid - The process.
  * @param dataDir - The data directory it must serve.
+ * Without `ps`, as in a slim container, the environment is read from `/proc` where the system
+ * has one (Linux).
+ *
  * @returns `ours` when its environment names that directory, `not-ours` when it names none or
  *   another, and `unknown` when its environment cannot be read.
  */
@@ -639,7 +642,21 @@ async function servesDataDir(pid: number, dataDir: string): Promise<Ownership> {
     return undefined;
   });
   if (command === undefined) {
-    return "unknown";
+    const environ = await Folder.file(`/proc/${String(pid)}/environ`)
+      .readIfExists()
+      .catch(() => {
+        return undefined;
+      });
+    if (environ === undefined) {
+      return "unknown";
+    }
+    const named = environ
+      .split("\0")
+      .find((entry) => {
+        return entry.startsWith(DATA_DIR_VARIABLE);
+      })
+      ?.slice(DATA_DIR_VARIABLE.length);
+    return named !== undefined && (await sameDirectory(named, dataDir)) ? "ours" : "not-ours";
   }
   const at = command.indexOf(DATA_DIR_VARIABLE);
   if (at === -1) {
@@ -653,6 +670,17 @@ async function servesDataDir(pid: number, dataDir: string): Promise<Ownership> {
     return "ours";
   }
   const served = rest.match(/^(.*?)(?=\s[A-Z_][A-Z0-9_]*=|$)/)?.[1] ?? "";
+  return (await sameDirectory(served, dataDir)) ? "ours" : "not-ours";
+}
+
+/**
+ * Whether two paths name the same directory once links are resolved.
+ *
+ * @param served - The directory a process names.
+ * @param dataDir - The directory it must be.
+ * @returns Whether both resolve to the same real path.
+ */
+async function sameDirectory(served: string, dataDir: string): Promise<boolean> {
   const [servedReal, dataDirReal] = await Promise.all(
     [served, dataDir].map((path) => {
       return realpath(path).catch(() => {
@@ -660,7 +688,7 @@ async function servesDataDir(pid: number, dataDir: string): Promise<Ownership> {
       });
     }),
   );
-  return servedReal !== undefined && servedReal === dataDirReal ? "ours" : "not-ours";
+  return servedReal !== undefined && servedReal === dataDirReal;
 }
 
 /**
