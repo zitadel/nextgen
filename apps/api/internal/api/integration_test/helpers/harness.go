@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package helpers
 
@@ -45,6 +45,19 @@ type Harness struct {
 	securityHandler dependency[*api.SecurityHandler]
 
 	platformProject dependency[*domain.Project]
+
+	// NoPlatformProject makes the harness a deployment without a platform
+	// project: platform.project_id and platform.bootstrap_project unset, as a
+	// standalone server runs by default. Every service is built without one.
+	NoPlatformProject bool
+	// ReservedPlatformProject makes the platform project the reserved
+	// domain.PlatformProjectID, as platform.bootstrap_project creates it,
+	// instead of a project with a minted id.
+	ReservedPlatformProject bool
+	// NoOperatorsNamed makes the harness a deployment whose platform.operators
+	// is empty, as `zitadel start` makes one. By default the harness names
+	// operators, as the hosted cloud does; tests grant them.
+	NoOperatorsNamed bool
 
 	clientDocumentHost dependency[*ClientDocumentHost]
 	clientDirectory    dependency[*service.ClientDirectory]

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/zitadel/nextgen/internal/maputil"
@@ -24,6 +25,24 @@ func DesignatedIdentifier(document []byte) string {
 		return ""
 	}
 	return identifier
+}
+
+// IdentifierChanged reports whether a patch changes what a sign-in
+// identifies the user by (ADR 094 §4): the attribute the schema designates
+// with x-identifier, under the user's schema before and after the patch.
+// Moving to a schema that designates another property, or none, is a change.
+// A value that compares unequal by its decoded form counts as changed.
+func IdentifierChanged(currentSchema, targetSchema []byte, current, patched Attributes) bool {
+	before, after := DesignatedIdentifier(currentSchema), DesignatedIdentifier(targetSchema)
+	if before != after {
+		return true
+	}
+	if after == "" {
+		return false
+	}
+	was, had := current.Get(AttributeKey(after))
+	is, has := patched.Get(AttributeKey(after))
+	return had != has || !reflect.DeepEqual(was, is)
 }
 
 // DesignatedDisplay reads the root x-display designation from a raw schema
@@ -107,7 +126,7 @@ func designatedLeaf(schema map[string]any, path, keyword string) (map[string]any
 	unknown := fmt.Errorf("%w: %q names unknown property %q", ErrSchemaDesignationInvalid, keyword, path)
 	current := schema
 	parent := "the schema root"
-	for _, segment := range strings.Split(path, ".") {
+	for segment := range strings.SplitSeq(path, ".") {
 		// The node being descended into must be able to hold object values —
 		// this covers the schema root too, whose type the meta-schema does
 		// not constrain.

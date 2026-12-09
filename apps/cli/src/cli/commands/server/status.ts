@@ -367,6 +367,11 @@ function nextCommandsFor(
  * This is intentionally informational: a missing `zitadel.json`, stopped
  * local server, or orphaned config should be visible without making `status`
  * itself fail.
+ *
+ * The user-presence probe carries the project's secret, so it is not sent to
+ * the folder's local server while that server is not running, whether
+ * `--server local` named it or the resolved address is the one the folder
+ * recorded: whatever listens on its port then is not that server.
  */
 export default class Status extends Telemetered(ProjectCommand) {
   static override description = "Summarize the local Zitadel server and project state.";
@@ -374,6 +379,12 @@ export default class Status extends Telemetered(ProjectCommand) {
   static override groupOrder = 3;
 
   static override examples = ["<%= config.bin %> status", "<%= config.bin %> status --json"];
+
+  /**
+   * Whether `--server local` named this directory's server, which gets the secret only while it
+   * runs.
+   */
+  private local = false;
 
   /**
    * Settles the run's context, naming the local server when `--server local`
@@ -390,6 +401,7 @@ export default class Status extends Telemetered(ProjectCommand) {
     if (flags.server !== "local") {
       return super.toMeta(flags, options);
     }
+    this.local = true;
     const runtime = await LocalRuntime.read(
       resolveCwd(typeof flags.cwd === "string" ? flags.cwd : undefined),
     );
@@ -421,12 +433,18 @@ export default class Status extends Telemetered(ProjectCommand) {
         : undefined,
       this.signal,
     );
-    this.ui.ranAgainst(
-      project.lifecycle === "configured" ? project.project_id : undefined,
-      this.environment.values.ZITADEL_URL?.value ?? this.meta.source,
-    );
+    const target = this.environment.values.ZITADEL_URL?.value ?? this.meta.source;
+    this.ui.ranAgainst(project.lifecycle === "configured" ? project.project_id : undefined, target);
+    const targetsLocal =
+      this.local ||
+      (server.runtime !== undefined && LocalRuntime.same(target, server.runtime.server_url));
+    const localIsOurs =
+      targetsLocal &&
+      serverLifecycle === "running" &&
+      server.runtime !== undefined &&
+      (await LocalRuntime.isRecordedServerOurs(server.runtime));
     const users =
-      project.lifecycle === "configured"
+      project.lifecycle === "configured" && (!targetsLocal || localIsOurs)
         ? await detectUserPresence(() => {
             return this.connect({
               prompt: false,

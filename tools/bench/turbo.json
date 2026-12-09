@@ -21,10 +21,18 @@
       "inputs": ["$TURBO_DEFAULT$"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
     },
+    // Fails when go fix's modernizers would rewrite a file (`go fix ./...`
+    // applies them), as the server's `fix` does.
+    "fix": {
+      "dependsOn": ["go-sources"],
+      "command": ["go", "fix", "-diff", "-omitzero=false", "./..."],
+      "inputs": ["$TURBO_DEFAULT$"],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"]
+    },
     // The JavaScript k6 scenarios go through Biome like the server launcher.
-    // It also stands for vet and format, so `turbo run lint` runs them.
+    // It also stands for vet, fix and format, so `turbo run lint` runs them.
     "lint": {
-      "dependsOn": ["vet", "format"],
+      "dependsOn": ["vet", "fix", "format"],
       "command": ["pnpm", "exec", "biome", "check", "scripts", "--no-errors-on-unmatched"],
       "inputs": ["scripts/**/*.js", "$TURBO_ROOT$/biome.json", "$TURBO_ROOT$/biome-plugins/*.grit"]
     },
@@ -42,7 +50,9 @@
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "outputs": ["dist/k6"]
     },
+    // No coverage report here: `outputs` is the shared shape's Vitest file.
     "test": {
+      "outputs": [],
       "dependsOn": ["go-sources"],
       "command": ["go", "test", "-timeout", "5m", "./..."],
       "inputs": [

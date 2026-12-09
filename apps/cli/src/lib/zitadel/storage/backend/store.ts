@@ -294,27 +294,32 @@ export abstract class Store implements ConfigStore {
   }
 
   /**
-   * Place a file the store writes or removes, inside `.zitadel/`.
+   * Place a file the store reads, writes or removes, inside `.zitadel/`.
    *
    * @remarks
    * Checked as written and again with every symlink resolved, so neither a
    * `..` in a path built from a server-supplied name nor a link on the way
-   * can reach outside the directory the configuration lives in.
+   * can reach outside the directory the configuration lives in. The real
+   * `.zitadel/` must itself be inside the real project, so a `.zitadel` that
+   * is a link to a folder elsewhere does not carry the files with it.
    *
    * @param path - The project-relative path.
    * @returns The path to touch.
    * @throws {@link ConfigError} When the path, or the real target behind a
-   *   symlink on the way, leaves `.zitadel/`.
+   *   symlink on the way, leaves `.zitadel/`, or `.zitadel/` leaves the project.
    */
   private place(path: string): Path {
     const directory = this.root.resolve(CONFIG_ROOT);
     const target = this.root.resolve(path);
+    const realRoot = this.root.resolveReal(this.fs);
     const realDirectory = directory.resolveReal(this.fs);
     const realTarget = target.resolveReal(this.fs);
     if (
       !directory.contains(target) ||
+      realRoot === undefined ||
       realDirectory === undefined ||
       realTarget === undefined ||
+      !realRoot.contains(realDirectory) ||
       !realDirectory.contains(realTarget)
     ) {
       throw outsideConfig(path);
@@ -374,11 +379,11 @@ export abstract class Store implements ConfigStore {
    * @returns The file; an {@link UnparsedFile} with the reason when it is not
    *   valid JSON, not a JSON object, or a directory.
    * @throws {@link ConfigError} When the file cannot be read, naming the error
-   *   code.
+   *   code, or it, or a link on the way to it, leads outside `.zitadel/`.
    */
   private async readFileAt(path: string): Promise<StoredFile> {
     const text = await this.fs.promises
-      .readFile(this.root.resolve(path).toString(), "utf8")
+      .readFile(this.place(path).toString(), "utf8")
       .then((contents) => {
         return contents.toString();
       })

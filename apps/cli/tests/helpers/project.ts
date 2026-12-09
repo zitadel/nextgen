@@ -14,6 +14,8 @@ import { aFakeAppGeneratorPath } from "./app-generator";
 import { aFakeServerBinary, trackLocalServerDir, type ServerShape } from "./local-server";
 import { COMMANDS } from "@/index";
 import { EXIT_CODES } from "@/lib/errors";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { parseJsonOrUndefined } from "@/lib/json";
 import type { JsonObject } from "@/lib/zitadel";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
@@ -152,17 +154,17 @@ export interface RegisteredIdp {
 
 export interface PublishedPolicy {
   readonly id: string;
-  readonly operation: string;
+  readonly policy: string;
   readonly revision_id: string;
   readonly config: Readonly<Record<string, number | string>>;
 }
 
 /** The operation the password policy guards, and its file's name. */
-export const PASSWORD_POLICY = "auth.factor.password.set";
+export const PASSWORD_POLICY = "password";
 
 /** The sign-up policy `setup` publishes beside it: the default, the built-in proof of work. */
 export const DEFAULT_SIGNUP_POLICY = {
-  operation: "user.create",
+  policy: "sign_up",
   config: { challenge: "zitadel_pow" },
 };
 
@@ -1311,6 +1313,28 @@ export class ScaffoldedApp {
     return this.envelopeOf<{ id: string }>(result).data.id;
   }
 
+  /** Creates a personal access token as the signed-in person, and answers its id. */
+  async aPersonalAccessToken(): Promise<string> {
+    const result = await this.cli([
+      "personal-access-token",
+      "create",
+      "--name",
+      "Deploy from CI",
+      "--scope",
+      "project.read",
+      "--json",
+    ]);
+    expect(result, "personal-access-token create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /** The ids of the signed-in person's tokens, newest first, as `personal-access-token list` reports them. */
+  async personalAccessTokenIds(): Promise<string[]> {
+    const result = await this.cli(["personal-access-token", "list", "--all", "--json"]);
+    expect(result, "personal-access-token list should have succeeded").toSucceed();
+    return this.envelopeOf<{ items: { id: string }[] }>(result).data.items.map((token) => token.id);
+  }
+
   /** The ids of the project's invitations in every status, newest first, as `invitation list` reports them. */
   async invitationIds(): Promise<string[]> {
     const result = await this.cli([
@@ -1324,6 +1348,110 @@ export class ScaffoldedApp {
     return this.envelopeOf<{ items: { id: string }[] }>(result).data.items.map((invitation) => {
       return invitation.id;
     });
+  }
+
+  /**
+   * Create a team with `team create`.
+   *
+   * @param name - The team's name.
+   * @returns The team's id.
+   */
+  async aTeam(name: string): Promise<string> {
+    const result = await this.cli([
+      "team",
+      "create",
+      "--name",
+      name,
+      "--non-interactive",
+      "--json",
+    ]);
+    expect(result, "team create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /**
+   * Create a user on the project's published schema with `user create`.
+   *
+   * @param identifier - The user's email, which the default schema makes their identifier.
+   * @returns The user's id.
+   */
+  async aUser(identifier: string): Promise<string> {
+    const { id } = await this.publishedSchema();
+    const result = await this.cli([
+      "user",
+      "create",
+      "--schema",
+      id,
+      "--attributes",
+      `email=${identifier}`,
+      "--non-interactive",
+      "--json",
+    ]);
+    expect(result, "user create should have succeeded").toSucceed();
+    return this.envelopeOf<{ id: string }>(result).data.id;
+  }
+
+  /**
+   * The ids of a team's active members, as `user list` filtered by the team reports them.
+   *
+   * @param teamId - The team.
+   * @returns The members' ids.
+   */
+  async teamMemberIds(teamId: string): Promise<string[]> {
+    const result = await this.cli([
+      "user",
+      "list",
+      "--all",
+      "--filter",
+      `team_id=equals:${teamId}`,
+      "--json",
+    ]);
+    expect(result, "user list should have succeeded").toSucceed();
+    return this.envelopeOf<{ items: { id: string }[] }>(result).data.items.map((user) => {
+      return user.id;
+    });
+  }
+
+  /**
+   * Deactivate a team with `team deactivate`.
+   *
+   * @param teamId - The team.
+   */
+  async deactivateTeam(teamId: string): Promise<void> {
+    const result = await this.cli(["team", "deactivate", teamId, "--force", "--json"]);
+    expect(result, "team deactivate should have succeeded").toSucceed();
+  }
+
+  /**
+   * Add a user to a team with `team member add`.
+   *
+   * @param team - The team, by its name or id.
+   * @param user - The user, by their identifier or id.
+   */
+  async joinTeam(team: string, user: string): Promise<void> {
+    const result = await this.addTeamMember(team, user);
+    expect(result, "team member add should have succeeded").toSucceed();
+  }
+
+  /**
+   * Remove a user from a team with `team member rm`.
+   *
+   * @param team - The team, by its name or id.
+   * @param user - The user, by their identifier or id.
+   */
+  async leaveTeam(team: string, user: string): Promise<void> {
+    const result = await this.removeTeamMember(team, user);
+    expect(result, "team member rm should have succeeded").toSucceed();
+  }
+
+  /** Adds a user to a team, each by any of its names. */
+  addTeamMember(team: string, user: string): Promise<CliResult> {
+    return this.cli(["team", "member", "add", team, user, "--json"]);
+  }
+
+  /** Removes a user from a team, each by any of its names, non-interactively. */
+  removeTeamMember(team: string, user: string): Promise<CliResult> {
+    return this.cli(["team", "member", "rm", team, user, "--force", "--json"]);
   }
 
   /** Everything `invitation list --all --json` prints, for a value that must not be in it. */
@@ -2221,7 +2349,7 @@ export class ScaffoldedApp {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
       this.policyFile(name),
-      `${JSON.stringify({ $schema: "../meta/policy.json", operation: PASSWORD_POLICY, config, ...extra }, null, 2)}\n`,
+      `${JSON.stringify({ $schema: "../meta/policy.json", policy: PASSWORD_POLICY, config, ...extra }, null, 2)}\n`,
     );
   }
 
@@ -2229,8 +2357,8 @@ export class ScaffoldedApp {
   async writeSignupPolicy(config: Record<string, string>): Promise<void> {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
-      this.policyFile(DEFAULT_SIGNUP_POLICY.operation),
-      `${JSON.stringify({ $schema: "../meta/policy.json", operation: DEFAULT_SIGNUP_POLICY.operation, config }, null, 2)}\n`,
+      this.policyFile(DEFAULT_SIGNUP_POLICY.policy),
+      `${JSON.stringify({ $schema: "../meta/policy.json", policy: DEFAULT_SIGNUP_POLICY.policy, config }, null, 2)}\n`,
     );
   }
 
@@ -2239,7 +2367,7 @@ export class ScaffoldedApp {
     await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
     await this.writeProjectFile(
       `.zitadel/policies/${PASSWORD_POLICY}.test.json`,
-      `${JSON.stringify({ $schema: "../meta/policy-test.json", operation: PASSWORD_POLICY, cases }, null, 2)}\n`,
+      `${JSON.stringify({ $schema: "../meta/policy-test.json", policy: PASSWORD_POLICY, cases }, null, 2)}\n`,
     );
   }
 
@@ -2396,6 +2524,50 @@ export class ScaffoldedApp {
   }
 
   private installLogPath: string | undefined;
+
+  /**
+   * The CLI's config directory for the commands that act as a person, apart
+   * from the developer's own, so no spec reads or writes a real sign-in.
+   */
+  private personalConfigHome: string | undefined;
+
+  private async personalConfig(): Promise<string> {
+    this.personalConfigHome ??= await scratchDir("zitadel-config-");
+    return this.personalConfigHome;
+  }
+
+  /**
+   * A person signed in at the mock server, as `zitadel login` leaves it: a
+   * live access token with `scopes`, which the mock takes as that person.
+   *
+   * @param scopes - What the person granted on the consent step.
+   */
+  async signedIn(
+    scopes: readonly string[] = [
+      "project.read",
+      "deployment.read",
+      "personal_access_token.create",
+      "personal_access_token.read",
+      "personal_access_token.delete",
+      "offline_access",
+    ],
+  ): Promise<void> {
+    const dir = telemetryConfigDir({ XDG_CONFIG_HOME: await this.personalConfig() }) ?? "";
+    const issuer = `${MOCK_SERVER_URL}/oauth`;
+    const now = Date.now();
+    await new SignInStore(signInsPath(dir)).write(MOCK_SERVER_URL, {
+      issuer,
+      client_id: `${issuer}/cli-client.json`,
+      resource: `${MOCK_SERVER_URL}/api/v1`,
+      token_endpoint: `${issuer}/token`,
+      access_token: `person_${createHash("sha256").update(this.path).digest("hex").slice(0, 16)}`,
+      access_token_expires_at: new Date(now + 60 * 60 * 1000).toISOString(),
+      refresh_token: "refresh_1",
+      scopes,
+      user_id: "user_1",
+      signed_in_at: new Date(now).toISOString(),
+    });
+  }
   private refreshLogPath: string | undefined;
 
   private async listed<T>(topic: string): Promise<T[]> {
@@ -2415,8 +2587,12 @@ export class ScaffoldedApp {
       this.path,
       ...(takesServer(args) ? ["--server", MOCK_SERVER_URL] : []),
     ];
+    // No browser opens from a spec: a sign-in link is only said.
+    const personal = ACTS_AS_A_PERSON.has(args[0] ?? "")
+      ? { XDG_CONFIG_HOME: await this.personalConfig(), BROWSER: "none" }
+      : {};
     const run = (): Promise<CliResult> => {
-      return runCliForTest(ran, env);
+      return runCliForTest(ran, { ...personal, ...env });
     };
     const result = args.includes("--dry-run")
       ? await holdingADryRunToNothing(args.join(" "), this.path, run)
@@ -3180,6 +3356,14 @@ export { asTerminal };
  * @param args - The words of the run, the command first.
  * @returns True when the command declares `--server`, or when no command is named.
  */
+/** The commands that act as the signed-in person, which read the CLI's config directory. */
+const ACTS_AS_A_PERSON: ReadonlySet<string> = new Set([
+  "login",
+  "logout",
+  "personal-access-token",
+  "personal-access-tokens",
+]);
+
 function takesServer(args: readonly string[]): boolean {
   const words = args.filter((arg) => {
     return !arg.startsWith("-");

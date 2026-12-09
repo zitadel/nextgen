@@ -2,6 +2,8 @@ package mcp
 
 import (
 	"encoding/json"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -67,6 +69,8 @@ func TestCatalogOffersWhatAnOperatorCalls(t *testing.T) {
 		{name: "an operation that returns a link whoever opens claims the project with", id: "createProjectClaim", offered: true},
 		{name: "an application's operation that returns a session token", id: "createSession"},
 		{name: "an operation only a session cookie authenticates", id: "getMySession", readOnly: true},
+		{name: "a person's own read, which a person's token authenticates too", id: "getMyUser", offered: true, readOnly: true},
+		{name: "the projects a person can act on", id: "listMyProjects", offered: true, readOnly: true},
 		{name: "an operation that needs no credential", id: "getLive", readOnly: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -131,6 +135,9 @@ func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
 	c := embeddedCatalog(t)
 	var unasked []string
 	for _, op := range c.operations {
+		if op.asksWhereItCan {
+			continue
+		}
 		if !op.unasked {
 			assert.Equal(t, op.destructive, op.asks(), op.id)
 			continue
@@ -140,6 +147,25 @@ func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
 		assert.False(t, op.asks(), op.id)
 	}
 	assert.Equal(t, []string{"cancelInvitation"}, unasked)
+}
+
+// A call that is not destructive is asked about where the client can ask
+// only when the spec marks it x-zitadel-asks. Which those are is a decision:
+// createMyPersonalAccessToken hands out a credential that leaves the
+// audience of the token that created it, so the person is asked where the
+// client can ask them (ADR 094 §5, ADR 095 §5).
+func TestCatalogMarksWhatIsAskedWhereTheClientCan(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	var marked []string
+	for _, op := range c.operations {
+		if op.asksWhereItCan {
+			marked = append(marked, op.id)
+			assert.False(t, op.destructive, "%s destroys, so it is asked about everywhere", op.id)
+			assert.True(t, op.asks(), op.id)
+		}
+	}
+	assert.Equal(t, []string{"createMyPersonalAccessToken"}, marked)
 }
 
 func TestInputSchemaNamesParametersAndBody(t *testing.T) {
@@ -152,8 +178,33 @@ func TestInputSchemaNamesParametersAndBody(t *testing.T) {
 	require.True(t, ok)
 	assert.Contains(t, properties, "user_id")
 	assert.Contains(t, properties, bodyArgument)
-	assert.Equal(t, []string{"user_id"}, schema["required"])
+	assert.Equal(t, []string{"user_id", bodyArgument}, schema["required"])
 	assert.Equal(t, false, schema["additionalProperties"])
+}
+
+// A body the operation requires is required of the call: a client that
+// checks the call against the schema asks for it, where one that does not
+// would send no body and be refused by the API (ADR 092 §2).
+func TestInputSchemaRequiresTheBodyTheOperationRequires(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	checked := 0
+	for _, op := range c.operations {
+		if !op.offered() || op.body == nil {
+			continue
+		}
+		schema, err := c.inputSchema(op)
+		require.NoError(t, err)
+		required, _ := schema["required"].([]string)
+		assert.Equal(t, op.body.required, slices.Contains(required, bodyArgument), op.id)
+		if op.body.required {
+			checked++
+		}
+	}
+	assert.Positive(t, checked, "some tool's operation requires its body")
+	for _, id := range []string{"search", "evaluatePolicy"} {
+		assert.True(t, operationNamed(t, c, id).body.required, id)
+	}
 }
 
 // A call may leave project_id out, since the credential names a project.
@@ -192,6 +243,27 @@ func TestProjectDefaultIsSaidOnlyWhereItHolds(t *testing.T) {
 	search := describes("search")
 	assert.NotEqual(t, projectDefault, search)
 	assert.Contains(t, search, "The project to search")
+}
+
+// A person's own reads take the parameter that holds a browser's session to
+// the project of the app that sends it. A bearer belongs to one project, so
+// the parameter could only refuse a tool's call, and its project_id would
+// read as the project to act on: no tool takes it.
+func TestNoToolTakesTheSessionsProject(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	for _, id := range []string{"getMyUser", "listMyProjects", "listMyTeams"} {
+		schema, err := c.inputSchema(operationNamed(t, c, id))
+		require.NoError(t, err)
+		properties, ok := schema["properties"].(map[string]any)
+		require.True(t, ok)
+		assert.NotContains(t, properties, projectArgument, id)
+	}
+	schema, err := c.inputSchema(operationNamed(t, c, "listMyProjects"))
+	require.NoError(t, err)
+	properties, ok := schema["properties"].(map[string]any)
+	require.True(t, ok)
+	assert.Contains(t, properties, "name_contains", "the operation's own parameters stay")
 }
 
 // Every tool's schema stands alone: a reference points into its own $defs,
@@ -448,12 +520,58 @@ func TestToolsThatAnswerWithACredentialSaySo(t *testing.T) {
 		}
 	}
 	slices.Sort(saying)
-	assert.Equal(t, []string{"createInvitation", "createProjectClaim", "publishApplication"}, saying)
+	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "publishApplication", "rotateApplicationClientSecret"}, saying)
 	for _, op := range c.operations {
 		if op.returnsSecret && op.appPlane {
 			assert.False(t, op.offered(), "%s is an application's, and no tool", op.id)
 		}
 	}
+}
+
+// A tool's arguments are its operation's, read from the spec: a field the
+// spec adds to createProject's body, as CockroachDB deployments add
+// home_region, is an argument of its tool with no change here. The tool's
+// body lists exactly the properties the document's request schema declares.
+func TestCreateProjectToolTakesTheSpecsBody(t *testing.T) {
+	t.Parallel()
+	var doc struct {
+		Paths      map[string]map[string]json.RawMessage `json:"paths"`
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]any `json:"properties"`
+				Required   []string       `json:"required"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&doc))
+	var declared struct {
+		RequestBody struct {
+			Content map[string]struct {
+				Schema struct {
+					Ref string `json:"$ref"`
+				} `json:"schema"`
+			} `json:"content"`
+		} `json:"requestBody"`
+	}
+	require.NoError(t, json.Unmarshal(doc.Paths["/projects"]["post"], &declared))
+	name := strings.TrimPrefix(declared.RequestBody.Content["application/json"].Schema.Ref, schemaRefPrefix)
+	spec, ok := doc.Components.Schemas[name]
+	require.True(t, ok, "createProject's body is the component %q", name)
+	require.NotEmpty(t, spec.Properties)
+
+	c := embeddedCatalog(t)
+	op := operationNamed(t, c, "createProject")
+	require.True(t, op.offered(), "createProject is a tool: a person's token may call it")
+	require.Equal(t, []string{"project.write"}, op.scopes)
+	schema, err := c.inputSchema(op)
+	require.NoError(t, err)
+	body := schema["properties"].(map[string]any)[bodyArgument].(map[string]any)
+	defs := schema["$defs"].(map[string]any)
+	resolved := defs[strings.TrimPrefix(body["$ref"].(string), defsRefPrefix)].(map[string]any)
+	properties := resolved["properties"].(map[string]any)
+	assert.ElementsMatch(t, slices.Collect(maps.Keys(spec.Properties)), slices.Collect(maps.Keys(properties)))
+	assert.ElementsMatch(t, spec.Required, resolved["required"])
+	assert.Contains(t, schema["required"], bodyArgument)
 }
 
 // noteBudget is the most one agent note may weigh: a sentence or two, since
@@ -540,4 +658,21 @@ func TestInputSchemaTakesFieldsWhereTheAnswerIsAResource(t *testing.T) {
 		_, ok := schema["properties"].(map[string]any)[fieldsArgument]
 		assert.Equal(t, takes, ok, id)
 	}
+}
+
+// search names its list in x-zitadel-lists, so fields cuts each result; a
+// mark that names no list of the answer stops the catalog, rather than
+// cutting an answer the mark does not describe.
+func TestListMarkNamesAListOfTheAnswer(t *testing.T) {
+	t.Parallel()
+	search := operationNamed(t, embeddedCatalog(t), "search")
+	assert.Equal(t, answer{kind: answersPage, items: "results"}, search.answers)
+
+	const document = `{"paths":{"/things":{"get":{"operationId":"listThings","x-zitadel-lists":"%s",` +
+		`"responses":{"200":{"content":{"application/json":{"schema":{"type":"object","properties":` +
+		`{"things":{"type":"array","items":{"type":"object"}},"total":{"type":"integer"}}}}}}}}}}}`
+	_, err := readCatalog(strings.NewReader(fmt.Sprintf(document, "things")))
+	require.NoError(t, err)
+	_, err = readCatalog(strings.NewReader(fmt.Sprintf(document, "total")))
+	require.ErrorContains(t, err, `listThings marks x-zitadel-lists "total"`)
 }

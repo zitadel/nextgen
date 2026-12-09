@@ -27,7 +27,7 @@ One Vercel deployment, seven [services](https://vercel.com/docs/services):
 
 | Service | Built by | Serves |
 |---|---|---|
-| `server` | a Node.js function, `apps/cloud/server/index.mjs`, rooted at `apps/cloud`: it runs the launcher and hands the server's spans to Vercel Tracing, its metrics to Vercel custom metrics and its log lines to Vercel's logs at their level and under their request, which only a Node.js function can. The build command enters the repo root, puts Go on `PATH` (`apps/cloud/install-go.sh`, as the Node.js build image has none), and then runs `node_modules/.bin/turbo run deploy --filter=@zitadel/cloud`. `@zitadel/cloud`'s `build` compiles `apps/api/cmd/cloud-launcher` without the console (`-tags noconsole`), then `migrate` migrates, `seed` seeds and `deploy` checks the binary is in `dist/`, where the function's `includeFiles` ships it from, none of them cached | `/api/*`, the API; its own root paths, `/console/runtime.json`, `/livez`, `/readyz`, `/csp-report`, `/cron/events-retention` and the IdP callbacks (`/idp/{slug}/callback`, `/__nextgen/idp/{slug}/callback`); the OAuth authorization server's `/oauth/*` and its metadata, `/.well-known/oauth-authorization-server/*`, and the MCP endpoint's metadata, `/.well-known/oauth-protected-resource/*`; and until 1.0.0 the root paths of the API's resources (`/users`, `/flow`, … in one rule). Nothing else |
+| `server` | Go preset, rooted at the Go module `apps/api`; the build command enters the repo root and installs, because Vercel's Go builder runs no `installCommand`, and then runs `node_modules/.bin/turbo run deploy --filter=@zitadel/cloud`. turbo goes by its path because, unlike the JS builders, the Go builder puts no `node_modules/.bin` on `PATH`. `@zitadel/cloud`'s `build` compiles `apps/api/cmd/cloud-launcher` without the console (`-tags noconsole`), then `migrate` migrates, `seed` seeds and `deploy` hands the binary to the preset (`$VERCEL_OUTPUT_FILE`), none of them cached | `/api/*`, the API; its own root paths, `/console/runtime.json`, `/livez`, `/readyz`, `/csp-report`, `/cron/events-retention` and the IdP callbacks (`/idp/{slug}/callback`, `/__nextgen/idp/{slug}/callback`); the OAuth authorization server's `/oauth/*` and its metadata, `/.well-known/oauth-authorization-server/*`, and the MCP endpoint's metadata, `/.well-known/oauth-protected-resource/*`; and until 1.0.0 the root paths of the API's resources (`/users`, `/flow`, … in one rule). Nothing else |
 | `console` | Vite; `turbo run build` with `CONSOLE_BASE_PATH=/console/` and `CONSOLE_ADDON=../cloud-console`, which compiles in the cloud's add-on ([`apps/cloud-console`](../../apps/cloud-console/AGENTS.md)): it reports Vercel Web Analytics and Speed Insights, adds the unlisted sign-up page `/console/signup`, and adds Billing and Support to Settings, which until their systems are live say the cloud is free during the preview and point to GitHub issues, starts onboarding on each signed-in page and on the CLI's claim page, and reports `signup_completed` when the sign-in widget makes an account; in previews it also adds Email and sends the sign-in widget's calls through BotID's check in `cloud-functions`; the service serves the build where it lands, `apps/api/internal/staticui/console/dist` | `/console/*` (bare `/console` redirects to the slash form; `/ui/console` and `/ui/console/*` redirect here with a 307) |
 | `docs` | Next.js; `turbo run build --filter=@zitadel/docs`, after `@zitadel/components`, `@zitadel/api-mock` and the `@zitadel/api` client the mock calls, which the live examples render, and the docs' typecheck. The build's cache key holds the deployment's ID, which Skew Protection bakes into it, so it never comes from the cache | `/docs` and `/docs/*`: pages, assets (`/docs/_next/`), search, `llms.txt`, each page's `.md` and the MCP server |
 | `website` | Next.js; `turbo run build --filter=@zitadel/website`, after the atoms of `@zitadel/components` its showcase renders; keyed by the deployment's ID, as the docs' | `/`, the front page, `/changelog` (`/changelog/` redirects there) with its entries' pages and its feed under it, `/changelog/*`, and their assets at `/_next/*`; the host's `/llms.txt`; the host's favicons at `/favicon.ico` and `/favicons/*`, which the console, the login UI and the docs link; and every path no other service claims, which its 404 answers ([ADR 076](../adrs/076-error-pages-and-unmatched-routes.md)) |
@@ -57,8 +57,10 @@ but these and its own root paths; every other path is the website's, whose
 function. A launcher test (`apps/cloud/launcher`) resolves each of the
 server's paths through `vercel.json`.
 
-`/telemetry/mixpanel/*` belongs to no service: a rewrite forwards it to
-Mixpanel's EU API, `api-eu.mixpanel.com`. The CLI's usage analytics and
+`/telemetry/mixpanel/*` and `/telemetry/datadog/*` go to the cloud's
+functions: the first relays to Mixpanel's EU API, `api-eu.mixpanel.com`
+(`apps/cloud-functions/src/telemetry.ts`), the second the console's Datadog
+RUM batches to `DD_SITE`'s browser intake (`src/rum-relay.ts`). The CLI's usage analytics and
 the server's service ping send to Mixpanel through it once Mixpanel is no
 longer paused: keep it, ahead of the website's catch-all.
 
@@ -229,14 +231,15 @@ sh apps/cloud/setup-secrets.sh --email admin@zitadel.com production preview
 ```
 
 [`setup-secrets.sh`](../../apps/cloud/setup-secrets.sh) mints, per
-environment, an RSA 4096 master key with the id `cloud-<environment>-<year>-<month>`
+environment, an AES-256 master key (a JSON Web Key, wrapped with `A256KW`) with the id
+`cloud-<environment>-<year>-<month>`
 and a root admin ([`admin-document.mjs`](../../apps/cloud/admin-document.mjs):
 a random password, the bootstrap document with its PBKDF2 hash, the ids
 `user_platformadmin` and `team_platformadmin` in the platform project), writes
 them owner-only under `~/.zitadel/cloud/<environment>/`, and replaces the
 three variables below for that environment on Vercel. With the 1Password CLI
 on `PATH` and `OP_VAULT` set, it stores the key as a document item and the
-login as a login item; otherwise store `master-key.pem` and `admin.json` by
+login as a login item; otherwise store `master-key.jwk` and `admin.json` by
 hand. Losing a master key makes every project key of that environment
 unwrappable; losing the admin password means a new document and, for
 production, a password reset by hand.
@@ -280,12 +283,17 @@ Environment variables (add secrets with
 | `CRON_SECRET` | Production; sensitive | `openssl rand -hex 32`, kept in 1Password: the token the [event retention](#operating) cron job sends the server; the build fails without it |
 | `CRON_SECRET` | Preview; sensitive | another one: a preview's build fails without it too, although no cron job runs there; it starts a run on a preview by hand |
 | `CONSOLE_SPEED_INSIGHTS_SAMPLE_RATE` | Production, Preview | `0.01`: the share of console page loads that send Speed Insights, `0` to `1`; unset sends every one |
+| `CONSOLE_DATADOG_RUM_APPLICATION_ID` | Production, Preview; optional | the Datadog RUM application the cloud's console reports to (`zitadel.console`). Set, the console build carries Datadog RUM (`apps/cloud-console/src/datadog-rum.ts`): every session, no replay, views named by route, no query strings, generated ids and variable names masked in every URL and error (`user_*`), no anonymous id, posted through `/telemetry/datadog/*`, whose relay signs each batch with `DATADOG_RUM_CLIENT_TOKEN`, so the page holds no Datadog credential and Datadog never sees the visitor's address; unset, the build has none and the relay answers 404, so unsetting it and redeploying stops both. Read at build time: a change takes the next deployment. Name Datadog in the console notice and the subprocessor list before setting it in Production |
 | `DOCS_SPEED_INSIGHTS_SAMPLE_RATE` | Production, Preview | `0.01`: the same for the docs |
 | `WEBSITE_SPEED_INSIGHTS_SAMPLE_RATE` | Production, Preview | `0.01`: the same for the website |
 | `BOOTSTRAP_ADMIN_USER_JSON_B64` | Production; sensitive | production's `admin-user.b64`: the root admin document |
 | `BOOTSTRAP_ADMIN_USER_JSON_B64` | Preview; sensitive | preview's `admin-user.b64` |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Any; optional | the OTLP/HTTP endpoint of a telemetry backend, path included (Grafana Cloud: `https://otlp-gateway-prod-<region>.grafana.net/otlp`). Unset, Vercel is the telemetry sink. Set, the backend is the sink instead: the server exports its traces, metrics and logs to it, and Vercel Tracing and Vercel's custom metrics get none of them (**Traces and metrics** under [Operating](#operating)) |
-| `OTEL_EXPORTER_OTLP_HEADERS` | Any; sensitive; with the endpoint | the backend's credentials, kept in 1Password (Grafana Cloud: `Authorization=Basic%20<base64 of instanceID:token>`) |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Any; optional | the OTLP/HTTP endpoint of the telemetry backend, without a signal path (Datadog EU: `https://vercel.integrations.otlp.datadoghq.eu`; Grafana Cloud: `https://otlp-gateway-prod-<region>.grafana.net/otlp`). Set, the launcher turns on the server's trace, metric (delta) and log export to it; unset, the server exports nothing (**Traces and metrics** under [Operating](#operating)) |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Any; sensitive; with the endpoint | the backend's credentials, kept in 1Password (Datadog: `dd-api-key=<API key>`; Grafana Cloud: `Authorization=Basic%20<base64 of instanceID:token>`) |
+| `DATADOG_RUM_CLIENT_TOKEN` | Production, Preview; sensitive; needed with `CONSOLE_DATADOG_RUM_APPLICATION_ID` | the client token (`pub…`) of the `zitadel.console` RUM application (Datadog: Digital Experience > Manage Applications > zitadel.console > Settings). The relay at `/telemetry/datadog/*` signs each RUM batch with it; Datadog's browser intake answers 403 to an API key such as `DD_API_KEY`. Unset, the relay answers 404 and the console's batches are dropped. Read at runtime: a change takes the next deployment |
+| `DD_API_KEY`, `DD_SITE` | Production and Preview; set by the Datadog Vercel integration | a deployment that names no OTLP endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`, a signal's own, or a `NEXTGEN_INSTRUMENTATION_*_EXPORTER_ENDPOINT`) exports to that Datadog site's Vercel OTLP intake (`https://vercel.integrations.otlp.<DD_SITE>`) with `dd-api-key=<DD_API_KEY>`, replacing any `OTEL_EXPORTER_OTLP_HEADERS`; the key never goes to another endpoint. Without `DD_SITE` the server serves and exports nothing. A local run ignores both |
+| `DATADOG_PRODUCT_ANALYTICS_APPLICATION_ID` | Production or Preview; optional | the id of a Datadog Product Analytics application. Set together with `DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS`, the product analytics relay (`/telemetry/mixpanel/*`, `apps/cloud-functions/src/telemetry.ts`) also copies each tracked event of those projects there as a server-side event (at most 50 a request; the service ping, which names no one, is not copied), with `DD_API_KEY` to `DD_SITE`'s browser intake; unset, it forwards to Mixpanel only. Name Datadog in the CLI and console telemetry notices before setting it in Production |
+| `DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS` | Production or Preview; with the application id | the Mixpanel project tokens, comma-separated, whose events the relay copies: the CLI's and the console's production token in Production, their development token in Preview. Events for any other project are forwarded to Mixpanel and never copied |
 | `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | the platform operators' user ids, comma-separated; unset means the root admin alone |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`: the builds run package scripts that call `pnpm`, which must be the workspace's pinned version |
 | `TURBO_TELEMETRY_DISABLED` | Production, Preview | `1`: turbo sends no telemetry from the builds, as in CI |
@@ -326,6 +334,7 @@ project's Vercel Firewall, each counting per address in a fixed window of
 | `credential-free-operations` | `createProject` and `getProjectClaimWindow`, with and without the API's prefix | 30 |
 | `cloud-account-ensure` | `POST /cloud/api/account/ensure`, which can start workflow runs | 20 |
 | `telemetry-proxy` | `/telemetry/mixpanel/*` | 300 |
+| (none yet) | `/telemetry/datadog/*`, the console's RUM batches: add one like `telemetry-proxy` once a week of traffic shows its rate | |
 
 - **Log first.** Published on 2026-11-10 with the exceed action `log`, which
   blocks nothing. A rule enforces once a week of traffic shows nobody
@@ -581,10 +590,11 @@ restart keeps its state; deleting the directory starts over.
 `--local-config`), so what it needs lives there, in fields a deployment does
 not use:
 
-- The `server` service is the Node.js wrapper `apps/cloud/server/index.mjs`,
-  which starts the launcher in `apps/cloud/dist/` and forwards to it. The
-  script compiles the launcher first (`build-launcher.sh`, Go on PATH), as a
-  deployment's build command does through turbo. Without
+- The `server` service is rooted at the Go module, `apps/api`, and its
+  `entrypoint` names `cmd/cloud-launcher/main.go` there. In dev, Vercel's Go
+  builder builds that package and starts it on `$PORT`; a
+  deployment's build command compiles the same package through turbo, and
+  the builder takes that binary instead. Without
   `CLOUD_DATABASE_URL` and outside a deployment, the launcher serves from
   SQLite and migrates it at startup. A local run has no build step, so its
   server also seeds when it starts.
@@ -652,6 +662,42 @@ only the old key. The launcher renders both: the current key from
    `vercel env rm MASTER_KEY_PREVIOUS_PEM_B64 <environment> --yes`, the same
    for `MASTER_KEY_PREVIOUS_ID`. The next deployment runs on the new key only.
 
+Before step 3, confirm the re-wrap finished. Each function instance re-wraps
+once when it starts, keeps serving when that fails, and its
+`master key migration done` line covers only its own scan; an instance of the
+previous deployment, still encrypting with the old key, can wrap a project key
+after it, and so can a request that reaches an old deployment by its own URL.
+So once the new deployment serves all traffic, remove every older deployment,
+the ones that still encrypt with the old key (`vercel remove
+<old-deployment-url>`; not the new one, which only decrypts with it), and let
+their in-flight requests finish. Deployment Protection is not enough: team
+members and bypass tokens still reach a protected deployment. Removing one
+also removes it as an Instant Rollback target, which knows only the old key
+and could not read the re-wrapped project keys anyway
+([Vercel](https://vercel.com/kb/guide/how-to-stop-traffic-to-an-old-deployment-on-vercel)).
+Then redeploy once more and go on only when that deployment's runtime logs show
+`master key migration done rewrapped=0` and no
+`error during master key migration`. Redeploying without the previous key
+before then leaves the keys it did not re-wrap unreadable.
+
+Preview has a database per branch, and a scan covers only the database of the
+deployment that ran it. Before removing the previous key from Preview, redeploy
+every branch whose database you keep and check each the same way, or drop the
+databases you do not need (`launcher drop-preview <branch>`, "Cleanup" above);
+a branch left out loses its project keys on its next deployment.
+
+The variables keep their `PEM_B64` names; they carry either key format. An
+environment minted before master keys became AES-256 holds an RSA
+`master-key.pem`, and its server logs a warning that a quantum computer
+could break it. The rotation above moves it to AES: `--force` mints an AES
+key and makes the RSA key the previous one. Rotate to AES only once no
+deployment of a version from before AES master keys will be promoted or
+rolled back to: such a version cannot read AES-wrapped keys. Keep the RSA key
+in 1Password until every database backup taken before the re-wrap finished
+has expired, since restoring one needs it; then delete it there and in
+`replaced-<time>/`
+([encryption keys](../operations/encryption-keys.md#rotating-from-an-rsa-master-key)).
+
 ## Starting an environment over
 
 Dropping an environment's data is the migrations' role's job: it owns the
@@ -700,33 +746,34 @@ the root admin.
     [`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). A
     client whose document lives elsewhere is refused before anything is
     fetched. Set the variable to narrow the list; the build's seeding
-    deploys it as the platform project's `auth.client.admit` policy.
+    deploys it as the platform project's `client_admission` policy.
   - To turn the server off, set `NEXTGEN_OAUTH_ENABLED` to `false` for the
     environment and redeploy: the seeding deploys the platform project
     without OAuth, and `/oauth/*` answers 404.
 - **Logs:** Vercel runtime logs of the `server` function (JSON). The
-  wrapper prints each line of the server's output at the line's own `level`
-  and under the request its `request_id` names
-  ([`logs.mjs`](../../apps/cloud/server/logs.mjs)). A line that names no
-  request in flight (startup, background work) is filed under the newest
-  one, which for the server's startup lines is the request that started the
-  instance: Vercel keeps a level only for what a request prints. The
   launcher's first line names the database host and database it serves
-  from. Add a log drain for retention. A line's `request_id` is `req_` and
-  Vercel's Request ID for the request (the launcher sets
-  `server.request_id_header` to `x-vercel-id`), the one an error page and
-  `X-Request-Id` quote: search for the part after `req_`. On a protected
-  preview the response's `x-vercel-id` names an outer hop that Vercel does
-  not log; search for `X-Request-Id`, without `req_`, instead.
-- **Errors:** the dashboard's level filter finds the server's `WARN` and
-  `ERROR` lines, and so does the CLI:
-
-  ```sh
-  npx -y vercel@64.5.0 logs --scope team_IDtOs36TGPOejsKm40wr1p3C \
-    --project cloud --environment production --since 24h --query 'level:error'
-  ```
-
-  A failed request is also found by its status, and its lines by its
+  from. A line's `request_id` is `req_` and Vercel's Request ID for the
+  request (the launcher sets `server.request_id_header` to `x-vercel-id`),
+  the one an error page and `X-Request-Id` quote: search for the part after
+  `req_`. On a protected preview the response's `x-vercel-id` names an outer
+  hop that Vercel does not log; search for `X-Request-Id`, without `req_`,
+  instead. The project's log drain forwards these lines to the telemetry
+  backend (Datadog's integration names them `service:cloud`), together with
+  the lines only Vercel writes, its request reports and the launcher's own
+  errors. The server therefore exports no log records over OTLP on Vercel by
+  default, or each would arrive twice; `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`,
+  or an explicit `NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE`, turns that
+  export on there. A drained line carries Vercel's request context,
+  the client's IP address, location and user agent included, and Vercel's
+  trace ID, which is the server's own since the server continues Vercel's
+  trace. On Vercel the launcher turns on
+  `instrumentation.log.errors.stack_trace`, so an `ERROR` line carries
+  `error.stackTrace`, the stack where its error was raised; Datadog's Error
+  Tracking groups by it and links its frames to the commit on GitHub.
+- **Errors:** Vercel tags every line of the Go function `info`, whatever
+  stream it is written to and whatever its `level` field says, Vercel's own
+  crash messages included, so the dashboard's level filter finds no error.
+  Find a failed request by its status instead, then read its lines by its
   request ID (the `requests` source needs Vercel CLI 64 or newer):
 
   ```sh
@@ -736,32 +783,76 @@ the root admin.
     --project cloud --since 24h --query 'requestId:"<request id>"'
   ```
 
-  A server that fails to start ends the instance: the request that started
-  it answers 500, and its lines end with the launcher's error and
-  `server wrapper: the launcher exited`.
+  A server that fails to start shows up the same way: the request that
+  started the instance answers 500, and its lines end with the launcher's
+  error. The JSON line's `level` field, which Datadog reads, keeps each
+  record's level, and its `version` field the commit the deployment was
+  built from, as the server's spans carry it.
 
-- **Traces and metrics:** Vercel is the telemetry sink unless
-  `OTEL_EXPORTER_OTLP_ENDPOINT` names an OTLP backend, which then takes the
-  traces, metrics and logs instead; there is one sink at a time
-  ([`sink.mjs`](../../apps/cloud/server/sink.mjs)). A second copy is
-  forwarded from the sink: a Vercel Drain takes logs and traces, not custom
-  metrics.
-  - The server's spans are in Vercel Tracing for the requests the project's
-    tracing rules sample (`vercel traces config ls --project cloud`). They
-    are also where durations and counts come from, per operation and per
-    statement:
+- **Memory:** a Vercel function's VM has no cgroup memory limit the server
+  could read, so the launcher sets the Go memory limit (and `GOMEMLIMIT`) to 90% of the VM's memory,
+  which is the function's; the password hashing budget follows from it.
+  The server's start logs it as `Go memory limit set`. A `GOMEMLIMIT` on
+  the project wins.
 
-    ```sh
-    npx -y vercel@64.5.0 metrics vercel.span.duration_ms --scope zitadel --project cloud \
-      --prod -a p95 -f 'serviceName = "Zitadel"' -f 'spanKind = "2"' --group-by spanName
-    ```
-
-  - Vercel bills a custom metric by the data point, so the wrapper sends
-    only the instruments its list names, with the reasons
-    ([`metrics.mjs`](../../apps/cloud/server/metrics.mjs)). Vercel gives a
-    custom metric no `environment`; the wrapper adds it to every data point,
-    so `--prod` and `environment:production` filter one as they do Vercel's
-    own metrics.
+- **Traces and metrics:** the server exports them itself, over OTLP/HTTP,
+  to the backend `OTEL_EXPORTER_OTLP_ENDPOINT` names, or else to the
+  Datadog site the Vercel integration's `DD_API_KEY` and `DD_SITE` name;
+  with neither it exports nothing. The launcher sets
+  the service name `zitadel.server`, exports spans every second and
+  metrics every 10 seconds as deltas, which Datadog's intake requires
+  ([`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). The
+  server samples every request (`instrumentation.trace.fraction` 1). On
+  Vercel (production and preview) the launcher also turns on
+  `instrumentation.trace.trust_remote_spans`, so the server span continues
+  the trace of Vercel's edge and nests under the Vercel spans a Trace Drain
+  forwards, as a child of the edge's request span
+  ([ADR 080](../adrs/080-incoming-trace-context.md)). A local run trusts no
+  `traceparent`. Setting
+  `NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS=false` on the project
+  turns it off.
+  - Vercel's edge continues a client's `traceparent` rather than replacing
+    it (tested on a preview, December 2026): a client that sends one
+    chooses the trace ID of the whole request, Vercel's spans and the
+    server's. Its sampled flag costs nothing extra while every request is
+    sampled. Lowering `fraction` needs the trust turned off first, or the
+    client's sampled flag decides.
+  - Vercel pauses an instance once no request is in flight, and an export
+    it pauses in resumes with the next request, its deadline past, and is
+    lost: a `WARN` line `telemetry error` with a timeout, about 4% of the
+    server spans in December 2026. Holding the response for the export
+    cost US and Asia requests 200 to 500 ms, so no response waits for
+    telemetry: the launcher sets `instrumentation.idle_flush` to `1m`, and
+    the request after one that left the server idle starts the export in
+    the background, while it holds the instance. It also sets
+    `OTEL_EXPORTER_OTLP_TIMEOUT`, `OTEL_BSP_EXPORT_TIMEOUT` and
+    `OTEL_METRIC_EXPORT_TIMEOUT` to `60000` (ms), since the exporters
+    would otherwise give up after 10 s of their own. `telemetry flush failed`
+    is an export that failed or was paused past that minute;
+    `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH=0s` on the project leaves exports
+    to the exporters' cadence. On SIGTERM the server flushes its
+    exporters last, after the HTTP server and the database pool have shut
+    down.
+  - Preview and production export under the same service name; the
+    launcher sets `deployment.environment.name` to `VERCEL_ENV`, which
+    Datadog shows as `env`.
+  - The launcher sets the version telemetry carries
+    (`instrumentation.service_version`) to the first 12 characters of the
+    commit the deployment was built from, which Datadog shows as `version`
+    on spans and logs and compares deployments by; the release stays in the
+    logs. Metrics carry no `version`: one per commit made every preview
+    deploy new custom-metric series of every instrument. Every
+    signal also names the full commit and the repository, which Datadog
+    links errors and spans to the source on GitHub by.
+  - Vercel's own request metrics (`vercel.*` in Datadog) come from the
+    Vercel integration, not from the server: compare their request count
+    with the server's spans to see what an export lost.
+  - While spans export, the launcher drops the request and statement
+    duration histograms (`instrumentation.metric.drop`): Datadog bills
+    about 16 custom metrics per route or statement for each, and derives
+    the same latency from the spans as `trace.*` metrics, which are not
+    custom metrics. Set `NEXTGEN_INSTRUMENTATION_METRIC_DROP` to change the
+    list; set it empty to keep both.
 
 - **Policy violations:** a browser's report of a Content-Security-Policy
   violation is a `WARN` line `content security policy violation` from the
@@ -776,7 +867,7 @@ the root admin.
   only a few new ones, not one per request: 40 parallel password checks
   on a preview with at most 16 warm instances started 3, and the warm
   instances' handler time rose from about 0.3 s to a median of 0.7 s.
-  To tell the two apart, take a request's `request served` log time minus
+  To tell the two apart, take a request's request line (`GET /api/v1/livez 200 3ms`) log time minus
   its `duration`, and compare it with the edge arrival in its Vercel
   request ID (`<id>-<unix ms>-<hash>`): a gap of a second or more is a cold
   start, a long handler time is sharing.

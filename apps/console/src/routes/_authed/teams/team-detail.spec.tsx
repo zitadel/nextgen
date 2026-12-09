@@ -1,5 +1,5 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -166,6 +166,33 @@ describe("team detail", () => {
         filter: [{ field: "team_id", operation: "equals", value: TEAM_ID }],
       }),
     ]);
+  });
+
+  it("opens a member from the row's empty space", async () => {
+    server.use(
+      http.get("*/api/v1/users/user_1", () => HttpResponse.json({ id: "user_1", attributes: {} })),
+      // The detail the row opens reads these; this spec only checks where it lands.
+      http.get("*/api/v1/users/user_1/:section", () => HttpResponse.json({})),
+      http.get(TEAM_URL, () => HttpResponse.json(team())),
+      http.post(USERS_QUERY_URL, () =>
+        HttpResponse.json({
+          users: [
+            {
+              id: "user_1",
+              display: "Ada Lovelace",
+              identifier: "ada@example.com",
+              metadata: { status: "active" },
+            },
+          ],
+        }),
+      ),
+    );
+    const router = await renderDetail();
+
+    await userEvent.click(await screen.findByRole("tab", { name: "Members" }));
+    const row = (await screen.findByRole("link", { name: "Ada Lovelace" })).closest("tr");
+    await userEvent.click(within(row as HTMLElement).getByText("Active"));
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/users/user_1"));
   });
 
   it("keeps the team's page when its members may not be read", async () => {

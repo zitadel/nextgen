@@ -1,9 +1,14 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CLI_DEPLOY } from "@/components/cli-hint";
+import { DOCS_URL } from "@/lib/docs";
+import { formatDate } from "@/lib/date";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
+import { expectPinnedMenu } from "@/test/pinned-menu";
 import { createAppRouter } from "../../../router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
@@ -80,10 +85,16 @@ describe("login flows list", () => {
   it("shows the empty state when there are no flow definitions", async () => {
     server.use(http.get(FLOWS_URL, () => HttpResponse.json({ flow_definitions: [] })));
     await renderAt("/flow-definitions");
-    expect(await screen.findByText("This project has no login flows.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No login flows yet" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByText(CLI_DEPLOY)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Read documentation" })).toHaveAttribute(
+      "href",
+      `${DOCS_URL}/guides/edit-login-flow`,
+    );
   });
 
-  it("renders a row with its humanised name, purposes, steps and schema", async () => {
+  it("renders a row with its humanised name, purpose and schema", async () => {
     server.use(http.get(FLOWS_URL, () => HttpResponse.json(listResponse())));
     await renderAt("/flow-definitions");
 
@@ -92,12 +103,28 @@ describe("login flows list", () => {
     expect(await screen.findByRole("link", { name: "Default login" })).toBeInTheDocument();
     // Fixed order, not the object's: the response lists `register` first.
     expect(screen.getByText("Login + Register")).toBeInTheDocument();
-    expect(screen.getByText("identifier")).toBeInTheDocument();
-    expect(screen.getByText("passkey-upsell")).toBeInTheDocument();
+    // The steps read on the flow's own page, and a populated list carries no
+    // CLI hint under it.
+    expect(screen.queryByText("passkey-upsell")).not.toBeInTheDocument();
+    expect(screen.queryByText(/deploy your changes/)).not.toBeInTheDocument();
     // The schema name comes from the `expand=user_schema` embed, not the id,
     // and links to the schema it names.
     const schema = screen.getByRole("link", { name: "Minimal" });
     expect(schema).toHaveAttribute("href", scopedPath("/schemas/sch_1"));
+    expectPinnedMenu(
+      screen.getByRole("columnheader", { name: "Actions" }),
+      screen.getByRole("button", { name: "Actions for Default login" }),
+    );
+  });
+
+  it("leaves the schema cell empty for a flow whose schema does not resolve", async () => {
+    server.use(
+      http.get(FLOWS_URL, () => HttpResponse.json({ flow_definitions: [DETAIL_RESPONSE] })),
+    );
+    await renderAt("/flow-definitions");
+
+    expect(await screen.findByRole("link", { name: "Default login" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Minimal" })).not.toBeInTheDocument();
   });
 
   it("asks for the embedded user schema", async () => {
@@ -111,6 +138,34 @@ describe("login flows list", () => {
     await renderAt("/flow-definitions");
     await screen.findByRole("link", { name: "Default login" });
     expect(seen).toEqual(["user_schema"]);
+  });
+
+  it("loads the next page of flows on demand", async () => {
+    const second = {
+      ...DETAIL_RESPONSE,
+      id: "flow_2",
+      flow_definition: { ...DEFINITION, name: "second-login" },
+      user_schema: SCHEMA_EMBED,
+    };
+    let asked: string | null = null;
+    server.use(
+      http.get(FLOWS_URL, ({ request }) => {
+        const token = new URL(request.url).searchParams.get("page_token");
+        asked = token;
+        return token
+          ? HttpResponse.json({ flow_definitions: [second] })
+          : HttpResponse.json({ ...listResponse(), next_page_token: "tok_2" });
+      }),
+    );
+    await renderAt("/flow-definitions");
+
+    expect(await screen.findByRole("link", { name: "Default login" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+
+    expect(await screen.findByRole("link", { name: "Second login" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Default login" })).toBeInTheDocument();
+    expect(asked).toBe("tok_2");
+    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
   });
 
   it("renders the error boundary when the request fails", async () => {
@@ -185,7 +240,9 @@ describe("login flow detail", () => {
     );
     await renderAt("/flow-definitions/flow_1");
 
-    expect(await screen.findByRole("heading", { level: 2, name: "Canvas" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Flow diagram" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("article", { name: "Step identifier" })).toBeInTheDocument();
   });
 
@@ -197,9 +254,10 @@ describe("login flow detail", () => {
     await renderAt("/flow-definitions/flow_1");
 
     expect(await screen.findByRole("heading", { name: "Default login" })).toBeInTheDocument();
-    // The card is titled by the schema the flow signs into: its name opens it,
-    // and the revision it resolves to sits beside it.
-    expect(screen.getByRole("heading", { level: 2, name: "User schema" })).toBeInTheDocument();
+    // The first card says what the flow is for and names the schema it signs
+    // into: the name opens it, and the revision it resolves to sits beside it.
+    expect(screen.getByRole("heading", { level: 2, name: "Flow details" })).toBeInTheDocument();
+    expect(screen.getByText("Login + Register")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Minimal" })).toHaveAttribute(
       "href",
       scopedPath("/schemas/sch_1"),
@@ -210,9 +268,14 @@ describe("login flow detail", () => {
     );
     expect(screen.getByRole("table", { name: "Steps" })).toBeInTheDocument();
     expect(screen.getByText("flow_1")).toBeInTheDocument();
+    expect(screen.getByText("Last change")).toBeInTheDocument();
+    expect(screen.getByText(formatDate("2026-01-02T00:00:00Z"))).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "submit, passkey" })).toBeInTheDocument();
     // A terminal step collects nothing and offers nothing.
     expect(screen.getAllByRole("cell", { name: "—" })).toHaveLength(2);
+    // The selected source tab controls the panel that shows the source.
+    const json = screen.getByRole("tab", { name: "JSON", selected: true });
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("id", json.getAttribute("aria-controls"));
   });
 
   it("names the newest revision of the schema in the selected project", async () => {

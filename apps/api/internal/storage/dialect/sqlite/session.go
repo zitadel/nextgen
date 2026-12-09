@@ -31,13 +31,25 @@ LEFT JOIN checks c ON c.project_id = s.project_id AND c.session_id = s.id`
 type sessionStatements struct{ statement }
 
 func newSessionStatements(client queryExecutor) sessionStatements {
-	return sessionStatements{statement: statement{client: client}}
+	return sessionStatements{client: client}
 }
 
 // CreateSession implements [service.SessionStatements].
 func (ss sessionStatements) CreateSession(ctx context.Context, session *domain.Session) error {
 	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
-		return sessionStatements{statement: statement{client: tx}}.InsertSession(ctx, session)
+		inner := sessionStatements{client: tx}
+		if err := inner.insertSession(ctx, session); err != nil {
+			return err
+		}
+		_, err := inner.CreateSessionToken(ctx, session, "")
+		return err
+	})
+}
+
+// InsertSession implements [service.SessionStatements].
+func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.Session) error {
+	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
+		return sessionStatements{client: tx}.insertSession(ctx, session)
 	})
 }
 
@@ -97,19 +109,97 @@ func (ss sessionStatements) DeleteSessionByID(ctx context.Context, projectID, se
 	})
 }
 
+// DeleteSessions implements [service.SessionStatements].
+func (ss sessionStatements) DeleteSessions(ctx context.Context, opts *database.ListOptions[domain.SessionField]) ([]*domain.Session, error) {
+	if opts == nil || opts.Filter == nil {
+		return nil, fmt.Errorf("session filter is required")
+	}
+	opts = sessionDeleteOpts(opts)
+	var deleted []*domain.Session
+	err := withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
+		var pick statementCompiler
+		if err := compileRead(&pick, `SELECT s.project_id, s.id FROM sessions s`, opts, sessionSchema); err != nil {
+			return err
+		}
+		var del statementCompiler
+		del.WriteString(`DELETE FROM sessions WHERE (project_id, id) IN (`)
+		del.WriteString(pick.String())
+		del.args = append(del.args, pick.args...)
+		// Recheck expiry on the outer DELETE with the dialect clock (same as
+		// Take) so a session renewed after the subquery snapshot is not removed.
+		del.WriteString(`) AND expires_at < `)
+		del.WriteArg(nowUnixNano())
+		del.WriteString(` RETURNING project_id, id, user_id, expires_at`)
+		rows, err := tx.Query(ctx, del.String(), del.args...)
+		if err != nil {
+			return wrapError(err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var s domain.Session
+			var expiresNano int64
+			if err := rows.Scan(&s.ProjectID, &s.ID, &s.UserID, &expiresNano); err != nil {
+				return wrapError(err)
+			}
+			s.ExpiresAt = timeFromUnixNano(expiresNano)
+			deleted = append(deleted, &s)
+		}
+		if err := rows.Err(); err != nil {
+			return wrapError(err)
+		}
+		tokens := newTokenStatements(tx)
+		rsi := newResourceScopeStatements(tx)
+		for _, s := range deleted {
+			if err := tokens.DeleteTokensBySessionID(ctx, s.ProjectID, s.ID); err != nil {
+				return err
+			}
+			if err := rsi.DeleteResourceScope(ctx, domain.ResourceKindSession, s.ProjectID, s.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if deleted == nil {
+		deleted = []*domain.Session{}
+	}
+	return deleted, nil
+}
+
+func sessionDeleteOpts(opts *database.ListOptions[domain.SessionField]) *database.ListOptions[domain.SessionField] {
+	out := *opts
+	if out.Pagination.OrderBy.Columns == nil {
+		out.Pagination.OrderBy.Columns = []database.Column[domain.SessionField]{
+			database.Col(domain.SessionFieldExpiresAt),
+			database.Col(domain.SessionFieldID),
+		}
+	}
+	return &out
+}
+
 // ExchangeSession implements [service.SessionStatements].
-func (ss sessionStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, _ *string, ttl time.Duration) (*domain.Session, error) {
-	var refreshed *domain.Session
+func (ss sessionStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, _ *string, ttl time.Duration) (*domain.Session, string, error) {
+	var out *v2session.ExchangeOutcome
 	err := withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
 		var err error
-		refreshed, err = v2session.RunExchange(ctx, sessionExchangeStore{sessionStatements{statement: statement{client: tx}}}, projectID, handoffToken, ttl)
+		out, err = v2session.RunExchange(ctx, sessionExchangeStore{sessionStatements{client: tx}}, projectID, handoffToken, ttl)
 		return err
 	})
-	return refreshed, err
+	if err != nil {
+		return nil, "", err
+	}
+	return out.Session, out.RevokedTokenID, nil
 }
 
 // sessionExchangeStore wraps sessionStatements to implement [v2session.ExchangeStore].
 type sessionExchangeStore struct{ sessionStatements }
+
+// InsertSession joins the exchange transaction: no nested withTransaction.
+func (s sessionExchangeStore) InsertSession(ctx context.Context, session *domain.Session) error {
+	return s.insertSession(ctx, session)
+}
 
 func (s sessionExchangeStore) GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffTokenHash []byte) (*domain.AuthAttempt, error) {
 	return newAuthAttemptStatements(s.client).GetAuthAttemptByHandoffToken(ctx, projectID, handoffTokenHash)
@@ -140,8 +230,10 @@ func (ss sessionStatements) querySessions(ctx context.Context, filter *database.
 	return scanSessions(rows)
 }
 
-// InsertSession inserts the user_agent (optional), session, and initial token.
-func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.Session) error {
+// insertSession writes user_agent (optional), session, and resource_scope with
+// no token. Callers that already hold a transaction use this; [InsertSession]
+// wraps it for the public shell path.
+func (ss sessionStatements) insertSession(ctx context.Context, session *domain.Session) error {
 	if session.TimeToLive <= 0 {
 		session.TimeToLive = domain.SessionAnonymousTTL
 	}
@@ -189,17 +281,15 @@ func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.S
 	session.CreatedAt = timeFromUnixNano(createdNano)
 	session.UpdatedAt = timeFromUnixNano(updatedNano)
 	session.ExpiresAt = timeFromUnixNano(expiresNano)
-	if err := ss.CreateSessionToken(ctx, session, ""); err != nil {
-		return err
-	}
 	rsi := newResourceScopeStatements(ss.client)
 	return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSession, session.ProjectID, session.ID))
 }
 
 // CreateSessionToken creates a session token and links it back to the session.
-func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *domain.Session, previousTokenID string) error {
+// The bool is whether previousTokenID named a token row that this call deleted.
+func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *domain.Session, previousTokenID string) (bool, error) {
 	if session.ID == "" {
-		return fmt.Errorf("session id is required")
+		return false, fmt.Errorf("session id is required")
 	}
 	expiresAt := session.ExpiresAt
 	tok := &domain.Token{
@@ -214,21 +304,23 @@ func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *dom
 	}
 	tokens := newTokenStatements(ss.client)
 	if err := tokens.CreateToken(ctx, tok); err != nil {
-		return fmt.Errorf("failed to create session token: %w", err)
+		return false, fmt.Errorf("failed to create session token: %w", err)
 	}
 	if _, err := ss.client.Exec(ctx,
 		`UPDATE sessions SET token_id = ? WHERE project_id = ? AND id = ?`,
 		tok.TokenID, session.ProjectID, session.ID,
 	); err != nil {
-		return fmt.Errorf("failed to set session token_id: %w", wrapError(err))
+		return false, fmt.Errorf("failed to set session token_id: %w", wrapError(err))
 	}
 	session.TokenID = tok.TokenID
-	if v2session.HasRealSessionToken(previousTokenID) {
-		if err := tokens.DeleteTokenByID(ctx, session.ProjectID, previousTokenID); err != nil {
-			return fmt.Errorf("failed to revoke previous session token: %w", err)
-		}
+	if !v2session.HasRealSessionToken(previousTokenID) {
+		return false, nil
 	}
-	return nil
+	deleted, err := tokens.DeleteTokenByID(ctx, session.ProjectID, previousTokenID)
+	if err != nil {
+		return false, fmt.Errorf("failed to revoke previous session token: %w", err)
+	}
+	return deleted, nil
 }
 
 // UpdateSessionAfterExchange updates user_id and/or time_to_live on a session.

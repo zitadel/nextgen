@@ -40,6 +40,14 @@ Authority (do not duplicate payload rules or the catalog table here):
   — live catalog types must have a producer; do not list deferred types as
   live.
 
+## A replaced credential ends personal access tokens
+
+- A mutation that replaces or removes a way a person signs in (a password
+  set, removing a passkey, removing a link to an identity provider) calls
+  `endPersonalAccessTokens` in its transaction
+  ([ADR 095 §3](../../../../docs/adrs/095-personal-access-tokens.md#3-lifetime)).
+- Set a password only through `SetPasswordUserAction`, which does.
+
 ## A carrier hands on its chain
 
 An event's `correlation_id` and `flow_id` come from the request's
@@ -61,3 +69,12 @@ An event's `correlation_id` and `flow_id` come from the request's
   an index range, or as `match`. Never add it to a list's WHERE on its own.
 - A filter that must always fill its pages needs an index ending in
   `(created_at, id)` on all three dialects, pinned in `TestListEvents_FilterPlans`.
+
+## Background jobs
+
+- `JobStatements` is storage-only on `AllStatements`. The shared `jobs.Engine`
+  owns `RegisterWorker`, poll / `RunDueOnce`, and Take/Complete txs
+  ([ADR 065](../../../../docs/adrs/065-background-jobs.md)).
+- Product code Enqueues inside the caller’s write transaction. Boot calls
+  `SetPeriodic` from server config. Handlers that emit Path B use the system
+  actor. Guide: [`docs/design/jobs/`](../../../../docs/design/jobs/README.md).

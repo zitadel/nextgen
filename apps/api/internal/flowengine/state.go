@@ -78,6 +78,11 @@ type State struct {
 	// context (e.g. standalone registration or recovery).
 	AuthRequestID *string
 
+	// RequestingClient is the client that sent AuthRequestID, as it stood
+	// when the flow started: every response of the flow names it (ADR 081
+	// §8.6). Nil when AuthRequestID is.
+	RequestingClient *RequestingClient `json:",omitempty"`
+
 	// Consent is where the flow stands with the consent step the engine
 	// inserts before it answers AuthRequestID (ADR 081 §11). While it is
 	// [ConsentShown] the flow stands on its terminal step and shows the
@@ -88,6 +93,17 @@ type State struct {
 	// which the request's code is issued for. Nil until the person accepts,
 	// and when no consent was asked.
 	ConsentScopes []string `json:",omitempty"`
+
+	// ConsentDigest is the digest of the client the consent step showed,
+	// which an answer is remembered for only while the client is unchanged
+	// (ADR 082, amendment of 2026-12-02).
+	ConsentDigest string `json:",omitempty"`
+
+	// LoginHint is the identifier the flow was started with: an
+	// authorization request's `login_hint`, or the page's
+	// `hint.login_name`. It fills the identifier field until the user types
+	// one, and is never submitted for them (ADR 081 §8.5).
+	LoginHint string `json:",omitempty"`
 
 	// RedirectURI is the terminal redirect destination for `complete:
 	// redirect` flows (typically the OIDC callback). Nil for `complete:

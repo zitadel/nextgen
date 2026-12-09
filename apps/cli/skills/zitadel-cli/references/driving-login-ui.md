@@ -81,11 +81,11 @@ updated, and `deploy` checks each flow against the schema it names. A login
 pinned by `flow-name` serves the revision of that flow the release pins; an
 unpinned login serves the newest unscoped flow the release pins for its
 purpose, whatever its name. Removing a flow file leaves it out of the next
-release. Operation policies live in `.zitadel/policies/`: one `<operation>.json`
-per guarded operation, named after its `operation`, holding
-`{"$schema": "../meta/policy.json", "operation": "auth.factor.password.set",
+release. Policies live in `.zitadel/policies/`: one `<policy>.json`
+per policy, named after its `policy`, holding
+`{"$schema": "../meta/policy.json", "policy": "password",
 "config": {"min_length": 15}}`. `deploy` checks each file against
-`.zitadel/meta/policy.json` (known operation, only the template's settings,
+`.zitadel/meta/policy.json` (known policy name, only the template's settings,
 within their bounds) and its name before anything is sent; settings that
 contradict each other (a `min_length` above `max_length`) are refused by the
 server's release build with `rel.invalid`, the policy's entry carrying
@@ -97,18 +97,18 @@ without the file switches it off. The API call gets the release that serves
 its `Origin`, and the console or a caller with no `Origin`, such as the CLI,
 the newest primary deployment's. With no `Origin` and no primary deployment,
 that call answers `409` with `rel.no_default`. `policy list` and
-`policy get <id|operation>` read them back. A policy's cases live beside it
-in `<operation>.test.json` (`.zitadel/meta/policy-test.json`): each names an
+`policy get <id|policy>` read them back. A policy's cases live beside it
+in `<policy>.test.json` (`.zitadel/meta/policy-test.json`): each names an
 `input` in the operation's terms (`{"password": "…"}`), optional `facts` the
 operation would look up (`self_service`, `history_matches`), and the expected
 decision (`allowed`, optionally `code` and exactly the `violations`). The
 decision and rules hold in the login too; `code` is the API's answer, and a
 flow shows each rule as `error.x-auth-methods#password_<rule>` instead.
-`policy test [operation]` evaluates every case on the server against the
+`policy test [policy]` evaluates every case on the server against the
 sibling policy file, or with `--release <id>` against the revision that
 release pins; a missing policy is tested as none. It fails with `E_VALIDATION`
 (exit 3) when a case does not hold, `data`/`details` carrying `source`,
-`operations[].cases[]` (`name`, `passed`, `expected`, `actual`), `passed` and
+`policies[].cases[]` (`name`, `passed`, `expected`, `actual`), `passed` and
 `failed`; with no test files it is `skipped` (`no-policy-tests`). `deploy`
 never carries test files. Write cases from
 what the user wants enforced; never invent expectations for them. `setup` writes and publishes

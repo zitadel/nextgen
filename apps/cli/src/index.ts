@@ -3,6 +3,7 @@ import type { Command } from "@oclif/core";
 import { Autocomplete, Commands, Help, Version, Which } from "./cli/commands/built-in";
 import Api from "./cli/commands/api/index";
 import ApiLs from "./cli/commands/api/ls";
+import ApplicationCreate from "./cli/commands/application/create";
 import AuthMethodPasskeyDisable from "./cli/commands/auth-method/passkey/disable";
 import AuthMethodPasskeyEnable from "./cli/commands/auth-method/passkey/enable";
 import AuthMethodPasswordDisable from "./cli/commands/auth-method/password/disable";
@@ -27,10 +28,15 @@ import InvitationCancel from "./cli/commands/invitation/cancel";
 import InvitationCreate from "./cli/commands/invitation/create";
 import InvitationGet from "./cli/commands/invitation/get";
 import InvitationList from "./cli/commands/invitation/list";
+import Login from "./cli/commands/login";
+import Logout from "./cli/commands/logout";
 import Logs from "./cli/commands/server/logs";
 import OriginAdd from "./cli/commands/origin/add";
 import OriginList from "./cli/commands/origin/list";
 import OriginRm from "./cli/commands/origin/rm";
+import PatCreate from "./cli/commands/personal-access-token/create";
+import PatList from "./cli/commands/personal-access-token/list";
+import PatRevoke from "./cli/commands/personal-access-token/revoke";
 import Preview from "./cli/commands/preview/index";
 import PreviewList from "./cli/commands/preview/list";
 import PreviewRm from "./cli/commands/preview/rm";
@@ -46,6 +52,8 @@ import SkillsAdd from "./cli/commands/skills/add";
 import Start from "./cli/commands/server/start";
 import Status from "./cli/commands/server/status";
 import Stop from "./cli/commands/server/stop";
+import TeamMemberAdd from "./cli/commands/team/member/add";
+import TeamMemberRm from "./cli/commands/team/member/rm";
 import TestsAdd from "./cli/commands/tests/add";
 import Upgrade from "./cli/commands/upgrade";
 import VariableGet from "./cli/commands/variable/get";
@@ -76,6 +84,8 @@ export const WORKFLOW_COMMANDS = {
   doctor: Doctor,
   eject: Eject,
   env: Env,
+  login: Login,
+  logout: Logout,
   logs: Logs,
   preview: Preview,
   pull: Pull,
@@ -93,6 +103,7 @@ export const WORKFLOW_COMMANDS = {
   "auth-method:sso:enable": AuthMethodSsoEnable,
   "auth-method:sso:disable": AuthMethodSsoDisable,
   "api:ls": ApiLs,
+  "application:create": ApplicationCreate,
   "branding:eject": BrandingEject,
   "deployment:create": DeploymentCreate,
   "deployment:get": DeploymentGet,
@@ -107,6 +118,9 @@ export const WORKFLOW_COMMANDS = {
   "origin:add": OriginAdd,
   "origin:list": OriginList,
   "origin:rm": OriginRm,
+  "personal-access-token:create": PatCreate,
+  "personal-access-token:list": PatList,
+  "personal-access-token:revoke": PatRevoke,
   "policy:test": PolicyTest,
   "preview:list": PreviewList,
   "preview:rm": PreviewRm,
@@ -114,6 +128,8 @@ export const WORKFLOW_COMMANDS = {
   "release:revoke": ReleaseRevoke,
   "settings:oauth:enable": SettingsOauthEnable,
   "skills:add": SkillsAdd,
+  "team:member:add": TeamMemberAdd,
+  "team:member:rm": TeamMemberRm,
   "tests:add": TestsAdd,
   "variable:set": VariableSet,
   "variable:get": VariableGet,

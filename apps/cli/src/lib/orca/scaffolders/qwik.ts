@@ -1,7 +1,6 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { readIfExists } from "@/lib/fs";
+import { File, Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { CREATE_VITE_NODE_ENGINES, CREATE_VITE_VERSION } from "./node-engines";
@@ -35,8 +34,8 @@ export class QwikScaffolder extends AbstractCLIScaffolder {
       ["create", `vite@${CREATE_VITE_VERSION}`, ".", "--", "--template", "qwik-ts"],
       cwd,
     );
-    await rm(join(cwd, "src/app.tsx"), { force: true });
-    await rm(join(cwd, "src/app.css"), { force: true });
+    await Folder.of(cwd).remove("src/app.tsx", { force: true });
+    await Folder.of(cwd).remove("src/app.css", { force: true });
     await this.migrateToQwik2(cwd);
   }
 
@@ -50,8 +49,12 @@ export class QwikScaffolder extends AbstractCLIScaffolder {
    * `@qwik.dev/core`). No-ops cleanly if a future template already ships Qwik 2.
    */
   private async migrateToQwik2(cwd: string): Promise<void> {
-    const pkgPath = join(cwd, "package.json");
-    const pkg = JSON.parse(await readFile(pkgPath, "utf8")) as {
+    const folder = Folder.of(cwd);
+    const pkgText = await folder.readIfExists("package.json");
+    if (pkgText === undefined) {
+      throw new Error("package.json is missing from the generated Qwik app");
+    }
+    const pkg = JSON.parse(pkgText) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
     };
@@ -59,22 +62,28 @@ export class QwikScaffolder extends AbstractCLIScaffolder {
       delete pkg[field]?.["@builder.io/qwik"];
     }
     pkg.dependencies = { ...pkg.dependencies, "@qwik.dev/core": QWIK2_VERSION };
-    await writeFile(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+    await folder.writeText("package.json", `${JSON.stringify(pkg, null, 2)}\n`);
     for (const file of ["vite.config.ts", "src/main.tsx", "tsconfig.app.json"]) {
       await this.repointQwikRefs(join(cwd, file));
     }
   }
 
-  /** Rewrites every `@builder.io/qwik…` reference (import specifier or
+  /**
+   * Rewrites every `@builder.io/qwik…` reference (import specifier or
    * `jsxImportSource`) to `@qwik.dev/core…` in one generated file. Skips a file
    * that is absent (a future template may not emit it) or already migrated, but
    * rethrows any other read error (e.g. `EACCES`) rather than silently leaving a
-   * half-migrated app that reports success but cannot build. */
+   * half-migrated app that reports success but cannot build.
+   *
+   * @param file - The file to rewrite.
+   * @returns Once the file is rewritten or skipped.
+   * @throws Any failure to read the file other than its absence.
+   */
   private async repointQwikRefs(file: string): Promise<void> {
-    const source = await readIfExists(file);
+    const source = await File.of(file).readIfExists();
     if (source === undefined || !source.includes("@builder.io/qwik")) {
       return;
     }
-    await writeFile(file, source.replaceAll("@builder.io/qwik", "@qwik.dev/core"));
+    await File.of(file).writeText(source.replaceAll("@builder.io/qwik", "@qwik.dev/core"));
   }
 }

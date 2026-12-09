@@ -44,6 +44,10 @@ export {
   UNACCEPTED_INVITATION_STATUSES,
 } from "./services/invitation";
 export { type ApiRequest, Operation, OperationService, type Target } from "./services/operation";
+export {
+  type PersonalAccessToken,
+  PersonalAccessTokenService,
+} from "./services/personal-access-token";
 export { OriginService, Origins } from "./services/origin";
 export { type PolicyEvaluation, PolicyService } from "./services/policy";
 export { PreviewService } from "./services/preview";
@@ -57,6 +61,7 @@ export {
   ReleaseService,
 } from "./services/release";
 export { SchemaService } from "./services/schema";
+export { TeamService } from "./services/team";
 export { type Credential, type QueriedUser, type UserQuery, UserService } from "./services/user";
 export {
   type Held,

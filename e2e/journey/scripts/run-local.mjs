@@ -433,6 +433,10 @@ async function runFrameworkJourney(context) {
       // The server's egress client refuses loopback hosts by default, and the
       // mock OIDC provider runs on localhost. The testkit lane does not set it.
       NEXTGEN_HTTPCLIENT_ALLOW_LIST: "localhost,127.0.0.0/8,::1/128",
+      // The web application spec signs in through the project's OAuth
+      // authorization server, which the server mounts only with this on, as
+      // the hosted cloud does. The testkit lane does not set it.
+      NEXTGEN_OAUTH_ENABLED: "true",
       ...(localRuntimeImage ? { ZITADEL_LOCAL_IMAGE: localRuntimeImage } : {}),
     });
 
@@ -920,6 +924,14 @@ async function collectDiagnostics(context) {
   await copyIfExists(
     join(context.frameworkWorkDir, "setup.stderr.log"),
     join(context.diagnosticsDir, "setup.stderr.log"),
+  );
+  // npm's debug logs, one per npm and npx run, from the lane's own cache
+  // (npm_config_cache): the stderr above holds only npm's last error, these
+  // every request with its status and timing, so an install that failed on
+  // the registry shows which tarball and when, against verdaccio.log.
+  await copyIfExists(
+    join(context.frameworkWorkDir, ".npm-cache", "_logs"),
+    join(context.diagnosticsDir, "npm-logs"),
   );
   await copyIfExists(
     join(context.frameworkWorkDir, "metadata.json"),

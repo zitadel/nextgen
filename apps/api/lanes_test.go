@@ -54,8 +54,7 @@ func taggedTestPackages(t *testing.T, tag string) []string {
 	tagged.BuildTags = []string{tag}
 	testFiles := func(ctx build.Context, dir string) int {
 		pkg, err := ctx.ImportDir(dir, 0)
-		var noGo *build.NoGoError
-		if errors.As(err, &noGo) {
+		if _, ok := errors.AsType[*build.NoGoError](err); ok {
 			return 0
 		}
 		require.NoError(t, err)
@@ -67,7 +66,9 @@ func taggedTestPackages(t *testing.T, tag string) []string {
 			return err
 		}
 		name := d.Name()
-		if path != "." && (name == "node_modules" || name == "testdata" || name == "vendor" ||
+		// dist holds a front-end build, no Go package, and the console's
+		// build may empty it while this walks it.
+		if path != "." && (name == "dist" || name == "node_modules" || name == "testdata" || name == "vendor" ||
 			strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")) {
 			return filepath.SkipDir
 		}

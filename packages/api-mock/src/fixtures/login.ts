@@ -10,7 +10,11 @@
  * — fixtures themselves never embed branding so playground / test consumers
  * can swap it without rebuilding the fixture.
  */
-import type { CreateFlow201, CreateFlow201Step } from "@zitadel/api/generated/model";
+import type {
+  CreateFlow201,
+  CreateFlow201Client,
+  CreateFlow201Step,
+} from "@zitadel/api/generated/model";
 
 import { signHandoffToken, toBase64url } from "../crypto.js";
 import type { StoredCredential } from "../lib/authn/index.js";
@@ -559,6 +563,8 @@ export type MockAuthRequest = {
   id: string;
   client: {
     client_id: string;
+    /** The project's application the client belongs to. */
+    application_id?: string;
     name: string;
     /** The project's own client, which is asked no consent. */
     first_party?: boolean;
@@ -578,6 +584,21 @@ export type MockAuthRequest = {
   /** The scopes the client asks for, in the request's order. */
   scopes?: readonly string[];
 };
+
+/**
+ * The client a response of a flow that answers `request` names, as the
+ * server reads it at admission (`FlowResponse.client`).
+ */
+export function flowClient(request: MockAuthRequest): CreateFlow201Client {
+  return {
+    client_id: request.client.client_id,
+    ...(request.client.application_id ? { application_id: request.client.application_id } : {}),
+    name: request.client.name,
+    redirect_host: new URL(request.redirect_uri).host,
+    ...(request.client.document_host ? { document_host: request.client.document_host } : {}),
+    first_party: request.client.first_party === true,
+  };
+}
 
 /** The authorization code every accepted mock request is answered with. */
 export const MOCK_AUTHORIZATION_CODE = "mock-authorization-code";

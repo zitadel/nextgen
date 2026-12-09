@@ -8,6 +8,7 @@ import (
 
 	"github.com/zitadel/oidc/v3/pkg/op"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 )
@@ -49,6 +50,15 @@ type Settings struct {
 // SettingsSource reads the OAuth settings that apply to an issuer.
 type SettingsSource interface {
 	Get(ctx context.Context, issuer Issuer) (Settings, error)
+}
+
+// PrimarySettings is what a SettingsSource may also answer: the OAuth
+// settings of a project's newest primary deployment. The back channel is
+// under the server's own base, which is no customer project's issuer, so a
+// revocation whose token names no deployment authenticates a declared client
+// through this one.
+type PrimarySettings interface {
+	Primary(ctx context.Context, projectID string) (Settings, error)
 }
 
 // issuerKey is the context key of the issuerState withIssuer records.
@@ -97,6 +107,10 @@ func (s *server) withIssuer(next http.Handler) http.Handler {
 		}
 		if state.err == nil {
 			ctx = op.ContextWithIssuer(ctx, state.issuer.URL.String())
+			// The project admitted the request, so its request.api names it
+			// (ADR 048 §5). An issuer the project does not admit records none:
+			// anyone can make up a project ID.
+			audit.BindPublicRequest(ctx, state.issuer.ProjectID, "", "")
 		} else {
 			state.issuer = Issuer{}
 		}

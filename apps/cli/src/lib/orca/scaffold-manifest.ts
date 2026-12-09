@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, posix, relative, sep, win32 } from "node:path";
 
+import { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 import { readState, updateScaffold } from "@/lib/sync/state";
 import type { ScaffoldManifest, ScaffoldPosture } from "@/lib/sync/types";
 
+import { ManagedFile } from "./managed-file";
 import type { EjectActions } from "./patchers/types";
 
 /**
@@ -35,7 +36,8 @@ export class ScaffoldManifestFile {
   /**
    * Read the scaffold manifest from `.zitadel/state.json`, or `undefined` when
    * the file, the section, its `files` record, or any file entry is missing or
-   * malformed (each entry needs a string `hash` and a known `class`).
+   * malformed (each entry needs a string `hash` and a known `class`, and each
+   * key a path inside the project: neither absolute nor climbing out with `..`).
    * `undefined` sends the doctor managed-files check into its template-derived
    * fallback mode, so a corrupt or future-shaped manifest degrades rather than
    * breaks.
@@ -52,7 +54,15 @@ export class ScaffoldManifestFile {
       if (!isObject(scaffold.files)) {
         return undefined;
       }
-      for (const entry of Object.values(scaffold.files)) {
+      for (const [key, entry] of Object.entries(scaffold.files)) {
+        if (
+          key === "" ||
+          posix.isAbsolute(key) ||
+          win32.isAbsolute(key) ||
+          key.split(/[\\/]/).includes("..")
+        ) {
+          return undefined;
+        }
         if (!isObject(entry)) {
           return undefined;
         }
@@ -83,8 +93,9 @@ export class ScaffoldManifestFile {
    * Record which managed app files `zitadel setup` actually wrote (or found
    * already matching), keyed by project-root-relative posix path with the
    * content hash and ownership class. Only marked files that the scaffold run
-   * touched are recorded — a conditional file whose op never ran (e.g. the
-   * framework home page on a pre-existing app) is simply absent, which is what
+   * touched and that still carry the managed-file marker are recorded — a
+   * conditional file whose op never ran (e.g. the framework home page on a
+   * pre-existing app) or kept the user's own content is simply absent, which is what
    * lets `doctor` later distinguish "CLI wrote this and it vanished" from "the
    * CLI never owned this".
    */
@@ -110,20 +121,19 @@ export class ScaffoldManifestFile {
       .filter(({ key }) => {
         return touched.has(key);
       });
+    const folder = Folder.of(cwd);
     const read = await Promise.all(
       marked.map(async ({ path, key }) => {
         return {
           path,
           key,
-          contents: await readFile(join(cwd, key), "utf8").catch(() => {
-            return undefined;
-          }),
+          contents: await folder.readIfExists(key),
         };
       }),
     );
     const files: ScaffoldManifest["files"] = Object.fromEntries(
       read.flatMap(({ path, key, contents }) => {
-        return contents === undefined
+        return contents === undefined || !contents.includes(ManagedFile.MARKER)
           ? []
           : [
               [

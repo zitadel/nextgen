@@ -73,7 +73,9 @@ type UserCreatedPayload struct {
 }
 
 // UserUpdatedPayload lists keys touched; values only for x-audit fields.
+// SchemaID is set only when the update moved the user to another schema.
 type UserUpdatedPayload struct {
+	SchemaID      string         `json:"schema_id,omitempty"`
 	AttributeKeys []string       `json:"attribute_keys,omitempty"`
 	Attributes    map[string]any `json:"attributes,omitempty"`
 }
@@ -85,6 +87,10 @@ type UserCreateFailedPayload struct {
 type UserDeactivatedPayload struct {
 	Reason string `json:"reason,omitempty"`
 }
+
+// UserDeactivatedReasonTeamDeactivated is the reason of a user deactivated
+// because the team that owns their lifecycle was (deactivateTeam).
+const UserDeactivatedReasonTeamDeactivated = "team_deactivated"
 
 type UserDeletedPayload struct{}
 
@@ -109,9 +115,53 @@ type AuthTokenIssuedPayload struct {
 	// ClientID is the client an authorization code or a refresh token was
 	// exchanged by; empty for every other token.
 	ClientID string `json:"client_id,omitempty"`
+	// Type is the kind of token, for a personal access token only
+	// ("personal_access_token", ADR 095 §6).
+	Type string `json:"type,omitempty"`
+	// ExpiresAt is when a personal access token stops working; empty for
+	// every other token.
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
-type AuthTokenRevokedPayload struct{}
+// AuthTokenRevokedPayload is empty for one revoked token. When a password
+// set ended a person's personal access tokens (ADR 095 §3) it says so: one
+// event stands for all of them, and names how many.
+type AuthTokenRevokedPayload struct {
+	// Reason is why the tokens ended: "password_set", "apps_disconnected",
+	// "app_disconnected", "admin_revoked", "client_revoked" or "user_deleted".
+	Reason string `json:"reason,omitempty"`
+	// Type is the kind of token that ended: "personal_access_token".
+	Type string `json:"type,omitempty"`
+	// Count is how many tokens ended that had not expired.
+	Count int64 `json:"count,omitempty"`
+}
+
+// AuthTokenRevokedReasonPasswordSet is the reason of the event that ends a
+// person's personal access tokens when their password is set.
+const AuthTokenRevokedReasonPasswordSet = "password_set"
+
+// AuthTokenRevokedReasonAppsDisconnected is the reason of the event that
+// ends a person's refresh grants when they disconnect every app at once.
+const AuthTokenRevokedReasonAppsDisconnected = "apps_disconnected"
+
+// AuthTokenRevokedReasonAppDisconnected is the reason of the event that ends
+// a person's consent to one app, with the refresh grants and unredeemed codes
+// that app holds for them (revokeMyConsent).
+const AuthTokenRevokedReasonAppDisconnected = "app_disconnected"
+
+// AuthTokenRevokedReasonAdminRevoked is the reason of the event that ends
+// a person's refresh grants when an administrator revokes them
+// (revokeUserConsents).
+const AuthTokenRevokedReasonAdminRevoked = "admin_revoked"
+
+// AuthTokenRevokedReasonClientRevoked is the reason of the event that ends
+// a refresh grant when its client presents one of its tokens to the
+// revocation endpoint (RFC 7009).
+const AuthTokenRevokedReasonClientRevoked = "client_revoked"
+
+// AuthTokenRevokedReasonUserDeleted is the reason of the events that end a
+// deleted user's tokens, sessions and refresh grants with them.
+const AuthTokenRevokedReasonUserDeleted = "user_deleted"
 
 type SessionEstablishedPayload struct {
 	UserID string `json:"user_id,omitempty"`
@@ -120,6 +170,14 @@ type SessionEstablishedPayload struct {
 type SessionDeletedPayload struct {
 	Reason string `json:"reason,omitempty"`
 }
+
+// SessionDeletedReasonRevoked is the reason of a session deleted through the
+// API (revokeSession, revokeMySession).
+const SessionDeletedReasonRevoked = "revoked"
+
+// SessionDeletedReasonUserDeleted is the reason of a session deleted with its
+// user (deleteUser).
+const SessionDeletedReasonUserDeleted = "user_deleted"
 
 type SessionExpiredPayload struct{}
 
@@ -163,7 +221,26 @@ type AuthCheckPayload struct {
 	AuthAttemptID string `json:"auth_attempt_id,omitempty"`
 }
 
-type ClaimChallengeCreatedPayload struct{}
+// ClaimChallengeCreatedPayload is the claim.challenge_created payload. The
+// challenge's token never appears; entity_id is its stored hash.
+type ClaimChallengeCreatedPayload struct {
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// AuthRequestRefusedPayload is the auth.request.refused payload: the OAuth
+// error the client was sent back (RFC 6749 §4.1.2.1). The envelope's
+// client_id names the client.
+type AuthRequestRefusedPayload struct {
+	Error string `json:"error"`
+}
+
+// AuthConsentGrantedPayload is the auth.consent.granted payload: the scopes
+// the person granted the client, and those they declined. The envelope's
+// client_id names the client.
+type AuthConsentGrantedPayload struct {
+	Scopes   []string `json:"scopes"`
+	Declined []string `json:"declined,omitempty"`
+}
 
 type ClaimCompletedPayload struct {
 	TeamID string `json:"team_id,omitempty"`
@@ -256,11 +333,11 @@ type OAuthSettingsPayload struct {
 }
 
 // PolicyPayload records a published policy revision for policy.created (the
-// first publish of an operation) and policy.updated (every later one). The
+// first publish of a policy) and policy.updated (every later one). The
 // policy id is the event's entity_id. Config holds the instance's settings,
 // which are configuration values, never user data.
 type PolicyPayload struct {
-	Operation  string          `json:"operation"`
+	Name       string          `json:"policy"`
 	RevisionID string          `json:"revision_id"`
 	Config     json.RawMessage `json:"config"`
 }
@@ -520,13 +597,14 @@ type SignupChallengePayload struct{}
 // application.updated (delta) and application.client_secret.rotated.
 // ClientIDs are the clients the write created: a registered application's
 // each got a secret, a declared one's name a variable. A rotation lists the
-// clients whose secrets it replaced. The document body and the secrets stay
-// out.
+// clients whose secrets it replaced, and when the secrets they held before
+// stop working. The document body and the secrets stay out.
 type ApplicationPayload struct {
-	Slug       string   `json:"slug,omitempty"`
-	Name       string   `json:"name,omitempty"`
-	ClientIDs  []string `json:"client_ids,omitempty"`
-	RevisionID string   `json:"revision_id"`
+	Slug                 string     `json:"slug,omitempty"`
+	Name                 string     `json:"name,omitempty"`
+	ClientIDs            []string   `json:"client_ids,omitempty"`
+	RevisionID           string     `json:"revision_id"`
+	PreviousSecretsEndAt *time.Time `json:"previous_secrets_end_at,omitempty"`
 }
 
 // ApplicationPayloadSnapshot is the application.created payload. clients must

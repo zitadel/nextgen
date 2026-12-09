@@ -35,6 +35,12 @@ export const PANEL_HEAD_CELL =
 /** Body cell of a table inside a panel card. */
 export const PANEL_BODY_CELL = "px-0 py-3 text-sm";
 
+/** Head cell of a panel table whose cells past the first are inset 16px; the first sits on the content edge. The caller sets its height. */
+export const PANEL_HEAD_CELL_INSET = `${PANEL_HEAD_CELL} px-4 first:pl-0`;
+
+/** Body cell of a panel table whose cells past the first are inset 16px, in a 56px row. */
+export const PANEL_BODY_CELL_INSET = `${PANEL_BODY_CELL} h-14 px-4 first:pl-0`;
+
 /**
  * A table inside a panel card, on fixed columns. Below 576px the card scrolls
  * it sideways rather than squeezing the columns.
@@ -43,6 +49,15 @@ export const PANEL_TABLE_FIXED = "min-w-[36rem] table-fixed text-sm";
 
 /** An identifier or value in a row or cell (a client ID, a variable's value): monospace, 12px/20px. */
 export const MONO_VALUE = "font-mono text-xs leading-5";
+
+/**
+ * A secondary reference link (the schema a user is on, the connection a link
+ * came from): muted at rest, foreground on hover, never underlined. A primary
+ * name link is `RESOURCE_ROW_LINK`; a docs or help link and `Button
+ * variant="link"` have their own styles.
+ */
+export const SECONDARY_LINK =
+  "text-muted-foreground hover:text-foreground rounded-sm transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 /** Form field labels: Arimo, 14px/20px, regular weight. */
 export const FIELD_LABEL_TYPOGRAPHY = "font-sans text-sm leading-5 font-normal";

@@ -14,6 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
+	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
@@ -30,6 +31,7 @@ type Config struct {
 	Schema          SchemaConfig           `mapstructure:"schema"`
 	Keys            KeysConfig             `mapstructure:"keys"`
 	Session         service.SessionConfig  `mapstructure:"session"`
+	Jobs            jobs.Config            `mapstructure:"jobs"`
 	Instrumentation instrumentation.Config `mapstructure:"instrumentation"`
 	Platform        PlatformConfig         `mapstructure:"platform"`
 	Events          EventsConfig           `mapstructure:"events"`
@@ -37,6 +39,8 @@ type Config struct {
 	OAuth OAuthConfig `mapstructure:"oauth"`
 	// MCP configures the MCP endpoint (ADR 092).
 	MCP MCPConfig `mapstructure:"mcp"`
+	// PersonalAccessTokens switches personal access tokens on (ADR 095).
+	PersonalAccessTokens PersonalAccessTokensConfig `mapstructure:"personal_access_tokens"`
 	// HTTPClient configures the hardened egress client used for every fetch
 	// of a URL a platform user can inject (see the egress-policy ADR).
 	HTTPClient httputil.ClientConfig `mapstructure:"httpclient"`
@@ -45,6 +49,22 @@ type Config struct {
 	// ServicePing reports the deployment's version and dialect to Vercel
 	// Web Analytics, and to Mixpanel given a token (off by default).
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
+	// Console configures the console the server embeds.
+	Console ConsoleConfig `mapstructure:"console"`
+}
+
+// ConsoleConfig configures the embedded console.
+type ConsoleConfig struct {
+	Analytics ConsoleAnalyticsConfig `mapstructure:"analytics"`
+}
+
+// ConsoleAnalyticsConfig is the operator's switch for the console's product
+// analytics (Console ADR 0008).
+type ConsoleAnalyticsConfig struct {
+	// Enabled lets the console send its page views to Zitadel's product
+	// analytics. On by default; off, the console stores no identifier and
+	// sends nothing.
+	Enabled bool `mapstructure:"enabled"`
 }
 
 // OriginsConfig is the instance-level origins policy. SharedHosts maps a shared
@@ -52,6 +72,16 @@ type Config struct {
 // config decode hook compiles them into *regexp.Regexp.
 type OriginsConfig struct {
 	SharedHosts map[string]*regexp.Regexp `mapstructure:"shared_hosts"`
+}
+
+// PersonalAccessTokensConfig configures the credential a person of the
+// platform project creates for a CI job or an agent (ADR 095).
+type PersonalAccessTokensConfig struct {
+	// Enabled lets a person create, list and revoke their personal access
+	// tokens, and the API and the MCP endpoint take one as a bearer. Off by
+	// default, as oauth.enabled is: off, no person's bearer reaches the API
+	// through it, and its operations answer not_implemented.
+	Enabled bool `mapstructure:"enabled"`
 }
 
 // OAuthConfig configures the OAuth 2.0 authorization server each project
@@ -78,8 +108,14 @@ type OAuthConfig struct {
 	// listed here, spelled as its client IDs spell it (`claude.ai`, with
 	// `:port` when they name one). Empty, the default, admits a document
 	// from any host. The list becomes the platform project's
-	// `auth.client.admit` policy, deployed with its release at start.
+	// `client_admission` policy, deployed with its release at start.
 	ClientDocumentHosts []string `mapstructure:"client_document_hosts"`
+	// ConsentSkip lets a remembered consent skip the consent step for a
+	// client whose identity is assured (ADR 082, amendment of 2026-12-02).
+	// Off, every client is asked, with the person's last answer ticked: a
+	// deployment turns it off while its people cannot reach revoking a
+	// consent.
+	ConsentSkip bool `mapstructure:"consent_skip"`
 	// FirstPartyClients are the clients the platform project's issuer asks
 	// no consent: the deployment's own, such as the Console and the CLI, by
 	// client ID (ADR 094 §8). On that issuer, an application's first_party
@@ -123,7 +159,7 @@ func (c OAuthConfig) validateFirstPartyClients() error {
 	return nil
 }
 
-// validateClientDocumentHosts holds the hosts to what the auth.client.admit
+// validateClientDocumentHosts holds the hosts to what the client_admission
 // policy takes, with the policy's own template, since the start makes that
 // policy of them. Checked here, a list the policy refuses stops the server
 // before it touches the database, and the error names the setting.
@@ -136,9 +172,9 @@ func (c OAuthConfig) validateClientDocumentHosts() error {
 		return fmt.Errorf("oauth.client_document_hosts: %w", err)
 	}
 	if err := engine.ValidateInstance(context.Background(), &policy.Instance{
-		Kind:      policy.KindPolicy,
-		Operation: service.OperationClientAdmit,
-		Config:    service.ClientAdmissionConfig(c.ClientDocumentHosts),
+		Kind:   policy.KindPolicy,
+		Name:   domain.PolicyClientAdmission,
+		Config: service.ClientAdmissionConfig(c.ClientDocumentHosts),
 	}); err != nil {
 		return fmt.Errorf("oauth.client_document_hosts %q: each entry must be a host in lower case, such as claude.ai, "+
 			"with :port only when its client IDs name one; at most 64 hosts of at most 64 characters, none twice: %w",
@@ -171,15 +207,15 @@ type EventsConfig struct {
 // intentionally absent until platform mode is implemented; this deployment
 // always reports mode "standalone" for now.
 type PlatformConfig struct {
-	// ProjectID pins a standalone deployment's default project to an existing
-	// project (an id of the form "proj_<...>"). When empty (the default), the
-	// deployment tracks its first-created project other than the built-in
-	// platform row — the one the customer's `zitadel setup` creates; the
-	// platform project is infrastructure and only becomes the default through
-	// this pin or BootstrapProject. The server never creates that project
-	// itself; a configured id that does not exist is a startup error. Leave
-	// empty when BootstrapProject is set — the platform project's id is
-	// server-owned (domain.PlatformProjectID), not operator-authored. (#605)
+	// ProjectID is empty or the reserved platform project's id
+	// (domain.PlatformProjectID). Set to that id without BootstrapProject, it
+	// keeps a deployment whose platform project predates seeding on that
+	// project without seeding it (bootstrap/platform, #527). It no longer pins
+	// an ordinary project: a platform project's users can be granted any
+	// project, so only the reserved one, which an editor never owns, may be
+	// it. When empty and BootstrapProject is off, the deployment has no
+	// platform project, and the Console signs in to its first-created
+	// project (Console ADR 0004 §2).
 	ProjectID string `mapstructure:"project_id"`
 
 	// BootstrapProject, when true, ensures the well-known platform project
@@ -199,13 +235,11 @@ type PlatformConfig struct {
 }
 
 func (c PlatformConfig) Validate() error {
-	if c.ProjectID != "" && !domain.PrefixProject.Matches(c.ProjectID) {
-		return fmt.Errorf("platform.project_id %q must be a project id of the form %q",
-			c.ProjectID, domain.PrefixProject.IDPrefix("<id>"))
-	}
-	if c.BootstrapProject && c.ProjectID != "" && c.ProjectID != domain.PlatformProjectID {
-		return fmt.Errorf("platform.bootstrap_project uses the built-in id %q; leave platform.project_id empty or set it to that value",
-			domain.PlatformProjectID)
+	if c.ProjectID != "" && c.ProjectID != domain.PlatformProjectID {
+		return fmt.Errorf("platform.project_id %q: only the built-in platform project %q can be the platform project; "+
+			"set platform.bootstrap_project instead, and leave platform.project_id empty "+
+			"(the Console signs in to the first-created project when there is no platform project)",
+			c.ProjectID, domain.PlatformProjectID)
 	}
 	for _, id := range c.Operators {
 		if !domain.PrefixUser.Matches(id) {
@@ -219,8 +253,9 @@ func (c PlatformConfig) Validate() error {
 	return nil
 }
 
-// ResolvedProjectID is the id the deployment pins its default project to: the
-// built-in platform id when bootstrapping, else the operator's pin.
+// ResolvedProjectID is the deployment's platform project: the built-in
+// platform id when bootstrapping or when platform.project_id names it, else
+// empty.
 func (c PlatformConfig) ResolvedProjectID() string {
 	if c.BootstrapProject {
 		return domain.PlatformProjectID
@@ -233,12 +268,12 @@ func (c PlatformConfig) ResolvedProjectID() string {
 // when bootstrap_project opted in, empty otherwise — and an empty id turns
 // the provisioning into a universal no-op.
 //
-// Deliberately NOT ResolvedProjectID: a standalone deployment that pins
-// platform.project_id is naming its console default project (Console ADR
-// 0004 §2), not opting into the platform plane — and its end-user
-// registrations must not mint personal teams. BootstrapProject is the one
-// explicit opt-in (#736), extending #605's rule that no environment gets
-// platform provisioning silently.
+// Deliberately NOT ResolvedProjectID: a deployment that sets
+// platform.project_id without bootstrap_project keeps a platform project that
+// predates seeding as it was (#527), and does not opt into the platform
+// plane's provisioning. BootstrapProject is the one explicit opt-in (#736),
+// extending #605's rule that no environment gets platform provisioning
+// silently.
 func (c PlatformConfig) ProvisioningProjectID() string {
 	if c.BootstrapProject {
 		return domain.PlatformProjectID
@@ -255,6 +290,7 @@ func (c Config) Validate() error {
 		c.Schema.Validate,
 		c.Events.Retention.Validate,
 		c.Events.Policy.Validate,
+		c.Jobs.Validate,
 		c.OAuth.Validate,
 	} {
 		if err := validate(); err != nil {
@@ -262,11 +298,6 @@ func (c Config) Validate() error {
 		}
 	}
 	return nil
-}
-
-type SessionConfig struct {
-	DefaultTTL time.Duration `mapstructure:"default_ttl"`
-	MaxTTL     time.Duration `mapstructure:"max_ttl"`
 }
 
 type ServerConfig struct {
@@ -393,8 +424,9 @@ func (c SchemaConfig) Validate() error {
 }
 
 type MasterKeyConfig struct {
-	// File is the path to a file which contains the RSA private key in either a
-	// JWK or a PEM file.
+	// File is the path to a file which contains the master key: an AES-256
+	// key as a JWK ({"kty":"oct",...}, the default), or a legacy RSA private
+	// key as a JWK or PEM.
 	//
 	// Not required when PrivateKey is provided.
 	// When PrivateKey is provided, File is ignored.
@@ -403,7 +435,11 @@ type MasterKeyConfig struct {
 	// encryption. Exactly one key must be marked for encryption, otherwise the
 	// application won't start.
 	UseForEncryption bool `mapstructure:"use_for_encryption"`
-	// PrivateKey is the RSA private key used to decrypt wrapped data.
-	// It may be provided as PEM (including OpenSSH) or as a private JWK.
+	// PrivateKey is the master key itself. An AES-256 key as a JWK
+	// ({"kty":"oct","k":...}) wraps with A256KW, which stays safe against a
+	// quantum computer, and is what generated keys use. A legacy RSA private
+	// key (PEM, including OpenSSH, or a private JWK) wraps with RSA-OAEP-256,
+	// which does not; the server warns while one encrypts. See
+	// docs/operations/encryption-keys.md.
 	PrivateKey string `mapstructure:"private_key"`
 }

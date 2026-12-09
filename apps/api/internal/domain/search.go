@@ -18,6 +18,7 @@ const (
 	SearchResultTypeSchema         SearchResultType = "schema"
 	SearchResultTypeFlowDefinition SearchResultType = "flow_definition"
 	SearchResultTypeIDP            SearchResultType = "idp"
+	SearchResultTypeApplication    SearchResultType = "application"
 )
 
 const (

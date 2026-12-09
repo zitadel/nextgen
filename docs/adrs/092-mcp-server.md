@@ -143,16 +143,34 @@ its tools may change, and on by default.
 - The API's answer is the result: the response body on success, and for a
   refused request an error result with the status and the API's error body,
   whose code lets the agent correct the call.
+- **An answer that is a JSON object is also the result's
+  `structuredContent`,** so a client that reads results as data need not
+  parse text. The JSON text stays beside it, as the protocol asks, for the
+  clients that read only that; a list or a body that is no JSON is text
+  alone, which a client that predates other structured values expects. No
+  tool declares an `outputSchema`, although the protocol's client guidance
+  asks for one: the response schemas would weigh on every session's tool list
+  (§3), and an answer cut by `fields` would no longer match its operation's.
+  Adding them is a later decision, against the budget.
 - **A result can be cut to the fields the agent needs.** A tool whose
   operation answers a resource, or a page of them (an object that declares
-  `next_page_token` and one list), takes `fields`: dot-paths, as the CLI's
-  `--fields` takes them. The endpoint asks the API as it always does and cuts
-  the answer: each resource keeps those paths, nested as they were, and a page
-  keeps `next_page_token`. A path a resource does not carry is left out of it;
-  one that matched nothing in a non-empty answer is named in a second text
-  beside the result, so a misspelt path does not read as data the project
-  lacks. The answer is not judged against the response schema, whose open
-  objects (an event's `payload`) cannot say which paths exist. A refusal
+  `next_page_token` and one list, or one whose operation names its list in
+  `x-zitadel-lists`, as `search` names `results`), takes `fields`: dot-paths,
+  as the CLI's `--fields` takes them. The endpoint asks the API as it always
+  does and cuts the answer: each resource keeps those paths, nested as they
+  were, and a page keeps what it says beside its list (`next_page_token`;
+  `search`'s `searched_project_ids`, `more_projects` and
+  `incomplete_types`). A path a resource does not carry is left out of it;
+  one that matched nothing in a non-empty answer is named in a note
+  (below), so a misspelt path does not read as data the project
+  lacks, and as data in the result's `_meta` under `zitadel.com/fields`
+  (`{"unmatched": [{"path", "meant"}]}`), so a client need not parse the
+  text. The text names the answer's paths it likely meant: those whose last
+  name, or whole path, reads the same without case, underscores, hyphens and
+  dots (`object_type` for `schema.objectType`). The answer is not judged
+  against the response schema, whose open objects (an event's `payload`)
+  cannot say which paths exist, so the hint, too, is read from the answer
+  itself. A refusal
   and an empty answer (`createGrant`'s 202) come back as without `fields`, and an operation that answers no resource refuses
   `fields` as any argument it does not take. A call names at most 64 paths of at
   most 256 bytes each. The question before a destructive call (§6) does not
@@ -165,10 +183,34 @@ its tools may change, and on by default.
   agent's context carries: twenty events with their payloads and metadata
   are tens of kilobytes, the two fields an investigation reads a few hundred
   bytes.
-- A `project_id` a call leaves out is the credential's project. A required
-  body left out is the empty document, as on the CLI's `api` command. For a
+- A `project_id` a call leaves out is the credential's project. For a
   person's token that is their home project, which holds their account and
-  not necessarily their work, so the server's instructions say so.
+  not necessarily their work, so the server's instructions say so. Where the
+  project read is certainly that one (a `project_id` the endpoint fills in,
+  or a page the API fills it in for), the answer names it in the result's
+  `_meta` under `zitadel.com/project_id`, and a note on an empty page
+  says so too, so the agent does not take "nothing in this project" for
+  "nothing". A person's read of one resource by id is not labelled: the API
+  finds the resource in whichever project holds it. `search` reads further
+  when `project_id` is left out and says which projects it read in its own
+  answer.
+- **A note goes into the answer.** What the endpoint says about a call
+  (a `fields` path that matched nothing, the project an empty page was read
+  in) is added to an answer that is a JSON object under `_notes`, a list of
+  sentences, and the JSON text is rewritten to match; the rest of the answer
+  keeps the bytes the API wrote. A client may show its model one of a
+  result's representations only: Claude Code shows the `structuredContent`
+  alone, so a note in a second text never reached the agent it was written
+  for. The casing lint lets no field the API declares begin with an
+  underscore, but a map keyed by names a project chooses can hold `_notes`
+  (a project's variables). An answer that already holds the name, or that is
+  no object, keeps its notes as texts beside it, so no value of the answer
+  is overwritten. `_meta` still carries the same as data for a client that
+  reads it, which a model is usually not shown.
+- A body the operation requires is required in the tool's input schema, so a
+  client that checks a call asks for it. One left out all the same is the
+  empty document, as on the CLI's `api` command: a query's first page, or the
+  API's refusal naming the field the body lacks.
 - An argument the operation does not take, and a path value that is empty, a
   dot path or holds a control character, is refused before anything is sent.
   A slash in a path value is escaped, so a call cannot name another
@@ -201,8 +243,9 @@ its tools may change, and on by default.
   all its servers: VS Code at 128 tools per request, Windsurf reportedly at
   100. Every tool lists its whole input schema, with every parameter's
   description cut to its first sentence and every example dropped. A
-  credential that carries every scope is shown 79 tools, about 141,500 bytes
-  of JSON; the whole descriptions would add about 40,000. The `fields`
+  credential that carries every scope is shown 92 tools, about 154,500 bytes
+  of JSON, eleven of them a person's own reads and personal access tokens,
+  which no secret is shown; the whole descriptions would add about 40,000. The `fields`
   argument (§2) is about 3,400 of the total, declared bare on the 66 tools
   that take it and explained once in the server's instructions.
 - **A person narrows the list by URL** (amendment of 2026-12-02, Proposed),
@@ -246,16 +289,15 @@ its tools may change, and on by default.
 - **The budget is three checks**, so growth is a decision (open question 4).
   Measured on 2026-12-02 with every tool's schema whole:
   - one tool may weigh 16,000 bytes in a plain list (below). Unchanged: only
-    `buildRelease` is over it, at 37,150; the next heaviest is
-    `publishBranding`, at 13,724.
+    `buildRelease` is over it, at 37,170; the next heaviest is
+    `publishBranding`, at 13,744.
   - the list a default consent yields may weigh 80,000 bytes: the consent
     screen starts with every scope that reads ticked, and a credential with
-    every `.read` scope is listed 43 tools, 61,226 bytes. The budget leaves
-    about 30% for what comes, such as a person's own reads.
+    every `.read` scope is listed 53 tools, 69,236 bytes, a person's own
+    eight reads and the list of their personal access tokens among them. The
+    budget leaves about 15% for what comes.
   - a plain URL may list at most 100 tools to a credential with every scope:
-    79 today, about 91 once a person's own reads, personal access tokens and
-    a client secret's rotation land. 100 is the lowest count a client was
-    reported to refuse at (Windsurf; VS Code refuses at 128), and both count
+    92 today. 100 is the lowest count a client was reported to refuse at (Windsurf; VS Code refuses at 128), and both count
     every server's tools, so a person who connects more servers narrows by
     URL. ADR 094 step 5 makes six operations tools that are none today
     (`createProject`, `updateMyUser`, `completeProjectClaim`,
@@ -303,6 +345,19 @@ An operation is a tool only when a project secret authenticates it: one only
 a session cookie authenticates, one that reads the flow's cookie, and one that
 needs no credential are not.
 
+**Amended 2026-12-02: a bearer, not a project secret.** An operation is a tool
+when its security names the bearer scheme, which a project secret and a
+person's token are both sent under; the credential decides who is shown it.
+A person's own reads (`getMyUser`, `listMyProjects`, `listMyTeams`,
+`getMyUserSchema`, `listMyPasskeys`, `listMyIdentityLinks`,
+`getMyPasswordState`, `listMySessions`) take a person's token
+([ADR 094 §6](094-project-permission-model.md#6-a-persons-own-reads-take-their-token))
+and are shown to no secret: a secret is no person, and the API answers it on
+them as a request without a credential. Their `project_id`, which holds a
+browser's session to the project of the app that sends the cookie, is no
+argument of their tools: a bearer belongs to one project, so it could only
+refuse the call, and an agent would read it as the project to act on.
+
 **Amended 2026-12-02: an operation that answers with a credential is a
 tool.** Until then it never was one, so that no credential entered a model's
 context, and an agent could not register an application, invite a person or
@@ -311,9 +366,9 @@ that manages a project goes through the endpoint, and what decides is the
 caller's credential, a person's token by their consent, a personal access
 token or a machine's own, with its scopes (§5).
 
-- `publishApplication`, `createInvitation` and `createProjectClaim` are
-  tools. The three such operations an application calls while a user signs in
-  stay out by their plane.
+- `publishApplication`, `createInvitation`, `createProjectClaim` and
+  `rotateApplicationClientSecret` are tools. The three such operations an
+  application calls while a user signs in stay out by their plane.
 - The marker now words the tool: its description says the answer holds a
   credential, to pass to the user or store where they keep secrets, and to
   write nowhere else.
@@ -405,7 +460,20 @@ sets one can sign in as that user.
   instance shares, which the endpoint does not have.
 - A client on an earlier revision takes a question as a request of the
   server's own, which an endpoint without sessions has no connection to send
-  on. It gets an error result that says so, and nothing is sent.
+  on. Nothing is sent. Its error result names the revision the client speaks
+  (`protocol_version`) and the one that can ask (`required_protocol_version`),
+  and its hint tells the agent to ask the person to update the client, or to
+  make the call themselves in the Console or with the CLI's `zitadel api`,
+  which asks them. A person's own call (`x-zitadel-self`, such as
+  `revokeMyPersonalAccessToken`) is pointed to the Console alone: the CLI
+  sends the project's secret, which is no person. A client that opens with `initialize` on such a revision
+  is told the same in the server's instructions, so an agent learns it
+  before its first such call. Decided by the owner on 2026-12-03: there is
+  no fallback for such a client. The protocol's older question is a request
+  of the server's own, which the SDK refuses to send in stateless mode
+  ("stateless servers cannot make requests"), and an endpoint with sessions
+  would hold each one on the instance that opened it, which a deployment of
+  several instances cannot promise.
 - The client speaks for its user: a client that answers yes without asking is
   outside what a server can see. That is why §5 exists and this is the second
   guard, not the first.
@@ -462,9 +530,23 @@ takes an access token the platform project's issuer signed for a person
   well. A replace deletes the original, so it takes `grant.delete` beside
   `grant.create`, and `grant.read` when it carries the original's metadata
   over.
+- **A person reads their own.** `getMyUser`, `listMyProjects`, `listMyTeams`,
+  `getMyUserSchema`, `listMyPasskeys`, `listMyIdentityLinks`,
+  `getMyPasswordState` and `listMySessions` take the token under the scope of
+  what each reads
+  ([ADR 094 §6](094-project-permission-model.md#6-a-persons-own-reads-take-their-token)),
+  so an agent can ask who it acts for and which projects that person can act
+  on. The endpoint's instructions tell an agent signed in as a person to start
+  with `getMyUser`, then `listMyProjects`: the home project a `project_id` left
+  out means holds the person's account, not necessarily their work.
 - **The token ends with its session.** It names the session it was issued in,
   and the API checks that session on every call. Signing out ends what an
   agent may do.
+  **Amended 2026-12-03, Proposed:** a token issued from a refresh grant
+  names that grant, and the API checks the grant and its user instead.
+  Signing out no longer ends what an agent may do; revoking its consent, or
+  every app at once, does
+  ([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant)).
 - **The issuer signs for the API.** An authorization request names the API
   with `resource` (RFC 8707) and asks for scopes the API's document declares;
   the token carries the resource as its audience. A resource the issuer has
@@ -559,7 +641,7 @@ takes an access token the platform project's issuer signed for a person
   redirects carry it too, and the metadata advertises it
   (`authorization_response_iss_parameter_supported`, RFC 9207).
 - **A policy that names the admitted hosts.** `auth.client.admit`
-  ([catalog](../design/policies/catalog.md#authclientadmit)) lists the
+  ([catalog](../design/policies/catalog.md#client_admission)) lists the
   hosts whose client documents an issuer admits. The server asks it before
   it fetches a document, so a host it does not name is never contacted,
   and at every refresh, so a client it stops naming is refused at the next
@@ -579,17 +661,23 @@ takes an access token the platform project's issuer signed for a person
   `vscode.dev`, `zed.dev`, `goose-docs.ai`, `antigravity.google`), so no
   other host is fetched from. A client connects to the cloud's public base: the platform
   issuer answers there only.
+- **Remembered consent** ([#3574](https://github.com/zitadel/nextgen/pull/3574),
+  [ADR 082's amendment of 2026-12-02](082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent)).
+  A client whose answer goes to an `https` host is asked once for what it
+  was granted; one that returns to a loopback address is asked each time,
+  with the person's last choice ticked. A first-party client is asked when
+  its request says `prompt=consent`.
+- **A sign-in answered from a live session**
+  ([#3568](https://github.com/zitadel/nextgen/pull/3568), ADR 081's
+  amendments of 2026-12-02). A browser already signed in is answered without
+  a page.
+- **A person ends a grant.** `listMyConsents` lists the clients a person
+  consented to, and `revokeMyConsent` ends one: that client's refresh
+  grants and unredeemed codes end with it
+  ([#3574](https://github.com/zitadel/nextgen/pull/3574)).
 
 **Not built, and what keeps a client from signing a person in today:**
 
-- **Remembered consent.** Nothing stores a consent, so a client that is not
-  the project's own is asked for on every request, and a person has no list
-  to end an agent's access from. A first-party client cannot ask for consent
-  with `prompt=consent`, because the request's prompt is not kept for the
-  flow. The screen lists the scopes by name: the platform's scopes have no
-  lines of their own yet.
-- **A live session.** Someone already signed in to the Console signs in
-  again for a client: no request is answered from a session.
 - **The rest of the admission policy.**
   [ADR 082 §9](082-oauth-and-oidc-server.md#9-registration) also has it
   decide whether a client that returns to a loopback address is admitted,
@@ -607,12 +695,12 @@ takes an access token the platform project's issuer signed for a person
   project: `publishApplication` takes a project secret, and the platform
   project hands none out. Public clients for applications are in
   [#3409](https://github.com/zitadel/nextgen/pull/3409).
-- **A grant that outlives its session.** A session lasts a day by default
-  and using it does not extend it, so a connected agent asks the person to
-  sign in again every day. A client the project vouches for could keep its
-  grant longer; none can be named yet.
-- **Revoking a refresh token** (RFC 7009), and a list a person ends a
-  grant from.
+- ~~**A grant that outlives its session.**~~ and ~~**Revoking a refresh
+  token** (RFC 7009)~~: built since, by the amendment of 2026-12-03 to
+  [ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant).
+  A grant lasts 30 days idle and 90 at most, a client revokes it at the
+  issuer's `revocation_endpoint`, and an administrator ends a person's
+  grants with `revokeUserConsents`.
 
 MCP needs none of OpenID Connect.
 
@@ -698,8 +786,8 @@ to, without a separate install.
 2. A person's token on the API and the endpoint, with its scopes checked,
    and a sign-in with consent that answers the request for one (§8, built).
 3. The rest of §8: refresh tokens, clients without a secret, client
-   documents and the policy that names their hosts, then the cloud (built),
-   remembered consent.
+   documents and the policy that names their hosts, then the cloud, and
+   remembered consent (built).
 4. Customers' MCP servers.
 5. Skills on the endpoint (§10, built).
 
@@ -738,10 +826,19 @@ to, without a separate install.
   - An invitation link lasts 72 hours and is ended with `cancelInvitation`,
     which the endpoint sends without its question (§6), so every client can
     end one.
-  - A client secret cannot be replaced through a tool. Only a retry of the
-    same request with its `Idempotency-Key` replaces it, and a tool sends no
-    header. A secret that leaked needs the API or the CLI until a tool can
-    replace one (open question 9).
+  - A client secret is replaced with `rotateApplicationClientSecret`
+    (amended 2026-12-02, open question 9), which the endpoint asks the
+    person about first, as a destructive call. `previous_secrets: revoke`
+    ends the secrets the client held at once, for one that leaked; every
+    app that still sends one fails to authenticate until it has the new
+    secret. `keep_one_day` keeps them working for 24 hours beside the new
+    one, so a planned change signs nobody out: a secret stops working a day
+    after a newer one was issued, which needs no job and no column. Every
+    other write leaves a client one secret, so the rule ends only secrets a
+    rotation kept; a test pins the writes that store one. The day is read
+    from the stored secret's `created_at`: the database's clock, the
+    server's on SQLite. The event names the credential that replaced the
+    secret.
 
   An agent builds a release from a bundle in one call only where the URL
   names `build_release` (§3).
@@ -799,9 +896,25 @@ to, without a separate install.
    open). The count ceiling is what a decision next falls on: with ADR
    094 step 5's six new tools the list is about 97, and the addition after
    it passes 100.
-5. Which client made a call through the endpoint? Its `request.api` event
-   says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and carries
-   the client's user agent; nothing names the MCP client otherwise.
+5. Answered: which client made a call through the endpoint. Its `request.api`
+   event says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and
+   a call made with a person's token names the OAuth client in the event's
+   `client_id`, which the security handler takes from the token. A project
+   secret is no client's, so its calls name none.
+   Since 2026-12-04 the event also records `metadata.mcp`: the `clientInfo`
+   name and version the client sends with the call (from 2026-07-28 only; an
+   earlier client sends it with `initialize` alone, which the stateless
+   endpoint keeps nowhere, so its user agent is what names it), the revision from its
+   `MCP-Protocol-Version` header, and `confirmed` when the client sent the
+   call again with a yes to the endpoint's question, which the client reports
+   and the server cannot verify (a client that answers yes without asking is
+   outside what a server can see, §6). The client chooses the name, so it describes and
+   never authorizes; the name and version are answered to admins only, as a
+   user agent is. The metrics `zitadel.mcp.tool.calls` and
+   `zitadel.mcp.confirmations` count what became of calls and questions, by
+   whether the client's revision can ask, which is what deciding on a
+   fallback for earlier clients waits on. A declined question sends nothing
+   and writes no event; only the metric counts it.
 6. Does the cloud's edge limit the endpoint by address? A request without an
    accepted credential costs the server one refusal, as on the API, and
    nothing in the server counts them (ADR 078).
@@ -816,9 +929,13 @@ to, without a separate install.
    gives the project to the team of whoever opens it and signs in. Amended
    2026-12-02: the marker words the tool and no longer hides it (§4, Risks).
    Decided on 2026-12-02: a client secret is replaced through an operation
-   of its own, which follows in its own change. Open: should the endpoint
-   ask before such a call where a client can answer, and how does a tool
-   hand a credential to a person without passing it through the model?
+   of its own, `rotateApplicationClientSecret`, built the same day. It is
+   marked destructive, so the endpoint asks before it where a client can
+   answer; a client on an earlier revision cannot rotate a secret through a
+   tool and uses the API, the CLI's `api` command or the console. The
+   caller chooses whether the previous secrets end at once or after a day
+   (Risks). Open: how does a tool hand a credential to a person without
+   passing it through the model?
 10. Which scopes does the endpoint's metadata list? A client that asks for
     all of them asks for every scope a person's token can use, deletes among
     them. The consent step now lets the person narrow that, with reading

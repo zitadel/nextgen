@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -468,11 +469,15 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 	defer end(&err)
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		changed, err := tx.Statements().DeactivateTeam(ctx, projectID, teamID)
+		owningTeams, err := owningTeamsOfLifecycleUsers(ctx, tx.Statements(), projectID, teamID)
 		if err != nil {
 			return err
 		}
-		if !changed {
+		deactivation, err := tx.Statements().DeactivateTeamCascade(ctx, projectID, teamID)
+		if err != nil {
+			return err
+		}
+		if deactivation == nil {
 			return nil
 		}
 		ownsAProject, err := tx.Statements().HasActiveOwningTeamGrant(ctx, teamID)
@@ -482,19 +487,145 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 		if ownsAProject {
 			return domain.ErrTeamOwnsProject()
 		}
-		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+		if err := ensureOwningTeamsKeepAMember(ctx, tx.Statements(), projectID, owningTeams); err != nil {
+			return err
+		}
+		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeTeamDeactivated,
 			Category:   domain.EventCategoryAdmin,
 			ProjectID:  projectID,
 			EntityType: "team",
 			EntityID:   teamID,
-		})
+		}); err != nil {
+			return err
+		}
+		return emitTeamDeactivation(ctx, tx.Statements(), projectID, deactivation)
 	})
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {
 			return de
 		}
 		return domain.ErrInternal(err).WithMessage("failed to delete team")
+	}
+	return nil
+}
+
+// lifecycleUsersPage is how many of the users a team's deactivation cascades
+// to one statement reads.
+const lifecycleUsersPage = 100
+
+// owningTeamsOfLifecycleUsers lists, before a team's deactivation cascades to
+// the users whose lifecycle it owns (ADR 024), the other teams of projectID
+// that own a project and have one of those users as an active member.
+func owningTeamsOfLifecycleUsers(ctx context.Context, stmts AllStatements, projectID, teamID string) ([]string, error) {
+	teams := map[string]bool{}
+	var cursor []byte
+	// A check of the server's own, not a list the caller reads.
+	listCtx := WithAuthzListUnrestricted(ctx)
+	for {
+		page, err := stmts.ListUsers(listCtx, &database.ListOptions[domain.UserField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+				database.Equal(database.Col(domain.UserFieldLifecycleOwnerTeamID), teamID),
+				database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
+			),
+			Pagination: database.Page[domain.UserField]{
+				Limit: lifecycleUsersPage,
+				OrderBy: database.OrderBy[domain.UserField]{
+					Columns:   []database.Column[domain.UserField]{database.Col(domain.UserFieldID)},
+					Direction: database.OrderAsc,
+				},
+				Cursor: cursor,
+			},
+		}, UserQueryOptions{})
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to list the team's users")
+		}
+		for _, user := range page.Items {
+			edges, err := stmts.ListAuthzMembershipEdgesByMember(ctx, projectID, domain.AuthzMemberTypeUser, user.ID)
+			if err != nil {
+				return nil, domain.ErrInternal(err).WithMessage("failed to list the user's teams")
+			}
+			for _, edge := range edges {
+				if edge.SetType == domain.AuthzSetTypeTeam && edge.SetID != teamID {
+					teams[edge.SetID] = true
+				}
+			}
+		}
+		if len(page.NextCursor) == 0 {
+			break
+		}
+		cursor = page.NextCursor
+	}
+	var owning []string
+	for team := range teams {
+		owns, err := stmts.HasActiveOwningTeamGrant(ctx, team)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to check project owners")
+		}
+		if owns {
+			owning = append(owning, team)
+		}
+	}
+	slices.Sort(owning)
+	return owning, nil
+}
+
+// ensureOwningTeamsKeepAMember refuses, after a team's deactivation cascaded,
+// leaving any of owningTeams without an active member: deactivating a team is
+// administration, not an identity-level security action, so it may no more
+// end a project's last owner than removing them may (ADR 054 §8 and its
+// amendment, #1231). The transaction then changes nothing.
+func ensureOwningTeamsKeepAMember(ctx context.Context, stmts AllStatements, projectID string, owningTeams []string) error {
+	var losing []string
+	for _, team := range owningTeams {
+		active, err := stmts.HasActiveTeamMember(ctx, projectID, team)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to check project owners")
+		}
+		if active {
+			continue
+		}
+		grants, err := stmts.ListActiveAuthzAssignmentsByPrincipal(ctx, domain.AuthzPrincipalTypeTeam, team)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to check project owners")
+		}
+		for _, grant := range grants {
+			if grant.ObjectType == "project" && grant.Relation == "team" {
+				losing = append(losing, grant.ProjectID)
+			}
+		}
+	}
+	if len(losing) == 0 {
+		return nil
+	}
+	slices.Sort(losing)
+	losing = slices.Compact(losing)
+	return domain.ErrProjectLastOwner(losing).WithMessage(projectLastOwnerMessage(losing))
+}
+
+// emitTeamDeactivation records a deactivation's cascade from the rows it
+// changed: a team.membership.updated with status removed for each membership
+// it removed, and a user.deactivated with reason team_deactivated for each
+// user it deactivated.
+func emitTeamDeactivation(ctx context.Context, stmts AllStatements, projectID string, deactivation *domain.TeamDeactivation) error {
+	for _, membership := range deactivation.RemovedMemberships {
+		if err := emitMembershipUpdated(ctx, stmts, projectID, membership.TeamID, membership.UserID, domain.MembershipStatusRemoved); err != nil {
+			return err
+		}
+	}
+	for _, userID := range deactivation.DeactivatedUserIDs {
+		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+			Type:       domain.EventTypeUserDeactivated,
+			Category:   domain.EventCategoryEntity,
+			ProjectID:  projectID,
+			EntityType: "user",
+			EntityID:   userID,
+			UserID:     userID,
+			Payload:    domain.UserDeactivatedPayload{Reason: domain.UserDeactivatedReasonTeamDeactivated},
+		}); err != nil {
+			return err
+		}
 	}
 	return nil
 }

@@ -204,6 +204,7 @@ func TestSearch_Teams(t *testing.T) {
 			assert.Equal(t, tt.wantIDs, ids)
 			assert.ElementsMatch(t, tt.wantIncomplete, got.IncompleteTypes)
 			assert.False(t, got.MoreProjects)
+			assert.Equal(t, []api.ProjectID{"proj_home"}, got.SearchedProjectIds, "a project secret searches its own project")
 		})
 	}
 }
@@ -289,6 +290,7 @@ func TestSearchReadScopesAreTheListsOwn(t *testing.T) {
 		domain.SearchResultTypeSchema:         "ListSchemas",
 		domain.SearchResultTypeFlowDefinition: "ListFlowDefinitions",
 		domain.SearchResultTypeIDP:            "QueryIdps",
+		domain.SearchResultTypeApplication:    "QueryApplications",
 	}
 	spec := bundledOperations(t)
 	for _, resultType := range api.SearchResultTypeUser.AllValues() {

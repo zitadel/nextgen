@@ -2,12 +2,13 @@ package service
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/policy"
 )
 
-// ResolvedPolicy is the instance governing an operation and the revision it
+// ResolvedPolicy is the instance of one policy and the revision it
 // was read from, which a recorded decision names. The zero value is no
 // policy.
 type ResolvedPolicy struct {
@@ -16,10 +17,10 @@ type ResolvedPolicy struct {
 	RevisionID string
 }
 
-// PolicyResolver returns the project's governing instance for an operation,
+// PolicyResolver returns the project's instance of the named policy,
 // or the zero value when the project has none: no instance means no policy.
 type PolicyResolver interface {
-	ResolvePolicy(ctx context.Context, projectID, operation string) (ResolvedPolicy, error)
+	ResolvePolicy(ctx context.Context, projectID, name string) (ResolvedPolicy, error)
 }
 
 // NoPolicyResolver resolves no instance for any project, so a gate applies
@@ -37,9 +38,38 @@ type operationGate struct {
 	engine    *policy.Engine
 	resolver  PolicyResolver
 	decisions *PolicyDecisionRecorder
+	// name is the policy the gate evaluates; operation is the operation it
+	// gates, which a recorded decision has.
+	name      string
 	operation string
-	// label names the policy in error messages.
-	label string
+}
+
+// PolicyGates builds the gate of each operation from what they all share.
+type PolicyGates struct {
+	engine    *policy.Engine
+	resolver  PolicyResolver
+	decisions *PolicyDecisionRecorder
+}
+
+// NewPolicyGates returns the factory. decisions records the gates' decisions
+// as events; nil records none.
+func NewPolicyGates(engine *policy.Engine, resolver PolicyResolver, decisions *PolicyDecisionRecorder) *PolicyGates {
+	return &PolicyGates{engine: engine, resolver: resolver, decisions: decisions}
+}
+
+// Gate returns the gate that evaluates the named policy for one operation. It
+// fails when the catalog has no template for the policy, or the template does
+// not list the operation, so a renamed template or operation stops the server
+// at startup.
+func (g *PolicyGates) Gate(name, operation string) (operationGate, error) {
+	template, err := g.engine.Template(name)
+	if err != nil {
+		return operationGate{}, fmt.Errorf("policy gate for %s: %w", name, err)
+	}
+	if _, ok := template.Operations[operation]; !ok {
+		return operationGate{}, fmt.Errorf("policy gate for %s: the template does not list operation %q", name, operation)
+	}
+	return operationGate{engine: g.engine, resolver: g.resolver, decisions: g.decisions, name: name, operation: operation}, nil
 }
 
 // boundOperation is a project's instance bound for one evaluation. The bound
@@ -57,13 +87,13 @@ type boundOperation struct {
 // fails closed: the compatibility test is meant to prevent the latter, and
 // refusing is the only safe answer when it happens anyway.
 func (g operationGate) bind(ctx context.Context, projectID string) (boundOperation, error) {
-	resolved, err := g.resolver.ResolvePolicy(ctx, projectID, g.operation)
+	resolved, err := g.resolver.ResolvePolicy(ctx, projectID, g.name)
 	if err != nil {
-		return boundOperation{}, domain.ErrInternal(err).WithMessage("failed to resolve the " + g.label + " policy")
+		return boundOperation{}, domain.ErrInternal(err).WithMessage("failed to resolve the policy for " + g.operation)
 	}
-	bound, err := g.engine.Bind(ctx, g.operation, resolved.Instance)
+	bound, err := g.engine.Bind(ctx, g.name, resolved.Instance)
 	if err != nil {
-		return boundOperation{}, domain.ErrInternal(err).WithMessage("failed to bind the " + g.label + " policy")
+		return boundOperation{}, domain.ErrInternal(err).WithMessage("failed to bind the policy for " + g.operation)
 	}
 	return boundOperation{policy: bound, gate: g, projectID: projectID, resolved: resolved}, nil
 }
@@ -91,10 +121,10 @@ const (
 func (b boundOperation) evaluate(ctx context.Context, subject decisionSubject, recording decisionRecording, requestContext map[string]any) (policy.Decision, error) {
 	decision, err := b.policy.Evaluate(ctx, requestContext)
 	if err != nil {
-		return policy.Decision{}, domain.ErrInternal(err).WithMessage("failed to evaluate the " + b.gate.label + " policy")
+		return policy.Decision{}, domain.ErrInternal(err).WithMessage("failed to evaluate the policy for " + b.gate.operation)
 	}
 	if recording == recordDecision || recording == recordDenial && !decision.Allow {
-		b.gate.decisions.recordDecision(ctx, b.projectID, subject, b.resolved, decision)
+		b.gate.decisions.recordDecision(ctx, b.projectID, b.gate.operation, subject, b.resolved, decision)
 	}
 	return decision, nil
 }

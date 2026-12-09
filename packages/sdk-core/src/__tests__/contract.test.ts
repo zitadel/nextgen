@@ -495,17 +495,21 @@ const EARLY_EVENT_SPECS = [
   "sdk-angular/src/__tests__/lib/components.test.ts",
   "sdk-svelte/src/__tests__/index.test.ts",
   "sdk-solid/src/__tests__/index.hydrate.test.tsx",
-  "sdk-qwik/src/__tests__/index.test.tsx",
 ] as const;
+
+/**
+ * The SDK whose callbacks are loaded lazily, so an event that fires before they load can run late
+ * or not at all. It has no early-event case: the limit is documented in its TSDoc instead.
+ */
+const LAZY_CALLBACK_SDKS = ["sdk-qwik"] as const;
 
 /**
  * The early-event guard.
  *
- * A widget that resumes a finished flow emits its terminal event as soon as it upgrades, which is
- * before a framework whose listeners attach lazily has any. `sdk-qwik` buffers those events for
- * that reason (`early-events.ts`), and it is the only SDK that needs to: the others bind their
- * callbacks in the hydration pass that upgrades the element. That is a claim about every SDK, so
- * every SDK carries the case, and a second buffer appearing means a second SDK found the race.
+ * A widget that resumes a finished flow emits its terminal event as soon as it upgrades. Every SDK
+ * in `EARLY_EVENT_SPECS` binds its callbacks in the hydration pass that upgrades the element, so
+ * each carries the case that proves it. `LAZY_CALLBACK_SDKS` is the one exception, and a new SDK
+ * that implements the widgets itself must be added to one of the two lists.
  */
 describe("a flow that finishes before the callbacks attach", () => {
   const packagesDir = `${PACKAGES_ROOT}/`;
@@ -537,15 +541,13 @@ describe("a flow that finishes before the callbacks attach", () => {
       );
     });
     expect(implementors.sort()).toEqual(
-      [...new Set(EARLY_EVENT_SPECS.map((path) => path.slice(0, path.indexOf("/"))))].sort(),
+      [
+        ...new Set([
+          ...EARLY_EVENT_SPECS.map((path) => path.slice(0, path.indexOf("/"))),
+          ...LAZY_CALLBACK_SDKS,
+        ]),
+      ].sort(),
     );
-  });
-
-  it("buffers the early events in sdk-qwik alone", () => {
-    const buffering = readdirSync(packagesDir).filter(
-      (dir) => dir.startsWith("sdk-") && existsSync(`${packagesDir}${dir}/src/early-events.ts`),
-    );
-    expect(buffering).toEqual(["sdk-qwik"]);
   });
 });
 
@@ -606,7 +608,7 @@ describe("SDK specs ↔ the contract packages", () => {
       ],
       "describeServerRenderCases(": [
         "sdk-react/src/__tests__/index.ssr.test.tsx",
-        "sdk-vue/src/__tests__/components.test.ts",
+        "sdk-vue/src/__tests__/components.ssr.test.ts",
         "sdk-angular/src/__tests__/lib/components.test.ts",
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
@@ -617,7 +619,7 @@ describe("SDK specs ↔ the contract packages", () => {
       // standard-attribute cases; it runs every other shared case.
       "describeServerStandardAttributes(": [
         "sdk-react/src/__tests__/index.ssr.test.tsx",
-        "sdk-vue/src/__tests__/components.test.ts",
+        "sdk-vue/src/__tests__/components.ssr.test.ts",
         "sdk-svelte/src/__tests__/index.ssr.test.ts",
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
         "sdk-qwik/src/__tests__/index.ssr.test.tsx",
@@ -709,6 +711,8 @@ describe("SDK public API ↔ the standard", () => {
     readonly widgets?: boolean;
     readonly handler?: ReasonedName;
     readonly authReader?: ReasonedName;
+    readonly session?: ReasonedName;
+    readonly user?: ReasonedName;
     readonly extras?: ReadonlyArray<string>;
   }
   interface PublicApi {
@@ -726,6 +730,7 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelFlowRedirectDetail",
     "ZitadelFlowErrorDetail",
     "ZitadelSignoutDetail",
+    "ZitadelSessionErrorDetail",
     "ZitadelFlowPurpose",
     "ZitadelFlowStep",
     "ZitadelFlowBehavior",
@@ -737,6 +742,36 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelProject",
     "ZitadelConfig",
   ];
+  /**
+   * The session names every UI SDK and every widget entry exports (ADR 090, "Reading the session").
+   */
+  const SESSION_NAMES = [
+    "sessionStore",
+    "ZitadelSessionResult",
+    "ZitadelSessionSnapshot",
+    "ZitadelSessionStatus",
+    "ZitadelSessionError",
+    "ZitadelSessionErrorCode",
+    "ZitadelSessionStore",
+    "ZitadelClientSession",
+  ];
+  /**
+   * The user names every UI SDK exports (ADR 090, "Reading the session").
+   */
+  const USER_NAMES = ["userStore", "ZitadelUserResult", "ZitadelUserSnapshot", "ZitadelUserStore"];
+  /**
+   * The names a changeset under `.changeset/` lists as no longer exported from a UI SDK. No test reads
+   * the changesets, so a name added to a changeset's removal list is added here in the same change, and
+   * a UI entry that still exports it fails below.
+   */
+  const REMOVED_FROM_UI = [
+    "ZitadelUseSessionResult",
+    "ZitadelClientAuthResult",
+    "ZitadelClientAuthState",
+    "ZitadelGetSessionOptions",
+    "ZitadelSessionStoreOptions",
+    "getSession",
+  ];
   const SERVER_TYPES = [
     "ZitadelMiddlewareOptions",
     "ZitadelAuthSession",
@@ -745,10 +780,20 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelUnauthState",
     "ZitadelClientAuthResult",
   ];
+  /**
+   * The server read of the signed-in user's own data, and its type, that every server entry
+   * exports beside its session read.
+   */
+  const SERVER_READS = ["getMe", "ZitadelMe"];
 
   /** The names an entry must export, from its kind (ADR 090). */
   function required(entry: EntryDeclaration): string[] {
-    return [...requiredByKind(entry), ...(entry.handler ? [entry.handler.name] : [])];
+    return [
+      ...requiredByKind(entry),
+      ...(entry.handler ? [entry.handler.name] : []),
+      ...(entry.session ? [entry.session.name] : []),
+      ...(entry.user ? [entry.user.name] : []),
+    ];
   }
 
   /** The names that the kind of an entry requires, before its declared handler. */
@@ -756,13 +801,24 @@ describe("SDK public API ↔ the standard", () => {
     const components = COMPONENTS;
     switch (entry.kind) {
       case "ui":
-        return [...components, ...WIDGET_TYPES, ...SETUP, "businessLocales"];
+        return [
+          ...components,
+          ...WIDGET_TYPES,
+          ...SETUP,
+          "businessLocales",
+          ...SESSION_NAMES,
+          ...USER_NAMES,
+        ];
       case "widgets":
-        return [...components, ...WIDGET_TYPES];
+        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES, ...USER_NAMES];
       case "client":
         return [...SETUP, ...(entry.widgets ? ["businessLocales"] : [])];
       case "server":
-        return [...(entry.authReader ? [entry.authReader.name] : []), ...SERVER_TYPES];
+        return [
+          ...(entry.authReader ? [entry.authReader.name] : []),
+          ...SERVER_TYPES,
+          ...SERVER_READS,
+        ];
       case "other":
         return [];
     }
@@ -812,6 +868,22 @@ describe("SDK public API ↔ the standard", () => {
     expect(Object.keys(read(dir).entries).sort()).toEqual(exported.sort());
   });
 
+  it.each(sdkDirs)("%s declares the user hook on every UI and widget entry", (dir) => {
+    const undeclared = Object.entries(read(dir).entries)
+      .filter(([, entry]) => entry.kind === "ui" || entry.kind === "widgets")
+      .filter(([, entry]) => !entry.user)
+      .map(([name]) => name);
+    expect(undeclared).toEqual([]);
+  });
+
+  it.each(sdkDirs)("%s declares the session hook on every UI and widget entry", (dir) => {
+    const undeclared = Object.entries(read(dir).entries)
+      .filter(([, entry]) => entry.kind === "ui" || entry.kind === "widgets")
+      .filter(([, entry]) => !entry.session)
+      .map(([name]) => name);
+    expect(undeclared).toEqual([]);
+  });
+
   describe.each(sdkDirs)("%s", (dir) => {
     const api = existsSync(`${packagesDir}${dir}/public-api.json`) ? read(dir) : { entries: {} };
     it.each(Object.entries(api.entries))(
@@ -819,6 +891,14 @@ describe("SDK public API ↔ the standard", () => {
       (_entry, declaration) => {
         const expected = [...required(declaration), ...(declaration.extras ?? [])].sort();
         expect(exportsOf(dir, declaration.source)).toEqual(expected);
+      },
+      120_000,
+    );
+    it.each(Object.entries(api.entries).filter(([, declaration]) => declaration.kind === "ui"))(
+      "entry %s exports none of the names a changeset removed",
+      (_entry, declaration) => {
+        const exported = exportsOf(dir, declaration.source);
+        expect(REMOVED_FROM_UI.filter((name) => exported.includes(name))).toEqual([]);
       },
       120_000,
     );

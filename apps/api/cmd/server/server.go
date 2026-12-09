@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -30,6 +31,7 @@ import (
 	"github.com/spf13/viper"
 	slogctx "github.com/veqryn/slog-context"
 	"go.opentelemetry.io/contrib/bridges/otelslog"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/log"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
@@ -53,6 +55,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/policy"
@@ -218,9 +221,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	telemetry, err := zotel.NewOtelMetrics(ctx, zotel.MetricsConfig{
 		ServiceName:     cfg.Instrumentation.ServiceName,
+		ServiceVersion:  cfg.Instrumentation.ServiceVersion,
 		TraceIdFraction: cfg.Instrumentation.Trace.Fraction,
 		TraceExporter:   cfg.Instrumentation.Trace.Exporter,
 		MetricExporter:  cfg.Instrumentation.Metric.Exporter,
+		DropMetrics:     cfg.Instrumentation.Metric.Drop,
 		LogExporter:     cfg.Instrumentation.Log.Exporter,
 	})
 	if err != nil {
@@ -228,7 +233,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	sfs.Add(telemetry.Shutdown)
 
-	setUpLogging(cfg.Instrumentation.Log, telemetry.LoggerProvider())
+	setUpLogging(cfg.Instrumentation, telemetry.LoggerProvider())
 	setMemoryLimit()
 
 	pool, err := startDatabase(ctx, cfg, do.migrate)
@@ -278,6 +283,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build egress http client: %w", err)
 	}
+	// A client span for every fetch, so a trace shows the time another host
+	// took (an identity provider, a schema's host).
+	egressClient.Transport = zotel.ClientSpans(egressClient.Transport)
 	schemaResolverWithHTTP := domain.NewJSONSchemaResolver(schemaCache, 10, cfg.Schema.ResolveTimeout, egressClient, builtinPublicBase)
 	// storageSchemaResolver without an HTTP client to fetch tenant schemas from the cache/storage
 	storageSchemaResolver := domain.NewJSONSchemaResolver(schemaCache, 10, 0, nil, builtinPublicBase)
@@ -328,10 +336,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		projectHashers,
 		passwordHasher,
 	)
-	sessionService := service.NewSessionService(serviceDBPool, userRefs, service.SessionConfig{
-		DefaultTTL: cfg.Session.DefaultTTL,
-		MaxTTL:     cfg.Session.MaxTTL,
-	})
+	sessionService := service.NewSessionService(serviceDBPool, userRefs, cfg.Session)
 	projectService := service.NewProjectService(
 		serviceDBPool,
 		cfg.Schema.BuiltinPublicBase,
@@ -418,13 +423,23 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	if cfg.Platform.BootstrapProject {
 		for _, origin := range consoleHosts[1:] {
-			slog.Info("console origin can preview a project's login but not sign in to the platform project", slog.String("origin", origin))
+			slog.Debug("console origin can preview a project's login but not sign in to the platform project", slog.String("origin", origin))
 		}
 	}
 	policyDecisions := service.NewPolicyDecisionRecorder(cfg.Events.Policy, serviceDBPool)
-	passwordPolicy, err := service.NewPasswordPolicy(policyEngine, policyService, passwordHasher, serviceDBPool, policyDecisions)
+	policyGates := service.NewPolicyGates(policyEngine, policyService, policyDecisions)
+	passwordPolicy, err := service.NewPasswordPolicy(policyGates, passwordHasher, serviceDBPool)
 	if err != nil {
 		return err
+	}
+	// Personal access tokens belong to the people of the reserved platform
+	// project (ADR 095 §1), so a password set there ends them, whether or
+	// not the server still serves any: a token made while they were on must
+	// not outlive a new password either. A deployment without that project
+	// names none.
+	var tokenProjectID string
+	if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+		tokenProjectID = domain.PlatformProjectID
 	}
 	userService := service.NewUserService(
 		serviceDBPool,
@@ -433,6 +448,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		passwordPolicy,
 		userRefs,
 		builtinBases,
+		service.WithPersonalAccessTokenProject(tokenProjectID),
 	)
 
 	// The platform project's registration side effect (#527): every flow-created
@@ -448,9 +464,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	)
 
 	// ── Flow engine ──────────────────
-	// The sign-up guard asks the project's user.create policy which challenge
+	// The sign-up guard asks the project's sign_up policy which challenge
 	// to issue; without one, it issues its built-in proof of work.
-	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService, policyDecisions)
+	userCreatePolicy, err := service.NewUserCreatePolicy(policyGates)
 	if err != nil {
 		return err
 	}
@@ -471,6 +487,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build the client document http client: %w", err)
 	}
+	clientDocumentClient.Transport = zotel.ClientSpans(clientDocumentClient.Transport)
 	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
 		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
 	if err != nil {
@@ -478,7 +495,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	// Without a public base no issuer answers, so no document is asked for.
 	ownOrigin, _ := publicOrigin(cfg.Server.PublicBase)
-	// Which of those clients a project admits is its auth.client.admit
+	// Which of those clients a project admits is its client_admission
 	// policy. The platform project's comes from oauth.client_document_hosts,
 	// which the configuration's own validation holds to the policy's
 	// template.
@@ -491,7 +508,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
 		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin).
 		WithPlatformFirstPartyClients(cfg.OAuth.FirstPartyClients)
+	secretScopes, err := platformSecretScopes(cfg.Server.PublicBase)
+	if err != nil {
+		return err
+	}
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
+		SecretScopes:   secretScopes,
+		NoConsentSkip:  !cfg.OAuth.ConsentSkip,
 		DB:             serviceDBPool,
 		Schemas:        storageSchemaResolver,
 		SchemaStore:    schemaStore,
@@ -509,7 +532,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
-	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection)
+	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection, clientDirectory)
 	tokenService := service.NewTokenService(keyService, serviceDBPool)
 
 	// ── Default project resolution ──
@@ -557,25 +580,45 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	retentionJob.Start()
 	defer retentionJob.Close()
 
+	jobsEngine, err := startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC)
+	if err != nil {
+		return fmt.Errorf("start jobs engine: %w", err)
+	}
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = jobsEngine.Close(closeCtx)
+	}()
+
 	shipper := audit.NewShipper(exportAdapter, cfg.Events.Export)
 	if err := shipper.Start(ctx); err != nil {
 		return fmt.Errorf("start event shipper: %w", err)
 	}
 	defer shipper.Close()
 
-	pinger := serviceping.New(cfg.ServicePing, serviceping.Facts{
+	facts := serviceping.Facts{
 		Version:    build.Version(),
 		Commit:     build.Commit(),
 		Dialect:    databaseDialectName(cfg),
 		OnVercel:   os.Getenv("VERCEL") == "1",
 		PublicBase: cfg.Server.PublicBase,
-	})
+	}
+	pinger := serviceping.New(cfg.ServicePing, facts)
 	pinger.Start()
 	defer pinger.Close()
 
 	// The same platform project the handler resolves: sessions homed there
 	// can reach the platform operator path (ADR 075).
 	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
+	// Personal access tokens belong to the people of the reserved platform
+	// project, and live there (ADR 095 §1). A deployment without it serves
+	// none, as it signs no access token for a person either, and neither
+	// does one that has not switched them on.
+	var personalAccessTokens service.PersonalAccessTokenService
+	if cfg.PersonalAccessTokens.Enabled && cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+		personalAccessTokens = service.NewPersonalAccessTokenService(serviceDBPool, domain.PlatformProjectID, api.PersonScopes)
+		securityHandler.WithPersonalAccessTokens(personalAccessTokens)
+	}
 	apiServers, err := api.NewServers(
 		api.NewHandler(
 			flowService,
@@ -608,6 +651,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
+			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
+			WithPersonalAccessTokenService(personalAccessTokens).
 			WithReadinessCheck(pool),
 		securityHandler,
 		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),
@@ -635,6 +680,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			return err
 		}
 		publicBase.Scheme, publicBase.Host, _ = strings.Cut(origin, "://")
+		// The CLI signs in to the platform issuer as the client whose
+		// document that issuer serves, and which it answers from memory
+		// (ADR 095 §5).
+		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+			if err := clientDirectory.ServeCLIClient(oauth.CLIClientID(publicBase)); err != nil {
+				return err
+			}
+		}
 		oauthHandlers = oauth.New(oauth.Config{
 			PublicBase:      publicBase,
 			PlatformEnabled: cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID,
@@ -689,18 +742,25 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
 		api.NewIDPCallbackHandler(ssoCallback),
-		standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
+		withConsoleAnalytics(
+			standaloneRuntimeResolver(projectService, tokenService, keyService, cfg.Platform.ResolvedProjectID(), cfg.OAuth.Enabled),
+			consoleAnalyticsFor(cfg.Console.Analytics, facts, os.Getenv("VERCEL_ENV")),
+		),
 		requestEventBuf,
 		retentionJob.Trigger(),
+		jobsEngine.Trigger(),
 		oauthHandlers,
 		mounts...)
 	if err != nil {
 		return fmt.Errorf("failed to build http mux: %w", err)
 	}
 
+	// The idle flush wraps the server span, so the span it flushes has ended.
+	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
+		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux))
 	httpServer := &http.Server{
 		Addr:              cfg.Server.Address,
-		Handler:           withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -742,6 +802,80 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return nil
 	case err := <-serverErr:
 		return err
+	}
+}
+
+// startJobsEngine builds the shared jobs.Engine, optionally registers
+// sessions.gc and SetPeriodic from config, and Start()s the poll loop when
+// jobs.trigger_secret is unset (self-hosted). RetentionJob is separate.
+func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig) (*jobs.Engine, error) {
+	gcCfg = service.ApplySessionsGCDefaults(gcCfg)
+	engine := jobs.New(jobs.PoolTransactor(pool), jobsCfg)
+	if gcCfg.Enabled {
+		reaper := service.NewSessionsGC(pool, gcCfg)
+		if err := engine.RegisterWorker("sessions-gc", service.JobNameSessionsGC, func(ctx context.Context, _ jobs.Work) error {
+			return reaper.Perform(ctx)
+		}, jobs.WorkerOpts{}); err != nil {
+			return nil, err
+		}
+		if err := pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
+			return err
+		}); err != nil {
+			// Soft-fail: a background sweeper must not stop sign-in. Retry the
+			// idempotent upsert until it lands or the server ctx ends.
+			slog.Warn("jobs: could not SetPeriodic sessions.gc; retrying in background", slogctx.Err(err))
+			go retrySetPeriodicSessionsGC(ctx, pool, gcCfg)
+		}
+	}
+	// Cron drain (Slice 4) owns the wake when trigger_secret is set.
+	if jobsCfg.TriggerSecret != "" {
+		return engine, nil
+	}
+	if err := engine.Start(ctx); err != nil {
+		return nil, err
+	}
+	return engine, nil
+}
+
+// retrySetPeriodicSessionsGC retries the idempotent sessions.gc schedule upsert
+// with bounded exponential backoff until success or ctx ends (server shutdown).
+func retrySetPeriodicSessionsGC(ctx context.Context, pool *service.DB, gcCfg service.SessionsGCConfig) {
+	retrySetPeriodic(ctx, time.Second, 30*time.Second, func(ctx context.Context) error {
+		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
+			return err
+		})
+	})
+}
+
+// retrySetPeriodic retries set with exponential backoff in [initial, maxBackoff]
+// until set returns nil or ctx ends.
+func retrySetPeriodic(ctx context.Context, initial, maxBackoff time.Duration, set func(context.Context) error) {
+	backoff := initial
+	for {
+		timer := time.NewTimer(backoff)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+		err := set(ctx)
+		if err == nil {
+			slog.Info("jobs: SetPeriodic sessions.gc succeeded after retry")
+			return
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		slog.Warn("jobs: SetPeriodic sessions.gc retry failed", slogctx.Err(err))
+		if backoff < maxBackoff {
+			backoff *= 2
+			if backoff > maxBackoff {
+				backoff = maxBackoff
+			}
+		}
 	}
 }
 
@@ -985,11 +1119,27 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// anonymous shell POST /sessions mints (domain.SessionAnonymousTTL).
 	v.SetDefault("session.default_ttl", domain.SessionDefaultTTL)
 	v.SetDefault("session.max_ttl", 720*time.Hour)
-	// Empty means "the deployment's first-created non-platform project is the
-	// default" (Console ADR 0004 §2; the built-in platform row is skipped by
-	// the heuristic); set NEXTGEN_PLATFORM_PROJECT_ID to pin an existing
-	// project instead. The server never creates a project itself, unless
-	// platform.bootstrap_project explicitly opts in (#605).
+	jobsDef := jobs.DefaultConfig()
+	v.SetDefault("jobs.concurrency", jobsDef.Concurrency)
+	v.SetDefault("jobs.poll_interval", jobsDef.PollInterval)
+	v.SetDefault("jobs.take_batch_size", jobsDef.TakeBatchSize)
+	v.SetDefault("jobs.lease_duration", jobsDef.LeaseDuration)
+	v.SetDefault("jobs.heartbeat_interval", jobsDef.HeartbeatInterval)
+	v.SetDefault("jobs.max_attempts", jobsDef.MaxAttempts)
+	v.SetDefault("jobs.backoff_cap", jobsDef.BackoffCap)
+	v.SetDefault("jobs.retain", jobsDef.Retain)
+	v.SetDefault("jobs.trigger_secret", "")
+	v.SetDefault("jobs.lease_by", jobsDef.LeaseBy)
+	sessionsGCDef := service.DefaultSessionsGCConfig()
+	v.SetDefault("session.gc.enabled", sessionsGCDef.Enabled)
+	v.SetDefault("session.gc.period", sessionsGCDef.Period)
+	v.SetDefault("session.gc.batch_size", sessionsGCDef.BatchSize)
+	// Empty means "no platform project unless bootstrap_project opts in"; the
+	// Console then signs in to the deployment's first-created non-platform
+	// project (Console ADR 0004 §2). The only other value is the built-in
+	// platform project's id (PlatformConfig.Validate). The server never
+	// creates a project itself, unless platform.bootstrap_project explicitly
+	// opts in (#605).
 	v.SetDefault("platform.project_id", "")
 	v.SetDefault("platform.bootstrap_project", false)
 	// Empty: nobody is a platform operator (ADR 075).
@@ -998,6 +1148,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("events.request.flush_wait", time.Duration(0))
 	// Off: the OAuth authorization server is not mounted (ADR 081).
 	v.SetDefault("oauth.enabled", false)
+	// Off, as oauth.enabled is: no personal access token is created or
+	// taken (ADR 095).
+	v.SetDefault("personal_access_tokens.enabled", false)
 	// ADR 039's default propagation window.
 	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
 	// On (ADR 082 §9): with oauth.enabled, the platform project's issuer
@@ -1009,6 +1162,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// Empty (ADR 094 §8): the platform project's issuer asks every client for
 	// consent until the configuration names the deployment's own.
 	v.SetDefault("oauth.first_party_clients", []string{})
+	// On (ADR 082, amendment of 2026-12-02): a remembered consent skips the
+	// step for a client whose identity is assured.
+	v.SetDefault("oauth.consent_skip", true)
 	// On (ADR 092): the endpoint takes the credential the API takes and
 	// gives a caller what that credential's scopes give it on the API, so it
 	// opens nothing new.
@@ -1021,6 +1177,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("events.export.enabled", false)
 	v.SetDefault("events.export.interval", 5*time.Second)
 	v.SetDefault("events.policy.decisions", service.PolicyDecisionsDeny)
+	// On: the console sends its page views unless an operator turns it off
+	// (Console ADR 0008).
+	v.SetDefault("console.analytics.enabled", true)
 	v.SetDefault("service_ping.enabled", false)
 	v.SetDefault("service_ping.vercel_endpoint", serviceping.DefaultVercelEndpoint)
 	v.SetDefault("service_ping.mixpanel_endpoint", serviceping.DefaultMixpanelEndpoint)
@@ -1045,6 +1204,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("instrumentation.trace.fraction", 1.0)
 	// Off: an incoming traceparent is not used. See ADR 080.
 	v.SetDefault("instrumentation.trace.trust_remote_spans", false)
+	// Zero: no request waits for an export. The cloud launcher sets it on
+	// Vercel, which pauses an idle instance.
+	v.SetDefault("instrumentation.idle_flush", time.Duration(0))
 
 	// AutomaticEnv only resolves nested keys viper already knows about
 	// (via default, config file, fields of config struct or explicit BindEnv).
@@ -1133,7 +1295,7 @@ func stringToWeakSliceHookFunc(sep string) mapstructure.DecodeHookFunc {
 // stringToRegexpHookFunc compiles string config values into *regexp.Regexp
 // (including map values of that type). Bad patterns fail config load.
 func stringToRegexpHookFunc() mapstructure.DecodeHookFunc {
-	regexpPtr := reflect.TypeOf((*regexp.Regexp)(nil))
+	regexpPtr := reflect.TypeFor[*regexp.Regexp]()
 	return func(f reflect.Type, t reflect.Type, data any) (any, error) {
 		if f.Kind() != reflect.String || t != regexpPtr {
 			return data, nil
@@ -1194,6 +1356,20 @@ func idleTimeout(configured time.Duration) time.Duration {
 	return configured
 }
 
+// embeddedConsole serves the console this binary embeds at prefix. The mux's
+// tests serve the console's source page in its place, so the server's tests
+// compile without its build (-tags noconsole).
+var embeddedConsole = func(prefix string) (http.Handler, error) {
+	if err := console.ValidateDist(); err != nil {
+		return nil, err
+	}
+	handler, err := console.Handler(prefix)
+	if err != nil {
+		return nil, fmt.Errorf("build console UI handler: %w", err)
+	}
+	return handler, nil
+}
+
 func buildHTTPMux(
 	cfg ServerConfig,
 	reqIdGen middleware.RequestIDGenerator,
@@ -1202,18 +1378,16 @@ func buildHTTPMux(
 	runtime runtimeResolver,
 	requestEvents *audit.RequestBuffer,
 	retentionTrigger http.Handler,
+	jobsTrigger http.Handler,
 	oauthHandlers *oauth.Handlers,
 	mounts ...muxMount,
 ) (http.Handler, error) {
 	mux := http.NewServeMux()
 
 	if cfg.ConsoleEnabled {
-		if err := console.ValidateDist(); err != nil {
-			return nil, err
-		}
-		consoleHandler, err := console.Handler(cfg.ConsolePath)
+		consoleHandler, err := embeddedConsole(cfg.ConsolePath)
 		if err != nil {
-			return nil, fmt.Errorf("build console UI handler: %w", err)
+			return nil, err
 		}
 		mux.Handle(cfg.ConsolePath, consoleHandler)
 		mux.Handle(cfg.ConsolePath+"/", consoleHandler)
@@ -1248,6 +1422,8 @@ func buildHTTPMux(
 			api.WithSessionStateNoStore,
 			api.WithCSRFRequest,
 			api.WithAuthRequestBinding,
+			api.WithFlowCookies,
+			api.WithBrowserSessionCookie,
 			func(next http.Handler) http.Handler { return audit.WithRequestEventMiddleware(requestEvents, next) },
 		)
 	}
@@ -1277,6 +1453,11 @@ func buildHTTPMux(
 	if retentionTrigger != nil {
 		mux.Handle(audit.RetentionTriggerPath, observe(retentionTrigger))
 	}
+	// Jobs Cron drain (jobs.trigger_secret, ADR 065): same operator mount
+	// shape as retention — RunDueOnce until empty or request budget.
+	if jobsTrigger != nil {
+		mux.Handle(jobs.TriggerPath, observe(jobsTrigger))
+	}
 	// Where browsers post the violations of the console's and the error
 	// page's policies, and on the hosted cloud those of every service's
 	// pages. Outside the API's chain: a browser posts it without the CSRF
@@ -1287,8 +1468,14 @@ func buildHTTPMux(
 	// explicitly so the API's root catch-all does not swallow them. Outside
 	// the API's chain: an OAuth client's requests carry neither the CSRF
 	// token nor a session cookie, and the handlers start their own spans.
+	// A request a project admitted writes its request.api like the API's.
+	// WithUserAgentMiddleware is what fills metadata.client.ip on that event.
 	if oauthHandlers != nil {
-		oauthHandlers.Mount(mux, observe)
+		oauthHandlers.Mount(mux, func(h http.Handler) http.Handler {
+			return observe(middleware.WithUserAgentMiddleware(
+				audit.WithRequestEventMiddleware(requestEvents, h),
+			))
+		})
 	}
 	// What the configuration switched on beside the API, each at a path of
 	// its own, so the root catch-all does not swallow it.
@@ -1301,7 +1488,9 @@ func buildHTTPMux(
 	// probes at the root, and the root alias for every other path until
 	// 1.0.0 (ADR 077).
 	api.MountAPI(mux, chain, observe, apiServers)
-	return securityheaders.Middleware(mux), nil
+	// Each request's server span is named after the pattern that takes it,
+	// but for the API's catch-alls, where an operation names it or nothing.
+	return securityheaders.Middleware(middleware.WithMuxRoute(mux, "/", client.PathPrefix, client.PathPrefix+"/")), nil
 }
 
 // platformLoginPath is the path of the Console's sign-in page on the public
@@ -1315,6 +1504,29 @@ func platformLoginPath(publicBase *url.URL, consolePath string) string {
 // (RFC 8707): the URL its operations are served under.
 func apiAudience(publicBase *url.URL) string {
 	return strings.TrimRight(publicBase.String(), "/") + client.PathPrefix
+}
+
+// platformSecretScopes names, for the platform's API by either of its
+// identifiers, the scopes a consent never remembers: those of the operations
+// that answer with a credential (ADR 082, amendment of 2026-12-02). No other
+// API declares any yet.
+func platformSecretScopes(base string) (service.SecretScopesOf, error) {
+	publicBase, err := url.Parse(base)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse server public base: %w", err)
+	}
+	origin, err := publicOrigin(base)
+	if err != nil {
+		return nil, err
+	}
+	publicBase.Scheme, publicBase.Host, _ = strings.Cut(origin, "://")
+	identifiers := []string{apiAudience(publicBase), endpointAudience(publicBase)}
+	return func(resource string) ([]string, error) {
+		if !slices.Contains(identifiers, resource) {
+			return nil, nil
+		}
+		return api.SecretScopes()
+	}, nil
 }
 
 // endpointAudience is the identifier of the MCP endpoint: its URL, which is
@@ -1358,6 +1570,8 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
 				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
 			},
+			// What the client says it is, on the call's request.api event.
+			Annotate:  annotateMCPCall,
 			Logger:    slog.Default(),
 			Discovery: discovery,
 		})
@@ -1474,20 +1688,31 @@ func buildMasterKey(keyConfigs map[string]*MasterKeyConfig) (*domain.MasterKeys,
 			raw = string(bs)
 		}
 
-		key, err := crypto.ParseRSAKey(raw)
+		material, err := crypto.ParseMasterKey(raw)
 		if err != nil {
-			return nil, fmt.Errorf("server: %w", err)
+			return nil, fmt.Errorf("server: master key %q: %w", id, err)
 		}
-		ks = append(ks, domain.NewMasterKey(
-			id,
-			*key,
-			cfg.UseForEncryption,
-		))
+		if material.RSA != nil {
+			ks = append(ks, domain.NewMasterKey(id, *material.RSA, cfg.UseForEncryption))
+			continue
+		}
+		key, err := domain.NewAESMasterKey(id, material.AES, cfg.UseForEncryption)
+		if err != nil {
+			return nil, fmt.Errorf("server: master key %q: %w", id, err)
+		}
+		ks = append(ks, key)
 	}
 
 	masterKeys, err := domain.NewMasterKeys(ks)
 	if err != nil {
 		return nil, fmt.Errorf("server: %w", err)
+	}
+
+	// An RSA key that only decrypts is a rotation away from it in progress;
+	// one that still wraps new keys is what the warning is for.
+	if masterKeys.EncryptionKey.QuantumVulnerable() {
+		slog.Warn("the master key that wraps project keys is an RSA key, which a quantum computer could break; rotate to an AES-256 master key (docs/operations/encryption-keys.md, \"Rotating from an RSA master key\")",
+			slog.String("master_key_id", masterKeys.EncryptionKey.ID))
 	}
 
 	return masterKeys, nil
@@ -1517,7 +1742,8 @@ func setMemoryLimit() {
 
 // ----------------------------- INSTRUMENTATION --------------------------------------
 
-func setUpLogging(cfg instrumentation.LogConfig, otelProvider log.LoggerProvider) {
+func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider) {
+	cfg := instr.Log
 	errreport.EnableLocation(cfg.Errors.ReportLocation)
 	errreport.EnableStack(cfg.Errors.StackTrace)
 	errreport.GCPReporting(cfg.Format == instrumentation.LogFormatGCPErrorReporting)
@@ -1536,7 +1762,28 @@ func setUpLogging(cfg instrumentation.LogConfig, otelProvider log.LoggerProvider
 			stdErrHandler,
 		),
 	)
-	logger := zlog.NewLogger(handler)
+	logger := zlog.NewLogger(handler, instr.ServiceName, instr.ServiceVersion)
 	logger.Info("structured logger configured", "config_level", cfg.Level, "format", cfg.Format)
 	slog.SetDefault(logger)
+	// The OpenTelemetry SDK reports what fails in it, an export that timed
+	// out above all, through its global error handler, which by default
+	// writes through the standard library's logger and so lands at Info.
+	// Telemetry that is lost is worth a warning. It goes to stderr alone: a
+	// failing log export would otherwise get a record of its own failure to
+	// export, and fail again.
+	telemetryLogger := zlog.NewLogger(zlog.NewHandler(cfg.Level, cfg.Streams, stdErrHandler), instr.ServiceName, instr.ServiceVersion)
+	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
+		telemetryLogger.Warn("telemetry error", slogctx.Err(err))
+	}))
+}
+
+// annotateMCPCall carries what an MCP client says it is to the request event
+// middleware, which records it on the call's request.api event.
+func annotateMCPCall(ctx context.Context, call mcp.Call) context.Context {
+	return middleware.WithMCPCall(ctx, domain.EventMCPMetadata{
+		ClientName:      call.ClientName,
+		ClientVersion:   call.ClientVersion,
+		ProtocolVersion: call.ProtocolVersion,
+		Confirmed:       call.Confirmed,
+	})
 }

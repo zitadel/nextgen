@@ -1,11 +1,13 @@
 post:
   operationId: search
   x-zitadel-read-only: true
+  x-zitadel-lists: results
   x-zitadel-agent-note: >-
     Signed in as a person and without `project_id`, it reads only the 10 newest
-    projects you can act on: `more_projects` says there are more, and
-    `project_id` names another to search. A type in `incomplete_types` may
-    have more matches than were returned.
+    projects you can act on: `searched_project_ids` names those it read,
+    `more_projects` says there are more, and `project_id` names another to
+    search. A type in `incomplete_types` may have more matches than were
+    returned.
   summary: Search resources
   description: |
     Finds the resources of one project, or of the projects a person can act on, that match a text, across resource types.
@@ -25,6 +27,8 @@ post:
     - `flow_definition`: its name
     - `idp`: the `slug` and the `display_name` of an identity provider
       connection
+    - `application`: the `slug` and the `name` of an application, at its
+      newest revision
 
     A user matches from the start of a value. Every other type matches from
     the start of a name or of a word in it, so `staff` finds "Partner Staff"
@@ -36,16 +40,17 @@ post:
     searches its own project, and a console session searches the projects the
     person can act on: the ones `listMyProjects` (`GET /users/me/projects`)
     lists, at most the newest 10 by when each was created (`order=desc`).
-    `more_projects` says the person can act on more than that; search one of
-    the others by naming it. A caller with access to part of a project finds
-    only what that access covers.
+    `searched_project_ids` names the projects a search read, so an empty
+    result says where nothing was found. `more_projects` says the person can
+    act on more than that; search one of the others by naming it. A caller
+    with access to part of a project finds only what that access covers.
 
     Authenticate with the project secret (`oauth2`) or a console session cookie
     (`sessionCookie`). A preview secret is refused, as on every management
     operation. An access token issued for a person also needs the read scope
     of each type it names in `types`, the one that type's own list names:
-    `user.read`, `team.read`, `schema.read`, `flow_definition.read` or
-    `idp.read`. Without one the request answers `403`
+    `user.read`, `team.read`, `schema.read`, `flow_definition.read`,
+    `idp.read` or `application.read`. Without one the request answers `403`
     `auth.scope_insufficient` and names the scope.
 
     Results come best match first, at most `limit_per_type` of each type

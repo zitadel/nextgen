@@ -135,6 +135,7 @@ which ships in this package.
 <!-- commands -->
 * [`zitadel api [OPERATION]`](#zitadel-api-operation)
 * [`zitadel api ls [FILTER]`](#zitadel-api-ls-filter)
+* [`zitadel application create`](#zitadel-application-create)
 * [`zitadel application get ID`](#zitadel-application-get-id)
 * [`zitadel application list`](#zitadel-application-list)
 * [`zitadel auth-method passkey disable`](#zitadel-auth-method-passkey-disable)
@@ -176,13 +177,18 @@ which ships in this package.
 * [`zitadel invitation create`](#zitadel-invitation-create)
 * [`zitadel invitation get INVITATION_ID`](#zitadel-invitation-get-invitation_id)
 * [`zitadel invitation list`](#zitadel-invitation-list)
+* [`zitadel login`](#zitadel-login)
+* [`zitadel logout`](#zitadel-logout)
 * [`zitadel logs`](#zitadel-logs)
 * [`zitadel origin add PATTERN`](#zitadel-origin-add-pattern)
 * [`zitadel origin list`](#zitadel-origin-list)
 * [`zitadel origin rm PATTERN`](#zitadel-origin-rm-pattern)
+* [`zitadel personal-access-token create`](#zitadel-personal-access-token-create)
+* [`zitadel personal-access-token list`](#zitadel-personal-access-token-list)
+* [`zitadel personal-access-token revoke [TOKEN_ID]`](#zitadel-personal-access-token-revoke-token_id)
 * [`zitadel policy get POLICY`](#zitadel-policy-get-policy)
 * [`zitadel policy list`](#zitadel-policy-list)
-* [`zitadel policy test [OPERATION]`](#zitadel-policy-test-operation)
+* [`zitadel policy test [POLICY]`](#zitadel-policy-test-policy)
 * [`zitadel preview`](#zitadel-preview)
 * [`zitadel preview list`](#zitadel-preview-list)
 * [`zitadel preview rm URL`](#zitadel-preview-rm-url)
@@ -212,6 +218,8 @@ which ships in this package.
 * [`zitadel team deactivate ID`](#zitadel-team-deactivate-id)
 * [`zitadel team get ID`](#zitadel-team-get-id)
 * [`zitadel team list`](#zitadel-team-list)
+* [`zitadel team member add TEAM USER`](#zitadel-team-member-add-team-user)
+* [`zitadel team member rm TEAM USER`](#zitadel-team-member-rm-team-user)
 * [`zitadel team update ID`](#zitadel-team-update-id)
 * [`zitadel tests add`](#zitadel-tests-add)
 * [`zitadel uninstall`](#zitadel-uninstall)
@@ -333,6 +341,47 @@ EXAMPLES
   $ zitadel api ls --tag Users --json
 
   $ zitadel api ls --json | jq -r '.data.operations[] | select(.command == null) | .id'
+```
+
+## `zitadel application create`
+
+Declare a web Application and confidential Client in the project (then set the secret and deploy).
+
+```
+USAGE
+  $ zitadel application create [--json] [-c <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e <value>]
+    [--env-file <value>] [--dry-run] [--telemetry] [--name <value>] [--preset web|spa|native] [--redirect-uri
+    <value>...] [--origin <value>...]
+
+FLAGS
+  -c, --cwd=<value>              Project directory to operate on.
+  -e, --env=<value>              Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                                 platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive          Disable prompts. Required when scripting or running as an agent.
+  -v, --verbose                  Verbose logging.
+      --[no-]color               Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored
+                                 too.
+      --debug                    Debug logging.
+      --dry-run                  Preview without mutating files or the platform.
+      --env-file=<value>         Read ZITADEL_* values from this file ahead of the process environment. A relative path
+                                 is read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>            The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag
+                                 names; positional arguments go under "args". Only the global flags may stand beside it.
+      --name=<value>             Product name for the Application.
+      --origin=<value>...        Allowed browser origin; spa only when available (repeatable).
+      --preset=<option>          Client kind (website backend; spa and native are coming soon).
+                                 <options: web|spa|native>
+      --redirect-uri=<value>...  Sign-in callback URL (repeatable).
+      --[no-]telemetry           Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Declare a web Application and confidential Client in the project (then set the secret and deploy).
+
+EXAMPLES
+  $ zitadel application create --name "Acme Dashboard" --preset web --redirect-uri http://localhost:3000/auth/callback
 ```
 
 ## `zitadel application get ID`
@@ -2165,6 +2214,82 @@ EXAMPLES
   $ zitadel invitation list --all --json
 ```
 
+## `zitadel login`
+
+Sign in to a Zitadel server as yourself, in the browser.
+
+```
+USAGE
+  $ zitadel login [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [--telemetry] [--no-open] [--timeout <value>]
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --no-open          Print the sign-in link instead of opening a browser.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+      --timeout=<value>  Seconds to wait for the browser. Defaults to 300.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Sign in to a Zitadel server as yourself, in the browser.
+
+  The browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the
+  CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you, such as
+  personal-access-token create, use it.
+
+EXAMPLES
+  $ zitadel login
+
+  $ zitadel login --server https://example.zitadel.cloud
+
+  $ zitadel login --no-open
+```
+
+## `zitadel logout`
+
+Forget your sign-in at a Zitadel server on this machine.
+
+```
+USAGE
+  $ zitadel logout [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [--telemetry]
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Forget your sign-in at a Zitadel server on this machine.
+
+  Your personal access tokens keep working; revoke them with personal-access-token revoke.
+
+EXAMPLES
+  $ zitadel logout
+
+  $ zitadel logout --server https://example.zitadel.cloud
+```
+
 ## `zitadel logs`
 
 Show local Zitadel server logs.
@@ -2325,9 +2450,123 @@ EXAMPLES
   $ zitadel origin rm https://app.acme.com --force
 ```
 
+## `zitadel personal-access-token create`
+
+Create a personal access token for a CI job or an agent, acting as you.
+
+```
+USAGE
+  $ zitadel personal-access-token create [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--dry-run] [--telemetry] [--name <value>] [--scope <value>...] [--expires-in <value>]
+
+FLAGS
+  -c, --cwd=<value>         Project directory to operate on.
+  -n, --non-interactive     Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>      Override the resolved server URL.
+  -v, --verbose             Verbose logging.
+      --[no-]color          Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug               Debug logging.
+      --dry-run             Preview without mutating files or the platform.
+      --expires-in=<value>  Days until the token stops working, 1 to 90. Defaults to 30.
+      --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                            positional arguments go under "args". Only the global flags may stand beside it.
+      --name=<value>        A name that tells this token from your others.
+      --scope=<value>...    A scope the token may be used with; repeat it for several. At most what your sign-in holds.
+      --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Create a personal access token for a CI job or an agent, acting as you.
+
+  The token carries the scopes you give it, never more than your sign-in holds, and expires after --expires-in days (at
+  most 90). It is shown once. Send it as an Authorization: Bearer header to the API or the MCP endpoint.
+
+EXAMPLES
+  $ zitadel personal-access-token create --name "Deploy from CI" --scope deployment.read --scope release.read
+
+  $ zitadel personal-access-token create --name "Nightly report" --scope project.read --expires-in 7 --json
+```
+
+## `zitadel personal-access-token list`
+
+List your personal access tokens, newest first. A token is never shown again.
+
+```
+USAGE
+  $ zitadel personal-access-token list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--telemetry] [--limit <value>] [-a | --page-token <value>] [--fields <value>] [--plain]
+
+FLAGS
+  -a, --all                 Fetch every page instead of one.
+  -c, --cwd=<value>         Project directory to operate on.
+  -n, --non-interactive     Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>      Override the resolved server URL.
+  -v, --verbose             Verbose logging.
+      --[no-]color          Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug               Debug logging.
+      --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                            id,attributes.email). Defaults to the command's own columns.
+      --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                            positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>       Page size (server default 20, max 100).
+      --page-token=<value>  Continue from a previous page's next_page_token.
+      --plain               Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  List your personal access tokens, newest first. A token is never shown again.
+
+EXAMPLES
+  $ zitadel personal-access-token list
+
+  $ zitadel personal-access-token list --all --json
+```
+
+## `zitadel personal-access-token revoke [TOKEN_ID]`
+
+Revoke one of your personal access tokens, so it stops working at once.
+
+```
+USAGE
+  $ zitadel personal-access-token revoke [TOKEN_ID] [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [--dry-run] [-f] [--telemetry]
+
+ARGUMENTS
+  [TOKEN_ID]  The token to revoke, tkn_…. Omit it to pick one of yours.
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -f, --force            Revoke the token without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --dry-run          Preview without mutating files or the platform.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Revoke one of your personal access tokens, so it stops working at once.
+
+EXAMPLES
+  $ zitadel personal-access-token revoke
+
+  $ zitadel personal-access-token revoke tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E --force
+```
+
 ## `zitadel policy get POLICY`
 
-Get one policy by policy id or operation.
+Get one policy by policy id or name.
 
 ```
 USAGE
@@ -2335,7 +2574,7 @@ USAGE
     [-e <value>] [--env-file <value>] [--telemetry] [--fields <value>]
 
 ARGUMENTS
-  POLICY  policy id or operation
+  POLICY  policy id or name
 
 FLAGS
   -c, --cwd=<value>       Project directory to operate on.
@@ -2358,7 +2597,7 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Get one policy by policy id or operation.
+  Get one policy by policy id or name.
 
 EXAMPLES
   $ zitadel policy get <policy>
@@ -2390,7 +2629,7 @@ FLAGS
                             read from the current directory, not from --cwd. Cannot be combined with --env.
       --fields=<value>      Fields to show and to return under --json, comma-separated dot-paths (e.g.
                             id,attributes.email). Defaults to the command's own columns.
-      --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: operation (equals).
+      --filter=<value>...   Filter as field=operation:value (operation defaults to equals). Fields: policy (equals).
       --input=<value>       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
                             positional arguments go under "args". Only the global flags may stand beside it.
       --limit=<value>       Page size (server default 20, max 100).
@@ -2409,20 +2648,20 @@ EXAMPLES
 
   $ zitadel policy list --all --json
 
-  $ zitadel policy list --filter operation=equals:<value>
+  $ zitadel policy list --filter policy=equals:<value>
 ```
 
-## `zitadel policy test [OPERATION]`
+## `zitadel policy test [POLICY]`
 
 Run the test cases in .zitadel/policies/ against the policies.
 
 ```
 USAGE
-  $ zitadel policy test [OPERATION] [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+  $ zitadel policy test [POLICY] [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
     [--color] [-e <value>] [--env-file <value>] [--telemetry] [--release <value>]
 
 ARGUMENTS
-  [OPERATION]  Test only this operation's policy, such as auth.factor.password.set.
+  [POLICY]  Test only this policy, such as password.
 
 FLAGS
   -c, --cwd=<value>       Project directory to operate on.
@@ -2446,8 +2685,8 @@ GLOBAL FLAGS
 DESCRIPTION
   Run the test cases in .zitadel/policies/ against the policies.
 
-  A policy's cases live beside it in <operation>.test.json, such as auth.factor.password.set.test.json: each case holds
-  an input, such as a password, and the decision you expect. Inputs go in that file, not on the command line.
+  A policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a
+  password, and the decision you expect. Inputs go in that file, not on the command line.
   https://preview.zitadel.com/docs/guides/test-policies walks through an example.
 
   The server evaluates every case, so the command needs a connection to it. By default the cases run against the policy
@@ -2457,7 +2696,7 @@ DESCRIPTION
 EXAMPLES
   $ zitadel policy test
 
-  $ zitadel policy test auth.factor.password.set
+  $ zitadel policy test password
 
   $ zitadel policy test --release rel_01KXB7C2M4N7F0N9WD3P2E4YM7
 
@@ -3728,6 +3967,89 @@ EXAMPLES
   $ zitadel team list --all --json
 
   $ zitadel team list --filter created_at=equals:<value> --sort created_at:desc
+```
+
+## `zitadel team member add TEAM USER`
+
+Add an existing user to a team.
+
+```
+USAGE
+  $ zitadel team member add TEAM USER [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [-e <value>] [--env-file <value>] [--dry-run] [--telemetry]
+
+ARGUMENTS
+  TEAM  The team, by its name or its id.
+  USER  The user, by their identifier or their id.
+
+FLAGS
+  -c, --cwd=<value>       Project directory to operate on.
+  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>    Override the resolved server URL.
+  -v, --verbose           Verbose logging.
+      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug             Debug logging.
+      --dry-run           Preview without mutating files or the platform.
+      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
+                          from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                          positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Add an existing user to a team.
+
+EXAMPLES
+  $ zitadel team member add Support alice@acme.com
+
+  $ zitadel team member add team_01KX3RG8A7F0N9WD3P2E4YM5C1 user_01KX5N7C9D2E7F0N9WD3P2E4YM6
+```
+
+## `zitadel team member rm TEAM USER`
+
+Remove a member from a team.
+
+```
+USAGE
+  $ zitadel team member rm TEAM USER [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [-e <value>] [--env-file <value>] [--dry-run] [-f] [--telemetry]
+
+ARGUMENTS
+  TEAM  The team, by its name or its id.
+  USER  The user, by their identifier or their id.
+
+FLAGS
+  -c, --cwd=<value>       Project directory to operate on.
+  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -f, --force             Remove the member without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>    Override the resolved server URL.
+  -v, --verbose           Verbose logging.
+      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug             Debug logging.
+      --dry-run           Preview without mutating files or the platform.
+      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
+                          from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                          positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Remove a member from a team.
+
+EXAMPLES
+  $ zitadel team member rm Support alice@acme.com
+
+  $ zitadel team member rm Support alice@acme.com --force
 ```
 
 ## `zitadel team update ID`

@@ -38,7 +38,7 @@ async function aDirectoryRemembering(cwd: string, port: number): Promise<void> {
     container_id: "container-test-id",
     image: "ghcr.io/zitadel/nextgen:test",
     port,
-    server_url: `http://localhost:${port}`,
+    server_url: `http://127.0.0.1:${port}`,
     data_dir: LocalRuntime.paths(cwd).dataDir,
     created_at: "2026-06-09T00:00:00.000Z",
     cli_version: "0.0.0-test",
@@ -49,7 +49,7 @@ describe("the port a directory remembers", () => {
   it("is where the server is, when no port is asked for", async ({ dir: cwd }) => {
     await aDirectoryRemembering(cwd, 3000);
 
-    await expect(new Reading([], config).sourceFor(cwd)).resolves.toBe("http://localhost:3000");
+    await expect(new Reading([], config).sourceFor(cwd)).resolves.toBe("http://127.0.0.1:3000");
   });
 
   it("is nothing where it is no port a server can listen on, so the default stands", async ({
@@ -57,7 +57,7 @@ describe("the port a directory remembers", () => {
   }) => {
     await aDirectoryRemembering(cwd, 99_999);
 
-    await expect(new Reading([], config).sourceFor(cwd)).resolves.toBe("http://localhost:8080");
+    await expect(new Reading([], config).sourceFor(cwd)).resolves.toBe("http://127.0.0.1:8080");
   });
 });
 

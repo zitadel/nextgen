@@ -144,3 +144,24 @@ names and defaults against the installed version rather than assuming.
   `src/app.d.ts` must keep the `App` namespace with a `Locals` interface.
 - **Client-side navigation skips the hook.** Without a `+page.server.ts` guard,
   only the `ZitadelSession` card sends a signed-out visitor away.
+
+- Reading who is signed in from components: `useSession` from
+  `@zitadel/sdk-sveltekit/components` (it takes no arguments). It reads in the
+  browser only: on a server and during hydration it is `loading`, which is
+  unknown, not signed out, and its `error` status means no answer yet, so never
+  redirect to sign-in on `error` and keep no auth state of your own. A sign-out
+  in place updates every component by itself: the stock session and logout
+  components fire their sign-out event after the server cleared the session, and
+  the hook reads again on it. It does not read again on the flow-complete event,
+  which fires before the sign-in is exchanged for the session cookie; an app
+  that completes a sign-in in place and exchanges the handoff itself calls
+  `refresh` once its exchange is done. It reads the project that
+  `configureZitadel()` set up in this browser page. A mounted hook also reads
+  again when `configureZitadel()` stores a configuration for the first time. The
+  README has the result fields and the statuses.
+
+- Reading only the signed-in user from components: `useUser` from
+  `@zitadel/sdk-sveltekit/components` (it takes no arguments). It is the user
+  view of the session: it shares the read of `useSession`, loads the same
+  way and never carries a token. The README has the result fields and the
+  statuses.

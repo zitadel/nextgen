@@ -1,4 +1,5 @@
 import { createZitadelApi, type ZitadelApi } from "./api-factory";
+import { DEFAULT_PROXY_PATH } from "./base-url";
 import { ZitadelClient } from "./client";
 
 /**
@@ -86,6 +87,18 @@ const apiCache = new WeakMap<ZitadelProject, ZitadelApi>();
 /** Per-project client cache, for the same reason as {@link apiCache}. */
 const clientCache = new WeakMap<ZitadelProject, ZitadelClient>();
 
+export { DEFAULT_PROXY_PATH };
+
+/**
+ * The event {@link configureZitadel} dispatches on `document` the first time it stores a
+ * configuration.
+ *
+ * @remarks
+ * A browser read that ran before the app configured itself listens for it, so it can read again
+ * instead of keeping its missing-project answer.
+ */
+export const ZITADEL_CONFIGURED_EVENT = "zitadel-configured";
+
 /**
  * Initializes app-wide SDK configuration and returns the frozen
  * {@link ZitadelProject} handle.
@@ -96,7 +109,7 @@ const clientCache = new WeakMap<ZitadelProject, ZitadelClient>();
  * for HMR and framework double-mounts.
  */
 export function configureZitadel(config: ZitadelConfig): ZitadelProject {
-  const resolvedProxyPath = config.proxyPath ?? "/__nextgen";
+  const resolvedProxyPath = config.proxyPath ?? DEFAULT_PROXY_PATH;
   const existing = readSlot();
 
   if (existing !== null) {
@@ -122,6 +135,13 @@ export function configureZitadel(config: ZitadelConfig): ZitadelProject {
     publishableKey: config.publishableKey,
   });
   writeSlot(project);
+  if (typeof document !== "undefined") {
+    // Dispatched after this call returns, so a listener that updates the page never runs inside the
+    // caller, which may be a component that is rendering.
+    queueMicrotask(() => {
+      document.dispatchEvent(new Event(ZITADEL_CONFIGURED_EVENT));
+    });
+  }
   return project;
 }
 

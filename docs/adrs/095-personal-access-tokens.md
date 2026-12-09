@@ -83,9 +83,70 @@ policy later.
   then breaks nobody, lowering it would.
 - It cannot be extended. A person replaces a PAT by creating another and
   revoking the old one.
-- A PAT also stops working when it is revoked, when its owner is deleted (the
-  record goes with the user), and while its owner is not `active`
-  (suspended, deactivated, pending purge).
+- A PAT also stops working when it is revoked, when its owner's password is
+  set (below), when its owner is deleted (the record goes with the user), and
+  while its owner is not `active` (suspended, deactivated, pending purge).
+- **Setting the owner's password ends their PATs**, in the transaction that
+  stores the password (decided 2026-12-02, see Risks). A person, or an
+  administrator for them, sets a new password when they fear someone else
+  got in, and a PAT created in the meantime must not outlive that.
+  - Every password set for a user who exists goes through one action
+    (`SetPasswordUserAction`), and that action ends them. The person's own
+    change and the reset through a login flow are not built; they will set
+    the password through the same action and so end PATs without further
+    work.
+  - **On a default deployment nothing triggers it yet.** `setUserPassword`
+    is the only operation that replaces a password, and it takes a project
+    secret only: no session, no person's token and no PAT. The reserved
+    platform project mints no secret unless someone deliberately creates one
+    (ADR 053 §9). So until the change or the reset exists, or ADR 094 opens
+    `setUserPassword` to a person's credential, a PAT's owner ends it by
+    revoking it, and the rule protects a deployment that holds a platform
+    secret.
+  - The delete runs only for the platform project's people, who alone hold
+    PATs (§1); a password set in any other project costs no statement. On
+    Spanner it forces an index on a token's user (`idx_tokens_user`), so it
+    locks that person's rows and not the project's other tokens.
+  - Ends nothing: creating a user with a password, in a flow or by the
+    bootstrap import (they hold no PAT yet), and storing the rehash of an
+    outdated hash at sign-in (the password is the same).
+  - It ends the PATs that have not expired; expired records stay for the
+    purge. It records one `auth.token.revoked` for all of them (§6).
+  - **No credential from before the password set creates a PAT.** Ending the
+    PATs alone is undone a moment later from the same session, so the rule
+    has a second half: creating one is refused, with
+    `tkn.pat_sign_in_required` and the reason `password_set_after_sign_in`,
+    when the session the credential stands in last proved a credential
+    before the person's current password was set. That is the Console
+    session itself, and for a person's token the session it was issued in,
+    however often the token was refreshed. The person signs in again, and
+    both paths create one. The session and the token go on doing everything
+    else: a password set ends neither today.
+    - The same refusal code as the window's (§5), with a `reason` in its
+      details: the caller's remedy is the same, a new sign-in.
+    - A sign-in may read up to five seconds earlier than its password and
+      still count: a registration writes both in one transaction, and the
+      two times come from different clocks.
+    - The check runs in the transaction that stores the PAT. On SQLite and
+      Spanner a password set that commits first is then always seen. On
+      Postgres a set that commits between the check and the creation's
+      commit still lets the PAT through; closing that needs a lock on the
+      person's row that the password write waits for, and is not built.
+  - **This breaks a CI job or an agent that uses one of the person's PATs.**
+    That is the price of the rule, and the same as for a revocation: the next
+    call answers `401`, and the person creates a new PAT (from a session,
+    after a recent sign-in, §5).
+  - **An account with no password** (passkeys only, or an identity provider)
+    has no such event today: no operation removes a passkey or a link to an
+    identity provider (#884). Its owner ends PATs by revoking them, an
+    administrator by deactivating the account. When those operations exist,
+    removing a passkey and removing a link each end the person's PATs the
+    same way, whether or not it was the last one: taking a way of signing in
+    away is what a person does about a lost device or a taken-over provider
+    account. Adding a passkey or a link does not: it is routine, and it is
+    also what an intruder does, so ending PATs on it would protect nobody and
+    break jobs. Giving such an account a password is a password set, and
+    ends them.
 - A person holds at most 50 PATs that have not expired; creating one more is
   refused until they revoke one. Expired records stay until a purge, which
   is a follow-up, and are not counted.
@@ -119,6 +180,28 @@ policy later.
 - **Created by the owner, for themselves, through the API**, from the CLI,
   an MCP client or the Console. A Console session may, and so may a
   person's OAuth token that carries `personal_access_token.create`.
+- **A session creates one only after a recent sign-in** (decided 2026-12-02,
+  see Risks): the person proved a credential in that session within the last
+  15 minutes. Later the request answers `403` `tkn.pat_sign_in_required`,
+  whose details name the window (`max_age_seconds`), and the person signs in
+  again. It is no `401`: the session is still good, and an SDK clears its
+  cookie on one.
+  - **What counts is the newest verification of a credential factor** of the
+    session (password, passkey or identity provider), read from the session's
+    record on the call. A sign-in sets it, and so does a step-up that
+    verifies a credential again. The identifier alone is no credential.
+  - **Not the session's age, nor its token's.** A sign-in against an existing
+    session exchanges into a new token without any new proof when the
+    session's factors already complete it, so both can be renewed by whoever
+    holds the session. For the same reason a step-up attempt now keeps the
+    verification time of each factor it inherits from its session; it used
+    to stamp them as verified at its own creation.
+  - **A person's OAuth token is not held to the window.** Its gate is the
+    create scope, ticked on the consent step, which is asked as a sign-in
+    flow completes. The token may be refreshed for as long as its grant
+    lives, which is what the CLI needs.
+  - The window is one constant, like the lifetime, and may become a policy
+    setting with it.
 - **The create scope is never preselected** on the consent step (ADR 082
   §8 ticks reads only), so a person ticks it on purpose for a client they
   trust to hand out a credential in their name. **Nor is it granted without
@@ -176,6 +259,13 @@ policy later.
   actor, the creating client as `client_id`, and the PAT's scopes, type and
   expiry in its payload. Its name stays out of the event, as user text does.
 - Revoking one records `auth.token.revoked`, with whoever revoked it as actor.
+- A password set that ends a person's PATs (§3) records one
+  `auth.token.revoked` for all of them, in the same transaction, when it
+  ended at least one: the owner as `user_id`, whoever set the password as
+  actor, no `entity_id`, and a payload with `reason` (`password_set`), `type`
+  (`personal_access_token`) and `count`, the number of unexpired PATs that
+  ended. So "why did the job's token stop working" is answered by one event
+  beside the `auth.factor.password.set`.
 - Every event of a call made with a PAT names the owner as `actor_id`, the
   owner's kind (`human`) as `actor_type`, the PAT's id as `token_id`, and
   `pat_shared` as `delegation_type`. So "what did this PAT do" is a filter on
@@ -209,6 +299,22 @@ client key, a client secret, or workload identity federation, #3482); the
 revocation, introspection mapping, resolver behaviour and tests in every
 dialect. None of it is built by this ADR.
 
+### 9. Defaults now, settings for the policy work later
+
+Customers will not all want the same answers here, so the rules above that
+are a matter of taste are fixed defaults for now and open points for the
+policy work ([ADR 066](066-operation-policies.md)). No further fixed rule is
+added until then. PATs exist only for the platform project's people, so
+today each of these is a setting of the deployment; it becomes a customer's
+policy only if PATs are opened to customer projects.
+
+| Open point | Today's default |
+| --- | --- |
+| What a password set ends | The person's PATs, and the ability of every earlier credential to create one (§3). Sessions and OAuth grants are not ended. |
+| How recent a sign-in must be for a session to create a PAT | 15 minutes (§5). |
+| Whether a person's OAuth token is held to that window | No. Every authorization runs a sign-in flow: the server answers none from a live session alone. The draft that remembers a consent (#3574) never remembers the create scope and always shows the step for it. |
+| Whether a PAT may set another user's password | Not possible: `setUserPassword` takes a project secret only, and stays so when ADR 094 §4 lands. A question for ADR 094 §12 step 5, which opens operations to a person's credentials; the default is no. |
+
 ## Consequences
 
 ### Positive
@@ -233,22 +339,38 @@ dialect. None of it is built by this ADR.
   PAT is an API credential is its point, so it is not bound to an audience;
   the ticked create scope accepts this, and the endpoint asks before the
   creation where the client can (§5).
-- **A Console session becomes up to 90 days of access that recovery does
-  not end.** Any platform session can create a PAT with every scope of §2,
-  without signing in again; changing the password and signing out leave the
-  PAT working; and the Console has no page that shows them yet. A hijacked
-  session mints one, the owner recovers the account, and the PAT still
-  works. `zitadel personal-access-token list` and `revoke` let the owner see
-  and end them.
-  The options, none built yet:
-  - end a person's PATs when their password is changed or reset;
-  - ask for a recent sign-in before a session creates one;
-  - tell the owner when one is created.
+- **A hijacked Console session could become up to 90 days of access that
+  recovery does not end.** As first built, any platform session could create
+  a PAT with every scope of §2 without signing in again, and a password
+  change left the PAT working: a hijacked session mints one, the owner
+  recovers the account, and the PAT still works. Two of three options are
+  built (decided 2026-12-02), before PATs are switched on anywhere:
+  - a person's PATs end when their password is set (§3): a reset is what a
+    person does when they fear a takeover;
+  - a session creates one only after a recent sign-in (§5), which a hijacked
+    session lacks.
 
-  The recommendation is the first two together: a reset is what a person
-  does when they fear a takeover, and a recent sign-in is what a hijacked
-  session lacks. The third follows once the server sends such notices at
-  all.
+  What stays open:
+  - a password set ends the person's PATs and stops every earlier
+    credential from creating one; it does not end the sessions or the OAuth
+    grants themselves (§9);
+  - on Postgres a creation that races a password set can still commit after
+    it (§3);
+  - the rule cannot be triggered on a default deployment yet (§3);
+  - **telling the owner when one is created**, by email or in the Console,
+    which follows once the server sends such notices at all;
+  - the Console has no page that shows a person's PATs; the owner sees and
+    ends them with `listMyPersonalAccessTokens` and
+    `revokeMyPersonalAccessToken`;
+  - signing out leaves PATs working, by design: a PAT is meant to outlive
+    the session that made it;
+  - an account without a password has no event that ends its PATs (§3);
+  - within the window after a sign-in, a session someone else also holds can
+    still create one. The window bounds that to 15 minutes; the notice above
+    is what would show it.
+- **A password set breaks the person's automation.** Every job that uses one
+  of their PATs is refused from its next call (§3). The event names how many
+  ended; nothing tells the job's owner beforehand.
 - Every call with a PAT reads the token record and the owner's status.
 - `tokens` gains three nullable columns that only PATs fill, and keeps the
   rows of expired PATs until a purge, a follow-up.
@@ -294,7 +416,9 @@ would outlive a role the owner lost.
 
 - ADR 036: the operator row and the 2026-11-25 table point here.
 - ADR 094 §5: the PAT column is admitted by this ADR.
-- The API reference for the three operations; the guide for an agent's
-  credential.
+- The API reference for the three operations and for `setUserPassword`,
+  which now says what it ends; the guide for an agent's credential.
+- `docs/design/api/events-catalog.md`: the `auth.token.revoked` of a password
+  set, and its payload.
 - `docs/design/api/identity-model.md`: PATs belong to a person, per this ADR.
 - `apps/cli/skills/zitadel-cli/SKILL.md`, once the CLI creates or uses a PAT.

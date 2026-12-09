@@ -20,6 +20,9 @@ export const it: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   "identifier.title": "Accedi",
   "identifier.description": "Inserisci la tua e-mail per continuare",
+  // When the flow answers an OAuth client's authorization request: the
+  // application the visitor signs in to. The page fills in `{client}`.
+  "identifier.description.client": "Continua su {client}",
   "identifier.description.custom_identifier": "Inserisci i tuoi dati per continuare",
   "identifier.field.email": "E-mail",
   "identifier.field.email.placeholder": "tu@esempio.com",
@@ -43,6 +46,7 @@ export const it: Locale = {
   // ═══════════════════════════════════════════════════════════════════════════
   "choose-register.title": "Crea il tuo account",
   "choose-register.description": "Scegli come registrarti",
+  "choose-register.description.client": "Continua su {client}",
   "choose-register.action.register-with-password": "Registrati con password",
   "choose-register.action.register-with-passkey": "Registrati con passkey",
 
@@ -153,6 +157,7 @@ export const it: Locale = {
   "register.title": "Crea il tuo account",
   // Vuoto per design — la scheda di registrazione non ha sottotitolo.
   "register.description": "Inserisci i tuoi dati per iniziare",
+  "register.description.client": "Continua su {client}",
   "register.field.email": "E-mail",
   "register.field.email.placeholder": "tu@esempio.com",
   "register.field.password": "Password",
@@ -221,7 +226,7 @@ export const it: Locale = {
   "passkey.pending.status": "In attesa della tua passkey…",
 
   // --- Errori passkey ---
-  "error.passkey_cancelled": "La richiesta della passkey è stata chiusa prima del completamento.",
+  "error.passkey_cancelled": "Autenticazione con passkey non riuscita.",
   "error.passkey_timeout": "La richiesta della passkey è scaduta. Riprova.",
   "error.passkey_not_registered": "Questa passkey non è registrata. Accedi in un altro modo.",
   "error.passkey_setup_failed": "La registrazione della passkey non è stata completata. Riprova.",
@@ -231,6 +236,8 @@ export const it: Locale = {
   "error.sso_creation_disabled":
     "Non esiste un account per questo accesso e con questo provider non è possibile creare nuovi account.",
   "error.flow_restart_required": "Non è stato possibile proseguire l'accesso. Ricomincia da capo.",
+  "error.flow_cookie_missing":
+    "Non è stato possibile proseguire l'accesso perché questo browser non ha inviato il cookie di accesso. Ricarica la pagina oppure apri la pagina di accesso in una scheda a parte. Se continua a succedere, consenti i cookie per questo sito.",
   "error.passkey_registration_invalid":
     "Non è stato possibile verificare la nuova passkey. Riprova a registrarla.",
   "error.sso_user_schema_mismatch":

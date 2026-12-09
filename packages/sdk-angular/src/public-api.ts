@@ -7,6 +7,37 @@ import "@zitadel/components";
 export { ZitadelLogin } from "./lib/zitadel-login.component.js";
 export { ZitadelLogout } from "./lib/zitadel-logout.component.js";
 export { ZitadelSession } from "./lib/zitadel-session.component.js";
+export { sessionStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelClientSession,
+  ZitadelSessionError,
+  ZitadelSessionErrorCode,
+  ZitadelSessionSnapshot,
+  ZitadelSessionStatus,
+  ZitadelSessionStore,
+} from "@zitadel/sdk-core/session";
+export { injectSession } from "./lib/hooks/inject-session.js";
+export type { ZitadelSessionResult } from "./lib/hooks/types.js";
+export { injectUser } from "./lib/hooks/inject-user.js";
+export {
+  injectMyProfile,
+  injectMyUserSchema,
+  injectMySessionDetails,
+  injectMySessions,
+  injectMyPasskeys,
+  injectMyIdentityLinks,
+  injectMyConsents,
+  injectMyPasswordState,
+  injectMyAccessTokens,
+  injectMyTeams,
+  injectMyProjects,
+} from "./lib/hooks/me.js";
+export type { ZitadelUserResult } from "./lib/hooks/types.js";
+export { userStore } from "@zitadel/sdk-core/session";
+export type {
+  ZitadelUserSnapshot,
+  ZitadelUserStore,
+} from "@zitadel/sdk-core/session";
 export type {
   ZitadelLoginProps,
   ZitadelLogoutProps,
@@ -27,6 +58,7 @@ export type {
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
+  ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-core/types";
 
 /*

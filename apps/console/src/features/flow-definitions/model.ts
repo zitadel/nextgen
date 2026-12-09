@@ -35,14 +35,22 @@ const PURPOSE_LABELS: Record<string, string> = {
 };
 
 /**
+ * The purposes a definition declares, in the fixed order. The server writes
+ * them in no order of its own, so anything drawn from them sorts them first.
+ */
+export function flowPurposes(definition: FlowDefinition): string[] {
+  const purposes = Object.keys(definition.purposes ?? {});
+  const known = PURPOSE_ORDER.filter((purpose) => purposes.includes(purpose));
+  const rest = purposes.filter((purpose) => !PURPOSE_ORDER.includes(purpose)).sort();
+  return [...known, ...rest];
+}
+
+/**
  * `{ login, register }` → `Login + Register`. An unlabelled purpose still shows,
  * humanised — the enum can grow server-side and dropping it would under-report.
  */
 export function flowPurposeSummary(definition: FlowDefinition): string {
-  const purposes = Object.keys(definition.purposes ?? {});
-  const known = PURPOSE_ORDER.filter((purpose) => purposes.includes(purpose));
-  const rest = purposes.filter((purpose) => !PURPOSE_ORDER.includes(purpose)).sort();
-  return [...known, ...rest]
+  return flowPurposes(definition)
     .map((purpose) => PURPOSE_LABELS[purpose] ?? humanise(purpose))
     .join(" + ");
 }
@@ -55,14 +63,6 @@ export function flowDisplayName(definition: FlowDefinition): string {
 /** `default-login` → `Default login`: a slug as a label. Shared with the release screens. */
 export function humanise(value: string): string {
   return titleCase(value.replace(/[-_]/g, " "));
-}
-
-/**
- * Step names in the definition's own order — the author's reading order, not the
- * runtime sequence, which comes from each step's transitions.
- */
-export function flowStepNames(definition: FlowDefinition): string[] {
-  return (definition.steps ?? []).map((step) => step.name);
 }
 
 /** `submit, passkey, navigate` — the actions column of the steps table. */

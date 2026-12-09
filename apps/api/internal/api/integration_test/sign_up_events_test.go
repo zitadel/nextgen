@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -61,7 +61,7 @@ func TestUnknownIdentifierEvents(t *testing.T) {
 		if purpose == api.CreateFlowRequestPurposeRegister {
 			request.GateProofs = currentSignupProofs(t, client, flow.Response.ID, zflow)
 		}
-		resp, err := client.SubmitFlowStep(t.Context(), request, api.SubmitFlowStepParams{FlowID: flow.Response.ID, Zflow: zflow})
+		resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), request, api.SubmitFlowStepParams{FlowID: flow.Response.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 		step = resp.(*api.FlowResponseHeaders).Response.Step.Name

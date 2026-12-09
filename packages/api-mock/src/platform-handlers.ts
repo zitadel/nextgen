@@ -60,10 +60,14 @@ import {
   CreateTeamBody,
   CreateTeamQueryParams,
   CreateTeamResponse,
+  CreateTeamMembershipBody,
+  CreateTeamMembershipParams,
+  CreateTeamMembershipResponse,
   CreateUserBody,
   CreateUserQueryParams,
   CreateUserResponse,
   DeactivateTeamParams,
+  DeleteTeamMembershipParams,
   DeleteGrantParams,
   DeleteGrantQueryParams,
   DeleteUserParams,
@@ -74,9 +78,14 @@ import {
   GetUserResponse,
   QueryUsersResponse,
   QueryGrantsBody,
+  QueryTeamsBody,
+  QueryTeamsQueryParams,
+  QueryTeamsResponse,
   QueryGrantsQueryParams,
   QueryGrantsResponse,
   CreateInvitationBody,
+  CreateMyPersonalAccessTokenBody,
+  CreateMyPersonalAccessTokenResponse,
   CreateInvitationQueryParams,
   CreateInvitationResponse,
   CreateDeploymentBody,
@@ -167,6 +176,9 @@ import {
   SetVariablesBody,
   SetVariablesQueryParams,
   SetVariablesResponse,
+  ListMyPersonalAccessTokensQueryParams,
+  ListMyPersonalAccessTokensResponse,
+  RevokeMyPersonalAccessTokenParams,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { validateFlowDefinition } from "@zitadel/config/validate";
 import { getDefaultHumanUserSchema, getDefaultLoginFlow } from "@zitadel/config/defaults";
@@ -438,15 +450,15 @@ type ApplicationRevisionRecord = {
 /**
  * One operation policy (ADR 066), as the CLI's policy syncer publishes it.
  *
- * Keyed by `id`; `operation` is what dedupes a write. A project has one policy
+ * Keyed by `id`; `name` is what dedupes a write. A project has one policy
  * per operation, and every publish appends a revision beneath its id, so a
- * second `POST /policies` for the same operation revises it — which is what
+ * second `POST /policies` for the same name revises it — which is what
  * keeps the CLI's `plan`/`apply` idempotent. Revisions are oldest first.
  */
 type PolicyRecord = {
   id: string;
   projectId: string;
-  operation: string;
+  name: string;
   createdAt: string;
   seq: number;
   revisions: Array<{ revisionId: string; config: Record<string, unknown>; createdAt: string }>;
@@ -529,6 +541,22 @@ type PreviewRecord = {
  * An invitation as the server stores it: the token stays server-side, so no
  * read can return the link again.
  */
+/**
+ * A personal access token (ADR 095). The mock knows no people, so the owner is
+ * the bearer that created it: whoever presents the same bearer lists and
+ * revokes it, as the server answers a person's own.
+ */
+type PersonalAccessTokenRecord = {
+  id: string;
+  owner: string;
+  name: string;
+  scopes: string[];
+  createdAt: string;
+  expiresAt: string;
+  clientId: string | null;
+  seq: number;
+};
+
 type InvitationRecord = {
   id: string;
   projectId: string;
@@ -553,12 +581,26 @@ type TeamRecord = {
   updatedAt: string;
 };
 
+/**
+ * A user's membership of a team. The server marks a removed membership
+ * removed, which the wire's status has no value for, so the mock keeps it as
+ * `inactive`; adding the user again makes it active and keeps its `createdAt`.
+ */
+type MembershipRecord = {
+  teamId: string;
+  userId: string;
+  status: "active" | "inactive";
+  createdAt: string;
+  updatedAt: string;
+};
+
 /** A user as the server keeps it; deleting removes it. */
 type UserRecord = {
   id: string;
   projectId: string;
   schema: string;
   attributes: Record<string, unknown>;
+  status: "active" | "deactivated";
   createdAt: string;
 };
 
@@ -588,7 +630,19 @@ type GrantRecord = {
 const INVITATION_TTL_MS = 72 * 60 * 60 * 1000;
 
 const INVITATION_NOT_FOUND = errorBody("inv.not_found", "invitation not found");
+const PROJECT_LAST_OWNER = errorBody(
+  "proj.last_owner",
+  "This user is the last active member of the team that owns a project. Add another member to that team, then try again.",
+);
 const TEAM_NOT_FOUND = errorBody("team.team_not_found", "team not found");
+const TEAM_OWNS_PROJECT = errorBody(
+  "team.owns_project",
+  "the team still owns a project and cannot be deactivated while it does",
+);
+const TEAM_USER_NOT_ACTIVE = errorBody(
+  "team.user_not_active",
+  "The user is not active, so they cannot be added to the team.",
+);
 const USER_NOT_FOUND = errorBody("user.not_found", "user not found");
 const GRANT_NOT_FOUND = errorBody("grant.not_found", "grant not found");
 const SESSION_NOT_FOUND = errorBody("sess.not_found", "The session was not found");
@@ -606,7 +660,10 @@ type Store = {
   previews: Map<string, PreviewRecord>;
   policies: Map<string, PolicyRecord>;
   invitations: Map<string, InvitationRecord>;
+  personalAccessTokens: Map<string, PersonalAccessTokenRecord>;
   teams: Map<string, TeamRecord>;
+  /** Memberships, keyed by {@link membershipKey}. */
+  memberships: Map<string, MembershipRecord>;
   users: Map<string, UserRecord>;
   grants: Map<string, GrantRecord>;
   sessions: Map<string, SessionRecord>;
@@ -638,7 +695,9 @@ function makeStore(): Store {
     previews: new Map(),
     policies: new Map(),
     invitations: new Map(),
+    personalAccessTokens: new Map(),
     teams: new Map(),
+    memberships: new Map(),
     users: new Map(),
     grants: new Map(),
     sessions: new Map(),
@@ -661,6 +720,42 @@ const CLAIM_WINDOW_EXPIRED_MESSAGE =
 
 function claimWindowClosed(createdAt: string): boolean {
   return Date.now() - new Date(createdAt).getTime() > CLAIM_WINDOW_MS;
+}
+
+/**
+ * Some of the scopes a person's token can be used with, as the MCP endpoint's
+ * metadata lists them: the server lists every one `api.PersonScopes` holds.
+ */
+const PERSON_SCOPES = [
+  "project.read",
+  "deployment.read",
+  "release.read",
+  "personal_access_token.create",
+  "personal_access_token.read",
+  "personal_access_token.delete",
+];
+
+/** How every personal access token starts (ADR 095 §4). */
+const PERSONAL_ACCESS_TOKEN_PREFIX = "zpat_";
+
+/** The longest a personal access token may live (ADR 095 §3). */
+const PERSONAL_ACCESS_TOKEN_MAX_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
+
+/**
+ * A personal access token as the API answers it: its record, never its token.
+ *
+ * @param token - The stored token.
+ * @returns The wire shape.
+ */
+function personalAccessTokenResponse(token: PersonalAccessTokenRecord) {
+  return {
+    id: token.id,
+    name: token.name,
+    scopes: token.scopes,
+    created_at: token.createdAt,
+    expires_at: token.expiresAt,
+    client_id: token.clientId,
+  };
 }
 
 /** Extract a bearer token from the Authorization header, or "" when absent. */
@@ -862,7 +957,7 @@ function policyResponse(
     id: record.id,
     revision_id: revision.revisionId,
     project_id: record.projectId,
-    operation: record.operation,
+    policy: record.name,
     config: revision.config,
     created_at: record.createdAt,
     updated_at: revision.createdAt,
@@ -872,7 +967,7 @@ function policyResponse(
 /** The newest revision of a policy; a stored policy always has one. */
 /**
  * The violation the template's config rule `min_length_not_above_max_length`
- * (internal/policy/templates/auth.factor.password.set.json) reports.
+ * (internal/policy/templates/password.json) reports.
  */
 const MIN_ABOVE_MAX_VIOLATION = {
   config_rule: "min_length_not_above_max_length",
@@ -890,18 +985,18 @@ function policyRuleViolated(config: Record<string, unknown>): boolean {
 }
 
 /**
- * Publish config as the operation's newest revision, creating the policy on
+ * Publish config as the newest revision of the named policy, creating the policy on
  * the first publish. With `reuseUnchanged`, a config equal to the newest
  * revision's reuses it, as a release build does.
  */
 function publishPolicyRevision(
   projectId: string,
-  operation: string,
+  name: string,
   config: Record<string, unknown>,
   { reuseUnchanged = false }: { reuseUnchanged?: boolean } = {},
 ): { record: PolicyRecord; revision: PolicyRecord["revisions"][number] } {
   const existing = [...store.policies.values()].find(
-    (record) => record.projectId === projectId && record.operation === operation,
+    (record) => record.projectId === projectId && record.name === name,
   );
   if (reuseUnchanged && existing) {
     const newest = newestRevision(existing);
@@ -916,7 +1011,7 @@ function publishPolicyRevision(
     : {
         id: `pol_${shortId()}`,
         projectId,
-        operation,
+        name,
         createdAt: now,
         seq: ++store.lastSeq,
         revisions: [revision],
@@ -926,11 +1021,11 @@ function publishPolicyRevision(
 }
 
 /**
- * The publish body as the server decodes it: one branch per operation, each
+ * The publish body as the server decodes it: one branch per policy, each
  * with its own closed config, while an extra top-level key (the file's
  * `$schema`) is ignored.
  */
-const PublishPolicyLooseBody = z.discriminatedUnion("operation", [
+const PublishPolicyLooseBody = z.discriminatedUnion("policy", [
   clientAdmitPolicyFileSchema.loose(),
   passwordSetPolicyFileSchema.loose(),
   userCreatePolicyFileSchema.loose(),
@@ -943,9 +1038,9 @@ const [clientAdmitEvaluateBody, passwordSetEvaluateBody, userCreateEvaluateBody]
  * The evaluate body as the server decodes it. The generated schema is not
  * strict (orval's `strict.body: false`), so it would drop an unknown key the
  * server refuses with `req.invalid`: `config`, `input` and `facts` are closed
- * here, per operation, while an extra top-level key is ignored, as on publish.
+ * here, per policy, while an extra top-level key is ignored, as on publish.
  */
-const EvaluatePolicyStrictBody = z.discriminatedUnion("operation", [
+const EvaluatePolicyStrictBody = z.discriminatedUnion("policy", [
   clientAdmitEvaluateBody.extend({
     config: clientAdmitPolicyFileSchema.shape.config,
     input: z.strictObject(clientAdmitEvaluateBody.shape.input.shape),
@@ -1266,6 +1361,37 @@ export function expireInvitation(invitationId: string): void {
   }
 }
 
+/**
+ * Deactivates a user, as deactivating the team that owns their lifecycle
+ * would; the API has no call that does it. The server then refuses to add
+ * them to a team (`team.user_not_active`).
+ *
+ * @param userId - The user to deactivate.
+ */
+export function deactivateUser(userId: string): void {
+  const user = store.users.get(userId);
+  if (user) {
+    store.users.set(userId, { ...user, status: "deactivated" });
+  }
+}
+
+/**
+ * Makes a team own its own project, as claiming the project would. Its last
+ * active member can then not be removed (`proj.last_owner`).
+ *
+ * @param teamId - The team to make the project's owner.
+ */
+export function ownProject(teamId: string): void {
+  const team = store.teams.get(teamId);
+  if (team) {
+    store.claims.set(team.projectId, {
+      teamId: team.id,
+      claimedAt: nowIso(),
+      dashboardUrl: `https://dashboard.example.com/teams/${team.id}`,
+    });
+  }
+}
+
 /** Backdates the project past the claim window, for window-expiry tests. */
 export function expireClaimWindow(projectId: string): void {
   const project = store.projects.get(projectId);
@@ -1431,7 +1557,7 @@ function bundleResourceHandle(kind: string, resource: Record<string, unknown>): 
     return typeof resource.slug === "string" ? resource.slug : "application";
   }
   if (kind === "policy") {
-    return typeof resource.operation === "string" ? resource.operation : "policy";
+    return typeof resource.policy === "string" ? resource.policy : "policy";
   }
   return "default";
 }
@@ -2297,7 +2423,7 @@ function userResponse(user: UserRecord): Record<string, unknown> {
     metadata: {
       created_at: user.createdAt,
       updated_at: user.createdAt,
-      status: "active",
+      status: user.status,
       lifecycle_owner_team_id: null,
     },
   };
@@ -2344,9 +2470,10 @@ type QueryFilter = {
  *
  * @param actual - The stored value, or null when the record has none.
  * @param filter - The criterion, already checked by `filterRefusal`; a null value matches a missing one.
+ * @param rule - The field's rule, when it says `equals` folds case too.
  * @returns Whether the record passes.
  */
-function passesFilter(actual: string | null, filter: QueryFilter): boolean {
+function passesFilter(actual: string | null, filter: QueryFilter, rule?: FilterRule): boolean {
   if (filter.value === null) {
     return actual === null;
   }
@@ -2361,7 +2488,7 @@ function passesFilter(actual: string | null, filter: QueryFilter): boolean {
   const wanted = expected.toLowerCase();
   switch (filter.operation) {
     case "equals":
-      return actual === expected;
+      return rule?.foldsCase === true ? folded === wanted : actual === expected;
     case "contains":
       return folded.includes(wanted);
     case "not_contains":
@@ -2386,6 +2513,8 @@ type FilterRule = {
   once?: boolean;
   nullable?: boolean;
   values?: readonly string[];
+  /** Whether `equals` folds case, as the contract states of a team's `name`. */
+  foldsCase?: boolean;
 };
 
 /** Every operation, for a field the server answers them all on. */
@@ -2416,28 +2545,43 @@ const USER_FILTER_RULES: Readonly<Record<string, FilterRule>> = {
   lifecycle_owner_team_id: { allowed: ALL_OPERATIONS },
 };
 
-/** A timestamp filter on a grant, as `internal/service/list.go` compares one. */
-const GRANT_TIMESTAMP_RULE: FilterRule = {
+/** A timestamp filter, as `internal/service/list.go` compares one. */
+const TIMESTAMP_RULE: FilterRule = {
   allowed: ["equals", "less_than", "greater_than", "greater_than_or_equal"],
   unimplemented: ["not_equals", "less_than_or_equal"],
 };
 
-/** A principal id filter on a grant, as `internal/service/list.go` matches text. */
-const GRANT_PRINCIPAL_RULE: FilterRule = {
+/** A text filter, as `internal/service/list.go` matches one. */
+const TEXT_RULE: FilterRule = {
   allowed: ["equals", "contains"],
   unimplemented: ["not_equals", "not_contains"],
 };
 
 /** What the grant list accepts, as `internal/service/grant.go` builds its filters. */
 const GRANT_FILTER_RULES: Readonly<Record<string, FilterRule>> = {
-  created_at: GRANT_TIMESTAMP_RULE,
-  expires_at: { ...GRANT_TIMESTAMP_RULE, nullable: true },
-  user_id: GRANT_PRINCIPAL_RULE,
-  team_id: GRANT_PRINCIPAL_RULE,
+  created_at: TIMESTAMP_RULE,
+  expires_at: { ...TIMESTAMP_RULE, nullable: true },
+  user_id: TEXT_RULE,
+  team_id: TEXT_RULE,
   relation: {
     allowed: ["equals"],
     unimplemented: ["not_equals", "contains", "not_contains"],
     values: ["viewer", "editor", "admin"],
+  },
+};
+
+/**
+ * What the team list accepts, as `internal/service/team.go` builds its filters:
+ * `created_at` as a timestamp, `name` as text whose `equals` folds case, and
+ * `status` by `equals` on its two values.
+ */
+const TEAM_FILTER_RULES: Readonly<Record<string, FilterRule>> = {
+  created_at: TIMESTAMP_RULE,
+  name: { ...TEXT_RULE, foldsCase: true },
+  status: {
+    allowed: ["equals"],
+    unimplemented: ["not_equals"],
+    values: ["active", "deactivated"],
   },
 };
 
@@ -2489,8 +2633,8 @@ function filterRefusal(
 
 /**
  * A user's value for a filter or sort field, as the server reads it. The mock
- * keeps no team memberships and no lifecycle owners, so `team_id` and
- * `lifecycle_owner_team_id` read as null and match no `equals`.
+ * keeps no lifecycle owners, so `lifecycle_owner_team_id` reads as null and
+ * matches no `equals`; `team_id` is read where users are queried.
  *
  * @param user - The user.
  * @param field - The filter or sort field.
@@ -2509,10 +2653,68 @@ function userField(user: UserRecord, field: string): string | null {
     case "schema_object_type":
       return store.schemas.get(user.schema)?.objectType ?? "";
     case "status":
-      return "active";
+      return user.status;
     default:
       return null;
   }
+}
+
+/**
+ * A team's value for a filter or sort field.
+ *
+ * @param team - The team.
+ * @param field - The filter or sort field.
+ * @returns The value.
+ */
+function teamField(team: TeamRecord, field: string): string {
+  switch (field) {
+    case "created_at":
+      return team.createdAt;
+    case "name":
+      return team.name;
+    default:
+      return team.status;
+  }
+}
+
+/**
+ * Whether a user leaving a team, or every team, leaves a project with no
+ * owner, as `ensureProjectOwnerRemains` in `internal/service` refuses it: the
+ * user is the one active member, who is an active user, of a team that owns
+ * a project.
+ *
+ * @param userId - The user who leaves.
+ * @param teamId - The one team they leave, or undefined when they leave every team.
+ * @returns Whether a project would be left without an owner.
+ */
+function leavesNoOwner(userId: string, teamId?: string): boolean {
+  return [...store.claims.values()].some((claim) => {
+    if (teamId !== undefined && claim.teamId !== teamId) {
+      return false;
+    }
+    const active = [...store.memberships.values()].filter((membership) => {
+      return (
+        membership.teamId === claim.teamId &&
+        membership.status === "active" &&
+        store.users.get(membership.userId)?.status === "active"
+      );
+    });
+    return active.length === 1 && active[0]?.userId === userId;
+  });
+}
+
+/** How many of a user's teams a query embeds before it marks the list truncated. */
+const EMBEDDED_TEAMS = 10;
+
+/**
+ * The key a membership is kept under: its team and its user.
+ *
+ * @param teamId - The team.
+ * @param userId - The user.
+ * @returns The key.
+ */
+function membershipKey(teamId: string, userId: string): string {
+  return `${teamId}/${userId}`;
 }
 
 /**
@@ -3648,7 +3850,11 @@ export function setupPlatformHandlers() {
         })
         .filter((user) => {
           return (body.data.filter ?? []).every((filter) => {
-            return passesFilter(userField(user, filter.field), filter);
+            if (filter.field !== "team_id") {
+              return passesFilter(userField(user, filter.field), filter);
+            }
+            const membership = store.memberships.get(membershipKey(String(filter.value), user.id));
+            return passesFilter(membership?.status === "active" ? membership.teamId : null, filter);
           });
         })
         .sort((a, b) => {
@@ -3665,9 +3871,34 @@ export function setupPlatformHandlers() {
       const out = parseOut(QueryUsersResponse, {
         users: paged.page.map((user) => {
           const read = userResponse(user);
+          const teams = [...store.memberships.values()]
+            .filter((membership) => {
+              return membership.userId === user.id && membership.status === "active";
+            })
+            .flatMap((membership) => {
+              const team = store.teams.get(membership.teamId);
+              return team === undefined ? [] : [{ membership, team }];
+            })
+            .sort((a, b) => {
+              return a.team.name.localeCompare(b.team.name) || a.team.id.localeCompare(b.team.id);
+            })
+            .map(({ membership, team }) => {
+              return {
+                id: team.id,
+                name: team.name,
+                membership_status: membership.status,
+                created_at: membership.createdAt,
+                updated_at: membership.updatedAt,
+              };
+            });
           return {
             ...read,
-            ...(expand.includes("teams") ? { teams: [] } : {}),
+            ...(expand.includes("teams")
+              ? {
+                  teams: teams.slice(0, EMBEDDED_TEAMS),
+                  teams_truncated: teams.length > EMBEDDED_TEAMS,
+                }
+              : {}),
             ...(expand.includes("lifecycle_owner_team")
               ? { metadata: { ...(read.metadata as object), lifecycle_owner_team: null } }
               : {}),
@@ -4033,7 +4264,7 @@ export function setupPlatformHandlers() {
       if (!body.ok) {
         return body.response;
       }
-      const { operation, config } = body.data;
+      const { policy, config } = body.data;
       if (policyRuleViolated(config)) {
         return HttpResponse.json(
           errorBody("pol.invalid", "policy: invalid", {
@@ -4042,7 +4273,7 @@ export function setupPlatformHandlers() {
           { status: 400 },
         );
       }
-      const { record, revision } = publishPolicyRevision(query.data.project_id, operation, config);
+      const { record, revision } = publishPolicyRevision(query.data.project_id, policy, config);
 
       const out = parseOut(PublishPolicyResponse, policyResponse(record, revision));
       if (!out.ok) {
@@ -4075,12 +4306,12 @@ export function setupPlatformHandlers() {
         );
       }
       const decision = ((evaluation) => {
-        switch (evaluation.operation) {
-          case "auth.client.admit":
+        switch (evaluation.policy) {
+          case "client_admission":
             return evaluateClientAdmit(evaluation.config, evaluation.input.client_id);
-          case "user.create":
+          case "sign_up":
             return evaluateUserCreate(evaluation.config, evaluation.input.solved_challenge);
-          case "auth.factor.password.set":
+          case "password":
             return evaluatePasswordSet(evaluation.config, evaluation.input.password, {
               self_service: evaluation.facts?.self_service ?? true,
               history_matches: evaluation.facts?.history_matches ?? [],
@@ -4102,7 +4333,7 @@ export function setupPlatformHandlers() {
       // First published first; `seq` stands in for created_at.
       const records = [...store.policies.values()]
         .filter((record) => record.projectId === query.data.project_id)
-        .filter((record) => !query.data.operation || record.operation === query.data.operation)
+        .filter((record) => !query.data.policy || record.name === query.data.policy)
         .sort((a, b) => a.seq - b.seq);
       const paged = pageOf(records, query.data.limit, query.data.page_token);
       if (!paged.ok) {
@@ -4497,6 +4728,138 @@ export function setupPlatformHandlers() {
       store.invitations.delete(invitation.id);
       return new HttpResponse(null, { status: 204 });
     }),
+
+    // The platform issuer as a client finds it (RFC 9728, RFC 8414): enough
+    // for `zitadel login` to know where to send the person. The mock signs
+    // nobody in; a browser that would is the CLI's own unit tests' to fake.
+    http.get("*/.well-known/oauth-protected-resource/api/v1/mcp", ({ request }) => {
+      const origin = new URL(request.url).origin;
+      return HttpResponse.json({
+        resource: `${origin}/api/v1/mcp`,
+        authorization_servers: [`${origin}/oauth`],
+        scopes_supported: PERSON_SCOPES,
+      });
+    }),
+    http.get("*/.well-known/oauth-authorization-server/oauth", ({ request }) => {
+      const issuer = `${new URL(request.url).origin}/oauth`;
+      return HttpResponse.json({
+        issuer,
+        authorization_endpoint: `${issuer}/authorize`,
+        token_endpoint: `${issuer}/token`,
+        response_types_supported: ["code"],
+        grant_types_supported: ["authorization_code", "refresh_token"],
+        code_challenge_methods_supported: ["S256"],
+        token_endpoint_auth_methods_supported: ["none", "client_secret_basic"],
+        authorization_response_iss_parameter_supported: true,
+        client_id_metadata_document_supported: true,
+      });
+    }),
+
+    http.post("*/users/me/personal_access_tokens", async ({ request }) => {
+      const owner = bearerToken(request);
+      if (owner === "") {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      // ADR 095 §5: a PAT never creates a PAT. The server's security handler
+      // refuses it before the operation, as it refuses any credential the
+      // operation does not take.
+      if (owner.startsWith(PERSONAL_ACCESS_TOKEN_PREFIX)) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const raw = await readJson(request);
+      if (raw === null) {
+        return HttpResponse.json(INVALID_JSON, { status: 400 });
+      }
+      const body = parse(CreateMyPersonalAccessTokenBody, raw);
+      if (!body.ok) {
+        return body.response;
+      }
+      // Mirrors domain.NewPersonalAccessToken: a future expiry at most 90 days
+      // away, and never the create scope.
+      const expiresAt = Date.parse(body.data.expires_at);
+      const now = Date.now();
+      if (
+        Number.isNaN(expiresAt) ||
+        expiresAt <= now ||
+        expiresAt > now + PERSONAL_ACCESS_TOKEN_MAX_LIFETIME_MS ||
+        body.data.scopes.includes("personal_access_token.create")
+      ) {
+        return HttpResponse.json(
+          errorBody("tkn.pat_invalid", "the personal access token cannot be created"),
+          { status: 400 },
+        );
+      }
+      const id = `tkn_${shortId()}`;
+      const record: PersonalAccessTokenRecord = {
+        id,
+        owner,
+        name: body.data.name.trim(),
+        scopes: [...new Set(body.data.scopes)].sort(),
+        createdAt: new Date(now).toISOString(),
+        expiresAt: new Date(expiresAt).toISOString(),
+        clientId: null,
+        seq: ++store.lastSeq,
+      };
+      store.personalAccessTokens.set(id, record);
+      const out = parseOut(CreateMyPersonalAccessTokenResponse, {
+        ...personalAccessTokenResponse(record),
+        token: `${PERSONAL_ACCESS_TOKEN_PREFIX}${id.slice("tkn_".length)}_${randomBytes(32).toString("base64url")}`,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data, { status: 201 });
+    }),
+
+    http.get("*/users/me/personal_access_tokens", ({ request }) => {
+      const owner = bearerToken(request);
+      if (owner === "") {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const query = parse(ListMyPersonalAccessTokensQueryParams, listQueryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const tokens = [...store.personalAccessTokens.values()]
+        .filter((token) => token.owner === owner)
+        .sort((a, b) => b.seq - a.seq);
+      const paged = pageOf(tokens, query.data.limit, query.data.page_token);
+      if (!paged.ok) {
+        return paged.response;
+      }
+      const out = parseOut(ListMyPersonalAccessTokensResponse, {
+        personal_access_tokens: paged.page.map(personalAccessTokenResponse),
+        next_page_token: paged.next ?? null,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.delete(
+      "*/users/me/personal_access_tokens/:personal_access_token_id",
+      ({ params, request }) => {
+        const owner = bearerToken(request);
+        if (owner === "") {
+          return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+        }
+        const path = parse(RevokeMyPersonalAccessTokenParams, params);
+        if (!path.ok) {
+          return path.response;
+        }
+        // Someone else's token is answered as no token at all.
+        const token = store.personalAccessTokens.get(path.data.personal_access_token_id);
+        if (token === undefined || token.owner !== owner) {
+          return HttpResponse.json(
+            errorBody("tkn.pat_not_found", "personal access token not found"),
+            { status: 404 },
+          );
+        }
+        store.personalAccessTokens.delete(token.id);
+        return new HttpResponse(null, { status: 204 });
+      },
+    ),
     http.post("*/teams", async ({ request }) => {
       const query = parse(CreateTeamQueryParams, queryRecord(request));
       if (!query.ok) {
@@ -4538,6 +4901,144 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(out.data, { status: 201 });
     }),
 
+    http.post("*/teams/query", async ({ request }) => {
+      const query = parse(QueryTeamsQueryParams, queryRecord(request));
+      if (!query.ok) {
+        return query.response;
+      }
+      const projectId = query.data.project_id ?? bearerProjectId(request);
+      if (projectId === undefined) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const auth = projectRefusal(request, projectId);
+      if (auth !== undefined) {
+        return auth;
+      }
+      const body = parse(QueryTeamsBody, (await readJson(request)) ?? {});
+      if (!body.ok) {
+        return body.response;
+      }
+      const refusal = filterRefusal(body.data.filter, TEAM_FILTER_RULES);
+      if (refusal !== undefined) {
+        return refusal;
+      }
+      const sortField = body.data.sorting?.field ?? "created_at";
+      const direction = body.data.sorting?.direction === "desc" ? -1 : 1;
+      const teams = [...store.teams.values()]
+        .filter((team) => {
+          return team.projectId === projectId;
+        })
+        .filter((team) => {
+          return (body.data.filter ?? []).every((filter) => {
+            return passesFilter(
+              teamField(team, filter.field),
+              filter,
+              TEAM_FILTER_RULES[filter.field],
+            );
+          });
+        })
+        .sort((a, b) => {
+          const order =
+            teamField(a, sortField).localeCompare(teamField(b, sortField)) ||
+            a.id.localeCompare(b.id);
+          return direction * order;
+        });
+      const paged = pageOf(teams, body.data.limit, body.data.page_token ?? undefined);
+      if (!paged.ok) {
+        return paged.response;
+      }
+      const out = parseOut(QueryTeamsResponse, {
+        teams: paged.page.map(teamResponse),
+        next_page_token: paged.next ?? null,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
+    }),
+
+    http.post("*/teams/:team_id/memberships", async ({ params, request }) => {
+      const path = parse(CreateTeamMembershipParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      if (bearerProjectId(request) === undefined) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const body = parse(CreateTeamMembershipBody, await readJson(request));
+      if (!body.ok) {
+        return body.response;
+      }
+      const team = store.teams.get(path.data.team_id);
+      if (
+        team === undefined ||
+        team.projectId !== bearerProjectId(request) ||
+        team.status !== "active"
+      ) {
+        return HttpResponse.json(TEAM_NOT_FOUND, { status: 404 });
+      }
+      const user = store.users.get(body.data.user_id);
+      if (user === undefined || user.projectId !== bearerProjectId(request)) {
+        return HttpResponse.json(USER_NOT_FOUND, { status: 404 });
+      }
+      if (user.status !== "active") {
+        return HttpResponse.json(TEAM_USER_NOT_ACTIVE, { status: 409 });
+      }
+      const key = membershipKey(team.id, user.id);
+      const existing = store.memberships.get(key);
+      const now = nowIso();
+      const membership: MembershipRecord =
+        existing?.status === "active"
+          ? existing
+          : {
+              teamId: team.id,
+              userId: user.id,
+              status: "active",
+              createdAt: existing?.createdAt ?? now,
+              updatedAt: now,
+            };
+      store.memberships.set(key, membership);
+      const out = parseOut(CreateTeamMembershipResponse, {
+        team_id: membership.teamId,
+        user_id: membership.userId,
+        status: membership.status,
+        created_at: membership.createdAt,
+        updated_at: membership.updatedAt,
+      });
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data, { status: 201 });
+    }),
+
+    http.delete("*/teams/:team_id/memberships/:user_id", ({ params, request }) => {
+      const path = parse(DeleteTeamMembershipParams, params);
+      if (!path.ok) {
+        return path.response;
+      }
+      if (bearerProjectId(request) === undefined) {
+        return HttpResponse.json(UNAUTHORIZED, { status: 401 });
+      }
+      const team = store.teams.get(path.data.team_id);
+      if (team === undefined || team.projectId !== bearerProjectId(request)) {
+        return HttpResponse.json(TEAM_NOT_FOUND, { status: 404 });
+      }
+      const user = store.users.get(path.data.user_id);
+      if (user === undefined || user.projectId !== bearerProjectId(request)) {
+        return HttpResponse.json(USER_NOT_FOUND, { status: 404 });
+      }
+      const key = membershipKey(team.id, user.id);
+      const membership = store.memberships.get(key);
+      if (membership === undefined || membership.status !== "active") {
+        return new HttpResponse(null, { status: 204 });
+      }
+      if (leavesNoOwner(user.id, team.id)) {
+        return HttpResponse.json(PROJECT_LAST_OWNER, { status: 409 });
+      }
+      store.memberships.set(key, { ...membership, status: "inactive", updatedAt: nowIso() });
+      return new HttpResponse(null, { status: 204 });
+    }),
+
     http.get("*/teams/:team_id", ({ params, request }) => {
       const path = parse(GetTeamParams, params);
       if (!path.ok) {
@@ -4572,7 +5073,23 @@ export function setupPlatformHandlers() {
       if (team.status === "deactivated") {
         return new HttpResponse(null, { status: 204 });
       }
-      store.teams.set(team.id, { ...team, status: "deactivated", updatedAt: nowIso() });
+      const ownsAProject = [...store.claims.values()].some((claim) => {
+        return claim.teamId === team.id;
+      });
+      if (ownsAProject) {
+        return HttpResponse.json(TEAM_OWNS_PROJECT, { status: 409 });
+      }
+      const deactivatedAt = nowIso();
+      store.teams.set(team.id, { ...team, status: "deactivated", updatedAt: deactivatedAt });
+      for (const membership of store.memberships.values()) {
+        if (membership.teamId === team.id && membership.status === "active") {
+          store.memberships.set(membershipKey(team.id, membership.userId), {
+            ...membership,
+            status: "inactive",
+            updatedAt: deactivatedAt,
+          });
+        }
+      }
       return new HttpResponse(null, { status: 204 });
     }),
 
@@ -4611,6 +5128,7 @@ export function setupPlatformHandlers() {
         projectId: query.data.project_id,
         schema: body.data.schema,
         attributes: body.data.attributes,
+        status: "active",
         createdAt: nowIso(),
       };
       store.users.set(user.id, user);
@@ -4660,7 +5178,15 @@ export function setupPlatformHandlers() {
       if (user === undefined || user.projectId !== bearerProjectId(request)) {
         return new HttpResponse(null, { status: 204 });
       }
+      if (leavesNoOwner(user.id)) {
+        return HttpResponse.json(PROJECT_LAST_OWNER, { status: 409 });
+      }
       store.users.delete(user.id);
+      for (const membership of store.memberships.values()) {
+        if (membership.userId === user.id) {
+          store.memberships.delete(membershipKey(membership.teamId, user.id));
+        }
+      }
       for (const grant of store.grants.values()) {
         if ("user_id" in grant.principal && grant.principal.user_id === user.id) {
           store.grants.delete(grant.id);

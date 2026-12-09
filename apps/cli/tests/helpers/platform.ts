@@ -1,6 +1,8 @@
 import {
   acceptInvitation,
   expireInvitation,
+  ownProject,
+  deactivateUser,
   rejectInvitation,
   completeClaimChallenge,
   resetPlatformStore,
@@ -249,6 +251,14 @@ export interface PlatformMock {
   mintsAHostileInvitation(): string;
 
   /**
+   * Answers every personal access token create and list with one token whose
+   * id and name hold a terminal escape sequence, as a server could send them.
+   *
+   * @returns The name it will answer with.
+   */
+  servesAHostilePersonalAccessToken(): string;
+
+  /**
    * Answers every invitation read and list with one invitation whose name holds
    * a terminal escape sequence, as an administrator could have typed it.
    *
@@ -277,6 +287,22 @@ export interface PlatformMock {
    * @param invitationId - The invitation to expire.
    */
   expiresInvitation(invitationId: string): void;
+
+  /**
+   * Makes the team own a project, as claiming one would, so the server
+   * refuses to remove its last active member.
+   *
+   * @param teamId - The team to make an owner.
+   */
+  teamOwnsAProject(teamId: string): void;
+
+  /**
+   * Deactivates the user, as deactivating the team that owns their lifecycle
+   * would, so the server refuses to add them to a team.
+   *
+   * @param userId - The user to deactivate.
+   */
+  userIsDeactivated(userId: string): void;
 
   /** Drops any arranged failure, so the platform answers normally again. */
   recovers(): void;
@@ -459,8 +485,8 @@ export function usePlatformMock(): PlatformMock {
       const isSignupPolicy = (policy: unknown) =>
         typeof policy === "object" &&
         policy !== null &&
-        "operation" in policy &&
-        policy.operation === "user.create";
+        "policy" in policy &&
+        policy.policy === "sign_up";
       // A handler that answers nothing leaves the request to the platform's own.
       server.use(
         http.post("*/policies/evaluate", async ({ request }) => {
@@ -757,6 +783,33 @@ export function usePlatformMock(): PlatformMock {
       );
     },
 
+    servesAHostilePersonalAccessToken() {
+      const name = "CI\u001b[2Jwiped";
+      const token = {
+        id: "tkn_hostile",
+        name,
+        scopes: ["project.read"],
+        created_at: "2026-12-02T10:00:00Z",
+        expires_at: "2027-01-01T10:00:00Z",
+        client_id: "https://cli.example/\u001b[2Jwiped",
+      };
+      server.use(
+        http.post("*/users/me/personal_access_tokens", () => {
+          return HttpResponse.json(
+            { ...token, token: "zpat_hostile_\u001b[2Jwiped" },
+            { status: 201 },
+          );
+        }),
+        http.get("*/users/me/personal_access_tokens", () => {
+          return HttpResponse.json({ personal_access_tokens: [token], next_page_token: null });
+        }),
+        http.delete("*/users/me/personal_access_tokens/:id", () => {
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      return name;
+    },
+
     mintsAHostileInvitation() {
       const link = "https://console.example.com/invitations/accept#token=\u001b[2Jwiped";
       server.use(
@@ -797,6 +850,14 @@ export function usePlatformMock(): PlatformMock {
 
     expiresInvitation(invitationId) {
       expireInvitation(invitationId);
+    },
+
+    teamOwnsAProject(teamId) {
+      ownProject(teamId);
+    },
+
+    userIsDeactivated(userId) {
+      deactivateUser(userId);
     },
 
     recovers() {

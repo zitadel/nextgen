@@ -80,8 +80,9 @@ What `<zitadel-login>` handles for you:
   follows `prefers-color-scheme`).
 - Mandatory gates (terms, captcha) enforced before submit.
 - Output sanitised before injection with the browser's `Element.setHTML()`, or DOMPurify (loaded on demand) where the browser lacks it: safe HTML plus the `<zl-*>` atoms and the attributes their manifests declare.
-- Stateless server: the `_zflow` HttpOnly cookie is the source of truth
-  between requests; every call runs with `credentials: "include"`.
+- Stateless server: each flow's HttpOnly `_zflow_{flow_id}` cookie is the
+  source of truth between requests; every call runs with
+  `credentials: "include"`.
 
 ### React / Astro / Next
 
@@ -356,6 +357,18 @@ a client nobody registered, which is known by the metadata document it
 publishes, the summary also shows the host that serves that document, and a
 warning when the answer goes to a program on the visitor's own device.
 
+Every step of such a flow knows the client that asks, as `client` in the
+template context (`client.name`, `client.redirect_host`, `client.first_party`;
+`null` in any other flow), and a text names it through `{client}`. The first
+step says which application the visitor signs in to: where `locales` has a
+`<step>.description.client` text, it replaces the step's description, as
+"to continue to Acme Reports" does on `identifier`, `register` and
+`choose-register`. A `<step>.description` you wrote yourself stays as it is
+until you write its `.client` text too, and a `.client` text set to `""`
+keeps the built-in description, under `en` for every language. The name is
+the client's own text; only the consent step shows the host that proves who
+asks.
+
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.
 
@@ -375,6 +388,11 @@ resolves, so a sign-in, a sign-out elsewhere or a recovered outage shows after
 the next load. An app that signs out in place moves focus in
 its `zitadel-signout` listener, since the menu that held it is gone. Uses the
 same token adoption as `<zitadel-login>` (`applyBaseTokens`).
+
+When loading the session or signing out fails with anything other than the
+backend's no-session answer, it fires `zitadel-session-error` with `{ status?,
+code?, message, phase }`, where `phase` is `"load"` or `"signout"`. The session
+card keeps its surface and shows the error; the avatar menu stays hidden.
 
 | Property | Type | Notes |
 | --- | --- | --- |

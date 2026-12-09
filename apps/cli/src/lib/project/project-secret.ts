@@ -1,9 +1,7 @@
-import { mkdir, readFile, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
-import { isErrno } from "@/lib/errno";
-import { pathExistsStrict } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import { parseJsonObject, stableStringify } from "@/lib/json";
 
 import { SecretFile } from "./secret-file";
@@ -67,7 +65,7 @@ export class ProjectSecret {
    * @returns `true` when the file exists.
    */
   static async exists(cwd: string): Promise<boolean> {
-    return pathExistsStrict(join(cwd, PATH));
+    return (await Folder.of(cwd).stat(PATH)) !== undefined;
   }
 
   /**
@@ -81,35 +79,32 @@ export class ProjectSecret {
    * @throws {Error} When the file lacks a required field.
    */
   static async read(cwd: string): Promise<ProjectSecret> {
-    try {
-      const secret = parseJsonObject(await readFile(join(cwd, PATH), "utf8"), PATH);
-      if (
-        typeof secret.project_id !== "string" ||
-        typeof secret.project_secret !== "string" ||
-        typeof secret.preview_secret !== "string" ||
-        !Array.isArray(secret.preview_origins)
-      ) {
-        throw new Error(".zitadel/secret is missing required fields");
-      }
-      // primary_origins was added with kinded origins; older secrets only have
-      // preview_origins. A missing array reads as empty so doctor --fix can
-      // still rebuild from the rest of the file.
-      if (secret.primary_origins === undefined) {
-        secret.primary_origins = [];
-      }
-      if (!Array.isArray(secret.primary_origins)) {
-        throw new Error(".zitadel/secret is missing required fields");
-      }
-      return new ProjectSecret(cwd, secret as ProjectSecretData);
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        throw new ZitadelError("E_VALIDATION", ".zitadel/secret was not found", {
-          hint: "Run `zitadel doctor --fix` to restore the project secret from .env.development.local.",
-          nextCommands: [{ id: "doctor", flags: { fix: true } }],
-        });
-      }
-      throw error;
+    const text = await Folder.of(cwd).readIfExists(PATH, { credential: true });
+    if (text === undefined) {
+      throw new ZitadelError("E_VALIDATION", ".zitadel/secret was not found", {
+        hint: "Run `zitadel doctor --fix` to restore the project secret from .env.development.local.",
+        nextCommands: [{ id: "doctor", flags: { fix: true } }],
+      });
     }
+    const secret = parseJsonObject(text, PATH);
+    if (
+      typeof secret.project_id !== "string" ||
+      typeof secret.project_secret !== "string" ||
+      typeof secret.preview_secret !== "string" ||
+      !Array.isArray(secret.preview_origins)
+    ) {
+      throw new Error(".zitadel/secret is missing required fields");
+    }
+    // primary_origins was added with kinded origins; older secrets only have
+    // preview_origins. A missing array reads as empty so doctor --fix can
+    // still rebuild from the rest of the file.
+    if (secret.primary_origins === undefined) {
+      secret.primary_origins = [];
+    }
+    if (!Array.isArray(secret.primary_origins)) {
+      throw new Error(".zitadel/secret is missing required fields");
+    }
+    return new ProjectSecret(cwd, secret as ProjectSecretData);
   }
 
   /**
@@ -133,12 +128,10 @@ export class ProjectSecret {
    * it, so a claim does not churn the file's formatting or loosen the
    * permissions `doctor` asserts.
    *
+   * @throws `ELINK` when `.zitadel/secret` or a folder on its path is a link.
    */
   async write(): Promise<void> {
-    const path = join(this.cwd, PATH);
-    await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
-    await new SecretFile(tmp).write(`${stableStringify(this.data)}\n`);
-    await rename(tmp, path);
+    await Folder.of(this.cwd).mkdir(dirname(PATH), { private: true });
+    await new SecretFile(join(this.cwd, PATH), this.cwd).write(`${stableStringify(this.data)}\n`);
   }
 }

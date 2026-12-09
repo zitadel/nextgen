@@ -249,3 +249,10 @@ through, so on `localhost` an SPA and the Console still shared a slot.
   shares the app's project, that sign-in or sign-out also signs the Console out
   in this browser.
 - The browser holds one more cookie per project signed in on a host.
+
+## Amendment (2026-12-02): a flow cookie per flow
+
+`_zflow` is no longer one per host: each flow has its own `_zflow_{flow_id}`,
+and a browser keeps at most three
+([ADR 081, amendment of 2026-12-02](081-customer-hosted-login-and-oidc-provider.md#amendment-2026-12-02-83-a-cookie-per-flow)).
+`_zsso` stays one per host.

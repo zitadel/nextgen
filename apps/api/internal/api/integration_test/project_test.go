@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -38,6 +38,10 @@ func actionNames(actions []domain.FlowStepAction) []string {
 type stubFlowService struct{}
 
 func (stubFlowService) Resolve(_ context.Context, _ service.ResolveFlowRequest) (*domain.FlowDefinition, error) {
+	return nil, nil
+}
+
+func (stubFlowService) AdmitAuthRequest(_ context.Context, _ service.AdmitAuthRequestInput) (*service.AdmittedAuthRequest, error) {
 	return nil, nil
 }
 

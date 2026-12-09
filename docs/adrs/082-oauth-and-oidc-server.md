@@ -90,11 +90,27 @@
 > lets a setting hold a list. The platform project's comes from the
 > server's `oauth.client_document_hosts`.
 >
+> **Amended 2026-12-02, Proposed** (§8, §9):
+> [a consent is remembered](#amendment-2026-12-02-remembered-consent). A
+> client whose identity is assured is asked once for the scopes it names,
+> unless it names one that returns a credential; one that returns to the
+> person's own device is asked each time, with the person's last choice
+> ticked.
+>
 > **Amended 2026-12-02** (§5, §8): the person chooses which of the
 > requested scopes to grant on the consent step, and only reading starts
 > ticked; an API's scope may declare its access and group, and the words for
 > its scopes come from the app that asks for consent; see
 > [the amendment](#amendment-2026-12-02-the-person-chooses-the-scopes).
+>
+> **Amended 2026-12-03, Proposed** (§7, §9):
+> [a grant outlives its session](#amendment-2026-12-03-what-ends-a-grant).
+> It ends after 30 days without a refresh or 90 days after it was given, and
+> otherwise only when its user is deleted or deactivated, its consent or the
+> grant is revoked, a replaced token is reused, a password is set for the
+> person, or its client is gone. Signing out and changing one's own password
+> end none. The Console origin's content security policy, not a login-only
+> host, replaces §9's reliance on the session.
 
 ## TL;DR
 
@@ -550,7 +566,7 @@ for that user.
   published policy every client document is admitted. A client the policy
   names is one the project vouches for.
 - The policy is **`auth.client.admit`**
-  ([catalog](../design/policies/catalog.md#authclientadmit)). Built is its
+  ([catalog](../design/policies/catalog.md#client_admission)). Built is its
   list of admitted hosts, `document_hosts`: the server asks it before it
   fetches a document, so a host it does not name is never contacted, and
   again at every refresh, so a client it stops naming is refused there
@@ -561,8 +577,13 @@ for that user.
   scopes are not settings yet.
 - **What no policy switches off** for a client that is admitted and not
   vouched for:
-  - Consent on every request: nothing is remembered for it, and no request
-    of its is answered without a page (`prompt=none`, a live session).
+  - Consent on every request while its answer goes to a loopback address
+    or a private-use scheme: what the person consented to only ticks the
+    step's lines
+    ([amendment of 2026-12-02](#amendment-2026-12-02-remembered-consent)).
+    A client whose answer goes to an `https` host is asked once for the
+    scopes it names, as any client is, unless it names one that returns a
+    credential.
   - The consent screen shows the host that serves the client's document and
     the host its answer goes to, and says so when that host is a loopback
     address: any local program can present another client's document and
@@ -970,3 +991,238 @@ them by one allow.
   does for its own, and a server test fails a scope a person's token can
   carry that has no line there. This replaces §5's text keys per scope: the
   key follows from the scope's name.
+
+## Amendment 2026-12-02: remembered consent
+
+**Status:** Proposed.
+
+§8 kept a consent per user, client and API, and §9 asked a client nobody
+vouched for on every request, because nothing stored one. A person who
+connected an agent was asked the same question each time it signed them in.
+Remembering must not turn into granting silently to a client whose identity
+nothing assures: a client that holds no secret and returns to a loopback
+address can be presented by any program on the person's device, which then
+listens on that address. RFC 8252 §8.6 says such a request is not to be
+answered without interaction unless the client's identity can be assured.
+
+- **What is remembered.** One consent per person, client and API, the API
+  named by the `resource` the request named (empty for a request that names
+  none). It holds the person's answer for every scope they were offered,
+  granted or declined, the session they answered in, when they last
+  answered, and a digest of the client as the server read it:
+  its document, for a client that presents one, or its entry in the
+  application's document. It is written in the step that issues the code,
+  only when the person answered the consent step.
+- **The last answer wins, scope by scope.** A scope the step offered takes
+  the person's answer to it, yes or no; a scope it did not offer keeps the
+  answer remembered. Unticking a scope declines it; asking for less changes
+  no answer.
+- **A client whose identity is assured skips the step** when the person has
+  answered for every scope the request names, for that API, granted at
+  least one of its API scopes, and the request names no scope that is
+  never remembered (below). The skip issues the scopes answered yes, and no
+  declined scope. A client that asks for everything the metadata lists, as
+  MCP clients do (ADR 092 open question 10), names scopes that are never
+  remembered, so it sees the step at every sign-in until the operations
+  that return a credential have scopes of their own that such a client
+  need not ask for. That is open. Assured means the
+  client authenticates at the token endpoint with a secret or key, or its
+  answer goes to an `https` URL whose host is not on the person's device.
+  A loopback address, `localhost` and its subdomains, the unspecified
+  address, a host with a trailing dot, and a host whose last label is
+  numeric (which a browser reads as an IPv4 address in any form) all count
+  as the device. The
+  person signs in and goes straight back to the client; once a live session
+  answers a request (ADR 092 §8), nothing is shown at all.
+- **Any other client is asked each time, with the last choice ticked.** A
+  client that holds no secret and returns to a loopback address, a
+  private-use scheme or plain `http` sees the step on every request. The
+  scopes it was granted start ticked, except a scope that deletes, which
+  starts unticked whatever the person answered before; every other scope
+  starts unticked, whatever its access, so a new read is a deliberate tick
+  too.
+  When none of the granted scopes is an API scope the request asks for, the
+  step starts as it would with nothing remembered. The login component
+  needs no change: the server marks the lines `selected`.
+- **The step is shown again** when the request names a scope the person
+  has not answered for (it starts unticked, the others as answered), when
+  the client's digest changed since the person answered (the client's
+  name, hosts or redirect URIs may have changed: it is then another
+  client, and none of the earlier answers ticks its step or carries over
+  into the person's new answer), when the request says
+  `prompt=consent`, and when the consent is older than 90 days. Skipping the
+  step does not renew it: an assured client asks at most once in 90 days.
+  The authorization request now keeps its `prompt` for the flow to read, as
+  the TODOs of #2795 asked.
+- **A declined scope is asked for with `prompt=consent`.** A client that
+  needs a scope the person declined starts a new authorization request
+  with `prompt=consent`, and the person sees the step with their earlier
+  answers ticked as they were. Nothing tells an MCP client to do so yet:
+  the API's `403` `auth.scope_insufficient` sends `WWW-Authenticate` with
+  `insufficient_scope` and no `scope`, and MCP's step-up authorization
+  names no `prompt`. Until both say it, a client on the web keeps the
+  scopes it was granted and gets the declined one only from a person who
+  signs in with `prompt=consent`. That is open.
+- **Some scopes are never remembered, and always show the step.** A scope
+  that an operation marked `x-zitadel-returns-secret` names (ADR 094 §5),
+  and a scope granted only on the consent step
+  (`personal_access_token.create`, ADR 095 §5), is never remembered,
+  granted or declined, and never starts ticked. A request that names one
+  shows the step, with the rest ticked as answered: a skip never leaves
+  out a scope the request named. A scope granted only on the step shows
+  it to a first-party client too. The list is read from the API's document,
+  so a new operation that returns a credential, such as creating a
+  personal access token (ADR 095, proposed in #3548), joins it by its
+  mark. An API of a customer's application declares no marks yet, and none
+  of its scopes is held back.
+- **A first-party client is unchanged.** It is asked nothing (§3, and the
+  platform issuer's `oauth.first_party_clients`); remembering never makes a
+  client first-party, nor gives a client a scope it was not granted.
+- **A person lists and revokes their consents.** `listMyConsents`
+  (`GET /users/me/consents`) and `revokeMyConsent`
+  (`DELETE /users/me/consents/{consent_id}`) are a person's own
+  (`x-zitadel-self`), in the project they signed in to. The list also takes
+  a token issued for the person with `user.read`; revoking takes the session
+  cookie only, as ending a session does, so no client revokes another's
+  consent. Revoking deletes the consent and ends every
+  refresh grant the client holds for that person, whichever API it named,
+  since a grant's row does not record its API, and every code it was
+  issued for the person and has not redeemed, which would otherwise buy a
+  token after the revoke. An access token already
+  issued lives out its few minutes (ADR 037). The MCP endpoint offers the
+  list as one tool to a person's token with `user.read`, and revoking as
+  none.
+- **A password set for the person ends their consents.** A password that
+  someone else sets for the person (`setUserPassword`) is how they get back
+  an account they lost today, so it revokes every consent of theirs, as
+  revoking each would, in the same transaction: the clients' refresh
+  grants and unredeemed codes end, and each client is asked again. A
+  password the person sets at sign-up is not one. A recovery flow that
+  lets the person reset their own password must end their consents the
+  same way when it is built. An ended session, a deleted client and the
+  `session_id` a consent keeps end nothing yet.
+- **What a revoke does not end:** the person's session, and a personal
+  access token created through the client (ADR 095), which is the person's
+  own credential and outlives the client's access by design. Whether
+  revoking a consent should also revoke the tokens created under it is an
+  open question for ADR 095, which notes that nothing yet records which
+  client created one.
+- **What a customer gets.** The flow and the storage are shared, so a
+  customer's third-party clients are remembered by the same rules, and its
+  users list and revoke through the same me operations. The connected-apps
+  component of §8 is not built.
+- **Before the skip is on for the hosted cloud,** a person must reach
+  revoking from the Console; today only the API reaches it, and no Console
+  page or CLI command calls it.
+
+Open, to decide with the policy work: how long a consent lasts, whether
+using it renews it, and whether that becomes a policy setting
+([ADR 066](066-operation-policies.md)). Until then it lasts 90 days from
+the person's last answer. Likewise what a password set for the person
+ends (their consents and the clients' grants here, their personal access
+tokens in ADR 095) is to become a setting with that work, since projects
+will not all want the same; until then every password set for the person
+ends their consents, in every project.
+
+Not decided here: consent events (`consent.given`, `consent.revoked`) and a
+consent's `delegation_id` (§7), which wait for the delegation record; and
+keying a consent by API rather than by the
+identifier the request named, which matters only for an API with two
+identifiers, such as the platform's API and its MCP endpoint.
+
+## Amendment 2026-12-03: what ends a grant
+
+**Status:** Proposed.
+
+A refresh grant ended with the session it was given in (§7, §9, ADR 037).
+A session lasts 24 hours from its exchange by default and using it does not
+extend it, so an agent a person connected stopped working a day later, or
+at the person's next sign-out, and the person consented again. That is the
+binding OpenID Connect asks for a refresh token issued without
+`offline_access`, and the opposite of what it asks for one issued with it:
+such a token "normally SHOULD NOT be revoked" when the session is logged out
+([Back-Channel Logout §2.7](https://openid.net/specs/openid-connect-backchannel-1_0.html#BCActions)).
+Every grant here holds `offline_access`, since only a request granted it
+gets a refresh token (§2).
+
+- **A grant outlives the session it was given in.** The session the grant
+  names is where the person consented, kept for audit and events; its end,
+  expiry or revocation ends nothing of the grant. A grant ends only as the
+  next two bullets say.
+- **A grant has lifetimes of its own.** It ends when it has not been
+  refreshed for 30 days (idle), and 90 days after it was given (absolute),
+  whichever comes first. The idle window replaces the 14 days a rotation
+  renewed (ADR 037); the absolute one matches how long a consent is
+  remembered, so the person answers again on the same cadence. Both become
+  settings with the policy work ([ADR 066](066-operation-policies.md)).
+- **What ends a grant:**
+  - its user is deleted, deactivated or suspended;
+  - the person revokes their consent to its client (§8), or chooses to
+    revoke every app at once (below);
+  - its client presents it to the revocation endpoint
+    ([RFC 7009](https://www.rfc-editor.org/rfc/rfc7009)), or an
+    administrator revokes the person's grants;
+  - a token it replaced longer ago than the grace is presented
+    (ADR 037);
+  - its idle or absolute lifetime runs out;
+  - a password is set for the person by someone else, or by a recovery
+    flow, as [remembered consent](#amendment-2026-12-02-remembered-consent)
+    already has it: that is how a person takes back an account someone else
+    held, who may have consented a client of their own;
+  - its client is deleted, or a refresh finds the client no longer
+    admitted (§9). The grant is deleted then, rather than refused and kept,
+    so a client that returns to the list asks again.
+- **What ends no grant:** the session ending, expiring or being revoked; the
+  person signing out; the person changing their own password; a factor
+  added or removed, a passkey, or an identity link. A release revoked, OAuth
+  turned off or a scope the API no longer defines still refuse or narrow a
+  refresh (§7), and delete nothing.
+- **An access token issued from a grant checks the grant.** It names the
+  grant it was issued from, and the API checks on every call that the grant
+  still exists, is the token's, has not passed its idle or absolute end,
+  and that its user is active, as it checked the session before
+  ([ADR 092 §8](092-mcp-server.md#8-a-persons-token-on-the-same-endpoint)).
+  So every event above stops the agent at its next call, and a deactivated
+  user's token is refused at once, which the session check did not do. Its
+  `exp` is five minutes from issue, no longer capped by the session's end
+  (§7), so a refresh after the session ended still issues a live token. A
+  token issued at a code redemption without a grant still checks its
+  session, and its `exp` stays capped by it.
+- **The person can end every grant at once.** Signing out no longer stops
+  an agent, so a person who fears someone got in needs one action that
+  does: it ends every grant and unredeemed code issued for the person,
+  looked up by the person rather than through their consents, so a
+  first-party client that never asked for consent (§3) loses its grant too,
+  and it revokes every consent, beside the per-app revoke of the
+  connected-apps view. A password a person
+  changes for themselves ends nothing, and the change offers this action.
+- **The platform's issuer keeps serving its sign-in from the Console's
+  origin.** §9 admitted client documents there without a login-only host
+  because a grant ended with the session, so a script on that origin that
+  approved a client gained nothing it did not hold already. Once a grant
+  outlives the session that argument no longer holds, and the origin's
+  content security policy carries it instead: the Console's enforced policy
+  allows scripts only from its own origin and by the hash of its inline
+  ones, with `object-src 'none'`, `base-uri 'self'` and
+  `frame-ancestors 'none'`, from the server and from the hosted cloud's
+  console service alike, which a test holds equal; the docs and the website
+  on the same host enforce theirs by hash too. An injected script therefore
+  does not run, and one that runs is first-party code we ship. What remains
+  is a flaw in that code, which already holds the person's session and
+  everything it reaches, and the hosted cloud's allowance for Vercel's
+  toolbar script. A login-only host stays the stronger design, as §9 says,
+  and is not a precondition: an application served from one origin, as the
+  hosted cloud is, gets the same protection from its policy.
+
+The standards leave the rest to us: RFC 9700 §4.14.2 says a refresh token
+SHOULD expire when its client has been inactive, and the server MAY revoke
+it on a password change or a logout. Microsoft revokes on a password change
+only the tokens obtained with the password, Google only those with mail
+scopes, and Auth0 and Okta not unless asked; none ends an offline grant at
+sign-out.
+
+Not decided here: whether removing a factor the session signed in with
+should end grants obtained with it, as Microsoft does, which needs the grant
+to record how its session authenticated; and whether a password set by an
+administrator keeps ending grants in every project, which waits for the
+same policy work as the consent's lifetime.

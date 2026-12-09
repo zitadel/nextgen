@@ -1,7 +1,7 @@
 import { basename, join } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
-import { isFile } from "@/lib/fs";
+import { probe } from "@/lib/orca/probe";
 import { ManagedFile } from "@/lib/orca/managed-file";
 import type { FileOp } from "@/lib/orca/patchers/rule/file-writer/types";
 import type { PatchContext, PatchView } from "@/lib/orca/patchers/types";
@@ -16,8 +16,8 @@ import type { RendererSpec } from "./renderers/types";
  * generated project config's `/__nextgen` proxy path is same-origin proxied
  * to `ZITADEL_URL` and `/profile` is gated. Next 16 renamed this convention to
  * `proxy.ts`; older projects keep `middleware.ts`.
- * The matcher covers every route but Next's build files, so `protectedRoutes`
- * alone decides what needs a sign-in: with a matcher listing routes, a
+ * The matcher covers every route but Next's build files and favicon.ico, so
+ * `protectedRoutes` alone decides what needs a sign-in: with a matcher listing routes, a
  * protected route it misses never reaches the middleware and stays public.
  * Carries the managed marker so `doctor --fix` reclaims it and `eject` removes it.
  */
@@ -38,8 +38,9 @@ export function ${functionName}(req: NextRequest) {
 
 export const config = {
   // Every route but Next.js's build files and favicon.ico, so the list above
-  // alone decides what needs a sign-in, and auth() sees the session on every
-  // page. A protected route that a narrower matcher leaves out stays public.
+  // alone decides what needs a sign-in, and getAuth() sees the session on
+  // every page.
+  // A protected route that a narrower matcher leaves out stays public.
   matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
 `;
@@ -79,7 +80,7 @@ export class NextPatcher extends AbstractRulePatcher {
       for (const name of names) {
         for (const extension of BOUNDARY_EXTENSIONS) {
           const path = join(dir, `${name}.${extension}`);
-          if (path !== target && (await isFile(join(cwd, path)))) {
+          if (path !== target && (await probe(cwd, path))?.isFile === true) {
             throw boundaryConflict(path, target, unknownVersion);
           }
         }

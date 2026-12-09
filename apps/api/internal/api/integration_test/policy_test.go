@@ -1,4 +1,4 @@
-//go:build postgres_integration || spanner_integration || sqlite_integration
+//go:build postgres_integration || sqlite_integration
 
 package integration_test
 
@@ -24,13 +24,13 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-const passwordSetOperation = "auth.factor.password.set"
+const passwordPolicyName = "password"
 
 func publishPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig) api.PublishPolicyRes {
 	t.Helper()
 	resp, err := client.PublishPolicy(t.Context(), api.NewPasswordSetPolicyInputPublishPolicyRequest(api.PasswordSetPolicyInput{
-		Operation: api.PasswordSetPolicyInputOperationAuthFactorPasswordSet,
-		Config:    config,
+		Policy: api.PasswordPolicyNamePassword,
+		Config: config,
 	}), api.PublishPolicyParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	return resp
@@ -79,13 +79,13 @@ func TestPolicies(t *testing.T) {
 	rev1 := passwordSetPolicy(t, publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(12)}))
 	assert.True(t, strings.HasPrefix(string(rev1.ID), "pol_"))
 	assert.True(t, strings.HasPrefix(string(rev1.RevisionID), "polrev_"))
-	assert.Equal(t, api.PasswordSetPolicyOperationAuthFactorPasswordSet, rev1.Operation)
+	assert.Equal(t, api.PasswordPolicyNamePassword, rev1.Policy)
 	assert.Equal(t, api.PasswordSetConfig{MinLength: api.NewOptInt(12)}, rev1.Config)
 	assert.True(t, rev1.CreatedAt.Equal(rev1.UpdatedAt))
 
 	rev2 := passwordSetPolicy(t, publishPolicy(t, client, project.ID,
 		api.PasswordSetConfig{MinLength: api.NewOptInt(15), HistoryDepth: api.NewOptInt(4)}))
-	assert.Equal(t, rev1.ID, rev2.ID, "a project has one policy per operation")
+	assert.Equal(t, rev1.ID, rev2.ID, "a project has one policy of each name")
 	assert.NotEqual(t, rev1.RevisionID, rev2.RevisionID)
 	assert.True(t, rev2.CreatedAt.Equal(rev1.CreatedAt))
 	assert.False(t, rev2.UpdatedAt.Before(rev1.UpdatedAt))
@@ -111,16 +111,16 @@ func TestPolicies(t *testing.T) {
 		} {
 			t.Run(name, func(t *testing.T) {
 				status, code := publishRawPolicy(t, client.Token(), project.ID,
-					`{"operation": "auth.factor.password.set", "config": `+config+`}`)
+					`{"policy": "password", "config": `+config+`}`)
 				assert.Equal(t, http.StatusBadRequest, status)
 				assert.Equal(t, api.ErrorCode("req.invalid"), code)
 			})
 		}
 	})
 
-	t.Run("an unknown operation is malformed", func(t *testing.T) {
+	t.Run("an unknown policy is malformed", func(t *testing.T) {
 		status, code := publishRawPolicy(t, client.Token(), project.ID,
-			`{"operation": "auth.factor.passkey.enroll", "config": {}}`)
+			`{"policy": "passkey", "config": {}}`)
 		assert.Equal(t, http.StatusBadRequest, status)
 		assert.Equal(t, api.ErrorCode("req.invalid"), code)
 	})
@@ -157,11 +157,11 @@ func TestPolicies(t *testing.T) {
 
 		resp, err = client.ListPolicies(t.Context(), api.ListPoliciesParams{
 			ProjectID: api.ProjectID(project.ID),
-			Operation: api.NewOptPolicyOperation(api.PolicyOperation(passwordSetOperation)),
+			Policy:    api.NewOptPolicyName(api.PolicyName(passwordPolicyName)),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListPoliciesResponse{}, resp, helpers.MustMarshal(t, resp))
-		assert.Len(t, resp.(*api.ListPoliciesResponse).Policies, 1, "the operation filter keeps the operation's policy")
+		assert.Len(t, resp.(*api.ListPoliciesResponse).Policies, 1, "the policy filter keeps the policy of that name")
 	})
 
 	t.Run("a project without a policy lists none", func(t *testing.T) {
@@ -378,13 +378,13 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 		assert.Equal(t, api.NewOptInt(domain.MaxPasswordLength), shown.MaxLength)
 
 		// Ten characters are refused on the step that collects them.
-		submitResp, err := client.SubmitFlowStep(t.Context(), &api.FlowSubmitRequest{
+		submitResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, flowHeaders.SetCookie)), &api.FlowSubmitRequest{
 			Action: "submit",
 			Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 				"email":                   jx.Raw(`"policy-register@example.com"`),
 				"x-auth-methods#password": jx.Raw(`"short-pass"`),
 			}),
-		}, api.SubmitFlowStepParams{FlowID: flowHeaders.Response.ID, Zflow: mustExtractZflow(t, flowHeaders.SetCookie)})
+		}, api.SubmitFlowStepParams{FlowID: flowHeaders.Response.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.SubmitFlowStepBadRequestHeaders{}, submitResp, helpers.MustMarshal(t, submitResp))
 		badStep := badRequestStep(t, submitResp)
@@ -560,7 +560,7 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 	assert.Equal(t, user.ID, *denials[0].UserID)
 	var decision domain.PolicyDecisionPayload
 	require.NoError(t, json.Unmarshal(denials[0].Payload, &decision))
-	assert.Equal(t, service.OperationPasswordSet, decision.Operation)
+	assert.Equal(t, domain.OperationPasswordSet, decision.Operation)
 	assert.NotEmpty(t, decision.RevisionID)
 	assert.EqualValues(t, 12, decision.Violations["min_length"])
 
@@ -614,10 +614,10 @@ func buildPolicies(t *testing.T, client *helpers.ApiClient, projectID string, po
 func evaluatePasswordPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig, password string, facts api.OptPasswordSetEvaluateFacts) api.EvaluatePolicyRes {
 	t.Helper()
 	resp, err := client.EvaluatePolicy(t.Context(), api.NewPasswordSetEvaluateRequestEvaluatePolicyRequest(api.PasswordSetEvaluateRequest{
-		Operation: api.PasswordSetEvaluateRequestOperationAuthFactorPasswordSet,
-		Config:    config,
-		Input:     api.PasswordSetEvaluateInput{Password: password},
-		Facts:     facts,
+		Policy: api.PasswordPolicyNamePassword,
+		Config: config,
+		Input:  api.PasswordSetEvaluateInput{Password: password},
+		Facts:  facts,
 	}), api.EvaluatePolicyParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	return resp
@@ -689,7 +689,7 @@ func TestEvaluatePolicy(t *testing.T) {
 			},
 		} {
 			t.Run(name, func(t *testing.T) {
-				req.Operation = api.PasswordSetEvaluateRequestOperationAuthFactorPasswordSet
+				req.Policy = api.PasswordPolicyNamePassword
 				req.Config = config
 				_, err := client.EvaluatePolicy(t.Context(), api.NewPasswordSetEvaluateRequestEvaluatePolicyRequest(req), api.EvaluatePolicyParams{ProjectID: api.ProjectID(project.ID)})
 				// The generated client validates its own request, so the bound

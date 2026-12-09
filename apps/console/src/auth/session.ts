@@ -50,6 +50,15 @@ let pageUserId: string | undefined;
 let reloading = false;
 
 /**
+ * The id of the person signed in, as the session last read says: `undefined`
+ * before the first read and once the session is lost or signed out. It never
+ * asks the server, so a caller that must not wait can read it.
+ */
+export function signedInUserId(): string | undefined {
+  return cachedSession?.session.user_id || undefined;
+}
+
+/**
  * Drops only the cached session, so the next `fetchSession()` reads it again:
  * for a change to the session's own fields (the user ref's `display` after a
  * profile save). The CSRF token and the person's other cached reads stay.

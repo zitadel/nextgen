@@ -23,11 +23,9 @@ func TestCompileListIDPConnectionsNamesTheJoinAlias(t *testing.T) {
 	t.Parallel()
 
 	ctx := service.WithAuthzListFilter(context.Background(), service.AuthzListFilter{
-		AuthzCheckParams: domain.AuthzCheckParams{
-			CatalogID: domain.SystemCatalogID, ProjectID: "proj_1", PrincipalHomeProjectID: "proj_1",
-			PrincipalType: domain.AuthzPrincipalTypeSKProj, PrincipalID: "proj_1",
-			ObjectType: "project", Relation: "viewer",
-		},
+		CatalogID: domain.SystemCatalogID, ProjectID: "proj_1", PrincipalHomeProjectID: "proj_1",
+		PrincipalType: domain.AuthzPrincipalTypeSKProj, PrincipalID: "proj_1",
+		ObjectType: "project", Relation: "viewer",
 		ResourceKind: domain.ResourceKindIDPConnection,
 	})
 
