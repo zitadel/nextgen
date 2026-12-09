@@ -46,9 +46,9 @@ export class ManagedFilesCheck implements SanityCheck {
   readonly name = "managed-files";
 
   async run(ctx: CheckContext): Promise<CheckOutcome> {
-    const manifest = await Orca.readManifest(ctx.cwd);
+    const manifest = await Orca.readManifest(ctx.folder.rootDir);
     const evaluated = manifest
-      ? await evaluateManifest(ctx.cwd, manifest)
+      ? await evaluateManifest(ctx.folder.rootDir, manifest)
       : await evaluateTemplates(ctx);
     if (!evaluated) {
       return {
@@ -62,7 +62,9 @@ export class ManagedFilesCheck implements SanityCheck {
     const { mode, rows } = evaluated;
     const wiring = await probeConfigWiring(ctx);
     const actions = await resolveArtifacts(ctx);
-    const boundaries = actions ? await detectBoundaryConflicts(actions, ctx.cwd, manifest) : [];
+    const boundaries = actions
+      ? await detectBoundaryConflicts(actions, ctx.folder.rootDir, manifest)
+      : [];
     const missing = rows.filter((row) => {
       return row.state === "missing";
     });
@@ -212,15 +214,15 @@ export class ManagedFilesCheck implements SanityCheck {
    * @returns Once the files are restored, or once the preview is made on a dry run.
    */
   async fix(ctx: CheckContext): Promise<void> {
-    const manifest = await Orca.readManifest(ctx.cwd);
-    const missingBefore = manifest ? await missingManifestPaths(ctx.cwd, manifest) : [];
-    const patchCtx = await loadPatchContext(ctx.cwd, ctx.orca, ctx.cliVersion);
+    const manifest = await Orca.readManifest(ctx.folder.rootDir);
+    const missingBefore = manifest ? await missingManifestPaths(ctx.folder.rootDir, manifest) : [];
+    const patchCtx = await loadPatchContext(ctx.folder.rootDir, ctx.orca, ctx.cliVersion);
     const patcher = ctx.orca.patcherFor(patchCtx.framework.id);
     const actions = patcher.artifacts({
       framework: patchCtx.framework,
       rendererId: patchCtx.rendererId,
     });
-    const boundaries = await detectBoundaryConflicts(actions, ctx.cwd, manifest);
+    const boundaries = await detectBoundaryConflicts(actions, ctx.folder.rootDir, manifest);
     const excludePaths = boundaries
       .filter((b) => {
         return b.disposition === "conflict";
@@ -232,7 +234,7 @@ export class ManagedFilesCheck implements SanityCheck {
     if (!ctx.dryRun) {
       for (const boundary of boundaries) {
         if (boundary.disposition === "removable") {
-          await Folder.of(ctx.cwd).remove(boundary.retired, { force: true });
+          await ctx.folder.remove(boundary.retired, { force: true });
           removed.push(boundary.retired);
         }
       }
@@ -240,12 +242,12 @@ export class ManagedFilesCheck implements SanityCheck {
     const conditional = new Set(actions.conditionalFiles ?? []);
     const conditionalAbsent: string[] = [];
     for (const path of conditional) {
-      if ((await Folder.of(ctx.cwd).readIfReadable(path)) === undefined) {
+      if ((await ctx.folder.readIfReadable(path)) === undefined) {
         conditionalAbsent.push(path);
       }
     }
     await patcher.repair(patchCtx, {
-      cwd: ctx.cwd,
+      cwd: ctx.folder.rootDir,
       dryRun: ctx.dryRun,
       force: false,
       missingOnly: true,
@@ -260,7 +262,7 @@ export class ManagedFilesCheck implements SanityCheck {
     }
     const conditionalWritten = new Set<string>();
     for (const path of conditionalAbsent) {
-      if ((await Folder.of(ctx.cwd).readIfReadable(path)) !== undefined) {
+      if ((await ctx.folder.readIfReadable(path)) !== undefined) {
         conditionalWritten.add(path);
       }
     }
@@ -270,7 +272,7 @@ export class ManagedFilesCheck implements SanityCheck {
     const current = new Set(actions.markedFiles);
     const files: Record<string, ScaffoldFileEntry> = {};
     for (const [path, entry] of Object.entries(manifest.files)) {
-      const contents = await Folder.of(ctx.cwd).readIfReadable(path);
+      const contents = await ctx.folder.readIfReadable(path);
       const retiredAndGone =
         contents === undefined && (!current.has(path) || conditional.has(path));
       if (retiredAndGone) {
@@ -288,7 +290,7 @@ export class ManagedFilesCheck implements SanityCheck {
       if (files[path] || (conditional.has(path) && !conditionalWritten.has(path))) {
         continue;
       }
-      const contents = await Folder.of(ctx.cwd).readIfReadable(path);
+      const contents = await ctx.folder.readIfReadable(path);
       if (contents !== undefined && Orca.isManaged(contents)) {
         files[path] = {
           hash: Orca.scaffoldHash(contents),
@@ -296,7 +298,7 @@ export class ManagedFilesCheck implements SanityCheck {
         };
       }
     }
-    await updateScaffold(ctx.cwd, {
+    await updateScaffold(ctx.folder.rootDir, {
       ...manifest,
       files,
     });
@@ -361,8 +363,10 @@ async function detectBoundaryConflicts(
  */
 async function probeConfigWiring(ctx: CheckContext): Promise<ReadonlyArray<ConfigWiringStatus>> {
   try {
-    const patchCtx = await loadPatchContext(ctx.cwd, ctx.orca, ctx.cliVersion);
-    return await ctx.orca.patcherFor(patchCtx.framework.id).verify(patchCtx, { cwd: ctx.cwd });
+    const patchCtx = await loadPatchContext(ctx.folder.rootDir, ctx.orca, ctx.cliVersion);
+    return await ctx.orca
+      .patcherFor(patchCtx.framework.id)
+      .verify(patchCtx, { cwd: ctx.folder.rootDir });
   } catch {
     return [];
   }
@@ -403,7 +407,7 @@ async function materializeManifest(
       if (conditional.has(path)) {
         continue;
       }
-      const contents = await Folder.of(ctx.cwd).readIfReadable(path);
+      const contents = await ctx.folder.readIfReadable(path);
       if (contents !== undefined && Orca.isManaged(contents)) {
         marked.push(path);
       }
@@ -419,7 +423,7 @@ async function materializeManifest(
       return;
     }
     await Orca.writeManifest({
-      cwd: ctx.cwd,
+      cwd: ctx.folder.rootDir,
       actions,
       written: marked,
     });
@@ -478,7 +482,7 @@ async function evaluateTemplates(
     if (conditional.has(path)) {
       continue;
     }
-    const contents = await Folder.of(ctx.cwd).readIfReadable(path);
+    const contents = await ctx.folder.readIfReadable(path);
     rows.push({
       path,
       class: actions.fileClasses?.[path] ?? "presentation",
@@ -498,12 +502,12 @@ async function evaluateTemplates(
  * this one only degrades to "cannot enumerate".
  */
 export async function resolveArtifacts(ctx: CheckContext): Promise<EjectActions | undefined> {
-  const framework = await ctx.orca.tryDetect(ctx.cwd);
+  const framework = await ctx.orca.tryDetect(ctx.folder.rootDir);
   if (!framework) {
     return undefined;
   }
   try {
-    const config = await Project.at(Folder.of(ctx.cwd)).configOrEmpty();
+    const config = await Project.at(ctx.folder).configOrEmpty();
     return ctx.orca.patcherFor(framework.id).artifacts({
       framework,
       rendererId: config.rendererId,

@@ -659,7 +659,7 @@ export default class Doctor extends Telemetered(
    */
   protected async preview({ flags }: Admitted<typeof Doctor>): Promise<CommandResult> {
     const ctx: CheckContext = {
-      cwd: this.cwd,
+      folder: this.folder,
       orca: createOrca(LocalRuntime.DIR),
       cliVersion: this.cliVersion,
       suggest: this.suggest,
@@ -683,7 +683,7 @@ export default class Doctor extends Telemetered(
    */
   protected async apply({ flags }: Admitted<typeof Doctor>): Promise<CommandResult> {
     const ctx: CheckContext = {
-      cwd: this.cwd,
+      folder: this.folder,
       orca: createOrca(LocalRuntime.DIR),
       cliVersion: this.cliVersion,
       suggest: this.suggest,

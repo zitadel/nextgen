@@ -47,7 +47,7 @@ export class IssuerOriginCheck implements SanityCheck {
   readonly path = ".zitadel/secret";
 
   async run(ctx: CheckContext): Promise<CheckOutcome> {
-    const finding = await inspect(ctx.cwd, ctx.signal);
+    const finding = await inspect(ctx.folder.rootDir, ctx.signal);
     if (finding.status === "pass") {
       return {
         name: this.name,
@@ -88,7 +88,7 @@ export class IssuerOriginCheck implements SanityCheck {
     if (ctx.dryRun) {
       return;
     }
-    const finding = await inspect(ctx.cwd, ctx.signal);
+    const finding = await inspect(ctx.folder.rootDir, ctx.signal);
     if (finding.status === "pass") {
       return;
     }

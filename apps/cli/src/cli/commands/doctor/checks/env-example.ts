@@ -1,6 +1,3 @@
-import { join } from "node:path";
-
-import { File, Folder } from "@/lib/folder";
 import { AbstractSanityCheck, type CheckContext } from "./types";
 
 /** The keys `.env.example` must document for a Zitadel-managed project. */
@@ -20,7 +17,7 @@ export class EnvExampleCheck extends AbstractSanityCheck {
    * @throws When `.env.example` is missing, or a key is not in it.
    */
   protected async verify(ctx: CheckContext): Promise<void> {
-    const contents = await File.of(join(ctx.cwd, ".env.example")).readIfExists();
+    const contents = await ctx.folder.readIfExists(".env.example");
     if (contents === undefined) {
       throw Object.assign(new Error(`${this.path} is missing`), { code: "ENOENT" });
     }
@@ -39,8 +36,7 @@ export class EnvExampleCheck extends AbstractSanityCheck {
    * @throws When `.env.example` is a link out of the project, or a folder where a file belongs.
    */
   override async fix(ctx: CheckContext): Promise<void> {
-    const path = join(ctx.cwd, ".env.example");
-    const existing = (await File.of(path).readIfExists()) ?? "";
+    const existing = (await ctx.folder.readIfExists(".env.example")) ?? "";
     const missing = REQUIRED_KEYS.filter((key) => {
       return !existing.includes(`${key}=`);
     });
@@ -48,7 +44,7 @@ export class EnvExampleCheck extends AbstractSanityCheck {
       return;
     }
     const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
-    await Folder.of(ctx.cwd).writeText(
+    await ctx.folder.writeText(
       this.path,
       `${existing}${prefix}${missing
         .map((key) => {

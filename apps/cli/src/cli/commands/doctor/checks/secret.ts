@@ -7,7 +7,6 @@ import { LocalRuntime } from "@/lib/server";
 import { Runtime } from "@/lib/runtime";
 
 import { AbstractSanityCheck, type CheckContext } from "./types";
-import { Folder } from "@/lib/folder";
 
 /**
  * The env file the CLI reads, which setup fills with the project's credentials.
@@ -25,7 +24,7 @@ export class SecretCheck extends AbstractSanityCheck {
   protected readonly summary = ".zitadel/secret parses";
 
   protected async verify(ctx: CheckContext): Promise<void> {
-    await Project.at(Folder.of(ctx.cwd)).secret();
+    await Project.at(ctx.folder).secret();
   }
 
   /**
@@ -37,10 +36,10 @@ export class SecretCheck extends AbstractSanityCheck {
    *   the project's id, server and secrets.
    */
   override async fix(ctx: CheckContext): Promise<void> {
-    if (await Project.at(Folder.of(ctx.cwd)).hasSecret()) {
+    if (await Project.at(ctx.folder).hasSecret()) {
       return;
     }
-    const env = await Dotenv.at(join(ctx.cwd, DEVELOPMENT_ENV_FILE)).read();
+    const env = await Dotenv.at(join(ctx.folder.rootDir, DEVELOPMENT_ENV_FILE)).read();
     const projectId = env?.ZITADEL_PROJECT_ID;
     const projectSecret = env?.ZITADEL_PROJECT_SECRET;
     const previewSecret = env?.ZITADEL_PUBLISHABLE_KEY;
@@ -49,7 +48,7 @@ export class SecretCheck extends AbstractSanityCheck {
         `${DEVELOPMENT_ENV_FILE} must hold ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY to restore the project's secrets`,
       );
     }
-    const config = await Project.at(Folder.of(ctx.cwd)).config();
+    const config = await Project.at(ctx.folder).config();
     const configured = config.data.project;
     if (projectId !== configured) {
       throw new Error(
@@ -63,8 +62,8 @@ export class SecretCheck extends AbstractSanityCheck {
       createZitadelClient({
         userAgent: Runtime.current().userAgent(),
         baseUrl: await LocalRuntime.addressFor(
-          ctx.cwd,
-          await Project.at(Folder.of(ctx.cwd)).server(),
+          ctx.folder.rootDir,
+          await Project.at(ctx.folder).server(),
         ),
         token: projectSecret,
         signal: ctx.signal,
@@ -74,7 +73,7 @@ export class SecretCheck extends AbstractSanityCheck {
       throw new Error(`The server returned project ${project.id}, not ${projectId}`);
     }
     const origins = Origins.wrap(project.origins);
-    await Project.at(Folder.of(ctx.cwd)).writeSecret({
+    await Project.at(ctx.folder).writeSecret({
       project_id: project.id,
       project_secret: projectSecret,
       preview_secret: previewSecret,
