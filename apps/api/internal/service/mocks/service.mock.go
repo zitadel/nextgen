@@ -9569,18 +9569,18 @@ func (c *MockAllStatementsTakeCall) DoAndReturn(f func(context.Context, int, str
 }
 
 // UnsettledProjectEntries mocks base method.
-func (m *MockAllStatements) UnsettledProjectEntries(ctx context.Context, before time.Time, limit int) ([]*domain.ProjectEntry, error) {
+func (m *MockAllStatements) UnsettledProjectEntries(ctx context.Context, before time.Time, after *domain.ProjectEntry, limit int) ([]*domain.ProjectEntry, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UnsettledProjectEntries", ctx, before, limit)
+	ret := m.ctrl.Call(m, "UnsettledProjectEntries", ctx, before, after, limit)
 	ret0, _ := ret[0].([]*domain.ProjectEntry)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // UnsettledProjectEntries indicates an expected call of UnsettledProjectEntries.
-func (mr *MockAllStatementsMockRecorder) UnsettledProjectEntries(ctx, before, limit any) *MockAllStatementsUnsettledProjectEntriesCall {
+func (mr *MockAllStatementsMockRecorder) UnsettledProjectEntries(ctx, before, after, limit any) *MockAllStatementsUnsettledProjectEntriesCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnsettledProjectEntries", reflect.TypeOf((*MockAllStatements)(nil).UnsettledProjectEntries), ctx, before, limit)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnsettledProjectEntries", reflect.TypeOf((*MockAllStatements)(nil).UnsettledProjectEntries), ctx, before, after, limit)
 	return &MockAllStatementsUnsettledProjectEntriesCall{Call: call}
 }
 
@@ -9596,13 +9596,13 @@ func (c *MockAllStatementsUnsettledProjectEntriesCall) Return(arg0 []*domain.Pro
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsUnsettledProjectEntriesCall) Do(f func(context.Context, time.Time, int) ([]*domain.ProjectEntry, error)) *MockAllStatementsUnsettledProjectEntriesCall {
+func (c *MockAllStatementsUnsettledProjectEntriesCall) Do(f func(context.Context, time.Time, *domain.ProjectEntry, int) ([]*domain.ProjectEntry, error)) *MockAllStatementsUnsettledProjectEntriesCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsUnsettledProjectEntriesCall) DoAndReturn(f func(context.Context, time.Time, int) ([]*domain.ProjectEntry, error)) *MockAllStatementsUnsettledProjectEntriesCall {
+func (c *MockAllStatementsUnsettledProjectEntriesCall) DoAndReturn(f func(context.Context, time.Time, *domain.ProjectEntry, int) ([]*domain.ProjectEntry, error)) *MockAllStatementsUnsettledProjectEntriesCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

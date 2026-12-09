@@ -33,8 +33,9 @@ type ProjectRegistry interface {
 	// not reserving any more (it turned active, or another sweep took it).
 	AbandonReservation(ctx context.Context, id string) (bool, error)
 	// Unsettled lists at most limit entries that are not active and were
-	// reserved before before, oldest first.
-	Unsettled(ctx context.Context, before time.Time, limit int) ([]*domain.ProjectEntry, error)
+	// reserved before before, oldest first, starting after the entry after
+	// (in that order) or at the oldest where after is nil.
+	Unsettled(ctx context.Context, before time.Time, after *domain.ProjectEntry, limit int) ([]*domain.ProjectEntry, error)
 	// Describe writes the name and origins of a project a cell holds, as the
 	// cell reports them.
 	Describe(ctx context.Context, id, name string, origins []domain.Origin) error
@@ -160,10 +161,10 @@ func (s *projectService) AbandonReservation(ctx context.Context, id string) (_ b
 }
 
 // Unsettled implements [ProjectRegistry].
-func (s *projectService) Unsettled(ctx context.Context, before time.Time, limit int) (_ []*domain.ProjectEntry, err error) {
+func (s *projectService) Unsettled(ctx context.Context, before time.Time, after *domain.ProjectEntry, limit int) (_ []*domain.ProjectEntry, err error) {
 	ctx, end := startSpan(ctx, "ProjectService.Unsettled")
 	defer end(&err)
-	entries, err := s.v2Pool.Statements().UnsettledProjectEntries(ctx, before, limit)
+	entries, err := s.v2Pool.Statements().UnsettledProjectEntries(ctx, before, after, limit)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to list reservations")
 	}

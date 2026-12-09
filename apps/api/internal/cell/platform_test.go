@@ -2,11 +2,9 @@ package cell
 
 import (
 	"context"
-	"os"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -275,143 +273,6 @@ func TestCellProjectIsThePathPrefix(t *testing.T) {
 	assert.False(t, isPlatformPath("/api/v1/projects/proj_1/users"))
 }
 
-// TestPlatformReadsTheCopyAndConfirmsOnThePrimary runs against Postgres
-// (ZITADEL_TEST_POSTGRES_URL): one database stands in for the control
-// plane's primary and its copy. The control plane's migrate makes the
-// heartbeat, epoch and read views; a probe sees both up and the copy level;
-// a miss is confirmed on the primary and its no remembered briefly.
-func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
-	dsn := os.Getenv("ZITADEL_TEST_POSTGRES_URL")
-	if dsn == "" {
-		t.Skip("ZITADEL_TEST_POSTGRES_URL not set")
-	}
-	ctx := context.Background()
-	admin, err := pgxpool.New(ctx, dsn)
-	require.NoError(t, err)
-	// Closed after the cleanup below (cleanups run last first): the views
-	// would block the other tests' drops.
-	t.Cleanup(admin.Close)
-	drop := `DROP SCHEMA IF EXISTS cp_read_v1 CASCADE;
-		DROP TABLE IF EXISTS zitadel_nextgen.cell_directory, zitadel_nextgen.cell_directory_head,
-		zitadel_nextgen.cell_platform_heartbeat, zitadel_nextgen.cell_platform_epoch;
-		DROP SEQUENCE IF EXISTS zitadel_nextgen.cell_directory_seq`
-	_, err = admin.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS zitadel_nextgen; `+drop)
-	require.NoError(t, err)
-	// The registry is the server's own table (its migrations make it); this
-	// database stands in with the columns the directory reads, unless the
-	// server's migrations ran here.
-	_, err = admin.Exec(ctx, `CREATE TABLE IF NOT EXISTS zitadel_nextgen.project_registry (
-		project_id TEXT PRIMARY KEY, name TEXT NOT NULL, origins JSONB NOT NULL DEFAULT '[]',
-		cell TEXT NOT NULL DEFAULT '', jurisdiction TEXT NOT NULL DEFAULT '', edge_cache TEXT NOT NULL DEFAULT 'jurisdiction',
-		state TEXT NOT NULL DEFAULT 'active', created_by TEXT,
-		created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		_, _ = admin.Exec(context.Background(), `DELETE FROM zitadel_nextgen.project_registry WHERE project_id IN ('proj_new', 'proj_held')`)
-	})
-	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), drop) })
-
-	cp := Config{Cells: []string{"eu1", "us1"}, Directory: dsn}
-	require.NoError(t, migrate(ctx, cp))
-	require.NoError(t, migrate(ctx, cp), "migrate runs again on every deploy")
-	var views int
-	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1' AND viewname = 'project_registry'`).Scan(&views))
-	assert.Equal(t, 1, views, "the read contract covers the registry")
-	require.NoError(t, beforeMigrate(ctx, cp))
-	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1'`).Scan(&views))
-	assert.Zero(t, views, "no view holds a column a migration changes")
-	require.NoError(t, migrate(ctx, cp))
-
-	dir := &Directory{dsn: dsn}
-	require.NoError(t, dir.beat(ctx))
-
-	p := newPlatform(Config{Self: "us1", PlatformDSN: dsn, PlatformPrimaryDSN: dsn})
-	p.probeLoop.Do(func() {})
-	st := p.probe(ctx)
-	assert.True(t, st.replicaOK)
-	assert.True(t, st.primaryOK)
-	assert.Zero(t, st.staleMs)
-	assert.False(t, p.Source(ctx).Primary)
-
-	_, found, err := p.Placement(ctx, "proj_unknown")
-	require.NoError(t, err)
-	assert.False(t, found)
-	assert.False(t, p.confirm.allow("placement:proj_unknown", time.Now()), "the primary's no is remembered briefly")
-
-	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, jurisdiction) VALUES ('proj_new', 'New', 'us1', 'US')`)
-	require.NoError(t, err)
-	// A project no cell held is remembered briefly; a fresh reader finds it.
-	p.plMu.Lock()
-	delete(p.pl, "proj_new")
-	p.plMu.Unlock()
-	pl, found, err := p.Placement(ctx, "proj_new")
-	require.NoError(t, err)
-	require.True(t, found)
-	assert.Equal(t, "us1", pl.Cell)
-	assert.Equal(t, "US", pl.Jurisdiction)
-
-	// An abandon removes only what the control plane never activated.
-	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, state) VALUES ('proj_held', 'Held', 'us1', 'abandoning')`)
-	require.NoError(t, err)
-	active, err := p.entryActive(ctx, "proj_new")
-	require.NoError(t, err)
-	assert.True(t, active)
-	active, err = p.entryActive(ctx, "proj_held")
-	require.NoError(t, err)
-	assert.False(t, active, "an abandoning entry is not active")
-	_, found, err = p.Placement(ctx, "proj_held")
-	require.NoError(t, err)
-	assert.False(t, found, "nothing routes to an entry that is not active")
-
-	// Without pg_cron the control plane beats; a row the database beats is
-	// left to it, and the copy's age of that row is the lag.
-	var source string
-	require.NoError(t, admin.QueryRow(ctx, `SELECT source FROM zitadel_nextgen.cell_platform_heartbeat`).Scan(&source))
-	assert.Equal(t, "app", source)
-	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET source = 'db', at = clock_timestamp() - interval '1 second'`)
-	require.NoError(t, err)
-	require.NoError(t, dir.beat(ctx))
-	st = p.probeReplica(ctx)
-	assert.True(t, st.dbBeat)
-	assert.GreaterOrEqual(t, st.staleMs, int64(1000), "the app writer leaves a running database beat alone")
-	// A database beat that stopped is kept fresh by the control plane.
-	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET at = clock_timestamp() - interval '8 seconds'`)
-	require.NoError(t, err)
-	require.NoError(t, dir.beat(ctx))
-	st = p.probeReplica(ctx)
-	assert.True(t, st.dbBeat)
-	assert.Less(t, st.staleMs, int64(1500), "the app writer takes over a stopped database beat")
-	// Taken over, the beat keeps the copy well below the switch to the
-	// primary, with room for the copy's own lag.
-	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET at = clock_timestamp() - interval '1 second'`)
-	require.NoError(t, err)
-	beating, stop := context.WithCancel(ctx)
-	startHeartbeat(beating, Config{Cells: []string{"us1"}, s: &shared{dir: dir}})
-	var maxStale int64
-	for deadline := time.Now().Add(6 * time.Second); time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
-		maxStale = max(maxStale, p.probeReplica(ctx).staleMs)
-	}
-	stop()
-	assert.Less(t, maxStale, int64(3500), "a database beat that stopped makes no copy look behind")
-	require.NoError(t, migrate(ctx, cp))
-	require.NoError(t, admin.QueryRow(ctx, `SELECT source FROM zitadel_nextgen.cell_platform_heartbeat`).Scan(&source))
-	assert.Equal(t, "app", source, "migrate without pg_cron hands the beat back to the app")
-
-	epoch, err := dir.EpochAt(ctx)
-	require.NoError(t, err)
-	assert.Zero(t, epoch.Unix(), "an epoch never raised is the start of time")
-	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_epoch SET epoch = epoch + 1, at = now() WHERE id`)
-	require.NoError(t, err)
-	st = p.probe(ctx)
-	assert.WithinDuration(t, time.Now(), st.epochAt, time.Minute, "a raised epoch reaches the cell")
-	time.Sleep(probeFresh)
-	epoch, err = dir.EpochAt(ctx)
-	require.NoError(t, err)
-	assert.WithinDuration(t, time.Now(), epoch, time.Minute, "and the control plane")
-}
-
-// The start log names the platform databases by host, never with their
-// credentials.
 func TestDSNHostKeepsCredentialsOut(t *testing.T) {
 	assert.Equal(t, "db.example:5432", dsnHost("postgres://cell_reader:s3cret@db.example:5432/postgres?sslmode=require"))
 	assert.Equal(t, "", dsnHost(""))

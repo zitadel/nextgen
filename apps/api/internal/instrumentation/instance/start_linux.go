@@ -26,7 +26,12 @@ func processStart() time.Time {
 }
 
 func readProcessStart() (time.Time, bool) {
-	stat, err := os.ReadFile("/proc/self/stat")
+	return readStart("/proc/self/stat")
+}
+
+// readStart reads when the process whose stat file is at path started.
+func readStart(path string) (time.Time, bool) {
+	stat, err := os.ReadFile(path)
 	if err != nil {
 		return time.Time{}, false
 	}

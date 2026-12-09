@@ -557,6 +557,13 @@ project's Vercel Firewall, each counting per address in a fixed window of
 - **Migrations must be expand/contract.** The previous deployment serves on
   the new schema until the new one is live, and Instant Rollback promotes
   an older deployment without touching the schema.
+  - Until 1.0.0 a release may break this rule instead of carrying old and
+    new shapes side by side. Its pull request says so, and the cloud's
+    databases are reset when it deploys: the previous deployment fails on
+    the new schema, and Instant Rollback cannot go back past it. The cells
+    release is one: its project registry (`000072`) refuses the old code's
+    project inserts, and the role-assignment rename (`000074`) rewrites
+    events and scopes the old code reads.
 - **Startup neither migrates nor seeds:** the serving function refuses
   `--migrate` and starts the server with `--seed=false`, so starting an
   instance writes nothing. The build's `seed` step
