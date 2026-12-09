@@ -28,9 +28,14 @@ func (projectSecret) SessionCookie(context.Context, api.OperationName) (api.Sess
 	return api.SessionCookie{}, ogenerrors.ErrSkipClientSecurity
 }
 
-// ClientBasic is skipped too: it is for an API's backend asking for decisions.
+// ClientBasic and ProjectBearer are skipped too: they are for an API's
+// backend asking for decisions and for a person answering an approval.
 func (projectSecret) ClientBasic(context.Context, api.OperationName) (api.ClientBasic, error) {
 	return api.ClientBasic{}, ogenerrors.ErrSkipClientSecurity
+}
+
+func (projectSecret) ProjectBearer(context.Context, api.OperationName) (api.ProjectBearer, error) {
+	return api.ProjectBearer{}, ogenerrors.ErrSkipClientSecurity
 }
 
 func main() {
