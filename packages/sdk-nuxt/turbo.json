@@ -15,11 +15,32 @@
     "typecheck": {
       "dependsOn": ["dev:prepare", "build", "@zitadel/server-sdk-contract#typecheck"]
     },
-    // `nuxt-module-build prepare` writes the tsconfigs that tsconfig.json
+    // `nuxt-module-prepare` writes the tsconfigs that tsconfig.json
     // references (.nuxt), so every tool that loads it reads them. Uncached:
-    // the generated files hold this checkout's absolute paths.
+    // the generated files hold this checkout's absolute paths. Its hash feeds
+    // the builds that depend on it, so it leaves out what the root `build`
+    // leaves out: documentation and tests, which preparation does not read.
     "dev:prepare": {
       "cache": false,
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/README.md",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md",
+        "!**/CHANGELOG.md",
+        "!**/LICENSE",
+        "!**/LICENSE.md",
+        "!docs/**",
+        "!skills/**/*.md",
+        "!**/*.test.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/*.spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/__tests__/**",
+        "!**/__snapshots__/**",
+        "!tests/**",
+        "!test/**",
+        "!**/vitest.config.*",
+        "!**/vitest.*.config.*"
+      ],
       "outputs": [".nuxt/**"]
     },
     "lint": {
