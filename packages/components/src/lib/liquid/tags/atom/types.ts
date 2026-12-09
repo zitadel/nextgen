@@ -22,7 +22,7 @@ export type AtomScope = {
 };
 
 // Turns the value after `from:` into attributes.
-export type AtomBinder<Scope extends AtomScope = AtomScope> = (
+type AtomBinder<Scope extends AtomScope = AtomScope> = (
   source: unknown,
   scope: Scope,
 ) => AtomBinding;

@@ -17,10 +17,10 @@ import type { Locale } from "./locales/en.js";
 import type { FlowError, FlowMessage, LiquidContext } from "./template-context.js";
 
 // One atom's props. A key is the attribute name with `_` for `-`.
-export type Props = Record<string, string | boolean | undefined>;
+type Props = Record<string, string | boolean | undefined>;
 
 // A value of the context with the props of the atom that draws it.
-export type WithProps<T> = T & {
+type WithProps<T> = T & {
   props: Props;
 };
 
