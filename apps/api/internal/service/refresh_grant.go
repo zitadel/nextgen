@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -64,6 +65,9 @@ type RefreshInput struct {
 	// that is no longer among them drops out of the grant, and no refresh
 	// brings it back (ADR 081 §10).
 	Defined []string
+	// Lifetime is how long the grant's API's access tokens live; zero is
+	// [domain.AccessTokenTTL].
+	Lifetime time.Duration
 	// Requested narrows this answer's access token to some of the granted
 	// scopes (RFC 6749 §6). Empty asks for all of them.
 	Requested []string
@@ -273,6 +277,7 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 			ClientID:  token.ClientID,
 			Resource:  token.Resource,
 			Scopes:    domain.APIScopes(answered),
+			Lifetime:  input.Lifetime,
 		}, nil, now)
 		if err != nil {
 			return IssuedTokens{}, nil, err
@@ -375,6 +380,9 @@ type accessTokenGrant struct {
 	// that is for the client.
 	Resource string
 	Scopes   []string
+	// Lifetime is how long the token lives before its session or grant
+	// shortens it; zero is [domain.AccessTokenTTL].
+	Lifetime time.Duration
 }
 
 // signAccessToken signs an access token for grant and returns it with its id
@@ -386,7 +394,7 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	if err != nil {
 		return "", "", 0, err
 	}
-	expiresAt := now.Add(domain.AccessTokenTTL)
+	expiresAt := now.Add(cmp.Or(grant.Lifetime, domain.AccessTokenTTL))
 	if grant.GrantID == "" && !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
 		expiresAt = session.ExpiresAt
 	}

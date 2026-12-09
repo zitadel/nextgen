@@ -69,6 +69,12 @@ type Consent struct {
 	// Resource is the API the client asks a token for, by its identifier.
 	// Empty when the request names none.
 	Resource string
+	// ResourceName is the name a customer's API gives itself, empty for the
+	// server's own API.
+	ResourceName string
+	// Descriptions are what a customer's API says each of its scopes lets
+	// the client do, by scope.
+	Descriptions map[string]string
 	// Scopes are the scopes the request asks for, as the token will carry
 	// them.
 	Scopes []string
@@ -147,15 +153,19 @@ const (
 
 // StepConsent is the consent step's payload.
 type StepConsent struct {
-	Client   ConsentClient
-	Resource string
-	Scopes   []ConsentScope
+	Client       ConsentClient
+	Resource     string
+	ResourceName string
+	Scopes       []ConsentScope
 }
 
 // ConsentScope is one line of the consent step.
 type ConsentScope struct {
 	Name    string
 	TextKey string
+	// Description is the API's own text for the scope, empty for the
+	// server's scopes.
+	Description string
 	// Group is the group the step shows the scope in: `user` for
 	// `user.read`. Empty for `offline_access`.
 	Group string
@@ -310,11 +320,12 @@ func consentStep(consent *Consent, purpose domain.FlowDefinitionPurpose) *Step {
 	scopes := make([]ConsentScope, 0, len(consent.Scopes))
 	for _, scope := range consent.Scopes {
 		scopes = append(scopes, ConsentScope{
-			Name:     scope,
-			TextKey:  name + ".scope." + scope,
-			Group:    domain.ScopeGroup(scope),
-			Access:   domain.ScopeAccessOf(scope),
-			Selected: selected(consent, scope),
+			Name:        scope,
+			TextKey:     name + ".scope." + scope,
+			Description: consent.Descriptions[scope],
+			Group:       domain.ScopeGroup(scope),
+			Access:      domain.ScopeAccessOf(scope),
+			Selected:    selected(consent, scope),
 		})
 	}
 	return &Step{
@@ -325,7 +336,7 @@ func consentStep(consent *Consent, purpose domain.FlowDefinitionPurpose) *Step {
 			{Name: ConsentActionAccept, Kind: domain.FlowActionKindSubmit, TextKey: name + ".action." + ConsentActionAccept, Primary: true},
 			{Name: ConsentActionDeny, Kind: domain.FlowActionKindSubmit, TextKey: name + ".action." + ConsentActionDeny},
 		},
-		Consent: &StepConsent{Client: consent.Client, Resource: consent.Resource, Scopes: scopes},
+		Consent: &StepConsent{Client: consent.Client, Resource: consent.Resource, ResourceName: consent.ResourceName, Scopes: scopes},
 	}
 }
 

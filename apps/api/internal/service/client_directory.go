@@ -19,6 +19,7 @@ type applicationClients interface {
 	Client(ctx context.Context, projectID, deploymentID, clientID string) (domain.ApplicationClientDocument, error)
 	AuthenticateClient(ctx context.Context, projectID, deploymentID, clientID, secret string) (*ServedApplicationClient, error)
 	ServedClientOf(ctx context.Context, projectID, deploymentID, clientID string) (*ServedApplicationClient, error)
+	ServedAPI(ctx context.Context, projectID, deploymentID, identifier string) (*ServedAPI, error)
 }
 
 // clientDocumentReader reads the document a client presents as its ID.
@@ -39,18 +40,37 @@ type clientAdmission interface {
 	CheckCurrent(ctx context.Context, projectID, clientID string) error
 }
 
-// PlatformClientDocuments admits client documents on the platform project's
-// issuer and on no other: a customer project keeps them off until its OAuth
-// settings can turn them on (ADR 082 §9). The zero value admits none
+// ThirdPartyAPIs says whether a project's login config serves an API open
+// to third-party clients: [applicationService.HasThirdPartyAPI].
+type ThirdPartyAPIs interface {
+	HasThirdPartyAPI(ctx context.Context, projectID string) (bool, error)
+}
+
+// IssuerClientDocuments admits client documents on the platform project's
+// issuer, and on a customer project's while its login config serves an API
+// with `third_party: true`: declaring one is how a project lets MCP clients
+// and other outside clients in (ADR 082 §9,
+// docs/design/api/agent-authority.md §1). The zero value admits none
 // anywhere.
-type PlatformClientDocuments struct {
+type IssuerClientDocuments struct {
 	// Admitted is the server's oauth.client_documents setting.
 	Admitted bool
+	// APIs answers for customer projects. Nil, none admits.
+	APIs ThirdPartyAPIs
 }
 
 // AdmitsClientDocuments implements [ClientDocumentAdmission].
-func (p PlatformClientDocuments) AdmitsClientDocuments(_ context.Context, projectID string) (bool, error) {
-	return p.Admitted && projectID == domain.PlatformProjectID, nil
+func (p IssuerClientDocuments) AdmitsClientDocuments(ctx context.Context, projectID string) (bool, error) {
+	if !p.Admitted {
+		return false, nil
+	}
+	if projectID == domain.PlatformProjectID {
+		return true, nil
+	}
+	if p.APIs == nil {
+		return false, nil
+	}
+	return p.APIs.HasThirdPartyAPI(ctx, projectID)
 }
 
 // RequestClient is what the sign-in shows of the client of an authorization
@@ -359,4 +379,24 @@ func clientDocumentHost(clientID string) string {
 		return ""
 	}
 	return target.Host
+}
+
+// API finds the API a request's `resource` names among the applications the
+// deployment serves, the live login config when deploymentID is empty.
+func (d *ClientDirectory) API(ctx context.Context, projectID, deploymentID, identifier string) (*ServedAPI, error) {
+	return d.applications.ServedAPI(ctx, projectID, deploymentID, identifier)
+}
+
+// ApplicationOf is the application the client belongs to, empty for a
+// client that presents a metadata document and for the CLI, which belong to
+// none.
+func (d *ClientDirectory) ApplicationOf(ctx context.Context, projectID, deploymentID, clientID string) (string, error) {
+	if d.isCLIClient(clientID) || domain.IsClientDocumentID(clientID) {
+		return "", nil
+	}
+	served, err := d.applications.ServedClientOf(ctx, projectID, deploymentID, clientID)
+	if err != nil {
+		return "", err
+	}
+	return served.Application.ID, nil
 }

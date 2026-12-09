@@ -4,6 +4,7 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../components/schemas/errors/app-api_not_found.yaml'
         - $ref: '../../../components/schemas/errors/app-client_not_found.yaml'
         - $ref: '../../../components/schemas/errors/att-already_handed_off.yaml'
         - $ref: '../../../components/schemas/errors/att-invalid_request.yaml'
@@ -57,6 +58,7 @@ content:
       discriminator:
         propertyName: code
         mapping:
+          app.api_not_found: '../../../components/schemas/errors/app-api_not_found.yaml'
           app.client_not_found: '../../../components/schemas/errors/app-client_not_found.yaml'
           att.already_handed_off: '../../../components/schemas/errors/att-already_handed_off.yaml'
           att.invalid_request: '../../../components/schemas/errors/att-invalid_request.yaml'
@@ -108,6 +110,8 @@ content:
           user.password_policy_violation: '../../../components/schemas/errors/user-password_policy_violation.yaml'
           user.password_too_long: '../../../components/schemas/errors/user-password_too_long.yaml'
     examples:
+      app.api_not_found:
+        $ref: '../../../components/examples/errors/app-api_not_found.yaml'
       app.client_not_found:
         $ref: '../../../components/examples/errors/app-client_not_found.yaml'
       att.already_handed_off:
