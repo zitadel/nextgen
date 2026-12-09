@@ -181,6 +181,9 @@ type platformState struct {
 	probedAt  time.Time
 	replicaOK bool
 	primaryOK bool
+	// primaryKnown says a primary probe within primaryFresh says whether
+	// the primary answers: not so on a cold or thawed instance.
+	primaryKnown bool
 	// staleMs is how far the copy is behind: the copy's own heartbeat age
 	// where the database writes it, else the primary's row minus the copy's;
 	// -1 when that cannot be told (copy unreachable, app heartbeat with the
@@ -320,11 +323,12 @@ func (p *Platform) Source(ctx context.Context) PlatformSource {
 // source decides where to read from a probed state. An unreachable copy
 // is not a stale one: the reader goes to the primary at once, and fails
 // closed only when the primary is unreachable too. A copy that answers but
-// is behind is used up to failClosedAfter while the primary is unreachable.
-// An unknown lag (-1) is not a lag: without a database heartbeat and with
-// the primary unknown, the copy is used. With the primary unreachable for
-// longer than failClosedAfter, though, nothing bounds how old the copy is,
-// and the reader fails closed.
+// is behind is used up to failClosedAfter while the primary is unreachable;
+// while nothing says yet whether it is (a cold or thawed instance), the
+// primary is read, as when it answers. An unknown lag (-1) is not a lag:
+// without a database heartbeat and with the primary unknown, the copy is
+// used. With the primary unreachable for longer than failClosedAfter,
+// though, nothing bounds how old the copy is, and the reader fails closed.
 func (st platformState) source(failClosedAfter time.Duration) PlatformSource {
 	if failClosedAfter <= 0 {
 		failClosedAfter = DefaultPlatformFailClosedAfter
@@ -334,7 +338,7 @@ func (st platformState) source(failClosedAfter time.Duration) PlatformSource {
 	case !st.replicaOK:
 		src.Primary = st.primaryOK
 		src.FailClosed = !st.primaryOK
-	case st.primaryOK:
+	case st.primaryOK || !st.primaryKnown:
 		src.Primary = st.staleMs > staleSwitch.Milliseconds()
 	case st.staleMs < 0:
 		src.FailClosed = st.primaryDownFor > failClosedAfter
@@ -516,9 +520,9 @@ func (p *Platform) probeReplica(ctx context.Context) platformState {
 func (st *platformState) fold(replica heartbeatRead, primary *primaryProbe) {
 	st.replicaOK = replica.err == nil
 	st.dbBeat = replica.dbBeat
-	primaryKnown := primary != nil && time.Since(primary.probedAt) < primaryFresh
-	st.primaryOK = primaryKnown && primary.err == nil
-	if primaryKnown && primary.err != nil && !primary.downSince.IsZero() {
+	st.primaryKnown = primary != nil && time.Since(primary.probedAt) < primaryFresh
+	st.primaryOK = st.primaryKnown && primary.err == nil
+	if st.primaryKnown && primary.err != nil && !primary.downSince.IsZero() {
 		st.primaryDownFor = time.Since(primary.downSince)
 	}
 	switch {

@@ -53,7 +53,9 @@ func TestPlatformLagComesFromTheDatabaseBeat(t *testing.T) {
 	st = platformState{}
 	st.fold(heartbeatRead{dbBeat: true, ageMs: 130_000}, old)
 	assert.False(t, st.primaryOK, "a primary probe from before a freeze says nothing")
-	assert.True(t, platformAt(st).Source(context.Background()).FailClosed)
+	src = platformAt(st).Source(context.Background())
+	assert.True(t, src.Primary, "a copy behind is not trusted before the primary's state is known")
+	assert.False(t, src.FailClosed)
 
 	st = platformState{}
 	st.fold(heartbeatRead{err: assert.AnError}, up)
@@ -77,12 +79,12 @@ func TestPlatformSourceFollowsTheFuse(t *testing.T) {
 		"copy keeps up":             {st: platformState{replicaOK: true, primaryOK: true, staleMs: 300}},
 		"copy behind":               {st: platformState{replicaOK: true, primaryOK: true, staleMs: 6000}, primary: true},
 		"copy down":                 {st: platformState{primaryOK: true, staleMs: -1}, primary: true},
-		"primary down, copy recent": {st: platformState{replicaOK: true, staleMs: 10_000}},
-		"primary moving, copy 93 s": {st: platformState{replicaOK: true, staleMs: 93_000}},
-		"primary down, copy old":    {st: platformState{replicaOK: true, staleMs: 121_000}, failClosed: true},
+		"primary down, copy recent": {st: platformState{replicaOK: true, primaryKnown: true, staleMs: 10_000}},
+		"primary moving, copy 93 s": {st: platformState{replicaOK: true, primaryKnown: true, staleMs: 93_000}},
+		"primary down, copy old":    {st: platformState{replicaOK: true, primaryKnown: true, staleMs: 121_000}, failClosed: true},
 		"both down":                 {st: platformState{staleMs: -1}, failClosed: true},
-		"lag unknown, primary blip": {st: platformState{replicaOK: true, staleMs: -1, primaryDownFor: 10 * time.Second}},
-		"lag unknown, primary gone": {st: platformState{replicaOK: true, staleMs: -1, primaryDownFor: 130 * time.Second}, failClosed: true},
+		"lag unknown, primary blip": {st: platformState{replicaOK: true, primaryKnown: true, staleMs: -1, primaryDownFor: 10 * time.Second}},
+		"lag unknown, primary gone": {st: platformState{replicaOK: true, primaryKnown: true, staleMs: -1, primaryDownFor: 130 * time.Second}, failClosed: true},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -90,6 +92,28 @@ func TestPlatformSourceFollowsTheFuse(t *testing.T) {
 			assert.Equal(t, c.primary, src.Primary, "primary")
 			assert.Equal(t, c.failClosed, src.FailClosed, "fail closed")
 		})
+	}
+}
+
+// TestPlatformReadsThePrimaryWhileItsStateIsUnknown: a cold instance (no
+// primary probe yet) or a thawed one (its last probe from before the
+// freeze) does not take a copy a minute behind on trust until the
+// background probe lands: the primary decides, as the 5 s switch says.
+func TestPlatformReadsThePrimaryWhileItsStateIsUnknown(t *testing.T) {
+	now := time.Now()
+	for name, primary := range map[string]*primaryProbe{
+		"cold":   nil,
+		"thawed": {probedAt: now.Add(-3 * time.Minute), heartbeatRead: heartbeatRead{at: now.Add(-3 * time.Minute), dbBeat: true}},
+	} {
+		var st platformState
+		st.fold(heartbeatRead{dbBeat: true, ageMs: 60_000}, primary)
+		src := platformAt(st).Source(context.Background())
+		assert.True(t, src.Primary, name)
+		assert.False(t, src.FailClosed, name)
+
+		st = platformState{}
+		st.fold(heartbeatRead{dbBeat: true, ageMs: 300}, primary)
+		assert.False(t, platformAt(st).Source(context.Background()).Primary, name+": a copy that keeps up is read")
 	}
 }
 
@@ -102,7 +126,7 @@ func TestPlatformFailClosedAfterIsConfigurable(t *testing.T) {
 	assert.Equal(t, DefaultPlatformFailClosedAfter, platformFailClosedAfter("soon"))
 	assert.Equal(t, DefaultPlatformFailClosedAfter, platformFailClosedAfter("-5s"))
 
-	st := platformState{replicaOK: true, staleMs: 61_000}
+	st := platformState{replicaOK: true, primaryKnown: true, staleMs: 61_000}
 	assert.True(t, st.source(time.Minute).FailClosed)
 	assert.False(t, st.source(2*time.Minute).FailClosed)
 }
