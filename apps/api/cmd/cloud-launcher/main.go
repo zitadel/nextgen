@@ -758,24 +758,10 @@ func render() (*rendered, error) {
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER": "x-vercel-id",
 		"NEXTGEN_SERVER_IDLE_TIMEOUT":      "0",
 	}
-	if !onVercel() {
-		// Off Vercel (Cloud Run) no edge serves the console or replaces
-		// x-vercel-id: the server serves the console the binary embeds,
-		// unless NEXTGEN_SERVER_CONSOLE_ENABLED says otherwise, and mints
-		// its own request IDs unless the deployment names a header its
-		// proxy overwrites.
-		delete(forced, "NEXTGEN_SERVER_CONSOLE_ENABLED")
-		delete(forced, "NEXTGEN_SERVER_REQUEST_ID_HEADER")
-	}
-	for key, value := range forced {
-		if err := os.Setenv(key, value); err != nil {
-			return nil, err
-		}
-	}
 	// Defaults: what makes this deployment a hosted cloud rather than a
 	// self-hosted standalone server. The console signs into the platform
 	// project instead of whichever project was created first.
-	for key, value := range map[string]string{
+	defaults := map[string]string{
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT": "true",
 		"NEXTGEN_SERVER_CONSOLE_ENABLED":     strconv.FormatBool(console.ValidateDist() == nil),
 		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": "json",
@@ -801,7 +787,25 @@ func render() (*rendered, error) {
 		// API until the Console offers it. The step is still shown, with the
 		// person's last answer ticked.
 		"NEXTGEN_OAUTH_CONSENT_SKIP": "false",
-	} {
+	}
+	if !onVercel() {
+		// Off Vercel (ECS, Cloud Run) no edge serves the console or replaces
+		// x-vercel-id, and nothing pauses the server between requests: it
+		// serves the console the binary embeds, unless
+		// NEXTGEN_SERVER_CONSOLE_ENABLED says otherwise, mints its own
+		// request IDs unless the deployment names a header its proxy
+		// overwrites, and keeps its own idle timeout and audit write.
+		delete(forced, "NEXTGEN_SERVER_CONSOLE_ENABLED")
+		delete(forced, "NEXTGEN_SERVER_REQUEST_ID_HEADER")
+		delete(forced, "NEXTGEN_SERVER_IDLE_TIMEOUT")
+		delete(defaults, "NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT")
+	}
+	for key, value := range forced {
+		if err := os.Setenv(key, value); err != nil {
+			return nil, err
+		}
+	}
+	for key, value := range defaults {
 		if err := setDefault(key, value); err != nil {
 			return nil, err
 		}
@@ -853,6 +857,9 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 
 	args := []string{"server", "--config", r.configPath}
+	// What follows from how Vercel runs a function is set only there; off
+	// Vercel the server keeps its own defaults.
+	vercel := deployed(r.env) && onVercel()
 	// A deployment's build migrated and seeded its database (runMigrate,
 	// runSeed), so its function does neither by starting. A local run has no
 	// build step: the server seeds when it starts, and migrates first when it
@@ -860,13 +867,6 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
-		// A container platform (NEXTGEN_DEPLOYMENT_ENV) gives the server a
-		// cgroup limit to read; a Vercel function has none.
-		if os.Getenv("NEXTGEN_DEPLOYMENT_ENV") == "" {
-			if err := vercelDefaults(); err != nil {
-				return nil, err
-			}
-		}
 	} else {
 		if r.dsn == "" {
 			args = append(args, "--migrate")
@@ -877,14 +877,22 @@ func prepareServer(extra []string) ([]string, error) {
 		}
 		args = append(args, admin...)
 	}
+	// A container platform gives the server a cgroup limit to read; a
+	// Vercel function has none.
+	if vercel {
+		if err := vercelDefaults(); err != nil {
+			return nil, err
+		}
+	}
 
 	// Datadog's Vercel Marketplace integration puts DD_API_KEY and DD_SITE on
 	// the project. A deployment that names no OTLP endpoint of its own, for
 	// any signal, exports to that site's Vercel OTLP intake with that key; the
 	// key never goes to another backend, and replaces any headers meant for
 	// one. Telemetry is not worth an outage: without DD_SITE the server runs
-	// and exports nothing. A local run never exports to Datadog.
-	if deployed(r.env) && !otlpEndpointSet() {
+	// and exports nothing. A local run, or one off Vercel, never exports to
+	// that intake.
+	if vercel && !otlpEndpointSet() {
 		key := strings.TrimSpace(os.Getenv("DD_API_KEY"))
 		site := strings.TrimSpace(os.Getenv("DD_SITE"))
 		switch {
@@ -938,7 +946,7 @@ func prepareServer(extra []string) ([]string, error) {
 		// instance pauses in. Exporting the records over OTLP as well would
 		// send each one twice, so there only a logs endpoint of its own
 		// turns the log exporter on.
-		if signal.name == "LOG" && deployed(r.env) && !own {
+		if signal.name == "LOG" && vercel && !own {
 			continue
 		}
 		exporting = true
@@ -979,9 +987,7 @@ func prepareServer(extra []string) ([]string, error) {
 				return nil, err
 			}
 		}
-		// Preview and production share the service name; the environment
-		// tells them apart (Datadog's env).
-		if deployed(r.env) {
+		if vercel {
 			// Every request reaches the server through Vercel's edge, which
 			// hands the function the traceparent of the trace a Trace Drain
 			// forwards. Continuing it nests the server's spans under
@@ -1010,6 +1016,10 @@ func prepareServer(extra []string) ([]string, error) {
 					return nil, err
 				}
 			}
+		}
+		// Preview and production share the service name; the environment
+		// tells them apart (Datadog's env).
+		if deployed(r.env) {
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")

@@ -37,7 +37,11 @@ control plane.
 
 The launcher also runs off Vercel, on a container platform (ECS, Cloud Run):
 set `NEXTGEN_DEPLOYMENT_ENV` to `production` or `preview`, and it skips the
-Vercel defaults (the server reads its container's limits), mints its own
+Vercel defaults: the server reads its container's limits, keeps its own
+idle timeout, writes a request's audit event after the response, exports
+logs over OTLP like spans and metrics when an endpoint is set, and sends
+nothing to Vercel's Datadog intake for `DD_API_KEY` (point
+`OTEL_EXPORTER_OTLP_ENDPOINT` at the Datadog agent instead). It mints its own
 request IDs, migrates production from whatever image runs it (the check
 that production deploys from its branch is Vercel's), and serves the
 console only when the image embeds it (`build-launcher.sh` builds without;

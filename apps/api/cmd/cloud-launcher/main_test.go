@@ -450,6 +450,51 @@ func TestPrepareServerOffVercelKeepsConsoleAndRequestID(t *testing.T) {
 	assert.Equal(t, "/console", os.Getenv("NEXTGEN_SERVER_CONSOLE_PATH"))
 }
 
+// Off Vercel nothing pauses the server between requests and no Vercel
+// intake or log drain stands behind it: it keeps its own defaults.
+func TestPrepareServerOffVercelKeepsTheServersDefaults(t *testing.T) {
+	original := systemMemory
+	t.Cleanup(func() { systemMemory = original })
+	systemMemory = func() (uint64, error) { return 2 << 30, nil }
+	prepare := func(t *testing.T, env ...string) {
+		t.Helper()
+		setLauncherEnv(t, t.TempDir())
+		t.Setenv("VERCEL", "")
+		t.Setenv("NEXTGEN_DEPLOYMENT_ENV", "production")
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://api.example.test")
+		for i := 0; i+1 < len(env); i += 2 {
+			t.Setenv(env[i], env[i+1])
+		}
+		_, err := prepareServer(nil)
+		require.NoError(t, err)
+	}
+
+	t.Run("serving", func(t *testing.T) {
+		prepare(t)
+		assert.Empty(t, os.Getenv("NEXTGEN_SERVER_IDLE_TIMEOUT"))
+		assert.Empty(t, os.Getenv("NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT"), "a request does not wait for its audit event")
+		assert.Empty(t, os.Getenv("GOMEMLIMIT"), "the server reads its container's limit")
+	})
+	t.Run("an idle timeout of its own stands", func(t *testing.T) {
+		prepare(t, "NEXTGEN_SERVER_IDLE_TIMEOUT", "60s")
+		assert.Equal(t, "60s", os.Getenv("NEXTGEN_SERVER_IDLE_TIMEOUT"))
+	})
+	t.Run("telemetry", func(t *testing.T) {
+		prepare(t, "OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318")
+		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "no log drain carries the logs")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS"), "no Vercel edge stands in front")
+		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "nothing pauses the server")
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_TIMEOUT"))
+		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
+	})
+	t.Run("a Datadog key goes to no Vercel intake", func(t *testing.T) {
+		prepare(t, "DD_API_KEY", "key123", "DD_SITE", "datadoghq.eu")
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"))
+	})
+}
+
 // Off Vercel a binary without the console (build-launcher.sh builds with
 // -tags noconsole) does not ask the server to serve one, which would stop
 // it at start.
