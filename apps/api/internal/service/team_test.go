@@ -951,7 +951,7 @@ func TestTeamService_AddMember(t *testing.T) {
 				reactivated.UpdatedAt = readded
 				gomock.InOrder(
 					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusRemoved, created), nil),
-					s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusActive).Return(nil),
+					s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusActive).Return(true, nil),
 					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(reactivated, nil),
 				)
 			},
@@ -963,11 +963,32 @@ func TestTeamService_AddMember(t *testing.T) {
 			wantEvents: membershipUpdated,
 		},
 		{
+			name: "a concurrent re-add that changed it first is read back without an event",
+			setupStmt: func(s *servicemocks.MockAllStatements) {
+				expectTeamAndUser(s)
+				reactivated := testMembership(domain.MembershipStatusActive, created)
+				reactivated.UpdatedAt = readded
+				gomock.InOrder(
+					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusRemoved, created), nil),
+					s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusActive).Return(false, nil),
+					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(reactivated, nil),
+				)
+			},
+			want: func() *domain.TeamMembership {
+				m := testMembership(domain.MembershipStatusActive, created)
+				m.UpdatedAt = readded
+				return m
+			}(),
+		},
+		{
 			name: "a user deleted between the read and the reactivation is not found",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				expectTeamAndUser(s)
-				s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusRemoved, created), nil)
-				s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusActive).Return(database.NewNoRowFoundError(nil))
+				gomock.InOrder(
+					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(testMembership(domain.MembershipStatusRemoved, created), nil),
+					s.EXPECT().UpdateTeamMembershipStatus(gomock.Any(), "proj_1", "team_1", "user_1", domain.MembershipStatusActive).Return(false, nil),
+					s.EXPECT().GetTeamMembership(gomock.Any(), "proj_1", "team_1", "user_1").Return(nil, database.NewNoRowFoundError(nil)),
+				)
 			},
 			wantErr: domain.ErrUserNotFound(),
 		},
@@ -1079,7 +1100,7 @@ func TestTeamService_RemoveMember(t *testing.T) {
 		{
 			name: "an active member is removed",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectRemoval(s, removeStatus(s).Return(nil))
+				expectRemoval(s, removeStatus(s).Return(true, nil))
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
 			},
 			wantEvents: []domain.EventType{domain.EventTypeTeamMembershipUpdated},
@@ -1092,7 +1113,7 @@ func TestTeamService_RemoveMember(t *testing.T) {
 					s.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", "team_1").Return([]string{"proj_c"}, nil),
 					s.EXPECT().LockProject(gomock.Any(), "proj_c").Return(nil),
 					s.EXPECT().ListProjectsLosingLastOwner(gomock.Any(), "user_1", "team_1").Return(nil, nil),
-					removeStatus(s).Return(nil),
+					removeStatus(s).Return(true, nil),
 				)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return(nil, nil)
 			},
@@ -1101,7 +1122,7 @@ func TestTeamService_RemoveMember(t *testing.T) {
 		{
 			name: "only the assignments limited to this team are revoked",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectRemoval(s, removeStatus(s).Return(nil))
+				expectRemoval(s, removeStatus(s).Return(true, nil))
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).Return([]*domain.AuthzAssignment{
 					teamScoped("asgn_this_team", "team_1"),
 					teamScoped("asgn_other_team", "team_2"),
@@ -1112,11 +1133,10 @@ func TestTeamService_RemoveMember(t *testing.T) {
 			wantEvents: []domain.EventType{domain.EventTypeAuthzRevoked, domain.EventTypeTeamMembershipUpdated},
 		},
 		{
-			name: "a user deleted between the read and the removal is not found",
+			name: "a removal that changed nothing revokes nothing and writes no event",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				expectRemoval(s, removeStatus(s).Return(database.NewNoRowFoundError(nil)))
+				expectRemoval(s, removeStatus(s).Return(false, nil))
 			},
-			wantErr: domain.ErrUserNotFound(),
 		},
 		{
 			name: "a missing membership changes nothing and runs no check",
