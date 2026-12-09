@@ -57,6 +57,6 @@ describe("a table cell", () => {
   });
 
   it("keeps a cell on one line", () => {
-    expect(cell("one\r\ntwo\nthree")).toBe("one two three");
+    expect(cell("one\r\ntwo\nthree\rfour")).toBe("one two three four");
   });
 });
