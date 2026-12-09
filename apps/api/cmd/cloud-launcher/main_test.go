@@ -31,6 +31,7 @@ import (
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
+	"github.com/zitadel/nextgen/internal/staticui/console"
 )
 
 // Public test-only key: never use it outside tests.
@@ -447,6 +448,22 @@ func TestPrepareServerOffVercelKeepsConsoleAndRequestID(t *testing.T) {
 	assert.Equal(t, "true", os.Getenv("NEXTGEN_SERVER_CONSOLE_ENABLED"), "a build with the console embedded serves it")
 	assert.Empty(t, os.Getenv("NEXTGEN_SERVER_REQUEST_ID_HEADER"), "a client could choose its own x-vercel-id")
 	assert.Equal(t, "/console", os.Getenv("NEXTGEN_SERVER_CONSOLE_PATH"))
+}
+
+// Off Vercel a binary without the console (build-launcher.sh builds with
+// -tags noconsole) does not ask the server to serve one, which would stop
+// it at start.
+func TestPrepareServerOffVercelServesTheConsoleOnlyWhenEmbedded(t *testing.T) {
+	setLauncherEnv(t, t.TempDir())
+	t.Setenv("VERCEL", "")
+	t.Setenv("NEXTGEN_DEPLOYMENT_ENV", "production")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://api.example.test")
+
+	_, err := prepareServer(nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, strconv.FormatBool(console.ValidateDist() == nil), os.Getenv("NEXTGEN_SERVER_CONSOLE_ENABLED"))
 }
 
 // The server starts only with a host list the client_admission policy takes:
@@ -1943,6 +1960,19 @@ func TestPrepareMigrationRefusesWhatTheFunctionWouldRefuse(t *testing.T) {
 		_, err := prepareMigration(nil)
 		require.NoError(t, err)
 	})
+}
+
+// Off Vercel no build carries a branch: the operator picks the image, and
+// production migrates from it.
+func TestPrepareMigrationOffVercelMigratesProductionFromItsImage(t *testing.T) {
+	setLauncherEnv(t, t.TempDir())
+	t.Setenv("VERCEL", "")
+	t.Setenv("NEXTGEN_DEPLOYMENT_ENV", "production")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+
+	_, err := prepareMigration(nil)
+	assert.NoError(t, err)
 }
 
 func TestPrepareMigrationMigratesProductionOnlyFromItsBranch(t *testing.T) {

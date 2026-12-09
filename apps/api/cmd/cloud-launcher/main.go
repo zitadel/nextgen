@@ -89,6 +89,7 @@ import (
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/instrumentation/instance"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
+	"github.com/zitadel/nextgen/internal/staticui/console"
 )
 
 const (
@@ -286,13 +287,13 @@ func runSeed() error {
 
 // deploymentDatabase is the direct URL of the database a deployment's build
 // migrates and seeds: the migrator URL, with a preview's own database swapped
-// in, whose name comes back too. Production is only ever changed from its
-// production branch, so a production build of any other branch (a promoted
-// preview, which Vercel rebuilds with production variables, or a CLI deploy)
-// fails instead.
+// in, whose name comes back too. On Vercel production is only ever changed
+// from its production branch, so a production build of any other branch (a
+// promoted preview, which Vercel rebuilds with production variables, or a
+// CLI deploy) fails instead. Elsewhere the operator picks the image.
 func deploymentDatabase(env string) (dsn, preview string, err error) {
 	ref := gitRef()
-	if env == "production" {
+	if env == "production" && onVercel() {
 		if branch := productionBranch(); ref != branch {
 			return "", "", fmt.Errorf("refusing to change production from %q: production deploys from %q (CLOUD_PRODUCTION_BRANCH)", ref, branch)
 		}
@@ -759,10 +760,10 @@ func render() (*rendered, error) {
 	}
 	if !onVercel() {
 		// Off Vercel (Cloud Run) no edge serves the console or replaces
-		// x-vercel-id: a build with the console embedded serves it when
-		// NEXTGEN_SERVER_CONSOLE_ENABLED says so, and the server mints its
-		// own request IDs unless the deployment names a header its proxy
-		// overwrites.
+		// x-vercel-id: the server serves the console the binary embeds,
+		// unless NEXTGEN_SERVER_CONSOLE_ENABLED says otherwise, and mints
+		// its own request IDs unless the deployment names a header its
+		// proxy overwrites.
 		delete(forced, "NEXTGEN_SERVER_CONSOLE_ENABLED")
 		delete(forced, "NEXTGEN_SERVER_REQUEST_ID_HEADER")
 	}
@@ -776,6 +777,7 @@ func render() (*rendered, error) {
 	// project instead of whichever project was created first.
 	for key, value := range map[string]string{
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT": "true",
+		"NEXTGEN_SERVER_CONSOLE_ENABLED":     strconv.FormatBool(console.ValidateDist() == nil),
 		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": "json",
 		"NEXTGEN_SERVER_PUBLIC_BASE":         publicBase(env),
 		// The bootstrap admin administers every project (ADR 075), unless

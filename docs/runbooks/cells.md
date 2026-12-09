@@ -38,8 +38,10 @@ control plane.
 The launcher also runs off Vercel, on a container platform (ECS, Cloud Run):
 set `NEXTGEN_DEPLOYMENT_ENV` to `production` or `preview`, and it skips the
 Vercel defaults (the server reads its container's limits), mints its own
-request IDs and serves the embedded console when
-`NEXTGEN_SERVER_CONSOLE_ENABLED` says so. Its lead and regional platform
+request IDs, migrates production from whatever image runs it (the check
+that production deploys from its branch is Vercel's), and serves the
+console only when the image embeds it (`build-launcher.sh` builds without;
+`NEXTGEN_SERVER_CONSOLE_ENABLED` overrides). Its lead and regional platform
 reads need an image built for one cell (`NEXTGEN_CELL` at build, as
 `build-launcher.sh` stamps it). An image that learns its cell from
 `NEXTGEN_CELL_ID` at runtime serves that cell only, like the bare server
