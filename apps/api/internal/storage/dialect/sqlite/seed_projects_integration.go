@@ -105,3 +105,18 @@ func ReactivateUser(ctx context.Context, pool database.Pool, projectID, userID s
 	)
 	return err
 }
+
+// SetCatalogStatus sets an authz catalog's status so stmttest can stage a
+// database with no active system catalog. No product statement retires a
+// catalog without activating another.
+func SetCatalogStatus(ctx context.Context, pool database.Pool, catalogID string, status domain.AuthzCatalogStatus) error {
+	p, ok := pool.(*Pool)
+	if !ok {
+		return fmt.Errorf("sqlite.SetCatalogStatus: expected *Pool, got %T", pool)
+	}
+	_, err := p.sqlDB.ExecContext(ctx,
+		`UPDATE authz_catalogs SET status = ? WHERE id = ?`,
+		status.String(), catalogID,
+	)
+	return err
+}
