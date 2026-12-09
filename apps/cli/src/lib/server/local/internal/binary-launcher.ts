@@ -106,8 +106,10 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    *
    * @param target - The port to bind and the URL the server is reached at.
    * @returns The record of the launched server.
-   * @throws `ELINK` when the log is a link, and a {@link LocalServerError} when the
-   *   server binary cannot be found or started.
+   * @throws `ELINK` when the log is a link, `EISDIR` when it is a folder, `ENOTFILE` when it is
+   *   not a regular file, such as a named pipe or a device, or has another name (a hard link),
+   *   and a {@link LocalServerError} when the server binary cannot be found or started. A log
+   *   that is opened is made readable by its owner only (0600), whatever mode it had.
    */
   async launch(target: {
     port: number;
@@ -121,7 +123,11 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
     await Folder.create(dirname(spec.logPath), { private: true });
     const log = await open(
       spec.logPath,
-      constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0),
+      constants.O_WRONLY |
+        constants.O_APPEND |
+        constants.O_CREAT |
+        (constants.O_NOFOLLOW ?? 0) |
+        (constants.O_NONBLOCK ?? 0),
       0o600,
     ).catch((error: unknown) => {
       if (isErrno(error, "ELOOP")) {
@@ -132,8 +138,35 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
           { code: "ELINK" },
         );
       }
+      if (isErrno(error, "ENXIO")) {
+        throw Object.assign(
+          new Error(`${spec.logPath} is not a regular file, and the CLI writes only regular files`),
+          { code: "ENOTFILE" },
+        );
+      }
       throw error;
     });
+    try {
+      const opened = await log.stat();
+      if (!opened.isFile()) {
+        throw Object.assign(
+          new Error(`${spec.logPath} is not a regular file, and the CLI writes only regular files`),
+          { code: "ENOTFILE" },
+        );
+      }
+      if (opened.nlink > 1) {
+        throw Object.assign(
+          new Error(
+            `${spec.logPath} has another name (a hard link), and the CLI does not write the server's log to a file with another name. Remove the other name`,
+          ),
+          { code: "ENOTFILE" },
+        );
+      }
+      await log.chmod(0o600);
+    } catch (error) {
+      await log.close();
+      throw error;
+    }
     try {
       const userFileArgs: string[] = [];
       const bootstrapEnv: NodeJS.ProcessEnv = {};

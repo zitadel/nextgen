@@ -1,9 +1,10 @@
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { once } from "node:events";
-import { appendFile, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { appendFile, link, mkdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { execa } from "execa";
 import { afterEach, describe, expect, vi } from "vitest";
 
 import { AppendedLog, BinaryLauncher } from "@/lib/server/local/internal/binary-launcher";
@@ -157,6 +158,62 @@ describe("local server binary helpers", () => {
     expect(error).toMatchObject({ code: "ELINK" });
     expect(readFileSync(join(other, "id_rsa"), "utf8")).toBe("outside");
   });
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a server log that is a named pipe instead of waiting for a reader",
+    async ({ dir }) => {
+      vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
+      await mkdir(join(dir, "logs"));
+      await execa("mkfifo", [join(dir, "logs", "server.log")]);
+
+      const error = await rejectionOf(() => {
+        return new BinaryLauncher({
+          cliVersion: "0.0.0-test",
+          dataDir: join(dir, "data"),
+          logPath: join(dir, "logs", "server.log"),
+        }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
+      });
+
+      expect(error).toMatchObject({ code: "ENOTFILE" });
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a server log that has another name, so the server's output never lands in another file",
+    async ({ dir, other }) => {
+      vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
+      await mkdir(join(dir, "logs"));
+      await writeFile(join(other, "id_rsa"), "outside");
+      await link(join(other, "id_rsa"), join(dir, "logs", "server.log"));
+
+      const error = await rejectionOf(() => {
+        return new BinaryLauncher({
+          cliVersion: "0.0.0-test",
+          dataDir: join(dir, "data"),
+          logPath: join(dir, "logs", "server.log"),
+        }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
+      });
+
+      expect(error).toMatchObject({ code: "ENOTFILE" });
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "makes an existing server log readable by its owner only",
+    async ({ dir }) => {
+      vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
+      await mkdir(join(dir, "logs"));
+      await writeFile(join(dir, "logs", "server.log"), "", { mode: 0o644 });
+
+      await new BinaryLauncher({
+        cliVersion: "0.0.0-test",
+        dataDir: join(dir, "data"),
+        logPath: join(dir, "logs", "server.log"),
+      }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
+
+      expect((await stat(join(dir, "logs", "server.log"))).mode & 0o777).toBe(0o600);
+    },
+  );
 
   it("reports a server binary that cannot be run instead of crashing", async ({ dir }) => {
     const { EventEmitter } = await import("node:events");
