@@ -79,10 +79,11 @@ Rules the server enforces:
   ask only for an API with `third_party: true`. The consent screen shows each
   scope's `description`.
 - An access token for an API carries `iss`, `sub`, `aud` (the
-  `identifier`), `exp`, `iat`, `jti`, `client_id`, `scope`, `grant_id` when
-  a refresh grant exists, `delegation_id` when it was issued under a
-  delegation, and `act` when someone acts for the user (section 2). Its JOSE
-  `typ` is `at+jwt`.
+  `identifier`), `exp`, `iat`, `jti`, `client_id`, `scope`, `sid` (the
+  user's session), `grant_id` when a refresh grant exists, `delegation_id`
+  when it was issued under a delegation, and `act` when someone acts for the
+  user (section 2). Its JOSE `typ` is `at+jwt`. Every access token issued
+  for a user's session carries `sid`, also one without `resource`.
 
 ## 2. Agent identities and delegation
 
@@ -97,7 +98,7 @@ client with the grant type
 
 | Parameter | Value |
 | --- | --- |
-| `subject_token` | An access token this project issued for a user. |
+| `subject_token` | An access token this project issued for a user, carrying `sid`; one without it answers `invalid_grant`. Its session (and refresh grant, if any) must still stand. |
 | `subject_token_type` | `urn:ietf:params:oauth:token-type:access_token` |
 | `resource` | One declared API `identifier`. Required. |
 | `scope` | Optional. Never more than the subject token's scopes that the API defines. |
