@@ -491,8 +491,10 @@ document.addEventListener("zitadel-session-changed", (event) => {
 ```
 
 With an SDK, watch its session hook instead, which reads again on the same
-event. A browser without `BroadcastChannel`, or one that blocks the site's
-storage, does not hear other tabs.
+event. A sign-in is announced when `<zitadel-login>` finishes it itself, with
+a `post-sign-in-url`; an app that takes the handoff from `zitadel-flow-complete`
+does not announce one. A browser without `BroadcastChannel`, or one that blocks
+the site's storage, does not hear other tabs.
 
 ## Project layout
 

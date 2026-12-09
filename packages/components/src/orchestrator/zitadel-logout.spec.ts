@@ -190,6 +190,24 @@ describe("<zitadel-logout>", () => {
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
   });
 
+  it("shows the menu closed once another tab signs out and back in", async () => {
+    const element = mount();
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+
+    clearSession();
+    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    await flush(element);
+    signIn();
+    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    await flush(element);
+
+    expect(shadowQuery<HTMLButtonElement>(element, ".trigger").getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
   it("renders nothing once signed out without a post-sign-out-url", async () => {
     signIn({ display: "Alice Liddell" });
     const element = mount();

@@ -259,9 +259,7 @@ export class SessionController implements ReactiveController {
       if (signal.aborted) {
         return;
       }
-      if (this.errorMessage === FAILURE_MESSAGE.load) {
-        this.errorMessage = "";
-      }
+      this.errorMessage = "";
       // No session, or a live session of another project: nobody to show here.
       if (session === null) {
         this.clearIdentity();

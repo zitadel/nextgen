@@ -246,6 +246,9 @@ export class ZitadelLogout extends ZitadelConfigured {
       applyBrandingTokens(root, undefined);
     }
     stampTheme(this, this.themeController);
+    if (!this.session.userId) {
+      this.open = false;
+    }
   }
 
   /**

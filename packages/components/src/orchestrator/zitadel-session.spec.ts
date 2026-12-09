@@ -315,6 +315,20 @@ describe("<zitadel-session>", () => {
     );
   });
 
+  it("drops a sign-out error once another tab changes the session", async () => {
+    revokeStatus = 500;
+    const element = mount();
+    await flush(element);
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await flush(element);
+
+    sessionStatus = 401;
+    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".error")).toBeNull();
+  });
+
   it("drops the identity in place once another tab signs out", async () => {
     const element = mount();
     await flush(element);
@@ -458,7 +472,7 @@ describe("<zitadel-session>", () => {
     );
   });
 
-  it("reads the session again once a sign-out fails", async ({ heldRead }) => {
+  it("keeps showing the user once a sign-out fails", async ({ heldRead }) => {
     revokeStatus = 500;
     const element = mount();
     await element.updateComplete;
