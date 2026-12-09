@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { trackEvent } from "@/addon/analytics";
 import { serverOrigin } from "@/api/server-origin";
+import { DOCS_URL } from "@/lib/docs";
 
 import { useResidencies } from "../residencies";
 
@@ -62,7 +63,16 @@ export function SetupCommand() {
           </Select>
           <FieldDescription>
             Where the project’s data is kept. Choose by where your users are, not by where you are.
-            It can’t be changed later: to keep the data elsewhere, create a new project there.
+            It can’t be changed later: to keep the data elsewhere, create a new project there. Your
+            own console account is not part of this.{" "}
+            <a
+              href={`${DOCS_URL}/concepts/data-residency`}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-2"
+            >
+              What a residency covers
+            </a>
           </FieldDescription>
         </Field>
       )}

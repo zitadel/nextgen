@@ -56,7 +56,9 @@ export function addonSignedOutScreenRoutes(screens: readonly AddonSignedOutScree
       beforeLoad: async ({ search }) => {
         // `next` is router-relative by construction; the cast widens the typed
         // `to` union for the dynamic value, as on `/login`.
-        if (await fetchSession()) throw redirect({ to: (search.next ?? "/") as "/" });
+        if (await fetchSession().catch(() => null)) {
+          throw redirect({ to: (search.next ?? "/") as "/" });
+        }
       },
       component: function AddonSignedOutScreenRoute() {
         // The route is not in the router's types, so its search is what

@@ -129,15 +129,17 @@ async function readSession(): Promise<ConsoleSession | null> {
 }
 
 /**
- * Reads the current session (`GET /sessions/me`).
+ * Reads the current session (`GET /platform/sessions/me`).
  *
  * Returns `null` when there is no usable session — missing/expired cookie
  * (401), a session of another project, a non-`active` state, or an anonymous
- * session without a user. Any
- * failure (including network errors) also resolves to `null`: the guard
- * fails closed to the login screen, where a backend outage surfaces as a
- * widget error instead of a half-rendered console. A session that now belongs
- * to someone else never resolves: the page reloads instead.
+ * session without a user. A read the server could not answer (a `503` while
+ * it starts, a `5xx`, no response at all) rejects instead: it says nothing
+ * about the session, and an outage must not sign anyone out of the console
+ * (ADR 098), so the caller's error boundary shows it with a way to try again,
+ * rather than the login screen. The client has already waited out a short
+ * `Retry-After` and read once more. A session that now belongs to someone
+ * else never resolves: the page reloads instead.
  */
 export async function fetchSession(): Promise<ConsoleSession | null> {
   if (reloading) return startOver();
@@ -149,9 +151,15 @@ export async function fetchSession(): Promise<ConsoleSession | null> {
     session = await readSession();
   } catch (cause) {
     // The session is gone, and with it the token and the reads cached for it.
-    // A transport failure says nothing about the session and keeps them.
-    if (cause instanceof ApiError && cause.status === 401) invalidateSessionCache();
-    return null;
+    if (cause instanceof ApiError && cause.status === 401) {
+      invalidateSessionCache();
+      return null;
+    }
+    // Any other refusal is an answer about this session: there is none to use.
+    if (cause instanceof ApiError && cause.status < 500 && cause.status !== 429) return null;
+    // The server could not answer. That says nothing about the session and
+    // keeps everything cached for it.
+    throw cause;
   }
   if (reloading) return startOver();
   if (!session || session.state !== "active" || !session.user_id) {

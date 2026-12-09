@@ -126,7 +126,7 @@ A revision names it as `${{ NAME }}` and never holds its value.
 ## Invite a person, or create a user
 
 - **To give a person a role on the project**, `createInvitation` with `type:
-  "project_member"` and `project_member.relation` set to `viewer`, `editor`
+  "project_member"` and `project_member.role` set to `viewer`, `editor`
   or `admin`. The answer's `link` works once, for 72 hours, for whoever opens
   it and signs in, so hand it to the user and to no one else.
   `listInvitations` shows the open ones and `cancelInvitation` ends a link

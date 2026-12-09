@@ -13,7 +13,7 @@ still owns a project cannot be deactivated yet.
 
 Team memberships are created when you create a user with `team_id`, or when the
 platform bootstraps a personal team. Read them with
-`GET /users/{user_id}/teams`, `GET /users/me/teams`, or
+`GET /users/{user_id}/teams`, `GET /projects/{project_id}/users/me/teams`, or
 `POST /users/query` filtered by `team_id`. There is no standalone add or remove
 membership endpoint yet, and team-member invitations answer `501`. See
 [Access and memberships](/docs/concepts/access-and-memberships#team-memberships-vs-lifecycle-ownership)

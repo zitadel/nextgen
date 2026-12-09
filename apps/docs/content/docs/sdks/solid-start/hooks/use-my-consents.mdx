@@ -3,7 +3,7 @@ title: useMyConsents
 description: Read the consents the signed-in user has granted from SolidStart components.
 ---
 
-`useMyConsents()` reads the consents the signed-in user has granted, for your own account UI. It calls `GET /users/me/consents`. Components that call it with the same options share one read.
+`useMyConsents()` reads the consents the signed-in user has granted, for your own account UI. It calls `GET /projects/{project_id}/users/me/consents`. Components that call it with the same options share one read.
 
 ## Usage
 

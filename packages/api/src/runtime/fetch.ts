@@ -25,15 +25,88 @@ export class ApiError extends Error {
    * error. `undefined` when the response carried none, as from a proxy.
    */
   readonly requestId: string | undefined;
+  /**
+   * How long the server asked the caller to wait before trying again, in
+   * milliseconds, from its `Retry-After` header. `undefined` when it sent none
+   * or one that could not be read.
+   */
+  readonly retryAfterMs: number | undefined;
 
-  constructor(status: number, url: string, body: unknown, message: string, requestId?: string) {
+  constructor(
+    status: number,
+    url: string,
+    body: unknown,
+    message: string,
+    requestId?: string,
+    retryAfterMs?: number,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.url = url;
     this.body = body;
     this.requestId = requestId;
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+/**
+ * The longest `Retry-After` a read waits out before it is sent once more. A
+ * server that is starting (a cold control plane answers `503` with
+ * `Retry-After: 5`) is worth one wait; a longer one is the caller's to decide,
+ * from {@link ApiError.retryAfterMs}.
+ */
+export const RETRY_AFTER_CAP_MS = 5_000;
+
+/** Statuses whose `Retry-After` a read honours: unavailable and too many requests. */
+const RETRYABLE_STATUSES = new Set([429, 503]);
+
+/** Methods sent again after a `Retry-After`: those that change nothing. */
+const IDEMPOTENT_READS = new Set(["GET", "HEAD"]);
+
+/**
+ * A `Retry-After` header in milliseconds: delay-seconds or an HTTP date, as RFC
+ * 9110 §10.2.3 allows. `undefined` for a missing or unreadable header; a date
+ * in the past is no wait.
+ */
+export function parseRetryAfter(
+  value: string | null,
+  now: number = Date.now(),
+): number | undefined {
+  if (value === null) return undefined;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
+  const at = Date.parse(trimmed);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
+}
+
+/** How long to wait before sending `method` again after `res`, if it is to be sent again. */
+function retryDelay(res: Response, method: string): number | undefined {
+  if (!RETRYABLE_STATUSES.has(res.status) || !IDEMPOTENT_READS.has(method.toUpperCase())) {
+    return undefined;
+  }
+  const delay = parseRetryAfter(res.headers.get("retry-after"));
+  return delay !== undefined && delay <= RETRY_AFTER_CAP_MS ? delay : undefined;
+}
+
+/** Resolves after `ms`, or rejects with the signal's reason once it aborts. */
+function wait(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const done = () => {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    const abort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    signal?.addEventListener("abort", abort, { once: true });
+  });
 }
 
 /**
@@ -94,6 +167,8 @@ export type RequestPolicy = Readonly<{
  *   the request;
  * - the client's signal and deadline, combined with any signal on the call;
  * - the client's `fetch`, which sends the request;
+ * - a read answered `503` or `429` with a short `Retry-After` is sent once
+ *   more after that wait (see {@link request});
  * - non-2xx → throw {@link ApiError}, so failures interrupt control flow; a
  *   `404 req.not_found` says the server has no such operation, since every
  *   operation called is one the spec has: a server older than the API prefix;
@@ -136,6 +211,7 @@ export function customFetch(client: ZitadelClient, operation: string) {
         parsed,
         message,
         res.headers.get("x-request-id") || undefined,
+        parseRetryAfter(res.headers.get("retry-after")),
       );
     }
 
@@ -164,6 +240,11 @@ async function readBody(res: Response): Promise<unknown> {
  *   `unreadable`, naming the status that did come back;
  * - anything else → {@link NetworkError} with reason `unreachable`.
  *
+ * A read (`GET`, `HEAD`) answered `503` or `429` with a `Retry-After` of at
+ * most {@link RETRY_AFTER_CAP_MS} is sent once more after that wait, so a
+ * server that is starting does not surface as an error. A write never is. The
+ * deadline covers both tries and the wait between them.
+ *
  * Exported for the few callers that need the raw {@link Response} (a
  * `Set-Cookie` header the generated client does not expose).
  */
@@ -179,11 +260,25 @@ export async function request<R = undefined>(
   }
   const signal = signals.length > 0 ? AbortSignal.any(signals) : undefined;
   const method = init.method ?? "GET";
-  let res: Response;
-  try {
-    res = await (policy.fetch ?? fetch)(url, { ...init, signal });
-  } catch (error) {
-    throw failure(error, signal, method, url, "unreachable", "got no response");
+  const sendOnce = async (): Promise<Response> => {
+    try {
+      return await (policy.fetch ?? fetch)(url, { ...init, signal });
+    } catch (error) {
+      throw failure(error, signal, method, url, "unreachable", "got no response");
+    }
+  };
+  let res = await sendOnce();
+  const delay = retryDelay(res, method);
+  if (delay !== undefined) {
+    // The first answer is not read; let its connection go. Not awaited: a
+    // stream may settle its cancel only once it is read.
+    res.body?.cancel().catch(() => undefined);
+    try {
+      await wait(delay, signal);
+    } catch (error) {
+      throw failure(error, signal, method, url, "unreachable", "got no response");
+    }
+    res = await sendOnce();
   }
   try {
     return { res, rawBody: (read ? await read(res) : undefined) as R };

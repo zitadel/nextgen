@@ -55,7 +55,6 @@ export const selfReadOperations = [
   "getMyPasswordState",
   "listMyPersonalAccessTokens",
   "listMyTeams",
-  "listMyProjects",
 ] as const;
 
 /**
@@ -76,6 +75,8 @@ export const pendingWriteOperations = [
  */
 export const excludedOperations: Readonly<Record<string, string>> = {
   getMySessionCsrfToken: "Returns a request token, not data to render.",
+  listMyProjects:
+    "Answers a platform account, the console's and the CLI's: an app's session belongs to its own project and is refused.",
 };
 
 /**
@@ -431,8 +432,4 @@ export const selfStores = {
    * The teams the signed-in user belongs to. Returns the shared store for the given options.
    */
   listMyTeams: selfResource("listMyTeams"),
-  /**
-   * The projects the signed-in user can reach. Returns the shared store for the given options.
-   */
-  listMyProjects: selfResource("listMyProjects"),
 } satisfies Record<SelfRead, unknown>;
