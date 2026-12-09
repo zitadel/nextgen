@@ -251,6 +251,43 @@ func TestTeamStatements_LockActiveTeamHoldsOffADeactivationOfANewMember(t *testi
 	})
 }
 
+// An add locks the team's project before the team and the user, the order a
+// project delete takes them in: a delete that overlaps waits for the add to
+// commit, and neither ends in a deadlock.
+func TestTeamStatements_LockActiveTeamHoldsOffAProjectDelete(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		home, schemaURL := ensureUserTestProject(t, d.stmts)
+		suffix := uniqueSuffix(t)
+		teamID := "team-project-delete-" + suffix
+		userID := "usr-project-delete-" + suffix
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: home, ID: teamID, Name: "project delete"}))
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, home, schemaURL, userID, userID+"@example.com", "project delete")))
+
+		var once sync.Once
+		deleted := make(chan error, 1)
+		err := d.pool.Transaction(context.Background(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			stmts := tx.Statements()
+			if err := stmts.LockActiveTeam(ctx, home, teamID); err != nil {
+				return err
+			}
+			if err := stmts.LockUser(ctx, home, userID); err != nil {
+				return err
+			}
+			once.Do(func() {
+				go func() {
+					_, err := d.stmts.DeleteProjectByID(context.Background(), home)
+					deleted <- err
+				}()
+				// Time for the delete to reach its wait.
+				time.Sleep(200 * time.Millisecond)
+			})
+			return stmts.CreateTeamMembership(ctx, &domain.TeamMembership{ProjectID: home, TeamID: teamID, UserID: userID, Status: domain.MembershipStatusActive})
+		})
+		require.NoError(t, err, "the add")
+		require.NoError(t, <-deleted, "the project delete")
+	})
+}
+
 // Adding a member holds the user until the membership commits: a
 // deactivation of the user, by itself or through the team that owns the
 // user's lifecycle, either waits and then removes the new membership too, or
