@@ -29,7 +29,7 @@ import {
   type Translations,
 } from "./locales/index.js";
 import { hookName } from "../internal/hook-name.js";
-import { registerAtomTag } from "./atom-tag.js";
+import { registerZitadelAtomTag } from "./atom-tag.js";
 import { consentChoices } from "./consent-choices.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
 import defaultTemplate from "./templates/default.liquid";
@@ -269,7 +269,7 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
 
   // `{% atom %}` — draws one `<zl-*>` atom from a step's data. Its name is
   // owned by @zitadel/config next to `mandatory_gates`, for the same reason.
-  registerAtomTag(engine, locale);
+  registerZitadelAtomTag(engine, locale);
 
   return engine;
 }
