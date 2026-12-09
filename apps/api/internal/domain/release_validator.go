@@ -176,6 +176,8 @@ func validateReleaseMFASchema(objectType string, document *jsonschema.Schema, fl
 	if err != nil {
 		return ErrInternal(err).WithMessage("failed to read user schema auth methods")
 	}
+	// TODO(#1014): a step can offer SSO while the schema does not enable sso.
+	// Drop offersSSO once the flow definition validator refuses such a step.
 	offersSSO := slices.ContainsFunc(flows, func(flow *FlowDefinition) bool {
 		return slices.ContainsFunc(flow.Steps, func(step FlowDefinitionStep) bool { return len(step.SSOProviders) > 0 })
 	})
