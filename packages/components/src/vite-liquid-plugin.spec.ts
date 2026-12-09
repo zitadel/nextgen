@@ -1,4 +1,6 @@
-import { resolve } from "node:path";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import type { Plugin } from "vite";
 import { describe, expect, it } from "vitest";
@@ -6,60 +8,58 @@ import { describe, expect, it } from "vitest";
 import { liquidRaw } from "../vite-liquid-plugin.ts";
 
 /**
- * Call a plugin hook the way Vite does, whether it is a function or an object.
+ * A plugin hook as Vite calls it, whether it is declared as a function or as an
+ * object with a handler.
  *
  * @param hook - The hook as the plugin declares it.
  * @returns The hook's function.
  */
 function callable(hook: unknown): (...args: unknown[]) => unknown {
-  if (typeof hook === "function") {
-    return hook as (...args: unknown[]) => unknown;
-  }
-  return (hook as { handler: (...args: unknown[]) => unknown }).handler;
+  return typeof hook === "function"
+    ? (hook as (...args: unknown[]) => unknown)
+    : (hook as { handler: (...args: unknown[]) => unknown }).handler;
 }
 
 /**
- * Run the plugin's `resolveId` for a relative import.
- *
- * @param plugin - The plugin.
- * @param source - The import specifier.
- * @param importer - The importing file.
- * @returns The id the plugin issued, or null.
- */
-async function resolved(plugin: Plugin, source: string, importer: string): Promise<unknown> {
-  return callable(plugin.resolveId).call({}, source, importer, {});
-}
-
-/**
- * Run the plugin's `load` for an id.
+ * Run the plugin's `load` hook for a module id.
  *
  * @param plugin - The plugin.
  * @param id - The module id.
- * @returns The module code, or null.
+ * @returns The module code, or null when the plugin serves nothing.
  */
 function loaded(plugin: Plugin, id: string): unknown {
   return callable(plugin.load).call({}, id);
 }
 
 describe("liquidRaw", () => {
-  it("serves a template it resolved as a default-exported string", async () => {
+  it("serves a template in the repository as a default-exported string", async () => {
     const plugin = liquidRaw();
     const importer = resolve(import.meta.dirname, "orchestrator/liquid.ts");
 
-    const id = (await resolved(plugin, "./templates/default.liquid", importer)) as string;
+    const id = await callable(plugin.resolveId).call(
+      {},
+      "./templates/default.liquid",
+      importer,
+      {},
+    );
 
-    expect(loaded(plugin, id)).toMatch(/^export default ".+";$/s);
+    expect(loaded(plugin, id as string)).toMatch(/^export default ".+";$/s);
   });
 
-  it("serves nothing for a path it never resolved, such as a system file", () => {
-    const plugin = liquidRaw();
-
-    expect(loaded(plugin, "\0liquid:/etc/hosts")).toBeNull();
+  it("serves nothing for a system file named after the prefix", () => {
+    expect(loaded(liquidRaw(), "\0liquid:/etc/hosts")).toBeNull();
   });
 
-  it("serves nothing for a path with the prefix that does not end in .liquid", () => {
-    const plugin = liquidRaw();
+  it("serves nothing for a file in the repository that is not a template", () => {
+    const path = resolve(import.meta.dirname, "liquid.d.ts");
 
-    expect(loaded(plugin, `\0liquid:${resolve(import.meta.dirname, "liquid.d.ts")}`)).toBeNull();
+    expect(loaded(liquidRaw(), `\0liquid:${path}`)).toBeNull();
+  });
+
+  it("serves nothing for a template outside the repository", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "liquid-")), "outside.liquid");
+    writeFileSync(path, "{{ secret }}");
+
+    expect(loaded(liquidRaw(), `\0liquid:${path}`)).toBeNull();
   });
 });

@@ -1,48 +1,71 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, realpathSync } from "node:fs";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 import type { Plugin } from "vite";
 
 /**
- * Vite/Rollup plugin: import `.liquid` template files as default-exported
- * strings (`import tpl from "./file.liquid"`).
+ * The prefix that marks a module id as a Liquid template, so Vite's own loaders
+ * leave the Liquid syntax alone.
+ */
+const PREFIX = "\0liquid:";
+
+/**
+ * The repository folder, resolved through links. The plugin serves no file
+ * outside it.
+ */
+const REPOSITORY_ROOT = realpathSync(resolve(import.meta.dirname, "../.."));
+
+/**
+ * Vite and Rollup plugin that imports `.liquid` template files as
+ * default-exported strings (`import tpl from "./file.liquid"`).
  *
- * `resolveId` tags `.liquid` imports with a `\0liquid:` virtual prefix so
- * Vite's built-in loaders don't try to parse the Liquid syntax as JS, then
- * `load` returns the file contents as a JS default export. `load` serves only
- * the ids `resolveId` handed out, so a dev server request that names any other
- * path after the prefix reads nothing.
+ * `resolveId` tags `.liquid` imports with the `\0liquid:` prefix, then `load`
+ * returns the file contents as a JavaScript default export. `load` serves only
+ * a path that ends in `.liquid` and, with every link resolved, lies inside the
+ * repository. A dev server request that names any other path after the prefix
+ * reads nothing, because the plugin reads the file itself and Vite's own
+ * file-access rules do not apply to it.
  *
  * Shared by every Vite-based consumer of `@zitadel/components` source: the
  * package's own `vitest.config.ts` and the Storybook dev server
- * (`apps/storybook/.storybook/main.ts`). The production build uses the
- * rolldown variant in `tsdown.config.ts`.
+ * (`apps/storybook/.storybook/main.ts`). The production build uses the rolldown
+ * variant in `tsdown.config.ts`.
+ *
+ * @returns The plugin.
  */
 export function liquidRaw(): Plugin {
-  const issued = new Set<string>();
-  const issue = (path: string): string => {
-    const id = `\0liquid:${path}`;
-    issued.add(id);
-    return id;
-  };
   return {
     name: "liquid-raw",
     enforce: "pre",
     async resolveId(source, importer, options) {
-      if (!source.endsWith(".liquid") || !importer) return null;
-      if (source.startsWith(".")) {
-        const dir = importer.replace(/\/[^/]*$/, "");
-        return issue(resolve(dir, source));
+      if (source.endsWith(".liquid") && importer) {
+        if (source.startsWith(".")) {
+          return `${PREFIX}${resolve(dirname(importer), source)}`;
+        } else {
+          const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
+          return resolved ? `${PREFIX}${resolved.id}` : null;
+        }
+      } else {
+        return null;
       }
-      // A package specifier (`@zitadel/config/defaults/…`): resolve it through
-      // the package's exports as Vite would.
-      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
-      return resolved ? issue(resolved.id) : null;
     },
     load(id) {
-      if (!issued.has(id)) return null;
-      const content = readFileSync(id.slice("\0liquid:".length), "utf-8");
-      return `export default ${JSON.stringify(content)};`;
+      const requested = id.slice(PREFIX.length);
+      const real =
+        id.startsWith(PREFIX) && requested.endsWith(".liquid")
+          ? realpathSync(requested)
+          : undefined;
+      const fromRoot = real === undefined ? undefined : relative(REPOSITORY_ROOT, real);
+      if (
+        real !== undefined &&
+        fromRoot !== undefined &&
+        !fromRoot.startsWith("..") &&
+        !isAbsolute(fromRoot)
+      ) {
+        return `export default ${JSON.stringify(readFileSync(real, "utf-8"))};`;
+      } else {
+        return null;
+      }
     },
   };
 }
