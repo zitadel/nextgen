@@ -17,7 +17,7 @@
       leads the screen, unlike the errors above the actions.
     {% endcomment %}
     {% for message in messages %}
-      <zl-alert severity="{{ message.level }}" data-zl-step-message>{{ message.text_key | t }}</zl-alert>
+      {% atom tag: "zl-alert", from: message %}
     {% endfor %}
 
     {% assign recover = actions | where: "name", "recover" | first %}
@@ -34,14 +34,7 @@
         under the register purpose), since no account exists yet.
     {% endcomment %}
     {% if identifier and identifier.value != blank %}
-      {% assign change_account = actions | where: "kind", "back" | first %}
-      {% assign sign_in_action = actions | where: "name", "sign_in" | first %}
-      <zl-account
-        data-testid="zitadel-account"
-        identifier="{{ identifier.value }}"
-        {% if change_account and sign_in_action == nil %}action="{{ change_account.name }}" label="{{ 'action.use_another_account' | t }}"{% endif %}
-        {% unless password_field.autocomplete == "new-password" %}avatar{% endunless %}
-      ></zl-account>
+      {% atom tag: "zl-account", from: identifier %}
     {% endif %}
 
     {% comment %}
@@ -87,14 +80,7 @@
     {% if errors and errors.size > 0 %}
       {% for err in errors %}
         {% if err | formLevelError %}
-          {% assign alert_heading = err.text_key | alertHeading %}
-          {% assign alert_body = err.text_key | alertBody %}
-          <zl-alert data-zl-step-error{% if alert_heading != "" %} heading="{{ alert_heading | t }}"{% endif %}>
-            {% if alert_body != "" %}{{ alert_body | t }}{% elsif err.text_key %}{{ err.text_key | t }}{% else %}{{ err.message }}{% endif %}
-            {% comment %} A provider error carries its own words and a link; show both when present. {% endcomment %}
-            {%- if err.detail %}<span slot="detail">{{ err.detail }}</span>{% endif -%}
-            {%- if err.uri %}<a slot="link" href="{{ err.uri }}" target="_blank" rel="noopener noreferrer">{{ "error.more_info" | t }}</a>{% endif -%}
-          </zl-alert>
+          {% atom tag: "zl-alert", from: err %}
         {% endif %}
       {% endfor %}
     {% endif %}
@@ -114,17 +100,7 @@
 
     {% for a in actions %}
       {% if a.primary %}
-        <zl-button
-          hierarchy="primary"
-          size="medium"
-          type="submit"
-          block
-          action="{{ a.name }}"
-          data-testid="zitadel-action-{{ a.name }}"
-          label="{{ a.text_key | t }}"
-          {% comment %} Only the control that started the submit shows progress. {% endcomment %}
-          {% if loading %}{% if pending_action == blank or pending_action == a.name %}loading{% endif %}{% endif %}
-        ></zl-button>
+        {% atom tag: "zl-button", from: a %}
       {% endif %}
     {% endfor %}
 
@@ -135,41 +111,19 @@
       step carries no providers, so this costs a shipped flow nothing.
     {% endcomment %}
     {% if sso_providers and sso_providers.size > 0 %}
-      <zl-sso-providers
-        data-testid="zitadel-sso-providers"
-        providers='{{ sso_providers | json }}'
-        label-format="{{ 'sso.continue_with' | t }}"
-        {% if loading %}disabled{% endif %}
-      ></zl-sso-providers>
+      {% atom tag: "zl-sso-providers", from: sso_providers %}
     {% endif %}
 
     {% for a in actions %}
       {% unless a.primary or a.kind == 'back' or a.name == 'passkey' or a.name == 'register' or a.name == 'sign_in' or a.name == 'recover' %}
-        <zl-button
-          hierarchy="secondary"
-          size="medium"
-          type="button"
-          block
-          action="{{ a.name }}"
-          data-testid="zitadel-action-{{ a.name }}"
-          label="{{ a.text_key | t }}"
-          {% if loading and pending_action == a.name %}loading{% endif %}
-        ></zl-button>
+        {% atom tag: "zl-button", from: a %}
       {% endunless %}
     {% endfor %}
 
     {% assign passkey = actions | where: "name", "passkey" | first %}
     {% if passkey %}
       {% unless passkey.primary %}
-        <zl-button
-          hierarchy="secondary"
-          size="medium"
-          block
-          action="passkey"
-          data-testid="zitadel-action-passkey"
-          label="{{ passkey.text_key | t }}"
-          {% if loading and pending_action == "passkey" %}loading{% endif %}
-        ></zl-button>
+        {% atom tag: "zl-button", from: passkey, type: nil, size: nil %}
       {% endunless %}
     {% endif %}
 
@@ -201,20 +155,7 @@
 
     {% if challenge %}
       {% if challenge.method == "passkey" or challenge.method == "passkey_register" %}
-        {% assign ceremony = "authenticate" %}
-        {% assign submit_method = challenge.method %}
-        {% if challenge.method == "passkey_register" or challenge.options.user %}
-          {% assign ceremony = "register" %}
-          {% assign submit_method = "passkey_register" %}
-        {% endif %}
-        <zl-passkey
-          ceremony="{{ ceremony }}"
-          method="{{ submit_method }}"
-          challenge-id="{{ challenge.challenge_id }}"
-          options='{{ challenge.options | json }}'
-          pending-label="{{ 'passkey.pending.status' | t }}"
-          cancel-label="{{ 'action.cancel' | t }}"
-        ></zl-passkey>
+        {% atom tag: "zl-passkey", from: challenge %}
       {% endif %}
     {% endif %}
 

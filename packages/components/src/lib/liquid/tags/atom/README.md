@@ -1,0 +1,96 @@
+# The `{% atom %}` tag
+
+A LiquidJS tag that draws a custom element from data, so a template does not
+copy every attribute by hand. It knows nothing about the app around it. The
+host registers the elements it wants drawn.
+
+## Before and after
+
+Without the tag, a template writes each attribute itself:
+
+```liquid
+<x-card
+  heading="{{ card.title }}"
+  footer-text="{{ card.footer }}"
+  {% if card.required %}required{% endif %}
+></x-card>
+```
+
+With the tag, it names the element and where the data is:
+
+```liquid
+{% atom tag: "x-card", from: card %}
+```
+
+## Overriding an attribute
+
+Anything written after `from:` is an attribute. It wins over what the
+element's binder set.
+
+```liquid
+{% atom tag: "x-card", from: card, heading: "Hello", footer-text: nil, required: true %}
+```
+
+| Written value       | Result                                            |
+| ------------------- | ------------------------------------------------- |
+| `nil` or `false`    | Attribute left off. Removes one the binder set.   |
+| `true`              | Bare attribute, like `required`.                  |
+| `"text"`, `""`      | Attribute with that value. `""` is an empty value. |
+
+Attributes the element does not list in `attrs` are dropped, except `data-*`,
+`aria-*`, `class` and `slot` (change this with `allowAttribute`).
+
+## Registering it
+
+```ts
+import { registerAtomTag } from "./lib/liquid/tags/atom";
+
+registerAtomTag(engine, {
+  atoms: [
+    { tag: "x-card", attrs: ["heading", "footer-text", "required"], bind: bindCard },
+    { tag: "x-badge", attrs: ["label"] },
+  ],
+});
+```
+
+`bind` is optional. It reads the `from:` value and returns the attributes:
+
+```ts
+function bindCard(source, scope) {
+  const card = source as { title: string };
+  return { attributes: { heading: card.title } };
+}
+```
+
+Without `bind`, every key of the `from:` value that matches `attrs` is copied
+(`footer_text` is read as `footer-text`).
+
+A binder can also return `children`, markup placed inside the element. It must
+escape what it puts there (`escapeText`, `escapeAttribute`).
+
+## What a binder can read
+
+The `scope` argument has two functions:
+
+- `scope.filter("name", ...args)` runs a filter of the engine.
+- `scope.variable("name")` reads a variable of the template.
+
+A host that needs more (a dictionary, say) passes `scope: (base) => ({ ...base, locale })`
+in the options. Binders then receive the extended scope.
+
+## Options
+
+| Option            | Meaning                                                     |
+| ----------------- | ----------------------------------------------------------- |
+| `atoms`           | The elements the tag can draw.                              |
+| `name`            | How a template writes the tag. Default `atom`.              |
+| `scope`           | Adds what the host's binders need to the base scope.        |
+| `allowAttribute`  | Allows attributes outside `attrs`.                          |
+| `onUnknownAtom`   | Called when a template names an element nobody registered.  |
+
+## Files
+
+- `register.ts` is the tag.
+- `markup.ts` escapes text and writes attributes.
+- `types.ts` has the types.
+- `index.ts` is what the host imports.

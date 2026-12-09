@@ -1,0 +1,99 @@
+import type { Liquid } from "liquidjs";
+
+import { forward, literal, writeAttribute } from "./markup.js";
+import type { AtomAttributes, AtomDefinition, AtomScope, AtomTagOptions } from "./types.js";
+
+// The tag's own keys. They are never written as attributes.
+const RESERVED_KEYS = ["tag", "from"];
+
+function isGlobalAttribute(name: string): boolean {
+  if (name === "class" || name === "slot") {
+    return true;
+  }
+  return name.startsWith("data-") || name.startsWith("aria-");
+}
+
+type FilterHandler = (this: unknown, ...args: unknown[]) => unknown;
+
+// LiquidJS keeps a filter either as a function or as { handler }.
+function filterHandler(engine: Liquid, name: string): FilterHandler | undefined {
+  const filter = engine.filters[name];
+  if (typeof filter === "function") {
+    return filter as FilterHandler;
+  }
+  return filter?.handler as FilterHandler | undefined;
+}
+
+// What a binder can read while the tag renders.
+function createScope(engine: Liquid, context: { getSync: (path: string[]) => unknown }): AtomScope {
+  return {
+    filter(name, ...args) {
+      return filterHandler(engine, name)?.call({ context }, ...args);
+    },
+    variable(name) {
+      return context.getSync([name]);
+    },
+  };
+}
+
+// The attributes of the binder, then the ones the template wrote over them.
+function collectAttributes(
+  binding: { attributes: AtomAttributes },
+  templateKeys: Record<string, unknown>,
+): AtomAttributes {
+  const attributes = { ...binding.attributes };
+  for (const [name, value] of Object.entries(templateKeys)) {
+    if (!RESERVED_KEYS.includes(name)) {
+      attributes[name] = literal(value);
+    }
+  }
+  return attributes;
+}
+
+export function registerAtomTag<Scope extends AtomScope = AtomScope>(
+  engine: Liquid,
+  options: AtomTagOptions<Scope>,
+): void {
+  const allowAttribute = options.allowAttribute ?? isGlobalAttribute;
+  const definitions = new Map<string, AtomDefinition<Scope>>();
+  for (const atom of options.atoms) {
+    definitions.set(atom.tag, atom);
+  }
+
+  engine.registerTag(options.name ?? "atom", {
+    render(context, _emitter, templateKeys: Record<string, unknown>) {
+      let tag = "";
+      if (typeof templateKeys.tag === "string") {
+        tag = templateKeys.tag;
+      }
+      const definition = definitions.get(tag);
+      if (definition === undefined) {
+        options.onUnknownAtom?.(tag);
+        return "";
+      }
+
+      const accepted = new Set(definition.attrs);
+      const baseScope = createScope(engine, context);
+      const scope = options.scope ? options.scope(baseScope) : (baseScope as Scope);
+
+      let binding = { attributes: forward(templateKeys.from, accepted) } as {
+        attributes: AtomAttributes;
+        children?: string;
+      };
+      if (definition.bind) {
+        binding = definition.bind(templateKeys.from, scope);
+      }
+
+      const written: string[] = [];
+      for (const [name, value] of Object.entries(collectAttributes(binding, templateKeys))) {
+        if (accepted.has(name) || allowAttribute(name)) {
+          written.push(writeAttribute(name, value));
+        }
+      }
+
+      const attributes = written.filter((attribute) => attribute !== "").join(" ");
+      const open = attributes === "" ? tag : `${tag} ${attributes}`;
+      return `<${open}>${binding.children ?? ""}</${tag}>`;
+    },
+  });
+}

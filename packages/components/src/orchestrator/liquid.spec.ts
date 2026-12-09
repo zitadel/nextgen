@@ -834,7 +834,7 @@ describe("LiquidJS engine", () => {
       identity: null,
     };
     const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
-    expect(result).toContain('heading="We couldn&#39;t complete your sign in."');
+    expect(result).toContain('heading="We couldn\'t complete your sign in."');
     expect(result).toContain("Please try again in a few minutes");
     expect(result).toContain('autocomplete="username"');
     expect(result).toContain('autocomplete="current-password"');
@@ -1045,11 +1045,8 @@ describe("stepTexts", () => {
 });
 
 describe("provider names are server data", () => {
-  // The provider list rides in a single-quoted attribute, and a connection
-  // may legitimately be named `O'Reilly`. The JSON filter does not escape
-  // apostrophes, so what keeps the attribute intact is the engine's
-  // `outputEscape: "escape"` — a single global option. This pins it: flip it
-  // off and the attribute closes early and the list is corrupt.
+  // The provider list rides in an attribute, and a connection may legitimately
+  // be named `O'Reilly`. The attribute must parse to the list the server sent.
   it("escapes an apostrophe in a provider name rather than closing the attribute", async () => {
     const engine = await createLiquidEngine({ locale: fullLocale });
     const context = {
@@ -1067,28 +1064,14 @@ describe("provider names are server data", () => {
 
     const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
 
-    const attribute = /providers='([^']*)'/.exec(result);
-    expect(attribute, "the providers attribute closed early").not.toBeNull();
-    expect(attribute?.[1]).toContain("&#39;");
-    // Decoded, it is still the name the server sent — escaping must not
-    // corrupt the value, only the delimiter hazard.
-    expect(JSON.parse(decodeEntities(attribute?.[1] ?? ""))[0].name).toBe("O'Reilly");
+    const providers = new DOMParser()
+      .parseFromString(result, "text/html")
+      .querySelector("zl-sso-providers")
+      ?.getAttribute("providers");
+    expect(providers, "the providers attribute closed early").toBeTruthy();
+    expect(JSON.parse(providers ?? "")[0].name).toBe("O'Reilly");
   });
 });
-
-/** Undo the entity escaping the engine applies, as a browser would. */
-function decodeEntities(value: string): string {
-  return (
-    value
-      .replaceAll("&#34;", '"')
-      .replaceAll("&#39;", "'")
-      .replaceAll("&lt;", "<")
-      .replaceAll("&gt;", ">")
-      // Unescape &amp; last: decoding it first could turn "&amp;lt;" into "<"
-      // by re-interpreting the revealed "&" as the start of another entity.
-      .replaceAll("&amp;", "&")
-  );
-}
 
 describe("provider error renders in the alert", () => {
   const render = async (errors: unknown) => {

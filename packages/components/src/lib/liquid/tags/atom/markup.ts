@@ -1,0 +1,79 @@
+import type { AtomAttributes, AtomValue } from "./types.js";
+
+// Strings stay as they are, numbers and booleans are written out,
+// everything else becomes "".
+export function text(value: unknown): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  return "";
+}
+
+// A blank string counts as no value.
+export function nonBlank(value: string | undefined): string | undefined {
+  if (value === undefined || value.trim() === "") {
+    return undefined;
+  }
+  return value;
+}
+
+export function escapeAttribute(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+export function escapeText(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+// LiquidJS hands `nil`, `blank` and `empty` over as placeholder objects.
+// Their valueOf() gives the null or "" they stand for.
+export function literal(value: unknown): AtomValue {
+  let plain = value;
+  if (typeof value === "object" && value !== null) {
+    plain = value.valueOf();
+  }
+  if (plain === null || typeof plain === "string" || typeof plain === "boolean") {
+    return plain;
+  }
+  return text(plain);
+}
+
+// One attribute as markup, or "" when the value leaves it off.
+export function writeAttribute(name: string, value: AtomValue): string {
+  if (value === undefined || value === null || value === false) {
+    return "";
+  }
+  if (value === true) {
+    return name;
+  }
+  return `${name}="${escapeAttribute(value)}"`;
+}
+
+// Copies the keys of `source` that the element accepts. A key written
+// as snake_case is read as kebab-case, and only strings, numbers and
+// booleans are copied.
+export function forward(source: unknown, accepted: ReadonlySet<string>): AtomAttributes {
+  const attributes: AtomAttributes = {};
+  if (typeof source !== "object" || source === null) {
+    return attributes;
+  }
+  for (const [key, value] of Object.entries(source)) {
+    const name = key.replaceAll("_", "-");
+    if (!accepted.has(name)) {
+      continue;
+    }
+    if (typeof value === "number") {
+      attributes[name] = String(value);
+    } else if (typeof value === "string" || typeof value === "boolean") {
+      attributes[name] = value;
+    }
+  }
+  return attributes;
+}
