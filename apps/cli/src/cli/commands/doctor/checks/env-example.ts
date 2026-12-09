@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { Folder } from "@/lib/folder";
 import { AbstractSanityCheck, type CheckContext } from "./types";
 
@@ -18,7 +20,7 @@ export class EnvExampleCheck extends AbstractSanityCheck {
    * @throws When `.env.example` is missing, or a key is not in it.
    */
   protected async verify(ctx: CheckContext): Promise<void> {
-    const contents = await new Folder(ctx.cwd).readIfExists(this.path);
+    const contents = await Folder.file(join(ctx.cwd, this.path)).readIfExists();
     if (contents === undefined) {
       throw Object.assign(new Error(`${this.path} is missing`), { code: "ENOENT" });
     }
@@ -34,11 +36,10 @@ export class EnvExampleCheck extends AbstractSanityCheck {
    *
    * @param ctx - The project to repair.
    * @returns Once the keys are added, or at once when none is missing.
-   * @throws When `.env.example` is a link, or a folder where a file belongs.
+   * @throws When `.env.example` is a link out of the project, or a folder where a file belongs.
    */
   override async fix(ctx: CheckContext): Promise<void> {
-    const folder = new Folder(ctx.cwd);
-    const existing = (await folder.readIfExists(this.path)) ?? "";
+    const existing = (await Folder.file(join(ctx.cwd, this.path)).readIfExists()) ?? "";
     const missing = REQUIRED_KEYS.filter((key) => {
       return !existing.includes(`${key}=`);
     });
@@ -46,7 +47,7 @@ export class EnvExampleCheck extends AbstractSanityCheck {
       return;
     }
     const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
-    await folder.writeText(
+    await new Folder(ctx.cwd).writeText(
       this.path,
       `${existing}${prefix}${missing
         .map((key) => {

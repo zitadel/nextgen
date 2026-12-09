@@ -632,6 +632,20 @@ describe("GitignoreCheck", () => {
     expect(outcome.status).toBe("fail");
   });
 
+  it.skipIf(process.platform === "win32")(
+    "reads a .gitignore that links to a shared file outside the project",
+    async ({ dir, other }) => {
+      await aNextProject(dir);
+      await rm(join(dir, ".gitignore"));
+      await write(other, { "shared.gitignore": `${SECRET_FILE}\n` });
+      await symlink(join(other, "shared.gitignore"), join(dir, ".gitignore"));
+
+      const outcome = await new GitignoreCheck().run(aCheckContext(dir));
+
+      expect(outcome.message).toContain("does not ignore");
+    },
+  );
+
   it("passes when the generator's own lines already ignore the env files", async ({ dir }) => {
     await aNextProject(dir);
     await write(dir, { ".gitignore": `.env\n.env.*\n!.env.example\n${SECRET_FILE}\n` });
@@ -1108,6 +1122,22 @@ describe("EnvExampleCheck", () => {
 
     expect(outcome.status).toBe("fail");
   });
+
+  it.skipIf(process.platform === "win32")(
+    "reads a .env.example that links to a shared file outside the project",
+    async ({ dir, other }) => {
+      await aNextProject(dir);
+      await rm(join(dir, ".env.example"), { force: true });
+      await write(other, {
+        "shared.env": "ZITADEL_PROJECT_ID=\nZITADEL_ENVIRONMENT=\nZITADEL_ISSUER=\n",
+      });
+      await symlink(join(other, "shared.env"), join(dir, ".env.example"));
+
+      const outcome = await new EnvExampleCheck().run(aCheckContext(dir));
+
+      expect(outcome.status).toBe("pass");
+    },
+  );
 
   it("names .env.example as not found when it is missing", async ({ dir }) => {
     await aNextProject(dir);
