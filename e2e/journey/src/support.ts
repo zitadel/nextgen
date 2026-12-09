@@ -129,7 +129,7 @@ export const expectsProtectedRouteRedirect = frameworkForId(
   process.env.JOURNEY_FRAMEWORK ?? "next",
 ).expectsProtectedRouteRedirect;
 export const loginUrl = /\/login(?:[/?#]|$)/;
-const profileUrl = /\/profile(?:[/?#]|$)/;
+export const profileUrl = /\/profile(?:[/?#]|$)/;
 
 export async function gotoLogin(page: Page): Promise<void> {
   if (loginUrl.test(page.url())) {
