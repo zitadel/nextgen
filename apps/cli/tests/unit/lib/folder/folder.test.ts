@@ -1106,6 +1106,19 @@ describe("Folder", () => {
       },
     );
   });
+  it.skipIf(process.platform === "win32")(
+    "writes through a link that points to nothing where the kernel resolves it",
+    async ({ dir }) => {
+      await mkdir(join(dir, "deep", "dir"), { recursive: true });
+      await symlink(join("deep", "dir"), join(dir, "l"));
+      await symlink("l/../x", join(dir, "a"));
+
+      await new Folder(dir).writeText("a", "hi");
+
+      expect(await readFile(join(dir, "deep", "x"), "utf8")).toBe("hi");
+    },
+  );
+
   describe("file", () => {
     it.skipIf(process.platform === "win32")(
       "reads a file through a link that points outside its own folder",

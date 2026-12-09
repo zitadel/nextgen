@@ -646,7 +646,7 @@ export class Folder {
    * rest kept as it is. A link that points to nothing is followed to where its text names, so
    * a write creates the file the link names.
    *
-   * @param path - An absolute, normalised path.
+   * @param path - An absolute path. A `..` in it is resolved after the part before it.
    * @param links - How many links that point to nothing were followed to reach this path.
    * @returns The path with every link on it followed.
    * @throws `ELOOP` when more than {@link MAX_LINKS} links point to nothing in a row, and the error
@@ -670,7 +670,11 @@ export class Folder {
         code: "ELOOP",
       });
     }
-    return Folder.realpathOfMissing(resolve(dirname(here), await readlink(here)), links + 1);
+    const text = await readlink(here);
+    // Joined as text, not with `resolve`: `resolve` drops `l/..` before `l` is followed, while
+    // the kernel follows `l` first, so `a -> l/../x` must name `x` beside where `l` leads.
+    const next = isAbsolute(text) ? text : `${dirname(here)}${sep}${text}`;
+    return Folder.realpathOfMissing(next, links + 1);
   }
 
   /**
