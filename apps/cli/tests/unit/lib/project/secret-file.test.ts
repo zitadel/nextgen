@@ -40,6 +40,21 @@ describe("SecretFile.isSecure", () => {
     expect(await readdir(dir)).toEqual(["secret"]);
   });
 
+  it.skipIf(process.platform === "win32")(
+    "leaves the secret alone when a link is planted under the probe's old name",
+    async () => {
+      const dir = await scratchDir("zitadel-secret-file-");
+      const file = join(dir, "secret");
+      await writeFile(file, "x");
+      await chmod(file, 0o644);
+      await symlink("secret", join(dir, `.modes-probe-${process.pid}`));
+
+      await SecretFile.isSecure(file);
+
+      expect(await readFile(file, "utf8")).toBe("x");
+    },
+  );
+
   it("is true again once the file is secured", async () => {
     const file = join(await scratchDir("zitadel-secret-file-"), "secret");
     await writeFile(file, "x");

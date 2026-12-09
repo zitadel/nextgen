@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { dirname, relative } from "node:path";
 
 import { Folder } from "@/lib/folder";
@@ -97,9 +98,11 @@ export class SecretFile {
    */
   private static async keepsModes(dir: string): Promise<boolean> {
     const folder = new Folder(dir);
-    const probe = `.modes-probe-${process.pid}`;
+    // A name nobody can guess, created only where nothing is, so a link a repository planted
+    // under a predictable name never leads the probe to the secret.
+    const probe = `.modes-probe-${randomUUID()}`;
     try {
-      await folder.writeText(probe, "", { mode: SECRET_MODE });
+      await folder.writeText(probe, "", { mode: SECRET_MODE, exclusive: true });
       try {
         await folder.chmod(probe, 0o640);
       } catch {
