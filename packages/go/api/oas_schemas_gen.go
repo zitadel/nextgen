@@ -12434,8 +12434,7 @@ func (s *AuthenticationPolicy) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-// A publish of the authentication policy, evaluated before an attempt completes, on a token refresh
-// and on a session read.
+// A publish of the authentication policy, which sets what a session has to prove.
 // Ref: #
 type AuthenticationPolicyInput struct {
 	// The name of the policy.
@@ -37806,7 +37805,7 @@ func (s *FactorEnrollmentPolicy) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-// A publish of the factor enrollment policy, evaluated before a user enrolls a method.
+// A publish of the factor enrollment policy, which sets how a user enrolls an authentication method.
 // Ref: #
 type FactorEnrollmentPolicyInput struct {
 	// The name of the policy.

@@ -33,7 +33,7 @@
     "AuthenticationPolicyInput": {
       "title": "AuthenticationPolicyInput",
       "type": "object",
-      "description": "A publish of the authentication policy, evaluated before an attempt\ncompletes, on a token refresh and on a session read.\n",
+      "description": "A publish of the authentication policy, which sets what a session has to\nprove.\n",
       "required": [
         "policy",
         "config"
@@ -118,7 +118,7 @@
     "FactorEnrollmentPolicyInput": {
       "title": "FactorEnrollmentPolicyInput",
       "type": "object",
-      "description": "A publish of the factor enrollment policy, evaluated before a user enrolls a method.",
+      "description": "A publish of the factor enrollment policy, which sets how a user enrolls an authentication method.",
       "required": [
         "policy",
         "config"
