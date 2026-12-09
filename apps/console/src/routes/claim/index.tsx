@@ -39,7 +39,7 @@ export const Route = createFileRoute("/claim/")({
   loader: async ({ location }) => {
     const search = location.search as ClaimSearch;
     const [session, window] = await Promise.all([
-      fetchSession(),
+      fetchSession().catch(() => null),
       search.challenge_id && search.project_id
         ? fetchClaimWindow(search.project_id, search.challenge_id)
         : undefined,

@@ -234,7 +234,7 @@ describe("projects screen", () => {
     server.use(
       http.get(PROJECTS_URL, ({ request }) => {
         const params = new URL(request.url).searchParams;
-        // The guard's and the switcher's shared read sends no limit, and no order.
+        // The landing reads this one page once, for the guard, the switcher and the list.
         if (params.has("limit")) orders.push(params.get("order"));
         return HttpResponse.json({
           projects: [listed("proj_2", "zeta"), listed("proj_1", "alpha")],
@@ -256,7 +256,8 @@ describe("projects screen", () => {
     server.use(
       http.get(PROJECTS_URL, ({ request }) => {
         const params = new URL(request.url).searchParams;
-        if (params.has("limit")) reads.push(params);
+        // The screen's own pages; the landing's shared read keeps the platform in.
+        if (params.get("exclude_platform") === "true") reads.push(params);
         return params.get("page_token") === null
           ? HttpResponse.json({
               projects: [listed("proj_3", "newest"), listed("proj_2", "newer")],
@@ -591,7 +592,7 @@ describe("projects screen", () => {
 
     // The loader's read and Load more both carry the search: a page token
     // continues the list it came from.
-    const searched = reads.filter((params) => params.get("limit") === "25");
+    const searched = reads.filter((params) => params.has("name_contains"));
     expect(searched.map((params) => params.get("name_contains"))).toEqual(["zep", "zep"]);
     expect(searched.map((params) => params.get("page_token"))).toEqual([null, "zep-2"]);
   });
@@ -659,13 +660,15 @@ describe("projects screen", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
     expect(await screen.findByRole("link", { name: "Delta" })).toBeInTheDocument();
 
-    // The guard's and the switcher's shared read, the screen's and Load more.
-    expect(reads.some((params) => !params.has("limit"))).toBe(true);
+    // The landing's shared read, the screen's own first page (the shared one
+    // has more to load) and Load more.
+    expect(reads).toHaveLength(3);
     expect(reads.some((params) => params.get("page_token") === "page-2")).toBe(true);
     expect(reads.map((params) => params.get("project_id"))).toEqual(reads.map(() => null));
-    // And every read leaves the reserved platform project out: the root draws
-    // it, and it is never a project to choose (D42).
-    expect(reads.map((params) => params.get("exclude_platform"))).toEqual(reads.map(() => "true"));
+    // The shared read keeps the reserved platform project in, to say whether
+    // the person may act on it; every page the screen lists leaves it out: the
+    // root draws it, and it is never a project to choose (D42).
+    expect(reads.map((params) => params.get("exclude_platform"))).toEqual([null, "true", "true"]);
   });
 
   it("never selects the platform project a URL names (D42)", async () => {

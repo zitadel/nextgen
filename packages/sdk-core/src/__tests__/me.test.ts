@@ -50,7 +50,6 @@ const METHODS: readonly (readonly [keyof ZitadelMe, string])[] = [
   ["passwordState", `/api/v1/projects/${PROJECT}/users/me/password`],
   ["accessTokens", "/api/v1/platform/me/personal_access_tokens"],
   ["teams", `/api/v1/projects/${PROJECT}/users/me/teams`],
-  ["projects", "/api/v1/platform/me/projects"],
 ];
 
 /**
@@ -222,9 +221,6 @@ describe("createMe()", () => {
     expectTypeOf<Parameters<ZitadelMe["teams"]>[0]>().toEqualTypeOf<
       ZitadelResourceOptions["myTeams"]
     >();
-    expectTypeOf<Parameters<ZitadelMe["projects"]>[0]>().toEqualTypeOf<
-      ZitadelResourceOptions["myProjects"]
-    >();
   });
 
   it("resolves with the data of each browser hook", () => {
@@ -257,9 +253,6 @@ describe("createMe()", () => {
     >();
     expectTypeOf<Awaited<ReturnType<ZitadelMe["teams"]>>>().toEqualTypeOf<
       NonNullable<ZitadelResourceSnapshots["myTeams"]["data"]>
-    >();
-    expectTypeOf<Awaited<ReturnType<ZitadelMe["projects"]>>>().toEqualTypeOf<
-      NonNullable<ZitadelResourceSnapshots["myProjects"]["data"]>
     >();
   });
 });

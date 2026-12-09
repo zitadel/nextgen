@@ -77,7 +77,7 @@ func TestGetUserClassifiesUnauthorized(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := GetUser(t.Context(), newClient(t, srv), Target{UserID: "user_1"})
+	_, err := GetUser(t.Context(), newClient(t, srv), Target{ProjectID: "p", UserID: "user_1"})
 	oe := opError(t, err)
 	if oe.Op != OpGetUser || oe.Status != 401 || oe.Code != "auth.unauthorized" {
 		t.Errorf("classified as %+v", oe)
@@ -88,7 +88,7 @@ func TestGetUserClassifiesUnauthorized(t *testing.T) {
 func TestClassifyTransport(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	srv.Close()
-	_, err := GetUser(t.Context(), newClient(t, srv), Target{UserID: "user_1"})
+	_, err := GetUser(t.Context(), newClient(t, srv), Target{ProjectID: "p", UserID: "user_1"})
 	oe := opError(t, err)
 	if oe.Status != 0 || oe.Code != CodeTransport || oe.StatusClass() != "0" {
 		t.Errorf("classified as %+v", oe)
@@ -108,7 +108,7 @@ func TestClassifiesDefaultErrorResponse(t *testing.T) {
 		op     string
 	}{
 		{"get_user 403", 403, "user.permission_denied", func(c *api.Client) error {
-			_, err := GetUser(t.Context(), c, Target{UserID: "user_1"})
+			_, err := GetUser(t.Context(), c, Target{ProjectID: "p", UserID: "user_1"})
 			return err
 		}, OpGetUser},
 		{"create_flow 500", 500, "internal", func(c *api.Client) error {

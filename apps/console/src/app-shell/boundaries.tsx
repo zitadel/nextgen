@@ -161,32 +161,49 @@ export function ErrorState({ error }: ErrorComponentProps) {
   const unauthenticated =
     error instanceof ApiError &&
     (error.status === 401 || apiErrorCode(error) === "sess.project_mismatch");
-  // null = probing, true = signed in (render copy), false = redirecting.
-  const [sessionAlive, setSessionAlive] = useState<boolean | null>(null);
+  // null = probing, true = signed in (render copy), false = redirecting,
+  // "unknown" = the server could not answer the probe.
+  const [sessionAlive, setSessionAlive] = useState<boolean | "unknown" | null>(null);
 
   useEffect(() => {
     if (!unauthenticated) return;
     let cancelled = false;
     invalidateSessionCache();
-    void fetchSession().then((session) => {
-      if (cancelled) return;
-      if (session) {
-        setSessionAlive(true);
-        return;
-      }
-      setSessionAlive(false);
-      const { pathname, searchStr } = router.state.location;
-      void router.navigate({
-        to: "/login",
-        search: { next: routerRelativeHref(`${pathname}${searchStr}`) },
-      });
-    });
+    void fetchSession().then(
+      (session) => {
+        if (cancelled) return;
+        if (session) {
+          setSessionAlive(true);
+          return;
+        }
+        setSessionAlive(false);
+        const { pathname, searchStr } = router.state.location;
+        void router.navigate({
+          to: "/login",
+          search: { next: routerRelativeHref(`${pathname}${searchStr}`) },
+        });
+      },
+      () => {
+        // An outage is not a sign-out: stay here and offer another try.
+        if (!cancelled) setSessionAlive("unknown");
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [unauthenticated, router]);
 
   if (unauthenticated) {
+    if (sessionAlive === "unknown") {
+      return (
+        <ErrorPage
+          title="Service unavailable"
+          action={<Button onClick={() => void router.invalidate()}>Try again</Button>}
+        >
+          The server could not check your session. You are still signed in; try again in a moment.
+        </ErrorPage>
+      );
+    }
     if (sessionAlive) {
       return (
         <ErrorPage
@@ -279,6 +296,16 @@ function describeBoundaryError(error: unknown): { title: string; message: string
         title: "Not found",
         message: describeError(error, "What this page shows does not exist, or no longer does."),
         retry: false,
+      };
+    }
+    if (error.status === 503 || error.status === 429) {
+      return {
+        title: "Service unavailable",
+        message: describeError(
+          error,
+          "The server is starting or busy and could not answer. Try again in a moment.",
+        ),
+        retry: true,
       };
     }
     if (error.status >= 500) {

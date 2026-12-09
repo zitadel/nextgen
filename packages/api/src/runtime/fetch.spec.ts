@@ -4,7 +4,7 @@ import { createServer, type AddressInfo, type Server, type Socket } from "node:n
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ZitadelClient, type ZitadelClientSettings, type ZitadelRequest } from "./client";
-import { ApiError, NetworkError, apiErrorCode, customFetch } from "./fetch";
+import { ApiError, NetworkError, apiErrorCode, customFetch, parseRetryAfter } from "./fetch";
 
 const servers: Server[] = [];
 const sockets: Socket[] = [];
@@ -103,6 +103,72 @@ describe("customFetch", () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 503, requestId: undefined });
+  });
+
+  it("sends a read once more after a short Retry-After", async () => {
+    let calls = 0;
+    const http = createHttpServer((_req, res) => {
+      calls += 1;
+      if (calls === 1) {
+        res.writeHead(503, { "content-type": "application/json", "retry-after": "0" });
+        res.end(JSON.stringify({ code: "unavailable", message: "starting" }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+    });
+    const base = await listening(http as unknown as Server);
+
+    const body = await send(clientOf(base), "/health", { method: "GET" });
+
+    expect(body).toEqual({ ok: true });
+    expect(calls).toBe(2);
+  });
+
+  it("gives up after one retry and reports the wait the server asked for", async () => {
+    let calls = 0;
+    const http = createHttpServer((_req, res) => {
+      calls += 1;
+      res.writeHead(503, { "content-type": "application/json", "retry-after": "0" });
+      res.end(JSON.stringify({ code: "unavailable", message: "starting" }));
+    });
+    const base = await listening(http as unknown as Server);
+
+    const error = await send(clientOf(base), "/health", { method: "GET" }).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ name: "ApiError", status: 503, retryAfterMs: 0 });
+    expect(calls).toBe(2);
+  });
+
+  it("never sends a write again, and leaves a long Retry-After to the caller", async () => {
+    let calls = 0;
+    const http = createHttpServer((req, res) => {
+      calls += 1;
+      res.writeHead(503, {
+        "content-type": "application/json",
+        "retry-after": req.method === "GET" ? "60" : "0",
+      });
+      res.end(JSON.stringify({ code: "unavailable", message: "starting" }));
+    });
+    const base = await listening(http as unknown as Server);
+
+    const write = await send(clientOf(base), "/projects", { method: "POST" }).catch(
+      (e: unknown) => e,
+    );
+    const read = await send(clientOf(base), "/health", { method: "GET" }).catch((e: unknown) => e);
+
+    expect(write).toMatchObject({ status: 503, retryAfterMs: 0 });
+    expect(read).toMatchObject({ status: 503, retryAfterMs: 60_000 });
+    expect(calls).toBe(2);
+  });
+
+  it("reads Retry-After as seconds or as a date", () => {
+    const now = Date.parse("2026-12-09T00:00:00Z");
+    expect(parseRetryAfter("5", now)).toBe(5000);
+    expect(parseRetryAfter("Wed, 09 Dec 2026 00:00:03 GMT", now)).toBe(3000);
+    expect(parseRetryAfter("Tue, 08 Dec 2026 00:00:00 GMT", now)).toBe(0);
+    expect(parseRetryAfter("soon", now)).toBeUndefined();
+    expect(parseRetryAfter(null, now)).toBeUndefined();
   });
 
   it("says a server without the operation may predate the API prefix", async () => {

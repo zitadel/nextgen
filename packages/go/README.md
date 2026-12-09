@@ -48,7 +48,15 @@ func main() {
 
 Every operation answers one of its response types (`res` above): the
 successful one, or an error response the API documents, which is why the
-example asserts the type. The same code runs as `api/example_test.go` against a
+example asserts the type.
+
+Operations on a project take its ID as `ProjectID` in their params, and the
+platform's own resources have their own methods (`GetPlatformUser`,
+`QueryPlatformTeams`, …). A client made by `api.New` refuses a request whose
+path would hold an empty ID, such as `api.GetUserParams{UserID: "usr_1"}`
+without `ProjectID`, with an error wrapping `api.ErrEmptyPathParam`, before it
+is sent: sent, it would reach no operation and come back as a typed NotFound,
+which reads like a resource that is gone. The same code runs as `api/example_test.go` against a
 test server.
 
 The client is generated from the OpenAPI source in

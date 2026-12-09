@@ -59,9 +59,9 @@ Every event of a call made with a PAT names you as the actor, the PAT's ID as `t
 
 ## List and revoke your PATs
 
-`listMyPersonalAccessTokens` (`GET /users/me/personal_access_tokens`) lists your PATs with their names, scopes, expiry and the client that created each. It never returns a token.
+`listMyPersonalAccessTokens` (`GET /platform/me/personal_access_tokens`) lists your PATs with their names, scopes, expiry and the client that created each. It never returns a token.
 
-`revokeMyPersonalAccessToken` (`DELETE /users/me/personal_access_tokens/{personal_access_token_id}`) revokes one; the next call with it answers `401`. A PAT may revoke itself, if it holds `personal_access_token.delete`.
+`revokeMyPersonalAccessToken` (`DELETE /platform/me/personal_access_tokens/{personal_access_token_id}`) revokes one; the next call with it answers `401`. A PAT may revoke itself, if it holds `personal_access_token.delete`.
 
 If a PAT leaks, revoke it at once. Deactivating your account ends all of them.
 
