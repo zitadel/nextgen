@@ -507,7 +507,7 @@ export function advisoryForWarnings(
  * exist locally), only the connection the environment resolves.
  */
 async function runEnvironmentChecks(input: {
-  cwd: string;
+  folder: Folder;
   env: NodeJS.ProcessEnv;
   envName?: string;
   envFile?: string;
@@ -519,7 +519,7 @@ async function runEnvironmentChecks(input: {
   }
   const resolved = await Environment.resolve({
     servers: ZitadelRuntime,
-    folder: Folder.of(input.cwd),
+    folder: input.folder,
     env: input.env,
     envName: input.envName,
     envFile: input.envFile,
@@ -563,7 +563,7 @@ async function runEnvironmentChecks(input: {
         }
         const project = await createZitadelClient({
           userAgent: Runtime.current().userAgent(),
-          baseUrl: await LocalRuntime.addressFor(input.cwd, server),
+          baseUrl: await LocalRuntime.addressFor(input.folder.rootDir, server),
           token,
           signal: input.signal,
         }).getProject(projectId);
@@ -804,7 +804,7 @@ export default class Doctor extends Telemetered(
         )
       : [];
     const environmentChecks = await runEnvironmentChecks({
-      cwd: this.cwd,
+      folder: this.folder,
       env: this.env,
       envName: flags.env,
       envFile: flags.envFile,
@@ -1126,22 +1126,21 @@ export default class Doctor extends Telemetered(
     if (flags.port !== undefined || flags.runtime !== undefined || flags.image !== undefined) {
       return undefined;
     }
+    const project = Project.at(Folder.of(cwd));
     if (
       (await LocalRuntime.findUpward(cwd, LocalRuntime.FILE)) !== undefined ||
-      !(await Project.at(Folder.of(cwd)).hasConfig())
+      !(await project.hasConfig())
     ) {
       return undefined;
     }
-    const server = await Project.at(Folder.of(cwd))
-      .config()
-      .then(
-        (config) => {
-          return config.server ?? ZitadelRuntime.DEFAULT;
-        },
-        () => {
-          return undefined;
-        },
-      );
+    const server = await project.config().then(
+      (config) => {
+        return config.server ?? ZitadelRuntime.DEFAULT;
+      },
+      () => {
+        return undefined;
+      },
+    );
     if (server === undefined || ZitadelRuntime.fromUrl(server).isLoopback()) {
       return undefined;
     }
