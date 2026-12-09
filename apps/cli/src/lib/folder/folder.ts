@@ -18,6 +18,7 @@ import {
   stat,
 } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { buffer } from "node:stream/consumers";
 
 import { isErrno } from "@/lib/errno";
 
@@ -136,12 +137,25 @@ async function readRegular(
   try {
     const stats = await handle.stat();
     refuseNonFile(target, stats, "reads");
+    const tooLarge = Object.assign(
+      new Error(`${target} is larger than ${String(maxBytes)} bytes`),
+      { code: "EFBIG" },
+    );
     if (stats.size > maxBytes) {
-      throw Object.assign(new Error(`${target} is larger than ${String(maxBytes)} bytes`), {
-        code: "EFBIG",
-      });
+      throw tooLarge;
     }
-    return await handle.readFile();
+    if (maxBytes === Number.POSITIVE_INFINITY) {
+      return await handle.readFile();
+    }
+    // The size is checked again on what is read: a file can grow after `stat`, and one under
+    // `/proc` reports a size of 0 whatever it holds.
+    const read = await buffer(
+      handle.createReadStream({ start: 0, end: maxBytes, autoClose: false }),
+    );
+    if (read.length > maxBytes) {
+      throw tooLarge;
+    }
+    return read;
   } finally {
     await handle.close();
   }
@@ -266,7 +280,8 @@ export class Folder {
    * Reads a UTF-8 text file.
    *
    * @param path - A path relative to the folder.
-   * @param options - Whether the file is a credential, which is never read through a link.
+   * @param options - Whether the file is a credential, which is never read through a link, and
+   *   the largest file to read.
    * @returns The file's text, or `undefined` when it does not exist.
    * @throws A refusal when the path leaves the folder, `ELINK` for a credential on a link,
    *   `EISDIR` when it is a folder, and `ENOTFILE` when it is anything else that is not a
@@ -274,7 +289,7 @@ export class Folder {
    */
   async readIfExists(
     path: string,
-    options: { credential?: boolean } = {},
+    options: { credential?: boolean; maxBytes?: number } = {},
   ): Promise<string | undefined> {
     return (await this.readBytesIfExists(path, options))?.toString("utf8");
   }
@@ -298,7 +313,8 @@ export class Folder {
    * Reads a file's bytes as they are, for a caller that must put them back unchanged.
    *
    * @param path - A path relative to the folder.
-   * @param options - Whether the file is a credential, which is never read through a link.
+   * @param options - Whether the file is a credential, which is never read through a link, and
+   *   the largest file to read.
    * @returns The file's bytes, or `undefined` when it does not exist.
    * @throws A refusal when the path leaves the folder, `ELINK` for a credential on a link,
    *   `EISDIR` when it is a folder, and `ENOTFILE` when it is anything else that is not a
@@ -306,13 +322,17 @@ export class Folder {
    */
   async readBytesIfExists(
     path: string,
-    options: { credential?: boolean } = {},
+    options: { credential?: boolean; maxBytes?: number } = {},
   ): Promise<Buffer | undefined> {
     try {
       if (options.credential === true) {
         await this.refuseLinks(path);
       }
-      return await readRegular(await this.resolved(path, true), READ_NOW_NO_FOLLOW);
+      return await readRegular(
+        await this.resolved(path, true),
+        READ_NOW_NO_FOLLOW,
+        options.maxBytes,
+      );
     } catch (error) {
       if (isMissing(error)) {
         return undefined;

@@ -1202,6 +1202,27 @@ describe("Folder", () => {
       expect(error).toMatchObject({ code: "EFBIG" });
     });
 
+    it.skipIf(process.platform !== "linux")(
+      "refuses a file that holds more than the size it is given though it reports less",
+      async () => {
+        const error = await rejectionOf(() => {
+          return Folder.file("/proc/self/status").readIfExists({ maxBytes: 4 });
+        });
+
+        expect(error).toMatchObject({ code: "EFBIG" });
+      },
+    );
+
+    it("refuses a credential larger than the size it is given", async ({ dir }) => {
+      await writeFile(join(dir, "secret"), "12345");
+
+      const error = await rejectionOf(() => {
+        return Folder.file(join(dir, "secret")).readIfExists({ credential: true, maxBytes: 4 });
+      });
+
+      expect(error).toMatchObject({ code: "EFBIG" });
+    });
+
     it("reads a file as large as the size it is given", async ({ dir }) => {
       await writeFile(join(dir, "small.json"), "1234");
 
