@@ -249,6 +249,25 @@ describe("fetchSession", () => {
     expect(csrf.token).toBeUndefined();
   });
 
+  it("waits out a short Retry-After and reads the session once more", async () => {
+    let calls = 0;
+    server.use(
+      http.get("*/projects/:project_id/sessions/me", () => {
+        calls++;
+        return calls === 1
+          ? HttpResponse.json(
+              { code: "unavailable", message: "The service is starting. Try again shortly." },
+              { status: 503, headers: { "retry-after": "0" } },
+            )
+          : HttpResponse.json(makeTestSession({ user_id: "user_a" }));
+      }),
+    );
+    stubCsrf(token("tok_a"));
+
+    expect(await fetchSessionSettled()).toMatchObject({ user_id: "user_a" });
+    expect(calls).toBe(2);
+  });
+
   it("keeps the person when the session cannot be read", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     stubSession("user_a");
@@ -257,7 +276,8 @@ describe("fetchSession", () => {
 
     vi.setSystemTime(Date.now() + 60_000);
     stubSession("unreachable");
-    expect(await fetchSessionSettled()).toBeNull();
+    // An outage is not a sign-out: the read rejects rather than answering null.
+    await expect(fetchSessionSettled()).rejects.toMatchObject({ status: 502 });
     expect(csrf.token).toBe("tok_a");
 
     stubSession("user_b");
