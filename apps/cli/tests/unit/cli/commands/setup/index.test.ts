@@ -71,6 +71,7 @@ import { aNextApp, suggestedCommands } from "@tests/helpers/setup";
 import { aSuggest } from "@tests/helpers/suggestions";
 import { asTerminal } from "@tests/fixtures/terminal";
 import { rejectionOf, thrownBy } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 /** The CLI's commands, which a run reads to render what it suggests. */
 const config = await Config.load(cliPackageRoot);
@@ -671,7 +672,7 @@ async function aHeldPort(serve: Serve): Promise<number> {
  * @returns Once the record is written.
  */
 async function recordStartedServer(cwd: string, serverUrl: string, pid: number): Promise<void> {
-  await LocalRuntime.write(cwd, aRuntime(cwd, serverUrl, pid));
+  await LocalRuntime.write(Folder.of(cwd), aRuntime(cwd, serverUrl, pid));
 }
 
 /**
@@ -963,7 +964,7 @@ describe("setup", () => {
   describe("in a directory holding only what start left", () => {
     it("refuses, hinting at --framework rather than --force", async ({ dir, serve, daemon }) => {
       await LocalRuntime.write(
-        dir,
+        Folder.of(dir),
         aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid),
       );
 
@@ -979,7 +980,7 @@ describe("setup", () => {
       serve,
     }) => {
       await LocalRuntime.write(
-        dir,
+        Folder.of(dir),
         aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid),
       );
 
@@ -991,7 +992,7 @@ describe("setup", () => {
     describe("when nobody is at a terminal to choose a framework", () => {
       it("exits 3", async ({ dir, serve, daemon }) => {
         await LocalRuntime.write(
-          dir,
+          Folder.of(dir),
           aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid),
         );
 
@@ -1006,7 +1007,7 @@ describe("setup", () => {
         expectedPublicCliCommand("setup --framework next --server local"),
       ])("says %s", async (said, { dir, serve, daemon }) => {
         await LocalRuntime.write(
-          dir,
+          Folder.of(dir),
           aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid),
         );
 
@@ -1021,7 +1022,7 @@ describe("setup", () => {
         daemon,
       }) => {
         await LocalRuntime.write(
-          dir,
+          Folder.of(dir),
           aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid),
         );
 
@@ -1040,7 +1041,7 @@ describe("setup", () => {
     }) => {
       const serverUrl = await aHealthyServer(serve);
       await LocalRuntime.write(
-        dir,
+        Folder.of(dir),
         aRuntime(dir, serverUrl, (await aServerOf(daemon, dir)).pid, "0.0.1"),
       );
 
@@ -1064,7 +1065,7 @@ describe("setup", () => {
       serve,
     }) => {
       await LocalRuntime.write(
-        dir,
+        Folder.of(dir),
         aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid, "0.0.1"),
       );
       const cwd = join(dir, "my-app");
@@ -1079,7 +1080,7 @@ describe("setup", () => {
 
     it("writes nothing beside what start left", async ({ dir, serve, daemon }) => {
       await LocalRuntime.write(
-        dir,
+        Folder.of(dir),
         aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid, "0.0.1"),
       );
 
@@ -1092,7 +1093,7 @@ describe("setup", () => {
   describe("with a local server of this CLI's own version", () => {
     it("gets past the version check to ask for --framework", async ({ dir, serve, daemon }) => {
       await LocalRuntime.write(
-        dir,
+        Folder.of(dir),
         aRuntime(dir, await aHealthyServer(serve), (await aServerOf(daemon, dir)).pid),
       );
 
@@ -1108,7 +1109,7 @@ describe("setup", () => {
     });
 
     it("refuses, keeping the framework in the setup it suggests after start", async ({ dir }) => {
-      await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+      await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
       const res = await runCliForTest(setupIn(dir, "--framework", "next", ...LOCAL, ...SCRIPTED));
 
@@ -1123,7 +1124,7 @@ describe("setup", () => {
     });
 
     it("reports what it found about the local server in the refusal's details", async ({ dir }) => {
-      await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+      await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
       const res = await runCliForTest(setupIn(dir, "--framework", "next", ...LOCAL, ...SCRIPTED));
 
@@ -1132,7 +1133,7 @@ describe("setup", () => {
 
     it("points every recovery command at the project directory", async ({ dir }) => {
       await aNextApp(dir);
-      await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+      await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
       const res = await runCliForTest(setupIn(dir, "--framework", "next", ...LOCAL, "--json"));
 
@@ -1147,7 +1148,7 @@ describe("setup", () => {
     it("starts the server where it was started when its record is in a parent folder", async ({
       dir,
     }) => {
-      await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+      await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
       const app = join(dir, "app");
       await mkdir(app);
 
@@ -1168,7 +1169,7 @@ describe("setup", () => {
 
       it("keeps the provider in the setup it suggests", async ({ dir }) => {
         await aNextApp(dir);
-        await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+        await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
         const res = await runCliForTest(
           setupIn(dir, ...flags, "--sso-client-id", GOOGLE_CLIENT_ID, ...SCRIPTED),
@@ -1181,7 +1182,7 @@ describe("setup", () => {
         dir,
       }) => {
         await aNextApp(dir);
-        await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+        await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
         const res = await runCliForTest(
           setupIn(dir, ...flags, "--sso-client-id", GOOGLE_CLIENT_ID, ...SCRIPTED),
@@ -1194,7 +1195,7 @@ describe("setup", () => {
         "hints %s, so the scripted path stays reachable",
         async (hinted, { dir }) => {
           await aNextApp(dir);
-          await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+          await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
           const res = await runCliForTest(
             setupIn(dir, ...flags, "--sso-client-id", GOOGLE_CLIENT_ID, ...SCRIPTED),
@@ -1212,7 +1213,7 @@ describe("setup", () => {
         dir,
       }) => {
         await aNextApp(dir);
-        await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+        await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
         const res = await runCliForTest(setupIn(dir, ...flags, "--json"));
 
@@ -1221,7 +1222,7 @@ describe("setup", () => {
 
       it("hints at --sso-client-id, which a scripted rerun cannot do without", async ({ dir }) => {
         await aNextApp(dir);
-        await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+        await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
         const res = await runCliForTest(setupIn(dir, ...flags, "--json"));
 
@@ -1236,7 +1237,7 @@ describe("setup", () => {
         "suggests no command holding %s",
         async (held, { dir }) => {
           await aNextApp(dir);
-          await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+          await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
           const res = await runCliForTest(
             setupIn(dir, ...flags, "--sso-client-id", SHELL_HOSTILE_CLIENT_ID, ...SCRIPTED),
@@ -1248,7 +1249,7 @@ describe("setup", () => {
 
       it("keeps the client id out of the hint", async ({ dir }) => {
         await aNextApp(dir);
-        await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+        await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
         const res = await runCliForTest(
           setupIn(dir, ...flags, "--sso-client-id", SHELL_HOSTILE_CLIENT_ID, ...SCRIPTED),
@@ -1259,7 +1260,7 @@ describe("setup", () => {
 
       it("still keeps the provider in the setup it suggests", async ({ dir }) => {
         await aNextApp(dir);
-        await LocalRuntime.write(dir, aRuntime(dir, DOWN_SERVER_URL, process.pid));
+        await LocalRuntime.write(Folder.of(dir), aRuntime(dir, DOWN_SERVER_URL, process.pid));
 
         const res = await runCliForTest(
           setupIn(dir, ...flags, "--sso-client-id", SHELL_HOSTILE_CLIENT_ID, ...SCRIPTED),

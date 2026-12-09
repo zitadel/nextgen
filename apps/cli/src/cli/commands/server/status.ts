@@ -1,5 +1,6 @@
 import pTimeout from "p-timeout";
 
+import { Folder } from "@/lib/folder";
 import { UserService } from "@/lib/backend";
 import { Claim, type ClaimState } from "@/lib/claim";
 import { isCancellation } from "@/lib/errors";
@@ -403,7 +404,7 @@ export default class Status extends Telemetered(ProjectCommand) {
     }
     this.local = true;
     const runtime = await LocalRuntime.read(
-      resolveCwd(typeof flags.cwd === "string" ? flags.cwd : undefined),
+      Folder.of(resolveCwd(typeof flags.cwd === "string" ? flags.cwd : undefined)),
     );
     return super.toMeta(flags, {
       source: runtime?.server_url ?? LocalRuntime.DEFAULT_URL,
@@ -416,7 +417,7 @@ export default class Status extends Telemetered(ProjectCommand) {
    * @returns The summary of both, and what to do next.
    */
   protected async execute(): Promise<CommandResult> {
-    const server = await LocalRuntime.forFolder(this.cwd, {
+    const server = await LocalRuntime.forFolder(this.folder, {
       cliVersion: this.cliVersion,
     }).status();
     const serverLifecycle = server.lifecycle;
