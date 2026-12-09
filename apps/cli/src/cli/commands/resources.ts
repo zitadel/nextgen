@@ -12,6 +12,7 @@ import {
 } from "@/lib/backend";
 import {
   type GetRelease200,
+  type ListMyProjectsParams,
   ListEventsCategoryItem,
   ListEventsStatusClassItem,
   ListFlowDefinitionsRevisions,
@@ -59,8 +60,7 @@ import {
   QueryApplicationsResponse,
   QueryIdpsBody,
   QueryIdpsResponse,
-  QueryProjectsBody,
-  QueryProjectsResponse,
+  ListMyProjectsResponse,
   QuerySessionsBody,
   QuerySessionsResponse,
   QueryTeamsBody,
@@ -88,6 +88,7 @@ import {
   type WriteShape,
 } from "@/cli/core/crud";
 import { CommandGroups } from "@/cli/commands/groups";
+import { OnAProject } from "@/cli/commands/on-a-project";
 import type { EnvironmentCommand } from "@/cli/core";
 import type { Tabulate } from "@/cli/core/tabulatable";
 import type { Connection } from "@/cli/core/types";
@@ -393,7 +394,6 @@ const SESSION_OPERATIONS = general(QuerySessionsBodyFilterItemOperation);
 const GRANT_OPERATIONS = general(QueryGrantsBodyFilterItemOperation);
 const IDP_OPERATIONS = general(QueryIdpsBodyFilterItemOperation);
 const APPLICATION_OPERATIONS = general(QueryApplicationsBodyFilterItemOperation);
-const PROJECT_OPERATIONS = general(QueryProjectsBodyFilterItemOperation);
 
 /** A filter operation any of the API's structured queries takes. */
 type Operation =
@@ -955,41 +955,6 @@ const PROJECT_RESOURCES = {
     }),
   }),
 
-  project: resource({
-    group: CommandGroups.projectSettings,
-    groupOrder: 1,
-    singular: "project",
-    idField: "id",
-    columns: ["id", "name", "created_at"],
-    heading: "name",
-    detail: ["id", "origins", "created_at", "updated_at"],
-    list: list({
-      body: QueryProjectsBody,
-      item: QueryProjectsResponse.shape.projects.element,
-      filters: [
-        {
-          field: "created_at",
-          operations: PROJECT_OPERATIONS,
-        },
-      ],
-      sorts: ["created_at"],
-      call: ({ client }, body) => {
-        return client.queryProjects(body);
-      },
-      items: pagedFunctions.queryProjects.items,
-      next: pagedFunctions.queryProjects.next,
-    }),
-    get: get({
-      call: ({ client }, id) => {
-        return client.getProject(id);
-      },
-      response: GetProjectResponse,
-    }),
-    update: update(UpdateProjectBody, ({ client }, id, body) => {
-      return client.updateProject(id, body);
-    }),
-  }),
-
   schema: resource({
     group: CommandGroups.signIn,
     groupOrder: 3,
@@ -1290,6 +1255,7 @@ const platformResource = <D extends Checked>(
   return {
     ...base,
     ...shape,
+    group: CommandGroups.platformAccounts,
     list: platformSpec(base.list),
     get: platformSpec(base.get),
     create: platformSpec(base.create),
@@ -1297,6 +1263,44 @@ const platformResource = <D extends Checked>(
     delete: platformSpec(base.delete),
   };
 };
+
+/**
+ * The projects you can act on. Which projects are yours is a question about
+ * you, not about the project a folder is linked to, so these act as you
+ * wherever they run: `project list` lists every project you hold a role on,
+ * never the platform's own, and `project get` and `project update` reach any
+ * of them by id.
+ */
+const YOUR_PROJECTS = {
+  project: resource({
+    group: CommandGroups.projects,
+    groupOrder: 1,
+    singular: "project",
+    idField: "id",
+    columns: ["id", "name", "residency", "created_at"],
+    heading: "name",
+    detail: ["id", "origins", "created_at", "updated_at"],
+    list: list({
+      item: ListMyProjectsResponse.shape.projects.element,
+      sorts: ["created_at"],
+      sortParam: "order",
+      call: ({ client }: Platform, params: ListMyProjectsParams) => {
+        return client.listMyProjects({ ...params, exclude_platform: true });
+      },
+      items: pagedFunctions.listMyProjects.items,
+      next: pagedFunctions.listMyProjects.next,
+    }),
+    get: get({
+      call: ({ client }, id) => {
+        return client.getProject(id);
+      },
+      response: GetProjectResponse,
+    }),
+    update: update(UpdateProjectBody, ({ client }, id, body) => {
+      return client.updateProject(id, body);
+    }),
+  }),
+} satisfies CheckedRegistry;
 
 /**
  * The platform's own accounts: the people who sign in to the console and the
@@ -1308,21 +1312,22 @@ const platformResource = <D extends Checked>(
 const PLATFORM_ACCOUNTS = {
   "platform:user": platformResource(PROJECT_RESOURCES.user, {
     singular: "platform user",
-    groupOrder: 5,
+    groupOrder: 1,
   }),
   "platform:team": platformResource(PROJECT_RESOURCES.team, {
     singular: "platform team",
-    groupOrder: 6,
+    groupOrder: 2,
   }),
   "platform:session": platformResource(PROJECT_RESOURCES.session, {
     singular: "platform session",
-    groupOrder: 7,
+    groupOrder: 3,
   }),
 } satisfies CheckedRegistry;
 
 /** Every resource the CLI has commands for: a project's, then the platform's own accounts. */
 export const RESOURCES = {
   ...PROJECT_RESOURCES,
+  ...YOUR_PROJECTS,
   ...PLATFORM_ACCOUNTS,
 } satisfies CheckedRegistry;
 
@@ -1351,14 +1356,20 @@ const COMMAND_OPTIONS = {
  * without revealing it, and is the only form a connection's `client_secret`
  * takes, so it may stand on a command line.
  *
- * The platform's own accounts act as you, as `personal-access-token` does:
+ * Your projects and the platform's own accounts act as you, as
+ * `personal-access-token` does:
  * your personal access token in `ZITADEL_TOKEN`, else your sign-in. They name
  * no project, so they never read a project secret and take no `--env` or
  * `--env-file`.
  */
 export const RESOURCE_COMMANDS = {
   ...buildResourceCommands<Platform>(PROJECT_RESOURCES, COMMAND_OPTIONS, (Base) => {
-    return Telemetered(ServerCommand(Base));
+    // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.
+    return Telemetered(OnAProject(ServerCommand(Base as typeof Base & typeof EnvironmentCommand)));
+  }),
+  ...buildResourceCommands<Platform>(YOUR_PROJECTS, COMMAND_OPTIONS, (Base) => {
+    // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.
+    return Telemetered(PlatformAsYou(Base as typeof Base & typeof EnvironmentCommand));
   }),
   ...buildResourceCommands<Platform>(PLATFORM_ACCOUNTS, COMMAND_OPTIONS, (Base) => {
     // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.

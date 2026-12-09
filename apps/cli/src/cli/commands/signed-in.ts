@@ -2,21 +2,13 @@ import { createZitadelClient, type ZitadelClient } from "@/lib/backend";
 import { Environment } from "@/lib/environment";
 import { Runtime } from "@/lib/runtime";
 import { ZitadelRuntime } from "@/lib/server";
-import { SignIn } from "@/lib/sign-in";
+import { PERSON_TOKEN_VARIABLE, SignIn } from "@/lib/sign-in";
 import type { BaseCommand, EnvironmentCommand } from "@/cli/core";
+import { personTokenEnv, refuseGivenTokenTo } from "@/cli/core/credentials";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import type { Connection, ConnectOptions } from "@/cli/core/types";
 import type { CommandClass } from "@/lib/oclif/command-class";
 import { ServerCommand } from "./server-command";
-
-/**
- * The variable a person's token is read from, ahead of the sign-in
- * `zitadel login` keeps: a personal access token, for a CI job or an agent
- * with no person to sign in. It is read from the process environment alone,
- * never from a project's `.env` files, because the token is the person's and
- * not the project's.
- */
-const PERSON_TOKEN_VARIABLE = "ZITADEL_TOKEN";
 
 /** How a command that acts as you is refused when nobody signed in at the server. */
 const NOT_SIGNED_IN_REFUSAL = {
@@ -42,6 +34,13 @@ export function SignedIn<
 >(Base: TBase) {
   abstract class SignedInCommand extends ServerCommand(Base) {
     /**
+     * Where the run's server came from, as {@link sourceOf} found it; undefined
+     * for the cloud, which nothing named. `ZITADEL_TOKEN` is not sent to a
+     * server only a file in the folder names.
+     */
+    private serverNamedBy: string | undefined;
+
+    /**
      * The server the run acts on: `--server`, else the one the environment
      * names, else the cloud.
      *
@@ -59,6 +58,7 @@ export function SignedIn<
         env: process.env,
         serverFlag: typeof flags.server === "string" ? flags.server : undefined,
       });
+      this.serverNamedBy = environment.values.ZITADEL_URL?.source;
       return environment.values.ZITADEL_URL?.value ?? ZitadelRuntime.DEFAULT;
     }
 
@@ -93,14 +93,18 @@ export function SignedIn<
      */
     protected async yourClient(timeoutMs?: number): Promise<ZitadelClient> {
       const server = this.meta.source;
-      const token = this.givenToken() ?? (await this.signIn().accessToken());
-      if (token === undefined) {
+      const lookIn = personTokenEnv(this.env, this.serverNamedBy);
+      const person = await SignIn.personToken(server, { env: lookIn.env, signal: this.signal });
+      if (person === undefined && lookIn.withheld && this.serverNamedBy !== undefined) {
+        refuseGivenTokenTo(server, this.serverNamedBy);
+      }
+      if (person === undefined) {
         throw refusalError(NOT_SIGNED_IN_REFUSAL, { server });
       }
       return createZitadelClient({
         userAgent: Runtime.current().userAgent(),
         baseUrl: server,
-        token,
+        token: person.token,
         signal: this.signal,
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
       });
