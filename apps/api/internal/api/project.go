@@ -201,16 +201,11 @@ func (h *Handler) projectFromCell(ctx context.Context, project *domain.Project, 
 		return nil, domain.ErrProjectCellForbidden()
 	}
 	person := cell.Person{User: scope.PrincipalID, Home: scope.ProjectID, Ceiling: scope.Ceiling, Limited: scope.Limited}
-	var (
-		status int
-		body   []byte
-		err    error
-	)
+	var payload any
 	if method == http.MethodPatch {
-		status, body, err = h.cell.UpdateIn(ctx, project.Cell, project.ID, person, req)
-	} else {
-		status, body, err = h.cell.GetIn(ctx, project.Cell, project.ID, person)
+		payload = req
 	}
+	status, body, err := h.cell.HopIn(ctx, project.Cell, project.ID, person, method, payload)
 	if err != nil {
 		return nil, domain.ErrUnavailable().WithParent(err).WithMessage("the project's cell did not answer")
 	}

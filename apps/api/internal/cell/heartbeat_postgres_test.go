@@ -41,7 +41,7 @@ func TestTheControlPlaneTakesOverAStoppedDatabaseBeat(t *testing.T) {
 	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET at = clock_timestamp() - interval '1 second'`)
 	require.NoError(t, err)
 	beating, stop := context.WithCancel(ctx)
-	startHeartbeat(beating, Config{Cells: []string{"us1"}, s: &shared{dir: dir}})
+	(&Runtime{cfg: Config{Cells: []string{"us1"}, s: &shared{dir: dir}}}).StartHeartbeat(beating)
 	var maxStale int64
 	for deadline := time.Now().Add(6 * time.Second); time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
 		maxStale = max(maxStale, p.probeReplica(ctx).staleMs)

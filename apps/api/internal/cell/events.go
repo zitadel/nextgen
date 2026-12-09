@@ -75,19 +75,10 @@ type eventsHandOver struct {
 type EventAnswerer func(ctx context.Context, cellID string, events []QueuedEvent) error
 
 // SetEventAnswerer installs how the control plane writes handed-over events.
-func (rt *Runtime) SetEventAnswerer(a EventAnswerer) {
-	rt.cfg.s.mu.Lock()
-	rt.cfg.s.events = a
-	rt.cfg.s.mu.Unlock()
-}
+func (rt *Runtime) SetEventAnswerer(a EventAnswerer) { store(rt.cfg.s, &rt.cfg.s.events, a) }
 
 func (c Config) eventAnswerer() EventAnswerer {
-	if c.s == nil {
-		return nil
-	}
-	c.s.mu.RLock()
-	defer c.s.mu.RUnlock()
-	return c.s.events
+	return load(c, func(s *shared) EventAnswerer { return s.events })
 }
 
 // Outbox is the cell's queue of events for the control plane, nil on

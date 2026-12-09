@@ -170,9 +170,10 @@ type placementEntry struct {
 	stale bool
 }
 
-// logPlatformMode says at start which of the control plane's databases this
+// LogPlatformMode says at start which of the control plane's databases this
 // server reads (hosts only), so a deployment shows whether its settings took.
-func logPlatformMode(cfg Config) {
+func (rt *Runtime) LogPlatformMode() {
+	cfg := rt.Config()
 	if !cfg.IsCell() && !cfg.IsControlPlane() {
 		return
 	}
@@ -756,9 +757,11 @@ func (p *Platform) readPlacement(ctx context.Context, open func(context.Context)
 	return pl, true, nil
 }
 
-// StartHeartbeat makes a control plane write its heartbeat every second, until ctx ends. Cells compare the copy's
-// heartbeat with the primary's to know how far behind their copy is.
-func startHeartbeat(ctx context.Context, cfg Config) {
+// StartHeartbeat makes a control plane write its heartbeat every second,
+// until ctx ends. Cells compare the copy's heartbeat with the primary's to
+// know how far behind their copy is.
+func (rt *Runtime) StartHeartbeat(ctx context.Context) {
+	cfg := rt.Config()
 	d := cfg.directory()
 	if !cfg.IsControlPlane() || d == nil {
 		return

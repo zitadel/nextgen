@@ -381,11 +381,11 @@ func platformAlone(cfg Config, next http.Handler) http.Handler {
 	})
 }
 
-// forwardToPlatform serves a cell's function in a deployment that has not
+// ForwardToPlatform serves a cell's function in a deployment that has not
 // set the cell up: everything goes to the control plane in the lead's
-// function, as the edge would have sent it to the control plane before
-// cells (cmd/cloud-launcher).
-func forwardToPlatform(cfg Config) http.Handler {
+// function (cmd/cloud-launcher).
+func (rt *Runtime) ForwardToPlatform() http.Handler {
+	cfg := rt.Config()
 	base := cfg.CellBase(ControlPlanePath)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		passOn(w, r, cfg, base, true)
@@ -1152,13 +1152,14 @@ func secretOf(r *http.Request) (projectID string, ok bool) {
 	return secret.Project, ok
 }
 
-// createIn creates a project in a cell under the id the control plane
+// CreateIn creates a project in a cell under the id the control plane
 // reserved for it (D94), as the cloud sign-up does there: no person's
 // credential, so the project starts unowned in the cell, and the control
 // plane's registry entry carries its owner. The control plane signs the
 // create for the cell, the id and the body (CreateHeader); a cell refuses a
 // create without it. It returns the cell's answer as it came.
-func createIn(ctx context.Context, cfg Config, cellID, projectID string, request any) (int, []byte, error) {
+func (rt *Runtime) CreateIn(ctx context.Context, cellID, projectID string, request any) (int, []byte, error) {
+	cfg := rt.Config()
 	payload, err := json.Marshal(request)
 	if err != nil {
 		return 0, nil, err
@@ -1171,13 +1172,14 @@ func createIn(ctx context.Context, cfg Config, cellID, projectID string, request
 		http.Header{CreateHeader: {create}}, attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID))
 }
 
-// hopIn sends a request about a project the control plane makes for person
+// HopIn sends a request about a project the control plane makes for person
 // on to the project's cell: a hop for that one request, so the cell's Check
 // decides as it would for the person's own request. The control plane
 // answers a project's own record (its GET and PATCH) itself, with the owner
 // it keeps, from what the cell holds: its settings (password hashing among
 // them), name and origins.
-func hopIn(ctx context.Context, cfg Config, cellID, projectID string, person Person, method string, request any) (int, []byte, error) {
+func (rt *Runtime) HopIn(ctx context.Context, cellID, projectID string, person Person, method string, request any) (int, []byte, error) {
+	cfg := rt.Config()
 	var payload []byte
 	if request != nil {
 		var err error

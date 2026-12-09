@@ -111,9 +111,10 @@ func (c *controlPlane) serveClaim(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-// askClaim sends a claim question from this cell to the control plane and
+// AskClaim sends a claim question from this cell to the control plane and
 // returns its answer as is: the status and the API's JSON body.
-func askClaim(ctx context.Context, cfg Config, q ClaimQuestion) (int, []byte, error) {
+func (rt *Runtime) AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, error) {
+	cfg := rt.Config()
 	ctx, cancel := context.WithTimeout(ctx, claimTimeout)
 	defer cancel()
 	ctx, span := startSpan(ctx, "cell.claim "+q.Op, trace.SpanKindClient)

@@ -59,14 +59,7 @@ func (c Config) verifyAbandon(v, projectID string, now time.Time) error {
 	return nil
 }
 
-func (c Config) abandoner() Abandoner {
-	if c.s == nil {
-		return nil
-	}
-	c.s.mu.RLock()
-	defer c.s.mu.RUnlock()
-	return c.s.abandon
-}
+func (c Config) abandoner() Abandoner { return load(c, func(s *shared) Abandoner { return s.abandon }) }
 
 // serveAbandon removes, on a cell, a project the control plane abandoned.
 func serveAbandon(w http.ResponseWriter, r *http.Request, cfg Config) {
@@ -118,9 +111,10 @@ func logText(text string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
 }
 
-// abandonIn asks cellID to remove projectID, which the control plane reserved
-// and abandoned.
-func abandonIn(ctx context.Context, cfg Config, cellID, projectID string) (int, []byte, error) {
+// AbandonIn asks cellID to remove projectID, which the control plane
+// reserved and never saw created.
+func (rt *Runtime) AbandonIn(ctx context.Context, cellID, projectID string) (int, []byte, error) {
+	cfg := rt.Config()
 	payload, err := json.Marshal(abandonRequest{ProjectID: projectID})
 	if err != nil {
 		return 0, nil, err
