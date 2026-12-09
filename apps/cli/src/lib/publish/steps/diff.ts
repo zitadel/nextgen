@@ -197,6 +197,13 @@ function learnedFrom(
 const SGR = new RegExp(`(${String.fromCharCode(0x1b)}\\[[0-9;]*m)`);
 
 /**
+ * A carriage return at the end of a line, with any colour sequences between it and the newline.
+ * A file with CRLF line endings ends each line in one, and `git diff --color` paints the one on
+ * an added line in its own sequence, as trailing whitespace.
+ */
+const CR_AT_LINE_END = new RegExp(`\r((?:${String.fromCharCode(0x1b)}\\[[0-9;]*m)*)\n`, "g");
+
+/**
  * The diff as the terminal shows it, ending in a newline.
  *
  * The patch is the project's files as written, so a changed file can carry an
@@ -213,12 +220,13 @@ function shownDiff(diff: string, short: string): string {
     return `No changes to .zitadel/ since ${short}.\n`;
   }
   const spelled = diff
+    .replace(CR_AT_LINE_END, "$1\n")
     .split(SGR)
     .map((part, at) => {
       if (at % 2 === 1) {
         return part;
       }
-      return escapeControlCharacters(part.replaceAll("\r\n", "\n"));
+      return escapeControlCharacters(part);
     })
     .join("");
   if (spelled.endsWith("\n")) {
