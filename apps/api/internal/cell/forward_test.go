@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestControlPlaneForwardsAnInProcessPersonCall: what the MCP endpoint
@@ -246,6 +249,45 @@ func TestHopServesOnlyTheRequestItWasSignedFor(t *testing.T) {
 		if code := serve(c[0], c[1], c[2]); code != http.StatusForbidden {
 			t.Errorf("another %s: code %d, want 403", name, code)
 		}
+	}
+}
+
+// TestAHopBindsThePathAsTheAPIRoutesIt: a hop the control plane signed for
+// a path with an escaped slash is not admitted for the path with a slash,
+// which the API routes elsewhere; an escaped unreserved character, which the
+// API reads as the character, binds as that character.
+func TestAHopBindsThePathAsTheAPIRoutesIt(t *testing.T) {
+	eu1 := Config{Self: "eu1", Secret: []byte("hop-secret")}
+	var gotPath, gotAuth string
+	cellSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotAuth = strings.TrimPrefix(r.URL.EscapedPath(), "/eu1"), r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(cellSrv.Close)
+	dir := &Directory{}
+	dir.cache.Store("proj_eu", dirEntry{cell: "eu1", until: time.Now().Add(time.Hour)})
+	cp := &controlPlane{cfg: Config{Secret: eu1.Secret, Cells: []string{"eu1"}, Base: cellSrv.URL}, dir: dir,
+		next: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })}
+	cp.cfg = withPersonOf(cp.cfg, func(*http.Request) (Person, bool, error) {
+		return Person{User: "usr_1", Home: "proj_platform"}, true, nil
+	})
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/proj_eu/variables/a%2Fb", nil)
+	req.Header.Set("Authorization", "Bearer person-token")
+	rec := httptest.NewRecorder()
+	cp.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "/api/v1/projects/proj_eu/variables/a%2Fb", gotPath)
+	bearer := strings.TrimPrefix(gotAuth, "Bearer ")
+	hop, err := eu1.VerifyHop(bearer)
+	require.NoError(t, err)
+
+	for target, want := range map[string]bool{
+		"/api/v1/projects/proj_eu/variables/a%2Fb":   true,
+		"/api/v1/projects/proj_eu/variables/%61%2Fb": true,
+		"/api/v1/projects/proj_eu/variables/a/b":     false,
+	} {
+		_, ok := admitHop(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, target, nil), bearer, hop)
+		assert.Equal(t, want, ok, target)
 	}
 }
 

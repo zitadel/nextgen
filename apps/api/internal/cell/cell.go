@@ -238,8 +238,8 @@ type Hop struct {
 	Request string
 }
 
-// RequestBinding names one request: its method, path (decoded, without a
-// cell prefix), raw query and body. The control plane signs it into a hop and
+// RequestBinding names one request: its method, path (escaped, see
+// boundPath, without a cell prefix), raw query and body. The control plane signs it into a hop and
 // the cell compares it with the request it got.
 func RequestBinding(method, path, rawQuery string, body []byte) string {
 	h := sha256.Sum256([]byte("cell-request:" + method + "\n" + path + "\n" + rawQuery + "\n" + bodyHash(body)))

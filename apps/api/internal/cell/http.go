@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ogen-go/ogen/uri"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
@@ -704,7 +705,7 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 	if !ok {
 		return
 	}
-	hop, err := c.cfg.SignHop(projectID, cellID, person, RequestBinding(r.Method, r.URL.Path, r.URL.RawQuery, body))
+	hop, err := c.cfg.SignHop(projectID, cellID, person, RequestBinding(r.Method, boundPath(r.URL), r.URL.RawQuery, body))
 	if err != nil {
 		slog.ErrorContext(r.Context(), "cell: hop unavailable", slog.Any("err", err))
 		writeError(w, http.StatusServiceUnavailable, "cell.hop_unavailable", "the hop to the project's cell could not be signed")
@@ -729,11 +730,21 @@ func admitHop(w http.ResponseWriter, r *http.Request, bearer string, h Hop) (*ht
 	if !ok {
 		return r, false
 	}
-	if RequestBinding(r.Method, r.URL.Path, r.URL.RawQuery, body) != h.Request {
+	if RequestBinding(r.Method, boundPath(r.URL), r.URL.RawQuery, body) != h.Request {
 		writeError(w, http.StatusForbidden, "cell.hop_request", "the hop is for another request")
 		return r, false
 	}
 	return r.WithContext(context.WithValue(r.Context(), admittedHopKey{}, bearer)), true
+}
+
+// boundPath is the path a hop binds: escaped, with the escapes of unreserved
+// characters undone, as the API's generated router matches it, so a hop for
+// .../a%2Fb is none for .../a/b.
+func boundPath(u *url.URL) string {
+	if p, ok := uri.NormalizeEscapedPath(u.EscapedPath()); ok {
+		return p
+	}
+	return u.EscapedPath()
 }
 
 // ProjectOfPath is the project a path under /api/v1/projects/ names: the
