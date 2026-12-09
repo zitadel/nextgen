@@ -48,11 +48,10 @@ import "../atoms/index.js";
  * destination contract is still being decided. Consumers redirect after
  * sign-in via the `<zitadel-login>` `post-sign-in-url`.
  *
- * When another tab of the site ends the session or signs in someone else, a
- * page whose card showed a user reloads, so the app's own route guard decides
- * where it goes. Anything typed on that page and not saved is lost. A page
- * that showed no user stays, and so does one whose read fails: it keeps the
- * user and shows the load error.
+ * When another tab of the site signs in or out with the components, the card
+ * reads the session again and updates in place. The page stays where it is; an
+ * app that wants to leave it listens for `zitadel-session-changed` on
+ * `document`. A read that fails keeps the user and shows the load error.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 

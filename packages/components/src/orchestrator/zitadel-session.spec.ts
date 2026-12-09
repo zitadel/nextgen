@@ -315,6 +315,30 @@ describe("<zitadel-session>", () => {
     );
   });
 
+  it("drops the identity in place once another tab signs out", async () => {
+    const element = mount();
+    await flush(element);
+
+    sessionStatus = 401;
+    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
+  it("shows the identity once another tab signs the visitor in", async ({ otherTab }) => {
+    sessionStatus = 401;
+    const element = mount();
+    await flush(element);
+
+    sessionStatus = 200;
+    otherTab.post({ change: "signed-in" });
+
+    await expect
+      .poll(() => element.shadowRoot?.querySelector(".identity")?.textContent?.trim())
+      .toBe("alice@acme.com");
+  });
+
   it("reads the session again when attached after a read finished while it was detached", async ({
     heldRead,
   }) => {
@@ -416,9 +440,8 @@ describe("<zitadel-session>", () => {
     await flush(element);
 
     activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    await flush(element);
 
-    expect(otherTab.heard).toEqual([{ change: "signed-out" }]);
+    await expect.poll(() => otherTab.heard).toEqual([{ change: "signed-out" }]);
   });
 
   it("tells the other tabs nothing when the sign-out fails", async ({ otherTab }) => {

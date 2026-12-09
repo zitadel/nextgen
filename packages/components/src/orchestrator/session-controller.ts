@@ -30,20 +30,6 @@ function isNoSession(error: unknown): boolean {
 }
 
 /**
- * Whether a tab reloads after a read: it showed a user, and the session now names nobody or someone
- * else, because another tab signed out or in. The reload hands the page to the app's own route
- * guard, so a signed-out visitor leaves a protected page and nobody sees a page rendered for another
- * user. A tab that showed nobody has nothing to hide and stays, so a page's first read never reloads.
- *
- * @param shown - The id of the user this tab showed, or an empty string for nobody.
- * @param now - The id of the user the session names now, or an empty string for nobody.
- * @returns Whether the tab reloads.
- */
-export function shownUserLeft(shown: string, now: string): boolean {
-  return shown !== "" && now !== shown;
-}
-
-/**
  * The fixed message each failed phase shows. The request's own text (its method, URL and project)
  * stays out of the UI and the event, so a server error reads the same whatever the request was.
  */
@@ -100,15 +86,11 @@ export class SessionController implements ReactiveController {
   private currentRead?: AbortController;
 
   /**
-   * Reads the identity again once another tab has changed the session. A sign-out running in this
-   * tab owns the page until it finishes, so the change is left to it.
+   * Reads the identity again once another tab has changed the session.
    *
    * @returns Nothing; the read runs in the background.
    */
   private readonly onSessionChanged = (): void => {
-    if (this.loading) {
-      return;
-    }
     this.restartRead();
   };
 
@@ -141,8 +123,8 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Stops hearing other tabs and drops the answer of a read still running, so a removed host never
-   * reloads the page an app moved on to. Attaching it again reads afresh.
+   * Stops hearing other tabs and drops the answer of a read still running. Attaching it again reads
+   * afresh.
    */
   hostDisconnected(): void {
     this.resetRead();
@@ -184,10 +166,10 @@ export class SessionController implements ReactiveController {
    * The revoke is sent whatever the identity read found, since the cookie may
    * have changed since: a session that is already gone, or one of another
    * project that the server refuses to revoke, leaves nobody signed in here, so
-   * sign-out completes and the other project's session stays.
+   * sign-out completes and the other project's session stays. Once revoked, a read still running is
+   * stopped, so its answer cannot show the user again.
    */
   async signOut(onRevoked?: () => void): Promise<boolean> {
-    this.stopRead();
     this.loading = true;
     this.errorMessage = "";
     this.host.requestUpdate();
@@ -201,10 +183,10 @@ export class SessionController implements ReactiveController {
       this.loading = false;
       this.host.requestUpdate();
       void emit(this.host, "zitadel-session-error", detail);
-      this.restartRead();
       return false;
     }
 
+    this.stopRead();
     onRevoked?.();
     SessionBroadcast.shared()?.announce("signed-out");
     await emit(
@@ -260,8 +242,7 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Reads who is signed in and shows it, reloading the page when the user it showed is gone. A read
-   * that was stopped drops its answer.
+   * Reads who is signed in and shows it. A read that was stopped drops its answer.
    *
    * @param resolved - The host's API client and project.
    * @param signal - Aborts once the read is stopped.
@@ -269,23 +250,17 @@ export class SessionController implements ReactiveController {
    */
   private async loadIdentity({ client, project }: Resolved, signal: AbortSignal): Promise<void> {
     try {
-      const session = await getSession(client, project.projectId, signal).catch(
-        (error: unknown) => {
-          if (isNoSession(error)) {
-            return null;
-          }
-          throw error;
-        },
-      );
+      const session = await getSession(client, project.projectId).catch((error: unknown) => {
+        if (isNoSession(error)) {
+          return null;
+        }
+        throw error;
+      });
       if (signal.aborted) {
         return;
       }
       if (this.errorMessage === FAILURE_MESSAGE.load) {
         this.errorMessage = "";
-      }
-      if (shownUserLeft(this.userId, session?.user_id ?? "")) {
-        window.location.reload();
-        return;
       }
       // No session, or a live session of another project: nobody to show here.
       if (session === null) {
@@ -305,7 +280,9 @@ export class SessionController implements ReactiveController {
       this.host.requestUpdate();
       void emit(this.host, "zitadel-session-error", detail);
     } finally {
-      this.onIdentitySettled?.();
+      if (!signal.aborted) {
+        this.onIdentitySettled?.();
+      }
     }
   }
 }

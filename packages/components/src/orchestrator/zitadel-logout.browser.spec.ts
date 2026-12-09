@@ -1,10 +1,9 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
-import { it as base } from "@zitadel/api-mock/vitest-browser";
+import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
 import "./zitadel-logout.js";
 import type { ZitadelLogout } from "./zitadel-logout.js";
 
@@ -22,29 +21,18 @@ import type { ZitadelLogout } from "./zitadel-logout.js";
  */
 const PROJECT_ID = "proj_demo";
 
-const it = base.extend<OtherTabFixtures>({
-  otherTab,
-});
-
-/**
- * Mounts a fresh `<zitadel-logout>` configured with the test project.
- */
-const mount = (): void => {
-  const logout = document.createElement("zitadel-logout");
-  logout.project = configureZitadel({
-    proxyPath: "/__nextgen",
-    projectId: PROJECT_ID,
-  });
-  document.body.appendChild(logout);
-};
-
 beforeEach(() => {
   _resetConfigForTesting();
   applySession({
     project_id: PROJECT_ID,
     user_id: "user_test",
   });
-  mount();
+  const logout = document.createElement("zitadel-logout");
+  logout.project = configureZitadel({
+    proxyPath: "/__nextgen",
+    projectId: PROJECT_ID,
+  });
+  document.body.appendChild(logout);
 });
 
 afterEach(() => {
@@ -99,31 +87,5 @@ describe("<zitadel-logout> open/close (chromium)", () => {
     await userEvent.keyboard("{Escape}");
     await expect.element(menu()).not.toBeInTheDocument();
     expect(logout().shadowRoot?.activeElement).toBe(trigger().element());
-  });
-});
-
-describe("<zitadel-logout> announces a sign-out to other tabs (chromium)", () => {
-  it("posts signed-out on the site's channel once the server has ended the session", async ({
-    otherTab,
-  }) => {
-    await expect.element(trigger()).toBeVisible();
-    await trigger().click();
-    await signOut().click();
-
-    await expect.poll(() => otherTab.heard).toEqual([{ change: "signed-out" }]);
-  });
-});
-
-describe("<zitadel-logout> follows a session change in another tab (chromium)", () => {
-  it("appears once another tab signs the visitor in", async ({ otherTab }) => {
-    logout().remove();
-    applySession(null);
-    mount();
-    await expect.element(trigger()).not.toBeInTheDocument();
-
-    applySession({ project_id: PROJECT_ID, user_id: "user_test" });
-    otherTab.post({ change: "signed-in" });
-
-    await expect.element(trigger()).toBeVisible();
   });
 });

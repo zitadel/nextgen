@@ -7072,14 +7072,6 @@
                 "text": "string"
               },
               "description": "The project whose session to read; empty reads any."
-            },
-            {
-              "name": "signal",
-              "optional": true,
-              "type": {
-                "text": "AbortSignal"
-              },
-              "description": "Cancels the request once the caller no longer needs the answer."
             }
           ],
           "description": "Reads the current session (`GET /sessions/me`) with credentials so the\nsession cookie authenticates the request. Used by the\norchestrator's signed-in surfaces to render the user's identity.\n\nThe read names the element's project. A session of another project on the\nsame server, which the server refuses (`403 sess.project_mismatch`) or a\nserver that predates the parameter answers for, resolves to `null`: it is\nlive, but not this app's. Any other failure rejects."
@@ -9276,32 +9268,6 @@
       "path": "src/orchestrator/session-controller.ts",
       "declarations": [
         {
-          "kind": "function",
-          "name": "shownUserLeft",
-          "return": {
-            "type": {
-              "text": ""
-            }
-          },
-          "parameters": [
-            {
-              "name": "shown",
-              "type": {
-                "text": "string"
-              },
-              "description": "The id of the user this tab showed, or an empty string for nobody."
-            },
-            {
-              "name": "now",
-              "type": {
-                "text": "string"
-              },
-              "description": "The id of the user the session names now, or an empty string for nobody."
-            }
-          ],
-          "description": "Whether a tab reloads after a read: it showed a user, and the session now names nobody or someone\nelse, because another tab signed out or in. The reload hands the page to the app's own route\nguard, so a signed-out visitor leaves a protected page and nobody sees a page rendered for another\nuser. A tab that showed nobody has nothing to hide and stays, so a page's first read never reloads."
-        },
-        {
           "kind": "class",
           "description": "The signed-in identity and the sign-out call shared by `<zitadel-session>`\nand `<zitadel-logout>`: one `GET /sessions/me` once a project is resolvable,\nand `DELETE /sessions/me` that fires `zitadel-signout` on success.",
           "name": "SessionController",
@@ -9360,7 +9326,7 @@
               "name": "onSessionChanged",
               "privacy": "private",
               "readonly": true,
-              "description": "Reads the identity again once another tab has changed the session. A sign-out running in this\ntab owns the page until it finishes, so the change is left to it.",
+              "description": "Reads the identity again once another tab has changed the session.",
               "return": {
                 "type": {
                   "text": ""
@@ -9425,7 +9391,7 @@
                   "text": "void"
                 }
               },
-              "description": "Stops hearing other tabs and drops the answer of a read still running, so a removed host never\nreloads the page an app moved on to. Attaching it again reads afresh."
+              "description": "Stops hearing other tabs and drops the answer of a read still running. Attaching it again reads\nafresh."
             },
             {
               "kind": "method",
@@ -9482,7 +9448,7 @@
                   }
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
+              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays. Once revoked, a read still running is\nstopped, so its answer cannot show the user again."
             },
             {
               "kind": "method",
@@ -9556,7 +9522,7 @@
                   "name": "resolved"
                 }
               ],
-              "description": "Reads who is signed in and shows it, reloading the page when the user it showed is gone. A read\nthat was stopped drops its answer."
+              "description": "Reads who is signed in and shows it. A read that was stopped drops its answer."
             }
           ],
           "events": [
@@ -9578,14 +9544,6 @@
         }
       ],
       "exports": [
-        {
-          "kind": "js",
-          "name": "shownUserLeft",
-          "declaration": {
-            "name": "shownUserLeft",
-            "module": "src/orchestrator/session-controller.ts"
-          }
-        },
         {
           "kind": "js",
           "name": "SessionController",
@@ -11907,7 +11865,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`\nand optionally navigates to `post-sign-out-url`.\n\nIt renders only once `GET /sessions/me` names a user: while the request is\nin flight, when there is no session or it cannot be read, and once signed\nout without a `post-sign-out-url`, it renders nothing.\n\nWhen another tab of the site ends the session or signs in someone else, a\npage whose element showed a user reloads, so the app's own route guard decides\nwhere it goes. Anything typed on that page and not saved is lost. A page\nthat showed no user stays, and so does one whose read fails: it keeps the\nuser and shows the load error.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder element's contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
+          "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`\nand optionally navigates to `post-sign-out-url`.\n\nIt renders only once `GET /sessions/me` names a user: while the request is\nin flight, when there is no session or it cannot be read, and once signed\nout without a `post-sign-out-url`, it renders nothing.\n\nWhen another tab of the site signs in or out with the components, the element\nreads the session again and updates in place. The page stays where it is; an\napp that wants to leave it listens for `zitadel-session-changed` on\n`document`. A read that fails keeps the user shown.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder element's contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
           "name": "ZitadelLogout",
           "members": [
             {
@@ -12281,7 +12239,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "`<zitadel-session>` — the \"signed in\" card.\n\nRenders the post-sign-in confirmation surface: a\ncentred auth card reading \"Signed in as {identity}\" with a **Sign out**\naction. Composed from the same `<zl-page-shell>` / `<zl-card>` /\n`<zl-button>` atoms as the `<zitadel-login>` orchestrator, so it inherits\ntenant branding tokens with no hardcoded colour, radius, or shadow.\n\nLike `<zitadel-login>` it is widget-first: the default `variant=\"widget\"`\nis content-sized and transparent so the card drops into an app's own\npage; dedicated signed-in routes opt into `variant=\"page\"`, which claims\nthe viewport and paints the surface background (the page paint lives on\nthe internal `<zl-page-shell>`). `theme` resolves through the shared\nsurface base — explicit value, else `dark` for `page` / `auto` for\n`widget`.\n\nThis is the companion surface to `<zitadel-login>` for the \"go straight to\n/login\" flow: the orchestrator signs the user in and redirects here (or to\nthe consumer's own page); this element proves the session and offers a way\nback out. The in-app avatar menu lives in the separate `<zitadel-logout>`.\n\n- Identity is fetched from the typed `getMySession` operation\n  (`GET /sessions/me`), sent with credentials so the session cookie\n  authenticates it. The card shows `name`, then `email`, then the\n  always-present `user_id`. NOTE: the current server response includes only\n  the `user_id`, so the card displays the raw id until the backend returns a\n  human-readable `name`/`email` on `/sessions/me`. A failed or\n  unauthenticated request renders the card without an identity line rather\n  than throwing.\n- **Sign out** calls the typed `revokeMySession` operation\n  (`DELETE /sessions/me`); the server clears the session cookie. On success\n  the element fires `zitadel-signout` (detail `{ display, identifier }`, matching the\n  shared SPA contract) and optionally navigates to `post-sign-out-url`.\n\nA \"Continue\" action is intentionally omitted for now: the post-sign-in\ndestination contract is still being decided. Consumers redirect after\nsign-in via the `<zitadel-login>` `post-sign-in-url`.\n\nWhen another tab of the site ends the session or signs in someone else, a\npage whose card showed a user reloads, so the app's own route guard decides\nwhere it goes. Anything typed on that page and not saved is lost. A page\nthat showed no user stays, and so does one whose read fails: it keeps the\nuser and shows the load error.",
+          "description": "`<zitadel-session>` — the \"signed in\" card.\n\nRenders the post-sign-in confirmation surface: a\ncentred auth card reading \"Signed in as {identity}\" with a **Sign out**\naction. Composed from the same `<zl-page-shell>` / `<zl-card>` /\n`<zl-button>` atoms as the `<zitadel-login>` orchestrator, so it inherits\ntenant branding tokens with no hardcoded colour, radius, or shadow.\n\nLike `<zitadel-login>` it is widget-first: the default `variant=\"widget\"`\nis content-sized and transparent so the card drops into an app's own\npage; dedicated signed-in routes opt into `variant=\"page\"`, which claims\nthe viewport and paints the surface background (the page paint lives on\nthe internal `<zl-page-shell>`). `theme` resolves through the shared\nsurface base — explicit value, else `dark` for `page` / `auto` for\n`widget`.\n\nThis is the companion surface to `<zitadel-login>` for the \"go straight to\n/login\" flow: the orchestrator signs the user in and redirects here (or to\nthe consumer's own page); this element proves the session and offers a way\nback out. The in-app avatar menu lives in the separate `<zitadel-logout>`.\n\n- Identity is fetched from the typed `getMySession` operation\n  (`GET /sessions/me`), sent with credentials so the session cookie\n  authenticates it. The card shows `name`, then `email`, then the\n  always-present `user_id`. NOTE: the current server response includes only\n  the `user_id`, so the card displays the raw id until the backend returns a\n  human-readable `name`/`email` on `/sessions/me`. A failed or\n  unauthenticated request renders the card without an identity line rather\n  than throwing.\n- **Sign out** calls the typed `revokeMySession` operation\n  (`DELETE /sessions/me`); the server clears the session cookie. On success\n  the element fires `zitadel-signout` (detail `{ display, identifier }`, matching the\n  shared SPA contract) and optionally navigates to `post-sign-out-url`.\n\nA \"Continue\" action is intentionally omitted for now: the post-sign-in\ndestination contract is still being decided. Consumers redirect after\nsign-in via the `<zitadel-login>` `post-sign-in-url`.\n\nWhen another tab of the site signs in or out with the components, the card\nreads the session again and updates in place. The page stays where it is; an\napp that wants to leave it listens for `zitadel-session-changed` on\n`document`. A read that fails keeps the user and shows the load error.",
           "name": "ZitadelSession",
           "members": [
             {

@@ -1,6 +1,8 @@
 import { expect, test } from "@zitadel/testing/playwright";
 
-test("signing out in one tab sends another tab to sign-in", async ({ authenticatedPage }) => {
+test("signing out in one tab removes the user menu in another tab", async ({
+  authenticatedPage,
+}) => {
   const { page } = authenticatedPage;
   const menu = (target: typeof page) => target.getByRole("button", { name: /user menu/i });
   await page.goto("/admin");
@@ -14,5 +16,5 @@ test("signing out in one tab sends another tab to sign-in", async ({ authenticat
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
 
-  await expect(other).toHaveURL(/\/login/);
+  await expect(menu(other)).toBeHidden();
 });

@@ -384,12 +384,11 @@ another tab or by expiring, signs out without an error. It renders only once
 the read names a user: while it loads, when there is no session or it cannot
 be read, and once signed out without a `post-sign-out-url`, it renders
 nothing. It reads the session when a project first resolves, and again when
-another tab of the site signs in or out, when it is attached again, and when
-the Back button restores the page, so a sign-in elsewhere shows in place.
-When another tab ends the session or signs in someone else, a page whose
-`<zitadel-logout>` or `<zitadel-session>` showed a user reloads, so anything
-typed on it and not saved is lost. A page that showed no user stays as it is,
-and so does one whose read fails: it keeps the user and shows the load error.
+another tab of the site signs in or out with the components, when it is attached again, and when
+the Back button restores the page. It updates in place: a sign-in elsewhere
+shows the user, and a sign-out elsewhere hides the menu. The page itself stays
+where it is; see [Following other tabs](#following-other-tabs) to send it to
+your sign-in page. A read that fails keeps the user shown.
 An app that signs out in place moves focus in its `zitadel-signout` listener,
 since the menu that held it is gone. Uses the same token adoption as
 `<zitadel-login>` (`applyBaseTokens`).
@@ -473,6 +472,27 @@ alternative), and `<zl-card>` + `<zl-page-shell>` build the auth-screen
 chrome from design tokens.
 
 See [`src/atoms/`](src/atoms) for full TypeScript types and JSDoc.
+
+## Following other tabs
+
+When the components sign someone in or out in one tab, every other open tab
+of the site fires `zitadel-session-changed` on `document`. Its
+`detail.change` is `"signed-in"` or `"signed-out"`, and `detail` is `null`
+when the Back button restored the page. The session elements and the SDK
+hooks read the session again on it. To send a tab to your sign-in page once
+another tab signs out, listen for the event:
+
+```js
+document.addEventListener("zitadel-session-changed", (event) => {
+  if (event.detail?.change === "signed-out") {
+    window.location.assign("/login");
+  }
+});
+```
+
+With an SDK, watch its session hook instead, which reads again on the same
+event. A browser without `BroadcastChannel`, or one that blocks the site's
+storage, does not hear other tabs.
 
 ## Project layout
 

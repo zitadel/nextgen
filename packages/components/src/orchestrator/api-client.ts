@@ -119,20 +119,17 @@ export async function exchangeSession(
  *
  * @param client - The API client to send the read with.
  * @param projectId - The project whose session to read; empty reads any.
- * @param signal - Cancels the request once the caller no longer needs the answer.
  * @returns The session, or `null` when it belongs to another project.
  */
 export async function getSession(
   client: ZitadelClient,
   projectId: string,
-  signal?: AbortSignal,
 ): Promise<SessionIdentity | null> {
-  const init = { ...apiRequestInit, signal };
   if (!projectId) {
-    return getMySession(client, undefined, init);
+    return getMySession(client, undefined, apiRequestInit);
   }
   try {
-    const session = await getMySession(client, { project_id: projectId }, init);
+    const session = await getMySession(client, { project_id: projectId }, apiRequestInit);
     return session.project_id === projectId ? session : null;
   } catch (error) {
     if (apiErrorCode(error) === "sess.project_mismatch") {

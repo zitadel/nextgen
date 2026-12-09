@@ -64,6 +64,24 @@ const SHARED_SLOT = Symbol.for("@zitadel/components/session-broadcast");
 const slots = globalThis as Record<symbol, SessionBroadcast | undefined>;
 
 /**
+ * Opens the session channel, or returns `null` where the browser cannot. Some browsers have no
+ * `BroadcastChannel`, and Firefox refuses one when the site's storage is blocked. Either way the
+ * tab works as before and only misses other tabs' changes.
+ *
+ * @returns The open channel, or `null`.
+ */
+function openChannel(): BroadcastChannel | null {
+  if (typeof BroadcastChannel === "undefined") {
+    return null;
+  }
+  try {
+    return new BroadcastChannel(SESSION_CHANNEL_NAME);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Carries session changes between the tabs of a site.
  *
  * @remarks
@@ -121,8 +139,7 @@ export class SessionBroadcast {
       return null;
     }
     slots[SHARED_SLOT] ??= new SessionBroadcast({
-      channel:
-        typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SESSION_CHANNEL_NAME),
+      channel: openChannel(),
       target: document,
       view: document.defaultView ?? undefined,
     });
@@ -203,8 +220,8 @@ export class SessionBroadcast {
       return;
     }
     if (this.channel !== null) {
-      this.channel = new BroadcastChannel(this.channel.name);
-      this.channel.addEventListener("message", this.onMessage);
+      this.channel = openChannel();
+      this.channel?.addEventListener("message", this.onMessage);
     }
     this.target.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
   };
