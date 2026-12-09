@@ -188,6 +188,35 @@ func TestProjectStatements_LockAndGetProjectMakesASecondLockWait(t *testing.T) {
 	})
 }
 
+// A deploy that waits for an origin writer's lock reads the origins that
+// writer committed, not the ones from before the wait.
+func TestProjectStatements_LockAndGetProjectReadsOriginsCommittedDuringTheWait(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		project := newTestProject(uniqueProjectID(t))
+		require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+		t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+		added := domain.Origin{Pattern: "https://added-" + uniqueSuffix(t) + ".example.com", Kind: domain.OriginKindPrimary}
+
+		var got *domain.Project
+		err := waitsForCommit(t, d,
+			func(ctx context.Context, stmts service.AllStatements) error {
+				if err := stmts.LockProject(ctx, project.ID); err != nil {
+					return err
+				}
+				_, err := stmts.InsertOrigin(ctx, project.ID, added)
+				return err
+			},
+			func(ctx context.Context) error {
+				return d.pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) (err error) {
+					got, err = tx.Statements().LockAndGetProject(ctx, project.ID)
+					return err
+				})
+			})
+		require.NoError(t, err)
+		assert.Contains(t, got.Origins, added)
+	})
+}
+
 // A second removal waits for the first to commit, so its last-owner read sees
 // what the first one changed.
 func TestProjectStatements_LockProjectMakesASecondLockWait(t *testing.T) {

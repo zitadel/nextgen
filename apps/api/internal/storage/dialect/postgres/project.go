@@ -266,26 +266,16 @@ var projectSchema = database.NewSchema(map[domain.ProjectField]database.FieldBin
 	},
 })
 
-// LockAndGetProject implements [service.ProjectStatements]. FOR NO KEY UPDATE
-// locks only the projects row; the origins column is a subquery and takes no
-// lock, as LockProject takes none on them either.
+// LockAndGetProject implements [service.ProjectStatements]. It takes the
+// project lock first and reads the project in a second statement. One
+// SELECT ... FOR NO KEY UPDATE would read the origins subquery with the
+// snapshot taken when the statement started, so a deploy that waited for an
+// origin writer's lock would still see the origins from before that write.
 func (ps projectStatements) LockAndGetProject(ctx context.Context, id string) (*domain.Project, error) {
-	var compiler statementCompiler
-	if err := compileRead(&compiler, projectQuery, &database.ListOptions[domain.ProjectField]{
-		Filter: database.Equal(database.Col(domain.ProjectFieldID), id),
-	}, projectSchema); err != nil {
+	if err := ps.LockProject(ctx, id); err != nil {
 		return nil, err
 	}
-	compiler.WriteString(" FOR NO KEY UPDATE")
-	rows, err := ps.client.Query(ctx, compiler.String(), compiler.args...)
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	project, err := pgx.CollectExactlyOneRow(rows, ps.scanProject)
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	return project, nil
+	return ps.GetProjectByID(ctx, id)
 }
 
 // LockProject implements [service.ProjectStatements].
