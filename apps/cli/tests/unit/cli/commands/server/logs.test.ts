@@ -64,7 +64,7 @@ describe("the server a run of logs is about", () => {
   it("is the default local one where nothing was started in the directory", async ({ dir }) => {
     const logs = new Reading(["--no-telemetry", "--cwd", dir], config);
 
-    await expect(logs.sourceFor(dir)).resolves.toBe("http://localhost:8080");
+    await expect(logs.sourceFor(dir)).resolves.toBe("http://127.0.0.1:8080");
   });
 });
 

@@ -1,4 +1,5 @@
 import { createZitadelClient } from "@/lib/backend";
+import { LocalRuntime } from "@/lib/server";
 import { Environment } from "@/lib/environment";
 import { isCancellation, toZitadelError } from "@/lib/errors";
 import { abbreviate } from "@/lib/publish";
@@ -74,7 +75,7 @@ export class DoInitialDeploy extends WizardStep<"deploy", Fact<"deployment">, Ne
       const deployment = await Environment.deployInitialRelease({
         client: createZitadelClient({
           userAgent: Runtime.current().userAgent(),
-          baseUrl: needs.answers.server,
+          baseUrl: await LocalRuntime.addressFor(this.deps.cwd, needs.answers.server),
           token: needs.project.project_secret,
           signal: this.deps.signal,
         }),

@@ -719,7 +719,7 @@ describe("status command", () => {
     );
 
     expect(stripAnsi(res.stdout)).toContain(
-      "The local server is stopped, and last ran at http://localhost:9 (docker).",
+      "The local server is stopped, and last ran at http://127.0.0.1:9 (docker).",
     );
   });
 
