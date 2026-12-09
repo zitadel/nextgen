@@ -77,7 +77,7 @@ func TestControlPlaneDatabaseOnTheServersSchema(t *testing.T) {
 		_, _ = admin.Exec(context.Background(), `DELETE FROM zitadel_nextgen.project_registry WHERE project_id IN ($1, $2)`, newID, heldID)
 	})
 
-	cp := Config{Cells: []string{"eu1", "us1"}, Directory: dsn}
+	cp := Config{Cells: []string{"eu1", "us1"}, OwnDSN: dsn}
 	require.NoError(t, migrate(ctx, cp))
 	require.NoError(t, migrate(ctx, cp), "migrate runs again on every deploy")
 
@@ -133,7 +133,7 @@ func TestControlPlaneDatabaseOnTheServersSchema(t *testing.T) {
 func TestAColdCellReadsTheEpochWhereItReadsCredentials(t *testing.T) {
 	ctx := context.Background()
 	dsn, admin := migratedDSN(t)
-	require.NoError(t, migrate(ctx, Config{Cells: []string{"us1"}, Directory: dsn}))
+	require.NoError(t, migrate(ctx, Config{Cells: []string{"us1"}, OwnDSN: dsn}))
 	_, err := admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_epoch SET epoch = epoch + 1, at = now() WHERE id`)
 	require.NoError(t, err)
 	const unreachable = "postgres://nobody@127.0.0.1:1/none?connect_timeout=1"
@@ -158,7 +158,7 @@ func TestAColdCellReadsTheEpochWhereItReadsCredentials(t *testing.T) {
 func TestOutboxQueuesDurablyAndSendsEachEventOnce(t *testing.T) {
 	ctx := context.Background()
 	dsn, admin := migratedDSN(t)
-	cfg := Config{Self: "eu1", Directory: dsn}
+	cfg := Config{Self: "eu1", OwnDSN: dsn}
 	require.NoError(t, migrate(ctx, cfg))
 	require.NoError(t, migrate(ctx, cfg), "migrate runs again on every deploy")
 	_, err := admin.Exec(ctx, `TRUNCATE zitadel_nextgen.cell_event_outbox`)
@@ -273,7 +273,7 @@ func TestACellServesItsOwnProjectsWhileTheDirectoryCannotBeRead(t *testing.T) {
 		_, _ = admin.Exec(context.Background(), `DELETE FROM zitadel_nextgen.project_registry WHERE project_id = $1`, id)
 	})
 	const unreachable = "postgres://nobody@127.0.0.1:1/none?connect_timeout=1"
-	rt := New(Config{Self: "us1", PlatformDSN: unreachable, PlatformPrimaryDSN: unreachable, Directory: dsn, Secret: []byte("s")})
+	rt := New(Config{Self: "us1", PlatformDSN: unreachable, PlatformPrimaryDSN: unreachable, OwnDSN: dsn, Secret: []byte("s")})
 	h := rt.Wrap(servedHere)
 
 	took, code := serveTimed(h, "/oauth/"+id+"/authorize")

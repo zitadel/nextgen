@@ -107,7 +107,7 @@ func newOutbox(cfg Config) *Outbox {
 }
 
 func (o *Outbox) db(ctx context.Context) (*pgxpool.Pool, error) {
-	return o.pool.get(ctx, func(ctx context.Context) (*pgxpool.Pool, error) { return openPool(ctx, o.cfg.Directory) })
+	return o.pool.get(ctx, func(ctx context.Context) (*pgxpool.Pool, error) { return openPool(ctx, o.cfg.OwnDSN) })
 }
 
 // Queue stores events, all or none. It returns once they are durable; the

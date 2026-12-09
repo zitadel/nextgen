@@ -39,8 +39,8 @@ type shared struct {
 // both of the control plane's databases.
 func New(cfg Config) *Runtime {
 	s := &shared{}
-	if cfg.IsControlPlane() && cfg.Directory != "" {
-		s.dir = &Directory{dsn: cfg.Directory}
+	if cfg.IsControlPlane() && cfg.OwnDSN != "" {
+		s.dir = &Directory{dsn: cfg.OwnDSN}
 	}
 	if cfg.IsCell() && !cfg.readsPlatform() {
 		slog.Error("cell: NEXTGEN_CELL_PLATFORM_DSN or NEXTGEN_CELL_PLATFORM_PRIMARY_DSN is missing; this cell cannot read platform data")
@@ -52,7 +52,7 @@ func New(cfg Config) *Runtime {
 	cfg.s = s
 	// A cell queues, in its own database, the events of the platform reads
 	// it answers (events.go).
-	if cfg.IsCell() && cfg.Directory != "" {
+	if cfg.IsCell() && cfg.OwnDSN != "" {
 		s.outbox = newOutbox(cfg)
 		if s.platform != nil {
 			s.platform.own = s.outbox.db

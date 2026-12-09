@@ -17,14 +17,6 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// A cell reads platform data (the platform project's people, sessions,
-// tokens, teams and grants, and the directory) from its region's read-only
-// copy of the control plane's database, through one reader of the copy and
-// the writer (Platform). The copy's lag is accepted; what is not lag is
-// handled here (ADR 098): a negative the copy gives is confirmed on the
-// writer (ReadConfirmed), and the staleness fuse moves reads to the writer,
-// or fails a platform credential closed, when the copy falls behind.
-
 const (
 	heartbeatEvery = time.Second
 	probeEvery     = time.Second

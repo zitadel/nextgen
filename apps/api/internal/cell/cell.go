@@ -1,13 +1,6 @@
-// Package cell runs the cloud's project cells (ADR 097, 098): a control
-// plane that owns the platform project and the directory of which cell holds
-// each project, and cells that hold the projects' data. A person creates a
-// project in a residency, never in a cell.
-//
-// A cell reads platform data from its region's copy of the control plane's
-// database (Platform). Routing is done here on every request: a cell serves
-// what its placements say it holds and relays the rest once (cellRouter); the
-// control plane forwards a person's call about a cell's project on a signed
-// hop (controlPlane). The configuration comes from the environment (fromEnv).
+// Package cell runs the cloud's project cells (ADR 097, 098): the control
+// plane, which owns the platform project and the directory of which cell
+// holds each project, and the cells, which hold the projects' data.
 package cell
 
 import (
@@ -58,9 +51,10 @@ type Config struct {
 	// without an entry is Base + "/" + id, which an edge's path routing
 	// (vercel.json, a load balancer's URL map) sends on to it.
 	Bases map[string]string
-	// Directory is the control plane's own database
+	// OwnDSN is this server's own database for the cell tables: the
+	// control plane's directory and heartbeat, a cell's event outbox
 	// (NEXTGEN_CELL_DIRECTORY_DSN).
-	Directory string
+	OwnDSN string
 	// PlatformDSN is a cell's read-only copy of the control plane's database
 	// in its own region (NEXTGEN_CELL_PLATFORM_DSN); PlatformPrimaryDSN is
 	// the writer, where it confirms what the copy does not have
@@ -146,12 +140,12 @@ func FromEnv() Config {
 
 func fromEnv(getenv func(string) string) Config {
 	loaded := Config{
-		Self:      strings.TrimSpace(getenv("NEXTGEN_CELL_ID")),
-		Secret:    []byte(getenv("NEXTGEN_CELL_HOP_SECRET")),
-		HopKey:    []byte(getenv("NEXTGEN_CELL_HOP_KEY")),
-		Bypass:    strings.TrimSpace(getenv("NEXTGEN_CELL_BYPASS")),
-		Base:      strings.TrimRight(strings.TrimSpace(getenv("NEXTGEN_CELL_BASE")), "/"),
-		Directory: getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
+		Self:   strings.TrimSpace(getenv("NEXTGEN_CELL_ID")),
+		Secret: []byte(getenv("NEXTGEN_CELL_HOP_SECRET")),
+		HopKey: []byte(getenv("NEXTGEN_CELL_HOP_KEY")),
+		Bypass: strings.TrimSpace(getenv("NEXTGEN_CELL_BYPASS")),
+		Base:   strings.TrimRight(strings.TrimSpace(getenv("NEXTGEN_CELL_BASE")), "/"),
+		OwnDSN: getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
 
 		PlatformDSN:        strings.TrimSpace(getenv("NEXTGEN_CELL_PLATFORM_DSN")),
 		PlatformPrimaryDSN: strings.TrimSpace(getenv("NEXTGEN_CELL_PLATFORM_PRIMARY_DSN")),

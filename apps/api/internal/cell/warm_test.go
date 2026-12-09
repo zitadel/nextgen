@@ -19,7 +19,7 @@ func TestWarmWithoutCellsDoesNothing(t *testing.T) {
 // needs it, which tries again: Warm neither hangs nor keeps the failure for
 // longer than a request would.
 func TestWarmLeavesAnUnreachableDatabaseToTheRequests(t *testing.T) {
-	rt := New(Config{Cells: []string{"eu1"}, Directory: "postgres://warm@127.0.0.1:1/cp?connect_timeout=1", Secret: []byte("s")})
+	rt := New(Config{Cells: []string{"eu1"}, OwnDSN: "postgres://warm@127.0.0.1:1/cp?connect_timeout=1", Secret: []byte("s")})
 	dir := rt.Directory()
 	if !assert.NotNil(t, dir) {
 		return

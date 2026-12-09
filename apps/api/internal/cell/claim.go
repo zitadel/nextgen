@@ -167,7 +167,8 @@ func (rt *Runtime) AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, 
 	return resp.StatusCode, out, nil
 }
 
-// askPrefix starts the bearer a cell asks the control plane with (a claim).
+// askPrefix starts the bearer a cell asks the control plane with (a claim,
+// its events).
 const askPrefix = "cellauthz."
 
 // signAsk signs a cell's question to the control plane for one purpose and

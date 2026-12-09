@@ -17,7 +17,7 @@ import (
 func TestTheOutboxKeepsItsNewestEvents(t *testing.T) {
 	ctx := context.Background()
 	dsn, admin := migratedDSN(t)
-	require.NoError(t, migrate(ctx, Config{Self: "eu1", Directory: dsn}))
+	require.NoError(t, migrate(ctx, Config{Self: "eu1", OwnDSN: dsn}))
 	_, err := admin.Exec(ctx, `TRUNCATE zitadel_nextgen.cell_event_outbox`)
 	require.NoError(t, err)
 	t.Cleanup(func() {
@@ -26,7 +26,7 @@ func TestTheOutboxKeepsItsNewestEvents(t *testing.T) {
 	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.cell_event_outbox (event) SELECT jsonb_build_object('n', n) FROM generate_series(1, $1::int) n`, outboxMax+5)
 	require.NoError(t, err)
 
-	o := newOutbox(Config{Directory: dsn})
+	o := newOutbox(Config{OwnDSN: dsn})
 	o.send = func(context.Context, Config, []QueuedEvent) error { return errors.New("the control plane is down") }
 	o.drain(ctx)
 
@@ -43,7 +43,7 @@ func TestTheOutboxKeepsItsNewestEvents(t *testing.T) {
 func TestTheOutboxTrimDoesNotWaitOnAnotherInstance(t *testing.T) {
 	ctx := context.Background()
 	dsn, admin := migratedDSN(t)
-	require.NoError(t, migrate(ctx, Config{Self: "eu1", Directory: dsn}))
+	require.NoError(t, migrate(ctx, Config{Self: "eu1", OwnDSN: dsn}))
 	_, err := admin.Exec(ctx, `TRUNCATE zitadel_nextgen.cell_event_outbox`)
 	require.NoError(t, err)
 	t.Cleanup(func() {
@@ -57,7 +57,7 @@ func TestTheOutboxTrimDoesNotWaitOnAnotherInstance(t *testing.T) {
 	_, err = frozen.Exec(ctx, `SELECT seq FROM zitadel_nextgen.cell_event_outbox ORDER BY seq LIMIT 1 FOR UPDATE`)
 	require.NoError(t, err)
 
-	o := newOutbox(Config{Directory: dsn})
+	o := newOutbox(Config{OwnDSN: dsn})
 	o.send = func(context.Context, Config, []QueuedEvent) error { return errors.New("the control plane is down") }
 	done := make(chan struct{})
 	go func() {

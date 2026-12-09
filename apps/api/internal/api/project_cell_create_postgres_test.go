@@ -126,7 +126,7 @@ func TestControlPlaneCreatesAProjectInACell(t *testing.T) {
 		fake.onAbandon = func(string) int { return http.StatusNoContent }
 		srv := httptest.NewServer(fake)
 		t.Cleanup(srv.Close)
-		rt := cell.New(cell.Config{Cells: []string{"eu1"}, Secret: secret, Directory: dsn, Bases: map[string]string{"eu1": srv.URL}})
+		rt := cell.New(cell.Config{Cells: []string{"eu1"}, Secret: secret, OwnDSN: dsn, Bases: map[string]string{"eu1": srv.URL}})
 		h := &Handler{projectService: projects}
 		return h.WithCell(rt), fake, rt
 	}
