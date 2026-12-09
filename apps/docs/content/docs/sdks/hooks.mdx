@@ -69,13 +69,12 @@ The account hooks read the signed-in user's own data, for an account page or a s
 | `useMyPasswordState` | Whether the user has a password, and when it was set. | `GET /projects/{project_id}/users/me/password` |
 | `useMyAccessTokens` | The user's personal access tokens. | `GET /platform/me/personal_access_tokens` |
 | `useMyTeams` | The teams the user belongs to. | `GET /projects/{project_id}/users/me/teams` |
-| `useMyProjects` | The projects the user can act on. | `GET /platform/me/projects` |
 
 [Users](/docs/reference/api/users), [Sessions](/docs/reference/api/sessions) and [Projects](/docs/reference/api/projects) in the API reference describe each answer in full.
 
 ### Account hook options
 
-Each account hook takes one optional argument: the query parameters of its operation. The list hooks take `limit` (1 to 100) and `page_token`, the `next_page_token` of the previous page. `useMyProjects` also takes `name_contains`, `order` (`asc` or `desc`) and `exclude_platform`.
+Each account hook takes one optional argument: the query parameters of its operation. The list hooks take `limit` (1 to 100) and `page_token`, the `next_page_token` of the previous page.
 
 The hook fills `project_id` with the project from `configureZitadel()` when the operation takes it. A `project_id` that you pass is sent as you pass it. The server answers `403` for a project that the session does not belong to.
 

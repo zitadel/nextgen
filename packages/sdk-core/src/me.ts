@@ -17,7 +17,6 @@ import {
   listMyIdentityLinks,
   listMyPasskeys,
   listMyPersonalAccessTokens,
-  listMyProjects,
   listMySessions,
   listMyTeams,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
@@ -30,7 +29,6 @@ import type {
   ListMyIdentityLinks200,
   ListMyPasskeys200,
   ListMyPersonalAccessTokens200,
-  ListMyProjects200,
   ListMySessions200,
   ListMyTeams200,
 } from "@zitadel/api/generated/model";
@@ -170,15 +168,6 @@ export interface ZitadelMe {
    *   reached.
    */
   teams(options?: ZitadelSelfReadOptions["listMyTeams"]): Promise<ListMyTeams200>;
-  /**
-   * Reads the projects the signed-in user can reach, the data of the browser hook `useMyProjects`.
-   *
-   * @param options - The query parameters of the read, as `useMyProjects` takes them.
-   * @returns One page of projects.
-   * @throws The API error when the backend refuses the read, and a network error when it cannot be
-   *   reached.
-   */
-  projects(options?: ZitadelSelfReadOptions["listMyProjects"]): Promise<ListMyProjects200>;
 }
 
 /**
@@ -251,9 +240,6 @@ export function createMe(
     },
     teams(options) {
       return read("listMyTeams", listMyTeams, options);
-    },
-    projects(options) {
-      return read("listMyProjects", listMyProjects, options);
     },
   };
 }

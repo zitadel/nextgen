@@ -30,7 +30,6 @@ export {
   injectMyPasswordState,
   injectMyAccessTokens,
   injectMyTeams,
-  injectMyProjects,
 } from "./lib/hooks/me.js";
 export type { ZitadelUserResult } from "./lib/hooks/types.js";
 export { userStore } from "@zitadel/sdk-core/session";

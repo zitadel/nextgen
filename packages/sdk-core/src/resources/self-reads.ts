@@ -13,7 +13,6 @@ import type {
   ListMyIdentityLinksParams,
   ListMyPasskeysParams,
   ListMyPersonalAccessTokensParams,
-  ListMyProjectsParams,
   ListMySessionsParams,
   ListMyTeamsParams,
 } from "@zitadel/api/generated/model";
@@ -49,7 +48,6 @@ export const queryReads: ReadonlySet<string> = new Set([
   "listMyConsents",
   "listMyTeams",
   "listMyPersonalAccessTokens",
-  "listMyProjects",
 ]);
 
 /**
@@ -78,7 +76,6 @@ export interface ZitadelSelfReadOptions {
   getMyPasswordState: ZitadelProjectOption;
   listMyPersonalAccessTokens: ListMyPersonalAccessTokensParams;
   listMyTeams: ListMyTeamsParams & ZitadelProjectOption;
-  listMyProjects: ListMyProjectsParams;
 }
 
 /**
