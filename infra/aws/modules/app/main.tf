@@ -68,39 +68,41 @@ locals {
 # --- regions ------------------------------------------------------------------------
 
 module "eu1" {
-  source                      = "../app-region"
-  providers                   = { aws = aws.euc1 }
-  name                        = "${local.prefix}-eu1"
-  cell                        = "eu1"
-  network                     = var.networks["euc1"]
-  database_security_group_ids = var.database_security_group_ids["euc1"]
-  app_secret_arn              = local.app_secret_arns["euc1"]
-  zone_id                     = aws_route53_zone.this.zone_id
-  domain                      = var.domain
-  cell_host                   = local.hosts["eu1"]
-  dns_ready                   = var.dns_ready
-  running                     = var.running
-  allowed_cidrs               = var.allowed_cidrs
-  nat_cidrs                   = local.nat_cidrs
-  tags                        = local.tags
+  source                          = "../app-region"
+  providers                       = { aws = aws.euc1 }
+  name                            = "${local.prefix}-eu1"
+  cell                            = "eu1"
+  network                         = var.networks["euc1"]
+  database_security_group_ids     = var.database_security_group_ids["euc1"]
+  control_plane_security_group_id = var.control_plane_security_group_ids["euc1"]
+  app_secret_arn                  = local.app_secret_arns["euc1"]
+  zone_id                         = aws_route53_zone.this.zone_id
+  domain                          = var.domain
+  cell_host                       = local.hosts["eu1"]
+  dns_ready                       = var.dns_ready
+  running                         = var.running
+  allowed_cidrs                   = var.allowed_cidrs
+  nat_cidrs                       = local.nat_cidrs
+  tags                            = local.tags
 }
 
 module "us1" {
-  source                      = "../app-region"
-  providers                   = { aws = aws.use1 }
-  name                        = "${local.prefix}-us1"
-  cell                        = "us1"
-  network                     = var.networks["use1"]
-  database_security_group_ids = var.database_security_group_ids["use1"]
-  app_secret_arn              = local.app_secret_arns["use1"]
-  zone_id                     = aws_route53_zone.this.zone_id
-  domain                      = var.domain
-  cell_host                   = local.hosts["us1"]
-  dns_ready                   = var.dns_ready
-  running                     = var.running
-  allowed_cidrs               = var.allowed_cidrs
-  nat_cidrs                   = local.nat_cidrs
-  tags                        = local.tags
+  source                          = "../app-region"
+  providers                       = { aws = aws.use1 }
+  name                            = "${local.prefix}-us1"
+  cell                            = "us1"
+  network                         = var.networks["use1"]
+  database_security_group_ids     = var.database_security_group_ids["use1"]
+  control_plane_security_group_id = var.control_plane_security_group_ids["use1"]
+  app_secret_arn                  = local.app_secret_arns["use1"]
+  zone_id                         = aws_route53_zone.this.zone_id
+  domain                          = var.domain
+  cell_host                       = local.hosts["us1"]
+  dns_ready                       = var.dns_ready
+  running                         = var.running
+  allowed_cidrs                   = var.allowed_cidrs
+  nat_cidrs                       = local.nat_cidrs
+  tags                            = local.tags
 }
 
 # --- logs to Datadog -------------------------------------------------------------------

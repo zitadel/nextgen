@@ -181,6 +181,21 @@ resource "aws_vpc_security_group_ingress_rule" "database" {
   description                  = "Postgres from the ${var.name} tasks"
 }
 
+# The other region's tasks reach this region's control plane cluster over the
+# internet, through their NAT: a cell writes platform rows through the global
+# database's writer (NEXTGEN_CELL_PLATFORM_PRIMARY_DSN), and the lead serves
+# the control plane from it, in whichever region the writer is. Keyed by
+# position: the addresses are not known until the Elastic IPs exist.
+resource "aws_vpc_security_group_ingress_rule" "control_plane_from_nat" {
+  for_each          = { for i, cidr in var.nat_cidrs : tostring(i) => cidr }
+  security_group_id = var.control_plane_security_group_id
+  cidr_ipv4         = each.value
+  from_port         = 5432
+  to_port           = 5432
+  ip_protocol       = "tcp"
+  description       = "Postgres from the ${var.name} NAT addresses"
+}
+
 # --- image, cluster, logs ----------------------------------------------------------
 
 resource "aws_ecr_repository" "launcher" {

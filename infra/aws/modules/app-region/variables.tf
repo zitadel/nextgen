@@ -22,6 +22,11 @@ variable "database_security_group_ids" {
   type        = list(string)
 }
 
+variable "control_plane_security_group_id" {
+  description = "The control plane cluster's security group in this region, which every region's NAT addresses may reach on Postgres."
+  type        = string
+}
+
 variable "az_count" {
   description = "Zones the tasks, the load balancer and the NAT gateway use; one published outbound address each."
   type        = number

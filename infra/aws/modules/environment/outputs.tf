@@ -54,6 +54,14 @@ output "networks" {
   }
 }
 
+output "control_plane_security_group_ids" {
+  description = "The control plane clusters' security groups per region: the other region's tasks reach the global writer there over the internet."
+  value = {
+    euc1 = module.cp_euc1.security_group_id
+    use1 = module.cp_use1.security_group_id
+  }
+}
+
 output "database_security_group_ids" {
   description = "The clusters' security groups per region, which modules/app opens to its tasks."
   value = {

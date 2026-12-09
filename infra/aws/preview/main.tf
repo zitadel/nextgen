@@ -56,18 +56,19 @@ module "env" {
 # databases of its own on the same clusters. Off until its domain is set; see
 # infra/README.md ("AWS staging") for the order of the first applies.
 module "staging" {
-  count                       = var.staging == null ? 0 : 1
-  source                      = "../modules/app"
-  providers                   = { aws.euc1 = aws.euc1, aws.use1 = aws.use1 }
-  name                        = "staging"
-  environment                 = "preview"
-  domain                      = try(var.staging.domain, "")
-  dns_ready                   = try(var.staging.dns_ready, false)
-  running                     = try(var.staging.running, false)
-  networks                    = module.env.networks
-  database_security_group_ids = module.env.database_security_group_ids
-  allowed_cidrs               = var.staging_allowed_cidrs
-  github_environment          = "aws-staging"
+  count                            = var.staging == null ? 0 : 1
+  source                           = "../modules/app"
+  providers                        = { aws.euc1 = aws.euc1, aws.use1 = aws.use1 }
+  name                             = "staging"
+  environment                      = "preview"
+  domain                           = try(var.staging.domain, "")
+  dns_ready                        = try(var.staging.dns_ready, false)
+  running                          = try(var.staging.running, false)
+  networks                         = module.env.networks
+  database_security_group_ids      = module.env.database_security_group_ids
+  control_plane_security_group_ids = module.env.control_plane_security_group_ids
+  allowed_cidrs                    = var.staging_allowed_cidrs
+  github_environment               = "aws-staging"
 }
 
 variable "account_id" {

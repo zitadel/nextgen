@@ -37,6 +37,11 @@ variable "database_security_group_ids" {
   type        = map(list(string))
 }
 
+variable "control_plane_security_group_ids" {
+  description = "modules/environment output control_plane_security_group_ids."
+  type        = map(string)
+}
+
 variable "allowed_cidrs" {
   description = "If not empty, only these sources reach the hosts (plus the NAT addresses)."
   type        = list(string)
