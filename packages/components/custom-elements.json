@@ -8054,6 +8054,72 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/orchestrator/invitation-flow.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "syncInvitationToken",
+          "return": {
+            "type": {
+              "text": "InvitationSyncResult"
+            }
+          },
+          "parameters": [
+            {
+              "name": "wire",
+              "type": {
+                "text": "CreateFlow201"
+              }
+            },
+            {
+              "name": "purposeFallback",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "description": "Keeps the stored invite redeem token in step with the flow: forgets it when\nthe invite finishes, leaves `purpose=invite`, or the redeem is refused\npermanently; otherwise returns the token when the step still collects it.\n\nDoes not mutate form values — redeem owns seeding the field once."
+        },
+        {
+          "kind": "function",
+          "name": "maybeAutoRedeemInvitation",
+          "return": {
+            "type": {
+              "text": "Promise<boolean>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "text": "InvitationRedeemHost"
+              }
+            }
+          ],
+          "description": "When `purpose=invite` and a stored token exists on a step that collects\n`x-auth-methods#invitation`, seeds that field and submits the primary\naction once so the visitor lands on the password (or passkey) step without\npasting the token.\n\nReturns whether a redeem was started. Callers set their one-shot flag from\nthat result (or pass `alreadySubmitted`). Sync must have run first; this\nfunction re-reads storage and does not double-seed via sync."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "syncInvitationToken",
+          "declaration": {
+            "name": "syncInvitationToken",
+            "module": "src/orchestrator/invitation-flow.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "maybeAutoRedeemInvitation",
+          "declaration": {
+            "name": "maybeAutoRedeemInvitation",
+            "module": "src/orchestrator/invitation-flow.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/orchestrator/invitation-token.ts",
       "declarations": [
         {
@@ -10785,6 +10851,16 @@
               "description": "Set after an invite redeem auto-submit for the current flow, so a refused\nor retried paint of the same invitation step does not loop. Cleared when\na fresh flow starts."
             },
             {
+              "kind": "field",
+              "name": "autoActionFingerprint",
+              "type": {
+                "text": "string | null"
+              },
+              "privacy": "private",
+              "default": "null",
+              "description": "Fingerprint of the last `auto_action` this instance ran (`flow:step:kind:provider`).\nA 400 that echoes the same IdP-only / passkey-only step keeps this value so\nhydrate does not re-submit. Cleared when a fresh flow starts."
+            },
+            {
               "kind": "method",
               "name": "startFlow",
               "privacy": "private",
@@ -10844,33 +10920,14 @@
             },
             {
               "kind": "method",
-              "name": "maybeAutoStartSso",
+              "name": "maybeRunAutoAction",
               "privacy": "private",
               "return": {
                 "type": {
                   "text": "void"
                 }
               },
-              "description": "When the server has narrowed the step to a single SSO provider and no\nlocal credential UI (no fields, no passkey action), submit that provider\nimmediately so the visitor is redirected without an extra click.\n\nAn identifier step that also lists providers still has fields, so it is\nnot auto-started — only a post-identifier IdP-only credential step is.\n\nRuns from hydrateStepAfterRender after `loading` has settled:\napplyResponse is entered while `startFlow`/`submit` still hold\n`loading`, and submit refuses work while that flag is set."
-            },
-            {
-              "kind": "method",
-              "name": "syncInvitationToken",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "parameters": [
-                {
-                  "name": "wire",
-                  "type": {
-                    "text": "CreateFlow201"
-                  }
-                }
-              ],
-              "description": "Keeps the stored invite redeem token in step with the flow: seeds the\ninvitation field when redeem is due, and forgets the token when the invite\nfinishes, leaves `purpose=invite`, or the redeem is refused permanently."
+              "description": "Runs the server's `auto_action` once per step fingerprint. Replaces\nclient-side IdP-only shape sniffing: the engine already narrowed enrollment\nand declares passkey-only or single-SSO here.\n\nRuns from hydrateStepAfterRender after `loading` has settled:\napplyResponse is entered while `startFlow`/`submit` still hold\n`loading`, and submit refuses work while that flag is set."
             },
             {
               "kind": "method",
