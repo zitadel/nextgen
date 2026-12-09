@@ -47,6 +47,7 @@ func TestAProjectNoDatabaseCanPlaceIsUnavailable(t *testing.T) {
 		assert.False(t, called, name)
 		assert.Equal(t, http.StatusServiceUnavailable, w.Code, name)
 		assert.Equal(t, "5", w.Header().Get("Retry-After"), name, "not before the answer is read again")
+		assert.Contains(t, w.Body.String(), `"code":"unavailable"`, name)
 	}
 }
 
@@ -66,6 +67,8 @@ func TestAHopTheCellCannotVerifyIsUnavailable(t *testing.T) {
 	h.ServeHTTP(w, r)
 	assert.False(t, called)
 	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+	assert.Equal(t, "1", w.Header().Get("Retry-After"))
+	assert.JSONEq(t, `{"code":"unavailable","message":"The service could not complete the request right now. Try again shortly.","details":{"reason":"cell.hop_unavailable"}}`, w.Body.String())
 }
 
 // TestMadeUpProjectsDoNotDropAPlacement: a full placement cache drops the

@@ -4,6 +4,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -60,25 +64,55 @@ func TestCreateTellsAFailedSessionCheckFromARefusedSession(t *testing.T) {
 	}
 }
 
-// TestErrorsACallerMeetsAreInTheAPIsWords: every code this package answers a
-// caller with either goes out as one of the API's own, in words that name no
-// cell, hop or control plane, or is a refusal between servers. A 502 or 503
-// says when to try again.
+// TestErrorsACallerMeetsAreInTheAPIsWords: every code this package, a
+// starting cell or the launcher answers with goes out as a code of the API's
+// error catalogue, in words that name no cell, hop or control plane, unless
+// it answers a claim, events or abandon, which only our servers ask for. A
+// 502 or 503 says when to try again; a refusal does not.
 func TestErrorsACallerMeetsAreInTheAPIsWords(t *testing.T) {
-	for code, pub := range publicErrors {
-		assert.Contains(t, []string{publicUnavailable, publicUnauthorized}, pub.Code, code)
-		assert.NotRegexp(t, `(?i)\b(cell|hop|control plane|lead)\b`, pub.Message, code)
+	sources, err := filepath.Glob("*.go")
+	require.NoError(t, err)
+	sources = append(sources, "../../cmd/server/beside.go", "../../cmd/cloud-launcher/cell.go")
+	call := regexp.MustCompile(`(?:writeError\(w, http\.Status(\w+), |writeUnavailable\(w, |starting\(w, |PublicErrorJSON\()"(cell\.\w+)"`)
+	codes := map[string]string{}
+	for _, f := range sources {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		src, err := os.ReadFile(f)
+		require.NoError(t, err)
+		for _, m := range call.FindAllStringSubmatch(string(src), -1) {
+			codes[m[2]] = m[1]
+		}
 	}
-	for _, status := range []int{http.StatusServiceUnavailable, http.StatusBadGateway} {
+	statuses := map[string]int{"": http.StatusServiceUnavailable, "BadRequest": http.StatusBadRequest, "Unauthorized": http.StatusUnauthorized,
+		"Forbidden": http.StatusForbidden, "Conflict": http.StatusConflict, "RequestEntityTooLarge": http.StatusRequestEntityTooLarge,
+		"BadGateway": http.StatusBadGateway, "ServiceUnavailable": http.StatusServiceUnavailable, "LoopDetected": http.StatusLoopDetected}
+	require.Contains(t, codes, "cell.authorization")
+	require.Contains(t, codes, "cell.starting")
+	for code, status := range codes {
+		if regexp.MustCompile(`^cell\.(claim|events|abandon)_`).MatchString(code) {
+			_, ok := PublicError(code)
+			assert.False(t, ok, code)
+			continue
+		}
+		s, ok := statuses[status]
+		require.True(t, ok, status)
 		rec := httptest.NewRecorder()
-		writeError(rec, status, "cell.forward_failed", "the project's cell did not answer")
-		assert.Equal(t, "1", rec.Header().Get("Retry-After"))
-		assert.JSONEq(t, `{"code":"unavailable","message":"The project's region did not answer. Try again shortly.","details":{"reason":"cell.forward_failed"}}`, rec.Body.String())
+		writeError(rec, s, code, "")
+		var body struct {
+			Code    string            `json:"code"`
+			Message string            `json:"message"`
+			Details map[string]string `json:"details"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body), code)
+		assert.FileExists(t, "../../api/openapi/components/examples/errors/"+strings.Replace(body.Code, ".", "-", 1)+".yaml", code)
+		assert.Equal(t, code, body.Details["reason"])
+		assert.NotRegexp(t, `(?i)\b(cell|hop|control plane|lead)\b`, body.Message, code)
+		if s == http.StatusServiceUnavailable || s == http.StatusBadGateway {
+			assert.NotEmpty(t, rec.Header().Get("Retry-After"), code)
+		} else {
+			assert.Empty(t, rec.Header().Get("Retry-After"), code)
+		}
 	}
-	// A refusal between servers keeps this package's code, and a refusal is
-	// nothing to retry.
-	rec := httptest.NewRecorder()
-	writeError(rec, http.StatusForbidden, "cell.hop_project", "the hop is for another project")
-	assert.Empty(t, rec.Header().Get("Retry-After"))
-	assert.JSONEq(t, `{"code":"cell.hop_project","message":"the hop is for another project"}`, rec.Body.String())
 }

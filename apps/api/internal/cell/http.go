@@ -1283,11 +1283,15 @@ type PublicErrorBody struct {
 	Message string
 }
 
-// The API's own codes for the two things a caller can do something about:
-// wait (domain.ErrUnavailable's) and sign in again (domain's unauthorized).
+// The API's own codes, from its error catalogue, that this package's
+// answers go out as.
 const (
 	publicUnavailable  = "unavailable"
 	publicUnauthorized = "auth.unauthorized"
+	publicInvalid      = "req.invalid"
+	publicCSRF         = "auth.csrf_invalid"
+	publicScope        = "auth.scope_insufficient"
+	publicCellCreate   = "proj.cell_forbidden"
 )
 
 var publicErrors = map[string]PublicErrorBody{
@@ -1305,11 +1309,21 @@ var publicErrors = map[string]PublicErrorBody{
 	// The credential no longer signs anyone in.
 	"cell.session":         {publicUnauthorized, "The session is no longer valid. Sign in again."},
 	"cell.unauthenticated": {publicUnauthorized, "The session or token is no longer valid. Sign in again."},
+	// The request is refused as it was sent.
+	"cell.authorization":    {publicInvalid, "A request carries one Authorization header at most."},
+	"cell.path":             {publicInvalid, "The path must not contain two slashes in a row."},
+	"cell.unknown":          {publicInvalid, "There is no such region."},
+	"cell.body_too_large":   {publicInvalid, "The request body is too large."},
+	"cell.origin":           {publicCSRF, "A request with a session cookie must come from this site's own origin."},
+	"cell.create_forbidden": {publicCellCreate, "Create a project at the API's own address, not at a region's."},
+	"cell.not_forwarded":    {publicScope, "Only a person's session or token can make this call for a project in another region."},
+	"cell.hop_project":      {publicScope, "The credential does not cover this request."},
+	"cell.hop_request":      {publicScope, "The credential does not cover this request."},
 }
 
 // PublicError is what a caller reads for one of this package's codes: ok is
-// false for a code that goes out as it is (a refusal between servers, which
-// no caller of the API meets).
+// false for a code that goes out as it is (a claim, events or abandon
+// answer, which only our servers ask for).
 func PublicError(code string) (PublicErrorBody, bool) {
 	pub, ok := publicErrors[code]
 	return pub, ok
