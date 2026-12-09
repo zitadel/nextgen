@@ -773,16 +773,11 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	if src.Primary {
 		open = p.primaryPool
 	}
-	pl, found, err := p.readPlacement(rctx, open, projectID)
-	if err != nil {
-		slog.ErrorContext(ctx, "cell: placement read failed", slog.String("source", src.Name()), slog.Any("err", err))
-	}
+	pl, found, cerr := p.readPlacement(rctx, open, projectID)
+	err := cerr
+	var perr error
 	if !found && !src.Primary && !src.PrimaryDown && p.allowConfirm(confirmPlacement, "placement:"+projectID) {
-		var perr error
 		pl, found, perr = p.readPlacement(rctx, p.primaryPool, projectID)
-		if perr != nil {
-			slog.ErrorContext(ctx, "cell: placement read on the primary failed", slog.Any("err", perr))
-		}
 		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
 		switch {
 		case perr == nil:
@@ -821,8 +816,14 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 			}
 		}
 	}
+	prev, ok := p.pl[projectID]
+	// Requests that read at once log one failure, not one each.
+	first := !ok || !time.Now().Before(prev.until)
 	p.pl[projectID] = entry
 	p.plMu.Unlock()
+	if first && (cerr != nil || perr != nil) {
+		slog.ErrorContext(ctx, "cell: placement read failed", slog.String("source", src.Name()), slog.Any("err", cerr), slog.Any("primary_err", perr))
+	}
 	return entry.pl, entry.found, entry.err
 }
 

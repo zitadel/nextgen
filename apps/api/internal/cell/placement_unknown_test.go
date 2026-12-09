@@ -23,9 +23,10 @@ func refusedDSN(t *testing.T) string {
 
 // TestAProjectNoDatabaseCanPlaceIsUnavailable: with neither of the control
 // plane's databases readable and no placement read before, a request for a
-// project, by its path or by its secret, answers 503 with a Retry-After. It
-// is not served here, where another cell's secret is refused as unknown
-// (401) and another cell's project is not found (404).
+// project, by its path or by its secret, answers 503 with a Retry-After of
+// how long that answer is kept. It is not served here, where another cell's
+// secret is refused as unknown (401) and another cell's project is not found
+// (404).
 func TestAProjectNoDatabaseCanPlaceIsUnavailable(t *testing.T) {
 	rt := New(Config{Self: "us1", PlatformDSN: refusedDSN(t), PlatformPrimaryDSN: refusedDSN(t), Secret: []byte("s")})
 	called := false
@@ -45,7 +46,7 @@ func TestAProjectNoDatabaseCanPlaceIsUnavailable(t *testing.T) {
 		h.ServeHTTP(w, r)
 		assert.False(t, called, name)
 		assert.Equal(t, http.StatusServiceUnavailable, w.Code, name)
-		assert.NotEmpty(t, w.Header().Get("Retry-After"), name)
+		assert.Equal(t, "5", w.Header().Get("Retry-After"), name, "not before the answer is read again")
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -600,7 +601,9 @@ func writeSessionError(w http.ResponseWriter, err error) {
 // control plane's databases could say.
 func placementUnknown(w http.ResponseWriter, span trace.Span, projectID string) {
 	span.SetAttributes(attribute.Bool("zitadel.cell.placement_unknown", true), attribute.String("zitadel.project_id", projectID))
-	writeUnavailable(w, "cell.directory_unavailable", "the project's cell could not be looked up")
+	// The answer is kept that long: a retry sooner gets it again.
+	w.Header().Set("Retry-After", strconv.Itoa(int(placementRetry/time.Second)))
+	writeError(w, http.StatusServiceUnavailable, "cell.directory_unavailable", "the project's cell could not be looked up")
 }
 
 // writeUnavailable answers 503 with a short Retry-After.
