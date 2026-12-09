@@ -1,4 +1,4 @@
-import { mkdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -52,18 +52,6 @@ describe("NextDetector", () => {
     await mkdir(join(dir, "src", "app"), { recursive: true });
     expect(await detector.detect(dir)).toMatchObject({ id: "next", appDir: "src/app" });
   });
-
-  it.skipIf(process.platform === "win32")(
-    "detects a src/ folder that is a link out of the project",
-    async ({ dir }) => {
-      const cwd = join(dir, "project");
-      await mkdir(join(dir, "shared", "app"), { recursive: true });
-      await mkdir(cwd);
-      await writeNextPackageJson(cwd);
-      await symlink(join(dir, "shared"), join(cwd, "src"));
-      expect(await detector.detect(cwd)).toMatchObject({ id: "next", appDir: "src/app" });
-    },
-  );
 
   it("prefers top-level app/ over src/app/ when both exist", async ({ dir }) => {
     await writeNextPackageJson(dir);

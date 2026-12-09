@@ -42,7 +42,7 @@ describe("SolidScaffolder", () => {
       "--template",
       "solid-ts",
     ]);
-    expect(opts).toMatchObject({ cwd: cwd });
+    expect(opts).toMatchObject({ cwd });
     expect(await Folder.of(cwd).stat("src/App.tsx")).toBeUndefined();
     expect(await Folder.of(cwd).stat("src/App.css")).toBeUndefined();
   });

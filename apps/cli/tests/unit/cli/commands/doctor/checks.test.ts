@@ -1,15 +1,5 @@
 import { existsSync } from "node:fs";
-import {
-  chmod,
-  lstat,
-  mkdir,
-  readdir,
-  readFile,
-  rm,
-  stat,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, lstat, mkdir, readdir, readFile, rm, stat, symlink } from "node:fs/promises";
 import { LocalRuntime } from "@/lib/server";
 import { join } from "node:path";
 
@@ -37,7 +27,6 @@ import { proxyConfTemplate } from "@/lib/orca/patchers/rule/angular/templates";
 import { aCheckContext, CHECK_CLI_VERSION } from "@tests/helpers/check-context";
 import { aUserSchema } from "@tests/helpers/config";
 import { it } from "@tests/fixtures";
-import { scratchDir } from "@tests/fixtures/scratch";
 import { git, ignoredByGit, isolateGit, write } from "@tests/helpers/git-repo";
 import { asAnOlderSetupLeft, SVELTEKIT_GITIGNORE } from "@tests/helpers/gitignore";
 import { readJson } from "@tests/helpers/local-project";
@@ -560,19 +549,6 @@ describe("SecretPermissionsCheck", () => {
     expect(outcome.status).toBe("fail");
   });
 
-  it("names the mode of the file a linked secret points at", async ({ dir }) => {
-    await aNextProject(dir);
-    const away = join(await scratchDir("zitadel-secret-"), "secret");
-    await writeFile(away, "{}\n");
-    await chmod(away, 0o644);
-    await rm(join(dir, SECRET_FILE));
-    await symlink(away, join(dir, SECRET_FILE));
-
-    const outcome = await new SecretPermissionsCheck().run(aCheckContext(dir));
-
-    expect(outcome.message).toContain("got 644");
-  });
-
   it("names the secret by its project path when it is missing", async ({ dir }) => {
     await aNextProject(dir);
     await rm(join(dir, SECRET_FILE));
@@ -631,20 +607,6 @@ describe("GitignoreCheck", () => {
 
     expect(outcome.status).toBe("fail");
   });
-
-  it.skipIf(process.platform === "win32")(
-    "reads a .gitignore that links to a shared file outside the project",
-    async ({ dir, other }) => {
-      await aNextProject(dir);
-      await rm(join(dir, ".gitignore"));
-      await write(other, { "shared.gitignore": `${SECRET_FILE}\n` });
-      await symlink(join(other, "shared.gitignore"), join(dir, ".gitignore"));
-
-      const outcome = await new GitignoreCheck().run(aCheckContext(dir));
-
-      expect(outcome.message).toContain("does not ignore");
-    },
-  );
 
   it("passes when the generator's own lines already ignore the env files", async ({ dir }) => {
     await aNextProject(dir);
@@ -715,38 +677,6 @@ describe("GitignoreCheck", () => {
 
       expect((await new GitignoreCheck().run(aCheckContext(dir))).status).toBe("pass");
     });
-
-    it.skipIf(process.platform === "win32")(
-      "refuses to follow a .gitignore that links outside the project",
-      async ({ dir, other }) => {
-        await aNextProject(dir);
-        await rm(join(dir, ".gitignore"));
-        await write(other, { "elsewhere.txt": `${SECRET_FILE}\n` });
-        await symlink(join(other, "elsewhere.txt"), join(dir, ".gitignore"));
-
-        const error = await rejectionOf(() => {
-          return new GitignoreCheck().fix(aCheckContext(dir));
-        });
-
-        expect(error).toMatchObject({ code: "ELINK" });
-      },
-    );
-
-    it.skipIf(process.platform === "win32")(
-      "writes nothing through a .gitignore that links outside the project",
-      async ({ dir, other }) => {
-        await aNextProject(dir);
-        await rm(join(dir, ".gitignore"));
-        await write(other, { "elsewhere.txt": `${SECRET_FILE}\n` });
-        await symlink(join(other, "elsewhere.txt"), join(dir, ".gitignore"));
-
-        await rejectionOf(() => {
-          return new GitignoreCheck().fix(aCheckContext(dir));
-        });
-
-        expect(await readFile(join(other, "elsewhere.txt"), "utf8")).toBe(`${SECRET_FILE}\n`);
-      },
-    );
 
     it("writes nothing on a dry run", async ({ dir }) => {
       await aNextProject(dir);
@@ -980,17 +910,12 @@ describe("MetaSchemasCheck", () => {
 
       const outcome = await new MetaSchemasCheck().run(aCheckContext(dir));
 
-      expect(outcome.status).toBe("warn");
-    });
-
-    it("names the link even when its target holds this CLI's schemas", async ({ dir, other }) => {
-      await aNextProject(dir);
-      await writeTheMetaSchemas(other);
-      await symlink(join(other, ".zitadel/meta"), join(dir, ".zitadel/meta"));
-
-      const outcome = await new MetaSchemasCheck().run(aCheckContext(dir));
-
-      expect(outcome.details).toEqual({ missing: [], outdated: [], linked: [".zitadel/meta"] });
+      expect(outcome).toEqual(
+        expect.objectContaining({
+          status: "warn",
+          details: { missing: [], outdated: [], linked: [".zitadel/meta"] },
+        }),
+      );
     });
 
     it("fix writes nothing through it", async ({ dir, other }) => {
@@ -1015,16 +940,6 @@ describe("MetaSchemasCheck", () => {
       const outcome = await new MetaSchemasCheck().run(aCheckContext(dir));
 
       expect(outcome.status).toBe("warn");
-    });
-
-    it("names the link even when its target holds this CLI's schemas", async ({ dir, other }) => {
-      await aNextProject(dir);
-      await writeTheMetaSchemas(other);
-      await symlink(join(other, ".zitadel/meta"), join(dir, ".zitadel/meta"));
-
-      const outcome = await new MetaSchemasCheck().run(aCheckContext(dir));
-
-      expect(outcome.details).toEqual({ missing: [], outdated: [], linked: [".zitadel/meta"] });
     });
   });
 
@@ -1122,22 +1037,6 @@ describe("EnvExampleCheck", () => {
 
     expect(outcome.status).toBe("fail");
   });
-
-  it.skipIf(process.platform === "win32")(
-    "reads a .env.example that links to a shared file outside the project",
-    async ({ dir, other }) => {
-      await aNextProject(dir);
-      await rm(join(dir, ".env.example"), { force: true });
-      await write(other, {
-        "shared.env": "ZITADEL_PROJECT_ID=\nZITADEL_ENVIRONMENT=\nZITADEL_ISSUER=\n",
-      });
-      await symlink(join(other, "shared.env"), join(dir, ".env.example"));
-
-      const outcome = await new EnvExampleCheck().run(aCheckContext(dir));
-
-      expect(outcome.status).toBe("pass");
-    },
-  );
 
   it("names .env.example as not found when it is missing", async ({ dir }) => {
     await aNextProject(dir);

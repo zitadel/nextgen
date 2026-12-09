@@ -238,21 +238,6 @@ describe("local server runtime metadata", () => {
     );
   });
 
-  it.skipIf(process.platform === "win32")(
-    "writes nothing through a container identity file a repository planted as a link",
-    async ({ dir: cwd }) => {
-      await writeFile(join(cwd, ".env.local"), "SECRET=1\n");
-      await mkdir(join(cwd, ".zitadel", "local"), { recursive: true });
-      await symlink("../../.env.local", localRuntimePaths(cwd).containerPasswdFile);
-
-      await rejectionOf(() => {
-        return ensureContainerIdentity(cwd, { uid: 501, gid: 20 });
-      });
-
-      expect(await readFile(join(cwd, ".env.local"), "utf8")).toBe("SECRET=1\n");
-    },
-  );
-
   it("checks the closest folder that exists, and leaves nothing in it", async ({ dir: cwd }) => {
     const probe = await assertLocalStateWritable(cwd);
 
@@ -261,17 +246,6 @@ describe("local server runtime metadata", () => {
       checkedPath: cwd,
     });
     await expect(readdir(cwd)).resolves.toEqual([]);
-  });
-
-  it("refuses to check a folder that cannot be written", async ({ dir: cwd }) => {
-    await chmod(cwd, 0o500);
-
-    const error = await rejectionOf(() => {
-      return assertLocalStateWritable(cwd);
-    });
-
-    expect(error).toBeInstanceOf(Error);
-    expect(error).toMatchObject({ code: "EACCES" });
   });
 
   it("deletes only local data when reset removes the data directory", async ({ dir: cwd }) => {

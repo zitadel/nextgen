@@ -45,7 +45,7 @@ describe("VueScaffolder", () => {
       "--template",
       "vue-ts",
     ]);
-    expect(opts).toMatchObject({ cwd: cwd });
+    expect(opts).toMatchObject({ cwd });
     expect(await Folder.of(cwd).stat("src/App.vue")).toBeUndefined();
     expect(await Folder.of(cwd).stat("src/components/HelloWorld.vue")).toBeUndefined();
   });

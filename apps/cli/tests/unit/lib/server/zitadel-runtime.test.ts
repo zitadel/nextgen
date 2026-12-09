@@ -65,6 +65,12 @@ async function directoryWithAGoneServer(cwd: string): Promise<void> {
 }
 
 /**
+ * The port a recorded server is on: a free one, since a server another program runs on a
+ * fixed port could answer on `[::1]`, which a credential is never sent past.
+ */
+const PORT = nextPort();
+
+/**
  * Records a binary server in a directory that has data.
  *
  * @param cwd - The directory.
@@ -72,12 +78,6 @@ async function directoryWithAGoneServer(cwd: string): Promise<void> {
  * @param command - The command the record says it was started with.
  * @returns Once the record is written.
  */
-/**
- * The port a recorded server is on: a free one, since a server another program runs on a
- * fixed port could answer on `[::1]`, which a credential is never sent past.
- */
-const PORT = nextPort();
-
 async function directoryRecording(cwd: string, pid: number, command: string): Promise<void> {
   await mkdir(join(cwd, LOCAL_DATA_DIR), { recursive: true });
   await writeRuntimeMetadata(

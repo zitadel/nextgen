@@ -43,7 +43,7 @@ describe("SolidStartScaffolder", () => {
       "--ts",
       "--v2",
     ]);
-    expect(opts).toMatchObject({ cwd: cwd });
+    expect(opts).toMatchObject({ cwd });
     expect(await Folder.of(cwd).stat("src/routes/index.tsx")).toBeUndefined();
   });
 

@@ -59,17 +59,6 @@ async function makeManagedProject(cwd: string): Promise<void> {
 }
 
 /**
- * Replaces the project's `app` folder with a link to a folder outside the project.
- *
- * @param cwd - The project directory.
- * @param away - The folder outside the project the link points at.
- */
-async function linkAppOutOfTheProject(cwd: string, away: string): Promise<void> {
-  await rm(join(cwd, "app"), { recursive: true, force: true });
-  await symlink(away, join(cwd, "app"));
-}
-
-/**
  * Builds a managed Vue (Vite) project — the patcher merges its dev proxy into
  * `vite.config.ts` via an `edit`, which eject can't reverse, so it must surface
  * the file as a manual cleanup step rather than deleting it.
@@ -314,7 +303,8 @@ describe("eject command", () => {
     const away = await scratchDir("zitadel-eject-");
     await mkdir(join(away, "login"), { recursive: true });
     await writeFile(join(away, "login/page.tsx"), `${ManagedFile.MARKER}\n`);
-    await linkAppOutOfTheProject(cwd, away);
+    await rm(join(cwd, "app"), { recursive: true, force: true });
+    await symlink(away, join(cwd, "app"));
 
     await eject(cwd, ["--force"]);
 

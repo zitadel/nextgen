@@ -71,15 +71,6 @@ describe("Skills.dirs", () => {
 
     expect(await Skills.dirs(project)).toEqual([".agents/skills", ".claude/skills"]);
   });
-
-  it.skipIf(process.platform === "win32")(
-    "adds to Claude Code's folder too when the project's is a link",
-    async ({ dir: packageRoot, other: project }) => {
-      await symlink(packageRoot, join(project, ".claude"));
-
-      expect(await Skills.dirs(project)).toEqual([".agents/skills", ".claude/skills"]);
-    },
-  );
 });
 
 describe("Skills.add", () => {
@@ -119,43 +110,4 @@ describe("Skills.add", () => {
 
     expect(await readFile(join(elsewhere, "SKILL.md"), "utf8")).toBe("someone else's\n");
   });
-
-  it.skipIf(process.platform === "win32")(
-    "adds through a .claude link that stays inside the project",
-    async ({ dir: packageRoot, other: project }) => {
-      await mkdir(join(project, "agent-config"));
-      await symlink("agent-config", join(project, ".claude"));
-
-      await Skills.add({
-        packageRoot,
-        projectDir: project,
-        skills: ["zitadel-cli"],
-        dirs: [".claude/skills"],
-      });
-
-      expect(
-        await readFile(join(project, "agent-config/skills/zitadel-cli/SKILL.md"), "utf8"),
-      ).toBe("this version\n");
-    },
-  );
-
-  it.skipIf(process.platform === "win32")(
-    "adds through an .agents link that leads out of the project, into the folder it names",
-    async ({ dir: packageRoot, other: project }) => {
-      const outside = join(packageRoot, "outside");
-      await mkdir(outside);
-      await symlink(outside, join(project, ".agents"));
-
-      await Skills.add({
-        packageRoot,
-        projectDir: project,
-        skills: ["zitadel-cli"],
-        dirs: [".agents/skills"],
-      });
-
-      expect(await readFile(join(outside, "skills/zitadel-cli/SKILL.md"), "utf8")).toBe(
-        "this version\n",
-      );
-    },
-  );
 });

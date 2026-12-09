@@ -35,7 +35,7 @@ describe("QwikRouterScaffolder", () => {
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npx");
     expect(args).toEqual(["-y", frameworkCli("create-qwik"), "empty", ".", "--installDeps=false"]);
-    expect(opts).toMatchObject({ cwd: cwd });
+    expect(opts).toMatchObject({ cwd });
     expect(await Folder.of(cwd).stat("src/routes/index.tsx")).toBeUndefined();
   });
 

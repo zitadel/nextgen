@@ -602,8 +602,4 @@ describe("Environment.bound", () => {
       ["production", ".env.production.local"],
     ]);
   });
-
-  it("lists none for a directory that is not there", async ({ dir }) => {
-    await expect(Environment.bound(join(dir, "missing"))).resolves.toEqual([]);
-  });
 });

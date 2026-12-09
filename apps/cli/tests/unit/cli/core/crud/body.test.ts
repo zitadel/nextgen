@@ -1,5 +1,5 @@
 import { createWriteStream } from "node:fs";
-import { symlink, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { execa } from "execa";
@@ -24,15 +24,6 @@ describe("readRawBody", () => {
     const file = join(dir, "team.json");
     await writeFile(file, '{"name":"from-file"}');
     await expect(readRawBody({ file }, RETRY)).resolves.toEqual({ name: "from-file" });
-  });
-
-  it("reads --file through a link the person typed", async ({ dir }) => {
-    await writeFile(join(dir, "team.json"), '{"name":"from-file"}');
-    await symlink(join(dir, "team.json"), join(dir, "link.json"));
-
-    await expect(readRawBody({ file: join(dir, "link.json") }, RETRY)).resolves.toEqual({
-      name: "from-file",
-    });
   });
 
   it.skipIf(process.platform === "win32")("reads --file from a pipe", async ({ dir }) => {

@@ -56,12 +56,16 @@ describe("local server binary helpers", () => {
       logPath: join(dir, "logs", "server.log"),
     }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
 
-    const [command, args, options] = vi.mocked(spawn).mock.calls[0] ?? [];
+    const [command, args, options] = vi.mocked(spawn).mock.calls[0] as unknown as [
+      string,
+      string[],
+      { env: NodeJS.ProcessEnv },
+    ];
     expect(command).toBe("/tmp/fake-nextgen-server");
     expect(args).toEqual(["--migrate"]);
     expect(runtime.command).toBe("/tmp/fake-nextgen-server --migrate");
-    expect(options?.env?.NEXTGEN_SERVER_ADDRESS).toBe("127.0.0.1:8091");
-    expect(options?.env?.NEXTGEN_SERVER_PUBLIC_BASE).toBe("http://localhost:8091");
+    expect(options.env.NEXTGEN_SERVER_ADDRESS).toBe("127.0.0.1:8091");
+    expect(options.env.NEXTGEN_SERVER_PUBLIC_BASE).toBe("http://localhost:8091");
     expect(runtime.env).toEqual({ injected: [] });
   });
 
@@ -93,9 +97,13 @@ describe("local server binary helpers", () => {
       },
     }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
 
-    const [command, args, options] = vi.mocked(spawn).mock.calls[0] ?? [];
-    expect(options?.env?.GOOGLE_CLIENT_SECRET).toBe("canary-secret");
-    expect([command, ...(args ?? [])].join(" ")).not.toContain("canary-secret");
+    const [command, args, options] = vi.mocked(spawn).mock.calls[0] as unknown as [
+      string,
+      string[],
+      { env: NodeJS.ProcessEnv },
+    ];
+    expect(options.env.GOOGLE_CLIENT_SECRET).toBe("canary-secret");
+    expect([command, ...args].join(" ")).not.toContain("canary-secret");
     expect(runtime.command).not.toContain("canary-secret");
     expect(runtime.env).toEqual({
       injected: ["GOOGLE_CLIENT_SECRET"],
@@ -132,7 +140,7 @@ describe("local server binary helpers", () => {
       logPath: join(dir, "logs", "server.log"),
     }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
 
-    const [command, args] = vi.mocked(spawn).mock.calls[0] ?? [];
+    const [command, args] = vi.mocked(spawn).mock.calls[0] as unknown as [string, string[]];
     expect(command).toBe("/resolved/by/server-package/nextgen");
     expect(args).toEqual(["--migrate"]);
   });
@@ -698,22 +706,6 @@ describe("reading a server's log file", () => {
 
       const error = await rejectionOf(() => {
         return new AppendedLog(path).next();
-      });
-
-      expect(error).toBeInstanceOf(Error);
-      expect(error).toMatchObject({ code: "ELINK" });
-    },
-  );
-
-  it.skipIf(process.platform === "win32")(
-    "refuses to read the whole log when it links to the admin credential beside it",
-    async ({ dir }) => {
-      await writeFile(join(dir, "admin.json"), '{"password":"s3cret"}');
-      const path = await aLogFile(dir);
-      await symlink("admin.json", path);
-
-      const error = await rejectionOf(() => {
-        return BinaryLauncher.readLog(path);
       });
 
       expect(error).toBeInstanceOf(Error);

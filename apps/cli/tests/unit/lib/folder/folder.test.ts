@@ -131,26 +131,26 @@ describe("Folder", () => {
       },
     );
 
-    it.skipIf(process.platform === "win32")(
-      "names the path of a link loop instead of the kernel's ELOOP",
-      async ({ dir }) => {
-        await symlink("a", join(dir, "a"));
-
-        const error = await rejectionOf(() => {
+    it.skipIf(process.platform === "win32").for([
+      {
+        reader: "a folder",
+        read: (dir: string) => {
           return Folder.of(dir).readIfExists("a");
-        });
-
-        expect(error).toMatchObject({ message: expect.stringContaining("go round in a loop") });
+        },
       },
-    );
-
-    it.skipIf(process.platform === "win32")(
-      "names the path of a link loop the user's own file leads through",
-      async ({ dir }) => {
+      {
+        reader: "a file",
+        read: (dir: string) => {
+          return File.of(join(dir, "a")).readIfExists();
+        },
+      },
+    ])(
+      "names the path of a link loop $reader reads instead of the kernel's ELOOP",
+      async ({ read }, { dir }) => {
         await symlink("a", join(dir, "a"));
 
         const error = await rejectionOf(() => {
-          return File.of(join(dir, "a")).readIfExists();
+          return read(dir);
         });
 
         expect(error).toMatchObject({ message: expect.stringContaining("go round in a loop") });
@@ -166,15 +166,28 @@ describe("Folder", () => {
       },
     );
 
-    it.skipIf(process.platform === "win32")(
-      "refuses to read a credential through a link that stays inside the folder",
-      async ({ dir }) => {
+    it.skipIf(process.platform === "win32").for([
+      {
+        reader: "a folder",
+        read: (dir: string) => {
+          return Folder.of(dir).readIfExists(".zitadel/secret", { credential: true });
+        },
+      },
+      {
+        reader: "a file",
+        read: (dir: string) => {
+          return File.of(join(dir, ".zitadel", "secret")).readIfExists({ credential: true });
+        },
+      },
+    ])(
+      "refuses to read a credential through a link that stays inside the folder, as $reader",
+      async ({ read }, { dir }) => {
         await mkdir(join(dir, ".zitadel"));
         await writeFile(join(dir, "tracked.json"), "{}");
         await symlink("../tracked.json", join(dir, ".zitadel", "secret"));
 
         const error = await rejectionOf(() => {
-          return Folder.of(dir).readIfExists(".zitadel/secret", { credential: true });
+          return read(dir);
         });
 
         expect(error).toMatchObject({ code: "ELINK" });
@@ -348,17 +361,17 @@ describe("Folder", () => {
       },
     );
 
-    it.skipIf(process.platform === "win32")(
-      "writes through a link that stays inside the folder",
-      async ({ dir }) => {
-        await writeFile(join(dir, "CLAUDE.md"), "old");
-        await symlink("CLAUDE.md", join(dir, "AGENTS.md"));
+    it.skipIf(process.platform === "win32").for([
+      { file: "a file", mode: undefined },
+      { file: "a private file that is no credential", mode: 0o600 },
+    ])("writes $file through a link that stays inside the folder", async ({ mode }, { dir }) => {
+      await writeFile(join(dir, "CLAUDE.md"), "old");
+      await symlink("CLAUDE.md", join(dir, "AGENTS.md"));
 
-        await Folder.of(dir).writeText("AGENTS.md", "new");
+      await Folder.of(dir).writeText("AGENTS.md", "new", { mode });
 
-        expect(await readFile(join(dir, "CLAUDE.md"), "utf8")).toBe("new");
-      },
-    );
+      expect(await readFile(join(dir, "CLAUDE.md"), "utf8")).toBe("new");
+    });
 
     it.skipIf(process.platform === "win32")(
       "keeps a link that stays inside the folder when it writes through it",
@@ -548,18 +561,6 @@ describe("Folder", () => {
       },
     );
 
-    it.skipIf(process.platform === "win32")(
-      "writes a private file through a link that stays inside the folder when it is no credential",
-      async ({ dir }) => {
-        await writeFile(join(dir, "CLAUDE.md"), "old");
-        await symlink("CLAUDE.md", join(dir, "AGENTS.md"));
-
-        await Folder.of(dir).writeText("AGENTS.md", "new", { mode: 0o600 });
-
-        expect(await readFile(join(dir, "CLAUDE.md"), "utf8")).toBe("new");
-      },
-    );
-
     it("leaves no temporary file behind when the write fails", async ({ dir }) => {
       await mkdir(join(dir, "folder"));
       await writeFile(join(dir, "folder", "inner.txt"), "x");
@@ -642,6 +643,19 @@ describe("Folder", () => {
         await Folder.of(join(dir, "real", "p")).writeText("link.env", "A=1");
 
         expect(await readFile(join(dir, "real", "p", "cfg", "real.env"), "utf8")).toBe("A=1");
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "writes through a link that points to nothing where the kernel resolves it",
+      async ({ dir }) => {
+        await mkdir(join(dir, "deep", "dir"), { recursive: true });
+        await symlink(join("deep", "dir"), join(dir, "l"));
+        await symlink("l/../x", join(dir, "a"));
+
+        await Folder.of(dir).writeText("a", "hi");
+
+        expect(await readFile(join(dir, "deep", "x"), "utf8")).toBe("hi");
       },
     );
   });
@@ -774,13 +788,26 @@ describe("Folder", () => {
       },
     );
 
-    it.skipIf(process.platform === "win32")(
-      "answers undefined for a link that points round in a loop",
-      async ({ dir }) => {
+    it.skipIf(process.platform === "win32").for([
+      {
+        reader: "a folder",
+        entryOf: (dir: string) => {
+          return Folder.of(dir).stat("a");
+        },
+      },
+      {
+        reader: "a file",
+        entryOf: (dir: string) => {
+          return File.of(join(dir, "a")).stat();
+        },
+      },
+    ])(
+      "answers undefined for a link that points round in a loop, as $reader",
+      async ({ entryOf }, { dir }) => {
         await symlink("b", join(dir, "a"));
         await symlink("a", join(dir, "b"));
 
-        const entry = await Folder.of(dir).stat("a");
+        const entry = await entryOf(dir);
 
         expect(entry).toBeUndefined();
       },
@@ -988,8 +1015,11 @@ describe("Folder", () => {
   });
 
   describe("remove", () => {
-    it("ignores a missing folder when force is set", async ({ dir }) => {
-      await Folder.of(join(dir, "missing")).remove("x", { force: true });
+    it.for([
+      { missing: "folder", folder: "missing", name: "x" },
+      { missing: "path", folder: ".", name: "missing" },
+    ])("ignores a missing $missing when force is set", async ({ folder, name }, { dir }) => {
+      await Folder.of(join(dir, folder)).remove(name, { force: true });
 
       expect(await readdir(dir)).toEqual([]);
     });
@@ -1010,10 +1040,6 @@ describe("Folder", () => {
         expect(await Folder.of(folder).stat("link")).toBeUndefined();
       },
     );
-
-    it("ignores a missing path when force is set", async ({ dir }) => {
-      await expect(Folder.of(dir).remove("missing", { force: true })).resolves.toBeUndefined();
-    });
 
     it("removes an empty folder without recursive", async ({ dir }) => {
       await mkdir(join(dir, "empty"));
@@ -1093,23 +1119,23 @@ describe("Folder", () => {
     });
 
     it.skipIf(process.platform === "win32")(
-      "refuses a link inside the source folder and copies nothing",
+      "refuses a link inside the source folder and leaves the installed folder as it was",
       async ({ dir }) => {
         const bundle = join(dir, "bundle");
         const project = join(dir, "project");
         await mkdir(join(bundle, "skill"), { recursive: true });
         await writeFile(join(dir, "secret.txt"), "secret");
         await symlink(join(dir, "secret.txt"), join(bundle, "skill", "leak.txt"));
-        await mkdir(project);
+        await mkdir(join(project, "skill"), { recursive: true });
+        await writeFile(join(project, "skill", "installed.txt"), "installed");
 
         const error = await rejectionOf(() => {
           return Folder.of(project).copyTreeFrom(Folder.of(bundle), "skill", "skill");
         });
 
         expect(error).toBeInstanceOf(Error);
-
         expect(error).toMatchObject({ message: expect.stringContaining("not a regular file") });
-        expect(await Folder.of(project).stat("skill/leak.txt")).toBeUndefined();
+        expect(await readdir(join(project, "skill"))).toEqual(["installed.txt"]);
       },
     );
 
@@ -1133,40 +1159,7 @@ describe("Folder", () => {
         expect(await readdir(other)).toEqual([]);
       },
     );
-
-    it.skipIf(process.platform === "win32")(
-      "leaves an installed folder as it was when the bundle holds a link",
-      async ({ dir }) => {
-        const bundle = join(dir, "bundle");
-        const project = join(dir, "project");
-        await mkdir(join(bundle, "skill"), { recursive: true });
-        await symlink(join(dir, "elsewhere"), join(bundle, "skill", "leak.txt"));
-        await mkdir(join(project, "skill"), { recursive: true });
-        await writeFile(join(project, "skill", "installed.txt"), "installed");
-
-        const error = await rejectionOf(() => {
-          return Folder.of(project).copyTreeFrom(Folder.of(bundle), "skill", "skill");
-        });
-
-        expect(error).toBeInstanceOf(Error);
-
-        expect(error).toMatchObject({ message: expect.stringContaining("not a regular file") });
-        expect(await Folder.of(project).readIfExists("skill/installed.txt")).toBe("installed");
-      },
-    );
   });
-  it.skipIf(process.platform === "win32")(
-    "writes through a link that points to nothing where the kernel resolves it",
-    async ({ dir }) => {
-      await mkdir(join(dir, "deep", "dir"), { recursive: true });
-      await symlink(join("deep", "dir"), join(dir, "l"));
-      await symlink("l/../x", join(dir, "a"));
-
-      await Folder.of(dir).writeText("a", "hi");
-
-      expect(await readFile(join(dir, "deep", "x"), "utf8")).toBe("hi");
-    },
-  );
 
   describe("file", () => {
     it.skipIf(process.platform === "win32")(
@@ -1313,30 +1306,6 @@ describe("Folder", () => {
 
       expect(error).toMatchObject({ message: `${dir} is a folder, not a file` });
     });
-
-    it.skipIf(process.platform === "win32")(
-      "refuses to read a credential through a link",
-      async ({ dir }) => {
-        await writeFile(join(dir, "real.json"), "{}");
-        await symlink("real.json", join(dir, "credentials.json"));
-
-        const error = await rejectionOf(() => {
-          return File.of(join(dir, "credentials.json")).readIfExists({ credential: true });
-        });
-
-        expect(error).toMatchObject({ code: "ELINK" });
-      },
-    );
-
-    it.skipIf(process.platform === "win32")(
-      "answers undefined for a path whose links go round in a loop",
-      async ({ dir }) => {
-        await symlink("b", join(dir, "a"));
-        await symlink("a", join(dir, "b"));
-
-        expect(await File.of(join(dir, "a")).stat()).toBeUndefined();
-      },
-    );
   });
 });
 

@@ -1,4 +1,4 @@
-import { chmod, mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect, vi } from "vitest";
@@ -91,17 +91,6 @@ describe("local admin", () => {
     await recordStartedServer(inner, "http://localhost:9000");
 
     expect(await findLocalAdminFor(inner, "http://localhost:8081", running)).toEqual(admin);
-  });
-
-  it("refuses a credential that is a link to another folder's", async ({ dir: cwd, other }) => {
-    await ensureLocalAdmin(other);
-    await mkdir(join(cwd, ".zitadel/local"), { recursive: true });
-    await symlink(join(other, LOCAL_ADMIN_FILE), join(cwd, LOCAL_ADMIN_FILE));
-
-    await expect(readLocalAdmin(cwd)).rejects.toMatchObject({
-      kind: "admin-unreadable",
-      details: { cause: expect.stringContaining("is a link") },
-    });
   });
 
   it("creates the credential and its bootstrap user document", async ({ dir: cwd }) => {

@@ -52,7 +52,7 @@ describe("TanStackStartScaffolder", () => {
       "-y",
       "--no-install",
     ]);
-    expect(opts).toMatchObject({ cwd: cwd });
+    expect(opts).toMatchObject({ cwd });
     expect(await Folder.of(cwd).stat("src/routes/index.tsx")).toBeUndefined();
   });
 

@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { Folder } from "@/lib/folder";
-
-const RULE_DIR = Folder.of(`${process.cwd()}/src/lib/orca/patchers/rule`);
+const RULE_DIR = join(process.cwd(), "src/lib/orca/patchers/rule");
 
 const FULL_VIEWPORT_WRAPPER = /position:\s*"?fixed"?[\s\S]*?color-?[sS]cheme/g;
 
@@ -20,16 +21,16 @@ describe("the full-viewport wrapper around a login widget", () => {
     "sveltekit",
     "tanstack-start",
     "vue",
-  ])("centers the widget in the %s templates", async (framework) => {
-    const source = (await RULE_DIR.readIfExists(`${framework}/templates.ts`)) ?? "";
+  ])("centers the widget in the %s templates", (framework) => {
+    const source = readFileSync(join(RULE_DIR, framework, "templates.ts"), "utf8");
     const wrappers = source.match(FULL_VIEWPORT_WRAPPER) ?? [];
 
     expect(wrappers.length).toBeGreaterThan(0);
     expect(wrappers.filter((wrapper) => !CENTERED.test(wrapper))).toEqual([]);
   });
 
-  it("gives each Angular component host the width the widget fills", async () => {
-    const source = (await RULE_DIR.readIfExists("angular/templates.ts")) ?? "";
+  it("gives each Angular component host the width the widget fills", () => {
+    const source = readFileSync(join(RULE_DIR, "angular", "templates.ts"), "utf8");
     const hosts = source.match(/<zitadel-auth-(?:login|session)\n[\s\S]*?><\/zitadel-auth-/g) ?? [];
 
     expect(hosts).toHaveLength(3);

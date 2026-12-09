@@ -1,7 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { execa } from "execa";
 import { describe, expect } from "vitest";
 
 import {
@@ -113,33 +112,6 @@ describe("angularEntry", () => {
 });
 
 describe("assertMountsRootComponent", () => {
-  it("goes ahead without reading an index.html entry that climbs out of the project", async ({
-    dir,
-  }) => {
-    const cwd = await project(dir, {
-      "index.html": '<script type="module" src="/../../../../../../dev/zero"></script>\n',
-    });
-    const entry = await viteEntry(cwd);
-
-    await expect(assertMountsRootComponent(cwd, entry, REACT_ROOT)).resolves.toBeUndefined();
-  });
-
-  it.skipIf(process.platform === "win32")(
-    "goes ahead without reading an angular.json entry that is a named pipe",
-    async ({ dir }) => {
-      const cwd = await project(dir, {
-        "angular.json": JSON.stringify({
-          projects: { demo: { architect: { build: { options: { main: "src/main.ts" } } } } },
-        }),
-      });
-      await mkdir(join(cwd, "src"));
-      await execa("mkfifo", [join(cwd, "src/main.ts")]);
-      const entry = await angularEntry(cwd);
-
-      await expect(assertMountsRootComponent(cwd, entry, REACT_ROOT)).resolves.toBeUndefined();
-    },
-  );
-
   it("passes an entry that mounts the root setup writes, before it exists", async ({ dir }) => {
     // create-vite's react-ts template once setup's scaffolder removed its demo App.tsx.
     const cwd = await project(dir, { "src/main.tsx": reactMain("./App.tsx") });

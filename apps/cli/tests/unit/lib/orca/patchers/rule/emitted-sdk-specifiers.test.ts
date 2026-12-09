@@ -1,9 +1,9 @@
+import { existsSync, readFileSync } from "node:fs";
 import { LocalRuntime } from "@/lib/server";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { Folder } from "@/lib/folder";
 import type { PatchContext } from "@/lib/orca/patchers/types";
 import { agentsGuidanceSection, readmeGuidanceSection } from "@/lib/orca/patchers/rule/guidance";
 import { appComponentTemplate, appTemplateHtml } from "@/lib/orca/patchers/rule/angular/templates";
@@ -162,9 +162,9 @@ function emittedCorpus(): string[] {
  * `undefined` for a legacy manifest without an `exports` map (every subpath
  * resolves through the filesystem there, so nothing can be asserted).
  */
-async function exportedSubpaths(packageDir: string): Promise<Set<string> | undefined> {
+function exportedSubpaths(packageDir: string): Set<string> | undefined {
   const manifest = JSON.parse(
-    (await Folder.of(WORKSPACE_ROOT).readIfExists(`${packageDir}/package.json`)) ?? "",
+    readFileSync(join(WORKSPACE_ROOT, packageDir, "package.json"), "utf8"),
   ) as { exports?: unknown };
   if (typeof manifest.exports === "string") {
     return new Set(["."]);
@@ -176,8 +176,8 @@ async function exportedSubpaths(packageDir: string): Promise<Set<string> | undef
 }
 
 describe("emitted @zitadel specifiers", () => {
-  it("resolve in the workspace packages' export maps", async () => {
-    expect(await Folder.of(WORKSPACE_ROOT).stat("pnpm-workspace.yaml")).toBeDefined();
+  it("resolve in the workspace packages' export maps", () => {
+    expect(existsSync(join(WORKSPACE_ROOT, "pnpm-workspace.yaml"))).toBe(true);
     const specifiers = new Set(
       emittedCorpus().flatMap((text) => text.match(SPECIFIER_PATTERN) ?? []),
     );
@@ -189,7 +189,7 @@ describe("emitted @zitadel specifiers", () => {
       // An unmapped package name is itself a finding: either a typo in a
       // template or a package this map must learn about.
       expect(packageDir, `unknown emitted package ${packageName}`).toBeDefined();
-      const subpaths = await exportedSubpaths(packageDir!);
+      const subpaths = exportedSubpaths(packageDir!);
       if (subpaths === undefined) {
         continue; // legacy manifest without exports — nothing to pin
       }

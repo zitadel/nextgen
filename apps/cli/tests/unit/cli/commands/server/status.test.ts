@@ -507,11 +507,7 @@ describe("status command", () => {
 
   it("switches to customize/publish guidance once users exist", async ({ server, dir: cwd }) => {
     await configuredProject(cwd);
-    server.use(
-      http.post("*/users/query", () => {
-        return HttpResponse.json({ users: [{ id: "usr_1" }] });
-      }),
-    );
+    server.use(http.post("*/users/query", () => HttpResponse.json({ users: [{ id: "usr_1" }] })));
 
     const res = await status(cwd);
 

@@ -1,8 +1,7 @@
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { Folder } from "@/lib/folder";
 import { FRAMEWORK_IDS } from "@tests/helpers/framework-ids";
 import type { FileOp, ScaffoldPlan } from "@/lib/orca/patchers/rule/file-writer/types";
 import { NextPatcher } from "@/lib/orca/patchers/rule/next";
@@ -115,16 +114,14 @@ describe("NextPatcher.plan", () => {
     }
   });
 
-  it("pre-paints the page surface the design tokens give the dark theme", async () => {
-    const tokensCss =
-      (await Folder.of(
-        fileURLToPath(
-          new URL(
-            "../../../../../../../../../packages/design-tokens/src/generated",
-            import.meta.url,
-          ),
-        ),
-      ).readIfExists("tokens.css")) ?? "";
+  it("pre-paints the page surface the design tokens give the dark theme", () => {
+    const tokensCss = readFileSync(
+      new URL(
+        "../../../../../../../../../packages/design-tokens/src/generated/tokens.css",
+        import.meta.url,
+      ),
+      "utf8",
+    );
     const darkTheme = tokensCss.slice(tokensCss.indexOf(':root[data-theme="dark"]'));
     const background = /--zl-background:\s*([^;]+);/.exec(darkTheme)?.[1];
 

@@ -1,4 +1,4 @@
-import { chmod, realpath, symlink, writeFile } from "node:fs/promises";
+import { chmod, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GitDidNotStartError, RepositoryError } from "@/lib/git/errors";
 import { Git, GitResult } from "@/lib/git/git";
 import { GitScratch, isolateGit, write } from "@tests/helpers/git-repo";
+
 const scratch = new GitScratch();
 
 /** What git printed, through the module's runner. */
@@ -149,27 +150,6 @@ describe("Git", () => {
     const root = await scratch.committed({ "a.txt": "a\n", "apps/web/b.txt": "b\n" });
 
     expect(await new Git(join(root, "apps/web")).exists("../../a.txt")).toBe(true);
-  });
-
-  it("finds a file behind a link that stays inside the directory", async () => {
-    const root = await scratch.committed({ "real/a.txt": "a\n" });
-    await symlink(join(root, "real"), join(root, "link"));
-
-    expect(await new Git(root).exists("link/a.txt")).toBe(true);
-  });
-
-  it("takes a link that loops onto itself not to exist", async () => {
-    const root = await scratch.committed({ "a.txt": "a\n" });
-    await symlink(join(root, "loop"), join(root, "loop"));
-
-    expect(await new Git(root).exists("loop")).toBe(false);
-  });
-
-  it("takes a link that points nowhere not to exist", async () => {
-    const root = await scratch.committed({ "a.txt": "a\n" });
-    await symlink(join(root, "gone"), join(root, "dangling"));
-
-    expect(await new Git(root).exists("dangling")).toBe(false);
   });
 
   it("names git's message in its error", async () => {

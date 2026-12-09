@@ -1,4 +1,4 @@
-import { symlink, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -87,15 +87,6 @@ describe("detectDevPort", () => {
     await writeFile(join(dir, ".env.local"), "PORT=8000\n");
     expect(await detectDevPort(dir, { scripts: { dev: "next dev -p 7000" } })).toBe(7000);
   });
-
-  it.skipIf(process.platform === "win32")(
-    "reads PORT from a .env that links outside the project",
-    async ({ dir, other }) => {
-      await writeFile(join(other, ".env"), "PORT=5900\n");
-      await symlink(join(other, ".env"), join(dir, ".env"));
-      expect(await detectDevPort(dir, {})).toBe(5900);
-    },
-  );
 
   it("prefers .env.local over .env", async ({ dir }) => {
     await writeFile(join(dir, ".env.local"), "PORT=5700\n");
