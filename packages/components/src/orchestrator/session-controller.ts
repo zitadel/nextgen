@@ -184,7 +184,7 @@ export class SessionController implements ReactiveController {
    * have changed since: a session that is already gone, or one of another
    * project that the server refuses to revoke, leaves nobody signed in here, so
    * sign-out completes and the other project's session stays. Other tabs are
-   * told only when no session of this project is left. Once revoked, a
+   * told only when this call revoked a session. Once revoked, a
    * read still running is stopped, so its answer cannot show the user again.
    *
    * @param onRevoked - Called once the session is revoked, before

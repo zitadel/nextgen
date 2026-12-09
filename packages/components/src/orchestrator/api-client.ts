@@ -155,8 +155,8 @@ export async function getSession(
  *
  * @param client - The API client to send the calls with.
  * @param projectId - The project whose session to revoke.
- * @returns `true` once no session of this project is left, `false` when the
- *   cookie holds another project's session, which stays.
+ * @returns `true` once this call revoked a session, `false` when there was
+ *   none to revoke or the cookie holds another project's session, which stays.
  * @throws {ApiError} When the revoke fails for any other reason.
  */
 export async function revokeSession(client: ZitadelClient, projectId: string): Promise<boolean> {
@@ -170,10 +170,7 @@ export async function revokeSession(client: ZitadelClient, projectId: string): P
     return true;
   } catch (error) {
     const code = apiErrorCode(error);
-    if (code === "auth.unauthorized") {
-      return true;
-    }
-    if (code === "sess.project_mismatch") {
+    if (code === "auth.unauthorized" || code === "sess.project_mismatch") {
       return false;
     }
     throw error;

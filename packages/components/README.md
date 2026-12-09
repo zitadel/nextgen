@@ -501,8 +501,10 @@ session hook.
 With an SDK, watch its session hook instead, which reads again on the same
 event. A sign-in is announced when `<zitadel-login>` finishes it itself, with
 a `post-sign-in-url`; an app that takes the handoff from `zitadel-flow-complete`
-does not announce one. A browser without `BroadcastChannel`, or one that blocks
-the site's storage, does not hear other tabs.
+does not announce one. Only tabs of the same origin (scheme, host and port)
+hear each other, so `example.com` and `www.example.com` do not. A browser
+without `BroadcastChannel`, or one that blocks the site's storage, does not hear
+other tabs.
 
 ## Project layout
 

@@ -75,28 +75,25 @@ describe("api-client exports", () => {
 describe("revokeSession", () => {
   it.each([
     ["the session was revoked", 204, undefined, true],
-    ["the session was already gone", 401, "auth.unauthorized", true],
+    ["the session was already gone", 401, "auth.unauthorized", false],
     ["the session belongs to another project", 403, "sess.project_mismatch", false],
-  ])(
-    "resolves whether this project's session ended when %s",
-    async (_label, status, code, ended) => {
-      server.use(
-        http.delete(`${API_BASE}/api/v1/sessions/me`, () => {
-          if (code === undefined) {
-            return new HttpResponse(null, { status });
-          }
-          return HttpResponse.json({ code, message: code }, { status });
-        }),
-      );
-      const { client } = resolveApi(
-        configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID }),
-        { projectId: "", proxyPath: "", url: "", publishableKey: "" },
-        "test",
-      );
+  ])("resolves whether it revoked a session when %s", async (_label, status, code, ended) => {
+    server.use(
+      http.delete(`${API_BASE}/api/v1/sessions/me`, () => {
+        if (code === undefined) {
+          return new HttpResponse(null, { status });
+        }
+        return HttpResponse.json({ code, message: code }, { status });
+      }),
+    );
+    const { client } = resolveApi(
+      configureZitadel({ proxyPath: API_BASE, projectId: PROJECT_ID }),
+      { projectId: "", proxyPath: "", url: "", publishableKey: "" },
+      "test",
+    );
 
-      await expect(revokeSession(client, PROJECT_ID)).resolves.toBe(ended);
-    },
-  );
+    await expect(revokeSession(client, PROJECT_ID)).resolves.toBe(ended);
+  });
 
   it("reads the CSRF token and revokes with credentials, naming its project", async () => {
     const { client } = resolveApi(
