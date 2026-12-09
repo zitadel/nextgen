@@ -386,7 +386,7 @@ saved as a document to send later with `--file`.
   `--force` guard: a preview that sends nothing needs no permission, which is
   also the order `reset` uses.
 - Success reports what the API actually did, which is not always removal:
-  `{ "id": "…", "deleted": true }` for users and grants, `"revoked"` for
+  `{ "id": "…", "deleted": true }` for users and role assignments, `"revoked"` for
   sessions, and `"deactivated"` for teams, whose DELETE deactivates the team and
   leaves it readable (ADR 024). The API answers `204` with no body, so the CLI
   echoes the id rather than inventing a resource; read the property beside `id`

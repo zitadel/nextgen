@@ -32,7 +32,7 @@ const NAME_MAX = 200;
  *
  * No role is chosen for the administrator: the link is a bearer link, so a
  * default would hand out that role on a click-through. Create stays disabled
- * until one is picked, as the CLI requires `--relation` (#3329).
+ * until one is picked, as the CLI requires `--role` (#3329).
  *
  * One dialog, two steps. Creating swaps the form for the link in place, since
  * that response is the only time the link exists; closing after that reloads

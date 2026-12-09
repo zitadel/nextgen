@@ -291,7 +291,7 @@ nothing; `data.skills` and `data.directories` say what it added where.
     expired or declined invitation, and needs `--force` when non-interactive;
     its `--dry-run` needs the id. An accepted one fails with `E_VALIDATION`.
   - A project nobody has claimed refuses invitations until it is claimed
-    (`zitadel claim`). Existing members are read with `role-assignment list`.
+    (`zitadel claim`). Existing role assignments are read with `role-assignment list`.
 - **Telemetry.** The CLI sends anonymous usage telemetry by default, and
   agent-driven runs are exactly the ones worth learning from — leave it on.
   Don't add `--no-telemetry` to commands. An opt-out exists for users who need

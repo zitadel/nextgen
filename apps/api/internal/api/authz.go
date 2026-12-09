@@ -286,7 +286,7 @@ var eventsAccess = resourceAccess{
 	denied:    domain.ErrEventPermissionDenied,
 }
 
-// roleAssignmentAccess gates create/get/query/revoke. Grants are not in resource_scope_index;
+// roleAssignmentAccess gates create/get/query/revoke. Role assignments are not in resource_scope_index;
 // every op takes project_id from the query (same as events).
 var roleAssignmentAccess = resourceAccess{
 	readMiss:  domain.ErrRoleAssignmentNotFound,

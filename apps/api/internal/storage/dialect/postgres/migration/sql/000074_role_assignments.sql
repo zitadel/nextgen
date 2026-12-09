@@ -3,7 +3,11 @@
 -- role_assignment.created and role_assignment.deleted, and their scopes
 -- role_assignment.create, .read and .delete. Stored events and the scopes
 -- that tokens, consents and pending sign-ins hold follow, so a token or a
--- remembered consent keeps the access it was given.
+-- remembered consent keeps the access it was given. A refresh token is sealed
+-- and held by its client, out of reach here: it loses the old scopes on its
+-- next use, and that client signs in again. Other events keep what happened
+-- as it was recorded (scopes in auth.token.issued, operation ids in
+-- request.api).
 UPDATE zitadel_nextgen.events
 SET event_type = CASE event_type
     WHEN 'authz.granted' THEN 'role_assignment.created'

@@ -143,9 +143,9 @@ const (
 // Why a relation is not the one its operation implies.
 const (
 	whyQuery                = "a query sent as POST: it reads"
-	whyGrantEscalation      = "a grant can carry any role up to admin, so an editor minting one could escalate itself (grant.go)"
-	whyInvitationGrant      = "an invitation offers a project role, so it asks what creating a grant asks (ADR 086)"
-	whyMembershipEscalation = "a membership in the team that owns the project, or in a team with an admin grant, carries admin, so an editor adding one could raise its own role"
+	whyGrantEscalation      = "a role assignment can carry any role up to admin, so an editor minting one could escalate itself (role_assignment.go)"
+	whyInvitationGrant      = "an invitation offers a project role, so it asks what creating a role assignment asks (ADR 086)"
+	whyMembershipEscalation = "a membership in the team that owns the project, or in a team with an admin role assignment, carries admin, so an editor adding one could raise its own role"
 	whyInvitationRead       = "ADR 086 asks admin for every invitation operation, reads included"
 	whyEvaluate             = "evaluates a policy against the request's input and changes nothing"
 	whyPreviewRemoval       = "ends a preview early and keeps its deployments in the history; the spec scopes it to deployment.write"

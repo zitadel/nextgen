@@ -608,7 +608,7 @@ func validateCreateInvitation(input *CreateInvitationInput) error {
 		return domain.ErrInvitationInvalid().WithDetails("project_member is required")
 	}
 	if _, ok := allowedRoleAssignmentRelations[input.ProjectMember.Relation]; !ok {
-		return domain.ErrInvitationInvalid().WithDetails("relation must be viewer, editor or admin")
+		return domain.ErrInvitationInvalid().WithDetails("role must be viewer, editor or admin")
 	}
 	input.ReplacesInvitationID = strings.TrimSpace(input.ReplacesInvitationID)
 	if input.Metadata != nil {

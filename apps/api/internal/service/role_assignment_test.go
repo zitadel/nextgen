@@ -347,7 +347,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 		assert.Nil(t, got)
 		var de domain.Error
 		require.ErrorAs(t, err, &de)
-		assert.Equal(t, "you cannot role assignment access to yourself", de.Message)
+		assert.Equal(t, "you cannot assign a role to yourself", de.Message)
 	})
 
 	t.Run("user_id self-assignment is invalid", func(t *testing.T) {
@@ -366,7 +366,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 		assert.Nil(t, got)
 		var de domain.Error
 		require.ErrorAs(t, err, &de)
-		assert.Equal(t, "you cannot role assignment access to yourself", de.Message)
+		assert.Equal(t, "you cannot assign a role to yourself", de.Message)
 	})
 
 	t.Run("identifier miss is accepted without a write", func(t *testing.T) {
@@ -641,7 +641,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 		"team_id":    {TeamID: teamID},
 		"team name":  {TeamName: "acme ai admins"},
 	} {
-		t.Run("unclaimed project cannot role assignment a foreign principal by "+name, func(t *testing.T) {
+		t.Run("unclaimed project cannot assign a role to a foreign principal by "+name, func(t *testing.T) {
 			t.Parallel()
 			svc := newMockedRoleAssignmentService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_customer").Return(&domain.Project{ID: "proj_customer"}, nil)

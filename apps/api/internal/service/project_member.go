@@ -38,7 +38,7 @@ func (s *RoleAssignmentService) ListProjectMembers(ctx context.Context, input Li
 		return nil, domain.ErrProjectMissingID()
 	}
 	if input.MinRelation != "" && !slices.Contains(domain.ProjectRoles, input.MinRelation) {
-		return nil, domain.ErrRequestInvalid().WithMessage("relation must be viewer, editor or admin")
+		return nil, domain.ErrRequestInvalid().WithMessage("role must be viewer, editor or admin")
 	}
 	page := database.Page[domain.ProjectMemberField]{
 		Limit: uint32(normalizeLimit(input.Limit)),

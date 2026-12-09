@@ -95,7 +95,7 @@ func (s *RoleAssignmentService) Create(ctx context.Context, input CreateRoleAssi
 	return s.createByResolvedLocator(ctx, input)
 }
 
-// createByIdentifier returns a nil Role assignment on every successful outcome: the
+// createByIdentifier returns a nil RoleAssignment on every successful outcome: the
 // handler turns that into a bodiless 202, so a hit, a duplicate, a miss and an
 // ambiguous lookup are one response.
 func (s *RoleAssignmentService) createByIdentifier(ctx context.Context, input CreateRoleAssignmentInput) (*RoleAssignment, error) {
@@ -113,7 +113,7 @@ func (s *RoleAssignmentService) createByIdentifier(ctx context.Context, input Cr
 		return nil, domain.ErrInternal(err).WithMessage("failed to create role assignment")
 	}
 	if input.CallerUserID != "" && input.CallerUserID == userID {
-		return nil, domain.ErrRoleAssignmentInvalid().WithMessage("you cannot role assignment access to yourself")
+		return nil, domain.ErrRoleAssignmentInvalid().WithMessage("you cannot assign a role to yourself")
 	}
 	if err := s.commitRoleAssignment(ctx, input, domain.AuthzPrincipalTypeUser, userID); err != nil &&
 		!errors.Is(err, domain.ErrRoleAssignmentAlreadyExists()) {
@@ -130,7 +130,7 @@ func (s *RoleAssignmentService) createByResolvedLocator(ctx context.Context, inp
 			return err
 		}
 		if principalType == domain.AuthzPrincipalTypeUser && input.CallerUserID != "" && principalID == input.CallerUserID {
-			return domain.ErrRoleAssignmentInvalid().WithMessage("you cannot role assignment access to yourself")
+			return domain.ErrRoleAssignmentInvalid().WithMessage("you cannot assign a role to yourself")
 		}
 		asgn, err := s.writeRoleAssignment(ctx, tx.Statements(), input, principalType, principalID)
 		if err != nil {
@@ -195,7 +195,7 @@ func (s *RoleAssignmentService) WriteUserGrant(ctx context.Context, stmts AllSta
 	defer end(&err)
 
 	if _, ok := allowedRoleAssignmentRelations[relation]; !ok {
-		return domain.ErrRoleAssignmentInvalid().WithDetails("relation must be viewer, editor, or admin")
+		return domain.ErrRoleAssignmentInvalid().WithDetails("role must be viewer, editor, or admin")
 	}
 	// The same active, platform-homed principal check as Create.
 	home, err := s.resolvePrincipalHome(ctx, stmts, domain.AuthzPrincipalTypeUser, userID)
@@ -323,7 +323,7 @@ func validateCreateRoleAssignment(input CreateRoleAssignmentInput) error {
 		return domain.ErrRoleAssignmentInvalid().WithDetails("team_id must use the team_ prefix")
 	}
 	if _, ok := allowedRoleAssignmentRelations[input.Relation]; !ok {
-		return domain.ErrRoleAssignmentInvalid().WithDetails("relation must be viewer, editor, or admin")
+		return domain.ErrRoleAssignmentInvalid().WithDetails("role must be viewer, editor, or admin")
 	}
 	if input.ExpiresAt != nil && !input.ExpiresAt.After(time.Now()) {
 		return domain.ErrRoleAssignmentInvalid().WithDetails("expires_at must be in the future")
@@ -510,7 +510,7 @@ type RoleAssignmentPrincipal struct {
 	Team *domain.Team
 }
 
-// Role assignment is an assignment plus the resolved principal label for the HTTP API.
+// RoleAssignment is an assignment plus the resolved principal label for the HTTP API.
 // Principal is nil unless expand was requested. A non-nil Principal with both
 // User and Team nil is the missing-principal case: HTTP still emits the
 // degraded ref (`user_id` / `team_id` only).
@@ -869,7 +869,7 @@ func roleAssignmentFilter(f Filter) (database.Filter[domain.AuthzAssignmentField
 			return nil, err
 		}
 		if _, ok := allowedRoleAssignmentRelations[value]; !ok {
-			return nil, domain.ErrRequestInvalid().WithDetails(fmt.Sprintf("unknown relation %q", value))
+			return nil, domain.ErrRequestInvalid().WithDetails(fmt.Sprintf("unknown role %q", value))
 		}
 		return stringEqualsFilter(f.Operation, database.Col(domain.AuthzAssignmentFieldRelation), value)
 	default:

@@ -84,7 +84,7 @@ see [§ Drift notes](#drift-notes).
 | `team` | provisioning-boundary | **`team_admin` has `team.write` but not `team.create`** — only `project_admin` creates teams (new tenant boundary). |
 | `user` | provisioning-boundary | Onboarding/SCIM (`create`) vs profile edits (`write`). Plus a **credential-tier** split: `user.set_password` (account-takeover-grade) is separate from `user.write`. Stock admin bundles grant all three; custom grants can hold `user.write` alone. |
 | `team_membership` | provisioning-boundary | Invites/direct add (`create`) vs role change (`write`). **`sk_team_` grants `.write` but not `.create`/`.delete`.** |
-| `grant` | soft split | New access binding (`create`) vs change existing binding (`write`) — delegation control. |
+| `role_assignment` | soft split | New role assignment (`create`) vs change an existing one (`write`) — delegation control. |
 | `signing_key` | action-verbs | `create`, `read`, `delete` — **no `signing_key.rotate`.** Rotation is create-a-successor ([ADR 039](../../adrs/039-signing-key-rotation-and-incident-response.md)), not in-place secret replacement. Emergency replacement creates the successor before deleting the compromised key. |
 | `billing` | read-write-only | Tier/subscription/payment — no `billing.create`. |
 | `branding` | manage | Immutable revisions: `write` publishes a revision; no update or delete. Already matches OpenAPI. |
@@ -289,14 +289,15 @@ grant them via `team.write`.
 
 > **Verb model:** soft split — `create` vs `write` useful for delegation; default bundles give full CRUD.
 
-A **role assignment** is an explicit access record: who may access what, at which scope
-(user ↔ application, team ↔ project, user ↔ role in an app_group, or a raw permission
-assignment). This is the `/role_assignments` management resource — **not** OAuth
-`grant_type` on `/oauth/token`.
+A **role assignment** gives a user or a team a role (`viewer`, `editor` or
+`admin`) on a project: the platform's record of who may act on it, read back as
+the project's members (D96). This is the `/role_assignments` management
+resource. It is neither OAuth `grant_type` on `/oauth/token` nor the
+authorization a project gives its own users inside it, which keeps its own words.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `role_assignment.create` | `POST /role_assignments` | Bind a principal to an application, role, or permission at a scope. |
+| `role_assignment.create` | `POST /role_assignments` | Give a user or team a role on a project. |
 | `role_assignment.read` | `GET /role_assignments/{role_assignment_id}` | |
 | `role_assignment.write` | `PATCH /role_assignments/{role_assignment_id}` | Update an existing binding (e.g. a role change). |
 | `role_assignment.delete` | `DELETE /role_assignments/{role_assignment_id}` | Revoke access. |
@@ -589,7 +590,7 @@ where exposed. This catalog keeps that model for **manage**-class resources
 `delete` explicitly (`write` alone does not authorize delete). It splits
 `create` from `write` only on
 [provisioning-boundary](#create-vs-write) resources (`user`, `team`, `project`,
-`team_membership`) plus `grant`. The verb-model follow-up's net-new scopes are
+`team_membership`) plus `role_assignment`. The verb-model follow-up's net-new scopes are
 therefore `*.create` / `*.delete` on that provisioning set (not on `schema`,
 which stays `schema.read` / `schema.write`). `signing_key` independently uses
 `create` / `read` / `delete` (rotation = create successor; no `.rotate`). That
@@ -712,7 +713,7 @@ enforcement. Two related consequences:
    teams; endpoints not specified yet (see [Billing](#billing-platform-project--explicit-not-folded)).
 8. **Team invitations** — folded into `team_membership.create` / `.delete` for
    MVP; promote to `invitation.*` if invite-without-membership-admin is
-   needed. Project invitations are decided: they take the grant scopes (see
+   needed. Project invitations are decided: they take the role assignment scopes (see
    [Drift notes](#drift-notes)).
 9. **Project creation gating across deployments** — `POST /projects` is
    anonymous bootstrap + claim in cloud (self-service signup, `security: []`),

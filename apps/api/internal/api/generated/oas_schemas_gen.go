@@ -99367,8 +99367,8 @@ type ProjectDetailResponse struct {
 	// project, for example before it is claimed.
 	//
 	// The team lives in the platform project, so treat this ID as opaque.
-	// `GET /projects/{project_id}/members?relation=admin` lists the people who administer the project,
-	// through it or through a role assignment.
+	// `GET /projects/{project_id}/members?role=admin` lists the people who administer the project, through
+	// it or through a role assignment.
 	OwningTeamID NilTeamID `json:"owning_team_id"`
 }
 

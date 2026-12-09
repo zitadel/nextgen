@@ -53,9 +53,9 @@ func ErrInvitationSelfReject() Error {
 }
 
 // ErrInvitationAlreadyMember refuses redeeming an invitation for a user who
-// already holds relation on its project, from any source.
-func ErrInvitationAlreadyMember(relation string) Error {
-	return newError(PrefixInvitation.ErrorCodePrefix("already_member"), "you already have access to this project", InvitationAlreadyMemberDetails{Role: relation}, nil)
+// already holds role on its project, from any source.
+func ErrInvitationAlreadyMember(role string) Error {
+	return newError(PrefixInvitation.ErrorCodePrefix("already_member"), "you already have access to this project", InvitationAlreadyMemberDetails{Role: role}, nil)
 }
 
 // InvitationAlreadyMemberDetails names the role the user already holds.

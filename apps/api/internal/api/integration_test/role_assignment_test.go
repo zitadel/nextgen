@@ -381,7 +381,7 @@ func TestRoleAssignmentCreateLocators(t *testing.T) {
 		bad, ok := resp.(*api.CreateRoleAssignmentBadRequest)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("role_assignment.invalid"), bad.Code)
-		assert.Equal(t, "you cannot role assignment access to yourself", bad.Message)
+		assert.Equal(t, "you cannot assign a role to yourself", bad.Message)
 	})
 
 	// A hit and a miss, each repeated, are the whole existence oracle: the
@@ -418,7 +418,7 @@ func TestRoleAssignmentCreateLocators(t *testing.T) {
 		bad, ok := resp.(*api.CreateRoleAssignmentBadRequest)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("role_assignment.invalid"), bad.Code)
-		assert.Equal(t, "you cannot role assignment access to yourself", bad.Message)
+		assert.Equal(t, "you cannot assign a role to yourself", bad.Message)
 	})
 
 	t.Run("unknown user_id is principal not found", func(t *testing.T) {
@@ -485,7 +485,7 @@ func roleAssignmentsForUser(t *testing.T, client *helpers.ApiClient, projectID, 
 }
 
 // claimProject gives the project an owning team from the platform project,
-// as claim/complete does: a project needs one before it role assignments a platform
+// as claim/complete does: a project needs one before it assigns a role to a platform
 // user or team (ADR 054 §4 amendment).
 func claimProject(t *testing.T, projectID string) {
 	t.Helper()
@@ -1062,8 +1062,8 @@ func TestRoleAssignmentSessionCaller(t *testing.T) {
 	})
 }
 
-// TestGrantAnonymousProjectCannotReadPlatformUser follows zitadel/nextgen#2653
-// step by step: a project created without a credential role assignments a platform user
+// TestRoleAssignmentAnonymousProjectCannotReadPlatformUser follows zitadel/nextgen#2653
+// step by step: a project created without a credential assigns a role to a platform user
 // with the secret the create answered, then reads that user. Granting needs a
 // claimed project (ADR 054 §4 amendment), and once claimed the project reads
 // the role assignment's label only: the profile needs read on the platform project
@@ -1151,7 +1151,7 @@ func TestRoleAssignmentAnonymousProjectCannotReadPlatformUser(t *testing.T) {
 	queryParams := api.QueryRoleAssignmentsParams{ProjectID: api.ProjectID(project.ID)}
 	expandPrincipal := []api.RoleAssignmentExpand{api.RoleAssignmentExpandPrincipal}
 
-	t.Run("an unclaimed project cannot role assignment a platform principal", func(t *testing.T) {
+	t.Run("an unclaimed project cannot assign a role to a platform principal", func(t *testing.T) {
 		for name, req := range map[string]*api.CreateRoleAssignmentRequest{
 			"user_id":    userIDRoleAssignment(targetID, api.CreateRoleAssignmentRequestRoleViewer),
 			"identifier": userIdentifierRoleAssignment(target.Identifier.Value, api.CreateRoleAssignmentRequestRoleViewer),
