@@ -295,9 +295,9 @@ type AddTeamMemberInput struct {
 }
 
 // AddMember makes an active user of the team's project an active member of
-// the active team. A membership that is already active is returned as it is,
-// with no event. A membership that is not active is made active again and
-// keeps its created_at.
+// the active team. A membership that is already active, or that a concurrent
+// request makes active first, is returned as it is, with no event. A
+// membership that is not active is made active again and keeps its created_at.
 func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (_ *domain.TeamMembership, err error) {
 	ctx, end := startSpan(ctx, "TeamService.AddMember")
 	defer end(&err)
@@ -335,15 +335,20 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 		case err == nil && membership.Status == domain.MembershipStatusActive:
 			return nil
 		case err == nil:
-			if err := stmts.UpdateTeamMembershipStatus(ctx, input.ProjectID, input.TeamID, input.UserID, domain.MembershipStatusActive); err != nil {
+			changed, err := stmts.UpdateTeamMembershipStatus(ctx, input.ProjectID, input.TeamID, input.UserID, domain.MembershipStatusActive)
+			if err != nil {
+				return err
+			}
+			if membership, err = stmts.GetTeamMembership(ctx, input.ProjectID, input.TeamID, input.UserID); err != nil {
 				// The user was deleted since the read, with their memberships.
 				if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 					return domain.ErrUserNotFound()
 				}
 				return err
 			}
-			if membership, err = stmts.GetTeamMembership(ctx, input.ProjectID, input.TeamID, input.UserID); err != nil {
-				return err
+			if !changed {
+				// A concurrent request made it active first and wrote the event.
+				return nil
 			}
 		default:
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
@@ -377,8 +382,9 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 
 // RemoveMember sets the user's membership of the team to removed and revokes
 // the user's assignments limited to that team. A missing or already removed
-// membership is success with no event. The last active member of a team that
-// owns a project is refused with proj.last_owner.
+// membership is success with no event, also when a concurrent request removes
+// it first. The last active member of a team that owns a project is refused
+// with proj.last_owner.
 func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userID string) (err error) {
 	ctx, end := startSpan(ctx, "TeamService.RemoveMember")
 	defer end(&err)
@@ -412,12 +418,13 @@ func (s *TeamService) RemoveMember(ctx context.Context, projectID, teamID, userI
 		if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
 			return err
 		}
-		if err := stmts.UpdateTeamMembershipStatus(ctx, projectID, teamID, userID, domain.MembershipStatusRemoved); err != nil {
-			// The user was deleted since the read, with their memberships.
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return domain.ErrUserNotFound()
-			}
+		changed, err := stmts.UpdateTeamMembershipStatus(ctx, projectID, teamID, userID, domain.MembershipStatusRemoved)
+		if err != nil {
 			return err
+		}
+		if !changed {
+			// A concurrent request ended the membership first.
+			return nil
 		}
 		held, err := stmts.ListAuthzAssignments(ctx, projectID, domain.AuthzPrincipalTypeUser, userID, false)
 		if err != nil {
