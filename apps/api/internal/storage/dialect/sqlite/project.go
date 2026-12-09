@@ -25,7 +25,14 @@ RETURNING id, name, password_hash_policy, created_at, updated_at`
 	setProjectPasswordHashPolicyStmt = `UPDATE projects SET password_hash_policy = ?, updated_at = ? WHERE id = ?
 RETURNING id`
 
-	projectQuery = `SELECT id, name, password_hash_policy, created_at, updated_at FROM projects`
+	projectQuery = `SELECT id, name, password_hash_policy, created_at, updated_at, ` + projectOriginsColumn + ` FROM projects`
+
+	// projectOriginsColumn reads a project's origins in the same statement as
+	// its row, ordered as ListOrigins orders them, so a project read is one
+	// round trip instead of a second ListOrigins. storageproject.DecodeOrigins
+	// decodes it.
+	projectOriginsColumn = `COALESCE((SELECT json_group_array(json_array(o.pattern, o.kind) ORDER BY o.created_at, o.pattern)
+FROM project_origins o WHERE o.project_id = projects.id), '[]')`
 
 	// No FOR UPDATE: the dialect begins every transaction with
 	// _txlock=immediate (BEGIN IMMEDIATE) on a single connection, so the
@@ -105,9 +112,6 @@ func (ps projectStatements) GetProjectByID(ctx context.Context, id string) (*dom
 	if err != nil {
 		return nil, wrapError(err)
 	}
-	if err := ps.hydrateOrigins(ctx, project); err != nil {
-		return nil, err
-	}
 	return project, nil
 }
 
@@ -172,9 +176,6 @@ func (ps projectStatements) ListProjects(ctx context.Context, filter *database.L
 	if err != nil {
 		return nil, err
 	}
-	if err := ps.hydrateOrigins(ctx, projects...); err != nil {
-		return nil, err
-	}
 	return &database.ListResult[*domain.Project]{Items: projects, NextCursor: nextCursor}, nil
 }
 
@@ -198,14 +199,16 @@ func scanProject(rows *sql.Rows) (*domain.Project, error) {
 	return scanProjectWith(rows)
 }
 
-// scanProjectWith scans a project row followed by the extra columns.
+// scanProjectWith scans a project row with its origins column (projectQuery)
+// followed by the extra columns.
 func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 	project := new(domain.Project)
 	var (
 		policyStr            sql.NullString
+		originsStr           string
 		createdNano, updNano int64
 	)
-	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &createdNano, &updNano}, extra...)...); err != nil {
+	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &createdNano, &updNano, &originsStr}, extra...)...); err != nil {
 		return nil, err
 	}
 	policy, err := storageproject.UnmarshalPasswordHashPolicy([]byte(policyStr.String))
@@ -213,7 +216,9 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 		return nil, fmt.Errorf("decode password_hash_policy: %w", err)
 	}
 	project.PasswordHashPolicy = policy
-	project.Origins = []domain.Origin{}
+	if project.Origins, err = storageproject.DecodeOrigins([]byte(originsStr)); err != nil {
+		return nil, err
+	}
 	project.CreatedAt = timeFromUnixNano(createdNano)
 	project.UpdatedAt = timeFromUnixNano(updNano)
 	return project, nil
@@ -223,7 +228,7 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 // column, in one round trip. GetProject runs it only when asked for the owning
 // team: GetProjectByID runs on hot paths and stays a plain read.
 func writeProjectWithOwningTeam(c *statementCompiler, id string) {
-	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, (")
+	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, " + projectOriginsColumn + ", (")
 	authz.WriteActiveOwningTeamID(c, sqliteAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
 	c.WriteString(") FROM projects WHERE id = ")
 	c.WriteArg(id)
@@ -247,9 +252,6 @@ func (ps projectStatements) GetProject(ctx context.Context, id string, opts serv
 	})
 	if err != nil {
 		return nil, wrapError(err)
-	}
-	if err := ps.hydrateOrigins(ctx, project); err != nil {
-		return nil, err
 	}
 	project.OwningTeamID = owningTeamID.String
 	return project, nil

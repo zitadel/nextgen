@@ -1,6 +1,9 @@
 package project
 
 import (
+	"encoding/json"
+	"fmt"
+
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -43,4 +46,23 @@ func AssignOrigins(projects []*domain.Project, listed []*domain.Origin) {
 		}
 		p.Origins = origins
 	}
+}
+
+// DecodeOrigins decodes the origins column the dialects' project reads select
+// beside the project row: a JSON array of [pattern, kind] pairs in created_at,
+// pattern order. NULL or an empty array is an empty, non-nil slice, as
+// AssignOrigins gives a project without origins.
+func DecodeOrigins(raw []byte) ([]domain.Origin, error) {
+	origins := []domain.Origin{}
+	if len(raw) == 0 {
+		return origins, nil
+	}
+	var pairs [][2]string
+	if err := json.Unmarshal(raw, &pairs); err != nil {
+		return nil, fmt.Errorf("decode project origins: %w", err)
+	}
+	for _, pair := range pairs {
+		origins = append(origins, domain.Origin{Pattern: pair[0], Kind: domain.OriginKind(pair[1])})
+	}
+	return origins, nil
 }

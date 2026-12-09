@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
@@ -25,8 +26,19 @@ func TestOriginsRoundTrip(t *testing.T) {
 
 		got, err := d.stmts.GetProjectByID(t.Context(), project.ID)
 		require.NoError(t, err)
-		// Create order must survive hydrate: list is created_at, pattern, project_id.
+		// Create order must survive the read: list is created_at, pattern, project_id.
 		assert.Equal(t, project.Origins, got.Origins)
+
+		// Every project read returns the same origins in the same statement.
+		withTeam, err := d.stmts.GetProject(t.Context(), project.ID, service.ProjectQueryOptions{OwningTeam: true})
+		require.NoError(t, err)
+		assert.Equal(t, project.Origins, withTeam.Origins)
+		page, err := d.stmts.ListProjects(t.Context(), &database.ListOptions[domain.ProjectField]{
+			Filter: database.Equal(database.Col(domain.ProjectFieldID), project.ID),
+		})
+		require.NoError(t, err)
+		require.Len(t, page.Items, 1)
+		assert.Equal(t, project.Origins, page.Items[0].Origins)
 
 		listed, err := d.stmts.ListOrigins(t.Context(), &database.ListOptions[domain.OriginField]{
 			Filter: database.Equal(database.Col(domain.OriginFieldProjectID), project.ID),
@@ -38,6 +50,20 @@ func TestOriginsRoundTrip(t *testing.T) {
 			assert.Equal(t, want.Kind, listed.Items[i].Kind)
 			assert.Equal(t, project.ID, listed.Items[i].ProjectID)
 		}
+	})
+}
+
+func TestProjectWithoutOriginsReadsEmptyOrigins(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		project := newTestProject(uniqueProjectID(t))
+		project.Origins = nil
+		require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+		t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+
+		got, err := d.stmts.GetProjectByID(t.Context(), project.ID)
+		require.NoError(t, err)
+		assert.NotNil(t, got.Origins)
+		assert.Empty(t, got.Origins)
 	})
 }
 
