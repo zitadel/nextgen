@@ -241,12 +241,14 @@ func main() {
 		// leave the real pass a different starting point than a populated
 		// tree gives it: put every file back once the stubs exist.
 		originals := snapshotMethodsFiles(endpoints)
+		beforeExit = func() { restoreMethodsFiles(originals) }
 		bootstrapOgenOutput(moduleRoot, apiDir, func() {
 			allErrorFuncs := slices.Sorted(maps.Keys(errorMapping))
 			writeErrorResponses(endpoints, tmpl, errorMapping, statuses, openapiBasePath, true,
 				func(endpointOperation) []string { return allErrorFuncs })
 		})
 		restoreMethodsFiles(originals)
+		beforeExit = nil
 	}
 
 	// Step 4: Infer each service method's error set from its implementation,
@@ -408,7 +410,7 @@ func writeErrorResponses(
 			_, _ = fmt.Fprintf(os.Stderr,
 				"❌ No known error codes for %s (%s): none of %v resolve against the domain package.\n",
 				endpoint.operationID, endpoint.yamlPath, errFuncs)
-			os.Exit(1)
+			fail()
 		}
 
 		// Calculate relative path from endpoint directory to components/schemas/errors/
@@ -424,7 +426,7 @@ func writeErrorResponses(
 		customized, err := customizedStatuses(endpoint.yamlPath, endpoint.operationID)
 		if err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "❌ Error reading %s: %v\n", endpoint.yamlPath, err)
-			os.Exit(1)
+			fail()
 		}
 		byStatus := map[int][]ErrorCode{}
 		for _, errorCode := range errorCodes {
@@ -461,18 +463,18 @@ func writeErrorResponses(
 				ExamplePrefix: examplePrefix,
 			}); err != nil {
 				_, _ = fmt.Fprintf(os.Stderr, "❌ Error generating %s: %v\n", endpoint.operationID, err)
-				os.Exit(1)
+				fail()
 			}
 
 			filename := path.Join(errorsDir, fmt.Sprintf("%s-%s.yaml", endpoint.operationID, statusSlug(status)))
 			outputPath := filepath.Join(filepath.Dir(endpoint.yamlPath), filepath.FromSlash(filename))
 			if err := os.MkdirAll(filepath.Dir(outputPath), 0o755); err != nil {
 				_, _ = fmt.Fprintf(os.Stderr, "❌ Error creating %s: %v\n", filepath.Dir(outputPath), err)
-				os.Exit(1)
+				fail()
 			}
 			if err := os.WriteFile(outputPath, []byte(buf.String()), 0o644); err != nil {
 				_, _ = fmt.Fprintf(os.Stderr, "❌ Error writing %s: %v\n", outputPath, err)
-				os.Exit(1)
+				fail()
 			}
 			written[status] = filename
 		}
@@ -480,7 +482,7 @@ func writeErrorResponses(
 		defaultRef := strings.Repeat("../", depth) + "components/error-details.yaml"
 		if err := setErrorResponses(endpoint.yamlPath, endpoint.operationID, written, defaultRef); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "❌ Error updating %s: %v\n", endpoint.yamlPath, err)
-			os.Exit(1)
+			fail()
 		}
 		removeStaleErrorResponses(filepath.Dir(endpoint.yamlPath), endpoint.operationID, written)
 
@@ -498,7 +500,7 @@ func writeSharedResponses(tmpl *template.Template, errorMapping map[string]error
 	dir := filepath.Join(openapiBasePath, sharedResponsesDir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "❌ Error creating %s: %v\n", dir, err)
-		os.Exit(1)
+		fail()
 	}
 	for status, codes := range sharedResponses {
 		var errorCodes []ErrorCode
@@ -506,7 +508,7 @@ func writeSharedResponses(tmpl *template.Template, errorMapping map[string]error
 			info, ok := byCode[code]
 			if !ok {
 				_, _ = fmt.Fprintf(os.Stderr, "❌ Shared %d response names %s, which the domain package does not define\n", status, code)
-				os.Exit(1)
+				fail()
 			}
 			errorCodes = append(errorCodes, ErrorCode{Code: code, Filename: strings.ReplaceAll(code, ".", "-"), Message: info.message})
 		}
@@ -518,12 +520,12 @@ func writeSharedResponses(tmpl *template.Template, errorMapping map[string]error
 			ExamplePrefix: "../examples/errors/",
 		}); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "❌ Error generating the shared %d response: %v\n", status, err)
-			os.Exit(1)
+			fail()
 		}
 		path := filepath.Join(dir, sharedResponseName(status))
 		if err := os.WriteFile(path, []byte(buf.String()), 0o644); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "❌ Error writing %s: %v\n", path, err)
-			os.Exit(1)
+			fail()
 		}
 	}
 }
@@ -555,6 +557,19 @@ func reportUnlisted(unlisted map[string][]string) {
 		codes := slices.Compact(slices.Sorted(slices.Values(unlisted[key])))
 		fmt.Printf("   %s: %s\n", key, strings.Join(codes, ", "))
 	}
+}
+
+// beforeExit, when set, runs before the generator exits on a failure: the
+// placeholder pass sets it to put back the methods.yaml files it rewrote, so a
+// failure there never leaves them in its placeholder state.
+var beforeExit func()
+
+// fail exits the generator on a failure, after beforeExit.
+func fail() {
+	if beforeExit != nil {
+		beforeExit()
+	}
+	os.Exit(1)
 }
 
 // snapshotMethodsFiles reads every methods.yaml the endpoints live in.
@@ -662,7 +677,7 @@ func bootstrapOgenOutput(moduleRoot, apiDir string, writePlaceholderSpec func())
 			"❌ Bootstrapping recursively: a nested `go generate` re-entered this generator.\n"+
 				"   Check that the -run filters (%q, %q) still select only the directives they name.\n",
 			enumerDirective, ogenDirective)
-		os.Exit(1)
+		fail()
 	}
 
 	fmt.Println("🥾 The ogen output is missing: bootstrapping it so the module type-checks.")
@@ -693,7 +708,7 @@ func runDirectives(dir, filter, pattern string) {
 	cmd.Env = append(os.Environ(), bootstrapGuardEnv+"=1")
 	if err := cmd.Run(); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "❌ Bootstrap step `go generate -run %q %s` failed: %v\n", filter, pattern, err)
-		os.Exit(1)
+		fail()
 	}
 }
 

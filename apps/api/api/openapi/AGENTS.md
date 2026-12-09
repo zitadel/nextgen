@@ -74,8 +74,8 @@ taxonomy and producer contract:
   - Errors every operation answers alike are shared: `components/responses/`.
   - An operation's own are in `endpoints/**/errors/<operationId>-<status>.yaml`.
   - It fails on a mapping it cannot read; never hand-edit those `methods.yaml` entries.
-- Set `x-zitadel-status-override: true` on an error response whose handler answers a
-  code with another status than `internal/api`'s mapping; the generator keeps it.
+- Set `x-zitadel-status-override: true` on a hand-written error response its handler answers
+  with another status than `internal/api` maps; the code stays listed at its mapped status too.
 - `components/examples/errors/` holds one example per error code, also from
   `gen_openapi_errors`; the error sets `$ref` it so the bundle carries it once.
 - Never hand-edit either.

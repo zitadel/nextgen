@@ -70,3 +70,21 @@ func TestWriteSharedResponsesWritesOneGeneratedFilePerSharedStatus(t *testing.T)
 		}
 	}
 }
+
+func TestRestoreMethodsFilesPutsBackWhatTheSnapshotRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "methods.yaml")
+	if err := os.WriteFile(path, []byte("original\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	originals := snapshotMethodsFiles([]endpointOperation{{operationID: "getThing", yamlPath: path}})
+	if err := os.WriteFile(path, []byte("placeholder\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	restoreMethodsFiles(originals)
+
+	got, _ := os.ReadFile(path)
+	if string(got) != "original\n" {
+		t.Errorf("got %q, want the original back", got)
+	}
+}

@@ -253,3 +253,92 @@ func TestGeneratedFileTellsTheGeneratorsOutputFromHandWrittenFiles(t *testing.T)
 		}
 	}
 }
+
+func TestCustomizedStatusesRefusesAnOverrideOnAGeneratedReference(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, errorsDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, errorsDir, "getThing-not-found.yaml"), []byte(generatedHeader+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := `get:
+  operationId: getThing
+  responses:
+    '404':
+      $ref: errors/getThing-not-found.yaml
+      x-zitadel-status-override: true
+`
+	path := filepath.Join(dir, "methods.yaml")
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := customizedStatuses(path, "getThing"); err == nil {
+		t.Fatal("expected a refusal for an override on a generated reference")
+	}
+}
+
+func TestSetErrorResponsesRefusesToDropHandWrittenExamples(t *testing.T) {
+	src := `get:
+  operationId: getThing
+  responses:
+    '403':
+      description: Refused.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+          examples:
+            refused:
+              value:
+                code: thing.refused
+`
+	path := filepath.Join(t.TempDir(), "methods.yaml")
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := setErrorResponses(path, "getThing", map[int]string{403: "errors/getThing-forbidden.yaml"}, "../../components/error-details.yaml")
+	if err == nil {
+		t.Fatal("expected a refusal to replace an entry with hand-written examples")
+	}
+}
+
+func TestOperationResponsesRefusesAnEntryItCannotRead(t *testing.T) {
+	for name, line := range map[string]string{
+		"a flow-style entry":            "    '404': {$ref: errors/getThing-not-found.yaml}",
+		"a key with a trailing comment": "    '404': # not found",
+	} {
+		t.Run(name, func(t *testing.T) {
+			lines := strings.Split("get:\n  operationId: getThing\n  responses:\n"+line+"\n", "\n")
+			if _, _, _, _, err := operationResponses(lines, "getThing"); err == nil {
+				t.Fatal("expected a refusal")
+			}
+		})
+	}
+}
+
+func TestOperationResponsesIgnoresAnOperationIDNamedInALink(t *testing.T) {
+	src := `get:
+  operationId: getThing
+  responses:
+    '200':
+      description: The thing.
+post:
+  operationId: makeThing
+  responses:
+    '201':
+      description: Made.
+      links:
+        theThing:
+          operationId: getThing
+`
+	start, _, _, _, err := operationResponses(strings.Split(src, "\n"), "getThing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if start != 2 {
+		t.Errorf("got the responses at line %d, want those of getThing at line 2", start)
+	}
+}

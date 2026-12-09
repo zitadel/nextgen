@@ -95,7 +95,7 @@ func (e responseEntry) generatedRef(dir, operationID string) bool {
 // and is left as written. Only a reference to the shared error details, or to
 // a file this generator wrote, counts as plain and is replaced: its examples
 // are written again for every error code the status lists.
-func (e responseEntry) customized(dir, operationID string) bool {
+func (e responseEntry) customized(dir, operationID string) (bool, error) {
 	text := strings.Join(e.lines, "\n")
 	var parsed map[string]struct {
 		Override bool           `yaml:"x-zitadel-status-override"`
@@ -106,24 +106,49 @@ func (e responseEntry) customized(dir, operationID string) bool {
 		} `yaml:"content"`
 	}
 	if err := yaml.Unmarshal([]byte(text), &parsed); err != nil {
-		return true
+		return true, nil
 	}
-	for _, response := range parsed {
+	for key, response := range parsed {
+		if response.Override && response.Ref != "" && generatedFile(dir, operationID, response.Ref) {
+			return false, fmt.Errorf("operation %s, %s: x-zitadel-status-override marks a response written by hand, not a reference to a generated one", operationID, key)
+		}
 		if response.Override || len(response.Headers) > 0 {
-			return true
+			return true, nil
 		}
 		if response.Ref != "" {
 			if !generatedFile(dir, operationID, response.Ref) {
-				return true
+				return true, nil
 			}
 			continue
 		}
 		for mediaType, media := range response.Content {
 			if mediaType != "application/json" {
-				return true
+				return true, nil
 			}
 			ref, _ := media.Schema["$ref"].(string)
 			if len(media.Schema) != 1 || !strings.HasSuffix(ref, "error-details.yaml") {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// examples reports whether the entry carries hand-written examples, which a
+// reference to the generated response cannot keep.
+func (e responseEntry) examples() bool {
+	var parsed map[string]struct {
+		Content map[string]struct {
+			Examples map[string]any `yaml:"examples"`
+			Example  any            `yaml:"example"`
+		} `yaml:"content"`
+	}
+	if err := yaml.Unmarshal([]byte(strings.Join(e.lines, "\n")), &parsed); err != nil {
+		return false
+	}
+	for _, response := range parsed {
+		for _, media := range response.Content {
+			if len(media.Examples) > 0 || media.Example != nil {
 				return true
 			}
 		}
@@ -182,8 +207,18 @@ func operationResponses(lines []string, operationID string) (start, end, base in
 				break
 			}
 		}
+		// The operation's own fields sit at the indent of its first one; an
+		// operationId deeper down (a response link's) names another operation.
+		fieldIndent := -1
 		for j := i + 1; j < next; j++ {
-			if m := operationIDLine.FindStringSubmatch(lines[j]); m != nil && m[2] == operationID {
+			trimmed := strings.TrimSpace(lines[j])
+			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+				continue
+			}
+			if fieldIndent < 0 {
+				fieldIndent = indent(lines[j])
+			}
+			if m := operationIDLine.FindStringSubmatch(lines[j]); m != nil && m[2] == operationID && len(m[1]) == fieldIndent {
 				operationStart, operationEnd, base = i, next, len(m[1])
 			}
 		}
@@ -231,6 +266,9 @@ func operationResponses(lines []string, operationID string) (start, end, base in
 			entries = append(entries, e)
 			continue
 		}
+		if trimmed := strings.TrimSpace(line); trimmed != "" && !strings.HasPrefix(trimmed, "#") && indent(line) == base+2 {
+			return 0, 0, 0, nil, fmt.Errorf("operation %s: cannot read the response entry %q: write each status on a line of its own, with no comment after it", operationID, trimmed)
+		}
 		pending = append(pending, line)
 	}
 	// Comments after the last entry stay where they are, as an entry of their
@@ -272,7 +310,11 @@ func customizedStatuses(path, operationID string) (map[int]coverage, error) {
 		if convErr != nil {
 			continue
 		}
-		if !e.customized(dir, operationID) {
+		isCustom, err := e.customized(dir, operationID)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		if !isCustom {
 			continue
 		}
 		var node any
@@ -404,6 +446,9 @@ func setErrorResponses(path, operationID string, written map[int]string, default
 		case e.key == "default":
 			previousDefault = &entries[i]
 		case isStatus == nil && written[status] != "":
+			if e.examples() {
+				return fmt.Errorf("%s: operation %s, %d: the generated response replaces this entry's hand-written examples; remove them, or give the response a schema of its own", path, operationID, status)
+			}
 			out = append(out, reference(fmt.Sprintf("'%d'", status), written[status], &entries[i])...)
 			placed[status] = true
 		case generated[e.key] || e.generatedRef(filepath.Dir(path), operationID):
