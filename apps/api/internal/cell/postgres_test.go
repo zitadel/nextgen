@@ -229,3 +229,29 @@ func TestOutboxQueuesDurablyAndSendsEachEventOnce(t *testing.T) {
 		assert.Equal(t, fmt.Sprintf("evt_%04d", i), id, "in the order queued")
 	}
 }
+
+// TestARequestThatWentAwayDoesNotHideAPlacement: a request cancelled while
+// its project is placed leaves the placement for the next one, not its own
+// cancellation for placementRetry.
+func TestARequestThatWentAwayDoesNotHideAPlacement(t *testing.T) {
+	ctx := context.Background()
+	dsn, admin := migratedDSN(t)
+	const id = "proj_cellpg_cancelled"
+	_, err := admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, jurisdiction) VALUES ($1, 'Cancelled', 'us1', 'US')`, id)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DELETE FROM zitadel_nextgen.project_registry WHERE project_id = $1`, id)
+	})
+	p := newPlatform(Config{Self: "us1", PlatformDSN: dsn, PlatformPrimaryDSN: dsn})
+	p.probeLoop.Do(func() {})
+	p.state.Store(&platformState{replicaOK: true, primaryOK: true, primaryKnown: true, probedAt: time.Now()})
+
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	_, _, _ = p.Placement(gone, id)
+
+	pl, found, err := p.Placement(ctx, id)
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Equal(t, "us1", pl.Cell)
+}

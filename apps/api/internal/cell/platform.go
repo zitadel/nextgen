@@ -756,7 +756,9 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 		return e.pl, e.found, e.err
 	}
 	src := p.lastSource()
-	rctx, cancel := context.WithTimeout(ctx, PlatformReadTimeout)
+	// Not cancelled with the request: its answer is kept for the others, so
+	// a caller that went away must not leave its cancellation there.
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), PlatformReadTimeout)
 	defer cancel()
 	open := p.replicaPool
 	if src.Primary {
