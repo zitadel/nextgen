@@ -87,7 +87,7 @@ export async function loadPatchContext(
 export async function configuredIssuer(folder: Folder): Promise<string | undefined> {
   return Environment.resolve({
     servers: ZitadelRuntime,
-    cwd: folder.rootDir,
+    folder: folder,
     env: {},
   }).then(
     ({ values }) => {

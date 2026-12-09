@@ -3,6 +3,7 @@ import { ZitadelRuntime } from "@/lib/server";
 import { Environment } from "@/lib/environment";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { WizardStep } from "@/lib/wizard";
+import { Folder } from "@/lib/folder";
 
 /**
  * What a Project with no development issuer is refused for.
@@ -58,7 +59,7 @@ export class ReadIssuer extends WizardStep<"issuer", Fact<"issuer">, Needs> {
   async run(needs: Needs): Promise<Fact<"issuer">> {
     const environment = await Environment.resolve({
       servers: ZitadelRuntime,
-      cwd: this.deps.cwd,
+      folder: Folder.of(this.deps.cwd),
       env: this.deps.env,
       serverFlag: needs.flags.server,
       envName: needs.flags.env,

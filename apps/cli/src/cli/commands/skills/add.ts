@@ -34,7 +34,7 @@ export default class SkillsAdd extends Telemetered(Previewable(BaseCommand)) {
    */
   protected async preview(): Promise<CommandResult> {
     const skills = await Skills.bundled(this.config.root);
-    const dirs = await Skills.dirs(this.cwd);
+    const dirs = await Skills.dirs(this.folder);
     const result = dryRunResult({
       verb: "add",
       topic: "skills",
@@ -74,10 +74,10 @@ export default class SkillsAdd extends Telemetered(Previewable(BaseCommand)) {
    */
   protected async apply(): Promise<CommandResult> {
     const skills = await Skills.bundled(this.config.root);
-    const dirs = await Skills.dirs(this.cwd);
+    const dirs = await Skills.dirs(this.folder);
     await Skills.add({
       packageRoot: this.config.root,
-      projectDir: this.cwd,
+      folder: this.folder,
       skills,
       dirs,
     });

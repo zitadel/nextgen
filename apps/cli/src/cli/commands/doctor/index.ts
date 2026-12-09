@@ -519,7 +519,7 @@ async function runEnvironmentChecks(input: {
   }
   const resolved = await Environment.resolve({
     servers: ZitadelRuntime,
-    cwd: input.cwd,
+    folder: Folder.of(input.cwd),
     env: input.env,
     envName: input.envName,
     envFile: input.envFile,
@@ -850,7 +850,7 @@ export default class Doctor extends Telemetered(
       projectId !== undefined &&
       (await Environment.resolve({
         servers: ZitadelRuntime,
-        cwd: this.cwd,
+        folder: this.folder,
         env: this.env,
       }).then(
         (environment) => {
@@ -866,7 +866,7 @@ export default class Doctor extends Telemetered(
       (await this.folder.stat(".env.development.local")) !== undefined &&
       (await Environment.resolve({
         servers: ZitadelRuntime,
-        cwd: dirname(developmentEnvFile),
+        folder: Folder.of(dirname(developmentEnvFile)),
         env: {},
         envFile: developmentEnvFile,
       }).then(
