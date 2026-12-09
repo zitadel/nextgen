@@ -563,7 +563,7 @@ async function runEnvironmentChecks(input: {
         }
         const project = await createZitadelClient({
           userAgent: Runtime.current().userAgent(),
-          baseUrl: server,
+          baseUrl: await LocalRuntime.addressFor(input.cwd, server),
           token,
           signal: input.signal,
         }).getProject(projectId);

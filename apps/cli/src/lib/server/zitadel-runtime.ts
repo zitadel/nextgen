@@ -632,6 +632,31 @@ export class LocalRuntime extends ZitadelRuntime {
   }
 
   /**
+   * The address to send a credential to for a server the user named. When the
+   * address names the local server the nearest record holds, and that server
+   * runs and is known to be it, the answer is the address the server was
+   * recorded at. Any other spelling of that name, such as `localhost`, can
+   * reach another program listening on `[::1]`. Any other address comes back
+   * as it is.
+   *
+   * @param cwd - The project folder.
+   * @param address - The server as the user named it.
+   * @returns The address to connect to.
+   */
+  static async addressFor(cwd: string, address: string): Promise<string> {
+    const nearest = await LocalRuntime.readNearest(cwd);
+    if (
+      nearest !== undefined &&
+      LocalRuntime.same(nearest.runtime.server_url, address) &&
+      (await LocalRuntime.isRecordedServerOurs(nearest.runtime))
+    ) {
+      return nearest.runtime.server_url;
+    } else {
+      return address;
+    }
+  }
+
+  /**
    * Whether two addresses name the same local server.
    *
    * @param a - One address.

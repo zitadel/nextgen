@@ -449,7 +449,6 @@ export default class Status extends Telemetered(ProjectCommand) {
             return this.connect({
               prompt: false,
               timeoutMs: PRESENCE_PROBE_TIMEOUT_MS,
-              server: localIsOurs ? server.runtime?.server_url : undefined,
             });
           })
         : "unknown";
