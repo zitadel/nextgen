@@ -30,6 +30,12 @@ export interface SessionChangeDetail {
   readonly change: SessionChange;
 }
 
+declare global {
+  interface DocumentEventMap {
+    "zitadel-session-changed": CustomEvent<SessionChangeDetail | null>;
+  }
+}
+
 /**
  * The parts a {@link SessionBroadcast} works with.
  */

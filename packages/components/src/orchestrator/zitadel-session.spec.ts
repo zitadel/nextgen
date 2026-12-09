@@ -2,7 +2,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it as base } from "vi
 
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import {
+  configureZitadel,
+  _resetConfigForTesting,
+  ZITADEL_SESSION_CHANGED_EVENT,
+} from "@zitadel/api/config";
 
 import "./zitadel-session.js";
 import type { ZitadelSession } from "./zitadel-session.js";
@@ -272,7 +276,7 @@ describe("<zitadel-session>", () => {
     await flush(element);
 
     sessionStatus = 200;
-    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
     await flush(element);
 
     expect(element.shadowRoot?.querySelector(".error")).toBeNull();
@@ -286,7 +290,7 @@ describe("<zitadel-session>", () => {
     await flush(element);
 
     sessionStatus = 500;
-    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
     await flush(element);
 
     expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
@@ -314,7 +318,7 @@ describe("<zitadel-session>", () => {
     await flush(element);
 
     currentEmail = "carol@acme.com";
-    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
     await flush(element);
 
     expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
@@ -330,7 +334,7 @@ describe("<zitadel-session>", () => {
     await flush(element);
 
     sessionStatus = 401;
-    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
     await flush(element);
 
     expect(element.shadowRoot?.querySelector(".error")).toBeNull();
@@ -341,7 +345,7 @@ describe("<zitadel-session>", () => {
     await flush(element);
 
     sessionStatus = 401;
-    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
     await flush(element);
 
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();

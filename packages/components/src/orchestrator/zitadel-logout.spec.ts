@@ -1,5 +1,9 @@
 import { applySession, clearSession, setupMockHandlers } from "@zitadel/api-mock";
-import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import {
+  configureZitadel,
+  _resetConfigForTesting,
+  ZITADEL_SESSION_CHANGED_EVENT,
+} from "@zitadel/api/config";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -197,10 +201,10 @@ describe("<zitadel-logout>", () => {
     await element.updateComplete;
 
     clearSession();
-    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
     await flush(element);
     signIn();
-    document.dispatchEvent(new CustomEvent("zitadel-session-changed"));
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
     await flush(element);
 
     expect(shadowQuery<HTMLButtonElement>(element, ".trigger").getAttribute("aria-expanded")).toBe(

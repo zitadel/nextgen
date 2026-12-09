@@ -490,6 +490,9 @@ document.addEventListener("zitadel-session-changed", (event) => {
 });
 ```
 
+In TypeScript, `event.detail` is typed once the package is imported; the
+detail type is `SessionChangeDetail` from `@zitadel/components/events`.
+
 A `null` detail means the tab was in the Back button's cache and may have
 missed a sign-out, so the example above does not redirect on it. To catch that
 case, check the session again before you decide, for example with your SDK's

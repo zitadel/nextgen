@@ -5321,10 +5321,26 @@
             "text": "[\n  \"zitadel-flow-complete\",\n  \"zitadel-flow-error\",\n  \"zitadel-flow-input\",\n  \"zitadel-flow-redirect\",\n  \"zitadel-flow-step\",\n  \"zitadel-session-error\",\n  \"zitadel-signout\",\n]"
           },
           "default": "[ \"zitadel-flow-complete\", \"zitadel-flow-error\", \"zitadel-flow-input\", \"zitadel-flow-redirect\", \"zitadel-flow-step\", \"zitadel-session-error\", \"zitadel-signout\", ]",
-          "description": "Every widget event the `@zitadel/components` elements dispatch.\n\n`events.spec.ts` scans this package's source and fails when an element\ndispatches a `zitadel-*` event missing here, or one listed here is no longer\ndispatched. `@zitadel/sdk-core` checks its SPA event contract against this\nlist, so a new event fails there until every SDK wires it."
+          "description": "Every widget event the `@zitadel/components` elements dispatch.\n\n`events.spec.ts` scans this package's source and fails when an element\ndispatches a `zitadel-*` event missing here, or one listed here is no longer\ndispatched. `@zitadel/sdk-core` checks its SPA event contract against this\nlist, so a new event fails there until every SDK wires it.\n\n`zitadel-session-changed` is not listed: it fires on `document`, not on an\nelement, so no SDK wires it as a widget event. Its detail is\nSessionChangeDetail."
         }
       ],
       "exports": [
+        {
+          "kind": "js",
+          "name": "SessionChange",
+          "declaration": {
+            "name": "SessionChange",
+            "module": "./session/broadcast.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionChangeDetail",
+          "declaration": {
+            "name": "SessionChangeDetail",
+            "module": "./session/broadcast.js"
+          }
+        },
         {
           "kind": "js",
           "name": "DISPATCHED_EVENTS",
@@ -6138,6 +6154,22 @@
           "declaration": {
             "name": "ThemeMode",
             "module": "./orchestrator/index.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionChange",
+          "declaration": {
+            "name": "SessionChange",
+            "module": "./events.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionChangeDetail",
+          "declaration": {
+            "name": "SessionChangeDetail",
+            "module": "./events.js"
           }
         }
       ]
