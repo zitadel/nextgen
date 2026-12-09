@@ -117,6 +117,10 @@ const MARK: Readonly<Record<StageStatus, string>> = {
   pending: "pending",
 };
 
+/** A table cell: backslashes first, then pipes, so text cannot end a cell or a row early. */
+export const cell = (text: string): string =>
+  text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+
 export function renderMarkdown(rows: ReadonlyArray<RunRow>): string {
   const lines = [
     "# Story harness report",
@@ -128,7 +132,7 @@ export function renderMarkdown(rows: ReadonlyArray<RunRow>): string {
     ...rows.flatMap((row) =>
       row.stages.map(
         (stage) =>
-          `| ${row.journey} | ${row.scenario} | ${row.run} | ${stage.stage}. ${stage.title} | ${MARK[stage.status]} | ${stage.status === "pending" ? "" : stage.picked} | ${stage.why.replace(/\|/g, "\\|").replace(/\n/g, " ")} |`,
+          `| ${cell(row.journey)} | ${cell(row.scenario)} | ${cell(row.run)} | ${stage.stage}. ${cell(stage.title)} | ${MARK[stage.status]} | ${stage.status === "pending" ? "" : cell(stage.picked)} | ${cell(stage.why)} |`,
       ),
     ),
     "",
@@ -140,7 +144,7 @@ export function renderMarkdown(rows: ReadonlyArray<RunRow>): string {
     "| --- | --- | --- | --- | --- |",
     ...rates(rows).map(
       (rate) =>
-        `| ${rate.scenario} | ${rate.named ? "yes" : "no"} | ${rate.runs} | ${percent(rate.picked, rate.runs)} | ${percent(rate.finished, rate.runs)} |`,
+        `| ${cell(rate.scenario)} | ${rate.named ? "yes" : "no"} | ${rate.runs} | ${percent(rate.picked, rate.runs)} | ${percent(rate.finished, rate.runs)} |`,
     ),
     "",
   ];
