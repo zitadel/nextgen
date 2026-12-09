@@ -73,6 +73,8 @@ import {
   writeRuntimeMetadata,
 } from "./local";
 import { PsLocalServers } from "./local/processes";
+import { homedir } from "node:os";
+import { ancestors } from "@/lib/paths";
 import { isLoopbackHost } from "./host";
 
 /** What a runtime is, as telemetry and decisions bucket it. */
@@ -645,15 +647,16 @@ export class LocalRuntime extends ZitadelRuntime {
    * @returns The address to connect to.
    */
   static async addressFor(cwd: string, address: string): Promise<string> {
-    if (isLoopbackHost(new URL(address).hostname)) {
-      const nearest = await LocalRuntime.readNearest(cwd).catch(() => {
-        return undefined;
-      });
-      if (nearest !== undefined && LocalRuntime.same(nearest.runtime.server_url, address)) {
-        return nearest.runtime.server_url;
-      } else {
-        return address;
+    if (URL.canParse(address) && isLoopbackHost(new URL(address).hostname)) {
+      for (const dir of ancestors(cwd, homedir())) {
+        const runtime = await readRuntimeMetadata(dir).catch(() => {
+          return undefined;
+        });
+        if (runtime !== undefined && LocalRuntime.same(runtime.server_url, address)) {
+          return runtime.server_url;
+        }
       }
+      return address;
     } else {
       return address;
     }

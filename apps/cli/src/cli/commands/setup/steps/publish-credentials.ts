@@ -2,6 +2,7 @@ import { type ConnectionSlug, credentialVariables, providerOf } from "@zitadel/c
 
 import type { Fact, SetupServices, SsoAnswer } from "@/cli/commands/setup/shared";
 import { createZitadelClient, VariableService, VariableWrite } from "@/lib/backend";
+import { LocalRuntime } from "@/lib/server";
 import {
   publishClientId,
   type PublishState,
@@ -23,7 +24,7 @@ type Needs = Fact<"answers" | "project">;
 /**
  * What the step is given by the command.
  */
-type Deps = Pick<SetupServices, "dryRun" | "signal" | "suggest">;
+type Deps = Pick<SetupServices, "cwd" | "dryRun" | "signal" | "suggest">;
 
 /**
  * Stores each provider's client id and secret in the project's variables.
@@ -92,7 +93,7 @@ export class PublishCredentials extends WizardStep<
         : new VariableService(
             createZitadelClient({
               userAgent: Runtime.current().userAgent(),
-              baseUrl: answers.server,
+              baseUrl: await LocalRuntime.addressFor(this.deps.cwd, answers.server),
               token: project.project_secret,
               signal: this.deps.signal,
             }),
