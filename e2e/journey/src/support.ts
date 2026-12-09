@@ -152,7 +152,21 @@ export async function gotoLogin(page: Page): Promise<void> {
 }
 
 export async function expectSignedIn(page: Page): Promise<void> {
-  await expect(page).toHaveURL(profileUrl, { timeout: 30_000 });
+  // Poll: SPA handoffs (and WebAuthn redirects through the remote https
+  // edge) can briefly report an empty URL while the document swaps.
+  await expect
+    .poll(
+      () => {
+        try {
+          const url = page.url();
+          return Boolean(url) && profileUrl.test(url);
+        } catch {
+          return false;
+        }
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
   await expect(signedInLocator(page).first()).toBeVisible({ timeout: 30_000 });
 }
 

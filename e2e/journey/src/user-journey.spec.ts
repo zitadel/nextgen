@@ -120,26 +120,30 @@ if (preset === "passkey-first" && process.env.JOURNEY_ENABLE_PASSKEY !== "0") {
 
     await logout(page);
 
-    // Returning user: discoverable-credential one-tap. Passkey-first may
-    // auto-start the ceremony (auto_action / auto-issued challenge) and
-    // leave for /profile before a click is possible — wait for either the
-    // entry action or the signed-in surface, and only drive the helper while
-    // login is still up. The single-button entry regression is covered on
-    // the fresh visit above.
+    // Returning user: discoverable-credential one-tap. Prefer auto_action /
+    // auto-issued challenge completing to /profile without a click — a click
+    // that races an in-flight ceremony can blank the SPA (seen on
+    // remote/react behind the https edge). Only drive the helper when the
+    // entry action is still up after that window. Fresh-visit single-button
+    // regression is covered above.
     await gotoLogin(page);
-    await expect
-      .poll(
-        async () =>
-          profileUrl.test(page.url()) ||
-          (loginUrl.test(page.url()) &&
-            (await passkeyButtons
-              .first()
-              .isVisible()
-              .catch(() => false))),
-        { timeout: 30_000 },
-      )
-      .toBe(true);
-    if (loginUrl.test(page.url())) {
+    let autoSignedIn = false;
+    try {
+      await expect
+        .poll(
+          () => {
+            const url = page.url();
+            return Boolean(url) && profileUrl.test(url);
+          },
+          { timeout: 20_000 },
+        )
+        .toBe(true);
+      autoSignedIn = true;
+    } catch {
+      // Auto-start did not finish; fall through to the entry action.
+    }
+    if (!autoSignedIn) {
+      await expect(passkeyButtons.first()).toBeVisible({ timeout: 15_000 });
       await loginWithPasskey(page);
     }
     await expectSignedIn(page);
