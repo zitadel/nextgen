@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -38,6 +38,15 @@ describe("NuxtDetector", () => {
       Folder.of(await project(dir, { dirs: ["app", "pages"] })),
     );
     expect(facts?.appDir).toBe("app");
+  });
+
+  it("reports appDir '.' when the root pages/ is a link to a folder elsewhere", async ({ dir }) => {
+    const root = await project(dir, { dirs: ["shared"] });
+    await symlink(join(root, "shared"), join(root, "pages"));
+
+    const facts = await new NuxtDetector().detect(Folder.of(root));
+
+    expect(facts?.appDir).toBe(".");
   });
 
   it.for(["pages", "plugins", "layouts", "middleware", "assets"])(

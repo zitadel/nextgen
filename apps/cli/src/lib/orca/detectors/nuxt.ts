@@ -51,12 +51,14 @@ async function detectSrcDir(folder: Folder): Promise<string> {
 }
 
 /**
- * Whether `path` is a folder.
+ * Whether a folder is at `path`. A link counts as one, wherever it points: the folder is the
+ * user's own layout, and the link itself is only looked at, never read through.
  *
  * @param folder - The folder the path is in.
  * @param path - The path to look at, relative to the folder.
- * @returns Whether a folder is there.
+ * @returns Whether a folder or a link is there.
  */
 async function dirExists(folder: Folder, path: string): Promise<boolean> {
-  return (await folder.stat(path))?.isDirectory === true;
+  const entry = await folder.stat(path);
+  return entry?.isDirectory === true || entry?.isLink === true;
 }

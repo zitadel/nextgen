@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -34,6 +34,13 @@ async function installNext(dir: string, version: string): Promise<void> {
 describe("NextDetector", () => {
   it("declares the next framework id", () => {
     expect(detector.framework).toBe("next");
+  });
+
+  it("detects a top-level app/ that is a link to a folder elsewhere", async ({ dir }) => {
+    await writeNextPackageJson(dir);
+    await mkdir(join(dir, "shared"));
+    await symlink(join(dir, "shared"), join(dir, "app"));
+    expect((await detector.detect(Folder.of(dir)))?.appDir).toBe("app");
   });
 
   it("detects a top-level app/ project with default port and issuer", async ({ dir }) => {

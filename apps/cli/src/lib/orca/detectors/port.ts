@@ -1,4 +1,6 @@
-import type { Folder } from "@/lib/folder";
+import { join } from "node:path";
+
+import { File, type Folder } from "@/lib/folder";
 
 import type { PackageJson } from "./package-json";
 
@@ -37,7 +39,7 @@ export async function detectDevPort(folder: Folder, pkg: PackageJson): Promise<n
 async function portFromEnvFile(folder: Folder): Promise<number | undefined> {
   for (const candidate of [".env.local", ".env"]) {
     try {
-      const contents = (await folder.readIfExists(candidate)) ?? "";
+      const contents = (await File.of(join(folder.rootDir, candidate)).readIfExists()) ?? "";
       const match = contents.match(/^\s*PORT\s*=\s*(\d+)/m);
       const rawPort = match?.[1];
       if (rawPort) {

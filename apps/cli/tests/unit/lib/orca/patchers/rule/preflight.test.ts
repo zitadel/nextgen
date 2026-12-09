@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -271,6 +271,23 @@ describe("NextPatcher's request boundary", () => {
     "app/layout.tsx": "export default function Layout() {}\n",
   };
   const MIDDLEWARE = "export function middleware() {}\n";
+
+  it("refuses a middleware.ts that is a link to a file outside the project", async ({ dir }) => {
+    const cwd = await project(dir, { ...NEXT_APP, "elsewhere/shared.ts": MIDDLEWARE });
+    await symlink(join(cwd, "elsewhere/shared.ts"), join(cwd, "middleware.ts"));
+
+    await expect(
+      new NextPatcher().patch(ctxFor("next", "app", 16), {
+        folder: Folder.of(cwd),
+        dryRun: false,
+        force: true,
+      }),
+    ).rejects.toMatchObject({
+      code: "E_CONFLICT",
+      details: { path: "middleware.ts", writes: "proxy.ts" },
+    });
+    expect(existsSync(join(cwd, "proxy.ts"))).toBe(false);
+  });
 
   it("refuses a middleware.ts beside the proxy.ts Next 16 gets, even with --force", async ({
     dir,

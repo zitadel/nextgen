@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -79,6 +79,12 @@ describe("detectDevPort", () => {
   it("reads the port from .env.local when the dev script has none", async ({ dir }) => {
     await writeFile(join(dir, ".env.local"), "PORT=5500\n");
     expect(await detectDevPort(Folder.of(dir), { scripts: { dev: "next dev" } })).toBe(5500);
+  });
+
+  it("reads the port from a .env that is a link to a file elsewhere", async ({ dir }) => {
+    await writeFile(join(dir, "shared.env"), "PORT=5900\n");
+    await symlink(join(dir, "shared.env"), join(dir, ".env"));
+    expect(await detectDevPort(Folder.of(dir), {})).toBe(5900);
   });
 
   it("reads the port from .env when .env.local is absent", async ({ dir }) => {

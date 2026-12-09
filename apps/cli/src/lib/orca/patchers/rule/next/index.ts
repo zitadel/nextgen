@@ -80,7 +80,8 @@ export class NextPatcher extends AbstractRulePatcher {
       for (const name of names) {
         for (const extension of BOUNDARY_EXTENSIONS) {
           const path = join(dir, `${name}.${extension}`);
-          if (path !== target && (await folder.stat(path))?.isFile === true) {
+          const entry = path === target ? undefined : await folder.stat(path);
+          if (entry?.isFile === true || entry?.isLink === true) {
             throw boundaryConflict(path, target, unknownVersion);
           }
         }
