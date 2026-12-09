@@ -24,9 +24,11 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    # 4.11 added datadog_integration_aws_account_ccm_config, the only
+    # resource that registers a CUR 2.0 (Data Exports) report.
     datadog = {
       source  = "DataDog/datadog"
-      version = "~> 3.80"
+      version = "~> 4.11"
     }
   }
 }
@@ -166,19 +168,21 @@ resource "datadog_integration_aws_account" "this" {
 }
 
 # The CUR 2.0 export of the organization. Every member account's cost comes
-# through it; new accounts are included on their own.
-resource "datadog_aws_cur_config" "this" {
-  account_id    = var.account_id
-  bucket_name   = local.cur.bucket
-  bucket_region = local.cur.region
-  report_prefix = local.cur.prefix
-  report_name   = local.cur.name
+# through it. datadog_aws_cur_config only registers legacy CUR reports
+# (Datadog looks them up with cur:DescribeReportDefinitions, where a Data
+# Export never appears), so CUR 2.0 goes through the account's CCM config.
+resource "datadog_integration_aws_account_ccm_config" "this" {
+  aws_account_config_id = datadog_integration_aws_account.this.id
 
-  account_filters {
-    include_new_accounts = true
+  ccm_config {
+    data_export_configs {
+      report_type   = "CUR2.0"
+      report_name   = local.cur.name
+      report_prefix = local.cur.prefix
+      bucket_name   = local.cur.bucket
+      bucket_region = local.cur.region
+    }
   }
-
-  depends_on = [datadog_integration_aws_account.this]
 }
 
 variable "account_id" {

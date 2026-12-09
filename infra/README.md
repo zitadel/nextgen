@@ -37,7 +37,7 @@ infra/
     modules/aurora-monitors   replication lag, RPO lag, writer changes, commit latency, connections, fail closed
     modules/aurora-catalog    Software Catalog datastores per database (cp, eu1, us1); APM links zitadel.server to them
     org/                      the management account for Cloud Cost only: a billing-read role, the
-                              account registration (billing metrics only) and the CUR config
+                              account registration (billing metrics only) and the CUR 2.0 config (provider 4.x)
     preview/, prod/
 ```
 
