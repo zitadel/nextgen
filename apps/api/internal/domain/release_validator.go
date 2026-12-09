@@ -16,13 +16,26 @@ import (
 // collision or a passkey registration raises user_already_exists, so a typed
 // sign-in never takes it. The engine never raises user_not_found under
 // register (dispatchChallenges).
+//
+// entered are the outcomes that change the other purpose to this one. The
+// engine changes the purpose whether or not the flow has an entry step for
+// it. The two entries are each other's other purpose.
 var mfaFlowNeeds = []struct {
 	purpose FlowDefinitionPurpose
 	kind    FlowActionKind
 	skipped []string
+	entered []string
 }{
-	{FlowDefinitionPurposeLogin, FlowActionKindPasskey, []string{FlowImplicitOutcomeUserNotFound, FlowImplicitOutcomeSSOUserNotFound, FlowImplicitOutcomeUserAlreadyExists}},
-	{FlowDefinitionPurposeRegister, FlowActionKindPasskeyRegister, []string{FlowImplicitOutcomeUserAlreadyExists, FlowImplicitOutcomeUserNotFound}},
+	{
+		FlowDefinitionPurposeLogin, FlowActionKindPasskey,
+		[]string{FlowImplicitOutcomeUserNotFound, FlowImplicitOutcomeSSOUserNotFound, FlowImplicitOutcomeUserAlreadyExists},
+		[]string{FlowImplicitOutcomeUserAlreadyExists},
+	},
+	{
+		FlowDefinitionPurposeRegister, FlowActionKindPasskeyRegister,
+		[]string{FlowImplicitOutcomeUserAlreadyExists, FlowImplicitOutcomeUserNotFound},
+		[]string{FlowImplicitOutcomeUserNotFound, FlowImplicitOutcomeSSOUserNotFound},
+	},
 }
 
 // ValidateRelease checks the rules that hold between a release's revisions.
@@ -214,17 +227,36 @@ func validateReleaseMFASchema(objectType string, document *jsonschema.Schema, fl
 
 // validateReleaseMFAFlow requires each purpose in mfaFlowNeeds that the flow
 // serves to reach a step with the purpose's passkey action. One path is
-// enough.
+// enough. A flow without an entry step for the purpose still serves it when
+// a step routes an outcome that changes to the purpose.
 //
 // TODO(#3757): the refusal holds while the flow definition has to provide the
 // passkey step. Narrow or remove it if the engine provides the step.
 func validateReleaseMFAFlow(flow *FlowDefinition) error {
-	for _, need := range mfaFlowNeeds {
-		entry, ok := flow.Purposes[need.purpose]
-		if !ok {
+	for i, need := range mfaFlowNeeds {
+		var entries []string
+		other := mfaFlowNeeds[1-i]
+		if entry, ok := flow.Purposes[need.purpose]; ok {
+			entries = []string{entry}
+		} else if otherEntry, ok := flow.Purposes[other.purpose]; ok {
+			// Only a step under the other purpose changes to this one, and
+			// a purpose on the transition wins over the change.
+			under := flowStepsWithinPurpose(flow, []string{otherEntry}, other.skipped)
+			for _, step := range flow.Steps {
+				if _, ok := under[step.Name]; !ok {
+					continue
+				}
+				for _, outcome := range need.entered {
+					if t, ok := step.Transitions[outcome]; ok && t.IsCurrentFlow() && t.Purpose == nil {
+						entries = append(entries, flow.TransitionTarget(t))
+					}
+				}
+			}
+		}
+		if len(entries) == 0 {
 			continue
 		}
-		reachable := flowStepsWithinPurpose(flow, entry, need.skipped)
+		reachable := flowStepsWithinPurpose(flow, entries, need.skipped)
 		// The error lists the steps that count, because the walk skips
 		// transitions that a flow author sees as part of the purpose.
 		var counted []string
@@ -245,9 +277,9 @@ func validateReleaseMFAFlow(flow *FlowDefinition) error {
 	return nil
 }
 
-// flowStepsWithinPurpose returns the steps that entry reaches without the
+// flowStepsWithinPurpose returns the steps that entries reach without the
 // skipped outcomes and without leaving the purpose or the flow.
-func flowStepsWithinPurpose(flow *FlowDefinition, entry string, skipped []string) map[string]struct{} {
+func flowStepsWithinPurpose(flow *FlowDefinition, entries []string, skipped []string) map[string]struct{} {
 	adj := make(map[string][]string, len(flow.Steps))
 	for _, step := range flow.Steps {
 		for key, t := range step.Transitions {
@@ -260,6 +292,8 @@ func flowStepsWithinPurpose(flow *FlowDefinition, entry string, skipped []string
 		}
 	}
 	reachable := make(map[string]struct{})
-	bfsReachable(entry, adj, reachable)
+	for _, entry := range entries {
+		bfsReachable(entry, adj, reachable)
+	}
 	return reachable
 }

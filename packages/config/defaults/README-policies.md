@@ -109,9 +109,13 @@ With `"mfa_enabled": true`, a release is refused unless all of these hold:
 - Every flow definition of a checked schema offers a passkey. Its `login`
   purpose, if it has one, reaches a step with a `kind: passkey` action. Its
   `register` purpose, if it has one, reaches a step with a
-  `kind: passkey_register` action. A step that the purpose reaches only by
-  changing to the other purpose does not count. Under `login`, a step reached
-  only through `user_already_exists` does not count either.
+  `kind: passkey_register` action. When the flow definition has both purposes,
+  a step that one purpose reaches only by changing to the other does not
+  count. Under `login`, a step reached only through `user_already_exists` does
+  not count either. A flow definition without one of the two purposes is still
+  checked for it when a step routes `user_already_exists` (to sign-in), or
+  `user_not_found` or `sso_user_not_found` (to sign-up). The check then starts
+  at the step that the transition points to.
 
 The error shows the policy, the schema or the flow definition to change. For
 a flow definition it lists the steps that count.
