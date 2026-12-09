@@ -23,7 +23,7 @@ func TestAHopServesOnlyAProjectsOwnPaths(t *testing.T) {
 		hop, err := eu1.VerifyHop(bearer)
 		require.NoError(t, err)
 		rec := httptest.NewRecorder()
-		_, ok := admitHop(rec, httptest.NewRequest(http.MethodGet, path, nil), hop)
+		_, ok := admitHop(rec, httptest.NewRequest(http.MethodGet, path, nil), bearer, hop)
 		assert.False(t, ok, path)
 		assert.Equal(t, http.StatusForbidden, rec.Code, path)
 	}
@@ -34,7 +34,7 @@ func TestAHopServesOnlyAProjectsOwnPaths(t *testing.T) {
 		require.NoError(t, err)
 		hop, err := eu1.VerifyHop(bearer)
 		require.NoError(t, err)
-		_, ok := admitHop(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil), hop)
+		_, ok := admitHop(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil), bearer, hop)
 		assert.True(t, ok, path)
 	}
 }

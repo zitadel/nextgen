@@ -274,8 +274,7 @@ func (c *controlPlane) serveEvents(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cell.events_invalid", "the events could not be read")
 		return
 	}
-	bearer, _ := cutBearer(r.Header.Get("Authorization"))
-	cellID, err := c.cfg.verifyAsk(eventsPurpose, bearer, time.Now(), raw)
+	cellID, err := c.cfg.verifyAsk(eventsPurpose, bearerOf(r), time.Now(), raw)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "cell.events_unauthorized", "events are handed over by cells only")
 		return

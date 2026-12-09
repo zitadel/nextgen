@@ -212,7 +212,8 @@ func TestHopServesOnlyTheRequestItWasSignedFor(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("forward: code %d", rec.Code)
 	}
-	hop, err := eu1.VerifyHop(strings.TrimPrefix(got.auth, "Bearer "))
+	bearer := strings.TrimPrefix(got.auth, "Bearer ")
+	hop, err := eu1.VerifyHop(bearer)
 	if err != nil {
 		t.Fatalf("hop: %v", err)
 	}
@@ -220,9 +221,12 @@ func TestHopServesOnlyTheRequestItWasSignedFor(t *testing.T) {
 	serve := func(method, target, body string) int {
 		r := httptest.NewRequest(method, target, strings.NewReader(body))
 		rec := httptest.NewRecorder()
-		r, ok := admitHop(rec, r, hop)
+		r, ok := admitHop(rec, r, bearer, hop)
 		if !ok {
 			return rec.Code
+		}
+		if AdmittedHop(r.Context()) != bearer {
+			t.Fatal("an admitted hop is not marked for the API")
 		}
 		if b, _ := io.ReadAll(r.Body); string(b) != body {
 			t.Fatalf("the body did not survive the check: %q", b)

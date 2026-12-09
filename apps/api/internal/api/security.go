@@ -147,8 +147,12 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 // as that person's would: every Check reads the control plane's grants from
 // the cell's copy (resolver.WithRemote over cell.PlatformRemote), and a
 // token's scopes stay its ceiling, held to the operation here as the control
-// plane would have.
+// plane would have. Only a hop the cell's router held to this request's
+// method, path, query and body is taken.
 func (s SecurityHandler) handleCellHop(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
+	if cell.AdmittedHop(ctx) != t.Token {
+		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
 	hop, err := s.cell.Config().VerifyHop(t.Token)
 	if err != nil {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied

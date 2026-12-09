@@ -81,8 +81,7 @@ func (c *controlPlane) serveClaim(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cell.claim_invalid", "the question could not be read")
 		return
 	}
-	bearer, _ := cutBearer(r.Header.Get("Authorization"))
-	cellID, err := c.cfg.verifyAsk(claimPurpose, bearer, time.Now(), raw)
+	cellID, err := c.cfg.verifyAsk(claimPurpose, bearerOf(r), time.Now(), raw)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "cell.claim_unauthorized", "claim questions are for cells only")
 		return

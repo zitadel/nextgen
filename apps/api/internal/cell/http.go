@@ -76,6 +76,10 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			slog.Error("cell: no hop secret: this cell believes no relay, hop, signed create or client address")
 		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if len(r.Header.Values("Authorization")) > 1 {
+				writeError(w, http.StatusBadRequest, "cell.authorization", "a request carries one Authorization header at most")
+				return
+			}
 			// A path under the cell's own prefix was sent to this cell by
 			// name; anything else entered here as the deployment's entry
 			// cell and is routed by its project.
@@ -153,10 +157,10 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			span := trace.SpanFromContext(r.Context())
 			span.SetAttributes(attribute.String("zitadel.cell", cfg.Self), attribute.String("cloud.region", region))
 			// A hop serves the one project the control plane forwarded it for.
-			if strings.HasPrefix(bearerOf(r), HopPrefix) {
-				if h, err := cfg.VerifyHop(bearerOf(r)); err == nil {
+			if bearer := bearerOf(r); strings.HasPrefix(bearer, HopPrefix) {
+				if h, err := cfg.VerifyHop(bearer); err == nil {
 					var ok bool
-					if r, ok = admitHop(w, r, h); !ok {
+					if r, ok = admitHop(w, r, bearer, h); !ok {
 						return
 					}
 					signed = true
@@ -679,8 +683,9 @@ func (c *controlPlane) forward(w http.ResponseWriter, r *http.Request, cellID, p
 
 // admitHop holds a verified hop to the one request the control plane signed
 // it for: the project the path names and the request's method, path, query
-// and body. It answers 403 itself when they differ.
-func admitHop(w http.ResponseWriter, r *http.Request, h Hop) (*http.Request, bool) {
+// and body. It answers 403 itself when they differ, and otherwise marks the
+// request's context with the hop, which the API takes on no other.
+func admitHop(w http.ResponseWriter, r *http.Request, bearer string, h Hop) (*http.Request, bool) {
 	// The control plane signs hops for a project's own paths only, so a
 	// path that names no project is not one a hop was signed for.
 	if p, ok := hopPathProject(r.URL.Path); !ok || p != h.Project {
@@ -695,7 +700,7 @@ func admitHop(w http.ResponseWriter, r *http.Request, h Hop) (*http.Request, boo
 		writeError(w, http.StatusForbidden, "cell.hop_request", "the hop is for another request")
 		return r, false
 	}
-	return r, true
+	return r.WithContext(context.WithValue(r.Context(), admittedHopKey{}, bearer)), true
 }
 
 // hopPathProject is the project a path a hop may serve names: the
@@ -1311,10 +1316,28 @@ func lookupPlacement(ctx context.Context, cfg Config, projectID string) (Placeme
 
 var errNoPlatform = errors.New("cell: no platform databases")
 
-// bearerOf is the request's bearer token, "" without one.
+// bearerOf is the request's bearer token, read as the API's generated server
+// reads it (the scheme in any case), and "" without one or with more than one
+// Authorization header, which a cell refuses.
 func bearerOf(r *http.Request) string {
-	b, _ := cutBearer(r.Header.Get("Authorization"))
-	return b
+	values := r.Header.Values("Authorization")
+	if len(values) != 1 {
+		return ""
+	}
+	scheme, token, ok := strings.Cut(values[0], " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") {
+		return ""
+	}
+	return token
+}
+
+type admittedHopKey struct{}
+
+// AdmittedHop is the hop bearer a cell's router held to the request it came
+// with (admitHop); "" when it held none.
+func AdmittedHop(ctx context.Context) string {
+	hop, _ := ctx.Value(admittedHopKey{}).(string)
+	return hop
 }
 
 // serverRequest is out, built as a request to send, as the request a handler
