@@ -732,6 +732,8 @@ func (c *confirmer) negative(key string, now time.Time) {
 	c.neg[key] = now.Add(confirmNegativeTTL)
 }
 
+var errNoPlatform = errors.New("cell: no platform databases")
+
 // Placement is the cell of projectID from the copy of the directory, read
 // once more on the primary when the copy does not have it (a project created
 // a moment ago). found=false with err=nil means no cell holds the project;
@@ -742,8 +744,12 @@ func (c *confirmer) negative(key string, now time.Time) {
 // serving its own projects. Both reads together take at most
 // PlatformReadTimeout, and a placement that could not be read is not read
 // again for placementRetry: an end user's request never waits on the
-// control plane's databases for longer.
+// control plane's databases for longer. A nil Platform (a cell that reads
+// no copy) can never say.
 func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, bool, error) {
+	if p == nil {
+		return Placement{}, false, errNoPlatform
+	}
 	if projectID == domain.PlatformProjectID {
 		// The control plane's own project: no cell holds it and no
 		// directory names it, so neither database is asked.

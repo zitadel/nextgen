@@ -279,7 +279,7 @@ func (c *cellRouter) route(w http.ResponseWriter, r *http.Request, span trace.Sp
 	}
 	known := false
 	if named {
-		pl, found, err := lookupPlacement(r.Context(), c.cfg, projectID)
+		pl, found, err := c.cfg.platform().Placement(r.Context(), projectID)
 		if err != nil && !errors.Is(err, errNoPlatform) {
 			placementUnknown(w, span, projectID)
 			return destination{}, false
@@ -316,7 +316,7 @@ func (c *cellRouter) routeSecret(w http.ResponseWriter, r *http.Request, span tr
 	if !in.prefixed && !in.signed && secretGoesToPlatform(r) {
 		return platformRelay, true
 	}
-	pl, found, err := lookupPlacement(r.Context(), c.cfg, in.secret)
+	pl, found, err := c.cfg.platform().Placement(r.Context(), in.secret)
 	switch {
 	case errors.Is(err, errNoPlatform):
 	case err != nil:
@@ -350,7 +350,7 @@ func (c *cellRouter) serveHere(w http.ResponseWriter, r *http.Request, span trac
 	span.SetAttributes(attribute.String("zitadel.cell.route", route))
 	policy, jurisdiction := EdgeCacheNone, ""
 	if projectID := servedProject(r, secretProject); projectID != "" {
-		if pl, found, _ := lookupPlacement(r.Context(), c.cfg, projectID); found && pl.Cell == c.cfg.Self {
+		if pl, found, _ := c.cfg.platform().Placement(r.Context(), projectID); found && pl.Cell == c.cfg.Self {
 			policy, jurisdiction = pl.EdgeCache, pl.Jurisdiction
 		}
 	}
@@ -403,24 +403,12 @@ func (rt *Runtime) ForwardToPlatform() http.Handler {
 	})
 }
 
-// forwardPersons is the control plane's forwarding alone, for requests that
-// reach the API in-process and not through [Wrap]: the MCP endpoint's tool
-// calls. A person's call about a project in a cell goes to that cell on a
-// hop that names them, as it would over HTTP; everything else, and anything
-// off the control plane, goes to next.
-func forwardPersons(cfg Config, next http.Handler) http.Handler {
-	if !cfg.IsControlPlane() {
-		return next
-	}
-	return &controlPlane{cfg: cfg, next: next, dir: cfg.directory(), region: servingRegion(), inProcess: true}
-}
-
 type controlPlane struct {
 	cfg    Config
 	next   http.Handler
 	dir    *Directory
 	region string
-	// inProcess is the MCP endpoint's forwarding (forwardPersons): its
+	// inProcess is the MCP endpoint's forwarding (ForwardPersons): its
 	// bearer is a token issued for the endpoint, which only this server
 	// takes, so nothing is relayed with it as it came; a person's call goes
 	// on a hop.
@@ -1374,20 +1362,6 @@ func servingRegion() string {
 	}
 	return ""
 }
-
-// lookupPlacement is the cell of projectID from the cell's copy of the
-// control plane's directory (Platform.Placement): found=false when the
-// project is in no cell, an error when nothing could say, also on a cell
-// that reads no copy.
-func lookupPlacement(ctx context.Context, cfg Config, projectID string) (Placement, bool, error) {
-	pf := cfg.platform()
-	if pf == nil {
-		return Placement{}, false, errNoPlatform
-	}
-	return pf.Placement(ctx, projectID)
-}
-
-var errNoPlatform = errors.New("cell: no platform databases")
 
 // BearerOf is the request's bearer token, read as the API's generated server
 // reads it (the scheme in any case), and "" without one or with more than one

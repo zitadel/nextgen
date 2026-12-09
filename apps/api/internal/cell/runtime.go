@@ -116,9 +116,16 @@ func (rt *Runtime) SetPlatformReader(h http.Handler) { store(rt.cfg.s, &rt.cfg.s
 func (rt *Runtime) Wrap(next http.Handler) http.Handler { return wrap(rt.Config(), next) }
 
 // ForwardPersons is the control plane's forwarding alone, for requests that
-// reach the API in-process and not through Wrap (see forwardPersons).
+// reach the API in-process and not through Wrap: the MCP endpoint's tool
+// calls. A person's call about a project in a cell goes to that cell on a
+// hop that names them, as it would over HTTP; everything else, and anything
+// off the control plane, goes to next.
 func (rt *Runtime) ForwardPersons(next http.Handler) http.Handler {
-	return forwardPersons(rt.Config(), next)
+	cfg := rt.Config()
+	if !cfg.IsControlPlane() {
+		return next
+	}
+	return &controlPlane{cfg: cfg, next: next, dir: cfg.directory(), region: servingRegion(), inProcess: true}
 }
 
 // SetAbandoner sets how a cell removes a project its control plane

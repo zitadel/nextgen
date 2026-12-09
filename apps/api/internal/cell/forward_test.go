@@ -70,7 +70,7 @@ func TestControlPlaneForwardsAnInProcessPersonCall(t *testing.T) {
 // cells serves its in-process calls itself.
 func TestForwardPersonsOffTheControlPlaneIsNext(t *testing.T) {
 	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
-	if _, ok := forwardPersons(Config{Self: "eu1"}, next).(*controlPlane); ok {
+	if _, ok := New(Config{Self: "eu1"}).ForwardPersons(next).(*controlPlane); ok {
 		t.Fatal("ForwardPersons wrapped off the control plane")
 	}
 }
