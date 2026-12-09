@@ -252,6 +252,11 @@ branch database needs no grant.
 
 ### One function per region
 
+This section and the next describe what the launcher does on Vercel. To run
+cells without it (the server binary, any platform), see
+[Running cells outside Vercel](cells.md); its table of `cell.*` reasons
+applies here too.
+
 `vercel.json` has one Go function per region, `cell-eu` (`fra1`) and
 `cell-us` (`iad1`), each the launcher stamped with its cell. The edge sends
 a caller to the nearer one (North and South America to `cell-us`, everyone
