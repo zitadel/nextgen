@@ -65,6 +65,13 @@ func TestLimitEdgeCaching(t *testing.T) {
 	h = jwks()
 	limitEdgeCaching(withCookie, h, EdgeCacheGlobal, "EU")
 	assert.Equal(t, "no-store", h.Get("CDN-Cache-Control"), "an answer to a session is nobody else's")
+	h = http.Header{}
+	limitEdgeCaching(anon, h, EdgeCacheNone, "EU")
+	assert.Equal(t, "private, no-store", h.Get("Cache-Control"), "a cache that reads only Cache-Control keeps it neither")
+	assert.Equal(t, "no-store", h.Get("CDN-Cache-Control"))
+	h = http.Header{}
+	limitEdgeCaching(anon, h, EdgeCacheGlobal, "EU")
+	assert.Empty(t, h.Get("Cache-Control"), "a global project's public answer keeps what it says")
 	h = http.Header{"Set-Cookie": {"s=1"}, "Cache-Control": {"public, max-age=60"}}
 	limitEdgeCaching(anon, h, EdgeCacheGlobal, "EU")
 	assert.Equal(t, "private, max-age=60", h.Get("Cache-Control"), "an answer that sets a cookie is nobody else's")
