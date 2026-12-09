@@ -3,10 +3,10 @@ package api
 import (
 	"context"
 	"net/http"
-	"strings"
 
-	"github.com/zitadel/nextgen/api/client"
-	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/ogen-go/ogen/uri"
+
+	"github.com/zitadel/nextgen/internal/cell"
 )
 
 // The API's paths say their scope (the path map, docs/design): everything
@@ -28,23 +28,6 @@ func PathProject(ctx context.Context) (string, bool) {
 	return id, ok && id != ""
 }
 
-// pathProject is the project path names, under /api/v1/projects/.
-func pathProject(path string) (string, bool) {
-	rest, ok := strings.CutPrefix(path, client.PathPrefix)
-	if !ok {
-		return "", false
-	}
-	tail, ok := strings.CutPrefix(rest, "/projects/")
-	if !ok {
-		return "", false
-	}
-	id, _, _ := strings.Cut(tail, "/")
-	if !domain.ValidCellSecretProject(id) {
-		return "", false
-	}
-	return id, true
-}
-
 // withPathProjects puts the path's project into the request's context (see
 // PathProject), after refusing the platform project's own paths and putting
 // a request for one of the platform's paths on the platform project's path
@@ -59,11 +42,17 @@ type pathProjectRouter struct {
 }
 
 func (p pathProjectRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// The generated router matches the escaped path with the escapes of
+	// unreserved characters undone, so every path check here reads that path:
+	// "/projects/%70roj_platform" is the platform project's.
+	if normalized, ok := uri.NormalizeEscapedPath(r.URL.RawPath); ok && normalized != r.URL.RawPath {
+		r = onPath(r, normalized)
+	}
 	if refusePlatformProjectPath(w, r, p.platformProjectID) {
 		return
 	}
 	r = onPlatformProjectPath(r, p.platformProjectID)
-	if id, ok := pathProject(r.URL.Path); ok {
+	if id, ok := cell.ProjectOfPath(r.URL.Path); ok {
 		r = r.WithContext(withPathProject(r.Context(), id))
 	}
 	p.Router.ServeHTTP(w, r)
@@ -77,7 +66,7 @@ func (p pathProjectRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // own paths is the network's alone.
 func WithToolPathProjects(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if id, ok := pathProject(r.URL.Path); ok {
+		if id, ok := cell.ProjectOfPath(r.URL.Path); ok {
 			r = r.WithContext(withPathProject(r.Context(), id))
 		}
 		next.ServeHTTP(w, r)

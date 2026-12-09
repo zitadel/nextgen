@@ -1,54 +1,13 @@
-// Package cell runs the cloud's project cells: a control plane that owns the
-// platform project (console people, teams, sessions, grants) and a directory
-// of which cell holds each project, and cells that hold the projects' data.
-// Data residency picks the cell: a person creates a project in a residency
-// (eu, us), never in a cell.
+// Package cell runs the cloud's project cells (ADR 097, 098): a control
+// plane that owns the platform project and the directory of which cell holds
+// each project, and cells that hold the projects' data. A person creates a
+// project in a residency, never in a cell.
 //
-// The control plane's database is replicated to every region (an Aurora
-// Global Database: the writer next to the control plane, a read-only copy
-// next to each cell). A cell reads platform data from its region's copy
-// (Platform): it authenticates console sessions, personal access tokens and
-// access tokens, answers platform people's Checks (PlatformRemote) and finds
-// a project's cell (Platform.Placement) without asking the control plane.
-// Platform writes stay on the control plane. See platform.go for the lag,
-// the staleness fuse and how a cell fails closed.
-//
-// Routing is done by this package, in the server, on every request:
-//
-//   - A cell serves what its placements say it holds. A request for a project
-//     another cell holds (it entered at the nearest cell) is relayed there
-//     once, as it came, and that cell authenticates it. What no cell holds
-//     goes to the control plane on its explicit path (/cp/...).
-//   - The control plane forwards a person's call about a cell project to the
-//     project's cell once, with a signed hop that names the person (MCP tool
-//     calls, a console call that reached it).
-//   - A project secret a cell issues starts with zsk_<project>. (see
-//     domain.CellSecretPrefix), so any server finds its cell by its project.
-//
-// Configuration, from the environment only:
-//
-//   - NEXTGEN_CELL_ID names the cell this server is (set by the launcher of a
-//     cell build).
-//   - NEXTGEN_CELLS lists the cells a control plane may place projects in
-//     ("eu1,us1"). With it set, the server is the control plane.
-//   - NEXTGEN_CELL_HOP_SECRET is the control plane's hop secret. Each cell's
-//     hops, creates and claims are signed with a key derived from it for
-//     that cell. A cell verifies with NEXTGEN_CELL_HOP_KEY (its own derived
-//     key) when set, else derives it from the secret too.
-//   - NEXTGEN_CELL_PLATFORM_DSN is a cell's region copy of the control
-//     plane's database, NEXTGEN_CELL_PLATFORM_PRIMARY_DSN its writer; both
-//     with a read-only role.
-//   - NEXTGEN_CELL_DIRECTORY_DSN is the control plane's own database, where
-//     the directory, heartbeat and epoch tables live.
-//   - NEXTGEN_CELL_BASE is the origin servers reach each other at (default
-//     https://$VERCEL_URL, the same deployment); NEXTGEN_CELL_BASES names a
-//     server's direct origin; NEXTGEN_CELL_BYPASS is the Vercel
-//     deployment-protection bypass a relay needs on a protected preview
-//     (default VERCEL_AUTOMATION_BYPASS_SECRET).
-//
-// Known gaps: a cell's public base carries no /<id> (issuers and links it
-// builds name the bare origin), and the directory has no move story beyond a
-// short cache.
+// A cell reads platform data from its region's copy of the control plane's
+// database (Platform). Routing is done here on every request: a cell serves
+// what its placements say it holds and relays the rest once (cellRouter); the
+// control plane forwards a person's call about a cell's project on a signed
+// hop (controlPlane). The configuration comes from the environment (fromEnv).
 package cell
 
 import (
@@ -62,6 +21,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -71,40 +31,50 @@ import (
 // HopPrefix starts the bearer a control plane sends a cell.
 const HopPrefix = "cellhop."
 
-const hopTTL = 30 * time.Second
+// signedFor is how long anything one of our servers signs for another holds
+// (a hop, a create, a relay's markers): long enough for a request across
+// regions and a clock off by some seconds.
+const signedFor = 30 * time.Second
 
 // Config is the environment's cell configuration.
 type Config struct {
-	Self   string
-	Cells  []string
+	// Self is the cell this server is (NEXTGEN_CELL_ID); empty off a cell.
+	Self string
+	// Cells are the cells a control plane places projects in
+	// (NEXTGEN_CELLS="eu1,us1"); set, the server is the control plane.
+	Cells []string
+	// Secret is the control plane's hop secret (NEXTGEN_CELL_HOP_SECRET),
+	// HopKey a cell's own key derived from it (NEXTGEN_CELL_HOP_KEY).
 	Secret []byte
 	HopKey []byte
+	// Bypass is the Vercel deployment-protection bypass a relay needs on a
+	// protected preview (NEXTGEN_CELL_BYPASS).
 	Bypass string
-	Base   string
+	// Base is the origin servers reach each other at (NEXTGEN_CELL_BASE,
+	// default https://$VERCEL_URL).
+	Base string
 	// Bases addresses a server directly, by cell id ("cp" for the control
 	// plane): NEXTGEN_CELL_BASES="cp=https://...,eu1=https://...". A server
 	// without an entry is Base + "/" + id, which an edge's path routing
 	// (vercel.json, a load balancer's URL map) sends on to it.
-	Bases     map[string]string
+	Bases map[string]string
+	// Directory is the control plane's own database
+	// (NEXTGEN_CELL_DIRECTORY_DSN).
 	Directory string
 	// PlatformDSN is a cell's read-only copy of the control plane's database
-	// in its own region, where it reads platform data (people, sessions,
-	// tokens, grants, the directory); PlatformPrimaryDSN is the control
-	// plane's writer, where it confirms what the copy does not have.
+	// in its own region (NEXTGEN_CELL_PLATFORM_DSN); PlatformPrimaryDSN is
+	// the writer, where it confirms what the copy does not have
+	// (NEXTGEN_CELL_PLATFORM_PRIMARY_DSN).
 	PlatformDSN        string
 	PlatformPrimaryDSN string
 	// PlatformFailClosedAfter is how far behind the copy may be, with the
 	// primary unreachable, before a request a platform credential
-	// authenticates fails closed (503): NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER,
-	// a Go duration, DefaultPlatformFailClosedAfter when unset. A global
-	// database's switchover leaves the copies it does not involve without new
-	// data for a minute or more.
+	// authenticates fails closed (NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER).
 	PlatformFailClosedAfter time.Duration
 	// Lead is the cell whose function also runs the control plane
-	// (NEXTGEN_PLATFORM_LEAD): one function per region serves its cell and,
-	// in the lead's region, the platform beside it. Every other cell sends
-	// what is the control plane's to the lead, by its cell path. Empty where
-	// the control plane is a server of its own (Base + "/cp").
+	// (NEXTGEN_PLATFORM_LEAD). Every other cell sends what is the control
+	// plane's to the lead, by its cell path. Empty where the control plane
+	// is a server of its own (Base + "/cp").
 	Lead string
 
 	// s is what New gave this configuration's runtime: shared by every copy
@@ -298,7 +268,7 @@ func (c Config) SignHop(projectID, cellID string, person Person, request string)
 	if request == "" {
 		return "", errors.New("cell: a hop names the request it is for")
 	}
-	payload, err := json.Marshal(hopClaims{Project: projectID, Cell: cellID, Expires: time.Now().Add(hopTTL).Unix(),
+	payload, err := json.Marshal(hopClaims{Project: projectID, Cell: cellID, Expires: time.Now().Add(signedFor).Unix(),
 		User: person.User, Home: person.Home, Ceiling: person.Ceiling, Limited: person.Limited, Request: request})
 	if err != nil {
 		return "", err
@@ -381,6 +351,43 @@ func sign(key []byte, body string) string {
 	m := hmac.New(sha256.New, key)
 	m.Write([]byte(body))
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
+}
+
+// signStamp is fields, the time and their signature under key, joined by
+// sep. The signature covers purpose, then the fields, the time and bound
+// (what the value is for without carrying it, such as a body's hash),
+// joined by dots.
+func signStamp(key []byte, purpose, sep string, now time.Time, bound string, fields ...string) string {
+	parts := append(slices.Clone(fields), strconv.FormatInt(now.Unix(), 10))
+	return strings.Join(append(parts, sign(key, stampMessage(purpose, parts, bound))), sep)
+}
+
+// verifyStamp is the n fields of v when v is a signStamp value under key,
+// signed within signedFor of now.
+func verifyStamp(key []byte, purpose, sep string, now time.Time, bound, v string, n int) ([]string, bool) {
+	parts := strings.Split(v, sep)
+	if len(key) == 0 || len(parts) != n+2 {
+		return nil, false
+	}
+	unix, err := strconv.ParseInt(parts[n], 10, 64)
+	if err != nil {
+		return nil, false
+	}
+	if d := now.Sub(time.Unix(unix, 0)); d > signedFor || d < -signedFor {
+		return nil, false
+	}
+	if !hmac.Equal([]byte(parts[n+1]), []byte(sign(key, stampMessage(purpose, parts[:n+1], bound)))) {
+		return nil, false
+	}
+	return parts[:n], true
+}
+
+func stampMessage(purpose string, parts []string, bound string) string {
+	m := purpose + strings.Join(parts, ".")
+	if bound != "" {
+		m += "." + bound
+	}
+	return m
 }
 
 type requestedCellKey struct{}

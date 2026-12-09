@@ -284,21 +284,33 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	a, err := buildApp(ctx, proc, cfg, userFiles, do)
-	if err != nil {
-		return err
-	}
-	defer a.close()
-	if !do.serve {
-		slog.Info("database seeded")
-		return nil
-	}
 	// The lead's function: the control plane runs beside the cell in this
-	// process, and the cell hands it its requests in memory.
+	// process, and the cell hands it its requests in memory. It is built in
+	// the background, and so is the cell, unless it seeds: while the cell's
+	// database is down, the cell answers its own projects 503 and still
+	// routes the control plane's requests.
+	var handler http.Handler
 	if do.platform != nil {
 		cp := startBeside(ctx, proc, *do.platform, phases{serve: true, beside: true})
 		defer cp.close()
 		cellRT.SetLocalPlatform(cp)
+	}
+	if do.platform != nil && !do.seed {
+		own := startBeside(ctx, proc, cfg, do)
+		defer own.close()
+		handler = own.servedOr(serving(cfg, proc, cellRT.Wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { own.starting(w) }))))
+	} else {
+		a, err := buildApp(ctx, proc, cfg, userFiles, do)
+		if err != nil {
+			return err
+		}
+		defer a.close()
+		if !do.serve {
+			slog.Info("database seeded")
+			return nil
+		}
+		handler = a.handler
+		go migrateKeys(ctx, a.keys)
 	}
 	// Every other cell's function: the control plane's read side runs
 	// beside the cell, over the region's copy of its database.
@@ -313,8 +325,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			outbox.Start(ctx)
 		}
 	}
-	handler := a.handler
-	keyService := a.keys
 
 	httpServer := &http.Server{
 		Addr:              cfg.Server.Address,
@@ -342,26 +352,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 		slog.Debug("stopped listening")
 		close(serverErr)
-	}()
-
-	// Re-wraps what a master key that is being rotated out still wraps. With
-	// one master key configured it has nothing to look for and returns at once.
-	//
-	// TODO: on a multi-replica deployment, the migration can happen multiple
-	//       times. This is not a problem since the migration will not remove
-	//       any keys. So nothing breaks. But there is no need to recompute the
-	//       same thing multiple times.
-	//
-	// Then it stores the public half of every signing key stored before D95,
-	// so a reader without the master key (a cell, over its copy of the
-	// control plane's database) verifies with it.
-	go func() {
-		if err := keyService.MigrateToLatestMasterKey(ctx); err != nil {
-			slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
-		}
-		if err := keyService.FillPublicSigningKeys(ctx); err != nil {
-			slog.Error("error storing the public half of signing keys", slog.Any(slogctx.ErrKey, err))
-		}
 	}()
 
 	select {
@@ -856,6 +846,9 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 		personalAccessTokens = service.NewPersonalAccessTokenService(serviceDBPool, domain.PlatformProjectID, api.PersonScopes)
 		securityHandler.WithPersonalAccessTokens(personalAccessTokens)
 	}
+	// A control plane, and its read side in a region, applies the platform
+	// epoch as its cells do (ADR 098 §4).
+	securityHandler.WithPlatformEpoch(cellRT.PlatformEpoch())
 	apiServers, err := api.NewServers(
 		api.NewHandler(
 			flowService,
@@ -1020,16 +1013,40 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 		return nil, fmt.Errorf("failed to build http mux: %w", err)
 	}
 
-	// The idle flush wraps the server span, so the span it flushes has ended.
-	a.handler = middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, proc.telemetry.ForceFlush)(
-		withTracing(cfg.Instrumentation.Trace, proc.telemetry.TextMapPropagator(), proc.telemetry.TracerProvider(), cellRT.Wrap(mux)))
+	a.handler = serving(cfg, proc, cellRT.Wrap(mux))
 	a.keys = keyService
 	return a, nil
 }
 
-// startJobsEngine builds the shared jobs.Engine, optionally registers
-// sessions.gc and SetPeriodic from config, and Start()s the poll loop when
-// jobs.trigger_secret is unset (self-hosted). RetentionJob is separate.
+// serving is h as the server serves it: traced, and with telemetry flushed
+// once the instance falls idle. The idle flush wraps the server span, so the
+// span it flushes has ended.
+func serving(cfg Config, proc *process, h http.Handler) http.Handler {
+	return middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, proc.telemetry.ForceFlush)(
+		withTracing(cfg.Instrumentation.Trace, proc.telemetry.TextMapPropagator(), proc.telemetry.TracerProvider(), h))
+}
+
+// migrateKeys re-wraps what a master key that is being rotated out still
+// wraps. With one master key configured it has nothing to look for and
+// returns at once.
+//
+// Then it stores the public half of every signing key stored before D95,
+// so a reader without the master key (a cell, over its copy of the
+// control plane's database) verifies with it.
+//
+// TODO: on a multi-replica deployment, the migration can happen multiple
+// times. This is not a problem since the migration will not remove any keys.
+// So nothing breaks. But there is no need to recompute the same thing
+// multiple times.
+func migrateKeys(ctx context.Context, keys service.KeyService) {
+	if err := keys.MigrateToLatestMasterKey(ctx); err != nil {
+		slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
+	}
+	if err := keys.FillPublicSigningKeys(ctx); err != nil {
+		slog.Error("error storing the public half of signing keys", slog.Any(slogctx.ErrKey, err))
+	}
+}
+
 // periodicJob is a background job the server schedules beside sessions.gc.
 type periodicJob struct {
 	worker, name string
@@ -1037,8 +1054,16 @@ type periodicJob struct {
 	perform      func(context.Context) error
 }
 
+// startJobsEngine builds the shared jobs.Engine, registers the periodic jobs
+// (sessions.gc when enabled) and schedules them, and Start()s the poll loop
+// when jobs.trigger_secret is unset (self-hosted). RetentionJob is separate.
+// A schedule that cannot be written is retried in the background: a
+// background sweeper must not stop sign-in.
 func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig, periodic ...periodicJob) (*jobs.Engine, error) {
-	gcCfg = service.ApplySessionsGCDefaults(gcCfg)
+	if gcCfg = service.ApplySessionsGCDefaults(gcCfg); gcCfg.Enabled {
+		periodic = append(periodic, periodicJob{worker: "sessions-gc", name: service.JobNameSessionsGC,
+			period: gcCfg.Period, perform: service.NewSessionsGC(pool, gcCfg).Perform})
+	}
 	engine := jobs.New(jobs.PoolTransactor(pool), jobsCfg)
 	for _, job := range periodic {
 		perform := job.perform
@@ -1058,23 +1083,6 @@ func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config,
 			go retrySetPeriodic(ctx, time.Second, 30*time.Second, schedule)
 		}
 	}
-	if gcCfg.Enabled {
-		reaper := service.NewSessionsGC(pool, gcCfg)
-		if err := engine.RegisterWorker("sessions-gc", service.JobNameSessionsGC, func(ctx context.Context, _ jobs.Work) error {
-			return reaper.Perform(ctx)
-		}, jobs.WorkerOpts{}); err != nil {
-			return nil, err
-		}
-		if err := pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
-			return err
-		}); err != nil {
-			// Soft-fail: a background sweeper must not stop sign-in. Retry the
-			// idempotent upsert until it lands or the server ctx ends.
-			slog.Warn("jobs: could not SetPeriodic sessions.gc; retrying in background", slogctx.Err(err))
-			go retrySetPeriodicSessionsGC(ctx, pool, gcCfg)
-		}
-	}
 	// Cron drain (Slice 4) owns the wake when trigger_secret is set.
 	if jobsCfg.TriggerSecret != "" {
 		return engine, nil
@@ -1083,17 +1091,6 @@ func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config,
 		return nil, err
 	}
 	return engine, nil
-}
-
-// retrySetPeriodicSessionsGC retries the idempotent sessions.gc schedule upsert
-// with bounded exponential backoff until success or ctx ends (server shutdown).
-func retrySetPeriodicSessionsGC(ctx context.Context, pool *service.DB, gcCfg service.SessionsGCConfig) {
-	retrySetPeriodic(ctx, time.Second, 30*time.Second, func(ctx context.Context) error {
-		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
-			return err
-		})
-	})
 }
 
 // retrySetPeriodic retries set with exponential backoff in [initial, maxBackoff]
@@ -1889,20 +1886,13 @@ func startDatabase(ctx context.Context, cfg Config, applyMigrations bool) (datab
 	if !applyMigrations {
 		return pool, nil
 	}
-	rt := cfg.cellRuntime()
-	// The control plane's read views would hold on to the columns a migration
-	// changes; Migrate below makes them again.
-	if err := rt.BeforeMigrate(ctx); err != nil {
-		_ = pool.Close(ctx)
-		return nil, err
-	}
 	if err := pool.Migrate(ctx); err != nil {
 		_ = pool.Close(ctx)
 		return nil, err
 	}
 	// The control plane's cell tables, in the database its cell
 	// configuration names (nothing outside a control plane).
-	if err := rt.Migrate(ctx); err != nil {
+	if err := cfg.cellRuntime().Migrate(ctx); err != nil {
 		_ = pool.Close(ctx)
 		return nil, err
 	}

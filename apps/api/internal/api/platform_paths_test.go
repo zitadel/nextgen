@@ -1,13 +1,18 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/cell"
 )
 
 // TestPlatformPathsServeThePlatformProject: each of the platform's paths is
@@ -118,4 +123,73 @@ func TestThePlatformProjectPathIsRefused(t *testing.T) {
 	w := httptest.NewRecorder()
 	assert.False(t, refusePlatformProjectPath(w, httptest.NewRequest(http.MethodGet, "/api/v1/projects/proj_platform", nil), ""),
 		"no platform project, nothing refused")
+}
+
+// TestAnEscapedPlatformProjectPathIsRefused: the generated router undoes the
+// escapes of unreserved characters before it routes, so the platform
+// project's path spelled with one is refused as the plain path is, and an
+// escaped /platform path is served by the platform project's operation, not
+// by its unimplemented twin.
+func TestAnEscapedPlatformProjectPathIsRefused(t *testing.T) {
+	var got []string
+	servers, err := NewServers(claimWindowHandler{got: &got}, NewSecurityHandler(nil),
+		api.WithErrorHandler(OgenErrorHandler(0)), api.WithNotFound(OgenNotFound(nil)), api.WithMethodNotAllowed(OgenMethodNotAllowed))
+	require.NoError(t, err)
+	servers.PlatformProjectID = "proj_platform"
+	mux := http.NewServeMux()
+	identity := func(h http.Handler) http.Handler { return h }
+	MountAPI(mux, identity, identity, servers)
+	serve := func(method, path string) int {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+		return rec.Code
+	}
+
+	for _, path := range []string{
+		"/api/v1/projects/proj_platform/users/me",
+		"/api/v1/projects/proj%5Fplatform/users/me",
+		"/api/v1/projects/proj%5fplatform/users/me",
+		"/api/v1/projects/%70roj_platform/users/me",
+		"/api/v1/%70rojects/proj_platform/users/me",
+		"/api/v1/projects/%70roj_platform/claim/window?challenge_id=ch_1",
+	} {
+		assert.Equal(t, http.StatusNotFound, serve(http.MethodGet, path), path)
+	}
+	onACell := cell.New(cell.Config{Self: "eu1", Secret: []byte("hop-secret")}).Wrap(mux)
+	for _, path := range []string{
+		"/eu1/api/v1/projects/%70roj_platform/claim/window?challenge_id=ch_1",
+		"/eu1/api/v1/projects/proj%5Fplatform/claim/window?challenge_id=ch_1",
+	} {
+		rec := httptest.NewRecorder()
+		onACell.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		assert.Equal(t, http.StatusNotFound, rec.Code, path)
+	}
+	assert.Empty(t, got)
+
+	var routed []string
+	router := withPathProjects(routeRecorder{Router: servers.API, routed: &routed}, "proj_platform")
+	for _, path := range []string{"/api/v1/platform/flows", "/api/v1/%70latform/flows", "/api/v1/projects/proj%5Fplatform/flows"} {
+		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, nil))
+	}
+	assert.Equal(t, []string{"createFlow", "createFlow"}, routed)
+}
+
+type routeRecorder struct {
+	Router
+	routed *[]string
+}
+
+func (r routeRecorder) ServeHTTP(_ http.ResponseWriter, req *http.Request) {
+	route, _ := r.FindPath(req.Method, req.URL)
+	*r.routed = append(*r.routed, route.OperationID())
+}
+
+type claimWindowHandler struct {
+	api.UnimplementedHandler
+	got *[]string
+}
+
+func (h claimWindowHandler) GetProjectClaimWindow(_ context.Context, params api.GetProjectClaimWindowParams) (api.GetProjectClaimWindowRes, error) {
+	*h.got = append(*h.got, string(params.ProjectID))
+	return &api.ClaimWindowResponse{ExpiresAt: time.Now()}, nil
 }

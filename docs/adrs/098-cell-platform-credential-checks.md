@@ -77,9 +77,12 @@ read (or views of it), is a boundary.
 | The writer is unreachable too, and the copy is more than 120 s behind      | A request a platform credential authenticates fails closed (503); customers' traffic goes on |
 | The lag is unknown (no heartbeat, such as a preview's branch database)     | Not counted as lag                                                                |
 
+An instance that has not probed the writer yet (a cold or thawed one)
+counts it as reachable until its probe says otherwise.
+
 The lag is read from a heartbeat row the database writes every second
-(with `pg_cron`; otherwise the control plane writes it), measured on the
-database's own clock. 120 s is the default of
+(with `pg_cron`; otherwise the control plane writes it, and it takes over
+a `pg_cron` beat that is 2 s old), measured on the database's own clock. 120 s is the default of
 `NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER`.
 
 The 120 s also bounds two things a customer may ask about: how long a
@@ -89,12 +92,20 @@ writer is down. Recommended: keep 120 s as a recorded bound, with an alert on it
 Open until confirmed.
 
 A database that cannot be read gives 503, never 401 or 403, so an outage
-does not sign anyone out of the console.
+does not sign anyone out of the console. So does a hop a cell cannot verify
+(a secret rotating, a hop expired on its way).
 
 A refusal the copy gives is confirmed once on the writer, because the copy
 may not have a new credential or grant yet: a confirmed refusal is kept 2 s,
 and confirmations are limited to 20 per second per instance. Above that the
-answer is 503. The review of 2026-12-08 recommends answering a refusal from
+answer is 503. A check the copy cannot answer goes to the writer within the
+same limit, and neither goes to a writer the last probe found down: 503. A
+confirmation waits at most 800 ms for the writer, and a
+cell's lookup of which cell holds a project at most 800 ms for both
+databases together; one that fails is not tried again for 5 s, and the
+placement read before is served meanwhile, or 503 for a project this
+instance never placed. A customer's end user never
+waits on the control plane's databases for longer. The review of 2026-12-08 recommends answering a refusal from
 the copy without confirming it, with a short retry hint; open.
 
 ### 4. The epoch after an unplanned failover
@@ -102,14 +113,15 @@ the copy without confirming it, with a short retry hint; open.
 An unplanned promotion of a copy may lose the last writes of the old
 writer, a revocation among them. After one, an operator raises the
 platform epoch (`cell_platform_epoch`, runbook
-[AWS databases](../runbooks/aws-databases.md)). A cell refuses every
-platform session token and personal access token created before it, so
-platform accounts sign in again.
+[AWS databases](../runbooks/aws-databases.md)). A cell, the control plane
+and the control plane's read side in each region refuse every platform
+session token and personal access token created before it, so platform
+accounts sign in again, and no new credential is minted for an older one.
 
-Open gaps: the control plane does not apply the epoch to its own requests,
-access tokens are not covered, and role assignments made just before the
-failover are not re-checked. The failover procedure should raise the epoch
-itself rather than rely on an operator.
+Open gaps: access tokens are not covered, so a refresh grant from before the
+epoch keeps getting new ones until it ends, and role assignments made just
+before the failover are not re-checked. The failover procedure should raise
+the epoch itself rather than rely on an operator.
 
 ### 5. One server has none of this
 

@@ -66,9 +66,8 @@ func migratedDSN(t *testing.T) (string, *pgxpool.Pool) {
 }
 
 // TestControlPlaneDatabaseOnTheServersSchema: the control plane's migrate
-// runs on the server's own registry, again on every deploy, and drops its
-// views before the server migrates; a cell then reads placement, entries and
-// the heartbeat from it.
+// runs on the server's own registry, again on every deploy; a cell then reads
+// placement, entries and the heartbeat from it.
 func TestControlPlaneDatabaseOnTheServersSchema(t *testing.T) {
 	ctx := context.Background()
 	dsn, admin := migratedDSN(t)
@@ -80,13 +79,6 @@ func TestControlPlaneDatabaseOnTheServersSchema(t *testing.T) {
 	cp := Config{Cells: []string{"eu1", "us1"}, Directory: dsn}
 	require.NoError(t, migrate(ctx, cp))
 	require.NoError(t, migrate(ctx, cp), "migrate runs again on every deploy")
-	var views int
-	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1' AND viewname = 'project_registry'`).Scan(&views))
-	assert.Equal(t, 1, views, "the read contract covers the registry")
-	require.NoError(t, beforeMigrate(ctx, cp))
-	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'cp_read_v1'`).Scan(&views))
-	assert.Zero(t, views, "no view holds a column a migration changes")
-	require.NoError(t, migrate(ctx, cp))
 
 	dir := &Directory{dsn: dsn}
 	require.NoError(t, dir.beat(ctx))

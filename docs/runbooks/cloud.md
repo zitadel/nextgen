@@ -271,7 +271,9 @@ names the function that also runs the control plane:
   over in memory, with the same signed host, address and relay marker an
   edge hop carries. If the control plane cannot start (its database
   unreachable), the cell keeps serving its own requests, the control plane
-  is built again with backoff, and its requests get 503 meanwhile. Its build
+  is built again with backoff, and its requests get 503 meanwhile. If the
+  cell cannot start (its database unreachable), the control plane serves,
+  the cell is built again the same way, and its own projects get 503. Its build
   migrates and seeds the control plane's database first, then the cell's.
 - **The other functions** answer the control plane's reads themselves
   where they can ([Platform reads in every
@@ -322,7 +324,10 @@ before it says no.**
   writes each once by its id, and dates it by when the request began. A
   queue that grows means the lead is unreachable or refuses the hand-over
   (the cell logs `cell: queued events were not handed to the control plane`); events are kept until
-  they are taken.
+  they are taken, up to the newest 100,000: older ones are dropped (`cell:
+  the event outbox is full`). An event the lead's database refuses as data
+  is dropped on the lead (`cell: dropped a handed-over event the control
+  plane cannot store`, with its `event_id`), so it never holds the queue.
 - **The platform project.** No cell holds the control plane's own project
   (`proj_platform`) and no directory names it, so a cell sends its requests
   to the control plane without looking it up on either database. Other
@@ -332,9 +337,16 @@ before it says no.**
   it just wrote and keeps no cookie, so a request with a token is never
   answered from a copy.
 - **Connections and memory.** The read side holds a connection pool of its
-  own on the copy (at most four connections per instance, as every pool),
-  beside the pool the cell already reads the copy with, and a second set
-  of caches. A read side that is not up yet, or whose configuration could
+  own on the copy (at most four connections per instance), beside the
+  cell's own on each of the control plane's databases (one connection for
+  its probes and placements, two for platform credentials and Checks), and
+  a second set of caches. An instance in another region holds at most 3
+  connections on the writer and 9 on its copy (the read side's 4 and its
+  directory's 2, and the cell's 3); the lead's at most 12 on the control
+  plane's cluster (the control plane's 4 and its directory's 2, and the
+  cell's 3 each on the copy and the writer). A connection that does not open
+  within 5 s is given up, and a full cluster (`too many connections`)
+  answers 503. A read side that is not up yet, or whose configuration could
   not be rendered, costs nothing but the hop: the lead answers.
 - **Off switch.** `NEXTGEN_PLATFORM_READS=lead` and a redeploy send every
   platform read to the lead again.

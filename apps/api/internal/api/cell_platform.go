@@ -7,11 +7,9 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
-	"log/slog"
-	"sync"
 	"time"
 
-	"go.opentelemetry.io/otel/attribute"
+	"github.com/go-jose/go-jose/v4/jwt"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/zitadel/nextgen/internal/api/middleware"
@@ -32,27 +30,22 @@ type CellPlatformSide struct {
 
 // CellPlatform is how a cell authenticates a platform person itself
 // (cell.Platform): their session cookie, personal access token or access
-// token, checked by the control plane's own code over the cell's copy of the control plane's database. A credential the copy
-// refuses is checked once more on the primary, since the copy cannot tell
-// "not here yet" from "gone" and a false 401 signs the console out.
+// token, checked by the control plane's own code over the cell's copy of the
+// control plane's database (cell.ReadConfirmed).
 type CellPlatform struct {
 	platform          platformData
 	platformProjectID string
 	reader, primary   CellPlatformSide
 	// localKeys are the cell's own keys: a session token sealed with one of
-	// them is a project's end user's, which the cell checks as before.
+	// them is a project's end user's, which the cell checks itself.
 	localKeys service.KeyService
-	// platformKeys remembers the key ids that sealed platform credentials.
-	platformKeys sync.Map
 }
 
 // platformData is what CellPlatform asks the cell's platform reader
 // (cell.Platform): where to read, whether a refusal may be looked at again on
 // the primary, and the platform epoch.
 type platformData interface {
-	Source(ctx context.Context) cell.PlatformSource
-	Confirm(kind cell.ConfirmKind, key string) cell.ConfirmVerdict
-	ConfirmedNegative(key string)
+	cell.Confirmer
 	EpochAt(ctx context.Context) time.Time
 }
 
@@ -99,60 +92,19 @@ func (s SecurityHandler) withCellPlatformRemote(ctx context.Context, scope Scope
 	return resolver.WithRemote(ctx, remote)
 }
 
-// check runs verify on the reader, then once on the primary when the reader
-// refused the credential and the primary may be asked (cell.Platform's
-// negative cache and rate). A refusal the primary repeats is remembered.
-//
-// Only an answer refuses. A copy that could not be read is read on the
-// primary instead; a refusal the primary could not confirm (it failed, the
-// writer moving in a switchover) answers 503, which clients retry, never 401:
-// a false 401 signs the console out.
-func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential string, verify func(CellPlatformSide) (T, error)) (T, error) {
-	src := cp.platform.Source(ctx)
-	span := serverSpanOf(ctx)
-	src.Annotate(span)
-	var zero T
-	if src.FailClosed {
-		return zero, cell.ErrPlatformUnavailable()
-	}
-	if src.Primary {
-		return verify(cp.primary)
-	}
-	got, err := verify(cp.reader)
-	if err == nil {
-		return got, nil
-	}
-	if !isRejectedToken(err) {
-		// The copy could not say (it is restarting, say): the primary can.
-		span.SetAttributes(attribute.Bool(cell.AttrPlatformConfirmed, true))
-		return verify(cp.primary)
-	}
-	key := "credential:" + credentialKey(credential)
-	switch cp.platform.Confirm(cell.ConfirmCredential, key) {
-	case cell.ConfirmKnownNegative:
-		// The primary refused it a moment ago: the copy's refusal stands.
-		return got, err
-	case cell.ConfirmOverBudget:
-		// Past the instance's rate of second looks (a flood of made-up
-		// credentials): nobody can tell whether this one is new, so 503,
-		// which clients retry, never a false 401.
-		span.SetAttributes(attribute.Bool(cell.AttrPlatformUnconfirmed, true))
-		return zero, cell.ErrPlatformUnavailable()
-	}
-	span.SetAttributes(attribute.Bool(cell.AttrPlatformConfirmed, true))
-	confirmed, cerr := verify(cp.primary)
-	switch {
-	case cerr == nil:
-		return confirmed, nil
-	case isRejectedToken(cerr):
-		cp.platform.ConfirmedNegative(key)
-		return confirmed, cerr
-	default:
-		// The primary could not say: neither can we.
-		span.SetAttributes(attribute.Bool(cell.AttrPlatformUnconfirmed, true))
-		slog.WarnContext(ctx, "cell: a platform credential the copy refused could not be confirmed on the primary", slog.Any("err", cerr))
-		return zero, cell.ErrPlatformUnavailable()
-	}
+// cellPlatformCheck runs verify on the reader, and on the primary for a
+// credential the reader refused or could not check (cell.ReadConfirmed). A
+// credential that can never be valid (not well formed, a wrong checksum) is
+// refused before, by its caller: it spends no second look.
+func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential string, verify func(context.Context, CellPlatformSide) (T, error)) (T, error) {
+	return cell.ReadConfirmed(ctx, cp.platform, cell.ConfirmCredential, "credential:"+credentialKey(credential),
+		func(ctx context.Context, primary bool) (T, error) {
+			if primary {
+				return verify(ctx, cp.primary)
+			}
+			return verify(ctx, cp.reader)
+		},
+		func(_ T, err error) bool { return isRejectedToken(err) })
 }
 
 // negativeKeySecret keys the negative cache's entries: an entry names a
@@ -173,22 +125,85 @@ func credentialKey(credential string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// beforeEpoch reports whether a platform credential created at createdAt was
-// issued before the platform epoch was last raised (after an unplanned
-// promotion of a copy), which refuses it.
+// beforeEpoch reports whether a platform credential was issued before the
+// platform epoch was last raised (after an unplanned promotion of a copy),
+// which refuses it.
 func (cp *CellPlatform) beforeEpoch(ctx context.Context, t *domain.Token) bool {
-	if t == nil || t.ProjectID != cp.platformProjectID || t.CreatedAt.IsZero() {
-		return false
+	return t != nil && t.ProjectID == cp.platformProjectID && issuedBefore(t, cp.platform.EpochAt(ctx))
+}
+
+// issuedBefore reports whether t was created before epoch; an epoch never
+// raised is before everything.
+func issuedBefore(t *domain.Token, epoch time.Time) bool {
+	return !t.CreatedAt.IsZero() && epoch.Unix() > 0 && t.CreatedAt.Before(epoch)
+}
+
+// WithPlatformEpoch makes a control plane, and its read side in a region,
+// refuse a platform session token or personal access token issued before
+// the platform epoch was last raised, as a cell does (ADR 098 §4): a
+// credential minted here from an older one (a personal access token, a
+// handoff) would otherwise carry it past the epoch. epochAt reads the epoch;
+// one that cannot be read answers 503, never 401. A nil epochAt changes
+// nothing.
+func (s *SecurityHandler) WithPlatformEpoch(epochAt func(context.Context) (time.Time, error)) *SecurityHandler {
+	if epochAt == nil {
+		return s
 	}
-	epoch := cp.platform.EpochAt(ctx)
-	return !epoch.IsZero() && epoch.Unix() > 0 && t.CreatedAt.Before(epoch)
+	e := platformEpoch{platformProjectID: s.platformProjectID, at: epochAt}
+	s.tokenService = epochTokens{TokenService: s.tokenService, epoch: e}
+	if s.personalAccessTokens != nil {
+		s.personalAccessTokens = epochPATs{PersonalAccessTokenVerifier: s.personalAccessTokens, epoch: e}
+	}
+	return s
+}
+
+type platformEpoch struct {
+	platformProjectID string
+	at                func(context.Context) (time.Time, error)
+}
+
+func (e platformEpoch) check(ctx context.Context, t *domain.Token, err error) (*domain.Token, error) {
+	if err != nil || t.ProjectID != e.platformProjectID {
+		return t, err
+	}
+	epoch, err := e.at(ctx)
+	if err != nil {
+		return nil, domain.ErrUnavailable().WithParent(err)
+	}
+	if issuedBefore(t, epoch) {
+		return nil, domain.ErrTokenRevoked()
+	}
+	return t, nil
+}
+
+type epochTokens struct {
+	service.TokenService
+	epoch platformEpoch
+}
+
+func (t epochTokens) IntrospectToken(ctx context.Context, token string) (*domain.Token, error) {
+	got, err := t.TokenService.IntrospectToken(ctx, token)
+	if !domain.IsSessionTokenString(token) {
+		return got, err
+	}
+	return t.epoch.check(ctx, got, err)
+}
+
+type epochPATs struct {
+	PersonalAccessTokenVerifier
+	epoch platformEpoch
+}
+
+func (p epochPATs) Verify(ctx context.Context, bearer string) (*domain.Token, error) {
+	got, err := p.PersonalAccessTokenVerifier.Verify(ctx, bearer)
+	return p.epoch.check(ctx, got, err)
 }
 
 // cellPlatformTokens is a cell's token service in the global control plane
 // mode. A platform session token (zst_, the platform project's) is checked by
 // its record in the control plane's database, which needs no key (D95); a
 // session token of the cell's own projects and every token sealed with one
-// of the cell's keys are checked on the cell's own database, as before.
+// of the cell's keys are checked on the cell's own database.
 type cellPlatformTokens struct {
 	service.TokenService
 	cp *CellPlatform
@@ -199,7 +214,10 @@ func (t cellPlatformTokens) IntrospectToken(ctx context.Context, token string) (
 		if domain.SessionTokenProject(token) != t.cp.platformProjectID {
 			return t.TokenService.IntrospectToken(ctx, token)
 		}
-		got, err := cellPlatformCheck(ctx, t.cp, token, func(side CellPlatformSide) (*domain.Token, error) {
+		if _, _, _, err := domain.ParseSessionToken(token); err != nil {
+			return nil, err
+		}
+		got, err := cellPlatformCheck(ctx, t.cp, token, func(ctx context.Context, side CellPlatformSide) (*domain.Token, error) {
 			return side.Tokens.IntrospectToken(ctx, token)
 		})
 		if err == nil && t.cp.beforeEpoch(ctx, got) {
@@ -211,33 +229,21 @@ func (t cellPlatformTokens) IntrospectToken(ctx context.Context, token string) (
 		return t.TokenService.IntrospectToken(ctx, token)
 	}
 	// Sealed with a key of the control plane's, which a cell does not hold
-	// (D95): it cannot tell such a token from a forged one, and no platform
-	// credential a cell takes is one any more.
-	t.cp.rememberPlatformKey(token)
+	// (D95): it cannot tell such a token from a forged one.
 	return nil, domain.ErrInvalidToken()
 }
 
 // isPlatformToken says whether token is sealed with a key the cell does not
 // hold: a platform key, since the cell's own projects' keys are all in its
-// database. One the cell holds is a project's, checked as before.
+// database.
 func (cp *CellPlatform) isPlatformToken(ctx context.Context, token string) bool {
 	secret, _ := domain.SplitCellSecret(token)
 	header, err := domain.DecodeStoredKeyJWEHeader(secret.JWE)
 	if err != nil {
 		return false
 	}
-	if _, ok := cp.platformKeys.Load(header.KeyID); ok {
-		return true
-	}
 	_, err = cp.localKeys.GetCrypter(ctx, header.KeyID, header.EncryptionAlgorithm)
 	return errors.Is(err, domain.ErrEncryptionKeyNotFound())
-}
-
-func (cp *CellPlatform) rememberPlatformKey(token string) {
-	secret, _ := domain.SplitCellSecret(token)
-	if header, err := domain.DecodeStoredKeyJWEHeader(secret.JWE); err == nil {
-		cp.platformKeys.Store(header.KeyID, struct{}{})
-	}
 }
 
 // cellPlatformPATs verifies a personal access token on the control plane's
@@ -245,7 +251,10 @@ func (cp *CellPlatform) rememberPlatformKey(token string) {
 type cellPlatformPATs struct{ cp *CellPlatform }
 
 func (p cellPlatformPATs) Verify(ctx context.Context, bearer string) (*domain.Token, error) {
-	got, err := cellPlatformCheck(ctx, p.cp, bearer, func(side CellPlatformSide) (*domain.Token, error) {
+	if _, _, err := domain.ParsePersonalAccessToken(bearer); err != nil {
+		return nil, err
+	}
+	got, err := cellPlatformCheck(ctx, p.cp, bearer, func(ctx context.Context, side CellPlatformSide) (*domain.Token, error) {
 		return side.PersonalAccessTokens.Verify(ctx, bearer)
 	})
 	if err == nil && p.cp.beforeEpoch(ctx, got) {
@@ -260,7 +269,10 @@ func (p cellPlatformPATs) Verify(ctx context.Context, bearer string) (*domain.To
 type cellPlatformAccessTokens struct{ cp *CellPlatform }
 
 func (a cellPlatformAccessTokens) Verify(ctx context.Context, token string) (*service.AccessToken, error) {
-	return cellPlatformCheck(ctx, a.cp, token, func(side CellPlatformSide) (*service.AccessToken, error) {
+	if _, err := jwt.ParseSigned(token, service.AccessTokenAlgorithms); err != nil {
+		return nil, domain.ErrInvalidToken().WithParent(err)
+	}
+	return cellPlatformCheck(ctx, a.cp, token, func(ctx context.Context, side CellPlatformSide) (*service.AccessToken, error) {
 		return side.AccessTokens.Verify(ctx, token)
 	})
 }

@@ -20,8 +20,13 @@ import (
 // CreateProject creates a project for whoever asks. A person's token, the one
 // credential the security handler lets through here, makes it theirs: their
 // personal team owns it from the start (ADR 094 §5). With no credential it is
-// the cloud sign-up's project, unowned until it is claimed.
+// the cloud sign-up's project, unowned until it is claimed. On a cell only
+// the control plane's signed create makes one (cell.CreateID), whichever way
+// the request came in, the MCP endpoint's in-process calls included.
 func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectRequest) (api.CreateProjectRes, error) {
+	if h.cell.Config().IsCell() && cell.CreateID(ctx) == "" {
+		return nil, domain.ErrProjectCellForbidden().WithMessage("Projects are created by the control plane only.")
+	}
 	cellID, err := h.placeProject(ctx, req.Residency)
 	if err != nil {
 		return nil, err
@@ -196,16 +201,11 @@ func (h *Handler) projectFromCell(ctx context.Context, project *domain.Project, 
 		return nil, domain.ErrProjectCellForbidden()
 	}
 	person := cell.Person{User: scope.PrincipalID, Home: scope.ProjectID, Ceiling: scope.Ceiling, Limited: scope.Limited}
-	var (
-		status int
-		body   []byte
-		err    error
-	)
+	var payload any
 	if method == http.MethodPatch {
-		status, body, err = h.cell.UpdateIn(ctx, project.Cell, project.ID, person, req)
-	} else {
-		status, body, err = h.cell.GetIn(ctx, project.Cell, project.ID, person)
+		payload = req
 	}
+	status, body, err := h.cell.HopIn(ctx, project.Cell, project.ID, person, method, payload)
 	if err != nil {
 		return nil, domain.ErrUnavailable().WithParent(err).WithMessage("the project's cell did not answer")
 	}

@@ -77,10 +77,11 @@ func setEnviron(env []string) {
 // start before it is answered 503.
 var besideWait = 10 * time.Second
 
-// beside is the control plane's app in the lead's process. It is built in
-// the background and built again, waiting longer each time, while it
-// fails (its database unreachable): the cell serves its own requests
-// meanwhile, and answers the control plane's 503 until it is up.
+// beside is an app built in the background and built again, waiting longer
+// each time, while it fails (its database unreachable): the control plane
+// in the lead's process, the cell answering its own requests meanwhile and
+// the control plane's 503 until it is up; and the lead's cell itself, whose
+// router sends the control plane its requests meanwhile.
 type beside struct {
 	ready   chan struct{}
 	handler http.Handler
@@ -102,6 +103,13 @@ func startBeside(ctx context.Context, proc *process, cfg Config, do phases) *bes
 
 func (b *beside) build(ctx context.Context, proc *process, cfg Config, do phases) {
 	defer close(b.done)
+	what := "the lead's cell"
+	switch {
+	case do.queue != nil:
+		what = "the control plane's read side beside this cell"
+	case do.beside:
+		what = "the control plane beside this cell"
+	}
 	backoff := time.Second
 	for {
 		a, err := buildApp(ctx, proc, cfg, nil, do)
@@ -112,30 +120,23 @@ func (b *beside) build(ctx context.Context, proc *process, cfg Config, do phases
 			b.handler = a.handler
 			// Marked before the requests waiting for it go on, so the first
 			// of them can carry it.
-			if do.queue != nil {
+			switch {
+			case do.queue != nil:
 				instance.Mark(instance.StepPlatformReader)
-			} else {
+			case do.beside:
 				instance.Mark(instance.StepControlPlane)
 			}
 			close(b.ready)
-			if do.queue != nil {
-				// A copy takes no key migration either: the lead's does it.
-				slog.Info("the control plane's read side runs beside this cell, over the region's copy")
-				return
+			slog.Info(what + " runs")
+			// A copy takes no key migration either: the lead's does it.
+			// Cells verify the platform's access tokens with the public
+			// halves it stores.
+			if do.queue == nil {
+				go migrateKeys(ctx, a.keys)
 			}
-			slog.Info("the control plane runs beside this cell")
-			go func() {
-				if err := a.keys.MigrateToLatestMasterKey(ctx); err != nil {
-					slog.Error("control plane: error during master key migration", slogctx.Err(err))
-				}
-				// Cells verify the platform's access tokens with these.
-				if err := a.keys.FillPublicSigningKeys(ctx); err != nil {
-					slog.Error("control plane: error storing the public half of signing keys", slogctx.Err(err))
-				}
-			}()
 			return
 		}
-		slog.Error("the control plane beside this cell did not start; trying again", slogctx.Err(err), slog.Duration("in", backoff))
+		slog.Error(what+" did not start; trying again", slogctx.Err(err), slog.Duration("in", backoff))
 		select {
 		case <-ctx.Done():
 			return
@@ -143,6 +144,19 @@ func (b *beside) build(ctx context.Context, proc *process, cfg Config, do phases
 		}
 		backoff = min(backoff*2, 30*time.Second)
 	}
+}
+
+// servedOr serves with the app once it is built, and with starting until
+// then.
+func (b *beside) servedOr(starting http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-b.ready:
+			b.handler.ServeHTTP(w, r)
+		default:
+			starting.ServeHTTP(w, r)
+		}
+	})
 }
 
 // close stops building the control plane and closes it.

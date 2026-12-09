@@ -25,8 +25,6 @@ type Residency struct {
 var residencyNames = map[string]string{
 	"eu": "European Union",
 	"us": "United States",
-	"ap": "Asia Pacific",
-	"ch": "Switzerland",
 }
 
 // ResidencyOf is the residency a cell keeps its projects in ("eu1" -> "eu"),

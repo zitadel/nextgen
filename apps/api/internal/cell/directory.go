@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,7 +27,11 @@ type Directory struct {
 	// cost a query. Bounded; it starts over when full.
 	missMu  sync.Mutex
 	missing map[string]time.Time
+
+	epoch atomic.Pointer[epochRead]
 }
+
+type epochRead struct{ at, readAt time.Time }
 
 const (
 	// dirMissTTL is how long an unknown project stays unknown. Ids are
@@ -44,40 +49,6 @@ type dirEntry struct {
 	cell  string
 	until time.Time
 }
-
-// registryDDL moves what a control plane kept before the registry (D94) onto
-// it, once: the cell_directory table's placements and the stub of each
-// project a cell holds, whose name and origins the entry now keeps. The
-// stub's own rows go (its keys, origins and its secret's grant); its
-// project's members, invitations and claim stay, hanging off the entry.
-// Invitations lose the name they were sent to, which the stub's keys
-// encrypted. Without the registry or projects (a database the server never
-// migrated) it does nothing.
-const registryDDL = `DO $$
-BEGIN
-	IF to_regclass('zitadel_nextgen.project_registry') IS NULL OR to_regclass('zitadel_nextgen.projects') IS NULL THEN
-		RETURN;
-	END IF;
-	IF to_regclass('zitadel_nextgen.cell_directory') IS NOT NULL THEN
-		INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, jurisdiction, edge_cache)
-		SELECT d.project_id, COALESCE(p.name, d.project_id), d.cell, d.jurisdiction, d.edge_cache
-		FROM zitadel_nextgen.cell_directory d LEFT JOIN zitadel_nextgen.projects p ON p.id = d.project_id
-		ON CONFLICT (project_id) DO UPDATE
-		SET cell = EXCLUDED.cell, jurisdiction = EXCLUDED.jurisdiction, edge_cache = EXCLUDED.edge_cache;
-		DROP TABLE zitadel_nextgen.cell_directory;
-	END IF;
-	UPDATE zitadel_nextgen.project_registry r
-	SET origins = COALESCE((
-		SELECT jsonb_agg(jsonb_build_object('pattern', o.pattern, 'kind', o.kind) ORDER BY o.created_at, o.pattern)
-		FROM zitadel_nextgen.project_origins o WHERE o.project_id = r.project_id), '[]'::jsonb)
-	WHERE r.cell <> '' AND EXISTS (SELECT 1 FROM zitadel_nextgen.projects p WHERE p.id = r.project_id);
-	DELETE FROM zitadel_nextgen.authz_assignments a USING zitadel_nextgen.project_registry r
-	WHERE a.project_id = r.project_id AND r.cell <> '' AND a.principal_type = 'sk_proj';
-	UPDATE zitadel_nextgen.invitations i SET metadata = NULL FROM zitadel_nextgen.project_registry r
-	WHERE i.project_id = r.project_id AND r.cell <> '' AND i.metadata IS NOT NULL;
-	DELETE FROM zitadel_nextgen.projects p USING zitadel_nextgen.project_registry r
-	WHERE p.id = r.project_id AND r.cell <> '';
-END $$`
 
 func (d *Directory) open(ctx context.Context) (*pgxpool.Pool, error) {
 	return d.db.get(ctx, func(ctx context.Context) (*pgxpool.Pool, error) {
@@ -133,6 +104,25 @@ func (d *Directory) Get(ctx context.Context, projectID string) (string, error) {
 	}
 	d.cache.Store(projectID, dirEntry{cell: cell, until: time.Now().Add(dirTTL)})
 	return cell, nil
+}
+
+// EpochAt is when the platform epoch was last raised (ADR 098 §4), read from
+// the server's own database (the region's copy, on the control plane's read
+// side) at most every probeFresh.
+func (d *Directory) EpochAt(ctx context.Context) (time.Time, error) {
+	if e := d.epoch.Load(); e != nil && time.Since(e.readAt) < probeFresh {
+		return e.at, nil
+	}
+	pool, err := d.open(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var at time.Time
+	if err := pool.QueryRow(ctx, `SELECT at FROM zitadel_nextgen.cell_platform_epoch WHERE id`).Scan(&at); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, fmt.Errorf("cell directory: epoch: %w", err)
+	}
+	d.epoch.Store(&epochRead{at: at, readAt: time.Now()})
+	return at, nil
 }
 
 // Placement is one project's cell, with the policy every cell applies to the

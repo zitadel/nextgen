@@ -1,7 +1,6 @@
 package cell
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,7 +14,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -45,6 +43,10 @@ const (
 	eventsEvery = 15 * time.Second
 	// maxEventsBody bounds a hand-over's body on the control plane.
 	maxEventsBody = 4 << 20
+	// outboxMax bounds the queue: past it, while the control plane takes
+	// none, the oldest events are dropped rather than fill the cell's
+	// database.
+	outboxMax = 100_000
 )
 
 // outboxDDL creates the queue in a cell's own database.
@@ -73,19 +75,10 @@ type eventsHandOver struct {
 type EventAnswerer func(ctx context.Context, cellID string, events []QueuedEvent) error
 
 // SetEventAnswerer installs how the control plane writes handed-over events.
-func (rt *Runtime) SetEventAnswerer(a EventAnswerer) {
-	rt.cfg.s.mu.Lock()
-	rt.cfg.s.events = a
-	rt.cfg.s.mu.Unlock()
-}
+func (rt *Runtime) SetEventAnswerer(a EventAnswerer) { store(rt.cfg.s, &rt.cfg.s.events, a) }
 
 func (c Config) eventAnswerer() EventAnswerer {
-	if c.s == nil {
-		return nil
-	}
-	c.s.mu.RLock()
-	defer c.s.mu.RUnlock()
-	return c.s.events
+	return load(c, func(s *shared) EventAnswerer { return s.events })
 }
 
 // Outbox is the cell's queue of events for the control plane, nil on
@@ -165,9 +158,18 @@ func (o *Outbox) Send(ctx context.Context) {
 	defer o.sending.Unlock()
 	for {
 		n, err := o.sendBatch(ctx)
+		if errors.Is(err, context.Canceled) {
+			return
+		}
 		if err != nil {
-			if !errors.Is(err, context.Canceled) {
-				slog.WarnContext(ctx, "cell: queued events were not handed to the control plane; they stay queued", slog.String("err", err.Error()))
+			slog.WarnContext(ctx, "cell: queued events were not handed to the control plane; they stay queued", slog.String("err", err.Error()))
+			var dropped int64
+			if pool, err := o.db(ctx); err == nil {
+				_ = pool.QueryRow(ctx, `WITH d AS (DELETE FROM zitadel_nextgen.cell_event_outbox
+					WHERE seq <= (SELECT max(seq) FROM zitadel_nextgen.cell_event_outbox) - $1 RETURNING 1) SELECT count(*) FROM d`, outboxMax).Scan(&dropped)
+			}
+			if dropped > 0 {
+				slog.ErrorContext(ctx, "cell: the event outbox is full; dropped its oldest events", slog.Int64("dropped", dropped))
 			}
 			return
 		}
@@ -229,9 +231,6 @@ func (o *Outbox) sendBatch(ctx context.Context) (int, error) {
 func askEvents(ctx context.Context, cfg Config, events []QueuedEvent) error {
 	ctx, cancel := context.WithTimeout(ctx, eventsTimeout)
 	defer cancel()
-	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
-		Start(ctx, "cell.events", trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attribute.Int("zitadel.cell.events", len(events))))
-	defer span.End()
 	body, err := json.Marshal(eventsHandOver{Events: events})
 	if err != nil {
 		return err
@@ -243,25 +242,13 @@ func askEvents(ctx context.Context, cfg Config, events []QueuedEvent) error {
 	if cfg.ControlPlaneBase() == "" {
 		return errors.New("cell: no control plane base to hand events to")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.ControlPlaneBase()+EventsPath, bytes.NewReader(body))
+	status, _, err := cfg.send(ctx, "cell.events", http.MethodPost, cfg.ControlPlaneBase()+EventsPath, body,
+		http.Header{"Authorization": {"Bearer " + bearer}}, attribute.Int("zitadel.cell.events", len(events)))
 	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+bearer)
-	req.Header.Set("Content-Type", "application/json")
-	if cfg.Bypass != "" {
-		req.Header.Set(bypassHeader, cfg.Bypass)
-	}
-	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
-	resp, err := client.Do(req)
-	if err != nil {
-		span.RecordError(err)
 		return fmt.Errorf("cell: events: %w", err)
 	}
-	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-	if resp.StatusCode != http.StatusNoContent {
-		return fmt.Errorf("cell: events answered %d", resp.StatusCode)
+	if status != http.StatusNoContent {
+		return fmt.Errorf("cell: events answered %d", status)
 	}
 	return nil
 }
@@ -274,8 +261,7 @@ func (c *controlPlane) serveEvents(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cell.events_invalid", "the events could not be read")
 		return
 	}
-	bearer, _ := cutBearer(r.Header.Get("Authorization"))
-	cellID, err := c.cfg.verifyAsk(eventsPurpose, bearer, time.Now(), raw)
+	cellID, err := c.cfg.verifyAsk(eventsPurpose, bearerOf(r), time.Now(), raw)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "cell.events_unauthorized", "events are handed over by cells only")
 		return

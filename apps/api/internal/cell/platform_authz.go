@@ -7,9 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
-
-	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -88,49 +85,17 @@ func (pr *PlatformRemote) GrantScopes(ctx context.Context, p domain.AuthzCheckPa
 	return *a.Scopes, nil
 }
 
-// ask answers q from the source the platform picks. With confirm, an answer
-// ok refuses is asked once more on the primary, when the copy answered it.
+// ask answers q, with confirm a refusal ok sees confirmed on the primary
+// (ReadConfirmed).
 func (pr *PlatformRemote) ask(ctx context.Context, q CheckQuestion, confirm bool, ok func(CheckAnswer) bool) (CheckAnswer, error) {
-	src := pr.platform.Source(ctx)
-	if src.FailClosed {
-		return CheckAnswer{}, ErrPlatformUnavailable()
-	}
-	answer := pr.reader
-	if src.Primary {
-		answer = pr.primary
-	}
-	a, err := answer(ctx, q)
-	if err != nil && !src.Primary {
-		// The copy could not say (it is restarting, say): the primary can.
-		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
-		return pr.primary(ctx, q)
-	}
-	if err != nil || !confirm || src.Primary || ok(a) {
-		return a, err
-	}
-	key := "check:" + questionKey(q)
-	switch pr.platform.Confirm(ConfirmCheck, key) {
-	case ConfirmKnownNegative:
-		return a, nil
-	case ConfirmOverBudget:
-		// A denial nobody could confirm may be the copy's lag: 503, which
-		// clients retry, not 403.
-		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformUnconfirmed, true))
-		return CheckAnswer{}, ErrPlatformUnavailable()
-	}
-	RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
-	confirmed, err := pr.primary(ctx, q)
-	if err != nil {
-		// The primary could not say: neither can we. A denial that may be
-		// the copy's lag answers 503, which clients retry, not 403.
-		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformUnconfirmed, true))
-		slog.WarnContext(ctx, "cell: a denial the copy gave could not be confirmed on the primary", slog.Any("err", err))
-		return CheckAnswer{}, ErrPlatformUnavailable()
-	}
-	if !ok(confirmed) {
-		pr.platform.ConfirmedNegative(key)
-	}
-	return confirmed, nil
+	return ReadConfirmed(ctx, pr.platform, ConfirmCheck, "check:"+questionKey(q),
+		func(ctx context.Context, primary bool) (CheckAnswer, error) {
+			if primary {
+				return pr.primary(ctx, q)
+			}
+			return pr.reader(ctx, q)
+		},
+		func(a CheckAnswer, err error) bool { return confirm && err == nil && !ok(a) })
 }
 
 func questionKey(q CheckQuestion) string {

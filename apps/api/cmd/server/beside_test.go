@@ -2,6 +2,9 @@ package server
 
 import (
 	"context"
+	"log"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,6 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/zitadel/nextgen/internal/errreport"
 )
 
 type cellOnlyKey struct{}
@@ -77,4 +82,51 @@ func TestTheReadSideIsNotWaitedFor(t *testing.T) {
 	w = httptest.NewRecorder()
 	b.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/users/me", nil))
 	assert.Equal(t, http.StatusTeapot, w.Code)
+}
+
+// TestTheLeadServesWhileItsCellCannotStart: a lead whose cell cannot be
+// built (its database down) does not exit before the control plane beside
+// it starts: it listens, answers 503 while it builds both again, and stops
+// when asked.
+func TestTheLeadServesWhileItsCellCannotStart(t *testing.T) {
+	_, configPath := tempServerConfig(t)
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+	// Nothing migrated this database: neither app can be built.
+	cfg.Platform.BootstrapProject = true
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	cfg.Server.Address = ln.Addr().String()
+	require.NoError(t, ln.Close())
+	// run installs its logger as the default, and its error reporting.
+	previous, previousOutput, previousFlags := slog.Default(), log.Writer(), log.Flags()
+	t.Cleanup(func() {
+		slog.SetDefault(previous)
+		log.SetOutput(previousOutput)
+		log.SetFlags(previousFlags)
+		errreport.EnableLocation(false)
+		errreport.EnableStack(false)
+	})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	cp := cfg
+	go func() { done <- run(ctx, cfg, nil, phases{serve: true, platform: &cp}) }()
+
+	var resp *http.Response
+	require.Eventually(t, func() bool {
+		resp, err = http.Get("http://" + cfg.Server.Address + "/api/v1/projects/proj_1/users")
+		return err == nil
+	}, 10*time.Second, 50*time.Millisecond, "the lead stopped: %v", err)
+	_ = resp.Body.Close()
+	assert.Equal(t, http.StatusServiceUnavailable, resp.StatusCode)
+	assert.Equal(t, "5", resp.Header.Get("Retry-After"))
+
+	cancel()
+	select {
+	case err := <-done:
+		assert.NoError(t, err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("the lead did not stop")
+	}
 }

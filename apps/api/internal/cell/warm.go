@@ -13,16 +13,13 @@ import (
 // first request's to find, as it would be without Warm.
 const warmTimeout = 5 * time.Second
 
-// Warm opens, while the server starts, the database connections the cell
-// layer would otherwise open on the first request that needs each: the
-// control plane's directory, a cell's copy of the control plane's database
-// (with its first probe) and the cell's outbox. Each pool opens lazily, so a
-// first request on a fresh function paid a connection (TCP, TLS and the
-// sign-in, tens of milliseconds) for every one of them it touched. Warm runs
-// them at once, beside the rest of the server's start, and returns when all
-// are open or have failed; a failure is left to the request that needs the
-// pool, which retries it. It reports whether there was anything to open: a
-// server without cells has none.
+// Warm opens, while the server starts, the database pools the cell layer
+// would otherwise open lazily on the first request that needs each (tens of
+// milliseconds apiece): the control plane's directory, a cell's copy of the
+// control plane's database (with its first probe) and the cell's outbox. A
+// failure is left to the request that needs the pool, which retries it. It
+// reports whether there was anything to open: a server without cells has
+// none.
 func (rt *Runtime) Warm(ctx context.Context) bool {
 	cfg := rt.Config()
 	if cfg.s == nil || cfg.s.dir == nil && cfg.s.outbox == nil && cfg.s.platform == nil {

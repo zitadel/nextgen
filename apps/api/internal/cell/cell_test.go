@@ -54,38 +54,28 @@ func TestMintSecretPrefixesOnlyOnACell(t *testing.T) {
 
 func TestSecretOf(t *testing.T) {
 	r := httptest.NewRequest("GET", "/api/v1/users", nil)
-	_, _, ok := secretOf(r)
+	_, ok := secretOf(r)
 	assert.False(t, ok)
 	// A secret names its project; its cell is the placements'.
 	r.Header.Set("Authorization", "Bearer zsk_proj_1.a.b.c.d.e")
-	cell, project, ok := secretOf(r)
+	project, ok := secretOf(r)
 	assert.True(t, ok)
-	assert.Equal(t, "", cell)
 	assert.Equal(t, "proj_1", project)
-	// Older secrets named their cell.
-	r.Header.Set("Authorization", "Bearer zsk_us1_a.b.c.d.e")
-	cell, _, ok = secretOf(r)
-	assert.True(t, ok)
-	assert.Equal(t, "us1", cell)
-	r.Header.Set("Authorization", "Bearer zsk_eu1_proj_1.a.b.c.d.e")
-	cell, project, ok = secretOf(r)
-	assert.True(t, ok)
-	assert.Equal(t, "eu1", cell)
-	assert.Equal(t, "proj_1", project)
-	r.Header.Set("Authorization", "Bearer a.b.c.d.e")
-	_, _, ok = secretOf(r)
-	assert.False(t, ok)
+	for _, bearer := range []string{"zsk_us1_a.b.c.d.e", "zsk_eu1_proj_1.a.b.c.d.e", "a.b.c.d.e"} {
+		r.Header.Set("Authorization", "Bearer "+bearer)
+		_, ok = secretOf(r)
+		assert.False(t, ok, bearer)
+	}
 }
 
 func TestRequestProject(t *testing.T) {
 	for path, want := range map[string]string{
-		"/oauth/proj_01ABC/.well-known/openid-configuration": "proj_01ABC",
-		"/api/v1/projects/proj_01ABC/origins":                "proj_01ABC",
-		"/api/v1/projects/proj_01ABC/users/me":               "proj_01ABC",
-		"/api/v1/projects/proj_01ABC":                        "",
-		"/api/v1/projects/proj_01ABC/members":                "proj_01ABC",
-		"/oauth/not-a-project/x":                             "",
-		"/livez":                                             "",
+		"/api/v1/projects/proj_01ABC/origins":  "proj_01ABC",
+		"/api/v1/projects/proj_01ABC/users/me": "proj_01ABC",
+		"/api/v1/projects/proj_01ABC":          "",
+		"/api/v1/projects/proj_01ABC/members":  "proj_01ABC",
+		"/oauth/proj_01ABC/x":                  "",
+		"/livez":                               "",
 	} {
 		got, ok := requestProject(path)
 		assert.Equal(t, want != "", ok, path)

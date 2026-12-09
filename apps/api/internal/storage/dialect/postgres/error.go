@@ -62,6 +62,9 @@ func wrapPgError(err *pgconn.PgError) error {
 	// 22P02: integrity violation - A value is being inserted into a enum that is not valid
 	case "22P02":
 		return database.NewCheckError(err.TableName, err.ConstraintName, err)
+	// 53300: too_many_connections - the server is full; a client may retry.
+	case "53300":
+		return database.NewUnavailableError(err)
 	// ZIT01: missing permissions by the end-user
 	case ZIT01:
 		return database.NewPermissionError(err)

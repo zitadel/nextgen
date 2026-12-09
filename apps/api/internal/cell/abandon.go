@@ -2,18 +2,15 @@ package cell
 
 import (
 	"context"
-	"crypto/hmac"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -44,47 +41,25 @@ type abandonRequest struct {
 }
 
 // signAbandon is the control plane's AbandonHeader value for removing
-// projectID in cellID, valid for createTTL.
+// projectID in cellID.
 func (c Config) signAbandon(cellID, projectID string, now time.Time) (string, error) {
 	if len(c.Secret) == 0 || !c.Knows(cellID) {
 		return "", errors.New("cell: no hop secret to sign an abandon for this cell with")
 	}
-	ts := strconv.FormatInt(now.Unix(), 10)
-	return cellID + "." + projectID + "." + ts + "." + sign(c.hopKey(cellID), abandonPurpose+cellID+"."+projectID+"."+ts), nil
+	return signStamp(c.hopKey(cellID), abandonPurpose, ".", now, "", cellID, projectID), nil
 }
 
 // verifyAbandon reports whether v is the control plane's abandon of
 // projectID in this cell.
 func (c Config) verifyAbandon(v, projectID string, now time.Time) error {
-	parts := strings.Split(v, ".")
-	if len(parts) != 4 || parts[0] != c.Self || parts[1] != projectID {
-		return errors.New("cell: the abandon is for another cell or project")
-	}
-	unix, err := strconv.ParseInt(parts[2], 10, 64)
-	if err != nil {
-		return errors.New("cell: malformed abandon")
-	}
-	if d := now.Sub(time.Unix(unix, 0)); d > createTTL || d < -createTTL {
-		return errors.New("cell: abandon expired")
-	}
-	key := c.hopKey(c.Self)
-	if len(key) == 0 {
-		return errors.New("cell: no hop key")
-	}
-	if !hmac.Equal([]byte(parts[3]), []byte(sign(key, abandonPurpose+parts[0]+"."+projectID+"."+parts[2]))) {
-		return errors.New("cell: abandon signature does not hold")
+	f, ok := verifyStamp(c.hopKey(c.Self), abandonPurpose, ".", now, "", v, 2)
+	if !ok || f[0] != c.Self || f[1] != projectID {
+		return errors.New("cell: the abandon does not hold for this cell and project")
 	}
 	return nil
 }
 
-func (c Config) abandoner() Abandoner {
-	if c.s == nil {
-		return nil
-	}
-	c.s.mu.RLock()
-	defer c.s.mu.RUnlock()
-	return c.s.abandon
-}
+func (c Config) abandoner() Abandoner { return load(c, func(s *shared) Abandoner { return s.abandon }) }
 
 // serveAbandon removes, on a cell, a project the control plane abandoned.
 func serveAbandon(w http.ResponseWriter, r *http.Request, cfg Config) {
@@ -136,13 +111,10 @@ func logText(text string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
 }
 
-// abandonIn asks cellID to remove projectID, which the control plane reserved
-// and abandoned.
-func abandonIn(ctx context.Context, cfg Config, cellID, projectID string) (int, []byte, error) {
-	ctx, span := trace.SpanFromContext(ctx).TracerProvider().Tracer("github.com/zitadel/nextgen/internal/cell").
-		Start(ctx, "cell.abandon "+cellID, trace.WithSpanKind(trace.SpanKindClient),
-			trace.WithAttributes(attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID)))
-	defer span.End()
+// AbandonIn asks cellID to remove projectID, which the control plane
+// reserved and never saw created.
+func (rt *Runtime) AbandonIn(ctx context.Context, cellID, projectID string) (int, []byte, error) {
+	cfg := rt.Config()
 	payload, err := json.Marshal(abandonRequest{ProjectID: projectID})
 	if err != nil {
 		return 0, nil, err
@@ -151,14 +123,8 @@ func abandonIn(ctx context.Context, cfg Config, cellID, projectID string) (int, 
 	if err != nil {
 		return 0, nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.CellBase(cellID)+AbandonPath, strings.NewReader(string(payload)))
-	if err != nil {
-		return 0, nil, err
-	}
-	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set(AbandonHeader, signed)
-	return send(req, cfg, span)
+	return cfg.send(ctx, "cell.abandon "+cellID, http.MethodPost, cfg.CellBase(cellID)+AbandonPath, payload,
+		http.Header{AbandonHeader: {signed}}, attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID))
 }
 
 // entryActive reports whether the control plane's registry, read on its

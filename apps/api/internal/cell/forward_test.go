@@ -212,7 +212,8 @@ func TestHopServesOnlyTheRequestItWasSignedFor(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("forward: code %d", rec.Code)
 	}
-	hop, err := eu1.VerifyHop(strings.TrimPrefix(got.auth, "Bearer "))
+	bearer := strings.TrimPrefix(got.auth, "Bearer ")
+	hop, err := eu1.VerifyHop(bearer)
 	if err != nil {
 		t.Fatalf("hop: %v", err)
 	}
@@ -220,9 +221,12 @@ func TestHopServesOnlyTheRequestItWasSignedFor(t *testing.T) {
 	serve := func(method, target, body string) int {
 		r := httptest.NewRequest(method, target, strings.NewReader(body))
 		rec := httptest.NewRecorder()
-		r, ok := admitHop(rec, r, hop)
+		r, ok := admitHop(rec, r, bearer, hop)
 		if !ok {
 			return rec.Code
+		}
+		if AdmittedHop(r.Context()) != bearer {
+			t.Fatal("an admitted hop is not marked for the API")
 		}
 		if b, _ := io.ReadAll(r.Body); string(b) != body {
 			t.Fatalf("the body did not survive the check: %q", b)
@@ -260,9 +264,9 @@ func TestHopInSendsThePersonsPatchOnAHop(t *testing.T) {
 	cfg := Config{Secret: []byte("hop-secret"), Cells: []string{"eu1"}, Base: cellSrv.URL}
 	person := Person{User: "usr_1", Home: "proj_platform"}
 
-	status, body, err := hopIn(t.Context(), cfg, "eu1", "proj_eu", person, http.MethodPatch, map[string]string{"name": "Renamed"})
+	status, body, err := (&Runtime{cfg: cfg}).HopIn(t.Context(), "eu1", "proj_eu", person, http.MethodPatch, map[string]string{"name": "Renamed"})
 	if err != nil || status != http.StatusOK || string(body) != `{"id":"proj_eu"}` {
-		t.Fatalf("hopIn = %d %q %v", status, body, err)
+		t.Fatalf("HopIn = %d %q %v", status, body, err)
 	}
 	if gotPath != "/eu1/api/v1/projects/proj_eu" || gotBody != `{"name":"Renamed"}` {
 		t.Fatalf("cell saw %q %q", gotPath, gotBody)

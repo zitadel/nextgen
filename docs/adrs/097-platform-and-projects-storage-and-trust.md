@@ -154,7 +154,9 @@ The control plane is its own app, with its own database connection, caches
 and workers. Where the hosted cloud runs it in the same function as the
 lead region's cell, the cell keeps serving its own projects when the
 control plane cannot start, and the control plane's requests get 503 while
-it is built again. Every other region answers the control plane's reads
+it is built again. The other way round as well: while the lead's cell
+cannot start (its database down), the control plane serves, and the
+cell's own projects get 503 until it is built. Every other region answers the control plane's reads
 from its copy and sends writes to the lead (runbook: [Platform reads in
 every region](../runbooks/cloud.md#platform-reads-in-every-region)).
 

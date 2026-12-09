@@ -98,9 +98,10 @@ func TestRelayHoldsTheAnswerToItsPolicy(t *testing.T) {
 	}
 }
 
-func TestPolicyWriterStampsBeforeTheAnswer(t *testing.T) {
+func TestThePolicyIsStampedBeforeTheAnswer(t *testing.T) {
 	rec := httptest.NewRecorder()
-	w := &policyWriter{ResponseWriter: rec, r: httptest.NewRequest(http.MethodGet, "/oauth/proj_1/jwks", nil), policy: EdgeCacheJurisdiction, jurisdiction: "EU"}
+	r := httptest.NewRequest(http.MethodGet, "/oauth/proj_1/jwks", nil)
+	w := &answerWriter{ResponseWriter: rec, before: func(h http.Header) { limitEdgeCaching(r, h, EdgeCacheJurisdiction, "EU") }}
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	_, _ = w.Write([]byte("x"))
 	assert.Equal(t, "private, max-age=300", rec.Header().Get("Cache-Control"))

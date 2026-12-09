@@ -47,13 +47,6 @@ func (l *lazyPool) get(ctx context.Context, open func(context.Context) (*pgxpool
 	return pool, nil
 }
 
-func cutBearer(h string) (string, bool) {
-	if len(h) > 7 && (h[:7] == "Bearer " || h[:7] == "bearer ") {
-		return h[7:], true
-	}
-	return "", false
-}
-
 var errNoPool = errors.New("no pool")
 
 func openPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {

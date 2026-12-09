@@ -45,6 +45,11 @@ func TestWrapError(t *testing.T) {
 			want: new(database.ForeignKeyError),
 		},
 		{
+			name: "too many connections",
+			err:  &pgconn.PgError{Code: "53300"},
+			want: new(database.UnavailableError),
+		},
+		{
 			name: "unknown error",
 			err:  errors.New("driver exploded"),
 			want: new(database.UnknownError),

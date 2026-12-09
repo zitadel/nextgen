@@ -1,13 +1,9 @@
 package cell
 
 import (
-	"bytes"
 	"context"
-	"crypto/hmac"
 	"errors"
-	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -20,10 +16,8 @@ import (
 // and none under an id the control plane did not name.
 const CreateHeader = "X-Zitadel-Cell-Create"
 
-const createTTL = 30 * time.Second
-
 // SignCreate is the control plane's CreateHeader value for creating body in
-// cellID as projectID, bound to the body and the id and valid for createTTL.
+// cellID as projectID, bound to the body and the id.
 func (c Config) SignCreate(cellID, projectID string, now time.Time, body []byte) (string, error) {
 	if len(c.Secret) == 0 || !c.Knows(cellID) {
 		return "", errors.New("cell: no hop secret to sign a create for this cell with")
@@ -31,43 +25,17 @@ func (c Config) SignCreate(cellID, projectID string, now time.Time, body []byte)
 	if !domain.ValidCellSecretProject(projectID) {
 		return "", errors.New("cell: a create names a project id")
 	}
-	ts := strconv.FormatInt(now.Unix(), 10)
-	return cellID + "." + projectID + "." + ts + "." + sign(c.hopKey(cellID), createMessage(cellID, projectID, ts, body)), nil
-}
-
-func createMessage(cellID, projectID, ts string, body []byte) string {
-	return "cell-create:" + cellID + "." + projectID + "." + ts + "." + bodyHash(body)
+	return signStamp(c.hopKey(cellID), "cell-create:", ".", now, bodyHash(body), cellID, projectID), nil
 }
 
 // VerifyCreate reports whether v is the control plane's create for body in
 // this cell, and the project id it names.
 func (c Config) VerifyCreate(v string, now time.Time, body []byte) (string, error) {
-	parts := strings.Split(v, ".")
-	if len(parts) != 4 {
-		return "", errors.New("cell: malformed create")
+	f, ok := verifyStamp(c.hopKey(c.Self), "cell-create:", ".", now, bodyHash(body), v, 2)
+	if !ok || f[0] != c.Self || !domain.ValidCellSecretProject(f[1]) {
+		return "", errors.New("cell: the create does not hold for this cell")
 	}
-	cellID, projectID, ts, sig := parts[0], parts[1], parts[2], parts[3]
-	if cellID != c.Self {
-		return "", errors.New("cell: the create is for another cell")
-	}
-	if !domain.ValidCellSecretProject(projectID) {
-		return "", errors.New("cell: malformed create")
-	}
-	unix, err := strconv.ParseInt(ts, 10, 64)
-	if err != nil {
-		return "", errors.New("cell: malformed create")
-	}
-	if d := now.Sub(time.Unix(unix, 0)); d > createTTL || d < -createTTL {
-		return "", errors.New("cell: create expired")
-	}
-	key := c.hopKey(c.Self)
-	if len(key) == 0 {
-		return "", errors.New("cell: no hop key")
-	}
-	if !hmac.Equal([]byte(sig), []byte(sign(key, createMessage(cellID, projectID, ts, body)))) {
-		return "", errors.New("cell: create signature does not hold")
-	}
-	return projectID, nil
+	return f[1], nil
 }
 
 type createIDKey struct{}
@@ -97,9 +65,8 @@ func isProjectCreate(r *http.Request) bool {
 // admitCreate lets a project create through on a cell only with the control
 // plane's CreateHeader for its body; the header goes no further.
 func admitCreate(w http.ResponseWriter, r *http.Request, cfg Config) (*http.Request, bool) {
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
-	if err != nil || len(body) > maxBody {
-		writeError(w, http.StatusRequestEntityTooLarge, "cell.body_too_large", "the request body is too large")
+	r, body, ok := bufferBody(w, r)
+	if !ok {
 		return nil, false
 	}
 	projectID, err := cfg.VerifyCreate(r.Header.Get(CreateHeader), time.Now(), body)
@@ -107,9 +74,6 @@ func admitCreate(w http.ResponseWriter, r *http.Request, cfg Config) (*http.Requ
 		writeError(w, http.StatusForbidden, "cell.create_forbidden", "projects are created in a cell by the control plane only")
 		return nil, false
 	}
-	r2 := r.Clone(WithCreateID(r.Context(), projectID))
-	r2.Header.Del(CreateHeader)
-	r2.Body = io.NopCloser(bytes.NewReader(body))
-	r2.ContentLength = int64(len(body))
-	return r2, true
+	r.Header.Del(CreateHeader)
+	return r.WithContext(WithCreateID(r.Context(), projectID)), true
 }
