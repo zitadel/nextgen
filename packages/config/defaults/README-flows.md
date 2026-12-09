@@ -153,11 +153,14 @@ user has no passkey, and point the `submit` of the step with
 `"on_success": "create_user"` at it. `--preset password-passkey` scaffolds
 both steps.
 
-A provider sign-in goes to the step that `sso_authenticated` targets. To
-send it to the passkey step too, change `sso_authenticated` on each step
-with `sso_providers` from `done` to the passkey step. The server hides
-"Use a passkey" from a user who signed in with a provider and has no
-passkey.
+`zitadel auth-method sso enable` ends every provider sign-in on `done`, so
+those users skip the passkey step. To send them to it, change the target
+`done` to the passkey step on these transitions: `sso_authenticated` on
+each step with `sso_providers`, `submit` on `register-sso` (a new user the
+provider supplied profile fields for), and `submit` and `sso_authenticated`
+on `sso-conflict` (an existing account matched by email, signed in with its
+password or a provider). A user who has no passkey and signed in with a
+provider does not see "Use a passkey"; the server hides it.
 
 Remove the `skip` action and its transition from both passkey steps before
 you require MFA. Until then, users can enroll a passkey at their next
