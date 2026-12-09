@@ -239,8 +239,6 @@ export function SearchDialog({
             onOpenChange={(next) => setAdding(next ? "user" : null)}
             onCreated={async (user) => {
               await navigate({ to: "/users/$userId", params: { userId: user.id } });
-              // Create navigates here; minting an activation invite must
-              // refresh this page so it shows the pending link.
               await router.invalidate();
             }}
           />
