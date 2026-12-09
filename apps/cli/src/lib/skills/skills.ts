@@ -97,6 +97,12 @@ export class Skills {
    * `.agents` folder linked to a shared one out of the project, is followed, as
    * `npx skills add` follows it. Inside the skills folder nothing leaves it.
    *
+   * @remarks A cloned repository can commit such a link too, and `add` then
+   *   replaces `<target>/skills/<skill>` wherever the link leads. That risk is
+   *   accepted: only a folder with the skill's own name is replaced, with the
+   *   skill's own files, and refusing the link would break the shared folder a
+   *   monorepo links to on purpose.
+   *
    * @param options - What to add and where.
    * @param options.packageRoot - The CLI package's directory.
    * @param options.projectDir - The project's directory.
