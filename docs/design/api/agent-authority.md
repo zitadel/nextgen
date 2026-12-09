@@ -193,7 +193,12 @@ FGA resolver ([ADR 033](../../adrs/033-internal-permission-management.md)):
 - The system catalog gains the object type `api` with the relation
   `approver: [user, team#member]`. It is written and revoked as a grant
   (`createGrant`, `deleteGrant`), so who may approve is itself recorded
-  authority.
+  authority. `createGrant` takes relation `approver` with an `api` field
+  holding the API's `identifier`; the object is that API in the project,
+  and the user or team is one of the project's own (not the platform's).
+  `queryGrants` and `deleteGrant` work on these rows unchanged. Only a
+  project admin writes them. Creating one gives authority, so it is one of
+  Zitadel's own operations of section 4; deleting one answers at once.
 
 **The decision call.** The API's backend calls it with HTTP Basic
 authentication as one of the API's `clients` (as for introspection). It is
@@ -284,8 +289,13 @@ customer's product, through components, comes later.
 someone in or locks someone out (granting or revoking project admin,
 changing a sign-in method or identity provider of the platform project,
 revoking a delegation, creating a personal access token or project secret,
-setting or turning off a team's connection (section 10), deleting a project) answers an agent's MCP call with a decision. Out of the
-box that decision is `ask` with one approval by a project admin. The MCP
+setting or turning off a team's connection (section 10), making someone an
+approver of an API (section 3), deleting a project) answers an agent's MCP call with a decision. Out of the
+box that decision is `ask` with one approval by a project admin, and the
+person the agent acts for may give it: that is their passkey on their own
+agent's act. The exclusion above (neither the user acted for nor the actor
+approves) holds for an API's decisions only. A rule can ask for more, such
+as two admins other than the actor. The MCP
 server sends the approval page as a URL-mode elicitation, and the agent
 retries once the approval is granted. A project can set rules for its own
 operations in the same `rules` shape, keyed by `operationId`, through its

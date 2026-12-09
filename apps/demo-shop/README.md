@@ -31,7 +31,10 @@ one for each refund rule.
 1. Start the server from the repository root: `pnpm run server -- start`.
 2. Create a project for Shop, with `http://localhost:3003` as its origin
    (`createProject` over MCP, or `POST /api/v1/projects`).
-3. Apply Shop's application with `applyLoginConfig`: the three clients and the
+3. Store each client's secret as a secret variable (`setVariables`, body
+   `{"SHOP_WEB_SECRET": {"value": "…", "secret": true}}`), then apply Shop's
+   application with `applyLoginConfig`. Each client names its `client_id` and
+   takes its secret as `"${{ SHOP_WEB_SECRET }}"`. Apply the three clients and the
    API of [contracts §1](../../docs/design/api/agent-authority.md#1-protected-apis-and-mcp-servers),
    with `identifier` `http://localhost:3003/mcp`, the `web` client's
    `redirect_uris` `["http://localhost:3003/callback"]`, and the
