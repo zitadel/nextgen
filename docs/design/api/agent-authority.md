@@ -435,13 +435,16 @@ epic 3354). One per team in the MVP.
   first time, kept when left out), `domains` (email domains, unique in the
   project), `enabled`, and optional `scopes`, `claim_mapping` and
   `verified_claims`, which the template fills. It answers the connection
-  without the secret: `id`, `team_id`, `revision_id`, `client_secret_set`,
+  without the secret: `idp_id`, `slug` (`team.<team_id>`), `team_id`,
+  `revision_id`, `template`, `issuer`, `client_id`, `client_secret_set`,
   `redirect_uris` (one per primary origin, to register at the provider),
   `enabled`, `domains`. `enabled: false` turns it off; there is no delete
   yet. It is one write, so the decision of section 4 can wrap it.
 - `getTeamConnection` `GET /teams/{team_id}/connection` (`idp.read`).
-- Sign-in: a flow step opts in once with `"team_connections": true` (it
-  needs `sso_authenticated`, like `sso_providers`). It then offers the
+- Sign-in: the default flow is unchanged. A flow step opts in once with
+  `"team_connections": true` (it needs `sso_authenticated`, like
+  `sso_providers`); the `zitadel-team-sso` skill has the agent add it to the
+  steps after the email step, once per project. It then offers the
   enabled connection of the team the page hints (`createFlow`
   `hint.team_id`), else of the team whose `domains` hold the email's domain
   (`login_hint` or the typed identifier). A new user is created owned by
@@ -449,8 +452,9 @@ epic 3354). One per team in the MVP.
   connection's `domains`. An existing account with the same email is never
   linked by that match: the person proves another factor, as today.
 - Events: `idp.created` and `idp.updated` for the revision, and a new
-  `team.connection.updated` (`team_id`, `idp_id`, `enabled`, `domains`,
-  `client_secret_changed`; never the secret).
+  `team.connection.updated` (category `admin`, entity `team`; payload
+  `idp_id`, `slug`, `template`, `issuer`, `client_id`, `enabled`,
+  `domains`, `client_secret_changed`; never the secret).
 
 Domains are not proven by DNS in the MVP; only a holder of `idp.write`
 sets them, and that write asks a project admin first.
