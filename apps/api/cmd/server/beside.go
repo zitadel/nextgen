@@ -73,15 +73,15 @@ func setEnviron(env []string) {
 	}
 }
 
-// besideWait is how long a request for the control plane waits for it to
+// besideWait is how long a request waits for the app that serves it to
 // start before it is answered 503.
 var besideWait = 10 * time.Second
 
 // beside is an app built in the background and built again, waiting longer
 // each time, while it fails (its database unreachable): the control plane
 // in the lead's process, the cell answering its own requests meanwhile and
-// the control plane's 503 until it is up; and the lead's cell itself, whose
-// router sends the control plane its requests meanwhile.
+// the control plane's 503 until it is up; and a cell itself, whose router
+// sends what is another's on meanwhile.
 type beside struct {
 	ready   chan struct{}
 	handler http.Handler
@@ -103,7 +103,7 @@ func startBeside(ctx context.Context, proc *process, cfg Config, do phases) *bes
 
 func (b *beside) build(ctx context.Context, proc *process, cfg Config, do phases) {
 	defer close(b.done)
-	what := "the lead's cell"
+	what := "this cell"
 	switch {
 	case do.queue != nil:
 		what = "the control plane's read side beside this cell"
@@ -118,6 +118,9 @@ func (b *beside) build(ctx context.Context, proc *process, cfg Config, do phases
 			b.app = a
 			b.mu.Unlock()
 			b.handler = a.handler
+			if do.beside {
+				b.handler = serving(cfg, proc, cfg.Cell.Wrap(a.handler))
+			}
 			// Marked before the requests waiting for it go on, so the first
 			// of them can carry it.
 			switch {
@@ -146,19 +149,6 @@ func (b *beside) build(ctx context.Context, proc *process, cfg Config, do phases
 	}
 }
 
-// servedOr serves with the app once it is built, and with starting until
-// then.
-func (b *beside) servedOr(starting http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case <-b.ready:
-			b.handler.ServeHTTP(w, r)
-		default:
-			starting.ServeHTTP(w, r)
-		}
-	})
-}
-
 // close stops building the control plane and closes it.
 func (b *beside) close() {
 	b.cancel()
@@ -180,30 +170,49 @@ func (b *beside) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// answers meanwhile (cell/platform_read.go).
 		wait = 0
 	}
-	select {
-	case <-b.ready:
-	default:
-		select {
-		case <-b.ready:
-		case <-r.Context().Done():
-			return
-		case <-time.After(wait):
-			b.starting(w)
-			return
-		}
+	if !b.await(r, wait) {
+		starting(w, "cell.platform_unavailable", "the control plane is starting")
+		return
 	}
 	ctx, done := crossApp(r.Context())
 	defer done()
 	b.handler.ServeHTTP(w, r.WithContext(ctx))
 }
 
-// starting answers a request the control plane beside this cell is not up
-// for yet.
-func (b *beside) starting(w http.ResponseWriter) {
+// serveCell serves what the cell's router keeps here with the cell's own
+// app, once it runs.
+func (b *beside) serveCell(w http.ResponseWriter, r *http.Request) {
+	if !b.await(r, besideWait) {
+		starting(w, "cell.starting", "this cell is starting")
+		return
+	}
+	b.handler.ServeHTTP(w, r)
+}
+
+// await waits up to wait for the app to run; false when it does not, or the
+// request ends first.
+func (b *beside) await(r *http.Request, wait time.Duration) bool {
+	select {
+	case <-b.ready:
+		return true
+	default:
+	}
+	select {
+	case <-b.ready:
+		return true
+	case <-r.Context().Done():
+		return false
+	case <-time.After(wait):
+		return false
+	}
+}
+
+// starting answers a request whose app is not up yet.
+func starting(w http.ResponseWriter, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Retry-After", "5")
 	w.WriteHeader(http.StatusServiceUnavailable)
-	_, _ = w.Write(cell.PublicErrorJSON("cell.platform_unavailable", "the control plane is starting"))
+	_, _ = w.Write(cell.PublicErrorJSON(code, message))
 }
 
 // crossApp is the context a request carries into the other app: the

@@ -118,7 +118,10 @@ Every server reads its database and master key as a single server does
    the cell's tables and its event queue in its own database.
 4. Start the control plane, then the cells: `nextgen server --seed=false`.
    A cell started first serves its projects, but platform calls through it
-   fail until the control plane is up.
+   fail until the control plane is up. A cell whose own database is down
+   still starts: it relays what is the control plane's or another cell's,
+   answers its own projects 503 (`cell.starting`) and connects again with
+   backoff.
 5. Wait for the control plane's copy to reach each region before sending
    traffic there; until it does, the cell asks the writer for every miss.
 
@@ -187,7 +190,8 @@ with what happened between the servers in `details.reason`. A 503 carries
 
 | `details.reason` | Status | Means | Do |
 | --- | --- | --- | --- |
-| `cell.platform_unavailable` | 503 | the control plane is starting | wait; if it stays, the control plane cannot reach its database |
+| `cell.starting` | 503 | the cell that holds the project is starting; a request waits up to 10 s for it first | wait; if it stays, the cell cannot reach its own database |
+| `cell.platform_unavailable` | 503 | the control plane beside the lead's cell is starting (launcher) | wait; if it stays, the control plane cannot reach its database |
 | `cell.platform_elsewhere` | 503 | a platform request reached a server that runs no control plane and has no lead to send it to | check the edge's `/cp/` rule and `NEXTGEN_CELL_BASE(S)` |
 | `cell.platform_loop` | 508 | a platform request crossed the edge twice: the lead runs no control plane | unset `NEXTGEN_PLATFORM_LEAD`, or point it at the cell whose process runs the control plane |
 | `cell.directory_unavailable` | 503 | the control plane could not read its registry | the control plane's database, `NEXTGEN_CELL_DIRECTORY_DSN` |

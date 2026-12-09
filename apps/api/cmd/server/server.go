@@ -285,20 +285,21 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	defer stop()
 
 	// The lead's function: the control plane runs beside the cell in this
-	// process, and the cell hands it its requests in memory. It is built in
-	// the background, and so is the cell, unless it seeds: while the cell's
-	// database is down, the cell answers its own projects 503 and still
-	// routes the control plane's requests.
+	// process, built in the background, and the cell hands it its requests
+	// in memory.
 	var handler http.Handler
 	if do.platform != nil {
 		cp := startBeside(ctx, proc, *do.platform, phases{serve: true, beside: true})
 		defer cp.close()
 		cellRT.SetLocalPlatform(cp)
 	}
-	if do.platform != nil && !do.seed {
+	// A cell is built in the background too, unless it seeds: while its
+	// database is down, it answers its own projects 503 and still routes
+	// what is another's.
+	if (do.platform != nil || cellRT.Config().IsCell()) && !do.seed {
 		own := startBeside(ctx, proc, cfg, do)
 		defer own.close()
-		handler = own.servedOr(serving(cfg, proc, cellRT.Wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { own.starting(w) }))))
+		handler = serving(cfg, proc, cellRT.Wrap(http.HandlerFunc(own.serveCell)))
 	} else {
 		a, err := buildApp(ctx, proc, cfg, userFiles, do)
 		if err != nil {
@@ -309,7 +310,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			slog.Info("database seeded")
 			return nil
 		}
-		handler = a.handler
+		handler = serving(cfg, proc, cellRT.Wrap(a.handler))
 		go migrateKeys(ctx, a.keys)
 	}
 	// Every other cell's function: the control plane's read side runs
@@ -389,6 +390,8 @@ type process struct {
 // and handler. The lead's function serves two, a cell's and, beside it, the
 // control plane's; every other process one.
 type app struct {
+	// handler is the app's mux, which the caller serves (serving) behind
+	// the cell layer.
 	handler http.Handler
 	// keys re-wraps what a master key that is being rotated out still wraps.
 	keys    service.KeyService
@@ -1013,7 +1016,7 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 		return nil, fmt.Errorf("failed to build http mux: %w", err)
 	}
 
-	a.handler = serving(cfg, proc, cellRT.Wrap(mux))
+	a.handler = mux
 	a.keys = keyService
 	return a, nil
 }

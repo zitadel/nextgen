@@ -1284,6 +1284,7 @@ var publicErrors = map[string]PublicErrorBody{
 	"cell.session_unavailable":   {publicUnavailable, "The session could not be checked right now. Try again shortly."},
 	"cell.platform_elsewhere":    {publicUnavailable, "The service could not complete the request right now. Try again shortly."},
 	"cell.platform_unavailable":  {publicUnavailable, "The service is starting. Try again shortly."},
+	"cell.starting":              {publicUnavailable, "The service is starting. Try again shortly."},
 	"cell.platform_loop":         {publicUnavailable, "The service could not complete the request right now. Try again shortly."},
 	"cell.forward_failed":        {publicUnavailable, "The project's region did not answer. Try again shortly."},
 	"cell.not_provisioned":       {publicUnavailable, "This region is not available in this deployment."},
@@ -1301,8 +1302,8 @@ func PublicError(code string) (PublicErrorBody, bool) {
 }
 
 // PublicErrorJSON is the error body for one of this package's codes, for a
-// server that answers before this package's handler is built (the launcher,
-// the control plane beside a cell while it starts).
+// server that answers before an app is built (the launcher, a cell or the
+// control plane beside it while it starts).
 func PublicErrorJSON(code, message string) []byte {
 	body := map[string]any{"code": code, "message": message}
 	if pub, ok := PublicError(code); ok {
