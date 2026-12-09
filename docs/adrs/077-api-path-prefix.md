@@ -22,6 +22,11 @@
 > `/flows`, the API's last singular collection. §4 gains what happens to a
 > path renamed inside `/api/v1` before GA: the old one keeps answering,
 > deprecated, until 1.0.0.
+>
+> **Amendment (2026-12-08):** [ADR 099](099-platform-paths.md) gives the
+> platform its own paths, `/api/v1/platform/...`, and answers every
+> `/api/v1/projects/{the platform project}/...` with 404: §4's deprecated
+> form is not kept for them.
 
 ## Context
 
