@@ -5,39 +5,22 @@
     // One package holds every end-to-end lane, so each lane has its own task
     // name (the four packages it replaces each had an `e2e` / `e2e-real`,
     // which no longer fit side by side). The lanes boot real servers and
-    // browsers. The console and demo lanes and the CI journeys test the repo's
-    // own builds (a journey runs the framework CLIs at the CLI's pins), so
-    // they are cached by what they hash: a push that leaves those alone
+    // browsers. The console and demo lanes test the repo's
+    // own builds, so they are cached by what they hash: a push that leaves those alone
     // restores their pass. The deployment lanes test a deployment and are
     // not. A cached lane hashes the switches the Playwright configs and the
-    // journey runner read; an uncached one passes them through.
+    // lanes read; an uncached one passes them through.
     //
-    // `test` is the journey harness's unit tests. There is no `all` lane: a
+    // There is no `all` lane: a
     // `turbo run` names the lanes it runs. Each lane hashes, through its base
     // task below, its own folder plus the shared files (and, for the demo
     // lanes, the demo app they serve), less the docs and the ignored trees,
-    // so a console spec edit does not select the journey and a demo app edit
+    // so a console spec edit does not select a demo lane and a demo app edit
     // selects the demo's lanes. The two demo-next lanes share a task-guard
     // mutex in package.json (both serve the demo on :3002).
-    // The packed-CLI helpers and the journey's registry scripts import the
-    // root release scripts; the harness's unit tests (`test`) also read the
-    // CLI's skill and the router skill, the mock OIDC provider's users, the
-    // built-in schemas and the manifests of the packages a journey installs
-    // (frameworks.test.mjs derives each journey's edges from them).
     "typecheck": {
       "dependsOn": ["@zitadel/testing#build"],
       "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/scripts/*.mjs", "$TURBO_ROOT$/scripts/*.d.mts"]
-    },
-    "test": {
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "$TURBO_ROOT$/scripts/*.mjs",
-        "$TURBO_ROOT$/apps/cli/skills/**",
-        "$TURBO_ROOT$/skills/zitadel/**",
-        "$TURBO_ROOT$/tools/oidc-mock/users.json",
-        "$TURBO_ROOT$/apps/api/api/openapi/endpoints/schemas/*.json",
-        "$TURBO_ROOT$/{apps,packages}/*/package.json"
-      ]
     },
     // Each lane writes its reports into its own folder.
     "clean": {
@@ -46,7 +29,6 @@
         "clean",
         "-fdX",
         "--",
-        "cli/test-results",
         "console/test-output",
         "console/test-results",
         "console/playwright-report",
@@ -54,8 +36,6 @@
         "demo-next/playwright-report",
         "demo-nuxt/test-results",
         "demo-nuxt/playwright-report",
-        "journey/test-output",
-        "journey/.vitest",
         "test-output",
         "schemas/test-results"
       ]
@@ -67,10 +47,10 @@
     // `"inputs": []` would mean turbo's default, the whole package.
     //
     // A real ephemeral instance through the kit: the server build, which
-    // embeds the working tree's UI dists, the kit and the CLI.
+    // embeds the working tree's UI dists, and the kit.
     "real-instance": {
       "inputs": ["package.json"],
-      "dependsOn": ["@zitadel/testing#build", "@zitadel/cli#build", "@zitadel/server#build"]
+      "dependsOn": ["@zitadel/testing#build", "@zitadel/server#build"]
     },
     // A lane's folder through an explicit glob, which also matches ignored
     // files: the excludes name what a run writes there (reports, traces, the
@@ -113,26 +93,6 @@
         "!$TURBO_ROOT$/apps/demo-next/AGENTS.md"
       ],
       "dependsOn": ["install-browsers"]
-    },
-    // The journey harness drives the real CLI binary and the mock OIDC
-    // provider binary, imports the kit's virtual-passkey helper, and its claim
-    // suite the console copy in console/support/copy.ts. The explicit glob
-    // also matches ignored files, so the excludes name what a run writes.
-    "journey-base": {
-      "inputs": [
-        "journey/**",
-        "package.json",
-        "console/support/copy.ts",
-        "$TURBO_ROOT$/scripts/*.mjs",
-        "$TURBO_ROOT$/apps/cli/skills/**",
-        "$TURBO_ROOT$/tools/oidc-mock/users.json",
-        "!journey/test-output/**",
-        "!journey/.vitest/**",
-        "!$TURBO_ROOT$/scripts/*.test.mjs",
-        "!**/README.md",
-        "!**/AGENTS.md"
-      ],
-      "dependsOn": ["install-browsers", "@zitadel/cli#build", "@zitadel/testing#build", "oidc-mock#build"]
     },
     // ---- The cached lanes. A stored pass is only ever the hashed tree's:
     // the key holds the switches that change what a lane tests (`env`:
@@ -196,26 +156,6 @@
       "dependsOn": ["install-browsers"],
       "passThroughEnv": ["CLOUD_URL", "VERCEL_AUTOMATION_BYPASS_SECRET", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "GITHUB_*"]
     },
-    // The packed CLI against the deployment CLOUD_URL names, beside the
-    // console's and the schemas' suites in `pnpm check:cloud` and the
-    // deployment-checks workflow (previews only: each run leaves a project in
-    // the deployment's database). It packs the CLI with the release's own
-    // code, so its inputs reach outside the package.
-    "cli-deployment": {
-      "inputs": [
-        "cli/**",
-        "package.json",
-        "playwright.shared.ts",
-        "$TURBO_ROOT$/scripts/release-artifacts.mjs",
-        "$TURBO_ROOT$/scripts/release-manifest.mjs",
-        "$TURBO_ROOT$/scripts/server-build.mjs",
-        "!**/README.md",
-        "!**/AGENTS.md"
-      ],
-      "dependsOn": ["install-browsers", "@zitadel/cli#build", "@zitadel/testing#build"],
-      "cache": false,
-      "passThroughEnv": ["CLOUD_URL", "VERCEL_AUTOMATION_BYPASS_SECRET", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "GITHUB_*", "NODE_EXTRA_CA_CERTS"]
-    },
     // Mock lanes run api-mock's `start` and the demo's `dev`, so they need what
     // those need rather than a production build of the demo.
     "demo-next-mock": {
@@ -258,134 +198,6 @@
       "dependsOn": ["install-browsers", "@zitadel/api-mock#build", "@zitadel/demo-nuxt#build"],
       "env": ["ZITADEL_*", "NEXTGEN_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*"],
       "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_*", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    // The journey runner with caller-supplied flags (`turbo run journey
-    // --filter=@zitadel/e2e -- <flags>`); the script defaults
-    // ZITADEL_TELEMETRY to 0. Uncached: a run by hand is asked for.
-    "journey": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base"],
-      "cache": false,
-      "passThroughEnv": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    // The CI journey set, one task per journey (`--only`, run-local.mjs): a
-    // process each, with its own slice of the journey port block, work dir
-    // and registry, so turbo runs them side by side. The root `ci` script
-    // names each, so `--affected` runs only the affected ones; `journey-local`
-    // runs them all. frameworks.test.mjs fails when a journey of the `--ci`
-    // set has no task here or in `ci`. Each installs the npm tarballs of the
-    // builds it depends on (`--packed`, journey-packages.mjs): the ones every
-    // journey installs, all five server binaries included, which
-    // `journey-packages` packs once for all of them, and its framework's SDK,
-    // which it packs itself. So a change to one SDK selects only the journeys
-    // that install it; frameworks.test.mjs checks these edges against the
-    // packages' manifests. They are cached: the CLI
-    // build they depend on holds the framework CLI pins, and only the npm
-    // ranges those releases write resolve at run time, as in a customer's
-    // app; the nightly run (TURBO_FORCE, ci.yml) reruns them on that day's npm.
-    // Their key holds the switches, as the cached lanes' does, and the
-    // JOURNEY_* ones too (another runtime, image or tarball set), less
-    // JOURNEY_WORK_DIR, which moves where a journey writes and is CI's own.
-    // Packs those shared tarballs into journey/test-output (journey-base
-    // leaves it out). Uncached like the binaries it packs, which stamp the
-    // commit; the tarballs are about 130 MB.
-    "journey-packages": {
-      "cache": false,
-      "inputs": [
-        "package.json",
-        "journey/scripts/pack-shared-packages.mjs",
-        "journey/scripts/journey-packages.mjs",
-        "journey/scripts/frameworks.mjs",
-        "$TURBO_ROOT$/scripts/release-artifacts.mjs",
-        "$TURBO_ROOT$/scripts/release-manifest.mjs",
-        "$TURBO_ROOT$/scripts/server-build.mjs",
-        "$TURBO_ROOT$/scripts/map-all.mjs",
-        "$TURBO_ROOT$/scripts/dev-process.mjs"
-      ],
-      "dependsOn": ["@zitadel/api#build", "@zitadel/cli#build", "@zitadel/components#build", "@zitadel/config#build", "@zitadel/sdk-core#build", "@zitadel/server-darwin-arm64#build-binary", "@zitadel/server-darwin-x64#build-binary", "@zitadel/server-linux-arm64#build-binary", "@zitadel/server-linux-x64#build-binary", "@zitadel/server-win32-x64#build-binary"]
-    },
-    "journey-local": {
-      "cache": false,
-      "inputs": ["package.json"],
-      "dependsOn": ["journey:next", "journey:nuxt", "journey:react", "journey:vue", "journey:angular", "journey:solid", "journey:svelte", "journey:qwik", "journey:passkey", "journey:preexisting-next", "journey:preexisting-nuxt", "journey:testkit", "journey:remote"]
-    },
-    "journey:next": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-next#build", "@zitadel/sdk-react#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "journey:nuxt": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-nuxt#build", "@zitadel/sdk-vue#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "journey:react": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-react#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "journey:vue": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-vue#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "journey:angular": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-angular#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "journey:solid": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-solid#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "journey:svelte": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-svelte#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "journey:qwik": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-qwik#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "journey:passkey": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-next#build", "@zitadel/sdk-react#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "journey:preexisting-next": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-next#build", "@zitadel/sdk-react#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "journey:preexisting-nuxt": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-nuxt#build", "@zitadel/sdk-vue#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "journey:testkit": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-next#build", "@zitadel/sdk-react#build", "@zitadel/testing#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "journey:remote": {
-      "inputs": ["package.json"],
-      "dependsOn": ["journey-base", "journey-packages", "@zitadel/sdk-react#build"],
-      "env": ["ZITADEL_*", "NEXTGEN_*", "JOURNEY_*", "REAL_*", "EMBEDDED_*", "PLATFORM_*", "!ZITADEL_TELEMETRY*", "!JOURNEY_WORK_DIR"],
-      "passThroughEnv": ["ZITADEL_TELEMETRY*", "JOURNEY_WORK_DIR", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG", "RUNNER_TEMP", "GITHUB_*", "DOCKER_*", "TESTCONTAINERS_*"]
     }
   }
 }

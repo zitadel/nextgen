@@ -99,9 +99,6 @@ jobs:
               fi
               task=schemas-deployment
               ;;
-            cli)
-              task=cli-deployment results=e2e/cli/test-results browser=true
-              ;;
             *) echo "::error::Unknown deployment suite: $SUITE"; exit 1 ;;
           esac
           {

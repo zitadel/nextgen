@@ -81,6 +81,7 @@ put:
                 schemas:
                   - kind: user-schema
                     objectType: human-user
+                    metaSchema: https://auth.acme.com/user-schema.json
                     x-identifier: email
                     x-auth-methods:
                       password:

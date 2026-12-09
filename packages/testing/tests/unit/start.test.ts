@@ -4,9 +4,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { startLocalZitadel } from "../../src/index";
 import { bootstrapHandlers } from "./helpers/bootstrap-api";
-import { fakeCliBin } from "./helpers/fake-cli";
+import { fakeServerBin } from "./helpers/fake-server";
 
-// The fake CLI never binds ports, so a fixed port keeps msw handlers exact.
+// A fixed port keeps msw handlers exact; msw answers the fake server's /readyz.
 const PORT = 18095;
 const BASE = `http://localhost:${PORT}`;
 
@@ -15,6 +15,15 @@ const server = setupServer(...bootstrapHandlers(BASE));
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const failProjects = () =>
   server.use(
@@ -25,8 +34,8 @@ const failProjects = () =>
 
 describe("startLocalZitadel", () => {
   it("returns a connected, disposable instance on success", async () => {
-    const fake = await fakeCliBin();
-    const zitadel = await startLocalZitadel({ cliBin: fake.binPath, port: PORT });
+    const fake = await fakeServerBin();
+    const zitadel = await startLocalZitadel({ serverBinary: fake.binPath, port: PORT });
 
     expect(zitadel.handle).toMatchObject({
       baseUrl: BASE,
@@ -38,37 +47,21 @@ describe("startLocalZitadel", () => {
 
     await zitadel[Symbol.asyncDispose]();
 
-    const calls = await fake.calls();
-    expect(calls.filter((args) => args[0] === "stop")).toHaveLength(1);
+    expect(alive(zitadel.runtime.pid)).toBe(false);
   });
 
   it("stops the booted instance when bootstrap fails", async () => {
     failProjects();
-    const fake = await fakeCliBin();
+    const fake = await fakeServerBin();
 
-    await expect(startLocalZitadel({ cliBin: fake.binPath, port: PORT })).rejects.toMatchObject({
+    await expect(
+      startLocalZitadel({ serverBinary: fake.binPath, port: PORT }),
+    ).rejects.toMatchObject({
       status: 400,
     });
 
-    const calls = await fake.calls();
-    expect(calls.filter((args) => args[0] === "stop")).toHaveLength(1);
-  });
-
-  it("aggregates the bootstrap error with a cleanup failure", async () => {
-    failProjects();
-    const fake = await fakeCliBin({ stopExitCode: 1 });
-
-    let error: unknown;
-    try {
-      await startLocalZitadel({ cliBin: fake.binPath, port: PORT });
-    } catch (caught) {
-      error = caught;
-    }
-
-    expect(error).toBeInstanceOf(AggregateError);
-    const aggregate = error as AggregateError;
-    expect(aggregate.errors).toHaveLength(2);
-    expect(aggregate.errors[0]).toMatchObject({ status: 400 });
-    expect((aggregate.errors[1] as Error).message).toMatch(/zitadel stop exited with code 1/);
+    const [env] = await fake.starts();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(alive(Number(env!.PID))).toBe(false);
   });
 });

@@ -110,21 +110,21 @@ to do what, and did it stay within scope?
 This repository is pre-release, and the pillars sit at different depths
 today.
 
-Shipped: the CLI takes an app from zero to working local auth
-([README.md](README.md)) and speaks agent first — every command supports
-`--non-interactive --json` and returns a structured envelope, with
-[apps/cli/skills/zitadel-cli/SKILL.md](apps/cli/skills/zitadel-cli/SKILL.md) as the contract agents consume
-([ADR 004](docs/adrs/004-agent-contract-and-agents-md.md)). Framework SDKs
-live under [packages/](packages/). The OpenAPI 3.1 sources under
-[apps/api/api/openapi/](apps/api/api/openapi/) are the contract of record, configuration is
-repo state with `plan` and `apply`
-([ADR 035](docs/adrs/035-configuration-environments.md)), and the docs
-site publishes LLM-readable text at `/docs/llms.txt` and answers documentation
-queries over MCP. `zitadel claim` and the claim lifecycle behind
-create-first, claim-later are shipped
-([ADR 046](docs/adrs/046-claim-lifecycle-v2.md)): the server serves the
-claim endpoints and the CLI drives the ceremony, reports team attachment,
-and verifies it in `doctor`.
+Shipped on this branch (agent native): the MCP server is how an agent builds
+and operates Zitadel. A person signs in to it once, and the agent creates the
+project, allows the app's origin and changes how its users sign in through the
+login config, which is live on every origin as soon as it is applied, with no
+build or deploy step. The server serves its skills as MCP resources, and
+`aggregateEvents` answers questions about what happened. Framework SDKs live
+under [packages/](packages/); the app's sign-in runs on the flow API, which,
+with sessions and the runtime data an app reads, is the public HTTP API. The
+OpenAPI 3.1 sources under [apps/api/api/openapi/](apps/api/api/openapi/) stay
+the contract of record for both; the `x-zitadel-surface` mark says which
+operations are public HTTP and which are MCP only. The docs site publishes
+LLM-readable text at `/docs/llms.txt` and answers documentation queries over
+MCP. The claim lifecycle behind create-first, claim-later is still served
+([ADR 046](docs/adrs/046-claim-lifecycle-v2.md)), though a project a person
+creates through the MCP server already belongs to their team.
 
 Direction: [ADR 003](docs/adrs/003-create-first-claim-later.md) records the
 withdrawal of the earlier mock-only claim lifecycle, and the design notes

@@ -5,14 +5,13 @@ description: How to call the Zitadel API, and every operation it has, generated 
 
 import { Card, Cards } from "fumadocs-ui/components/card";
 
-The API reference is generated from the server's OpenAPI document, one page per operation, grouped by the document's tags. The whole document is at [`/docs/openapi.json`](/docs/openapi.json), for client generators, API tools, and agents. A running server also serves the contract it was built from at `/api/v1/openapi.json` on its origin, with no authentication. This page covers what every operation shares: where to send a request, how to authenticate it, and what errors and lists look like.
+The API reference is the HTTP API an app, a backend or CI calls at runtime: sign-in flows, sessions, users, invitations and the project's login config. Everything else is configured through the MCP server at `/api/v1/mcp`, by an agent acting for a person, so this reference leaves those operations out. It is generated from the server's OpenAPI document, one page per operation, grouped by the document's tags. The whole document is at [`/docs/openapi.json`](/docs/openapi.json), for client generators, API tools, and agents. A running server also serves the contract it was built from at `/api/v1/openapi.json` on its origin, with no authentication. This page covers what every operation shares: where to send a request, how to authenticate it, and what errors and lists look like.
 
-Each operation shows its request as a call through [`@zitadel/api`](/docs/sdks/api-client), the generated TypeScript client, as the [CLI command](/docs/reference/cli) that runs it where there is one, and as cURL. All of them follow the example you pick and what you enter in the playground. An operation's Markdown, its URL plus `.md`, has the same samples for its default request, cURL against a local server at `http://localhost:8080/api/v1`.
+Each operation shows its request as a call through [`@zitadel/api`](/docs/sdks/api-client), the generated TypeScript client, and as cURL. All of them follow the example you pick and what you enter in the playground. An operation's Markdown, its URL plus `.md`, has the same samples for its default request, cURL against a local server at `http://localhost:8080/api/v1`.
 
-Use it when you need exact request bodies, response shapes, auth requirements, and operation names for the preview server. For the higher-level product path, start with the Quickstart, the CLI reference, and the SDK docs:
+Use it when you need exact request bodies, response shapes, auth requirements, and operation names for the preview server. For the higher-level product path, start with the Quickstart and the SDK docs:
 
 - [Quickstart](/docs/get-started/quickstart)
-- [CLI reference](/docs/reference/cli)
 - [SDKs](/docs/sdks)
 
 ## Base URL

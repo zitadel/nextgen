@@ -1,4 +1,4 @@
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse, passthrough } from "msw";
 
 /**
  * msw handlers answering the bootstrap calls `startLocalZitadel` makes
@@ -7,6 +7,8 @@ import { http, HttpResponse } from "msw";
  */
 export function bootstrapHandlers(base: string) {
   return [
+    // The fake server binary answers its own readiness, so a boot waits for it.
+    http.get(`${base}/readyz`, () => passthrough()),
     http.post(`${base}/api/v1/projects`, () =>
       HttpResponse.json(
         { id: "proj_1", project_secret: "secret_1", preview_secret: "preview_1" },

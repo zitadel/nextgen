@@ -1,7 +1,6 @@
 ---
 "@zitadel/server": minor
 "@zitadel/api": minor
-"@zitadel/cli": minor
 "@zitadel/config": minor
 ---
 

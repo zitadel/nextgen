@@ -17,7 +17,6 @@
     // every package in PUBLIC_RELEASE_PACKAGES (scripts/release-manifest.mjs).
     "build-public-packages": {
       "dependsOn": [
-        "@zitadel/cli#build",
         "@zitadel/api#build",
         "@zitadel/config#build",
         "@zitadel/components#build",
@@ -99,7 +98,7 @@
     },
     // Packs every public package and checks the set (verify-tarballs.mjs).
     // CI runs it when a public package or a script release.mjs loads
-    // changes; the journeys pack only what each installs.
+    // changes.
     "pack": {
       "cache": false,
       "dependsOn": ["build-public-packages"],
@@ -115,8 +114,7 @@
         "$TURBO_ROOT$/scripts/server-build.mjs",
         "$TURBO_ROOT$/scripts/map-all.mjs",
         "$TURBO_ROOT$/scripts/dev-process.mjs",
-        "$TURBO_ROOT$/e2e/journey/scripts/verify-tarballs.mjs",
-        "$TURBO_ROOT$/e2e/journey/scripts/lib.mjs"
+        "$TURBO_ROOT$/scripts/verify-tarballs.mjs"
       ],
       "passThroughEnv": ["GITHUB_*", "NPM_*", "BASE_SHA", "ZITADEL_*"]
     },

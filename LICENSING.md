@@ -60,7 +60,6 @@ VISION.md
 apps/api/api/
 docs/
 skills/
-apps/cli/
 apps/docs/
 apps/demo-next/
 apps/demo-nuxt/

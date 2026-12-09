@@ -22,9 +22,6 @@
       "path": "./packages/sdk-next"
     },
     {
-      "path": "./apps/cli"
-    },
-    {
       "path": "./packages/api"
     },
     {

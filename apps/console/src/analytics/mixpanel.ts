@@ -20,7 +20,7 @@ import type { AnalyticsProperties } from "./send";
 export const MIXPANEL_ENDPOINT = "https://preview.zitadel.com/telemetry/mixpanel/track";
 
 /**
- * The Mixpanel projects the CLI sends to (apps/cli/src/lib/telemetry/config.ts).
+ * The Mixpanel projects the console sends to.
  * A project token is write-only: it ingests events and reads nothing back, so
  * it is safe in a bundle anyone can download.
  */

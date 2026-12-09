@@ -7,7 +7,6 @@
   "commit": false,
   "fixed": [
     [
-      "@zitadel/cli",
       "@zitadel/server",
       "@zitadel/server-linux-x64",
       "@zitadel/server-linux-arm64",

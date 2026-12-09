@@ -12,9 +12,10 @@ rules.
   [`AGENTS.md` — Workflow Front Doors](../AGENTS.md#workflow-front-doors).
 - Never ask an author to hand-edit generated output
   ([`AGENTS.md` — Hard rules](../AGENTS.md#hard-rules)).
-- CLI changes: the agent contract is
-  [`apps/cli/skills/zitadel-cli/SKILL.md`](../apps/cli/skills/zitadel-cli/SKILL.md);
-  package rules are in [`apps/cli/AGENTS.md`](../apps/cli/AGENTS.md).
+- MCP and skill changes: the agent contract is the skills the server serves,
+  [`apps/api/internal/mcp/skills`](../apps/api/internal/mcp/skills), and the
+  operations' `x-zitadel-surface` marks
+  ([`apps/api/api/openapi/AGENTS.md`](../apps/api/api/openapi/AGENTS.md)).
 - The claim lifecycle is shipped
   ([ADR 046](../docs/adrs/046-claim-lifecycle-v2.md)): review claim changes
   against it, and do not ask for its removal.
@@ -30,9 +31,3 @@ rules.
   that is not a `catalog:` entry. Do not ask for exact-version matches
   ([rules](../CONTRIBUTING.md#nodejs-and-dependency-versions)).
 - Licensing split: [`LICENSING.md`](../LICENSING.md).
-- Journey-gate changes (`e2e/journey/**`, `ci.yml` journey steps):
-  [`e2e/journey/AGENTS.md`](../e2e/journey/AGENTS.md) is canonical.
-- Local runtime command changes:
-  [`apps/cli/src/lib/server/local/AGENTS.md`](../apps/cli/src/lib/server/local/AGENTS.md)
-  is canonical; the zero-config paths agents rely on are in
-  [`SKILL.md`](../apps/cli/skills/zitadel-cli/SKILL.md).
