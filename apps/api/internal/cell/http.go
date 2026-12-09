@@ -225,7 +225,7 @@ func (c *cellRouter) admitSigned(w http.ResponseWriter, r *http.Request, span tr
 		}
 		signed = true
 	}
-	if bearer := bearerOf(r); strings.HasPrefix(bearer, HopPrefix) {
+	if bearer := BearerOf(r); strings.HasPrefix(bearer, HopPrefix) {
 		h, err := c.cfg.VerifyHop(bearer)
 		if err != nil {
 			slog.WarnContext(r.Context(), "cell: a hop could not be verified", slog.Any("err", err))
@@ -1154,7 +1154,7 @@ func requestProject(path string) (string, bool) {
 // secretOf is the project a request's bearer names when it is a cell's
 // secret (zsk_<project>.<jwe>), whose cell the placements say.
 func secretOf(r *http.Request) (projectID string, ok bool) {
-	secret, ok := domain.SplitCellSecret(bearerOf(r))
+	secret, ok := domain.SplitCellSecret(BearerOf(r))
 	return secret.Project, ok
 }
 
@@ -1370,10 +1370,10 @@ func lookupPlacement(ctx context.Context, cfg Config, projectID string) (Placeme
 
 var errNoPlatform = errors.New("cell: no platform databases")
 
-// bearerOf is the request's bearer token, read as the API's generated server
+// BearerOf is the request's bearer token, read as the API's generated server
 // reads it (the scheme in any case), and "" without one or with more than one
 // Authorization header, which a cell refuses.
-func bearerOf(r *http.Request) string {
+func BearerOf(r *http.Request) string {
 	values := r.Header.Values("Authorization")
 	if len(values) != 1 {
 		return ""

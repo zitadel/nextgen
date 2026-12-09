@@ -68,3 +68,24 @@ func TestWithToolPathProjectsNamesThePathsProject(t *testing.T) {
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/platform/me", nil))
 	require.False(t, named)
 }
+
+// TestCellPersonReadsTheBearerAsTheAPIDoes: the control plane takes a
+// person's bearer to forward with the scheme in any case, as the API takes
+// it, and none from two Authorization values, which a cell refuses.
+func TestCellPersonReadsTheBearerAsTheAPIDoes(t *testing.T) {
+	handler := accessTokenHandler(&stubAccessTokens{token: personToken(testAPIAudience, "user.read")})
+	for _, authorization := range []string{"Bearer " + testAccessToken, "bearer " + testAccessToken, "BEARER " + testAccessToken} {
+		r := httptest.NewRequest(http.MethodGet, "/v1/projects/proj_a/users", nil)
+		r.Header.Set("Authorization", authorization)
+		person, ok, err := handler.CellPerson(r)
+		require.NoError(t, err)
+		require.True(t, ok, authorization)
+		require.Equal(t, "user_1", person.User)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/v1/projects/proj_a/users", nil)
+	r.Header.Add("Authorization", "Bearer "+testAccessToken)
+	r.Header.Add("Authorization", "Bearer "+testAccessToken)
+	_, ok, err := handler.CellPerson(r)
+	require.NoError(t, err)
+	require.False(t, ok)
+}
