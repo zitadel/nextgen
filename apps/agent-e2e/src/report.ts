@@ -119,7 +119,10 @@ const MARK: Readonly<Record<StageStatus, string>> = {
 
 /** A table cell: backslashes first, then pipes, so text cannot end a cell or a row early. */
 export const cell = (text: string): string =>
-  text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r\n?|\n/g, " ");
+  text
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/\r\n?|\n/g, " ");
 
 export function renderMarkdown(rows: ReadonlyArray<RunRow>): string {
   const lines = [
