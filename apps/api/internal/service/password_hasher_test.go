@@ -48,6 +48,41 @@ func TestProjectHasherResolver(t *testing.T) {
 		assert.True(t, strings.HasPrefix(encoded, bcrypt.Prefix), "got %q", encoded)
 	})
 
+	t.Run("the project the request resolved is not read again", func(t *testing.T) {
+		t.Parallel()
+
+		policy, err := domain.NewPasswordHashPolicy("argon2id", map[string]any{
+			"time": 1, "memory": 32 * 1024, "threads": 1,
+		})
+		require.NoError(t, err)
+
+		// No GetProjectByID expectation: the strict mock fails on a read.
+		hashers, _ := newMockedProjectHashers(t)
+		ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+			Project: &domain.Project{ID: "proj_1", PasswordHashPolicy: policy},
+		})
+
+		hasher, err := hashers.HasherForProject(ctx, "proj_1")
+		require.NoError(t, err)
+		encoded, err := hasher.Hash(t.Context(), "Passw0rd!")
+		require.NoError(t, err)
+		assert.True(t, strings.HasPrefix(encoded, argon2.Prefix), "got %q", encoded)
+	})
+
+	t.Run("another project than the resolved one is read", func(t *testing.T) {
+		t.Parallel()
+
+		hashers, stmts := newMockedProjectHashers(t)
+		stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_2").
+			Return(&domain.Project{ID: "proj_2"}, nil)
+		ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+			Project: &domain.Project{ID: "proj_1"},
+		})
+
+		_, err := hashers.HasherForProject(ctx, "proj_2")
+		require.NoError(t, err)
+	})
+
 	t.Run("a project with a policy hashes with it", func(t *testing.T) {
 		t.Parallel()
 

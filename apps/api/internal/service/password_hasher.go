@@ -45,10 +45,12 @@ type projectHasherResolver struct {
 // NewProjectHasherResolver resolves each project's hasher against pool, falling
 // back to the deployment hasher factory's default.
 //
-// Nothing is cached. A resolve is one primary-key read next to a password hash
-// that costs tens of milliseconds by design, so caching would save a percent or
-// two of each sign-in or password write, in exchange for a window where a
-// project keeps hashing with the method its admin just replaced.
+// Nothing is cached across requests. A resolve is one primary-key read next to
+// a password hash that costs tens of milliseconds by design, so caching would
+// save a percent or two of each sign-in or password write, in exchange for a
+// window where a project keeps hashing with the method its admin just
+// replaced. Within a request, the project the request already resolved
+// (RuntimeResolution.Project) is used instead of reading it again.
 func NewProjectHasherResolver(pool StatementPool, factory *crypto.HasherFactory) ProjectHasherResolver {
 	return &projectHasherResolver{pool: pool, factory: factory}
 }
@@ -58,7 +60,7 @@ func (r *projectHasherResolver) HasherForProject(ctx context.Context, projectID 
 		return r.factory.Default(), nil
 	}
 
-	project, err := r.pool.Statements().GetProjectByID(ctx, projectID)
+	project, err := r.project(ctx, projectID)
 	if err != nil {
 		// A project that is not there cannot have chosen a policy. A password
 		// write for it fails on its own foreign key with an error that names the
@@ -91,4 +93,13 @@ func (r *projectHasherResolver) HasherForProject(ctx context.Context, projectID 
 			WithMessage("the project's password hashing method is not allowed by this deployment's configuration")
 	}
 	return hasher, nil
+}
+
+// project is the request's resolved project when it is projectID's, read in
+// this request moments ago, else a fresh read.
+func (r *projectHasherResolver) project(ctx context.Context, projectID string) (*domain.Project, error) {
+	if res := RuntimeResolutionFromContext(ctx); res != nil && res.Project != nil && res.Project.ID == projectID {
+		return res.Project, nil
+	}
+	return r.pool.Statements().GetProjectByID(ctx, projectID)
 }
