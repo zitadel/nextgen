@@ -173,3 +173,152 @@ func TestValidateReleaseFlowMustFitItsSchema(t *testing.T) {
 	assert.NotEmpty(t, domErr.Details, "the details carry the flow validator's reason")
 	assert.ErrorIs(t, err, domain.ErrFlowDefinitionInvalid(nil, nil))
 }
+
+func TestValidateReleaseMFA(t *testing.T) {
+	t.Parallel()
+
+	authentication := func(config string) *domain.Policy {
+		return &domain.Policy{RevisionID: "polrev_1", Name: domain.PolicyAuthentication, Config: []byte(config)}
+	}
+	enrollment := func(config string) *domain.Policy {
+		return &domain.Policy{RevisionID: "polrev_2", Name: domain.PolicyFactorEnrollment, Config: []byte(config)}
+	}
+	mfa := []*domain.Policy{authentication(`{"mfa_enabled": true}`), enrollment(`{"first_enrollment": "none"}`)}
+	schema := func(objectType, authMethods string) *domain.JSONSchema {
+		return &domain.JSONSchema{
+			URL:        "sch_" + objectType,
+			ObjectType: new(objectType),
+			Schema:     []byte(`{"type": "object", "x-auth-methods": ` + authMethods + `}`),
+		}
+	}
+	passwordOnly := schema("human-user", `{"password": {"enabled": true}}`)
+	withPasskey := schema("human-user", `{"password": {"enabled": true}, "passkey": {"enabled": true}}`)
+
+	const (
+		enrollmentInvalid = "policy factor_enrollment: invalid"
+		schemaInvalid     = "schema human-user: invalid"
+	)
+	tests := []struct {
+		name     string
+		policies []*domain.Policy
+		schemas  []*domain.JSONSchema
+		// message is empty when the release is accepted; details then must
+		// hold the setting or the method to change.
+		message, details string
+	}{
+		{
+			name:     "row 2: mfa_enabled without a factor_enrollment policy",
+			policies: []*domain.Policy{authentication(`{"mfa_enabled": true}`)},
+			schemas:  []*domain.JSONSchema{withPasskey},
+			message:  enrollmentInvalid, details: "first_enrollment",
+		},
+		{
+			name:     "row 2: mfa_enabled with a factor_enrollment policy without first_enrollment",
+			policies: []*domain.Policy{authentication(`{"mfa_enabled": true}`), enrollment(`{"factor_enrollment_link_seconds": 86400}`)},
+			schemas:  []*domain.JSONSchema{withPasskey},
+			message:  enrollmentInvalid, details: "first_enrollment",
+		},
+		{
+			name:     "row 4: an empty authentication config checks no schema",
+			policies: []*domain.Policy{authentication(`{}`)},
+			schemas:  []*domain.JSONSchema{passwordOnly},
+		},
+		{
+			name:     "row 4: mfa_enabled false checks no schema",
+			policies: []*domain.Policy{authentication(`{"mfa_enabled": false}`)},
+			schemas:  []*domain.JSONSchema{passwordOnly},
+		},
+		{
+			name:     "row 5: password and passkey",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{withPasskey},
+		},
+		{
+			name:     "row 6: passkey only",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{schema("human-user", `{"passkey": {"enabled": true}}`)},
+		},
+		{
+			name:     "row 7: password only",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{passwordOnly},
+			message:  schemaInvalid, details: "passkey",
+		},
+		{
+			name:     "row 8: sso only",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{schema("human-user", `{"sso": {"enabled": true}}`)},
+			message:  schemaInvalid, details: "passkey",
+		},
+		{
+			name:     "row 8: password with otp",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{schema("human-user", `{"password": {"enabled": true}, "otp": {"enabled": true}}`)},
+			message:  schemaInvalid, details: "passkey",
+		},
+		{
+			name:     "row 8: password with magic_link",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{schema("human-user", `{"password": {"enabled": true}, "magic_link": {"enabled": true}}`)},
+			message:  schemaInvalid, details: "passkey",
+		},
+		{
+			name:     "row 8: password with sso",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{schema("human-user", `{"password": {"enabled": true}, "sso": {"enabled": true}}`)},
+			message:  schemaInvalid, details: "passkey",
+		},
+		{
+			name:     "row 9: a schema with every sign-in method disabled is not checked",
+			policies: mfa,
+			schemas: []*domain.JSONSchema{withPasskey, schema("service-user",
+				`{"password": {"enabled": false}, "passkey": {"enabled": false}, "sso": {"enabled": false}}`)},
+		},
+		{
+			name:     "row 9: a schema with no sign-in method is not checked",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{withPasskey, schema("service-user", `{"otp": {"enabled": true}}`)},
+		},
+		{
+			name:     "row 17: first_enrollment without an authentication policy checks no schema",
+			policies: []*domain.Policy{enrollment(`{"first_enrollment": "none"}`)},
+			schemas:  []*domain.JSONSchema{passwordOnly},
+		},
+		{
+			name:     "row 18: sso and passkey",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{schema("human-user", `{"sso": {"enabled": true}, "passkey": {"enabled": true}}`)},
+		},
+		{
+			name:     "a schema without passkey after one with passkey",
+			policies: mfa,
+			schemas:  []*domain.JSONSchema{withPasskey, schema("other-user", `{"password": {"enabled": true}}`)},
+			message:  "schema other-user: invalid", details: "passkey",
+		},
+		{
+			name:     "the policy error comes before a schema error",
+			policies: []*domain.Policy{authentication(`{"mfa_enabled": true}`)},
+			schemas:  []*domain.JSONSchema{passwordOnly},
+			message:  enrollmentInvalid, details: "first_enrollment",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := domain.ValidateRelease(domain.ReleaseContent{Policies: tt.policies, Schemas: tt.schemas})
+			if tt.message == "" {
+				assert.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			domErr, ok := errors.AsType[domain.Error](err)
+			require.True(t, ok)
+			assert.Equal(t, domain.ErrReleaseInvalid(nil, nil).Code, domErr.Code)
+			assert.Equal(t, tt.message, domErr.Message)
+			details, ok := domErr.Details.(string)
+			require.True(t, ok, "details is a sentence: %v", domErr.Details)
+			assert.Contains(t, details, tt.details)
+		})
+	}
+}
