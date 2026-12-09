@@ -84,9 +84,16 @@ func (s refreshGrantStatements) RotateRefreshGrant(ctx context.Context, projectI
 }
 
 // DeleteRefreshGrant implements [service.RefreshGrantStatements].
-func (s refreshGrantStatements) DeleteRefreshGrant(ctx context.Context, projectID, id string) error {
-	_, err := s.client.Exec(ctx, deleteRefreshGrantStmt, projectID, id)
-	return wrapError(err)
+func (s refreshGrantStatements) DeleteRefreshGrant(ctx context.Context, projectID, id string) (bool, error) {
+	result, err := s.client.Exec(ctx, deleteRefreshGrantStmt, projectID, id)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return affected > 0, nil
 }
 
 // DeleteRefreshGrantsBySessionID implements [service.RefreshGrantStatements].

@@ -466,6 +466,11 @@ type TeamStatements interface {
 	// An unknown or already-deactivated team is therefore a no-op;
 	// updated_at records when the team was first deactivated.
 	DeactivateTeam(ctx context.Context, projectID, id string) (changed bool, err error)
+	// DeactivateTeamCascade is DeactivateTeam that reports the rows its
+	// cascade changed, read from the writes themselves, so the events of a
+	// deactivation name exactly what it removed. Nil when the team was not
+	// active.
+	DeactivateTeamCascade(ctx context.Context, projectID, id string) (*domain.TeamDeactivation, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -494,7 +499,9 @@ type TokenStatements interface {
 	CreateToken(ctx context.Context, entity *domain.Token) error
 	GetTokenByID(ctx context.Context, projectID, tokenID string) (*domain.Token, error)
 	ListTokens(ctx context.Context, filter *database.ListOptions[domain.TokenField]) (*database.ListResult[*domain.Token], error)
-	DeleteTokenByID(ctx context.Context, projectID, tokenID string) error
+	// DeleteTokenByID deletes the token. deleted is false when no row matched;
+	// that is no error, so callers that emit auth.token.revoked skip the event.
+	DeleteTokenByID(ctx context.Context, projectID, tokenID string) (deleted bool, err error)
 	DeleteTokensBySessionID(ctx context.Context, projectID, sessionID string) error
 	// DeletePersonalAccessTokensByUserID ends the personal access tokens of
 	// userID in projectID that have not expired at now, and answers how
@@ -514,11 +521,18 @@ type SessionStatements interface {
 	// CreateSession inserts user_agent (optional), session, and session token.
 	// It wraps the multi-write steps in withTransaction.
 	CreateSession(ctx context.Context, entity *domain.Session) error
+	// InsertSession inserts user_agent (optional) and session with no token.
+	// Used for a login-flow shell whose id only links the attempt;
+	// ExchangeSession mints the first token a client can hold. It wraps the
+	// multi-write steps in withTransaction.
+	InsertSession(ctx context.Context, entity *domain.Session) error
 	// ExchangeSession promotes verified auth-attempt checks onto a session
 	// (create or upgrade), rotates the session token, and deletes the attempt.
 	// It wraps the multi-write steps in withTransaction.
 	// idempotencyKey is accepted for API compatibility and currently ignored.
-	ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (*domain.Session, error)
+	// revokedTokenID is the previous session token this exchange deleted, empty
+	// when there was none or the named row was already gone.
+	ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (session *domain.Session, revokedTokenID string, err error)
 	GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error)
 	ListSessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) (*database.ListResult[*domain.Session], error)
 	DeleteSessionByID(ctx context.Context, projectID, sessionID string) error
@@ -712,6 +726,12 @@ type UserStatements interface {
 	ListUsers(ctx context.Context, filter *database.ListOptions[domain.UserField], opts UserQueryOptions) (*database.ListResult[*domain.User], error)
 	DeactivateUser(ctx context.Context, projectID, userID string) error
 	DeleteUserByID(ctx context.Context, projectID, userID string) error
+	// LockUserAccess reads what deleting the user removes with them, their
+	// sessions and active memberships, and holds it until the transaction
+	// ends where the dialect locks rows: no session or membership of the
+	// user is written, and none of these is removed, before the delete
+	// commits. The events of the delete then name exactly what it removed.
+	LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error)
 	UserExists(ctx context.Context, projectID, userID string) (bool, error)
 }
 
@@ -901,8 +921,10 @@ type RefreshGrantStatements interface {
 	// A grant whose current token is no longer tokenID, or an unknown one, is
 	// left as it is and returns a [database.NoRowFoundError].
 	RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error
-	// DeleteRefreshGrant deletes the grant. An unknown one is no error.
-	DeleteRefreshGrant(ctx context.Context, projectID, id string) error
+	// DeleteRefreshGrant deletes the grant. deleted is false when no row
+	// matched; that is no error, so callers that emit auth.token.revoked skip
+	// the event under concurrent revoke.
+	DeleteRefreshGrant(ctx context.Context, projectID, id string) (deleted bool, err error)
 	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
 	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
 }

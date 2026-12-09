@@ -473,11 +473,11 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 		if err != nil {
 			return err
 		}
-		changed, err := tx.Statements().DeactivateTeam(ctx, projectID, teamID)
+		deactivation, err := tx.Statements().DeactivateTeamCascade(ctx, projectID, teamID)
 		if err != nil {
 			return err
 		}
-		if !changed {
+		if deactivation == nil {
 			return nil
 		}
 		ownsAProject, err := tx.Statements().HasActiveOwningTeamGrant(ctx, teamID)
@@ -490,13 +490,16 @@ func (s *TeamService) Delete(ctx context.Context, projectID, teamID string) (err
 		if err := ensureOwningTeamsKeepAMember(ctx, tx.Statements(), projectID, owningTeams); err != nil {
 			return err
 		}
-		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeTeamDeactivated,
 			Category:   domain.EventCategoryAdmin,
 			ProjectID:  projectID,
 			EntityType: "team",
 			EntityID:   teamID,
-		})
+		}); err != nil {
+			return err
+		}
+		return emitTeamDeactivation(ctx, tx.Statements(), projectID, deactivation)
 	})
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -599,4 +602,30 @@ func ensureOwningTeamsKeepAMember(ctx context.Context, stmts AllStatements, proj
 	slices.Sort(losing)
 	losing = slices.Compact(losing)
 	return domain.ErrProjectLastOwner(losing).WithMessage(projectLastOwnerMessage(losing))
+}
+
+// emitTeamDeactivation records a deactivation's cascade from the rows it
+// changed: a team.membership.updated with status removed for each membership
+// it removed, and a user.deactivated with reason team_deactivated for each
+// user it deactivated.
+func emitTeamDeactivation(ctx context.Context, stmts AllStatements, projectID string, deactivation *domain.TeamDeactivation) error {
+	for _, membership := range deactivation.RemovedMemberships {
+		if err := emitMembershipUpdated(ctx, stmts, projectID, membership.TeamID, membership.UserID, domain.MembershipStatusRemoved); err != nil {
+			return err
+		}
+	}
+	for _, userID := range deactivation.DeactivatedUserIDs {
+		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+			Type:       domain.EventTypeUserDeactivated,
+			Category:   domain.EventCategoryEntity,
+			ProjectID:  projectID,
+			EntityType: "user",
+			EntityID:   userID,
+			UserID:     userID,
+			Payload:    domain.UserDeactivatedPayload{Reason: domain.UserDeactivatedReasonTeamDeactivated},
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

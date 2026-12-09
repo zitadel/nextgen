@@ -172,7 +172,7 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to attach the project to its owning team")
 		}
-		if err := emitAuthzGranted(ctx, stmts, asgn); err != nil {
+		if err := emitAuthzGranted(ctx, stmts, asgn, nil, nil); err != nil {
 			return err
 		}
 		project.OwningTeamID = team.ID
@@ -244,7 +244,7 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 		if err := tx.Statements().CreateAuthzAssignment(ctx, asgn); err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to seed project secret authz assignment")
 		}
-		if err := emitAuthzGranted(ctx, tx.Statements(), asgn); err != nil {
+		if err := emitAuthzGranted(ctx, tx.Statements(), asgn, nil, nil); err != nil {
 			return err
 		}
 		if own != nil {
@@ -337,7 +337,9 @@ func emitProjectCreated(ctx context.Context, stmts EventStatements, project *dom
 	})
 }
 
-func emitAuthzGranted(ctx context.Context, stmts EventStatements, a *domain.AuthzAssignment) error {
+// emitAuthzGranted records authz.granted. actorID and actorType are optional;
+// when set they name the actor in place of the request context.
+func emitAuthzGranted(ctx context.Context, stmts EventStatements, a *domain.AuthzAssignment, actorID *string, actorType *domain.EventActorType) error {
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthzGranted,
 		Category:   domain.EventCategoryAdmin,
@@ -345,6 +347,8 @@ func emitAuthzGranted(ctx context.Context, stmts EventStatements, a *domain.Auth
 		EntityType: "authz_assignment",
 		EntityID:   a.ID,
 		UserID:     a.PrincipalUserID(),
+		ActorID:    actorID,
+		ActorType:  actorType,
 		Payload: domain.AuthzGrantedPayload{
 			PrincipalType: a.PrincipalType.String(),
 			PrincipalID:   a.PrincipalID,

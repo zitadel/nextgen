@@ -15,21 +15,22 @@ import (
 )
 
 type fakeExchangeStore struct {
-	attempt        *domain.AuthAttempt
-	attemptErr     error
-	release        *domain.Release
-	releaseErr     error
-	sessions       map[string]*domain.Session
-	getSessionErr  error
-	insertErr      error
-	attemptChecks  []session.StoredCheck
-	sessionChecks  []session.StoredCheck
-	applyErr       error
-	userID         *string
-	userIDErr      error
-	updateErr      error
-	deleteErr      error
-	createTokenErr error
+	attempt             *domain.AuthAttempt
+	attemptErr          error
+	release             *domain.Release
+	releaseErr          error
+	sessions            map[string]*domain.Session
+	getSessionErr       error
+	insertErr           error
+	attemptChecks       []session.StoredCheck
+	sessionChecks       []session.StoredCheck
+	applyErr            error
+	userID              *string
+	userIDErr           error
+	updateErr           error
+	deleteErr           error
+	createTokenErr      error
+	createTokenNoDelete bool // previous token id is stale (already revoked)
 
 	deletedAttempt string
 	appliedOn      string
@@ -111,13 +112,16 @@ func (f *fakeExchangeStore) DeleteAuthAttempt(_ context.Context, _, attemptID st
 	return f.deleteErr
 }
 
-func (f *fakeExchangeStore) CreateSessionToken(_ context.Context, s *domain.Session, previousTokenID string) error {
+func (f *fakeExchangeStore) CreateSessionToken(_ context.Context, s *domain.Session, previousTokenID string) (bool, error) {
 	f.tokenPrev = previousTokenID
 	if f.createTokenErr != nil {
-		return f.createTokenErr
+		return false, f.createTokenErr
 	}
 	s.TokenID = "tok-rotated"
-	return nil
+	if f.createTokenNoDelete || previousTokenID == "" {
+		return false, nil
+	}
+	return true, nil
 }
 
 func completedAttempt(projectID string, sessionID *string) *domain.AuthAttempt {
@@ -146,10 +150,10 @@ func TestRunExchange_newSession(t *testing.T) {
 	got, err := session.RunExchange(t.Context(), store, "proj", "plain", time.Hour)
 	require.NoError(t, err)
 	require.NotNil(t, got)
-	assert.Equal(t, "sess-new", got.ID)
+	assert.Equal(t, "sess-new", got.Session.ID)
 	// The attempt is deleted, so the session is all that still names its flow.
-	assert.Equal(t, "flow-1", got.FlowID)
-	assert.Equal(t, "tok-rotated", got.TokenID)
+	assert.Equal(t, "flow-1", got.Session.FlowID)
+	assert.Equal(t, "tok-rotated", got.Session.TokenID)
 	assert.Equal(t, "attempt-1", store.deletedAttempt)
 	assert.Equal(t, "sess-new", store.appliedOn)
 	assert.Equal(t, time.Hour, store.updatedTTL)
@@ -171,9 +175,31 @@ func TestRunExchange_stepUpExistingSession(t *testing.T) {
 	}
 	got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
 	require.NoError(t, err)
-	assert.Equal(t, sid, got.ID)
+	assert.Equal(t, sid, got.Session.ID)
 	assert.Equal(t, "tok-old", store.tokenPrev)
-	assert.Equal(t, "tok-rotated", got.TokenID)
+	assert.Equal(t, "tok-rotated", got.Session.TokenID)
+	assert.Equal(t, "tok-old", got.RevokedTokenID, "a client-held token this exchange deleted is the rotation")
+}
+
+func TestRunExchange_alreadyRevokedSessionTokenIsNotARotation(t *testing.T) {
+	t.Parallel()
+	sid := "sess-1"
+	store := &fakeExchangeStore{
+		attempt: completedAttempt("proj", &sid),
+		sessions: map[string]*domain.Session{
+			sid: {ProjectID: "proj", ID: sid, TokenID: "tok-gone", TimeToLive: time.Hour},
+		},
+		attemptChecks: []session.StoredCheck{
+			{ID: "c2", Type: domain.AuthCheckTypePassword, LastVerifiedAt: time.Now(), OnAttempt: true},
+		},
+		// Simulate RevokeToken: sessions.token_id still names the id, but the
+		// token row is gone so CreateSessionToken deletes nothing.
+		createTokenNoDelete: true,
+	}
+	got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
+	require.NoError(t, err)
+	assert.Equal(t, "tok-gone", store.tokenPrev)
+	assert.Empty(t, got.RevokedTokenID, "no row was deleted, so no auth.token.revoked")
 }
 
 // An exchange without a TTL leaves a session with the signed-in default,
@@ -190,7 +216,7 @@ func TestRunExchange_withoutTTLUsesSessionDefault(t *testing.T) {
 		store := &fakeExchangeStore{attempt: completedAttempt("proj", nil), attemptChecks: verified}
 		got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
 		require.NoError(t, err)
-		assert.Equal(t, domain.SessionDefaultTTL, got.TimeToLive)
+		assert.Equal(t, domain.SessionDefaultTTL, got.Session.TimeToLive)
 		assert.Equal(t, domain.SessionDefaultTTL, store.updatedTTL)
 	})
 
@@ -206,7 +232,7 @@ func TestRunExchange_withoutTTLUsesSessionDefault(t *testing.T) {
 		}
 		got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
 		require.NoError(t, err)
-		assert.Equal(t, sid, got.ID)
+		assert.Equal(t, sid, got.Session.ID)
 		assert.Nil(t, store.inserted, "the shell is upgraded in place")
 		assert.Equal(t, domain.SessionDefaultTTL, store.updatedTTL)
 	})

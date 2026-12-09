@@ -3,7 +3,8 @@ post:
   operationId: sessionDeleted
   summary: session.deleted
   description: |
-    A session was revoked.
+    A session ended before it expired: it was revoked, or its user was
+    deleted. The payload's `reason` says which.
 
     The body is the event as `GET /events` returns it.
   tags:

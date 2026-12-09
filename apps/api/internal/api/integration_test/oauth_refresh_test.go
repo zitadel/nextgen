@@ -208,7 +208,8 @@ func TestOAuthRefreshKeepsAGrantAlive(t *testing.T) {
 		stmts := harness.EnsureServiceDB(t).Statements()
 		grant, err := stmts.GetRefreshGrant(t.Context(), f.project.ID, second.GrantID)
 		require.NoError(t, err)
-		require.NoError(t, stmts.DeleteRefreshGrant(t.Context(), f.project.ID, grant.ID))
+		_, err = stmts.DeleteRefreshGrant(t.Context(), f.project.ID, grant.ID)
+		require.NoError(t, err)
 		aged := &domain.RefreshGrant{ProjectID: grant.ProjectID, ID: grant.ID, TokenID: grant.PreviousTokenID, ClientID: grant.ClientID, UserID: grant.UserID, SessionID: grant.SessionID, ExpiresAt: grant.ExpiresAt}
 		require.NoError(t, stmts.CreateRefreshGrant(t.Context(), aged))
 		require.NoError(t, stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, grant.ID, grant.PreviousTokenID, grant.TokenID,
