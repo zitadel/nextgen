@@ -201,8 +201,9 @@ export class Git {
   }
 
   /**
-   * Whether `path`, relative to the directory, names something that exists. A link is followed, so one that points nowhere, a loop of links, or an entry the user may not
-   * inspect answers `false`, as `existsSync` did.
+   * Whether `path`, relative to the directory, names something that exists. A link is followed,
+   * so one that points nowhere, a loop of links, or an entry the user may not inspect answers
+   * `false`, as `existsSync` did.
    *
    * @param path - A path relative to the directory, as git prints one, so it may climb out of it.
    * @returns Whether something readable is there.

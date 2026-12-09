@@ -483,7 +483,7 @@ async function evaluateManifest(
  * @param ctx - The project to inspect.
  * @returns One row per expected file, in template mode, or `undefined` when the framework or
  *   renderer cannot be resolved.
- * @remarks A expected path that cannot be read, because it passes a link out of the
+ * @remarks An expected path that cannot be read, because it passes a link out of the
  *   project, is a folder, or may not be opened, counts as missing, so one bad path does not
  *   stop the rest.
  */

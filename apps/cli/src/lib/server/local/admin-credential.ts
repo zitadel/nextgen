@@ -172,8 +172,8 @@ export async function ensureLocalAdmin(
   // Readable beyond the owner, unlike admin.json: the docker runtime mounts
   // this document into a container running as the host user, and an unreadable
   // file fails the server's bootstrap import at startup. It carries a hash.
-  // Written beside it and moved into place: a concurrent start may be
-  // launching a server that reads this document, and a move is atomic where
+  // Written beside it and renamed into place: a concurrent start may be
+  // launching a server that reads this document, and a rename is atomic where
   // an in-place rewrite is not.
   const userFile = join(cwd, LOCAL_ADMIN_USER_FILE);
   const schemaUrl = defaultHumanUserSchemaUrl(builtinSchemaBase || undefined);

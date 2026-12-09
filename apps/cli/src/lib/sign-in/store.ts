@@ -166,7 +166,7 @@ export class SignInStore {
   }
 
   /**
-   * Writes beside the file and moves it into place, so a concurrent reader sees
+   * Writes beside the file and renames into place, so a concurrent reader sees
    * the old file or the new one, and `0600` from the first byte.
    *
    * @param file - What to store.

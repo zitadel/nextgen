@@ -467,10 +467,10 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
 /**
  * A log file another process appends to, read a part at a time: each
  * {@link AppendedLog.next} returns what was written since the one before, the
- * first the whole file. Only the new bytes are read, from where the last read
- * ended, so following a large log does not read it all again every time. A
- * part can end inside a character, so the decoder keeps a character's first
- * bytes until the rest are read.
+ * first the whole file. Reading by byte offset, rather than by size after a
+ * read, loses nothing written in between. A part ends where the file did when
+ * it was read, which can be inside a character, so the decoder keeps a
+ * character's first bytes until the rest are read.
  *
  * @remarks
  * This reads with `node:fs`, not `Folder`: `Folder` reads whole files only, and
@@ -627,13 +627,11 @@ const DATA_DIR_VARIABLE = "NEXTGEN_SERVER_DATA_DIR=";
 /**
  * Whether a process's environment names a data directory as the server's. The two are compared
  * as written and with links resolved, as the server may have been started through a path
- * spelled another way than the directory's.
+ * spelled another way than the directory's. Without `ps`, as in a slim container, the
+ * environment is read from `/proc` where the system has one (Linux).
  *
  * @param pid - The process.
  * @param dataDir - The data directory it must serve.
- * Without `ps`, as in a slim container, the environment is read from `/proc` where the system
- * has one (Linux).
- *
  * @returns `ours` when its environment names that directory, `not-ours` when it names none or
  *   another, and `unknown` when its environment cannot be read.
  */
