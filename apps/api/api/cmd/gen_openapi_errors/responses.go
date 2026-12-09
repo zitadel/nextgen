@@ -89,22 +89,19 @@ func (e responseEntry) generatedRef(dir, operationID string) bool {
 
 // customized reports whether a hand-written response says more than the plain
 // error body: a schema of its own, a content type other than JSON, headers, or
-// a `# keep:` comment. Such a response is the operation's answer for its status
+// `x-zitadel-status-override: true`, which marks a status the operation's
+// handler answers differently from the server-wide mapping. Such a response is
+// the operation's answer for its status
 // and is left as written. Only a reference to the shared error details, or to
 // a file this generator wrote, counts as plain and is replaced: its examples
 // are written again for every error code the status lists.
 func (e responseEntry) customized(dir, operationID string) bool {
 	text := strings.Join(e.lines, "\n")
-	for _, line := range e.lines {
-		if strings.HasPrefix(strings.TrimSpace(line), "# keep:") {
-			return true
-		}
-	}
-
 	var parsed map[string]struct {
-		Ref     string         `yaml:"$ref"`
-		Headers map[string]any `yaml:"headers"`
-		Content map[string]struct {
+		Override bool           `yaml:"x-zitadel-status-override"`
+		Ref      string         `yaml:"$ref"`
+		Headers  map[string]any `yaml:"headers"`
+		Content  map[string]struct {
 			Schema map[string]any `yaml:"schema"`
 		} `yaml:"content"`
 	}
@@ -112,7 +109,7 @@ func (e responseEntry) customized(dir, operationID string) bool {
 		return true
 	}
 	for _, response := range parsed {
-		if len(response.Headers) > 0 {
+		if response.Override || len(response.Headers) > 0 {
 			return true
 		}
 		if response.Ref != "" {

@@ -2702,6 +2702,7 @@
             "$ref": "#/components/responses/getFlowStep-unauthorized"
           },
           "404": {
+            "x-zitadel-status-override": true,
             "description": "The flow was not found.",
             "content": {
               "application/json": {
@@ -2712,6 +2713,7 @@
             }
           },
           "409": {
+            "x-zitadel-status-override": true,
             "description": "The flow cannot continue: the flow's authentication attempt (one\nsign-in journey) expired or was already handed off\n(`flow.restart_required`), the provider's identity is linked to a user\nof a schema this flow does not serve (`flow.sso_user_schema_mismatch`,\nwhich starting again does not fix), or the sealed release was revoked\n(`rel.revoked`). Otherwise start a new flow with `createFlow`\n(`POST /flows`).\n",
             "content": {
               "application/json": {
@@ -2731,6 +2733,7 @@
             }
           },
           "410": {
+            "x-zitadel-status-override": true,
             "description": "The flow has already completed.",
             "content": {
               "application/json": {
@@ -7632,6 +7635,7 @@
             }
           },
           "400": {
+            "x-zitadel-status-override": true,
             "description": "The document failed schema validation, the server could not start a\nsign-in with it, or it revises an existing identity provider and\nchanges a field that is fixed for its life. Fix the document and send\nit again.\n",
             "content": {
               "application/json": {

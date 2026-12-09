@@ -48,7 +48,7 @@ get:
           schema:
             $ref: ../../../components/flows/flow-response.yaml
     '409':
-      # keep: the handler answers this with its own typed response
+      x-zitadel-status-override: true
       description: |
         The flow cannot continue: the flow's authentication attempt (one
         sign-in journey) expired or was already handed off
@@ -68,14 +68,14 @@ get:
                 code: rel.revoked
                 message: 'the release this attempt runs on was revoked'
     '404':
-      # keep: the handler answers this with its own typed response
+      x-zitadel-status-override: true
       description: The flow was not found.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
     '410':
-      # keep: the handler answers this with its own typed response
+      x-zitadel-status-override: true
       description: The flow has already completed.
       content:
         application/json:

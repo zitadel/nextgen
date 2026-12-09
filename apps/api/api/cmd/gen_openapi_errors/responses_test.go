@@ -19,7 +19,7 @@ const methodsFile = `get:
           schema:
             $ref: ../../components/error-details.yaml
     '409':
-      # keep: the handler answers this with its own typed response
+      x-zitadel-status-override: true
       description: Conflict.
       content:
         application/json:
@@ -117,7 +117,7 @@ func TestCustomizedStatusesSaysWhichCodesAResponseAdmits(t *testing.T) {
     '400':
       $ref: strict.yaml
     '409':
-      # keep: the handler answers this with its own typed response
+      x-zitadel-status-override: true
       content:
         application/json:
           schema:
