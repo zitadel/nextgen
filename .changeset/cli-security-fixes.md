@@ -16,13 +16,13 @@ The CLI reads a project file only when it is a regular file: a named pipe or a d
 
 `claim`, `login` and `console` open a page in the browser only when it is an absolute `http:` or `https:` URL, so a server cannot have the CLI launch a local program or file through the desktop's opener; anything else is still printed for the reader to judge.
 
-`stop`, `reset` and `start` signal the process a `.zitadel/local/runtime.json` names only when the process list shows it serving the project's own data directory: the record's `data_dir` is no longer trusted, a record with no `command`, a process whose environment names no data directory or a process list that cannot be read now leave the process alone as `stale`, and a pid of 1, whose process group is every process, makes the record malformed.
+`stop`, `reset` and `start` signal the process a `.zitadel/local/runtime.json` names only when the process list shows it serving the project's own data directory: the record's `data_dir` is no longer trusted unless the project folder it names no longer exists, as after the project was moved, and a record with no `command`, a process whose environment names no data directory, or a process list that cannot be read where there is no `/proc` to read instead, now leave the process alone as `stale`, and a pid of 1, whose process group is every process, makes the record malformed.
 
-`stop`, `reset` and a `start` that moves a project off Docker stop and remove only the container named for the project's folder, whatever `container_name` `.zitadel/local/runtime.json` holds, so a committed runtime record can no longer have the CLI remove another container.
+`stop`, `reset` and a `start` that moves a project off Docker stop and remove only the container named for the project's folder, as this or an older CLI named it, or for the folder a moved project left, whatever else `container_name` `.zitadel/local/runtime.json` holds, so a committed runtime record can no longer have the CLI remove another container.
 
 `console` and `setup` reach a project's local server at `http://localhost` on the port `.zitadel/local/runtime.json` records, whatever host its `server_url` names, so a committed runtime record can no longer send the local admin's password to another host.
 
-`setup` reuses a saved local admin's password only for the server its folder started while that server is running, and treats only `localhost`, `127.0.0.1` and `[::1]` as the same host, so a listener on another loopback address such as `127.0.0.2`, or one that took a stopped server's port, is never sent the password.
+`setup` reuses a saved local admin's password only for the server its folder started while that server is running, and treats only `localhost`, `127.0.0.1` and `[::1]` as the same host, so a listener on another loopback address such as `127.0.0.2`, or one that took a stopped server's port, is never sent the password, and neither is a server whose port also answers on `[::1]`, where `localhost` may lead first.
 
 `start` binds a server it runs without Docker to `127.0.0.1` only, as Docker already publishes its port, so another machine on the network can no longer reach the local server and have it fetch addresses on this one.
 
