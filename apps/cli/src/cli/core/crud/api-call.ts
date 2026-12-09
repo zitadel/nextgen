@@ -88,6 +88,10 @@ export class ApiCall {
    * read as a stream, as `cat` would: on Linux such a path links to `pipe:[N]`, which no
    * `realpath` can resolve.
    *
+   * The file is read whole, with no size limit, as `curl --data @file` or `gh api --input` read
+   * one: the path is the user's own, and a file too large to hold only costs that user's run.
+   * `--input` caps its document because the whole invocation may come from someone else.
+   *
    * @param path - The path as typed.
    * @returns The file's text.
    * @throws An `ENOENT` error when the file does not exist, and the folder's refusal when the

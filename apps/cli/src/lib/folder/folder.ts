@@ -212,7 +212,10 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
  * - P2 (CWE-59, CWE-61, CWE-62, CWE-65): a write never lands outside the project. A file with
  *   another name (a hard link) is not written in place: it is replaced through a temporary file
  *   that keeps its mode, so the other name keeps the old content. A file the CLI may not write
- *   is refused with `EACCES` either way.
+ *   is refused with `EACCES` when it is written in place. An `atomic` or credential write
+ *   replaces the file by a rename, which needs only the folder to be writable, so a file made
+ *   read-only in a folder the user owns is replaced: the folder is the user's, and so is the
+ *   decision.
  * - P3 (CWE-59): a read of the user's own file follows every link, also one out of the project,
  *   through {@link Folder.file}.
  * - P4 (CWE-59, CWE-367, CWE-379, CWE-732): a credential the CLI writes is never read, written
@@ -701,7 +704,9 @@ export class Folder {
    * rest kept as it is. A link that points to nothing is followed to where its text names, so
    * a write creates the file the link names.
    *
-   * @param path - An absolute path. A `..` in it is resolved after the part before it.
+   * @param path - An absolute path. A `..` in it is resolved after the part before it. A `..`
+   *   after a part that does not exist is dropped by text, where the kernel would answer
+   *   `ENOENT`: the result is still checked against the folder, so the write stays inside it.
    * @param links - How many links that point to nothing were followed to reach this path.
    * @returns The path with every link on it followed.
    * @throws `ELOOP` when more than {@link MAX_LINKS} links point to nothing in a row, and the error
@@ -943,7 +948,10 @@ export class File {
   /**
    * Writes the file, as {@link Folder.writeText} does. A link on the path is followed, wherever
    * it points, and the file it reaches is written. A credential or an `exclusive` write never
-   * follows a link: it is written in the file's own directory, which refuses one.
+   * follows a link: it is written in the file's own directory, which refuses one. A link that
+   * points to nothing yet is followed only while it stays in the file's own folder, and refused
+   * with `ELINK` when it leads out of it: no caller writes through such a link, and creating a
+   * file wherever a link names is the one step the follow mode does not take.
    *
    * @param text - What to write.
    * @param options - As {@link Folder.writeText} takes them.

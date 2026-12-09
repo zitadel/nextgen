@@ -74,8 +74,8 @@ export class Skills {
    * The project's folders to add the skills to: the shared one, and Claude
    * Code's as well when Claude Code is installed on this machine or the
    * project already has a `.claude/` folder, as one a teammate works on with it
-   * does. A `.claude` that is a link counts too: {@link Skills.add} follows one
-   * that stays in the project and refuses one that leads out of it.
+   * does. A `.claude` that is a link counts too: {@link Skills.add} follows it,
+   * wherever it leads, as the user's own folder.
    *
    * @param projectDir - The project's directory.
    * @returns The folders, relative to it.
