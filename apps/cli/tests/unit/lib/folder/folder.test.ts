@@ -1130,6 +1130,24 @@ describe("Folder", () => {
       },
     );
 
+    it("refuses to read a file larger than the size it is given", async ({ dir }) => {
+      await writeFile(join(dir, "big.json"), "12345");
+
+      const error = await rejectionOf(() => {
+        return Folder.file(join(dir, "big.json")).readIfExists({ maxBytes: 4 });
+      });
+
+      expect(error).toMatchObject({ code: "EFBIG" });
+    });
+
+    it("reads a file as large as the size it is given", async ({ dir }) => {
+      await writeFile(join(dir, "small.json"), "1234");
+
+      const text = await Folder.file(join(dir, "small.json")).readIfExists({ maxBytes: 4 });
+
+      expect(text).toBe("1234");
+    });
+
     it("answers undefined for a missing file", async ({ dir }) => {
       const entry = await Folder.file(join(dir, "missing")).stat();
 

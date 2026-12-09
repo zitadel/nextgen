@@ -4,6 +4,7 @@ import { text } from "node:stream/consumers";
 import { Flags, type Command, type Interfaces, Parser } from "@oclif/core";
 
 import { ZitadelError } from "@/lib/errors";
+import { isErrno } from "@/lib/errno";
 import { Folder } from "@/lib/folder";
 import { parseJsonObject, wordOf } from "@/lib/json";
 import { kebab } from "@/lib/names";
@@ -516,15 +517,14 @@ export class Input {
     }
     const path = trimmed.replace(/^@|^file:\/\//u, "");
     try {
-      const file = Folder.file(resolve(path));
-      const found = await file.stat();
-      if (found === undefined) {
-        throw new Error(`ENOENT: no such file or directory, open '${path}'`);
-      }
-      if (!found.isFile || found.size > 8_000_000) {
-        throw refusalError(NOT_A_SMALL_FILE_REFUSAL, { path });
-      }
-      const content = await file.readIfExists();
+      const content = await Folder.file(resolve(path))
+        .readIfExists({ maxBytes: 8_000_000 })
+        .catch((error: unknown) => {
+          if (isErrno(error, "EFBIG") || isErrno(error, "EISDIR") || isErrno(error, "ENOTFILE")) {
+            throw refusalError(NOT_A_SMALL_FILE_REFUSAL, { path });
+          }
+          throw error;
+        });
       if (content === undefined) {
         throw new Error(`ENOENT: no such file or directory, open '${path}'`);
       }

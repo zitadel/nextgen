@@ -103,13 +103,25 @@ function isMissing(error: unknown): boolean {
  *
  * @param target - The file's absolute path.
  * @param flags - How to open it: whether a final link is followed.
+ * @param maxBytes - The largest file it reads, checked on the file it opened.
  * @returns The file's bytes.
- * @throws `EISDIR` when it is a folder, and `ENOTFILE` when it is not a regular file.
+ * @throws `EISDIR` when it is a folder, `ENOTFILE` when it is not a regular file, and `EFBIG`
+ *   when it is larger than `maxBytes`.
  */
-async function readRegular(target: string, flags: number): Promise<Buffer> {
+async function readRegular(
+  target: string,
+  flags: number,
+  maxBytes = Number.POSITIVE_INFINITY,
+): Promise<Buffer> {
   const handle = await open(target, flags);
   try {
-    refuseNonFile(target, await handle.stat(), "reads");
+    const stats = await handle.stat();
+    refuseNonFile(target, stats, "reads");
+    if (stats.size > maxBytes) {
+      throw Object.assign(new Error(`${target} is larger than ${String(maxBytes)} bytes`), {
+        code: "EFBIG",
+      });
+    }
     return await handle.readFile();
   } finally {
     await handle.close();
@@ -844,17 +856,20 @@ export class File {
    * Reads the file as UTF-8 text, following every link on its path. A device path such as
    * `/dev/stdin` reads whatever it is open to, as long as that is a regular file.
    *
-   * @param options - Whether the file is a credential, which is never read through a link.
+   * @param options - Whether the file is a credential, which is never read through a link, and
+   *   the largest file to read, checked on the file that was opened.
    * @returns The text, or `undefined` when the file does not exist.
-   * @throws `ELINK` for a credential on a link, `EISDIR` when it is a folder, and `ENOTFILE`
-   *   when it is not a regular file.
+   * @throws `ELINK` for a credential on a link, `EISDIR` when it is a folder, `ENOTFILE`
+   *   when it is not a regular file, and `EFBIG` when it is larger than `maxBytes`.
    */
-  async readIfExists(options: { credential?: boolean } = {}): Promise<string | undefined> {
+  async readIfExists(
+    options: { credential?: boolean; maxBytes?: number } = {},
+  ): Promise<string | undefined> {
     if (options.credential === true) {
       return this.folder.readIfExists(this.name, options);
     }
     try {
-      return (await readRegular(this.path, READ_NOW)).toString("utf8");
+      return (await readRegular(this.path, READ_NOW, options.maxBytes)).toString("utf8");
     } catch (error) {
       if (isMissing(error)) {
         return undefined;
