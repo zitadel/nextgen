@@ -406,17 +406,17 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	// client when it named none (ADR 082 §5): an API must not take a token
 	// that was issued for a client, nor a client's backend one for an API.
 	audience := []string{grant.ClientID}
-	// A token for an API names the session it was issued in and the grant
-	// it was issued from, which the API reads to check that grant, or the
-	// session when there is none, on every call ([AccessTokenVerifier]). A
-	// token for the client names neither: its backend has no use for them.
-	var private map[string]any
 	if grant.Resource != "" {
 		audience = []string{grant.Resource}
-		private = map[string]any{AccessTokenSessionClaim: grant.SessionID}
-		if grant.GrantID != "" {
-			private[AccessTokenGrantClaim] = grant.GrantID
-		}
+	}
+	// Every token of a user's session names that session and the grant it
+	// was issued from, which an API reads to check that grant, or the
+	// session when there is none, on every call ([AccessTokenVerifier]),
+	// and which a token exchange checks still stand (agent-authority
+	// contracts §1, §2).
+	private := map[string]any{AccessTokenSessionClaim: grant.SessionID}
+	if grant.GrantID != "" {
+		private[AccessTokenGrantClaim] = grant.GrantID
 	}
 	scopes := grant.Scopes
 	if scopes == nil {

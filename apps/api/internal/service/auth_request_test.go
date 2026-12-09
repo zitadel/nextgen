@@ -596,17 +596,17 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 				"aud":       []any{"shop"},
 				"client_id": "shop",
 				"jti":       "tkn_1",
+				"sid":       "sess_1",
 			}
 			if request.Resource != "" {
 				want["aud"] = []any{request.Resource}
-				want[service.AccessTokenSessionClaim] = "sess_1"
 			}
 			wantPayload := `{"client_id":"shop"}`
 			if len(request.Scopes) > 0 {
 				want["scope"] = "read write"
 				wantPayload = `{"client_id":"shop","scopes":["read","write"]}`
 			}
-			assert.Equal(t, want, claims, "no nbf, sid only for an API, and scope only with stored scopes")
+			assert.Equal(t, want, claims, "no nbf, sid on every token of a session, and scope only with stored scopes")
 
 			require.Len(t, events, 1)
 			event := events[0]
