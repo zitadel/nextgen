@@ -35,6 +35,16 @@ control plane as its own server and leave `NEXTGEN_PLATFORM_LEAD` and
 `NEXTGEN_PLATFORM_READS` unset: every platform request then goes to the
 control plane.
 
+The launcher also runs off Vercel, on a container platform (ECS, Cloud Run):
+set `NEXTGEN_DEPLOYMENT_ENV` to `production` or `preview`, and it skips the
+Vercel defaults (the server reads its container's limits), mints its own
+request IDs and serves the embedded console when
+`NEXTGEN_SERVER_CONSOLE_ENABLED` says so. Its lead and regional platform
+reads need an image built for one cell (`NEXTGEN_CELL` at build, as
+`build-launcher.sh` stamps it). An image that learns its cell from
+`NEXTGEN_CELL_ID` at runtime serves that cell only, like the bare server
+above.
+
 ## Environment
 
 Every server reads its database and master key as a single server does
@@ -45,7 +55,7 @@ Every server reads its database and master key as a single server does
 | `NEXTGEN_CELL_ID` | unset | the cell's id, `eu1` |
 | `NEXTGEN_CELLS` | the cells new projects may go to, `eu1,us1`. Setting it makes the server the control plane | unset |
 | `NEXTGEN_CELL_HOP_SECRET` | the hop secret | the same secret |
-| `NEXTGEN_CELL_DIRECTORY_DSN` | the control plane's own database (registry, heartbeat, epoch, read views) | the cell's own database (queue of audit events for the control plane) |
+| `NEXTGEN_CELL_DIRECTORY_DSN` | the control plane's own database (registry, heartbeat, epoch) | the cell's own database (queue of audit events for the control plane) |
 | `NEXTGEN_CELL_PLATFORM_DSN` | unset | the control plane's database, read-only copy in the cell's region, as the reader role below |
 | `NEXTGEN_CELL_PLATFORM_PRIMARY_DSN` | unset | the control plane's writer, as the reader role below |
 | `NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER` | unset | how stale the copy may be, with the writer unreachable, before platform credentials fail closed; a Go duration, default `120s` |
@@ -101,9 +111,8 @@ Every server reads its database and master key as a single server does
 ## Start and migrate order
 
 1. Migrate the control plane: `nextgen migrate` with the control plane's
-   environment. Besides the server's tables it makes the registry, the
-   heartbeat and the `cp_read_v1` views; it drops and remakes the views
-   around the migrations, so run it before any new control plane serves.
+   environment. Besides the server's tables it makes the registry and the
+   heartbeat. Run it before any new control plane serves.
 2. Seed it once: `nextgen seed`.
 3. Migrate each cell: `nextgen migrate` with the cell's environment. It makes
    the cell's tables and its event queue in its own database.
