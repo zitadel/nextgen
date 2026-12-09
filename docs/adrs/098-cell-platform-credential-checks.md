@@ -81,8 +81,8 @@ An instance that has not probed the writer yet (a cold or thawed one)
 counts it as reachable until its probe says otherwise.
 
 The lag is read from a heartbeat row the database writes every second
-(with `pg_cron`; otherwise the control plane writes it), measured on the
-database's own clock. 120 s is the default of
+(with `pg_cron`; otherwise the control plane writes it, and it takes over
+a `pg_cron` beat that is 2 s old), measured on the database's own clock. 120 s is the default of
 `NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER`.
 
 The 120 s also bounds two things a customer may ask about: how long a

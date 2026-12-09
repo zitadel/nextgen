@@ -797,10 +797,12 @@ func (d *Directory) beat(ctx context.Context) error {
 		return err
 	}
 	// A row the database beats (pg_cron, source 'db') is left alone while
-	// that beat runs; one it stopped beating (a job that failed) is kept
-	// fresh here, so cells do not read a stopped job as a lagging copy.
+	// that beat runs; one it stopped beating (a job that failed, a writer
+	// in a region without pg_cron) is kept fresh here, so cells do not read
+	// a stopped job as a lagging copy. Taken over at 2 s, the row is never
+	// staleSwitch old.
 	_, err = pool.Exec(ctx, `INSERT INTO zitadel_nextgen.cell_platform_heartbeat (id, at, source) VALUES (true, clock_timestamp(), 'app')
 		ON CONFLICT (id) DO UPDATE SET at = EXCLUDED.at
-		WHERE cell_platform_heartbeat.source = 'app' OR cell_platform_heartbeat.at < clock_timestamp() - interval '5 seconds'`)
+		WHERE cell_platform_heartbeat.source = 'app' OR cell_platform_heartbeat.at < clock_timestamp() - interval '2 seconds'`)
 	return err
 }

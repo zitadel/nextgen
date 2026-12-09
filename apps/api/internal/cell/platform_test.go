@@ -368,12 +368,12 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 	var source string
 	require.NoError(t, admin.QueryRow(ctx, `SELECT source FROM zitadel_nextgen.cell_platform_heartbeat`).Scan(&source))
 	assert.Equal(t, "app", source)
-	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET source = 'db', at = clock_timestamp() - interval '3 seconds'`)
+	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET source = 'db', at = clock_timestamp() - interval '1 second'`)
 	require.NoError(t, err)
 	require.NoError(t, dir.beat(ctx))
 	st = p.probeReplica(ctx)
 	assert.True(t, st.dbBeat)
-	assert.InDelta(t, 3000, st.staleMs, 1500, "the app writer leaves a running database beat alone")
+	assert.GreaterOrEqual(t, st.staleMs, int64(1000), "the app writer leaves a running database beat alone")
 	// A database beat that stopped is kept fresh by the control plane.
 	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET at = clock_timestamp() - interval '8 seconds'`)
 	require.NoError(t, err)
@@ -381,6 +381,18 @@ func TestPlatformReadsTheCopyAndConfirmsOnThePrimary(t *testing.T) {
 	st = p.probeReplica(ctx)
 	assert.True(t, st.dbBeat)
 	assert.Less(t, st.staleMs, int64(1500), "the app writer takes over a stopped database beat")
+	// Taken over, the beat keeps the copy well below the switch to the
+	// primary, with room for the copy's own lag.
+	_, err = admin.Exec(ctx, `UPDATE zitadel_nextgen.cell_platform_heartbeat SET at = clock_timestamp() - interval '1 second'`)
+	require.NoError(t, err)
+	beating, stop := context.WithCancel(ctx)
+	startHeartbeat(beating, Config{Cells: []string{"us1"}, s: &shared{dir: dir}})
+	var maxStale int64
+	for deadline := time.Now().Add(6 * time.Second); time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
+		maxStale = max(maxStale, p.probeReplica(ctx).staleMs)
+	}
+	stop()
+	assert.Less(t, maxStale, int64(3500), "a database beat that stopped makes no copy look behind")
 	require.NoError(t, migrate(ctx, cp))
 	require.NoError(t, admin.QueryRow(ctx, `SELECT source FROM zitadel_nextgen.cell_platform_heartbeat`).Scan(&source))
 	assert.Equal(t, "app", source, "migrate without pg_cron hands the beat back to the app")
