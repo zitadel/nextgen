@@ -16,10 +16,10 @@ Run each with `turbo run <lane> --filter=@zitadel/e2e`.
   the login and the API from one origin. The only lane that proves the API
   base and the Go mux agree on the path customers receive.
 - `console-platform`: the same binary with the platform project
-  bootstrapped, as `zitadel start` (and so `@zitadel/testing`) does by
-  default; the server alone leaves it off (`platform.bootstrap_project`). An
-  operator works in a granted project other than the one the console signs
-  into.
+  bootstrapped, which the lane's script switches on
+  (`NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=true`); the server alone, which
+  `@zitadel/testing` starts, leaves it off (`platform.bootstrap_project`). An
+  operator claims a project other than the one the console signs into.
 - `console-deployment`: checks the hosted-cloud deployment
   `CLOUD_URL` names. It holds only `VERCEL_AUTOMATION_BYPASS_SECRET`, so it
   records no traces and no HTML report. `pnpm check:cloud` runs it with the

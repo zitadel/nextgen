@@ -28,8 +28,7 @@ const DefaultVercelEndpoint = "https://preview.zitadel.com/_vercel/insights/even
 
 // DefaultMixpanelEndpoint is Mixpanel's track API behind the cloud's proxy,
 // the `/telemetry/mixpanel/*` relay in apps/cloud-functions. There is
-// no default token: Mixpanel is paused, as it is for the CLI
-// (apps/cli/src/lib/telemetry/config.ts), so the ping sends it nothing
+// no default token: Mixpanel is paused, so the ping sends it nothing
 // unless `service_ping.mixpanel_token` names a project.
 const DefaultMixpanelEndpoint = "https://preview.zitadel.com/telemetry/mixpanel/track"
 

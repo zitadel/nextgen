@@ -1,5 +1,6 @@
 get:
   operationId: getMyUserSchema
+  x-zitadel-surface: runtime
   x-zitadel-self: true
   summary: Get my user schema
   description: |

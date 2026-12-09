@@ -23,7 +23,7 @@ const ada: Reader = { user_id: "usr_docs_ada", display: "Ada from the docs tests
 const grace: Reader = { user_id: "usr_docs_grace", display: "Grace from the docs tests" };
 
 /** The API's paths these tests send to; the stub answers each of them. */
-const stubbed = /^\/api\/v1\/(?:sessions\/me|teams(?:\/query)?|users\/me|grants\/[^/]+)$/;
+const stubbed = /^\/api\/v1\/(?:sessions\/me|users(?:\/[^/]+)?)$/;
 
 /**
  * Answers the session reads as `reader()` says, and records every other
@@ -87,10 +87,10 @@ test("a read goes out with the session: a GET and a POST …/query", async ({
       path: "/api/v1/users/me",
     },
     {
-      operation: "teams/queryTeams",
-      title: "Query teams",
+      operation: "users/queryUsers",
+      title: "Query users",
       method: "POST",
-      path: "/api/v1/teams/query",
+      path: "/api/v1/users/query",
     },
   ];
   for (const { operation, title, method, path } of reads) {
@@ -106,8 +106,8 @@ test("a read goes out with the session: a GET and a POST …/query", async ({
 test("the session sends no write: a POST and a DELETE", async ({ page, context, baseURL }) => {
   const { sent, sessionReads } = await stubSession(context, baseURL!, () => ada);
   const writes = [
-    { operation: "teams/createTeam", title: "Create a team" },
-    { operation: "grants/deleteGrant", title: "Delete a grant" },
+    { operation: "users/createUser", title: "Create a user" },
+    { operation: "users/deleteUser", title: "Delete a user by ID" },
   ];
   for (const { operation, title } of writes) {
     const { playground, readsOnly, send } = await openPlayground(page, operation, title);
@@ -128,8 +128,8 @@ test("a request with a bearer token goes as it is", async ({ page, context, base
   const { sent, sessionReads } = await stubSession(context, baseURL!, () => ada);
   const { playground, readsOnly, send } = await openPlayground(
     page,
-    "teams/createTeam",
-    "Create a team",
+    "users/createUser",
+    "Create a user",
   );
   await expect(readsOnly).toBeVisible();
 
@@ -144,7 +144,7 @@ test("a request with a bearer token goes as it is", async ({ page, context, base
   await send.click();
   await expect
     .poll(() => sent)
-    .toEqual([{ method: "POST", path: "/api/v1/teams", authorization: "Bearer docs-test-secret" }]);
+    .toEqual([{ method: "POST", path: "/api/v1/users", authorization: "Bearer docs-test-secret" }]);
   // The playground did not even ask whose session it is.
   expect(sessionReads()).toBe(1);
 });
@@ -156,7 +156,7 @@ test("the playground sends nothing as another account than the one it shows", as
 }) => {
   let reader = ada;
   const { sent } = await stubSession(context, baseURL!, () => reader);
-  const { playground, note, send } = await openPlayground(page, "teams/queryTeams", "Query teams");
+  const { playground, note, send } = await openPlayground(page, "users/queryUsers", "Query users");
   await expect(note).toContainText(ada.display);
 
   // Another tab signs out and in as someone else.
@@ -168,7 +168,7 @@ test("the playground sends nothing as another account than the one it shows", as
 
   // Sent again, it goes as the account the page now shows.
   await send.click();
-  await expect.poll(() => sent).toEqual([{ method: "POST", path: "/api/v1/teams/query" }]);
+  await expect.poll(() => sent).toEqual([{ method: "POST", path: "/api/v1/users/query" }]);
 });
 
 test("a session lookup that never answers ends with the playground's timeout", async ({
@@ -179,7 +179,7 @@ test("a session lookup that never answers ends with the playground's timeout", a
   // Fumadocs gives a request 10 seconds.
   test.slow();
   const { sent } = await stubSession(context, baseURL!, () => ada, true);
-  const { playground, note, send } = await openPlayground(page, "teams/queryTeams", "Query teams");
+  const { playground, note, send } = await openPlayground(page, "users/queryUsers", "Query users");
   await expect(note).toContainText(ada.display);
 
   await send.click();
@@ -235,7 +235,7 @@ test("optional project scope starts unset and can be set and unset explicitly", 
 
 for (const operation of [
   { section: "users", id: "queryUsers", title: "Query users" },
-  { section: "teams", id: "createTeam", title: "Create a team" },
+  { section: "users", id: "createUser", title: "Create a user" },
 ]) {
   test(`${operation.title}: the TypeScript sample follows the selected authentication`, async ({
     page,
@@ -249,7 +249,7 @@ for (const operation of [
     const sample = playground.locator("pre").filter({ hasText: "@zitadel/api/" });
     // The playground opens on the session once the page knows the reader. On
     // a write its note says it sends none with it; the sample still shows how.
-    if (operation.id === "createTeam") {
+    if (operation.id === "createUser") {
       await expect(
         playground.getByText("sends only reads with your session", { exact: false }),
       ).toBeVisible();
@@ -261,7 +261,7 @@ for (const operation of [
     await expect(sample).toContainText("@zitadel/api/config");
     await expect(sample).not.toContainText("ZITADEL_PROJECT_SECRET");
     // A session-authenticated write must show how to obtain and send CSRF.
-    if (operation.id === "createTeam") {
+    if (operation.id === "createUser") {
       await expect(sample).toContainText('headers.set("X-Zitadel-CSRF", csrf_token)');
       await expect(sample).toContainText("session.getMySessionCsrfToken()");
       // Required project parameters still start with their documented example.

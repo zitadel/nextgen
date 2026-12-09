@@ -44,10 +44,9 @@ env:
   # pushes restore what its earlier ones built, and the merge queue writes
   # the results of the commit that lands on main.
   TURBO_CACHE: "local:rw,remote:rw"
-  # The nightly run reads no cache. A cached journey's npm installs resolved
-  # the ranges the pinned framework CLIs write as they stood that day, so a
-  # release within them that breaks setup shows here first, not in a pull
-  # request that happens to rerun the journey.
+  # The nightly run reads no cache, so a framework release that breaks a
+  # conformance fixture shows here first, not in a pull request that happens
+  # to rerun it.
   TURBO_FORCE: ${{ github.event_name == 'schedule' }}
   # The same run checks the conformance fixtures whose framework generator
   # its pin does not fix (`generatorPinned: false`, conformance/README.md).
@@ -184,9 +183,6 @@ jobs:
       # cache results to .turbo/runs for the two steps after this one.
       - name: Run the ci script
         run: corepack pnpm run ci --concurrency=100% --summarize
-        env:
-          # Each journey's work dir, with its diagnostics, under this one.
-          JOURNEY_WORK_DIR: ${{ runner.temp }}/ci-journey
 
       # The nightly's Go caches, even when a task failed: the compiles that
       # finished are still worth restoring.
@@ -214,7 +210,7 @@ jobs:
           path: .turbo/runs/*.json
           retention-days: 30
 
-      # Every lane's results and the journeys' diagnostics. The handshake is
+      # Every lane's results. The handshake is
       # left out: it carries the project secret and sits beside them in
       # .zitadel-testing/.
       - name: Upload diagnostics
@@ -227,7 +223,6 @@ jobs:
             e2e/*/playwright-report
             conformance/fixtures/*/test-results
             conformance/fixtures/*/playwright-report
-            ${{ runner.temp }}/ci-journey/*/diagnostics
             packages/components/test-output/vitest/junit.xml
             packages/components/src/**/__screenshots__/**
             packages/api-mock/test-output/vitest/junit.xml

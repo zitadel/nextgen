@@ -11,8 +11,6 @@
   "scripts": {
     "dev": "vite --mode ssr --port 3219 --strictPort",
     "typecheck": "tsc --incremental --noEmit",
-    "generate": "conformance-fixture generate",
-    "check-generate": "conformance-fixture check",
     "conformance": "playwright test"
   },
   "dependencies": {},

@@ -2,8 +2,8 @@ import { getTableOfContents } from "fumadocs-core/content/toc";
 import { remarkGfm, type StructuredData, structure } from "fumadocs-core/mdx-plugins";
 import type { TOCItemType } from "fumadocs-core/toc";
 
-// The reference pages written as Markdown, the CLI's (lib/cli-reference.ts)
-// and the API's Errors page (lib/error-reference.ts): the same text for the
+// The reference page written as Markdown, the API's Errors page
+// (lib/error-reference.ts): the same text for the
 // page (components/markdown-page.tsx), its Markdown twin and search.
 
 /** Outside a code span, what `pattern` matches is escaped. */

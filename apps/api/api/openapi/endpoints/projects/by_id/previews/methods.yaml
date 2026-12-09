@@ -1,5 +1,6 @@
 get:
   operationId: listProjectPreviews
+  x-zitadel-surface: engine
   x-zitadel-cli: preview list
   summary: List a project's previews
   description: |

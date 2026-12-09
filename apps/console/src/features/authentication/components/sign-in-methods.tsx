@@ -1,7 +1,5 @@
-import { Link } from "@tanstack/react-router";
-
 import { IdText } from "@/components/id-text";
-import { MONO_VALUE, SECONDARY_LINK } from "@/components/typography";
+import { MONO_VALUE } from "@/components/typography";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/date";
 import type { IdpConnection, UserIdentityLink } from "@/features/authentication/model";
@@ -57,17 +55,7 @@ export function IdentityLinks({
         );
         return (
           <li key={link.id} className={METHOD_ROW}>
-            {idp && linkIdps ? (
-              <Link
-                to="/authentication/idps/$idpId"
-                params={{ idpId: idp.id }}
-                className={`${SECONDARY_LINK} min-w-0`}
-              >
-                {name}
-              </Link>
-            ) : (
-              name
-            )}
+            {name}
             <span className={`${METHOD_NOTE} shrink-0`}>Linked {formatDate(link.created_at)}</span>
           </li>
         );

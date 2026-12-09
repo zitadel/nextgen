@@ -17,9 +17,9 @@ import {
  *
  * Same server as `playwright.embedded.config.mts` (the built binary serving
  * the console and the API at one origin, no Vite proxy, no project secret in
- * any console request), but with `platform.bootstrap_project` left at the
- * `zitadel start` default, on, instead of switched off (the server alone
- * defaults it to off): the console signs people into the
+ * any console request), but with `platform.bootstrap_project` switched on by
+ * the lane's script (`NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=true`; the server
+ * alone defaults it to off): the console signs people into the
  * platform project, and customer projects are managed through grants. That
  * is what the embedded lane cannot show, because its sign-ins run against the
  * harness's own project.
@@ -30,7 +30,7 @@ const appDir = import.meta.dirname;
 // A fixed pin, same reasoning as the embedded lane. Neighbors: 8093
 // e2e:console-real, 8094 console dev-real, 8095 e2e:console-embedded.
 const zitadelPort = Number(process.env.PLATFORM_ZITADEL_PORT ?? 8097);
-const origin = `http://127.0.0.1:${zitadelPort}`;
+const origin = `http://localhost:${zitadelPort}`;
 
 export default defineConfig({
   ...e2eTimeouts,

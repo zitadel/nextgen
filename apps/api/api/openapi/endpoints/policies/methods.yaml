@@ -52,6 +52,7 @@ get:
       $ref: listPolicies-error-response.yaml
 post:
   operationId: publishPolicy
+  x-zitadel-surface: engine
   summary: Publish a policy
   description: |
     Publishes one policy of the project as a new immutable

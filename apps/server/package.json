@@ -19,6 +19,7 @@
   "exports": {
     "./binary": {
       "types": "./bin/binary.d.ts",
+      "require": "./bin/binary.cjs",
       "default": "./bin/binary.js"
     },
     "./bin/zitadel-server.js": "./bin/zitadel-server.js",

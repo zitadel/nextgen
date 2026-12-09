@@ -79,12 +79,12 @@ test that needs one grants its user access through the API first.
 turbo run console-platform --filter=@zitadel/e2e
 ```
 
-Boots the built Go binary with the platform project bootstrapped: the
-`zitadel start` default, which `@zitadel/testing` uses. The Go binary on its own
-defaults `platform.bootstrap_project` to off. An operator signs up through the console, is granted the harness
-project by email, and uses the screens on the session cookie alone. The console
-selects that project itself (the operator's only grant, as `?project=`), so the
-screens run in a project other than the one the console signs into.
+Boots the built Go binary with the platform project bootstrapped: the lane's
+script sets `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=true`, since the binary on its
+own, which `@zitadel/testing` starts, leaves `platform.bootstrap_project` off.
+An operator signs up through the console, claims the harness project, and finds
+it on the console's home, on the session cookie alone. The home never lists the
+platform project the console signs into.
 `console-embedded` cannot cover this: it switches the platform project off to sign
 its seeded users into the harness project.
 

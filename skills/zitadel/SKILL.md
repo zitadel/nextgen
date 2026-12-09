@@ -2,34 +2,41 @@
 name: zitadel
 description: >-
   Add, configure, and manage Zitadel authentication in a project. Start here for
-  any Zitadel task — it routes to the right skill: the `zitadel` CLI for creating
-  projects, scaffolding, config, deploys, and the local server, and the
+  any Zitadel task — it routes to the right skill: the Zitadel MCP server for
+  creating projects and changing how their users sign in, and the
   per-framework SDK skills for integrating the auth UI into a Next.js, React,
   Angular, Nuxt, Vue, Solid, Svelte, Qwik, SvelteKit, SolidStart, Qwik Router, or
   TanStack Start app. Also use to answer questions
-  about Zitadel — its concepts, configuration, CLI, SDKs, or API — from the
+  about Zitadel — its concepts, configuration, MCP server, SDKs, or API — from the
   official docs. Use whenever the user mentions Zitadel, adding
   login/registration/sessions, or authentication in their app.
 ---
 
 # Zitadel
 
-This is the entry point for Zitadel work. The full set of Zitadel skills
-installs together, with `npx @zitadel/cli@latest skills add` in the project
-(the set of that CLI version) or `npx skills add zitadel/nextgen --full-depth`;
-this router then points you at the right one for the task. If a skill named
-below is not actually installed, the set was added without `--full-depth` —
-run the CLI's `skills add` to get the CLI and per-framework skills alongside
-this router.
+This is the entry point for Zitadel work. The Zitadel MCP server
+(`https://preview.zitadel.com/api/v1/mcp`, or `/api/v1/mcp` on a local server)
+serves its own skills as resources (`skill://<name>/SKILL.md`): read those for
+anything that creates or changes a project. The per-framework SDK skills
+install with `npx skills add zitadel/nextgen --full-depth`; this router points
+you at the right one for the task.
 
 ## Route by what you are doing
 
-- **Create a project, scaffold a new app, change config, deploy, or run a local
-  Zitadel server** → use **`zitadel-cli`**. It drives the `zitadel` CLI
-  (`setup`, `deploy`, resource commands). It can scaffold a fresh app for
-  any framework below and integrate an **existing** app on any of them.
+- **Create a project, add sign-up and sign-in to an app, or change how its
+  users sign in** → use the **Zitadel MCP server**. If it is not connected, ask
+  the person to add it (`claude mcp add --transport http zitadel
+  https://preview.zitadel.com/api/v1/mcp`) and sign in. Start with its
+  `zitadel-project` skill, then the framework's (`zitadel-nextjs` for Next.js);
+  the login config (`getLoginConfig`, `applyLoginConfig`) is live as soon as
+  it is applied, with no deploy step.
 
-- **Integrate the auth UI into an app** → use the SDK skill for that framework:
+- **Integrate the auth UI into an app** → use the SDK skill for that framework.
+  The SDK skills still open with `npx @zitadel/cli@latest setup` and other
+  `zitadel` commands: skip those steps. The MCP server creates the project,
+  allows the origin and applies the login config; take the SDK skill's
+  package, provider, routes and component steps only. For Next.js, follow
+  the MCP server's `zitadel-nextjs` skill first.
   - Next.js → **`zitadel-sdk-next`**
   - React (including Vite SPAs and TanStack) → **`zitadel-sdk-react`**
   - Angular → **`zitadel-sdk-angular`**
@@ -47,19 +54,13 @@ this router.
   **`zitadel-components`**.
 
 - **Test the app's sign-in, or pages behind it** → use the test kit
-  `@zitadel/testing`; **`zitadel-cli`**'s Testing section says when and how.
+  `@zitadel/testing`; its README says when and how.
 
 ## The rule that spans all of them
 
-The CLI can **scaffold** a fresh app for every framework above and **integrate
-(patch) an existing app** on each of them: `setup` detects the framework and
-writes the routes, request boundary or root component, and stops with
-`E_CONFLICT` rather than overwrite a file of the app's. It leaves an app it does
-not support unchanged: a Next.js Pages Router app, a React app without Vite, or
-a framework older than setup supports
-([Add Zitadel to an existing app](https://preview.zitadel.com/docs/get-started/existing-app.md)
-lists the versions). For those, reach for that framework's SDK skill and add
-auth by hand: install `@zitadel/sdk-<framework>@latest`, configure it, add the
+The MCP server creates the project and allows the app's origin; the SDK skill
+wires the app. Install `@zitadel/sdk-<framework>@latest`, configure it with the
+project's id and, on the server side only, its secret, add the
 provider/guard/routes, and drop in the login component.
 
 Each skill points you at the package's real README and TypeScript types for exact
@@ -77,12 +78,11 @@ The docs are organised into these sections:
 
 | Section       | What it covers                                                              |
 | ------------- | --------------------------------------------------------------------------- |
-| Get started   | The quickstart, an existing app, and driving the CLI as an agent            |
-| Guides        | Local runtime, `deploy`, testing, social sign-in, login design and copy     |
+| Get started   | The quickstart and an existing app                                          |
+| Guides        | Local runtime, testing, social sign-in, login design and copy               |
 | Concepts      | Projects, teams, users, config as code, flows, schemas, sessions, databases |
 | SDKs          | One page per framework SDK, the SDK proxy, the API client, components       |
-| CLI reference | Every `zitadel` command with its flags and examples, by command group       |
-| API reference | Every REST endpoint, grouped by resource                                    |
+| API reference | Every endpoint your app or backend calls at runtime, grouped by resource    |
 
 ### Finding the right page
 
@@ -110,5 +110,5 @@ The docs are written for the latest Zitadel release and are a good guide to how
 Zitadel works, but they can lag behind or run ahead of the version the user has
 installed: a flag, option, or field may have been renamed, added, or removed.
 When the docs and the installed package disagree, the installed package wins —
-check its README and TypeScript types, or the CLI's own `--help` output, and
+check its README and TypeScript types, or the MCP server's tool descriptions, and
 tell the user when the docs are out of step with what you found.

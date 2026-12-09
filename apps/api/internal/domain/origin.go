@@ -70,7 +70,7 @@ func ErrProjectOriginNotAllowed(details any) Error {
 // ErrProjectPreviewNotLive reports an Origin that matches a preview pattern
 // but has no live preview row for that exact URL.
 func ErrProjectPreviewNotLive(details any) Error {
-	return newError(PrefixProject.ErrorCodePrefix("preview_not_live"), "no live preview for this origin; run zitadel preview on this branch", details, nil)
+	return newError(PrefixProject.ErrorCodePrefix("preview_not_live"), "no live preview for this origin", details, nil)
 }
 
 // ErrProjectMismatch reports a body project_id that disagrees with the

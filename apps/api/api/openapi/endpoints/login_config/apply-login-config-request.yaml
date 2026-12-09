@@ -1,0 +1,43 @@
+title: ApplyLoginConfigRequest
+type: object
+description: |
+  A change to the project's login config. `set` carries the resources to
+  set, grouped by kind: each replaces the live resource of the same kind and
+  handle, or adds it. `remove` names resources to drop. A resource neither
+  names stays as it is.
+additionalProperties: false
+properties:
+  set:
+    description: |
+      The resources to set, grouped by kind (`schemas`, `flow_definitions`,
+      `policies`, `idps`, `applications`, `branding`, `oauth`), each in the
+      shape its kind's documentation gives.
+    $ref: ../releases/build/configuration-bundle.yaml
+  remove:
+    type: array
+    maxItems: 50
+    description: The resources to drop from the login config, by kind and handle.
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - handle
+      properties:
+        kind:
+          $ref: ../../components/schemas/release-pointer-kind.yaml
+        handle:
+          type: string
+          minLength: 1
+          maxLength: 256
+  message:
+    type: string
+    maxLength: 1024
+    description: What the change does, recorded with the version it makes.
+    example: allow sign-up with a phone number
+  expected_version:
+    description: |
+      Apply only while this version is live, the `version` that
+      `getLoginConfig` returned. Another change live in between answers `409`
+      with `rel.login_config_conflict`: read the config again and reapply.
+    $ref: ../../components/schemas/release-id.yaml

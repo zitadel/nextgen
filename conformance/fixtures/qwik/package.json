@@ -7,8 +7,6 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -b",
-    "generate": "conformance-fixture generate",
-    "check-generate": "conformance-fixture check",
     "conformance": "playwright test"
   },
   "dependencies": {

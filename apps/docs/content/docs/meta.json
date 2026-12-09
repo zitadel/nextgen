@@ -6,7 +6,6 @@
     "guides",
     "concepts",
     "sdks",
-    "reference/cli",
     "reference/api"
   ]
 }

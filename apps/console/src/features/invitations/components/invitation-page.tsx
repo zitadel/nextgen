@@ -124,7 +124,7 @@ function InvitationCard({
       <StatusCard title="Invitation declined">
         <p className={BODY}>You haven&apos;t joined {invitation.project_name}.</p>
         <Button asChild className="w-full px-2.5">
-          <Link to="/projects">Go to projects</Link>
+          <Link to="/">Go home</Link>
         </Button>
       </StatusCard>
     );
@@ -138,7 +138,7 @@ function InvitationCard({
           {describeHeldAccess(access, invitation.project_name)}
         </p>
         <Button asChild className="w-full px-2.5">
-          <Link to="/projects">Go to projects</Link>
+          <Link to="/">Go home</Link>
         </Button>
       </StatusCard>
     );
@@ -270,7 +270,7 @@ function OpenInvitation({
     // not in that answer.
     clearSessionCaches();
     toast.success(`You joined ${invitation.project_name}`);
-    await navigate({ to: "/projects" });
+    await navigate({ to: "/" });
   }
 
   async function declineInvitation() {

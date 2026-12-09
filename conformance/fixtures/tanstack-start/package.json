@@ -8,8 +8,6 @@
   },
   "scripts": {
     "dev": "vite dev --port 3220 --strictPort",
-    "generate": "conformance-fixture generate",
-    "check-generate": "conformance-fixture check",
     "conformance": "playwright test"
   },
   "dependencies": {

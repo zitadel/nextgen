@@ -1,5 +1,6 @@
 get:
   operationId: getUser
+  x-zitadel-surface: runtime
   x-zitadel-cli: user get
   summary: Get a user by ID
   description: |
@@ -67,6 +68,7 @@ get:
 
 patch:
   operationId: updateUser
+  x-zitadel-surface: runtime
   x-zitadel-cli: user update
   summary: Update a user by ID
   description: |
@@ -179,6 +181,7 @@ patch:
 
 delete:
     operationId: deleteUser
+    x-zitadel-surface: runtime
     x-zitadel-cli: user delete
     summary: Delete a user by ID
     description: |

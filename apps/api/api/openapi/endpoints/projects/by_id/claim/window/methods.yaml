@@ -1,5 +1,6 @@
 get:
   operationId: getProjectClaimWindow
+  x-zitadel-surface: runtime
   summary: Get the claim window for a project
   description: |
     Returns when a project's claim window closes and whether it has already

@@ -66,7 +66,7 @@ export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
     );
   }
 
-  if (page.type === "cli" || page.type === "errors") {
+  if (page.type === "errors") {
     return (
       <DocsPage toc={page.data.toc}>
         {header}

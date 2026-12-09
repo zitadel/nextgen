@@ -53,9 +53,9 @@ type Invoker interface {
 	// URL with no wildcard. A `preview` pattern may include a single DNS-label wildcard.
 	//
 	// While the project has no patterns, it admits no origin except a loopback origin, so the first
-	// pattern you add opens it to the origins that pattern matches. Admitting an origin is not serving it:
-	// a new `primary` origin answers `rel.not_deployed` until the next deploy to primary
-	// (`zitadel deploy`).
+	// pattern you add opens it to the origins that pattern matches. A new `primary` origin serves the
+	// project's login config as soon as the call returns; a `preview` origin serves nothing until
+	// something is deployed to it.
 	//
 	// Adding a pattern that already exists with the same kind is idempotent and answers `201` with the
 	// stored origin. If the pattern exists with the other kind, the request is refused with
@@ -64,6 +64,32 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/origins
 	AddProjectOrigin(ctx context.Context, request *ProjectOrigin, params AddProjectOriginParams) (AddProjectOriginRes, error)
+	// ApplyLoginConfig invokes applyLoginConfig operation.
+	//
+	// Changes the project's login config and makes it live on every origin of the project, in one call.
+	// There is no build and no deploy step.
+	//
+	// Send only what changes. Each resource in `set` replaces the live resource of the same kind and
+	// handle (a schema's `objectType`, a flow's `name`, an identity provider's or application's `slug`, a
+	// policy's `policy`), or adds one. `remove` drops resources. Everything else stays as it is live.
+	// Resources reference each other by handle: a flow names its user schema by `objectType`, a flow step
+	// offers identity providers by `slug`.
+	//
+	// The whole config is checked before anything goes live, as one: a flow against the schema it names,
+	// every reference against what it names. A failure answers `400` with `rel.invalid` and changes
+	// nothing that serves; `details.resources` lists each resource that failed.
+	//
+	// Pass `expected_version` to apply only on top of the version you read. A config identical to the live
+	// one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
+	// (`POST /login_config/undo`).
+	//
+	// Applying writes revisions and makes them live, so besides `release.write` and `deployment.write` it
+	// needs the write scope of every kind `set` carries or `remove` names: `schema.write`,
+	// `flow_definition.write`, `branding.write`, `idp.write`, `application.write`, `policy.write` and
+	// `oauth_settings.write`.
+	//
+	// PUT /login_config
+	ApplyLoginConfig(ctx context.Context, request *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (ApplyLoginConfigRes, error)
 	// BuildRelease invokes buildRelease operation.
 	//
 	// Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
@@ -214,8 +240,8 @@ type Invoker interface {
 	//  - Created once: a second call answers `409 att.already_handed_off`, even with the same idempotency
 	//    key.
 	//
-	// A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
-	// that `zitadel deploy` publishes.
+	// A revoked release is refused when the handoff is exchanged, not here. A release is the login config
+	// that `applyLoginConfig` publishes.
 	//
 	// POST /auth_attempts/{attempt_id}/handoff
 	CreateAuthAttemptHandoff(ctx context.Context, params CreateAuthAttemptHandoffParams) (CreateAuthAttemptHandoffRes, error)
@@ -289,14 +315,14 @@ type Invoker interface {
 	// keep the same configuration.
 	//
 	//  - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
-	//    the project lists no origins. Add the origin with `zitadel origin add`.
+	//    the project lists no origins. Add the origin with `addProjectOrigin`.
 	//  - An origin that matches a preview pattern with no live preview answers `403` with
-	//    `proj.preview_not_live`. Run `zitadel preview` on the branch.
-	//  - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
-	//    `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
+	//    `proj.preview_not_live`: no login config is live there.
+	//  - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`.
+	//    Apply a login config with `applyLoginConfig`: it serves every primary origin, and a primary
+	//    origin added later serves the live config as soon as it is added.
 	//  - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
-	//    deployment can name it. Add it with `zitadel origin add <origin> --kind primary`, then run
-	//    `zitadel deploy`.
+	//    deployment can name it. Add it as a primary origin with `addProjectOrigin`.
 	//  - A revoked release answers `409` with `rel.revoked`.
 	//
 	// A request with no `Origin` passes the check, and so does the server's own origin, from which its
@@ -740,9 +766,10 @@ type Invoker interface {
 	// secret. A query `project_id` that disagrees answers `403` with `proj.mismatch`.
 	//
 	// The exchange resolves a deployment the same way as other runtime operations. A deployment makes a
-	// release live, and a release is the configuration that `zitadel deploy` publishes. With no browser
+	// release live, and a release is the login config that `applyLoginConfig` publishes. With no browser
 	// `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
-	// run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
+	// apply a login config with `applyLoginConfig`, then retry. A revoked release answers `409` with
+	// `rel.revoked`.
 	//
 	// POST /sessions/exchange
 	ExchangeHandoff(ctx context.Context, request *ExchangeRequest, params ExchangeHandoffParams) (ExchangeHandoffRes, error)
@@ -902,6 +929,17 @@ type Invoker interface {
 	//
 	// GET /livez
 	GetLive(ctx context.Context) (GetLiveRes, error)
+	// GetLoginConfig invokes getLoginConfig operation.
+	//
+	// Returns the project's live login config: its version, the origins it is live on and the resources it
+	// holds, each with the revision live.
+	//
+	// A project created with default settings has a login config from the start: the default user schema,
+	// the default flow (sign-in and sign-up with email and password), the recommended password policy and
+	// the sign-up protection.
+	//
+	// GET /login_config
+	GetLoginConfig(ctx context.Context, params GetLoginConfigParams) (GetLoginConfigRes, error)
 	// GetMyPasswordState invokes getMyPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
@@ -2045,13 +2083,12 @@ type Invoker interface {
 	//
 	// If the request is refused:
 	//
-	//  - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
-	//    `zitadel origin add`.
-	//  - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-	//    `zitadel preview` on the branch.
-	//  - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
-	//  - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
-	//    `zitadel deploy`.
+	//  - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with `addProjectOrigin`.
+	//  - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+	//  - `409 rel.not_deployed`: nothing is deployed to the origin. Apply a login config with
+	//    `applyLoginConfig`.
+	//  - `409 rel.no_default`: the request names no origin and the project has no primary deployment.
+	//    Apply a login config with `applyLoginConfig`.
 	//  - `409 rel.revoked`: the release that serves the origin is revoked.
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
@@ -2156,6 +2193,20 @@ type Invoker interface {
 	//
 	// POST /flows/{flow_id}/submit
 	SubmitFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
+	// UndoLoginConfig invokes undoLoginConfig operation.
+	//
+	// Makes the login config live before the current one live again, on every origin of the project.
+	// Undoing twice goes back two changes; a change that only served the same config on a new origin is no
+	// change of its own.
+	//
+	// Pass `expected_version` to undo only while the version you read is live.
+	//
+	// An undo may change any kind the config holds, so besides `release.write` and `deployment.write` it
+	// needs the write scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`,
+	// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+	//
+	// POST /login_config/undo
+	UndoLoginConfig(ctx context.Context, request OptUndoLoginConfigReq, params UndoLoginConfigParams) (UndoLoginConfigRes, error)
 	// UpdateMyUser invokes updateMyUser operation.
 	//
 	// Partially updates the caller's own schema-defined attributes. The merged result is validated against
@@ -2440,9 +2491,9 @@ func (c *Client) sendAcceptInvitation(ctx context.Context, request *InvitationTo
 // URL with no wildcard. A `preview` pattern may include a single DNS-label wildcard.
 //
 // While the project has no patterns, it admits no origin except a loopback origin, so the first
-// pattern you add opens it to the origins that pattern matches. Admitting an origin is not serving it:
-// a new `primary` origin answers `rel.not_deployed` until the next deploy to primary
-// (`zitadel deploy`).
+// pattern you add opens it to the origins that pattern matches. A new `primary` origin serves the
+// project's login config as soon as the call returns; a `preview` origin serves nothing until
+// something is deployed to it.
 //
 // Adding a pattern that already exists with the same kind is idempotent and answers `201` with the
 // stored origin. If the pattern exists with the other kind, the request is refused with
@@ -2597,6 +2648,172 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 
 	stage = "DecodeResponse"
 	result, err := decodeAddProjectOriginResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ApplyLoginConfig invokes applyLoginConfig operation.
+//
+// Changes the project's login config and makes it live on every origin of the project, in one call.
+// There is no build and no deploy step.
+//
+// Send only what changes. Each resource in `set` replaces the live resource of the same kind and
+// handle (a schema's `objectType`, a flow's `name`, an identity provider's or application's `slug`, a
+// policy's `policy`), or adds one. `remove` drops resources. Everything else stays as it is live.
+// Resources reference each other by handle: a flow names its user schema by `objectType`, a flow step
+// offers identity providers by `slug`.
+//
+// The whole config is checked before anything goes live, as one: a flow against the schema it names,
+// every reference against what it names. A failure answers `400` with `rel.invalid` and changes
+// nothing that serves; `details.resources` lists each resource that failed.
+//
+// Pass `expected_version` to apply only on top of the version you read. A config identical to the live
+// one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
+// (`POST /login_config/undo`).
+//
+// Applying writes revisions and makes them live, so besides `release.write` and `deployment.write` it
+// needs the write scope of every kind `set` carries or `remove` names: `schema.write`,
+// `flow_definition.write`, `branding.write`, `idp.write`, `application.write`, `policy.write` and
+// `oauth_settings.write`.
+//
+// PUT /login_config
+func (c *Client) ApplyLoginConfig(ctx context.Context, request *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (ApplyLoginConfigRes, error) {
+	res, err := c.sendApplyLoginConfig(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendApplyLoginConfig(ctx context.Context, request *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (res ApplyLoginConfigRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("applyLoginConfig"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.URLTemplateKey.String("/login_config"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ApplyLoginConfigOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/login_config"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeApplyLoginConfigRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ApplyLoginConfigOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeApplyLoginConfigResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -3606,8 +3823,8 @@ func (c *Client) sendCreateAuthAttemptChallenge(ctx context.Context, request *Is
 //   - Created once: a second call answers `409 att.already_handed_off`, even with the same idempotency
 //     key.
 //
-// A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
-// that `zitadel deploy` publishes.
+// A revoked release is refused when the handoff is exchanged, not here. A release is the login config
+// that `applyLoginConfig` publishes.
 //
 // POST /auth_attempts/{attempt_id}/handoff
 func (c *Client) CreateAuthAttemptHandoff(ctx context.Context, params CreateAuthAttemptHandoffParams) (CreateAuthAttemptHandoffRes, error) {
@@ -3979,14 +4196,14 @@ func (c *Client) sendCreateDeployment(ctx context.Context, request *CreateDeploy
 // keep the same configuration.
 //
 //   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
-//     the project lists no origins. Add the origin with `zitadel origin add`.
+//     the project lists no origins. Add the origin with `addProjectOrigin`.
 //   - An origin that matches a preview pattern with no live preview answers `403` with
-//     `proj.preview_not_live`. Run `zitadel preview` on the branch.
-//   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
-//     `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
+//     `proj.preview_not_live`: no login config is live there.
+//   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`.
+//     Apply a login config with `applyLoginConfig`: it serves every primary origin, and a primary
+//     origin added later serves the live config as soon as it is added.
 //   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
-//     deployment can name it. Add it with `zitadel origin add <origin> --kind primary`, then run
-//     `zitadel deploy`.
+//     deployment can name it. Add it as a primary origin with `addProjectOrigin`.
 //   - A revoked release answers `409` with `rel.revoked`.
 //
 // A request with no `Origin` passes the check, and so does the server's own origin, from which its
@@ -7020,9 +7237,10 @@ func (c *Client) sendEvaluatePolicy(ctx context.Context, request EvaluatePolicyR
 // secret. A query `project_id` that disagrees answers `403` with `proj.mismatch`.
 //
 // The exchange resolves a deployment the same way as other runtime operations. A deployment makes a
-// release live, and a release is the configuration that `zitadel deploy` publishes. With no browser
+// release live, and a release is the login config that `applyLoginConfig` publishes. With no browser
 // `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
-// run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
+// apply a login config with `applyLoginConfig`, then retry. A revoked release answers `409` with
+// `rel.revoked`.
 //
 // POST /sessions/exchange
 func (c *Client) ExchangeHandoff(ctx context.Context, request *ExchangeRequest, params ExchangeHandoffParams) (ExchangeHandoffRes, error) {
@@ -9190,6 +9408,157 @@ func (c *Client) sendGetLive(ctx context.Context) (res GetLiveRes, err error) {
 
 	stage = "DecodeResponse"
 	result, err := decodeGetLiveResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetLoginConfig invokes getLoginConfig operation.
+//
+// Returns the project's live login config: its version, the origins it is live on and the resources it
+// holds, each with the revision live.
+//
+// A project created with default settings has a login config from the start: the default user schema,
+// the default flow (sign-in and sign-up with email and password), the recommended password policy and
+// the sign-up protection.
+//
+// GET /login_config
+func (c *Client) GetLoginConfig(ctx context.Context, params GetLoginConfigParams) (GetLoginConfigRes, error) {
+	res, err := c.sendGetLoginConfig(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetLoginConfig(ctx context.Context, params GetLoginConfigParams) (res GetLoginConfigRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getLoginConfig"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/login_config"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetLoginConfigOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/login_config"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetLoginConfigOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetLoginConfigOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetLoginConfigResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -22023,13 +22392,12 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 //
 // If the request is refused:
 //
-//   - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
-//     `zitadel origin add`.
-//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-//     `zitadel preview` on the branch.
-//   - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
-//   - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
-//     `zitadel deploy`.
+//   - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with `addProjectOrigin`.
+//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+//   - `409 rel.not_deployed`: nothing is deployed to the origin. Apply a login config with
+//     `applyLoginConfig`.
+//   - `409 rel.no_default`: the request names no origin and the project has no primary deployment.
+//     Apply a login config with `applyLoginConfig`.
 //   - `409 rel.revoked`: the release that serves the origin is revoked.
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
@@ -22555,6 +22923,167 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 
 	stage = "DecodeResponse"
 	result, err := decodeSubmitFlowStepResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UndoLoginConfig invokes undoLoginConfig operation.
+//
+// Makes the login config live before the current one live again, on every origin of the project.
+// Undoing twice goes back two changes; a change that only served the same config on a new origin is no
+// change of its own.
+//
+// Pass `expected_version` to undo only while the version you read is live.
+//
+// An undo may change any kind the config holds, so besides `release.write` and `deployment.write` it
+// needs the write scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`,
+// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+//
+// POST /login_config/undo
+func (c *Client) UndoLoginConfig(ctx context.Context, request OptUndoLoginConfigReq, params UndoLoginConfigParams) (UndoLoginConfigRes, error) {
+	res, err := c.sendUndoLoginConfig(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUndoLoginConfig(ctx context.Context, request OptUndoLoginConfigReq, params UndoLoginConfigParams) (res UndoLoginConfigRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if value, ok := request.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("undoLoginConfig"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/login_config/undo"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UndoLoginConfigOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/login_config/undo"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUndoLoginConfigRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, UndoLoginConfigOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeUndoLoginConfigResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

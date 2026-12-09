@@ -1,5 +1,6 @@
 get:
   operationId: listMyIdentityLinks
+  x-zitadel-surface: runtime
   x-zitadel-self: true
   summary: List the provider accounts linked to me
   description: |

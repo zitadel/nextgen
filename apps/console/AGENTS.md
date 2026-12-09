@@ -159,11 +159,9 @@ turbo run typecheck test build --filter=@zitadel/console
   account can't claim the project". `dev:claim` pins the console to
   `proj_platform`, so list screens read empty and you register on the claim
   page instead of using the seeded users.
-- Both tasks build the CLI they boot the server through. A direct
-  `pnpm run dev:real` does not: run `turbo run build --filter=@zitadel/cli` first, or the server
-  starts unmigrated and dies with `no such table: projects`.
-- Run `pnpm install` after a rebase: a stale `node_modules` fails the built CLI
-  on a missing transitive dependency.
-- A server binary launched by hand (`dist/server/nextgen`) needs `--migrate`;
-  the CLI passes it for you.
+- Both tasks build the server binary they boot (`dist/server/nextgen`). A
+  direct `pnpm run dev:real` does not: run `turbo run build --filter=@zitadel/server`
+  first.
+- A server binary launched by hand needs `--migrate`; `@zitadel/testing`
+  passes it for you.
 - Set `CONSOLE_DEV_ORIGIN` to run a second loop beside the first.

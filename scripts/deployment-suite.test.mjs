@@ -45,7 +45,6 @@ test.each([
     "false",
   ],
   ["schemas", "", undefined, undefined, undefined, undefined],
-  ["cli", "", "cli-deployment", "@zitadel/e2e", "e2e/cli/test-results", "true"],
 ])("selects %s for a deployment with %s", async (suite, file, task, pkg, results, browser) => {
   const result = await select(suite, file);
   assert.equal(result.task, task);

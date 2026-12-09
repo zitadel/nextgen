@@ -30,6 +30,7 @@ get:
 
 patch:
   operationId: setVariables
+  x-zitadel-surface: runtime
   x-zitadel-cli: variable set
   x-zitadel-takes-secret: true
   summary: Set a project's variables

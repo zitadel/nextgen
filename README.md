@@ -9,11 +9,10 @@ brand, while Zitadel guards the credentials, sessions, and tokens underneath.
 > **Preview status:** This work rebuilds Zitadel's storage core and API
 > surface, so it ships as a preview in its own repository and is intended to
 > merge back into [zitadel/zitadel](https://github.com/zitadel/zitadel) as the
-> foundation of a future major version. APIs, CLI flags, package surfaces, and
-> docs are still in flux. Create-first, claim-later is the product direction,
-> and `zitadel claim` ships in this repo
-> ([ADR 046](docs/adrs/046-claim-lifecycle-v2.md)). The full story is in
-> [VISION.md](VISION.md).
+> foundation of a future major version. APIs, package surfaces, and docs are
+> still in flux. This branch is agent-native: the MCP server is how you build
+> and operate, the HTTP API is what your app calls at runtime, and the CLI is
+> gone. The full story is in [VISION.md](VISION.md).
 
 ## Workflow front doors
 
@@ -26,133 +25,70 @@ and release workflows. Agent-facing workspace rules live in
 
 ### I am adding Zitadel to my app
 
-| I want to...                                         | Run                                            |
-| ---------------------------------------------------- | ---------------------------------------------- |
-| Check local runtime prerequisites                    | `npx @zitadel/cli@latest doctor`               |
-| Start local Zitadel                                  | `npx @zitadel/cli@latest start`                |
-| Add auth to my app                                   | `npx @zitadel/cli@latest setup --server local` |
-| Open the local console, signed in as the local admin | `npx @zitadel/cli@latest console`              |
-| Check generated app files                            | `npx @zitadel/cli@latest doctor`               |
-| Stop local Zitadel, keeping data                     | `npx @zitadel/cli@latest stop`                 |
-| Delete local Zitadel data                            | `npx @zitadel/cli@latest reset --force`        |
+Your coding agent does it, through the Zitadel MCP server. Add the server to
+the agent, sign in once, and ask for what you want:
 
-The published `zitadel` runtime commands run the released local runtime through
-the `@zitadel/server` npm binary by default and do not require Docker, Go, Turborepo,
-or a source checkout. Docker remains available with
-`zitadel start --runtime docker`.
+```sh
+claude mcp add --transport http zitadel https://preview.zitadel.com/api/v1/mcp
+```
+
+In Claude Code, run `/mcp` and sign in with your own Zitadel account. On the
+consent screen, tick **Create and change** so the agent can create the project
+and change how its users sign in; leave **Delete** unticked unless you want
+the agent to delete things. Then ask, for example:
+
+> Add sign-up and sign-in with Zitadel to my Next.js app.
+
+The agent reads the server's skills (`skill://zitadel-nextjs/SKILL.md` and the
+others the server lists as resources), creates the project, allows your app's
+origin, writes `.env.local` and the pages, and checks the result. Any other MCP
+client that speaks OAuth works the same way.
 
 ### I am an agent (or driving one)
 
-The CLI is the agent-facing surface today: every command supports
-`--non-interactive --json` and returns a structured envelope.
-[apps/cli/skills/zitadel-cli/SKILL.md](apps/cli/skills/zitadel-cli/SKILL.md) is the canonical contract for agents
-integrating Zitadel into an app; [AGENTS.md](AGENTS.md) is for agents
-contributing to this repository. The documentation site publishes LLM-friendly
-text at `/docs/llms.txt`, `/docs/llms-full.txt`, and page-level `.md` URLs.
+The MCP endpoint (`/api/v1/mcp`) is the agent-facing surface. Its tools are the
+server's operations, its resources are the skills that say how to use them,
+`aggregateEvents` answers questions about what happened, and how a project's
+users sign in is one document, the login config (`getLoginConfig`,
+`applyLoginConfig`, `undoLoginConfig`), live on every origin as soon as it is
+applied. There is no build or deploy step. [AGENTS.md](AGENTS.md) is for
+agents contributing to this repository. The documentation site publishes
+LLM-friendly text at `/docs/llms.txt`, `/docs/llms-full.txt`, and page-level
+`.md` URLs.
 
-The CLI ships the Zitadel skills — the `zitadel` router skill, the CLI skill,
-and the per-framework SDK and component skills — and adds the ones of its
-version to your project, for any skills-compatible agent (Claude Code, Cursor,
-Copilot, Codex, and more):
-
-```sh
-npx @zitadel/cli@latest skills add
-```
-
-They land in `.agents/skills/`, and in `.claude/skills/` for Claude Code. Run it
-again after updating the CLI to keep them in step. To install them from this
-repo's `main` instead, run `npx skills add zitadel/nextgen --full-depth`;
-without `--full-depth`, only the router skill is installed.
-
-After a successful interactive `setup`, the CLI suggests `skills add` once if it
-finds a coding agent on your machine. "Once" is per machine, not per project: the
-CLI records it in your user config directory. Set `NO_SKILLS_PROMPT=1` to never
-see it.
+Backends and CI call the small public HTTP API with the project's secret: the
+flow API your app's sign-in runs on, sessions, and the runtime data your app
+reads. The [API reference](apps/docs/content/docs/reference/api) lists exactly
+those operations.
 
 ## Customer quick start
 
-```sh
-mkdir myapp
-cd myapp
-npx @zitadel/cli@latest doctor
-```
+### Zitadel Cloud
 
-`doctor`, `setup` and `console` use the local server started in the current folder or in the nearest parent folder that has one, and `doctor` says which folder that is. A new, empty folder inside a folder where `start` ran therefore uses that server. To give the new folder a server of its own, run `npx @zitadel/cli@latest start` in it. `reset --force` deletes the local data of the folder it names, so check the folder `doctor` printed first.
-
-Pick a server before running `setup`. It cannot be changed on this app
-afterwards. Use `--server local` for local development, or point at a hosted
-Zitadel Cloud instance if you want the project to belong to your team there.
+Add the MCP server to your agent as above and ask it to add Zitadel to your
+app. The project belongs to your team from the start, because you created it
+signed in as yourself.
 
 ### Local
 
-```sh
-npx @zitadel/cli@latest start
-npx @zitadel/cli@latest setup --server local
-npm run dev
-```
-
-`start` boots the local Zitadel runtime and creates a local admin,
-`admin@zitadel.localhost`. It ends by telling you to run `setup`. Once `setup`
-has created your project it offers `zitadel console`; before that the console has
-nothing to show.
-
-`setup --server local` creates the project and, by default, attaches it to
-that admin's team, so the project is owned from the start and `zitadel claim`
-reports it as already owned. If that attempt fails, setup prints a warning and
-`zitadel claim` remains the way to attach it. If you turned the platform
-bootstrap off, the server has no local admin and no claiming at all, so the
-project simply has no owning team.
-
-Once your project exists, print a sign-in link for the console. The link works once:
+Run the server on your machine, with OAuth on so your agent can sign in to it:
 
 ```sh
-npx @zitadel/cli@latest console
+NEXTGEN_OAUTH_ENABLED=true \
+NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=true \
+NEXTGEN_SERVER_DATA_DIR=.zitadel \
+npx @zitadel/server@latest --migrate
 ```
 
-The console shows your project and lets you add colleagues as project admins
-by their email address. Pass `--no-open` to print the link instead of opening
-a browser. For the admin credential file, how its password is handled, and
-how to turn the local admin off, see [apps/cli/skills/zitadel-cli/SKILL.md](apps/cli/skills/zitadel-cli/SKILL.md).
-
-Open http://localhost:3000/register and register your first user. That user is
-an end user of your app, a different identity from the console admin above.
-`setup` walks through the scaffold choices (such as which framework and use
-case) and writes the app into the current directory; pass `--skip-install` if
-you want to install dependencies yourself. The managed Zitadel runtime stores
-its metadata and data under `.zitadel/local/`; `stop` preserves that data and
-`reset --force` deletes it.
-
-Once you have signed in to your app, run the CLI with no subcommand to see every
-command, grouped by what you want to do:
+Then point the agent at it:
 
 ```sh
-npx @zitadel/cli@latest
+claude mcp add --transport http zitadel-local http://localhost:8080/api/v1/mcp
 ```
 
-With a global install, run `zitadel`. `zitadel <command> --help` lists a command's
-options, and the help of a command or a family of commands points back to this list.
-
-### Zitadel Cloud
-
-```sh
-npx @zitadel/cli@latest setup --server https://preview.zitadel.com
-npm run dev
-```
-
-A hosted server has no local runtime to manage, so `start`, `stop`, `reset`
-and `console` do not apply there. Once the app is up, attach the project to
-your team:
-
-```sh
-npx @zitadel/cli@latest claim
-```
-
-This opens a browser so you can sign in with your own Zitadel account (not
-one of the app's end users) and attach the project to your team. The link
-prints before any browser opens, so it works over SSH or headless too
-(`--no-open`); nothing about the running project changes. Claiming only
-works within 14 days of running `setup`. After that, `setup` a fresh
-project instead.
+The first sign-in to the MCP server lets you sign up as the local platform's first
+person. The console at http://localhost:8080/ui/console/ is where you sign in
+and consent; everything else is the agent's.
 
 ## Manual Docker quick start
 
@@ -173,8 +109,8 @@ docker compose up -d
 
 A fresh Compose server has no project and no user yet, so this console shows
 its setup prompt until you seed one (see
-[docker-compose.md](docs/quick-start/docker-compose.md)). On the CLI path
-above, `zitadel console` signs you in as the local admin instead.
+[docker-compose.md](docs/quick-start/docker-compose.md)) or an agent creates
+one through `/api/v1/mcp`.
 
 Details: [docs/quick-start/index.md](docs/quick-start/index.md). To build from source: [CONTRIBUTING.md](CONTRIBUTING.md).
 

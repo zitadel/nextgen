@@ -43,6 +43,10 @@ type Handler struct {
 	personalAccessTokens service.PersonalAccessTokenService
 	runtime              *service.RuntimeResolver
 	pool                 *service.DB
+	// liveConfig serves the login config operations and makes a new
+	// project's default config live (see WithLiveConfig); nil answers them
+	// not implemented.
+	liveConfig *service.LiveConfigService
 
 	// platformProjectID is the deployment's platform project (ADR 046 §2):
 	// the reserved domain.PlatformProjectID, the only one PlatformConfig.Validate

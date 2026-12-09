@@ -1,20 +1,39 @@
-import { rmSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { closeSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { runCli, runCliSync, tail, type RunCliResult } from "./cli";
-import {
-  describeEnvelopeError,
-  parseCliEnvelope,
-  type CliEnvelope,
-  type StartEnvelopeData,
-} from "./envelope";
+import { resolveServerBinary } from "@zitadel/server/binary";
+
 import { getFreePort } from "./ports";
 import type { LocalZitadelRuntime } from "./types";
 
 /** How many ports a start on an unspecified port tries before giving up. */
 const PORT_RACE_ATTEMPTS = 5;
+
+const DEFAULT_TIMEOUT_MS = 120_000;
+
+/** How long a stop waits for the server to exit before it kills it. */
+const STOP_GRACE_MS = 10_000;
+
+/** The file in the state dir that names the running server's pid. */
+const PID_FILE = "server.pid";
+
+// The line the server logs just before it binds its port. A failed bind ends
+// the process right after it, so a child still running a moment after this
+// line is the one answering.
+const LISTENING_LINE = "server listening for requests";
+const BIND_SETTLE_MS = 500;
+
+/**
+ * Settings a local server gets unless the environment sets them: the server
+ * may fetch from this machine's loopback (ADR 061's development relaxation),
+ * so an identity provider on `http://localhost:<port>` works as an issuer.
+ */
+const LOCAL_DEFAULTS: Readonly<Record<string, string>> = {
+  NEXTGEN_HTTPCLIENT_ALLOW_LIST: "localhost,127.0.0.0/8,::1/128",
+};
 
 export interface BootServerOptions {
   /**
@@ -28,12 +47,10 @@ export interface BootServerOptions {
    * a caller-provided dir is never removed.
    */
   dir?: string;
-  /** Forwarded as ZITADEL_SERVER_BINARY (in-repo runs use dist/server/nextgen). */
+  /** The server binary; defaults to ZITADEL_SERVER_BINARY, then the @zitadel/server platform package. */
   serverBinary?: string;
   /** Keep the owned temp dir after stop (debugging). */
   keep?: boolean;
-  /** Test seam: alternative CLI entry script. */
-  cliBin?: string;
   timeoutMs?: number;
 }
 
@@ -44,100 +61,162 @@ export interface BootedServer {
 }
 
 /**
- * Boot an ephemeral local server by shelling out to `zitadel start` and parse
- * its JSON envelope. The CLI owns the subtle parts (port preflight, health
- * wait, process-group stop), so this module stays a thin adapter; swapping it
- * for direct library calls later must not change the shape returned here.
+ * Boot an ephemeral local server: run the server binary with its state in
+ * `dir`, on loopback, and wait until it answers `/readyz`. There is no CLI in
+ * between; the binary is configured by its `NEXTGEN_*` environment, as any
+ * deployment of it is.
  */
 export async function bootLocalServer(options: BootServerOptions = {}): Promise<BootedServer> {
   const ownsDir = options.dir === undefined;
   const dir = options.dir ?? (await mkdtemp(join(tmpdir(), "zitadel-testing-")));
-  const env = cliEnv(options);
+  const binary = options.serverBinary || process.env.ZITADEL_SERVER_BINARY || resolveServerBinary();
+  const logPath = join(dir, "server.log");
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   // The free port is released before the server binds it, so a parallel
-  // process can take it in between; the CLI then refuses with E_PORT_IN_USE.
+  // process can take it in between; the server then exits on the bind.
   const attempts = options.port === undefined ? PORT_RACE_ATTEMPTS : 1;
-  let result: RunCliResult;
   for (let attempt = 1; ; attempt += 1) {
     const port = options.port ?? (await getFreePort());
-    result = await runCli({
-      args: ["start", "--port", String(port), "--non-interactive", "--json", "-c", dir],
-      bin: options.cliBin,
-      env,
-      timeoutMs: options.timeoutMs,
-    });
-    if (
-      result.exitCode === 0 ||
-      attempt >= attempts ||
-      !result.stdout.concat(result.stderr).includes("E_PORT_IN_USE")
-    ) {
-      break;
+    // localhost, not 127.0.0.1: a passkey needs a host name as its RP ID.
+    const baseUrl = `http://localhost:${String(port)}`;
+    // The log is appended to across attempts: read only what this one wrote.
+    const logStart = logSize(logPath);
+    const child = launch(binary, dir, port, baseUrl, logPath);
+    const outcome = await ready(child, baseUrl, timeoutMs, () => attemptLog(logPath, logStart));
+    if (outcome === "ready" && child.pid !== undefined) {
+      const pid = child.pid;
+      writeFileSync(join(dir, PID_FILE), String(pid), { mode: 0o600 });
+      return booted(baseUrl, { port, pid, dir, logPath }, ownsDir && !options.keep);
     }
-  }
-  if (result.exitCode !== 0) {
+    const log = await attemptLog(logPath, logStart);
+    if (outcome === "timeout") {
+      await terminate(child.pid);
+    }
+    if (attempt < attempts && /address already in use/i.test(log)) {
+      continue;
+    }
     // Keep the dir on failure: server.log inside it is the diagnostic.
+    const hint = log.includes(LISTENING_LINE)
+      ? ""
+      : ` The boot waits for the log line "${LISTENING_LINE}"; a log level above info hides it.`;
     throw new Error(
-      `zitadel start exited with code ${result.exitCode}.\n` +
-        `${failureDetail(result)}\n` +
+      `the Zitadel server ${outcome === "timeout" ? `did not become ready in ${String(timeoutMs)}ms.${hint}` : "exited before it was ready."}\n` +
+        `log: ${tail(log) || "(empty)"}\n` +
         `state dir kept for inspection: ${dir}`,
     );
   }
-  const stopViaCli = async (): Promise<void> => {
-    const stopResult = await runCli({
-      args: ["stop", "--non-interactive", "--json", "-c", dir],
-      bin: options.cliBin,
-      env,
-      timeoutMs: options.timeoutMs,
-    });
-    if (stopResult.exitCode !== 0) {
-      throw new Error(
-        `zitadel stop exited with code ${stopResult.exitCode}.\n` +
-          `${failureDetail(stopResult)}\n` +
-          `state dir kept for inspection: ${dir}`,
-      );
-    }
-  };
+}
 
-  let envelope: CliEnvelope<StartEnvelopeData>;
+/**
+ * Stop the server `bootLocalServer(options)` booted in `dir`, blocking until it
+ * has exited, and remove the dir when the boot owned it. For a signal handler,
+ * where the process exits before an awaited stop could finish; everywhere else
+ * use `BootedServer.stop`.
+ */
+export function stopLocalServerSync(dir: string, options: BootServerOptions = {}): void {
+  const pid = readPid(dir);
+  if (pid !== undefined) {
+    signal(pid, "SIGTERM");
+    const deadline = Date.now() + STOP_GRACE_MS;
+    while (alive(pid) && Date.now() < deadline) {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+    if (alive(pid)) {
+      signal(pid, "SIGKILL");
+      const killed = Date.now() + 1000;
+      while (alive(pid) && Date.now() < killed) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+      }
+    }
+  }
+  if (options.dir === undefined && !options.keep) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function launch(
+  binary: string,
+  dir: string,
+  port: number,
+  baseUrl: string,
+  logPath: string,
+): ChildProcess {
+  const log = openSync(logPath, "a", 0o600);
   try {
-    envelope = parseCliEnvelope<StartEnvelopeData>(result.stdout, "zitadel start");
-    if (envelope.status !== "ok") {
-      throw new Error(
-        `zitadel start reported status "${envelope.status}":\n` +
-          `${describeEnvelopeError(envelope) ?? tail(result.stdout)}`,
-      );
-    }
-  } catch (error) {
-    const startError = new Error(
-      `zitadel start produced unusable output.\n` +
-        `reason: ${error instanceof Error ? error.message : String(error)}\n` +
-        `stdout: ${tail(result.stdout) || "(empty)"}\n` +
-        `stderr: ${tail(result.stderr) || "(empty)"}\n` +
-        `state dir kept for inspection: ${dir}`,
-      { cause: error },
-    );
-    // start exited 0, so a server may well be running despite the unusable
-    // output — stop it instead of orphaning it.
-    try {
-      await stopViaCli();
-    } catch (stopError) {
-      // Both errors are preserved in AggregateError.errors, which the rule
-      // below cannot model.
-      throw new AggregateError(
-        [startError, stopError],
-        `${startError.message}\nStopping the possibly-running instance also failed: ${
-          stopError instanceof Error ? stopError.message : String(stopError)
-        }`,
-      );
-    }
-    throw startError;
+    const child = spawn(binary, ["--migrate"], {
+      // Its own process group, so a stop ends the server and nothing else.
+      detached: process.platform !== "win32",
+      windowsHide: true,
+      env: {
+        ...LOCAL_DEFAULTS,
+        ...process.env,
+        // Loopback only: the network cannot reach a test server.
+        NEXTGEN_SERVER_ADDRESS: `127.0.0.1:${String(port)}`,
+        NEXTGEN_SERVER_DATA_DIR: join(dir, "nextgen-data"),
+        NEXTGEN_SERVER_PUBLIC_BASE: baseUrl,
+      },
+      stdio: ["ignore", log, log],
+    });
+    child.unref();
+    return child;
+  } finally {
+    closeSync(log);
   }
+}
 
-  const { runtime, urls } = envelope.data;
+function logSize(logPath: string): number {
+  try {
+    return statSync(logPath).size;
+  } catch {
+    return 0;
+  }
+}
+
+async function attemptLog(logPath: string, start: number): Promise<string> {
+  const bytes = await readFile(logPath).catch(() => Buffer.alloc(0));
+  return bytes.subarray(start).toString("utf8");
+}
+
+async function ready(
+  child: ChildProcess,
+  baseUrl: string,
+  timeoutMs: number,
+  log: () => Promise<string>,
+): Promise<"ready" | "exited" | "timeout"> {
+  let exited = false;
+  child.once("exit", () => {
+    exited = true;
+  });
+  child.once("error", () => {
+    exited = true;
+  });
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (exited) {
+      return "exited";
+    }
+    try {
+      const res = await fetch(`${baseUrl}/readyz`, { signal: AbortSignal.timeout(1000) });
+      // Another process that took the port answers /readyz too: count it
+      // only once this child has reached its bind and is still running after.
+      if (res.ok && (await log()).includes(LISTENING_LINE)) {
+        await new Promise((resolve) => setTimeout(resolve, BIND_SETTLE_MS));
+        return exited ? "exited" : "ready";
+      }
+    } catch {
+      // Not listening yet.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return "timeout";
+}
+
+function booted(baseUrl: string, runtime: LocalZitadelRuntime, removeDir: boolean): BootedServer {
   const runStop = async (): Promise<void> => {
-    await stopViaCli();
-    if (ownsDir && !options.keep) {
-      await rm(dir, { recursive: true, force: true });
+    await terminate(runtime.pid);
+    if (removeDir) {
+      await rm(runtime.dir, { recursive: true, force: true });
     }
   };
   // Memoize the in-flight stop so concurrent callers await the same cleanup,
@@ -151,60 +230,80 @@ export async function bootLocalServer(options: BootServerOptions = {}): Promise<
     });
     return stopPromise;
   };
-
-  return {
-    baseUrl: urls.api,
-    runtime: {
-      port: runtime.port,
-      pid: runtime.pid,
-      dir,
-      logPath: runtime.log_path,
-    },
-    stop,
-  };
+  return { baseUrl, runtime, stop };
 }
 
-/**
- * Stop the server `bootLocalServer(options)` booted in `dir`, blocking until
- * the CLI returns, and remove the dir when the boot owned it. For a signal
- * handler, where the process exits before an awaited stop could finish;
- * everywhere else use `BootedServer.stop`.
- */
-export function stopLocalServerSync(dir: string, options: BootServerOptions = {}): void {
-  const result = runCliSync({
-    args: ["stop", "--non-interactive", "--json", "-c", dir],
-    bin: options.cliBin,
-    env: cliEnv(options),
-    timeoutMs: options.timeoutMs,
-  });
-  if (result.exitCode !== 0) {
-    throw new Error(
-      `zitadel stop exited with code ${result.exitCode}.\n${failureDetail(result)}\n` +
-        `state dir kept for inspection: ${dir}`,
-    );
+async function terminate(pid: number | undefined): Promise<void> {
+  if (pid === undefined || !alive(pid)) {
+    return;
   }
-  if (options.dir === undefined && !options.keep) {
-    rmSync(dir, { recursive: true, force: true });
+  signal(pid, "SIGTERM");
+  const deadline = Date.now() + STOP_GRACE_MS;
+  while (alive(pid) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
   }
-}
-
-function cliEnv(options: BootServerOptions): NodeJS.ProcessEnv {
-  return options.serverBinary ? { ZITADEL_SERVER_BINARY: options.serverBinary } : {};
-}
-
-/**
- * A failed CLI run usually still prints an error envelope; its
- * message/hint/next_commands beat raw output tails (e.g. a fresh install
- * missing @zitadel/server gets "Reinstall @zitadel/cli" instead of a stack).
- */
-function failureDetail(result: RunCliResult): string {
-  try {
-    const described = describeEnvelopeError(parseCliEnvelope<unknown>(result.stdout, "zitadel"));
-    if (described) {
-      return described;
+  if (alive(pid)) {
+    signal(pid, "SIGKILL");
+    while (alive(pid)) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
     }
-  } catch {
-    // stdout carried no envelope; fall back to the raw tails.
   }
-  return `stdout: ${tail(result.stdout) || "(empty)"}\nstderr: ${tail(result.stderr) || "(empty)"}`;
+}
+
+/** Signals the server's process group where there is one, else the process. */
+function signal(pid: number, name: NodeJS.Signals): void {
+  try {
+    process.kill(process.platform === "win32" ? pid : -pid, name);
+  } catch {
+    try {
+      process.kill(pid, name);
+    } catch {
+      // Gone already.
+    }
+  }
+}
+
+/**
+ * Whether the process runs. A process that exited but that its parent has not
+ * reaped yet, a zombie, answers signal 0 too; it counts as gone, since a stop
+ * that blocks the event loop keeps Node from reaping its own child.
+ */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+  return !zombie(pid);
+}
+
+function zombie(pid: number): boolean {
+  if (process.platform === "linux") {
+    try {
+      // The state is the field after the parenthesised command name.
+      const stat = readFileSync(`/proc/${String(pid)}/stat`, "utf8");
+      return stat.slice(stat.lastIndexOf(")") + 2).startsWith("Z");
+    } catch {
+      return false;
+    }
+  }
+  if (process.platform === "win32") {
+    return false;
+  }
+  const ps = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
+  return ps.status === 0 && ps.stdout.trim().startsWith("Z");
+}
+
+function readPid(dir: string): number | undefined {
+  try {
+    const pid = Number.parseInt(readFileSync(join(dir, PID_FILE), "utf8").trim(), 10);
+    return Number.isInteger(pid) && pid > 0 ? pid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The last lines of a log, enough to see why a start failed. */
+function tail(text: string, lines = 20): string {
+  return text.trim().split("\n").slice(-lines).join("\n");
 }

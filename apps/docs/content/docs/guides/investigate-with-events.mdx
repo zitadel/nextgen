@@ -5,7 +5,7 @@ description: Use the project's events to find out why a user could not sign in, 
 
 Zitadel records what happens in a project as events: each sign-in check, session, token, configuration change and API request. An event names what happened, when, the user it concerns, and who acted. This guide reads them with `zitadel event list` to answer three questions: why a user could not sign in, what one sign-in did, and which requests failed.
 
-The console's **Events** screen lists the same events. [Events](/docs/reference/api/events) is the API behind both.
+The console's **Events** screen lists the same events. The MCP server's `listEvents` and `aggregateEvents` tools read them for an agent.
 
 ## Before you start
 
@@ -33,7 +33,7 @@ The console shows the same ID on the user's page under **Users**.
 - `--all` fetches every page. A filtered page can hold fewer events than `--limit`, or none, while more remain: pass `--all` before you conclude that nothing matched.
 - `--json` returns the events whole, under `data.items`, for a script or an agent.
 
-[`event list`](/docs/reference/cli/event/list) lists every filter. Each event carries a few IDs that link it to others:
+The `listEvents` tool's input schema lists every filter. Each event carries a few IDs that link it to others:
 
 | Field | What it links |
 | --- | --- |

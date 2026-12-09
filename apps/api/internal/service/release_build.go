@@ -61,6 +61,12 @@ type BuildReleaseInput struct {
 	Message         *string
 	GitSHA          *string
 	GitDirty        bool
+	// Base is the config the bundle changes: the login config live now,
+	// minus what the change removes. Each of its resources the bundle does
+	// not carry is pinned as it is, a flow names its schema there before it
+	// looks for the project's newest, and the whole config is checked as one
+	// before anything is stored. Empty for a plain build.
+	Base []domain.ReleasePointer
 }
 
 type preparedIDP struct {
@@ -156,7 +162,11 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			return err
 		}
 
-		preparedFlows, err := s.prepareBundleFlows(ctx, stmts, input, schemaByHandle, failures)
+		flowSchemas, err := s.withBaseSchemas(ctx, stmts, input, schemaByHandle)
+		if err != nil {
+			return err
+		}
+		preparedFlows, err := s.prepareBundleFlows(ctx, stmts, input, flowSchemas, failures)
 		if err != nil {
 			return err
 		}
@@ -237,6 +247,9 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			content.OAuth = settings
 		}
 
+		if err := s.mergeBase(ctx, stmts, input, &content); err != nil {
+			return err
+		}
 		if err := s.autoPinReferences(ctx, stmts, input.ProjectID, &content); err != nil {
 			return err
 		}
@@ -409,6 +422,12 @@ func (s *releaseService) prepareBundleFlows(
 	failures *BundleValidationError,
 ) ([]*domain.FlowDefinition, error) {
 	bundleFlows := bundleFlowNames(input.FlowDefinitions)
+	// A flow of the config the bundle changes is a target too.
+	for _, pointer := range input.Base {
+		if pointer.Kind == domain.ReleasePointerKindFlowDefinition {
+			bundleFlows[pointer.Handle] = true
+		}
+	}
 	prepared := make([]*domain.FlowDefinition, 0, len(input.FlowDefinitions))
 	for _, flow := range input.FlowDefinitions {
 		if shapeFailed(failures, domain.ReleasePointerKindFlowDefinition, flow.Index) {
@@ -635,6 +654,88 @@ func isBundleResourceFailure(err error) bool {
 		return false
 	}
 	return de.Code != domain.ErrInternal(nil).Code && de.Code != domain.ErrUnavailable().Code
+}
+
+// withBaseSchemas is the schemas a bundled flow names its user schema
+// from: the bundle's own, then the base config's, before the project's
+// newest. A flow sent alone is checked against the schema that serves it.
+func (s *releaseService) withBaseSchemas(
+	ctx context.Context,
+	stmts AllStatements,
+	input BuildReleaseInput,
+	bundleSchemas map[string]*domain.JSONSchema,
+) (map[string]*domain.JSONSchema, error) {
+	if len(input.Base) == 0 {
+		return bundleSchemas, nil
+	}
+	out := maps.Clone(bundleSchemas)
+	if out == nil {
+		out = map[string]*domain.JSONSchema{}
+	}
+	for _, pointer := range input.Base {
+		if pointer.Kind != domain.ReleasePointerKindSchema {
+			continue
+		}
+		if _, ok := out[pointer.Handle]; ok {
+			continue
+		}
+		schema, err := s.builtinBases.GetJSONSchema(ctx, stmts, input.ProjectID, pointer.RevisionID)
+		if err != nil {
+			return nil, mapRevisionLookupError(err, CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
+		}
+		out[pointer.Handle] = schema
+	}
+	return out, nil
+}
+
+// mergeBase adds to content every resource of the base config the bundle
+// does not carry, at the revision the base pins, so the release is the whole
+// changed config and not the bundle alone.
+func (s *releaseService) mergeBase(ctx context.Context, stmts AllStatements, input BuildReleaseInput, content *domain.ReleaseContent) error {
+	if len(input.Base) == 0 {
+		return nil
+	}
+	carried, err := content.Pointers()
+	if err != nil {
+		return err
+	}
+	type key struct {
+		kind   domain.ReleasePointerKind
+		handle string
+	}
+	have := make(map[key]bool, len(carried))
+	for _, pointer := range carried {
+		have[key{pointer.Kind, pointer.Handle}] = true
+	}
+	var missing []CreateReleasePointer
+	for _, pointer := range input.Base {
+		if have[key{pointer.Kind, pointer.Handle}] {
+			continue
+		}
+		if pointer.Kind == domain.ReleasePointerKindBranding && content.Branding != nil {
+			continue
+		}
+		if pointer.Kind == domain.ReleasePointerKindOauth && content.OAuth != nil {
+			continue
+		}
+		missing = append(missing, CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
+	}
+	base, err := s.loadContentOn(ctx, stmts, input.ProjectID, missing)
+	if err != nil {
+		return err
+	}
+	content.Schemas = append(content.Schemas, base.Schemas...)
+	content.FlowDefinitions = append(content.FlowDefinitions, base.FlowDefinitions...)
+	content.IDPConnections = append(content.IDPConnections, base.IDPConnections...)
+	content.Applications = append(content.Applications, base.Applications...)
+	content.Policies = append(content.Policies, base.Policies...)
+	if base.Branding != nil {
+		content.Branding = base.Branding
+	}
+	if base.OAuth != nil {
+		content.OAuth = base.OAuth
+	}
+	return nil
 }
 
 // autoPinReferences adds project revisions for handles named by the bundle
