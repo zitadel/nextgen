@@ -105,7 +105,10 @@ client with the grant type
 
 The MVP allows the exchange only when the subject token's client belongs to
 the same application as the requesting client (Shop's web app hands the
-signed-in user to Shop's support agent). Across applications needs consent
+signed-in user to Shop's support agent). So the web app signs its users in
+with the authorization code flow (client `web`, PKCE) and keeps their access
+token on its server. A session token of the SDK's sign-in widget is not a
+subject token in the MVP. Across applications needs consent
 and comes later. The issued token has `sub` = the user, `client_id` = the
 requesting client, `act = { "sub": "<requesting client_id>" }`, nested
 under the subject token's own `act` when it had one, and a `delegation_id`.
@@ -363,7 +366,9 @@ const refund = await zitadel.decided(caller, "refund.create", { amount, currency
   runs `run`, reports `succeeded` with nothing, or `failed` when `run`
   throws, and returns `run`'s result. On `deny` it throws `ZitadelDenied`.
   On `ask` it throws `ZitadelApprovalPending` with the `decisionId` and the
-  approval `url`; calling `decided` again with `{ decisionId }` resumes it.
+  approval `url`; `decided(caller, action, context, run, { decisionId })`
+  resumes it: it reads the decision, runs `run` once it is allowed, and
+  throws the same error while it is still pending.
 - `./mcp` exports `zitadelMcp(zitadel)`: the auth glue for the
   TypeScript MCP SDK, which serves the metadata, answers `401` with the
   right header, and turns `ZitadelApprovalPending` into a tool result that
@@ -393,4 +398,5 @@ after each merge of the MVP branch.
 
 SCIM inbound, SAML, proof (point-in-time authority, signed history),
 stream shaping, approval inside the customer's product, cross-application
-token exchange, Python SDK, entitlement checks, Terraform and CI.
+token exchange, exchanging a session token of the SDK's sign-in widget,
+Python SDK, entitlement checks, Terraform and CI.
