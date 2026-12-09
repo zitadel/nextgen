@@ -23481,6 +23481,7 @@
           "name": {
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "x-zitadel-pattern-message": "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -",
             "maxLength": 64,
             "description": "The rule's name, unique in the action, recorded with every decision it makes.",
             "examples": [
@@ -23604,6 +23605,7 @@
           "slug": {
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "x-zitadel-pattern-message": "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -",
             "maxLength": 64,
             "description": "Stable identifier of the API, unique among the application's APIs.",
             "examples": [
@@ -23658,6 +23660,7 @@
             "items": {
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9_-]*$",
+              "x-zitadel-pattern-message": "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -",
               "maxLength": 64
             },
             "description": "Slugs of this application's clients that serve the API: they verify\nits tokens and ask Zitadel for decisions, authenticating with their\nown secret.\n",
