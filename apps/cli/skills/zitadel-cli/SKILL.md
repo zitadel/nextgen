@@ -957,6 +957,8 @@ is not ignored, and warns when `.env.example` is, as an older setup left
 SvelteKit, Nuxt and SolidStart apps; `doctor --fix` appends `!.env.example`
 while the file names variables without values.
 
+For a SvelteKit app, `setup` refuses with `E_VALIDATION` when `src/env.ts` or `src/env.js` declares `ZITADEL_PROJECT_SECRET` as public, or in a form it cannot read in full (an identifier, a call, or a spread in place of its options or among the variables). Write the declaration as an object literal with `public` left out or set to `false`, so SvelteKit keeps the service key server-only.
+
 `setup` also writes `.mcp.json` at the app's root, the file Claude Code and
 the Copilot agent in VS Code read: the server `zitadel` at the server's MCP
 endpoint, `<server>/api/v1/mcp`, whose tools are the API's operations. The
