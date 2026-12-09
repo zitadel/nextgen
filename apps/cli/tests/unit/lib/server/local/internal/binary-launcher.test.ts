@@ -649,6 +649,22 @@ describe("reading a server's log file", () => {
   );
 
   it.skipIf(process.platform === "win32")(
+    "refuses to read the whole log when it links to the admin credential beside it",
+    async ({ dir }) => {
+      await writeFile(join(dir, "admin.json"), '{"password":"s3cret"}');
+      const path = await aLogFile(dir);
+      await symlink("admin.json", path);
+
+      const error = await rejectionOf(() => {
+        return BinaryLauncher.readLog(path);
+      });
+
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toMatchObject({ code: "ELINK" });
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
     "refuses to read a log that is a named pipe",
     async ({ dir }) => {
       const path = await aLogFile(dir);

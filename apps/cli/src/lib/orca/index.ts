@@ -296,8 +296,8 @@ export class Orca {
    * @param path - An absolute path.
    * @returns The topmost missing folder, or `undefined` when `path` exists.
    * @throws `E_CONFLICT` when a link that points nowhere is in the way, since creating `path`
-   *   would create the link's target, wherever it points; a refusal when another link is in
-   *   the way, and any other failure to look.
+   *   would create the link's target, wherever it points, and any other failure to look. The
+   *   path is the user's own, so a link on it that leads somewhere is followed.
    */
   private async topmostMissing(path: string): Promise<string | undefined> {
     const parent = dirname(path);

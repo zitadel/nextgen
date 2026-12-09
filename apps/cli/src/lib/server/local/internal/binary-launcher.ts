@@ -405,15 +405,19 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
 
   /**
    * A server's whole log file, or an empty string if it has none yet. Read from
-   * the file, not the process, so a stopped server's log is still there.
+   * the file, not the process, so a stopped server's log is still there. The log sits beside
+   * the local admin's credential, so it is read as a credential is: never through a link,
+   * which could name that credential.
    *
    * @param logPath - The log file.
    * @returns The log's text, or an empty string when there is no log yet.
-   * @throws `ELINK` when the log, or a folder above it, is a link out of its folder, and any
-   *   other error reading it.
+   * @throws `ELINK` when the log is a link, and any other error reading it.
    */
   static async readLog(logPath: string): Promise<string> {
-    return (await new Folder(dirname(logPath)).readIfExists(basename(logPath))) ?? "";
+    return (
+      (await new Folder(dirname(logPath)).readIfExists(basename(logPath), { credential: true })) ??
+      ""
+    );
   }
 
   /** The last `tail` lines of a server's log file, or an empty string if it has none yet. */
