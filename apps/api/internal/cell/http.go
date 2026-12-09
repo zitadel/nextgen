@@ -80,14 +80,9 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 			// name; anything else entered here as the deployment's entry
 			// cell and is routed by its project.
 			prefixed := false
-			if p, ok := strings.CutPrefix(r.URL.Path, prefix); ok && (p == "" || p[0] == '/') {
+			if p, under, local := cutPathPrefix(r.URL.Path, prefix); under {
 				prefixed = true
-				if p == "" {
-					p = "/"
-				}
-				// A stripped path must stay a local path: "//host" or "/\host"
-				// would read as another origin wherever it ends up in a redirect.
-				if len(p) > 1 && (p[1] == '/' || p[1] == '\\') {
+				if !local {
 					writeError(w, http.StatusBadRequest, "cell.path", "the path after the cell prefix must not start with two slashes")
 					return
 				}
@@ -333,21 +328,18 @@ func wrap(cfg Config, next http.Handler) http.Handler {
 func platformAlone(cfg Config, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = r.Clone(r.Context())
-		p := r.URL.Path
-		if rest, ok := strings.CutPrefix(p, "/"+cfg.Lead); ok && (rest == "" || rest[0] == '/') {
-			p = rest
+		p, local := r.URL.Path, true
+		if rest, under, ok := cutPathPrefix(p, "/"+cfg.Lead); under {
+			p, local = rest, ok
 		}
-		if rest, ok := strings.CutPrefix(p, "/"+ControlPlanePath); ok && (rest == "" || rest[0] == '/') {
-			p = rest
+		if rest, under, ok := cutPathPrefix(p, "/"+ControlPlanePath); local && under {
+			p, local = rest, ok
+		}
+		if !local {
+			writeError(w, http.StatusBadRequest, "cell.path", "the path after the control plane prefix must not start with two slashes")
+			return
 		}
 		if p != r.URL.Path {
-			if p == "" {
-				p = "/"
-			}
-			if len(p) > 1 && (p[1] == '/' || p[1] == '\\') {
-				writeError(w, http.StatusBadRequest, "cell.path", "the path after the control plane prefix must not start with two slashes")
-				return
-			}
 			r.URL.Path = p
 			r.URL.RawPath = ""
 			r.RequestURI = r.URL.RequestURI()
@@ -404,11 +396,8 @@ func (c *controlPlane) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Zitadel-Control-Plane-Region", c.region)
 	relayed := c.cfg.relayedTo(r, ControlPlanePath, time.Now())
 	r = c.cfg.trustClientIP(r, ControlPlanePath, time.Now())
-	if p, ok := strings.CutPrefix(r.URL.Path, "/"+ControlPlanePath); ok && (p == "" || p[0] == '/') {
-		if p == "" {
-			p = "/"
-		}
-		if len(p) > 1 && (p[1] == '/' || p[1] == '\\') {
+	if p, under, local := cutPathPrefix(r.URL.Path, "/"+ControlPlanePath); under {
+		if !local {
 			writeError(w, http.StatusBadRequest, "cell.path", "the path after the control plane prefix must not start with two slashes")
 			return
 		}
@@ -945,6 +934,28 @@ func relay(w http.ResponseWriter, r *http.Request, cfg Config, cellID, authoriza
 	w.Header().Set("X-Zitadel-Hop-Ms", fmt.Sprint(time.Since(start).Milliseconds()))
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
+}
+
+// cutPathPrefix cuts prefix, such as "/eu1" or "/cp", off path. under
+// reports whether path is the prefix itself or a path below it ("/eu1" and
+// "/eu1/x" are under "/eu1", "/eu10" is not), and rest is then what
+// follows it: "/" for the prefix itself. local is false for a rest that
+// starts with "//" or "/\", which would read as another origin wherever it
+// ends up in a redirect; the caller refuses such a request. Both checks stay
+// on one value, here: code scanning's redirect check recognizes them only so.
+func cutPathPrefix(path, prefix string) (rest string, under, local bool) {
+	rest, ok := strings.CutPrefix(path, prefix)
+	switch {
+	case !ok:
+		return path, false, false
+	case rest == "":
+		return "/", true, true
+	case rest[0] != '/':
+		return path, false, false
+	case len(rest) > 1 && (rest[1] == '/' || rest[1] == '\\'):
+		return rest, true, false
+	}
+	return rest, true, true
 }
 
 // isControlPlanePath reports whether path is under the control plane's
