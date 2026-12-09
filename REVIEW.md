@@ -6,8 +6,9 @@ code all count, and every real problem gets reported.
 
 ## Rules to apply
 
-These files hold the rules. Read them, and do not restate them in findings
-beyond naming the rule broken:
+These files hold the rules. Code Review does not load them on its own, so
+open and read them. Do not restate them in findings beyond naming the rule
+broken:
 
 - `AGENTS.md`, and for every changed file the nearest scoped `AGENTS.md` in
   its directory or a parent directory. A scoped file wins on conflict.
@@ -41,6 +42,7 @@ Report as Important only:
 - a broken hard rule from the root `AGENTS.md`, or a broken rule from a scoped
   `AGENTS.md`.
 
+A bug that was already in the code before this change stays Pre-existing.
 Everything else is a Nit.
 
 ## Do not report
@@ -49,7 +51,11 @@ Everything else is a Nit.
   `dist/**` and `pnpm-lock.yaml`. If it looks wrong, say to change its source
   and regenerate.
 - What CI already gates: Go formatting and `go vet`, biome, knip, the
-  generated-file drift check, the OpenAPI spec lint, and the PR title check.
+  generated-file drift check, the OpenAPI spec lint, and the PR title format.
+  CI does not judge the title's type, so still challenge it as above.
+- A shortcut marked with a `shortcut:` (or older `ponytail:`) comment that
+  names its limit. It is a decision, not a finding, unless the expected load
+  already crosses that limit.
 - Style taste, "consider" suggestions, and worries without a concrete case.
 
 ## Evidence
