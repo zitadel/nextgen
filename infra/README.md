@@ -102,9 +102,11 @@ First setup, in order:
    branch): a new master key and hop secret, the database URLs (the
    preview's roles, as in the cloud runbook's Aurora table), the bootstrap
    admin and the Datadog API key.
-5. Run the deploy workflow once: it pushes the images, registers the task
-   definitions and migrates. Set `running = true` and merge: the services
-   start. Every later push to the cells branch deploys.
+5. Push to the cells branch, or re-run its last `aws-staging` run: the
+   deploy pushes the images, registers the task definitions, migrates and
+   seeds. Set `running = true` and merge: the services start. Every later
+   push to the cells branch deploys
+   ([cloud runbook](../docs/runbooks/cloud.md), "AWS staging").
 
 Who may reach the host: everyone, unless the repository variable
 `STAGING_ALLOWED_CIDRS` (a JSON list) names sources; the NAT addresses of
