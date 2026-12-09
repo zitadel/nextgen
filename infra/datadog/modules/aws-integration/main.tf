@@ -1,5 +1,5 @@
-# Lets Datadog read one AWS account's CloudWatch metrics and RDS events:
-# an IAM role Datadog assumes (with an external id Datadog issues) and the
+# Lets Datadog read one AWS account's CloudWatch metrics, RDS events and
+# resource configuration (for Cloud Cost): an IAM role Datadog assumes (with an external id Datadog issues) and the
 # account registration on the Datadog side. Apply once per account, with the
 # aws provider pointed at that account.
 
@@ -65,6 +65,15 @@ data "aws_iam_policy_document" "read" {
 resource "aws_iam_role_policy" "read" {
   role   = aws_iam_role.datadog.name
   policy = data.aws_iam_policy_document.read.json
+}
+
+# Resource collection (resources_config.extended_collection, on by default):
+# Datadog reads resource configuration with AWS's managed SecurityAudit
+# policy. Cloud Cost needs it to tie costs to resources and to make its
+# recommendations.
+resource "aws_iam_role_policy_attachment" "security_audit" {
+  role       = aws_iam_role.datadog.name
+  policy_arn = "arn:aws:iam::aws:policy/SecurityAudit"
 }
 
 resource "datadog_integration_aws_account" "this" {
