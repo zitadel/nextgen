@@ -228,7 +228,7 @@
           {
             "name": "team_id",
             "in": "query",
-            "description": "Adds the new user to this team: creating the user also creates an\nactive membership in it. Omit it to create a user with no memberships.\nUse the `id` that `createTeam` (`POST /teams`) returns or `queryTeams` (`POST /teams/query`) lists.\n\nThis is team membership, not lifecycle ownership. It does not decide\nwho may deprovision the user, and the created user stays self-owned\nunless `lifecycle_owner_team_id` names a team. The owning team is\nreported on reads as `metadata.lifecycle_owner_team_id`.\n\nThe team also scopes team-unique attributes for this create: an\nattribute the schema marks unique per team is checked against this\nteam's members.\n",
+            "description": "Adds the new user to this team: creating the user also creates an\nactive membership in it. Omit it to create a user with no memberships.\nUse the `id` that `createTeam` (`POST /teams`) returns or `queryTeams` (`POST /teams/query`) lists.\nThe team must be active, or the request answers `400`.\n\nThis is team membership, not lifecycle ownership. It does not decide\nwho may deprovision the user, and the created user stays self-owned\nunless `lifecycle_owner_team_id` names a team. The owning team is\nreported on reads as `metadata.lifecycle_owner_team_id`.\n\nThe team also scopes team-unique attributes for this create: an\nattribute the schema marks unique per team is checked against this\nteam's members.\n",
             "schema": {
               "$ref": "#/components/schemas/team-id"
             }
@@ -264,7 +264,7 @@
             }
           },
           "400": {
-            "description": "The provided input was not valid.\n\nAttributes that fail the user schema answer `req.invalid`, the same\nway a malformed body does: `details.details.fields` lists the dotted\npath of every failing field from the request body, such as\n`attributes.country` or `attributes.address.zip`, and a failure inside\nan array item by the item's index, such as `attributes.phones.0.fax`.\nOnly the field names are reported, never the rejected values.\n\nA `team_id` that names no team of `project_id` answers `user.invalid`:\na user joins only a team of their own project.\n",
+            "description": "The provided input was not valid.\n\nAttributes that fail the user schema answer `req.invalid`, the same\nway a malformed body does: `details.details.fields` lists the dotted\npath of every failing field from the request body, such as\n`attributes.country` or `attributes.address.zip`, and a failure inside\nan array item by the item's index, such as `attributes.phones.0.fax`.\nOnly the field names are reported, never the rejected values.\n\nA `team_id` that names no active team of `project_id` answers `user.invalid`:\na user joins only a team of their own project.\n",
             "content": {
               "application/json": {
                 "schema": {

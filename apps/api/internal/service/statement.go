@@ -736,9 +736,24 @@ type UserStatements interface {
 	ListUsers(ctx context.Context, filter *database.ListOptions[domain.UserField], opts UserQueryOptions) (*database.ListResult[*domain.User], error)
 	DeactivateUser(ctx context.Context, projectID, userID string) error
 	DeleteUserByID(ctx context.Context, projectID, userID string) error
+	// LockUser holds the user row until the transaction ends: a deactivation
+	// or a deletion of the user waits for the commit, and one already under
+	// way is waited for and then seen. Postgres takes FOR SHARE, so two
+	// callers do not wait for each other; SQLite already holds the write lock
+	// from BEGIN IMMEDIATE, so its statement is a plain read. Returns
+	// [database.NoRowFoundError] when the project has no user of the id.
+	LockUser(ctx context.Context, projectID, userID string) error
+	// LockUserForDelete holds the user row for a deletion until the
+	// transaction ends: no session or membership naming the user is written,
+	// and [UserStatements.LockUser] waits, until the delete commits. Postgres
+	// takes FOR UPDATE; SQLite's statement is a plain read, as for LockUser.
+	// Returns [database.NoRowFoundError] when the project has no user of the
+	// id.
+	LockUserForDelete(ctx context.Context, projectID, userID string) error
 	// LockUserAccess reads what deleting the user removes with them, their
-	// sessions and active memberships, and holds it until the transaction
-	// ends where the dialect locks rows: no session or membership of the
+	// sessions and active memberships, and holds the rows until the
+	// transaction ends where the dialect locks rows. The caller holds the
+	// user row through LockUserForDelete, so no session or membership of the
 	// user is written, and none of these is removed, before the delete
 	// commits. The events of the delete then name exactly what it removed.
 	LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error)
