@@ -4,8 +4,9 @@
  *
  * Checks the Go files git tracks below the current directory, so it serves
  * every Go module: turbo's `format` runs it in each module's directory, and
- * the server's from the repository root, leaving out tools/bench and
- * tools/oidc-mock. The `format` task of every Go module runs it.
+ * the server's from the repository root, leaving out the modules the server
+ * does not require (tools/bench, tools/oidc-mock, apps/terraform-provider),
+ * which its hash does not cover. The `format` task of every Go module runs it.
  */
 import { execFileSync } from "node:child_process";
 
@@ -17,7 +18,15 @@ const CHUNK = 500;
 export function unformattedFiles({ cwd = process.cwd(), exec = execFileSync } = {}) {
   const listed = exec(
     "git",
-    ["ls-files", "-z", "--", "*.go", ":!tools/bench/**", ":!tools/oidc-mock/**"],
+    [
+      "ls-files",
+      "-z",
+      "--",
+      "*.go",
+      ":!tools/bench/**",
+      ":!tools/oidc-mock/**",
+      ":!apps/terraform-provider/**",
+    ],
     { cwd, encoding: "utf8" },
   );
   const files = listed.split("\0").filter(Boolean);

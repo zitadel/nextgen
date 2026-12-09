@@ -35,7 +35,8 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   (`experimentalGoWorkspaces`), named after the last element of their module
   path, a major-version suffix keeping the element before it: `nextgen`
   (`apps/api`), `zitadel/v5` (`packages/go`), `bench` (`tools/bench`),
-  `oidc-mock` (`tools/oidc-mock`), `defaults` and `design-tokens`. A module
+  `oidc-mock` (`tools/oidc-mock`), `terraform-provider` (`apps/terraform-provider`),
+  `defaults` and `design-tokens`. A module
   has no scripts: its `turbo.json` gives each task its command as a `command`
   array (`experimentalTaskCommand`, no shell, run in the module). Turbo adds
   `build`, `test`, `lint` (go vet), `format` (go fmt, which rewrites) and
