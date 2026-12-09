@@ -19,6 +19,7 @@ import {
   gotoLogin,
   loginUrl,
   logout,
+  profileUrl,
   registrationProfile,
 } from "./support";
 
@@ -119,14 +120,28 @@ if (preset === "passkey-first" && process.env.JOURNEY_ENABLE_PASSKEY !== "0") {
 
     await logout(page);
 
-    // Returning user: one tap on the entry step's primary action — the
-    // discoverable credential signs in without typing an email. Wait for
-    // the re-rendered entry step first: right after the logout redirect the
-    // login component is still hydrating.
+    // Returning user: discoverable-credential one-tap. Passkey-first may
+    // auto-start the ceremony (auto_action / auto-issued challenge) and
+    // leave /login before a click is possible — wait for either the entry
+    // action or the signed-in surface, and only drive the helper while
+    // login is still up. The single-button entry regression is covered on
+    // the fresh visit above.
     await gotoLogin(page);
-    await expect(passkeyButtons.first()).toBeVisible({ timeout: 30_000 });
-    await expect(passkeyButtons).toHaveCount(1);
-    await loginWithPasskey(page);
+    await expect
+      .poll(
+        async () =>
+          profileUrl.test(page.url()) ||
+          (loginUrl.test(page.url()) &&
+            (await passkeyButtons
+              .first()
+              .isVisible()
+              .catch(() => false))),
+        { timeout: 30_000 },
+      )
+      .toBe(true);
+    if (loginUrl.test(page.url())) {
+      await loginWithPasskey(page);
+    }
     await expectSignedIn(page);
     await expectSessionCookie(page);
     await expect.poll(() => authenticator.credentialCount()).toBe(1);
