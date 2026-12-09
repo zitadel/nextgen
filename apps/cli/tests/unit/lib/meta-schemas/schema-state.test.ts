@@ -1,4 +1,4 @@
-import { mkdir, symlink } from "node:fs/promises";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect } from "vitest";
@@ -46,5 +46,26 @@ describe("SchemaState.of", () => {
     await symlink("../../src/page.tsx", join(dir, ".zitadel/meta/branding.json"));
 
     expect(await SchemaState.at(dir).of(brandingMetaSchema())).toBe("linked");
+  });
+
+  it("takes a linked folder inside the project that holds the current meta-schema to be current", async ({
+    dir,
+  }) => {
+    const file = brandingMetaSchema();
+    await mkdir(join(dir, "shared/meta"), { recursive: true });
+    await writeFile(join(dir, "shared/meta/branding.json"), file.contents);
+    await mkdir(join(dir, ".zitadel"));
+    await symlink("../shared/meta", join(dir, ".zitadel/meta"));
+
+    expect(await SchemaState.at(dir).of(file)).toBe("current");
+  });
+
+  it("takes a meta-schema at a link out of the project to be linked", async ({ dir, other }) => {
+    const file = brandingMetaSchema();
+    await writeFile(join(other, "branding.json"), file.contents);
+    await mkdir(join(dir, ".zitadel/meta"), { recursive: true });
+    await symlink(join(other, "branding.json"), join(dir, ".zitadel/meta/branding.json"));
+
+    expect(await SchemaState.at(dir).of(file)).toBe("linked");
   });
 });
