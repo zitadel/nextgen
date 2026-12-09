@@ -16,10 +16,10 @@ import (
 // and none under an id the control plane did not name.
 const CreateHeader = "X-Zitadel-Cell-Create"
 
-// SignCreate is the control plane's CreateHeader value for creating body in
+// signCreate is the control plane's CreateHeader value for creating body in
 // cellID as projectID, bound to the body and the id.
-func (c Config) SignCreate(cellID, projectID string, now time.Time, body []byte) (string, error) {
-	if len(c.Secret) == 0 || !c.Knows(cellID) {
+func (c Config) signCreate(cellID, projectID string, now time.Time, body []byte) (string, error) {
+	if len(c.Secret) == 0 || !c.knows(cellID) {
 		return "", errors.New("cell: no hop secret to sign a create for this cell with")
 	}
 	if !domain.ValidCellSecretProject(projectID) {
@@ -48,8 +48,8 @@ func CreateID(ctx context.Context) string {
 	return id
 }
 
-// WithCreateID records the id of the control plane's create.
-func WithCreateID(ctx context.Context, id string) context.Context {
+// withCreateID records the id of the control plane's create.
+func withCreateID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, createIDKey{}, id)
 }
 
@@ -75,5 +75,5 @@ func admitCreate(w http.ResponseWriter, r *http.Request, cfg Config) (*http.Requ
 		return nil, false
 	}
 	r.Header.Del(CreateHeader)
-	return r.WithContext(WithCreateID(r.Context(), projectID)), true
+	return r.WithContext(withCreateID(r.Context(), projectID)), true
 }

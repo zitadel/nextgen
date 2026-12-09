@@ -88,7 +88,7 @@ func (pr *PlatformRemote) GrantScopes(ctx context.Context, p domain.AuthzCheckPa
 // ask answers q, with confirm a refusal ok sees confirmed on the primary
 // (ReadConfirmed).
 func (pr *PlatformRemote) ask(ctx context.Context, q CheckQuestion, confirm bool, ok func(CheckAnswer) bool) (CheckAnswer, error) {
-	return ReadConfirmed(ctx, pr.platform, ConfirmCheck, "", "check:"+questionKey(q),
+	return ReadConfirmed(ctx, pr.platform, confirmCheck, "", "check:"+questionKey(q),
 		func(ctx context.Context, primary bool) (CheckAnswer, error) {
 			if primary {
 				return pr.primary(ctx, q)

@@ -17,9 +17,9 @@ import (
 // writes nothing to the copy: the request event of a read it answers goes to
 // the lead through this cell's Outbox.
 
-// PlatformReadHeader names, on an answer the control plane's read side gave
+// platformReadHeader names, on an answer the control plane's read side gave
 // from a region's copy, the cell whose copy it was.
-const PlatformReadHeader = "X-Zitadel-Platform-Read"
+const platformReadHeader = "X-Zitadel-Platform-Read"
 
 // freshCookieName marks a caller whose write the lead just took.
 const freshCookieName = "zitadel_fresh"

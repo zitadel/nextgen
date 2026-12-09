@@ -18,7 +18,7 @@ func TestPoolsTakeTheDSNsSize(t *testing.T) {
 		pool.Close()
 	}
 	for maxConns, want := range map[string]int32{"": 1, "?pool_max_conns=16": 16} {
-		pool, err := OpenPlatformPool(t.Context(), dsn+maxConns)
+		pool, err := openPlatformPool(t.Context(), dsn+maxConns)
 		require.NoError(t, err)
 		assert.Equal(t, want, pool.Config().MaxConns, maxConns)
 		pool.Close()

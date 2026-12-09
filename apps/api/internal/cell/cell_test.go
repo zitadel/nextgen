@@ -91,23 +91,23 @@ func TestCellProject(t *testing.T) {
 
 func TestBasesAddressServersDirectly(t *testing.T) {
 	edge := Config{Base: "https://edge.example"}
-	if got := edge.CellBase("us1"); got != "https://edge.example/us1" {
+	if got := edge.cellBase("us1"); got != "https://edge.example/us1" {
 		t.Fatalf("edge cell base = %q", got)
 	}
-	if got := edge.ControlPlaneBase(); got != "https://edge.example" {
+	if got := edge.controlPlaneBase(); got != "https://edge.example" {
 		t.Fatalf("edge control plane base = %q", got)
 	}
-	direct := Config{Base: "https://edge.example", Bases: map[string]string{"us1": "https://us1.run.app", ControlPlanePath: "https://cp.run.app"}}
-	if got := direct.CellBase("us1"); got != "https://us1.run.app" {
+	direct := Config{Base: "https://edge.example", Bases: map[string]string{"us1": "https://us1.run.app", controlPlanePath: "https://cp.run.app"}}
+	if got := direct.cellBase("us1"); got != "https://us1.run.app" {
 		t.Fatalf("direct cell base = %q", got)
 	}
-	if got := direct.CellBase("eu1"); got != "https://edge.example/eu1" {
+	if got := direct.cellBase("eu1"); got != "https://edge.example/eu1" {
 		t.Fatalf("a cell without a direct base = %q", got)
 	}
-	if got := direct.CellBase(ControlPlanePath); got != "https://cp.run.app" {
+	if got := direct.cellBase(controlPlanePath); got != "https://cp.run.app" {
 		t.Fatalf("control plane relay base = %q", got)
 	}
-	if got := direct.ControlPlaneBase(); got != "https://cp.run.app" {
+	if got := direct.controlPlaneBase(); got != "https://cp.run.app" {
 		t.Fatalf("direct control plane base = %q", got)
 	}
 }

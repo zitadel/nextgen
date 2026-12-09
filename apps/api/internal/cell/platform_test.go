@@ -131,10 +131,10 @@ func TestPlatformReadsThePrimaryWhileItsStateIsUnknown(t *testing.T) {
 // NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER, and a value that is no positive
 // duration keeps the default.
 func TestPlatformFailClosedAfterIsConfigurable(t *testing.T) {
-	assert.Equal(t, DefaultPlatformFailClosedAfter, platformFailClosedAfter(""))
+	assert.Equal(t, defaultPlatformFailClosedAfter, platformFailClosedAfter(""))
 	assert.Equal(t, 3*time.Minute, platformFailClosedAfter(" 3m "))
-	assert.Equal(t, DefaultPlatformFailClosedAfter, platformFailClosedAfter("soon"))
-	assert.Equal(t, DefaultPlatformFailClosedAfter, platformFailClosedAfter("-5s"))
+	assert.Equal(t, defaultPlatformFailClosedAfter, platformFailClosedAfter("soon"))
+	assert.Equal(t, defaultPlatformFailClosedAfter, platformFailClosedAfter("-5s"))
 
 	st := platformState{replicaOK: true, primaryKnown: true, staleMs: 61_000}
 	assert.True(t, st.source(time.Minute).FailClosed)
@@ -312,7 +312,7 @@ func TestThePlatformProjectIsPlacedWithoutAskingADatabase(t *testing.T) {
 	p.probeLoop.Do(func() {})
 	p.primaryState.Store(&primaryProbe{probedAt: time.Now().Add(time.Hour)})
 	p.state.Store(&platformState{replicaOK: true, primaryOK: true, probedAt: time.Now().Add(time.Hour)})
-	pl, found, err := p.Placement(context.Background(), domain.PlatformProjectID)
+	pl, found, err := p.placement(context.Background(), domain.PlatformProjectID)
 	require.NoError(t, err)
 	assert.False(t, found)
 	assert.Equal(t, Placement{}, pl)
@@ -320,7 +320,7 @@ func TestThePlatformProjectIsPlacedWithoutAskingADatabase(t *testing.T) {
 }
 
 // TestAReadOnTheWriterHasTheConfirmationsDeadline: with the copy behind or
-// unreachable, a read on a writer that hangs waits PlatformReadTimeout, as a
+// unreachable, a read on a writer that hangs waits platformReadTimeout, as a
 // confirmation does, not until the probe marks the writer down.
 func TestAReadOnTheWriterHasTheConfirmationsDeadline(t *testing.T) {
 	p := platformAt(platformState{primaryOK: true, primaryKnown: true})
@@ -328,9 +328,9 @@ func TestAReadOnTheWriterHasTheConfirmationsDeadline(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	start := time.Now()
-	_, err := ReadConfirmed(ctx, p, ConfirmCheck, "", "k",
+	_, err := ReadConfirmed(ctx, p, confirmCheck, "", "k",
 		func(ctx context.Context, _ bool) (bool, error) { <-ctx.Done(); return false, ctx.Err() },
 		func(found bool, err error) bool { return err == nil && !found })
 	assert.Error(t, err)
-	assert.Less(t, time.Since(start), PlatformReadTimeout+500*time.Millisecond)
+	assert.Less(t, time.Since(start), platformReadTimeout+500*time.Millisecond)
 }

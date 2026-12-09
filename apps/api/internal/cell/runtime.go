@@ -42,10 +42,10 @@ func New(cfg Config) *Runtime {
 	if cfg.IsControlPlane() && cfg.Directory != "" {
 		s.dir = &Directory{dsn: cfg.Directory}
 	}
-	if cfg.IsCell() && !cfg.ReadsPlatform() {
+	if cfg.IsCell() && !cfg.readsPlatform() {
 		slog.Error("cell: NEXTGEN_CELL_PLATFORM_DSN or NEXTGEN_CELL_PLATFORM_PRIMARY_DSN is missing; this cell cannot read platform data")
 	}
-	if cfg.ReadsPlatform() {
+	if cfg.readsPlatform() {
 		s.platform = newPlatform(cfg)
 		slog.Info("cell: reading platform data from the local copy of the control plane's database", slog.String("cell", cfg.Self))
 	}

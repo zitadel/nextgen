@@ -29,8 +29,8 @@ import (
 // no instance of the cell runs: the next request the cell serves, or its
 // next tick, sends it.
 
-// EventsPath is where a cell hands the control plane its queued events.
-const EventsPath = "/.well-known/zitadel/cell/events"
+// eventsPath is where a cell hands the control plane its queued events.
+const eventsPath = "/.well-known/zitadel/cell/events"
 
 const eventsPurpose = "cell-events:"
 
@@ -127,7 +127,7 @@ func (o *Outbox) Queue(ctx context.Context, events []json.RawMessage) error {
 	if _, err := pool.Exec(ctx, `INSERT INTO zitadel_nextgen.cell_event_outbox (event) SELECT e::jsonb FROM unnest($1::text[]) AS e`, texts); err != nil {
 		return fmt.Errorf("cell outbox: %w", err)
 	}
-	go o.Send(context.WithoutCancel(ctx))
+	go o.drain(context.WithoutCancel(ctx))
 	return nil
 }
 
@@ -138,7 +138,7 @@ func (o *Outbox) Start(ctx context.Context) {
 		t := time.NewTicker(eventsEvery)
 		defer t.Stop()
 		for {
-			o.Send(ctx)
+			o.drain(ctx)
 			select {
 			case <-ctx.Done():
 				return
@@ -148,10 +148,10 @@ func (o *Outbox) Start(ctx context.Context) {
 	}()
 }
 
-// Send hands the queue to the control plane, batch by batch, until it is
+// drain hands the queue to the control plane, batch by batch, until it is
 // empty or a hand-over fails. One runs per instance; a second call returns
 // at once.
-func (o *Outbox) Send(ctx context.Context) {
+func (o *Outbox) drain(ctx context.Context) {
 	if !o.sending.TryLock() {
 		return
 	}
@@ -243,10 +243,10 @@ func askEvents(ctx context.Context, cfg Config, events []QueuedEvent) error {
 	if err != nil {
 		return err
 	}
-	if cfg.ControlPlaneBase() == "" {
+	if cfg.controlPlaneBase() == "" {
 		return errors.New("cell: no control plane base to hand events to")
 	}
-	status, _, err := cfg.send(ctx, "cell.events", http.MethodPost, cfg.ControlPlaneBase()+EventsPath, body,
+	status, _, err := cfg.send(ctx, "cell.events", http.MethodPost, cfg.controlPlaneBase()+eventsPath, body,
 		http.Header{"Authorization": {"Bearer " + bearer}}, attribute.Int("zitadel.cell.events", len(events)))
 	if err != nil {
 		return fmt.Errorf("cell: events: %w", err)

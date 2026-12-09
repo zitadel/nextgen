@@ -60,12 +60,12 @@ var servedHere = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 
 // TestEndUsersDoNotWaitOnHungControlPlaneDatabases: with both of the control
 // plane's databases hanging, an end user's request for a project this
-// instance never placed waits at most PlatformReadTimeout, and the next one
+// instance never placed waits at most platformReadTimeout, and the next one
 // not at all; a project it placed before is served from that placement.
 func TestEndUsersDoNotWaitOnHungControlPlaneDatabases(t *testing.T) {
 	rt := New(Config{Self: "us1", PlatformDSN: hungDSN(t), PlatformPrimaryDSN: hungDSN(t), Secret: []byte("s")})
 	h := rt.Wrap(servedHere)
-	bound := PlatformReadTimeout + 500*time.Millisecond
+	bound := platformReadTimeout + 500*time.Millisecond
 
 	took, code := serveTimed(h, "/oauth/proj_new/authorize")
 	assert.Less(t, took, bound, "a placement neither database answers")

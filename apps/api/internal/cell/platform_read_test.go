@@ -76,8 +76,8 @@ func TestARegionAnswersPlatformReadsFromItsCopy(t *testing.T) {
 		require.Equal(t, http.StatusOK, w.Code, path)
 		assert.Equal(t, `{"from":"copy"}`, w.Body.String(), path)
 		assert.Equal(t, []string{"GET /cp" + path + "?page_size=5"}, got, path)
-		assert.Equal(t, "us1", w.Header().Get(PlatformReadHeader), path)
-		assert.Equal(t, ControlPlanePath, w.Header().Get(ServedByHeader), path)
+		assert.Equal(t, "us1", w.Header().Get(platformReadHeader), path)
+		assert.Equal(t, controlPlanePath, w.Header().Get(servedByHeader), path)
 	}
 	assert.Empty(t, l.paths, "the lead was asked")
 }
@@ -100,7 +100,7 @@ func TestARegionAsksTheLeadBeforeItSaysNo(t *testing.T) {
 		require.Equal(t, http.StatusOK, w.Code, status)
 		assert.Equal(t, "lead", w.Body.String(), status)
 		assert.Equal(t, []string{"GET /eu1/cp/api/v1/platform/users/me"}, l.paths, status)
-		assert.Empty(t, w.Header().Get(PlatformReadHeader), status)
+		assert.Empty(t, w.Header().Get(platformReadHeader), status)
 		// Nothing of the copy's answer reaches the caller: a refusal's
 		// cleared cookie would sign the console out.
 		assert.Equal(t, []string{"session=lead; Path=/"}, w.Header().Values("Set-Cookie"), status)
@@ -120,7 +120,7 @@ func TestARegionRefusesACallerWithoutACredentialItself(t *testing.T) {
 		assert.Equal(t, asked, len(l.paths) == 1, status)
 		if !asked {
 			assert.Equal(t, status, w.Code)
-			assert.Equal(t, "us1", w.Header().Get(PlatformReadHeader))
+			assert.Equal(t, "us1", w.Header().Get(platformReadHeader))
 		}
 	}
 }
@@ -227,7 +227,7 @@ func TestTheControlPlaneTakesEventsFromCellsOnly(t *testing.T) {
 	hand := func(body []byte, purpose string) int {
 		bearer, err := us.signAsk(purpose, time.Now(), body)
 		require.NoError(t, err)
-		req := httptest.NewRequest(http.MethodPost, EventsPath, bytes.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, eventsPath, bytes.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+bearer)
 		rec := httptest.NewRecorder()
 		cp.ServeHTTP(rec, req)
@@ -283,7 +283,7 @@ func TestARegionAnswersAPostQueryFromItsCopy(t *testing.T) {
 		require.Equal(t, http.StatusOK, w.Code, path)
 		assert.Equal(t, `{"from":"copy"}`, w.Body.String(), path)
 		assert.Equal(t, []string{"POST /cp" + path + ` {"page_size":5}`}, got, path)
-		assert.Equal(t, "us1", w.Header().Get(PlatformReadHeader), path)
+		assert.Equal(t, "us1", w.Header().Get(platformReadHeader), path)
 		for _, c := range w.Result().Cookies() {
 			assert.NotEqual(t, freshCookieName, c.Name, path)
 		}

@@ -43,7 +43,7 @@ type abandonRequest struct {
 // signAbandon is the control plane's AbandonHeader value for removing
 // projectID in cellID.
 func (c Config) signAbandon(cellID, projectID string, now time.Time) (string, error) {
-	if len(c.Secret) == 0 || !c.Knows(cellID) {
+	if len(c.Secret) == 0 || !c.knows(cellID) {
 		return "", errors.New("cell: no hop secret to sign an abandon for this cell with")
 	}
 	return signStamp(c.hopKey(cellID), abandonPurpose, ".", now, "", cellID, projectID), nil
@@ -123,7 +123,7 @@ func (rt *Runtime) AbandonIn(ctx context.Context, cellID, projectID string) (int
 	if err != nil {
 		return 0, nil, err
 	}
-	return cfg.send(ctx, "cell.abandon "+cellID, http.MethodPost, cfg.CellBase(cellID)+AbandonPath, payload,
+	return cfg.send(ctx, "cell.abandon "+cellID, http.MethodPost, cfg.cellBase(cellID)+AbandonPath, payload,
 		http.Header{AbandonHeader: {signed}}, attribute.String("zitadel.cell.target", cellID), attribute.String("zitadel.project_id", projectID))
 }
 

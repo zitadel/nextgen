@@ -30,8 +30,8 @@ import (
 // start or read the claim for it, signed like a Check: the control plane
 // takes the cell's word for the secret, and only for its own projects.
 
-// ClaimPath is where a cell asks the control plane about a claim.
-const ClaimPath = "/.well-known/zitadel/cell/claim"
+// claimPath is where a cell asks the control plane about a claim.
+const claimPath = "/.well-known/zitadel/cell/claim"
 
 const claimPurpose = "cell-claim:"
 
@@ -127,10 +127,10 @@ func (rt *Runtime) AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, 
 	if err != nil {
 		return 0, nil, err
 	}
-	if cfg.ControlPlaneBase() == "" {
+	if cfg.controlPlaneBase() == "" {
 		return 0, nil, fmt.Errorf("cell: no control plane base to ask about the claim")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.ControlPlaneBase()+ClaimPath, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.controlPlaneBase()+claimPath, bytes.NewReader(body))
 	if err != nil {
 		return 0, nil, err
 	}
@@ -141,10 +141,10 @@ func (rt *Runtime) AskClaim(ctx context.Context, q ClaimQuestion) (int, []byte, 
 	}
 	propagator.Inject(ctx, propagation.HeaderCarrier(req.Header))
 	var resp *http.Response
-	if local := cfg.localPlatform(); local != nil && cfg.Bases[ControlPlanePath] == "" {
+	if local := cfg.localPlatform(); local != nil && cfg.Bases[controlPlanePath] == "" {
 		// The control plane in this process: in memory, on its path.
 		rec := httptest.NewRecorder()
-		in := httptest.NewRequestWithContext(ctx, http.MethodPost, "/"+ControlPlanePath+ClaimPath, bytes.NewReader(body))
+		in := httptest.NewRequestWithContext(ctx, http.MethodPost, "/"+controlPlanePath+claimPath, bytes.NewReader(body))
 		in.Header = req.Header.Clone()
 		local.ServeHTTP(rec, in)
 		resp = rec.Result()
@@ -188,7 +188,7 @@ func bodyHash(b []byte) string {
 func (c Config) verifyAsk(purpose, bearer string, now time.Time, question []byte) (string, error) {
 	rest, ok := strings.CutPrefix(bearer, askPrefix)
 	cellID, _, _ := strings.Cut(rest, ".")
-	if !ok || len(c.Secret) == 0 || !c.Knows(cellID) {
+	if !ok || len(c.Secret) == 0 || !c.knows(cellID) {
 		return "", errors.New("cell: not a cell's bearer")
 	}
 	if _, ok := verifyStamp(c.hopKey(cellID), purpose, ".", now, bodyHash(question), rest, 1); !ok {

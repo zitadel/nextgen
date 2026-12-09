@@ -28,7 +28,7 @@ func TestTheOutboxKeepsItsNewestEvents(t *testing.T) {
 
 	o := newOutbox(Config{Directory: dsn})
 	o.send = func(context.Context, Config, []QueuedEvent) error { return errors.New("the control plane is down") }
-	o.Send(ctx)
+	o.drain(ctx)
 
 	var n, oldest int
 	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*), min((event->>'n')::int) FROM zitadel_nextgen.cell_event_outbox`).Scan(&n, &oldest))
@@ -61,7 +61,7 @@ func TestTheOutboxTrimDoesNotWaitOnAnotherInstance(t *testing.T) {
 	o.send = func(context.Context, Config, []QueuedEvent) error { return errors.New("the control plane is down") }
 	done := make(chan struct{})
 	go func() {
-		o.Send(ctx)
+		o.drain(ctx)
 		close(done)
 	}()
 	select {

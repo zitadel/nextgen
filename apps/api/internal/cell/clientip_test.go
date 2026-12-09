@@ -19,17 +19,17 @@ func TestRelayCarriesTheCallersAddress(t *testing.T) {
 	in := func(v string) *http.Request {
 		r := httptest.NewRequest(http.MethodGet, "/x", nil)
 		r.Header.Set("X-Forwarded-For", "34.1.2.3") // the relaying function
-		r.Header.Set(ClientIPHeader, v)
+		r.Header.Set(clientIPHeader, v)
 		return r
 	}
 
 	v := eu1.signClientIP("us1", "203.0.113.9", now)
 	got := us1.trustClientIP(in(v), "us1", now)
 	assert.Equal(t, "203.0.113.9", got.Header.Get("X-Forwarded-For"))
-	assert.Empty(t, got.Header.Get(ClientIPHeader))
+	assert.Empty(t, got.Header.Get(clientIPHeader))
 
-	toCP := eu1.signClientIP(ControlPlanePath, "203.0.113.9", now)
-	assert.Equal(t, "203.0.113.9", cp.trustClientIP(in(toCP), ControlPlanePath, now).Header.Get("X-Forwarded-For"))
+	toCP := eu1.signClientIP(controlPlanePath, "203.0.113.9", now)
+	assert.Equal(t, "203.0.113.9", cp.trustClientIP(in(toCP), controlPlanePath, now).Header.Get("X-Forwarded-For"))
 
 	for name, r := range map[string]*http.Request{
 		"for another receiver": in(eu1.signClientIP("eu1", "203.0.113.9", now)),
@@ -38,7 +38,7 @@ func TestRelayCarriesTheCallersAddress(t *testing.T) {
 	} {
 		got := us1.trustClientIP(r, "us1", now)
 		assert.Equal(t, "34.1.2.3", got.Header.Get("X-Forwarded-For"), name)
-		assert.Empty(t, got.Header.Get(ClientIPHeader), name)
+		assert.Empty(t, got.Header.Get(clientIPHeader), name)
 	}
 }
 
@@ -53,11 +53,11 @@ func TestOnlyASignedRelayCountsAsOne(t *testing.T) {
 	now := time.Now()
 	with := func(v string) *http.Request {
 		r := httptest.NewRequest(http.MethodGet, "/x", nil)
-		r.Header.Set(RelayedHeader, v)
+		r.Header.Set(relayedHeader, v)
 		return r
 	}
 	assert.True(t, us1.relayedTo(with(eu1.signRelayed("us1", now)), "us1", now))
-	assert.True(t, cp.relayedTo(with(eu1.signRelayed(ControlPlanePath, now)), ControlPlanePath, now))
+	assert.True(t, cp.relayedTo(with(eu1.signRelayed(controlPlanePath, now)), controlPlanePath, now))
 	for name, v := range map[string]string{
 		"bare":                 "1",
 		"for another receiver": eu1.signRelayed("eu1", now),
@@ -121,12 +121,12 @@ func TestARelayedRequestTakesTheCallersHost(t *testing.T) {
 		host := ""
 		h := wrap(us1, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 			host = r.Host
-			assert.Empty(t, r.Header.Get(HostHeader), name)
+			assert.Empty(t, r.Header.Get(hostHeader), name)
 		}))
 		r := httptest.NewRequest(http.MethodPost, "https://cell-us.example.com/api/v1/projects/proj_x/teams/query", strings.NewReader("{}"))
-		r.Header.Set(RelayedHeader, eu1.signRelayed("us1", time.Now()))
+		r.Header.Set(relayedHeader, eu1.signRelayed("us1", time.Now()))
 		if tc.host != "" {
-			r.Header.Set(HostHeader, tc.host)
+			r.Header.Set(hostHeader, tc.host)
 		}
 		h.ServeHTTP(httptest.NewRecorder(), r)
 		assert.Equal(t, tc.want, host, name)

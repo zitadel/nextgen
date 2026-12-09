@@ -91,14 +91,14 @@ func TestControlPlaneDatabaseOnTheServersSchema(t *testing.T) {
 	assert.True(t, st.primaryOK)
 	assert.False(t, p.Source(ctx).Primary)
 
-	_, found, err := p.Placement(ctx, "proj_cellpg_unknown")
+	_, found, err := p.placement(ctx, "proj_cellpg_unknown")
 	require.NoError(t, err)
 	assert.False(t, found)
 	assert.False(t, p.confirm.allow("placement:proj_cellpg_unknown", time.Now()), "the primary's no is remembered briefly")
 
 	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, jurisdiction) VALUES ($1, 'New', 'us1', 'US')`, newID)
 	require.NoError(t, err)
-	pl, found, err := p.Placement(ctx, newID)
+	pl, found, err := p.placement(ctx, newID)
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, "us1", pl.Cell)
@@ -112,7 +112,7 @@ func TestControlPlaneDatabaseOnTheServersSchema(t *testing.T) {
 	active, err = p.entryActive(ctx, heldID)
 	require.NoError(t, err)
 	assert.False(t, active, "an abandoning entry is not active")
-	_, found, err = p.Placement(ctx, heldID)
+	_, found, err = p.placement(ctx, heldID)
 	require.NoError(t, err)
 	assert.False(t, found, "nothing routes to an entry that is not active")
 
@@ -200,14 +200,14 @@ func TestOutboxQueuesDurablyAndSendsEachEventOnce(t *testing.T) {
 	}
 	require.NoError(t, o.Queue(ctx, events))
 	assert.Equal(t, total, queued(), "durable before the answer leaves")
-	o.Send(ctx) // the control plane is down: nothing is lost
+	o.drain(ctx) // the control plane is down: nothing is lost
 	assert.Equal(t, total, queued())
 
 	mu.Lock()
 	fail = false
 	mu.Unlock()
 	require.Eventually(t, func() bool {
-		o.Send(ctx)
+		o.drain(ctx)
 		return queued() == 0
 	}, 10*time.Second, 20*time.Millisecond, "the queue drains once the control plane takes it")
 
@@ -249,9 +249,9 @@ func TestARequestThatWentAwayDoesNotHideAPlacement(t *testing.T) {
 
 	gone, cancel := context.WithCancel(ctx)
 	cancel()
-	_, _, _ = p.Placement(gone, id)
+	_, _, _ = p.placement(gone, id)
 
-	pl, found, err := p.Placement(ctx, id)
+	pl, found, err := p.placement(ctx, id)
 	require.NoError(t, err)
 	assert.True(t, found)
 	assert.Equal(t, "us1", pl.Cell)
@@ -278,7 +278,7 @@ func TestACellServesItsOwnProjectsWhileTheDirectoryCannotBeRead(t *testing.T) {
 
 	took, code := serveTimed(h, "/oauth/"+id+"/authorize")
 	assert.Equal(t, http.StatusOK, code)
-	assert.Less(t, took, 2*PlatformReadTimeout+500*time.Millisecond)
+	assert.Less(t, took, 2*platformReadTimeout+500*time.Millisecond)
 	_, code = serveTimed(h, "/oauth/proj_cellpg_elsewhere/authorize")
 	assert.Equal(t, http.StatusServiceUnavailable, code)
 }
@@ -298,12 +298,12 @@ func TestACopysMissStandsWhileThePrimaryHangs(t *testing.T) {
 	p.probeLoop.Do(func() {})
 	p.state.Store(&platformState{replicaOK: true, primaryOK: true, primaryKnown: true, probedAt: time.Now()})
 
-	_, found, err := p.Placement(ctx, id)
+	_, found, err := p.placement(ctx, id)
 	require.NoError(t, err, "the copy's answer stands")
 	assert.False(t, found)
 	_, err = admin.Exec(ctx, `INSERT INTO zitadel_nextgen.project_registry (project_id, name, cell, jurisdiction) VALUES ($1, 'Late', 'us1', 'US')`, id)
 	require.NoError(t, err)
-	_, found, err = p.Placement(ctx, id)
+	_, found, err = p.placement(ctx, id)
 	require.NoError(t, err)
 	assert.False(t, found, "kept: not read again")
 }

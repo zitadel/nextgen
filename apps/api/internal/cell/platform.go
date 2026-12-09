@@ -75,10 +75,10 @@ const (
 	placementMax = 50000
 )
 
-// PlatformReadTimeout bounds what a request waits for the control plane's
+// platformReadTimeout bounds what a request waits for the control plane's
 // databases to place its project or to confirm a refusal on the primary: a
 // database that does not answer within it is one that cannot be read.
-const PlatformReadTimeout = 800 * time.Millisecond
+const platformReadTimeout = 800 * time.Millisecond
 
 // heartbeatDDL is the control plane's heartbeat and platform epoch. The epoch
 // is raised by an operator after an unplanned promotion of a copy (writes the
@@ -196,7 +196,7 @@ func (rt *Runtime) LogPlatformMode() {
 	}
 	slog.Info("cell: global control plane",
 		slog.String("role", role),
-		slog.Bool("reads_platform", cfg.ReadsPlatform()),
+		slog.Bool("reads_platform", cfg.readsPlatform()),
 		slog.String("replica_host", dsnHost(cfg.PlatformDSN)),
 		slog.String("primary_host", dsnHost(cfg.PlatformPrimaryDSN)),
 	)
@@ -219,11 +219,11 @@ func newPlatform(cfg Config) *Platform {
 	return &Platform{cfg: cfg, pl: map[string]placementEntry{}}
 }
 
-// OpenPlatformPool opens a pool on one of the control plane's databases for
+// openPlatformPool opens a pool on one of the control plane's databases for
 // a cell's probes and placements: one connection unless the DSN names
 // pool_max_conns, each living platformConnLifetime, so a moved writer is
 // found by name again.
-func OpenPlatformPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+func openPlatformPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	cfg, err := PlatformPoolConfig(dsn, 1)
 	if err != nil {
 		return nil, err
@@ -231,7 +231,7 @@ func OpenPlatformPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 
-// PlatformPoolConfig is the pool configuration of OpenPlatformPool with
+// PlatformPoolConfig is the pool configuration of openPlatformPool with
 // maxConns connections, or the DSN's pool_max_conns, for a caller that opens
 // the pool itself.
 func PlatformPoolConfig(dsn string, maxConns int32) (*pgxpool.Config, error) {
@@ -250,7 +250,7 @@ func PlatformPoolConfig(dsn string, maxConns int32) (*pgxpool.Config, error) {
 
 func (p *Platform) replicaPool(ctx context.Context) (*pgxpool.Pool, error) {
 	return p.replica.get(ctx, func(ctx context.Context) (*pgxpool.Pool, error) {
-		pool, err := OpenPlatformPool(ctx, p.cfg.PlatformDSN)
+		pool, err := openPlatformPool(ctx, p.cfg.PlatformDSN)
 		if err != nil {
 			return nil, fmt.Errorf("cell platform copy: %w", err)
 		}
@@ -260,7 +260,7 @@ func (p *Platform) replicaPool(ctx context.Context) (*pgxpool.Pool, error) {
 
 func (p *Platform) primaryPool(ctx context.Context) (*pgxpool.Pool, error) {
 	return p.primary.get(ctx, func(ctx context.Context) (*pgxpool.Pool, error) {
-		pool, err := OpenPlatformPool(ctx, p.cfg.PlatformPrimaryDSN)
+		pool, err := openPlatformPool(ctx, p.cfg.PlatformPrimaryDSN)
 		if err != nil {
 			return nil, fmt.Errorf("cell platform primary: %w", err)
 		}
@@ -315,7 +315,7 @@ func (p *Platform) Source(ctx context.Context) PlatformSource {
 // and the reader fails closed.
 func (st platformState) source(failClosedAfter time.Duration) PlatformSource {
 	if failClosedAfter <= 0 {
-		failClosedAfter = DefaultPlatformFailClosedAfter
+		failClosedAfter = defaultPlatformFailClosedAfter
 	}
 	src := PlatformSource{StaleMs: st.staleMs, CopyOK: st.replicaOK, PrimaryOK: st.primaryOK, PrimaryDown: st.primaryKnown && !st.primaryOK}
 	switch {
@@ -335,18 +335,18 @@ func (st platformState) source(failClosedAfter time.Duration) PlatformSource {
 // zitadel.cell: that is a string attribute itself, and Datadog drops a key
 // nested under one.
 const (
-	AttrPlatformSource      = "zitadel.platform.source"
-	AttrPlatformStalenessMs = "zitadel.platform.staleness_ms"
-	AttrPlatformFailClosed  = "zitadel.platform.fail_closed"
-	AttrPlatformConfirmed   = "zitadel.platform.confirmed"
-	AttrPlatformCopyOK      = "zitadel.platform.copy_ok"
-	AttrPlatformPrimaryOK   = "zitadel.platform.primary_ok"
-	// AttrPlatformUnconfirmed marks a refusal the primary could not confirm,
+	attrPlatformSource      = "zitadel.platform.source"
+	attrPlatformStalenessMs = "zitadel.platform.staleness_ms"
+	attrPlatformFailClosed  = "zitadel.platform.fail_closed"
+	attrPlatformConfirmed   = "zitadel.platform.confirmed"
+	attrPlatformCopyOK      = "zitadel.platform.copy_ok"
+	attrPlatformPrimaryOK   = "zitadel.platform.primary_ok"
+	// attrPlatformUnconfirmed marks a refusal the primary could not confirm,
 	// answered 503 instead.
-	AttrPlatformUnconfirmed = "zitadel.platform.unconfirmed"
-	// AttrPlatformStalePlacement marks a placement served from an expired
+	attrPlatformUnconfirmed = "zitadel.platform.unconfirmed"
+	// attrPlatformStalePlacement marks a placement served from an expired
 	// entry because neither database could be read.
-	AttrPlatformStalePlacement = "zitadel.platform.stale_placement"
+	attrPlatformStalePlacement = "zitadel.platform.stale_placement"
 )
 
 // RequestSpan is the span a request's attributes go on: its server span
@@ -369,11 +369,11 @@ func (p *Platform) lastSource() PlatformSource {
 // Annotate puts src on span, the request's server span.
 func (src PlatformSource) Annotate(span trace.Span) {
 	span.SetAttributes(
-		attribute.String(AttrPlatformSource, src.Name()),
-		attribute.Int64(AttrPlatformStalenessMs, src.StaleMs),
-		attribute.Bool(AttrPlatformFailClosed, src.FailClosed),
-		attribute.Bool(AttrPlatformCopyOK, src.CopyOK),
-		attribute.Bool(AttrPlatformPrimaryOK, src.PrimaryOK),
+		attribute.String(attrPlatformSource, src.Name()),
+		attribute.Int64(attrPlatformStalenessMs, src.StaleMs),
+		attribute.Bool(attrPlatformFailClosed, src.FailClosed),
+		attribute.Bool(attrPlatformCopyOK, src.CopyOK),
+		attribute.Bool(attrPlatformPrimaryOK, src.PrimaryOK),
 	)
 }
 
@@ -392,7 +392,7 @@ func (p *Platform) EpochAt(ctx context.Context) (time.Time, error) {
 	if e := p.epoch.Load(); e != nil {
 		return *e, nil
 	}
-	b := p.readBeat(context.WithoutCancel(ctx), p.primaryPool, PlatformReadTimeout)
+	b := p.readBeat(context.WithoutCancel(ctx), p.primaryPool, platformReadTimeout)
 	p.storePrimary(b)
 	if b.err != nil {
 		return time.Time{}, ErrPlatformUnavailable()
@@ -568,7 +568,7 @@ type ConfirmKind int
 
 const (
 	ConfirmCredential ConfirmKind = iota
-	ConfirmCheck
+	confirmCheck
 	confirmPlacement
 	confirmKinds
 )
@@ -634,7 +634,7 @@ func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, c
 		return zero, ErrPlatformUnavailable()
 	}
 	if src.Primary {
-		pctx, cancel := context.WithTimeout(ctx, PlatformReadTimeout)
+		pctx, cancel := context.WithTimeout(ctx, platformReadTimeout)
 		defer cancel()
 		return read(pctx, true)
 	}
@@ -650,11 +650,11 @@ func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, c
 		return got, err
 	}
 	if verdict != ConfirmAsk || src.PrimaryDown {
-		span.SetAttributes(attribute.Bool(AttrPlatformUnconfirmed, true))
+		span.SetAttributes(attribute.Bool(attrPlatformUnconfirmed, true))
 		return zero, ErrPlatformUnavailable()
 	}
-	span.SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
-	pctx, cancel := context.WithTimeout(ctx, PlatformReadTimeout)
+	span.SetAttributes(attribute.Bool(attrPlatformConfirmed, true))
+	pctx, cancel := context.WithTimeout(ctx, platformReadTimeout)
 	defer cancel()
 	got, err = read(pctx, true)
 	if refused(got, err) {
@@ -662,7 +662,7 @@ func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, c
 		return got, err
 	}
 	if err != nil {
-		span.SetAttributes(attribute.Bool(AttrPlatformUnconfirmed, true))
+		span.SetAttributes(attribute.Bool(attrPlatformUnconfirmed, true))
 		slog.WarnContext(ctx, "cell: the primary could not confirm what the copy refused or could not read", slog.Any("err", err))
 		return zero, ErrPlatformUnavailable()
 	}
@@ -742,11 +742,11 @@ var errNoPlatform = errors.New("cell: no platform databases")
 // database holds the project: a project's cell changes only by a move, and a
 // control plane database that cannot be read must not stop a cell from
 // serving its own projects. Both reads together take at most
-// PlatformReadTimeout, and a placement that could not be read is not read
+// platformReadTimeout, and a placement that could not be read is not read
 // again for placementRetry: an end user's request never waits on the
 // control plane's databases for longer. A nil Platform (a cell that reads
 // no copy) can never say.
-func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, bool, error) {
+func (p *Platform) placement(ctx context.Context, projectID string) (Placement, bool, error) {
 	if p == nil {
 		return Placement{}, false, errNoPlatform
 	}
@@ -760,14 +760,14 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	p.plMu.RUnlock()
 	if cached && time.Now().Before(e.until) {
 		if e.stale {
-			RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
+			RequestSpan(ctx).SetAttributes(attribute.Bool(attrPlatformStalePlacement, true))
 		}
 		return e.pl, e.found, e.err
 	}
 	src := p.lastSource()
 	// Not cancelled with the request: its answer is kept for the others, so
 	// a caller that went away must not leave its cancellation there.
-	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), PlatformReadTimeout)
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), platformReadTimeout)
 	defer cancel()
 	open := p.replicaPool
 	if src.Primary {
@@ -778,7 +778,7 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	var perr error
 	if !found && !src.Primary && !src.PrimaryDown && p.Confirm(confirmPlacement, "", "placement:"+projectID) == ConfirmAsk {
 		pl, found, perr = p.readPlacement(rctx, p.primaryPool, projectID)
-		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
+		RequestSpan(ctx).SetAttributes(attribute.Bool(attrPlatformConfirmed, true))
 		switch {
 		case perr == nil:
 			err = nil
@@ -797,11 +797,11 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	entry := placementEntry{pl: pl, found: found, until: time.Now().Add(placementTTL)}
 	switch {
 	case err != nil && cached && e.err == nil:
-		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
+		RequestSpan(ctx).SetAttributes(attribute.Bool(attrPlatformStalePlacement, true))
 		entry = placementEntry{pl: e.pl, found: e.found, stale: true, until: time.Now().Add(placementRetry)}
 	case err != nil && p.holds(ctx, projectID):
-		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformStalePlacement, true))
-		entry = placementEntry{pl: Placement{ProjectID: projectID, Cell: p.cfg.Self, Jurisdiction: Jurisdiction(p.cfg.Self), EdgeCache: EdgeCacheNone},
+		RequestSpan(ctx).SetAttributes(attribute.Bool(attrPlatformStalePlacement, true))
+		entry = placementEntry{pl: Placement{ProjectID: projectID, Cell: p.cfg.Self, Jurisdiction: Jurisdiction(p.cfg.Self), EdgeCache: edgeCacheNone},
 			found: true, stale: true, until: time.Now().Add(placementRetry)}
 	case err != nil:
 		entry = placementEntry{err: err, until: time.Now().Add(placementRetry)}
@@ -829,12 +829,12 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 
 // holds says whether the cell's own database holds projectID, which then is
 // the cell's to serve when the directory cannot be read (ADR 097 §5). It
-// waits at most PlatformReadTimeout.
+// waits at most platformReadTimeout.
 func (p *Platform) holds(ctx context.Context, projectID string) bool {
 	if p.own == nil {
 		return false
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), PlatformReadTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), platformReadTimeout)
 	defer cancel()
 	pool, err := p.own(ctx)
 	if err != nil {

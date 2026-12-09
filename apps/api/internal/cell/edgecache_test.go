@@ -13,17 +13,17 @@ func TestMayCacheIn(t *testing.T) {
 		policy, project, here string
 		want                  bool
 	}{
-		{EdgeCacheGlobal, "EU", "", true},
-		{EdgeCacheGlobal, "EU", "US", true},
-		{EdgeCacheJurisdiction, "EU", "EU", true},
-		{EdgeCacheJurisdiction, "EU", "US", false},
-		{EdgeCacheJurisdiction, "EU", "", false}, // the CDN is in no jurisdiction
-		{EdgeCacheJurisdiction, "", "", false},
-		{EdgeCacheNone, "EU", "EU", false},
+		{edgeCacheGlobal, "EU", "", true},
+		{edgeCacheGlobal, "EU", "US", true},
+		{edgeCacheJurisdiction, "EU", "EU", true},
+		{edgeCacheJurisdiction, "EU", "US", false},
+		{edgeCacheJurisdiction, "EU", "", false}, // the CDN is in no jurisdiction
+		{edgeCacheJurisdiction, "", "", false},
+		{edgeCacheNone, "EU", "EU", false},
 		{"", "EU", "EU", false},
 		{"everywhere", "EU", "EU", false},
 	} {
-		assert.Equal(t, c.want, MayCacheIn(c.policy, c.project, c.here), "%+v", c)
+		assert.Equal(t, c.want, mayCacheIn(c.policy, c.project, c.here), "%+v", c)
 	}
 }
 
@@ -46,13 +46,13 @@ func TestLimitEdgeCaching(t *testing.T) {
 	anon := httptest.NewRequest(http.MethodGet, "/oauth/proj_1/jwks", nil)
 
 	h := jwks()
-	limitEdgeCaching(anon, h, EdgeCacheGlobal, "EU")
+	limitEdgeCaching(anon, h, edgeCacheGlobal, "EU")
 	assert.Equal(t, "public, max-age=300, s-maxage=300", h.Get("Cache-Control"), "a global project's public answer stays shareable")
 	assert.Empty(t, h.Get("CDN-Cache-Control"))
-	assert.Equal(t, EdgeCacheGlobal, h.Get(EdgeCacheHeader))
-	assert.Equal(t, "EU", h.Get(JurisdictionHeader))
+	assert.Equal(t, edgeCacheGlobal, h.Get(edgeCacheHeader))
+	assert.Equal(t, "EU", h.Get(jurisdictionHeader))
 
-	for _, policy := range []string{EdgeCacheJurisdiction, EdgeCacheNone, ""} {
+	for _, policy := range []string{edgeCacheJurisdiction, edgeCacheNone, ""} {
 		h := jwks()
 		limitEdgeCaching(anon, h, policy, "EU")
 		assert.Equal(t, "private, max-age=300", h.Get("Cache-Control"), policy)
@@ -63,17 +63,17 @@ func TestLimitEdgeCaching(t *testing.T) {
 	withCookie := httptest.NewRequest(http.MethodGet, "/api/v1/projects/proj_1/sessions/me", nil)
 	withCookie.Header.Set("Cookie", "s=1")
 	h = jwks()
-	limitEdgeCaching(withCookie, h, EdgeCacheGlobal, "EU")
+	limitEdgeCaching(withCookie, h, edgeCacheGlobal, "EU")
 	assert.Equal(t, "no-store", h.Get("CDN-Cache-Control"), "an answer to a session is nobody else's")
 	h = http.Header{}
-	limitEdgeCaching(anon, h, EdgeCacheNone, "EU")
+	limitEdgeCaching(anon, h, edgeCacheNone, "EU")
 	assert.Equal(t, "private, no-store", h.Get("Cache-Control"), "a cache that reads only Cache-Control keeps it neither")
 	assert.Equal(t, "no-store", h.Get("CDN-Cache-Control"))
 	h = http.Header{}
-	limitEdgeCaching(anon, h, EdgeCacheGlobal, "EU")
+	limitEdgeCaching(anon, h, edgeCacheGlobal, "EU")
 	assert.Empty(t, h.Get("Cache-Control"), "a global project's public answer keeps what it says")
 	h = http.Header{"Set-Cookie": {"s=1"}, "Cache-Control": {"public, max-age=60"}}
-	limitEdgeCaching(anon, h, EdgeCacheGlobal, "EU")
+	limitEdgeCaching(anon, h, edgeCacheGlobal, "EU")
 	assert.Equal(t, "private, max-age=60", h.Get("Cache-Control"), "an answer that sets a cookie is nobody else's")
 }
 
@@ -83,15 +83,15 @@ func TestRelayHoldsTheAnswerToItsPolicy(t *testing.T) {
 	stamp := ""
 	home := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if stamp != "" {
-			w.Header().Set(EdgeCacheHeader, stamp)
-			w.Header().Set(JurisdictionHeader, "US")
+			w.Header().Set(edgeCacheHeader, stamp)
+			w.Header().Set(jurisdictionHeader, "US")
 		}
 		w.Header().Set("Cache-Control", "public, max-age=300, s-maxage=300")
 		_, _ = w.Write([]byte(`{"keys":[]}`))
 	}))
 	defer home.Close()
 	cfg := Config{Self: "eu1", Cells: []string{"eu1", "us1"}, Base: home.URL}
-	for policy, shareable := range map[string]bool{"": false, EdgeCacheNone: false, EdgeCacheJurisdiction: false, EdgeCacheGlobal: true} {
+	for policy, shareable := range map[string]bool{"": false, edgeCacheNone: false, edgeCacheJurisdiction: false, edgeCacheGlobal: true} {
 		stamp = policy
 		rec := httptest.NewRecorder()
 		relay(rec, httptest.NewRequest(http.MethodGet, "/oauth/proj_us/jwks", nil), cfg, "us1", "", true)
@@ -108,10 +108,10 @@ func TestRelayHoldsTheAnswerToItsPolicy(t *testing.T) {
 func TestThePolicyIsStampedBeforeTheAnswer(t *testing.T) {
 	rec := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/oauth/proj_1/jwks", nil)
-	w := &answerWriter{ResponseWriter: rec, before: func(h http.Header) { limitEdgeCaching(r, h, EdgeCacheJurisdiction, "EU") }}
+	w := &answerWriter{ResponseWriter: rec, before: func(h http.Header) { limitEdgeCaching(r, h, edgeCacheJurisdiction, "EU") }}
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	_, _ = w.Write([]byte("x"))
 	assert.Equal(t, "private, max-age=300", rec.Header().Get("Cache-Control"))
 	assert.Equal(t, "no-store", rec.Header().Get("CDN-Cache-Control"))
-	assert.Equal(t, EdgeCacheJurisdiction, rec.Header().Get(EdgeCacheHeader))
+	assert.Equal(t, edgeCacheJurisdiction, rec.Header().Get(edgeCacheHeader))
 }
