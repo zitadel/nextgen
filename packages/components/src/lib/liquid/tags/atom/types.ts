@@ -32,7 +32,7 @@ export type AtomDefinition<Scope extends AtomScope = AtomScope> = {
   tag: string;
   // The attributes the element accepts. Others are dropped.
   attrs: readonly string[];
-  // Without a binder, the keys of `from:` that match `attrs` are copied.
+  // Without a binder, the keys of `from:` are copied. See the README.
   bind?: AtomBinder<Scope>;
 };
 

@@ -56,17 +56,39 @@ export function writeAttribute(name: string, value: AtomValue): string {
   return `${name}="${escapeAttribute(value)}"`;
 }
 
-// Copies the keys of `source` that the element accepts. A key written
+// Copies the keys of `source` that `allowed` accepts. A key written
 // as snake_case is read as kebab-case, and only strings, numbers and
-// booleans are copied.
-export function forward(source: unknown, accepted: ReadonlySet<string>): AtomAttributes {
+// booleans are copied. A `text` string becomes the inner text, and a
+// `slot_<name>` string becomes a span in that slot. Neither is written
+// as an attribute.
+export function forward(
+  source: unknown,
+  allowed: (name: string) => boolean,
+): { attributes: AtomAttributes; children: string } {
   const attributes: AtomAttributes = {};
+  let inner = "";
+  let slots = "";
   if (typeof source !== "object" || source === null) {
-    return attributes;
+    return { attributes, children: "" };
   }
   for (const [key, value] of Object.entries(source)) {
+    if (key === "text" && typeof value === "string") {
+      inner = escapeText(value);
+      continue;
+    }
+    if (key.startsWith("slot_")) {
+      let content: string | undefined;
+      if (typeof value === "string") {
+        content = nonBlank(value);
+      }
+      if (content !== undefined) {
+        const slot = escapeAttribute(key.slice("slot_".length).replaceAll("_", "-"));
+        slots += `<span slot="${slot}">${escapeText(content)}</span>`;
+      }
+      continue;
+    }
     const name = key.replaceAll("_", "-");
-    if (!accepted.has(name)) {
+    if (!allowed(name)) {
       continue;
     }
     if (typeof value === "number") {
@@ -75,5 +97,5 @@ export function forward(source: unknown, accepted: ReadonlySet<string>): AtomAtt
       attributes[name] = value;
     }
   }
-  return attributes;
+  return { attributes, children: inner + slots };
 }

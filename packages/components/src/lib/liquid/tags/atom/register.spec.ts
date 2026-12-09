@@ -82,6 +82,53 @@ describe("the default binding", () => {
     const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { heading: 'a"b<c>&d' } });
     expect(html).toBe('<x-card heading="a&quot;b&lt;c&gt;&amp;d"></x-card>');
   });
+
+  it("copies a data key by its kebab-case name, although the element does not list it", async () => {
+    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { data_testid: "t" } });
+    expect(html).toBe('<x-card data-testid="t"></x-card>');
+  });
+
+  it("copies an aria key by its kebab-case name, although the element does not list it", async () => {
+    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { aria_label: "Close" } });
+    expect(html).toBe('<x-card aria-label="Close"></x-card>');
+  });
+
+  it("drops a data key when a custom allowAttribute replaces the default", async () => {
+    const html = await render(
+      CARD_TEMPLATE,
+      { atoms: [CARD], allowAttribute: (name) => name.startsWith("x-") },
+      { card: { data_testid: "t" } },
+    );
+    expect(html).toBe("<x-card></x-card>");
+  });
+
+  it("writes a text key as the inner text, escaped", async () => {
+    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { text: "Hi <b>" } });
+    expect(html).toBe("<x-card>Hi &lt;b&gt;</x-card>");
+  });
+
+  it("writes a slot key as a span in that slot", async () => {
+    const html = await render(
+      CARD_TEMPLATE,
+      { atoms: [CARD] },
+      { card: { slot_help: "Need help" } },
+    );
+    expect(html).toBe('<x-card><span slot="help">Need help</span></x-card>');
+  });
+
+  it("writes the text key before the slot spans", async () => {
+    const html = await render(
+      CARD_TEMPLATE,
+      { atoms: [CARD] },
+      { card: { slot_help: "Need help", text: "Hi" } },
+    );
+    expect(html).toBe('<x-card>Hi<span slot="help">Need help</span></x-card>');
+  });
+
+  it("skips a slot key whose value is blank", async () => {
+    const html = await render(CARD_TEMPLATE, { atoms: [CARD] }, { card: { slot_help: " " } });
+    expect(html).toBe("<x-card></x-card>");
+  });
 });
 
 describe("literals written in the template", () => {

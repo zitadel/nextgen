@@ -40,6 +40,29 @@ element's binder set.
 Attributes the element does not list in `attrs` are dropped, except `data-*`,
 `aria-*`, `class` and `slot` (change this with `allowAttribute`).
 
+## Without a binder
+
+With no `bind`, the tag copies the keys of the `from:` value. A key is copied
+when it is in `attrs`, or when `allowAttribute` accepts it, so `data_testid`
+becomes `data-testid` and `aria_label` becomes `aria-label`. Two keys are not
+attributes:
+
+- `text` becomes the element's inner text, escaped.
+- `slot_<name>` becomes a `<span slot="<name>">` child, escaped. Underscores in
+  the name become dashes, so `slot_form_help` is `slot="form-help"`. A blank or
+  non-string value is skipped.
+
+```liquid
+{% atom tag: "x-card", from: card %}
+```
+
+With `card` set to `{ heading: "Hi", data_testid: "card", text: "Body", slot_help: "Need help" }`,
+this writes:
+
+```html
+<x-card heading="Hi" data-testid="card">Body<span slot="help">Need help</span></x-card>
+```
+
 ## Registering it
 
 ```ts
@@ -62,7 +85,7 @@ function bindCard(source, scope) {
 }
 ```
 
-Without `bind`, every key of the `from:` value that matches `attrs` is copied
+Without `bind`, the keys of the `from:` value are copied as described above
 (`footer_text` is read as `footer-text`).
 
 A binder can also return `children`, markup placed inside the element. It must

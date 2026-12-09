@@ -1,7 +1,13 @@
 import type { Liquid } from "liquidjs";
 
 import { forward, literal, writeAttribute } from "./markup.js";
-import type { AtomAttributes, AtomDefinition, AtomScope, AtomTagOptions } from "./types.js";
+import type {
+  AtomAttributes,
+  AtomBinding,
+  AtomDefinition,
+  AtomScope,
+  AtomTagOptions,
+} from "./types.js";
 
 // The tag's own keys. They are never written as attributes.
 const RESERVED_KEYS = ["tag", "from"];
@@ -34,6 +40,20 @@ function createScope(engine: Liquid, context: { getSync: (path: string[]) => unk
       return context.getSync([name]);
     },
   };
+}
+
+// Without a binder: the keys of `from:` the element accepts, or that
+// allowAttribute accepts, plus the inner text and slots.
+function defaultBinding(
+  source: unknown,
+  accepted: ReadonlySet<string>,
+  allowAttribute: (name: string) => boolean,
+): AtomBinding {
+  const copied = forward(source, (name) => accepted.has(name) || allowAttribute(name));
+  if (copied.children === "") {
+    return { attributes: copied.attributes };
+  }
+  return { attributes: copied.attributes, children: copied.children };
 }
 
 // The attributes of the binder, then the ones the template wrote over them.
@@ -76,12 +96,11 @@ export function registerAtomTag<Scope extends AtomScope = AtomScope>(
       const baseScope = createScope(engine, context);
       const scope = options.scope ? options.scope(baseScope) : (baseScope as Scope);
 
-      let binding = { attributes: forward(templateKeys.from, accepted) } as {
-        attributes: AtomAttributes;
-        children?: string;
-      };
+      let binding: AtomBinding;
       if (definition.bind) {
         binding = definition.bind(templateKeys.from, scope);
+      } else {
+        binding = defaultBinding(templateKeys.from, accepted, allowAttribute);
       }
 
       const written: string[] = [];
