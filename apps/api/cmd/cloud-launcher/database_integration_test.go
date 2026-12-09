@@ -242,9 +242,9 @@ func TestDropPreviewDatabaseRefusesADeploymentsDatabase(t *testing.T) {
 	require.NoError(t, schema.Close(ctx))
 
 	err = dropPreviewDatabases(ctx, deploymentDSN, time.Time{}, name)
-	require.ErrorContains(t, err, "never Production's")
+	require.ErrorContains(t, err, "base database (on Vercel, the Preview value), never production's")
 	_, err = listPreviewDatabases(ctx, deploymentDSN)
-	require.ErrorContains(t, err, "never Production's", "an idle sweep refuses before it lists")
+	require.ErrorContains(t, err, "base database (on Vercel, the Preview value), never production's", "an idle sweep refuses before it lists")
 	var found bool
 	require.NoError(t, conn.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)", name).Scan(&found))
 	assert.True(t, found, "nothing dropped")
