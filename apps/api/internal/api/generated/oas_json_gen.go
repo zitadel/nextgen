@@ -191936,12 +191936,19 @@ func (s *UserCreatedPayload) encodeFields(e *jx.Encoder) {
 			s.Attributes.Encode(e)
 		}
 	}
+	{
+		if s.LifecycleOwnerTeamID.Set {
+			e.FieldStart("lifecycle_owner_team_id")
+			s.LifecycleOwnerTeamID.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfUserCreatedPayload = [3]string{
+var jsonFieldsNameOfUserCreatedPayload = [4]string{
 	0: "schema_id",
 	1: "attribute_keys",
 	2: "attributes",
+	3: "lifecycle_owner_team_id",
 }
 
 // Decode decodes UserCreatedPayload from json.
@@ -191990,6 +191997,16 @@ func (s *UserCreatedPayload) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"attributes\"")
+			}
+		case "lifecycle_owner_team_id":
+			if err := func() error {
+				s.LifecycleOwnerTeamID.Reset()
+				if err := s.LifecycleOwnerTeamID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lifecycle_owner_team_id\"")
 			}
 		default:
 			return d.Skip()

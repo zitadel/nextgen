@@ -34,6 +34,9 @@ const (
 type CreateUserInput struct {
 	ProjectID string
 	TeamID    *string
+	// LifecycleOwnerTeamID makes that team the owner of the user's lifecycle
+	// and the user a member of it (ADR 024); nil creates a self-owned user.
+	LifecycleOwnerTeamID *string
 	// SchemaURL names the schema Attributes is validated against.
 	SchemaURL string
 	// Attributes is the schema-defined content only, without envelope fields.
@@ -1274,9 +1277,10 @@ func (o *CreateUserAction) Prepare(ctx context.Context) error {
 
 	o.schemaJSON = schemaEntity.Schema
 	o.CreateUser, err = domain.NewCreateUser(domain.CreateUserParams{
-		ProjectID: o.ProjectID,
-		TeamID:    o.TeamID,
-		ID:        o.ID,
+		ProjectID:            o.ProjectID,
+		TeamID:               o.TeamID,
+		LifecycleOwnerTeamID: o.LifecycleOwnerTeamID,
+		ID:                   o.ID,
 		// The row that was found, which can sit under another built-in base
 		// than the one the caller named (domain.BuiltinSchemaBases).
 		SchemaURL:  schemaEntity.URL,
@@ -1291,6 +1295,21 @@ func (o *CreateUserAction) Prepare(ctx context.Context) error {
 }
 
 func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error {
+	// A deactivated team has already deactivated the users it owned (ADR
+	// 024), so it takes on no new one. The lock keeps the team active until
+	// this user is committed: a deactivation that overlaps either waits and
+	// then deactivates this user too, or is waited for and refuses the create.
+	ownerTeamID := ""
+	if owner := o.CreateUser.LifecycleOwnerTeamID; owner != nil {
+		ownerTeamID = *owner
+		if err := stmts.LockActiveTeam(ctx, o.CreateUser.ProjectID, ownerTeamID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrUserInvalid().
+					WithMessage("lifecycle_owner_team_id names no active team of this project. Use the id of an active team of the project the user is created in.")
+			}
+			return err
+		}
+	}
 	if err := applyCreateUser(ctx, stmts, o.CreateUser); err != nil {
 		return err
 	}
@@ -1303,9 +1322,10 @@ func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error
 		EntityID:   o.CreateUser.ID,
 		UserID:     o.CreateUser.ID,
 		Payload: domain.UserCreatedPayload{
-			SchemaID:      o.CreateUser.SchemaURL,
-			AttributeKeys: attrKeys,
-			Attributes:    attrValues,
+			SchemaID:             o.CreateUser.SchemaURL,
+			AttributeKeys:        attrKeys,
+			Attributes:           attrValues,
+			LifecycleOwnerTeamID: ownerTeamID,
 		},
 	}); err != nil {
 		return err

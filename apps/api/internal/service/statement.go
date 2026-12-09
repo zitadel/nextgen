@@ -455,6 +455,13 @@ type TeamStatements interface {
 	CreateTeam(ctx context.Context, entity *domain.Team) error
 	GetTeamByID(ctx context.Context, projectID, id string) (*domain.Team, error)
 	GetTeam(ctx context.Context, filter database.Filter[domain.TeamField]) (*domain.Team, error)
+	// LockActiveTeam holds the team active until the transaction ends: a
+	// deactivation waits for the commit, and one already under way is waited
+	// for and then seen. Postgres takes FOR SHARE, so two callers do not wait
+	// for each other; SQLite already holds the write lock from BEGIN
+	// IMMEDIATE, so its statement is a plain read. Returns
+	// [database.NoRowFoundError] when the project has no active team of the id.
+	LockActiveTeam(ctx context.Context, projectID, id string) error
 	UpdateTeam(ctx context.Context, entity *domain.Team) error
 	ListTeams(ctx context.Context, filter *database.ListOptions[domain.TeamField]) (*database.ListResult[*domain.Team], error)
 	// DeactivateTeam tombs the team and cascades membership/user lifecycle

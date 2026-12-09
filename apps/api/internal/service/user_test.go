@@ -1135,6 +1135,80 @@ func TestUserService_UniquenessConflictNamesTheAttribute(t *testing.T) {
 	})
 }
 
+// TestCreateUserAction_LifecycleOwner holds creating a user under a team's
+// lifecycle (ADR 024): the team is locked active in the create's transaction,
+// the user is written owned by it and a member of it, and the event says so.
+func TestCreateUserAction_LifecycleOwner(t *testing.T) {
+	t.Parallel()
+
+	const (
+		schemaURL = "https://example.test/schema.json"
+		owner     = "team_owner"
+	)
+	schemaJSON := []byte(`{"type": "object", "properties": {"email": {"type": "string"}}}`)
+
+	tests := []struct {
+		name    string
+		team    error
+		wantErr error
+	}{
+		{name: "an active team owns the user and has them as a member"},
+		{name: "a team that is not active owns no new user", team: database.NewNoRowFoundError(nil), wantErr: domain.ErrUserInvalid()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+			schemaStore := domainmock.NewMockJSONSchemaStore(ctrl)
+			schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", schemaURL).
+				Return(&domain.JSONSchema{ProjectID: "proj_1", URL: schemaURL, Schema: schemaJSON}, nil)
+			action := service.NewCreateUserAction(service.CreateUserInput{
+				ProjectID:            "proj_1",
+				LifecycleOwnerTeamID: new(owner),
+				SchemaURL:            schemaURL,
+				Attributes:           map[string]any{"email": "alice@example.com"},
+			}, schemaStore)
+			require.NoError(t, action.Prepare(t.Context()))
+
+			// A refused owner writes neither the user nor an event.
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			var created *domain.CreateUser
+			var events []*domain.Event
+			stmts.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", owner).Return(tt.team)
+			if tt.wantErr == nil {
+				stmts.EXPECT().CreateUser(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, u *domain.CreateUser) error {
+						created = u
+						return nil
+					})
+				stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
+					func(_ context.Context, ev *domain.Event) error {
+						events = append(events, ev)
+						return nil
+					}).Times(2)
+			}
+
+			err := action.Apply(t.Context(), stmts)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, new(owner), created.LifecycleOwnerTeamID)
+			assert.Equal(t, new(owner), created.InitialMembershipTeamID)
+
+			// The create, then the membership it inserted.
+			require.Len(t, events, 2)
+			assert.Equal(t, domain.EventTypeUserCreated, events[0].EventType)
+			var payload domain.UserCreatedPayload
+			require.NoError(t, json.Unmarshal(events[0].Payload, &payload))
+			assert.Equal(t, owner, payload.LifecycleOwnerTeamID)
+			assert.Equal(t, domain.EventTypeTeamMembershipUpdated, events[1].EventType)
+			assert.Equal(t, new(owner), events[1].EntityID)
+		})
+	}
+}
+
 func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 	t.Parallel()
 

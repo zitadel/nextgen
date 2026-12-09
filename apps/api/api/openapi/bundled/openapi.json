@@ -207,7 +207,7 @@
         "operationId": "createUser",
         "x-zitadel-cli": "user create",
         "summary": "Create a user",
-        "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n",
+        "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n\nWith `lifecycle_owner_team_id`, that team also owns the user's lifecycle:\ndeactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)\ndeactivates the user. The user joins the team too, so the rule above\napplies. In the deployment's platform project only an operator creates a\nuser a team owns, the other callers answering `403 user.permission_denied`\nwith `details.details.reason` `operators_only`.\n",
         "tags": [
           "Users"
         ],
@@ -228,7 +228,15 @@
           {
             "name": "team_id",
             "in": "query",
-            "description": "Adds the new user to this team: creating the user also creates an\nactive membership in it. Omit it to create a user with no memberships.\nUse the `id` that `createTeam` (`POST /teams`) returns or `queryTeams` (`POST /teams/query`) lists.\n\nThis is team membership, not lifecycle ownership. It does not decide\nwho may deprovision the user, and the created user stays self-owned\neither way. The owning team is reported on reads as\n`metadata.lifecycle_owner_team_id` and cannot be set through this API.\n\nThe team also scopes team-unique attributes for this create: an\nattribute the schema marks unique per team is checked against this\nteam's members.\n",
+            "description": "Adds the new user to this team: creating the user also creates an\nactive membership in it. Omit it to create a user with no memberships.\nUse the `id` that `createTeam` (`POST /teams`) returns or `queryTeams` (`POST /teams/query`) lists.\n\nThis is team membership, not lifecycle ownership. It does not decide\nwho may deprovision the user, and the created user stays self-owned\nunless `lifecycle_owner_team_id` names a team. The owning team is\nreported on reads as `metadata.lifecycle_owner_team_id`.\n\nThe team also scopes team-unique attributes for this create: an\nattribute the schema marks unique per team is checked against this\nteam's members.\n",
+            "schema": {
+              "$ref": "#/components/schemas/team-id"
+            }
+          },
+          {
+            "name": "lifecycle_owner_team_id",
+            "in": "query",
+            "description": "Makes this team the owner of the new user's lifecycle, and the user an\nactive member of it. Omit it to create a self-owned user.\nUse the `id` that `createTeam` (`POST /teams`) returns or `queryTeams` (`POST /teams/query`) lists.\n\nA team that owns a user's lifecycle decides when the account ends:\ndeactivating the team deactivates the user and ends their memberships\nin every team. A self-owned user survives the teams they belong to.\n\nThe team must be active. With `team_id` as well, both name the same\nteam, or the request answers `400`: a user is created into one team.\nThe owner is set here only and no operation changes it afterwards.\n",
             "schema": {
               "$ref": "#/components/schemas/team-id"
             }
@@ -28656,6 +28664,10 @@
           "attributes": {
             "type": "object",
             "additionalProperties": true
+          },
+          "lifecycle_owner_team_id": {
+            "type": "string",
+            "description": "The team that owns the user's lifecycle, set when the user was created\nwith `lifecycle_owner_team_id`. Absent for a self-owned user.\n"
           }
         }
       },

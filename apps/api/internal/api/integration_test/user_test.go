@@ -287,6 +287,67 @@ func TestCreateUser(t *testing.T) {
 	})
 }
 
+// TestCreateUser_LifecycleOwner holds `lifecycle_owner_team_id` on the wire
+// (ADR 024): the created user is owned by the team and on its roster, and the
+// team's deactivation reaches them. The rules themselves are the domain's and
+// the service's tests.
+func TestCreateUser_LifecycleOwner(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	teams := harness.EnsureTeamService(t)
+	owner, err := teams.Create(t.Context(), service.CreateTeamInput{ProjectID: project.ID, Name: helpers.TeamName()})
+	require.NoError(t, err)
+	other, err := teams.Create(t.Context(), service.CreateTeamInput{ProjectID: project.ID, Name: helpers.TeamName()})
+	require.NoError(t, err)
+
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, project)
+
+	create := func(t *testing.T, email string, params api.CreateUserParams) api.CreateUserRes {
+		t.Helper()
+		user := &api.CreateUserRequest{}
+		require.NoError(t, user.UnmarshalJSON([]byte(helpers.MustMarshal(t, map[string]any{
+			"schema":     test_data.UserSchemaURL,
+			"attributes": harness.EnsureTestData(t).Generator.GenerateUser(t, email),
+		}))))
+		params.ProjectID = api.ProjectID(project.ID)
+		resp, err := client.CreateUser(t.Context(), user, params)
+		require.NoError(t, err)
+		return resp
+	}
+	ownedBy := api.NewOptTeamID(api.TeamID(owner.ID))
+
+	resp := create(t, "testcreateuser.lifecycleowner@example.com", api.CreateUserParams{LifecycleOwnerTeamID: ownedBy})
+	require.IsType(t, &api.User{}, resp, helpers.MustMarshal(t, resp))
+	created := resp.(*api.User)
+	assert.Equal(t, api.NewOptNilString(owner.ID), created.Metadata.LifecycleOwnerTeamID)
+
+	roster, err := client.ListUserTeams(t.Context(), api.ListUserTeamsParams{UserID: api.UserID(created.ID)})
+	require.NoError(t, err)
+	require.IsType(t, &api.ListUserTeamsResponse{}, roster, helpers.MustMarshal(t, roster))
+	require.Len(t, roster.(*api.ListUserTeamsResponse).Teams, 1, "the owner has the user on its roster")
+	assert.Equal(t, owner.ID, roster.(*api.ListUserTeamsResponse).Teams[0].ID)
+
+	differing := create(t, "testcreateuser.lifecycleowner.differing@example.com", api.CreateUserParams{
+		TeamID:               api.NewOptTeamID(api.TeamID(other.ID)),
+		LifecycleOwnerTeamID: ownedBy,
+	})
+	require.IsType(t, &api.CreateUserBadRequest{}, differing, helpers.MustMarshal(t, differing))
+
+	// Deactivating the owner deactivates the user, and it takes on no new one.
+	require.NoError(t, teams.Delete(t.Context(), project.ID, owner.ID))
+	got, err := harness.EnsureUserFixture(t).GetByID(t.Context(), project.ID, string(created.ID))
+	require.NoError(t, err)
+	assert.Equal(t, domain.UserStatusDeactivated, got.Metadata.Status)
+
+	late := create(t, "testcreateuser.lifecycleowner.late@example.com", api.CreateUserParams{LifecycleOwnerTeamID: ownedBy})
+	require.IsType(t, &api.CreateUserBadRequest{}, late, helpers.MustMarshal(t, late))
+	assert.Equal(t, api.ErrorCode(domain.ErrUserInvalid().Code), late.(*api.CreateUserBadRequest).Code)
+}
+
 func TestDeleteUser(t *testing.T) {
 	t.Parallel()
 

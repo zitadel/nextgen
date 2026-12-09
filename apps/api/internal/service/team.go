@@ -100,6 +100,17 @@ func visibleTeamStatusFilter() database.Filter[domain.TeamField] {
 	)
 }
 
+// activeTeamFilter matches the team teamID of projectID while it is active:
+// what a write that puts something into a team reads first, since a
+// deactivated team takes on no member, grant or user.
+func activeTeamFilter(projectID, teamID string) database.Filter[domain.TeamField] {
+	return database.And(
+		database.Equal(database.Col(domain.TeamFieldProjectID), projectID),
+		database.Equal(database.Col(domain.TeamFieldID), teamID),
+		database.Equal(database.Col(domain.TeamFieldStatus), domain.TeamStatusActive.String()),
+	)
+}
+
 // ListTeamsRequest is the input for listing the teams of a project.
 type ListTeamsRequest struct {
 	// ProjectID restricts results to that project. Required: a team only has
@@ -305,11 +316,7 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 	var membership *domain.TeamMembership
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
-		_, err := stmts.GetTeam(ctx, database.And(
-			database.Equal(database.Col(domain.TeamFieldProjectID), input.ProjectID),
-			database.Equal(database.Col(domain.TeamFieldID), input.TeamID),
-			database.Equal(database.Col(domain.TeamFieldStatus), domain.TeamStatusActive.String()),
-		))
+		_, err := stmts.GetTeam(ctx, activeTeamFilter(input.ProjectID, input.TeamID))
 		if err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return domain.ErrTeamNotFound()
