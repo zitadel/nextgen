@@ -187,6 +187,11 @@ export async function loginWithPassword(
  * preset). Pair with `enableVirtualPasskey` / the `passkey` fixture in
  * headless runs — the ceremony completes automatically once the widget
  * issues the WebAuthn challenge.
+ *
+ * Passkey-only steps (and the passkey-first entry) may already have started
+ * the ceremony via server auto-issue / `auto_action` before this helper
+ * runs. When the primary is `loading`, or the login surface has already
+ * navigated away, do not click — the caller asserts the signed-in surface.
  */
 export async function loginWithPasskey(
   page: Page,
@@ -195,7 +200,17 @@ export async function loginWithPasskey(
   if (options.email !== undefined) {
     await emailField(page).fill(options.email);
   }
-  await flowAction(page, "passkey").click();
+  const passkey = flowAction(page, "passkey");
+  try {
+    await passkey.waitFor({ state: "visible", timeout: 30_000 });
+  } catch {
+    // Auto-start may have finished the flow and left /login.
+    return;
+  }
+  if ((await passkey.getAttribute("loading")) !== null) {
+    return;
+  }
+  await passkey.click();
 }
 
 /**
