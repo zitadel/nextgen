@@ -1,7 +1,7 @@
-import { stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
+import { File } from "@/lib/folder";
 
 import { dependencyVersionMajor, hasDependency, readPackageJson } from "./package-json";
 import { detectDevPort, issuerFromPort } from "./port";
@@ -63,18 +63,12 @@ export class NextDetector implements Detector {
   }
 }
 
+/**
+ * Whether `path` is a folder.
+ *
+ * @param path - The path to look at.
+ * @returns Whether a folder is there.
+ */
 async function dirExists(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isDirectory();
-  } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      (error as { code?: string }).code === "ENOENT"
-    ) {
-      return false;
-    }
-    throw error;
-  }
+  return (await File.of(path).stat())?.isDirectory === true;
 }

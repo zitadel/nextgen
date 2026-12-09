@@ -173,6 +173,109 @@ func TestClaimService_Init(t *testing.T) {
 	}
 }
 
+// The challenge and its claim.challenge_created commit together, and the
+// event names the challenge by its stored hash, never by the token.
+func TestClaimService_InitRecordsTheChallenge(t *testing.T) {
+	t.Parallel()
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+			return fn(ctx, statementer)
+		})
+	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
+	var created *domain.ClaimChallenge
+	var event *domain.Event
+	gomock.InOrder(
+		stmts.EXPECT().CreateChallenge(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, c *domain.ClaimChallenge) error {
+			created = c
+			return nil
+		}),
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			event = ev
+			return nil
+		}),
+	)
+
+	got, err := service.NewClaimService(service.NewPool(pool), claimConsoleBase, claimPlatformProjID).Init(t.Context(), "proj_1", "secret_hash_1")
+	require.NoError(t, err)
+
+	require.NotNil(t, event)
+	assert.Equal(t, domain.EventTypeClaimChallengeCreated, event.EventType)
+	assert.Equal(t, "proj_1", event.ProjectID)
+	assert.Equal(t, "claim_challenge", *event.EntityType)
+	assert.Equal(t, created.ID, *event.EntityID)
+	assert.NotContains(t, string(event.Payload), got.ChallengeID)
+	assert.JSONEq(t, `{"expires_at":"`+created.ExpiresAt.Format(time.RFC3339Nano)+`"}`, string(event.Payload))
+}
+
+// Complete writes authz.granted for the owning-team grant and claim.completed
+// for the challenge, both with the claiming human as actor.
+func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
+	t.Parallel()
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+			return fn(ctx, statementer)
+		})
+	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
+	stmts.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: "team_1"}, nil)
+	stmts.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)
+	stmts.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, a *domain.AuthzAssignment) error {
+			a.ID = "asgn_1"
+			a.CreatedAt = time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC)
+			return nil
+		})
+	var granted, completed *domain.Event
+	gomock.InOrder(
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			granted = ev
+			return nil
+		}),
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			completed = ev
+			return nil
+		}),
+	)
+
+	got, err := service.NewClaimService(service.NewPool(pool), claimConsoleBase, claimPlatformProjID).
+		Complete(t.Context(), "proj_1", claimToken, "usr_1")
+	require.NoError(t, err)
+	require.Equal(t, "team_1", got.TeamID)
+
+	require.NotNil(t, granted)
+	assert.Equal(t, domain.EventTypeAuthzGranted, granted.EventType)
+	assert.Equal(t, "authz_assignment", *granted.EntityType)
+	assert.Equal(t, "asgn_1", *granted.EntityID)
+
+	require.NotNil(t, completed)
+	assert.Equal(t, domain.EventTypeClaimCompleted, completed.EventType)
+	assert.Equal(t, "proj_1", completed.ProjectID)
+	assert.Equal(t, "claim_challenge", *completed.EntityType)
+	assert.Equal(t, claimTokenID, *completed.EntityID)
+	require.NotNil(t, completed.TeamID)
+	assert.Equal(t, "team_1", *completed.TeamID)
+	require.NotNil(t, completed.ActorID)
+	assert.Equal(t, "usr_1", *completed.ActorID)
+	require.NotNil(t, completed.ActorType)
+	assert.Equal(t, domain.EventActorTypeHuman, *completed.ActorType)
+	assert.NotContains(t, string(completed.Payload), claimToken)
+	assert.JSONEq(t, `{"team_id":"team_1"}`, string(completed.Payload))
+}
+
 func TestClaimService_Status(t *testing.T) {
 	t.Parallel()
 

@@ -600,10 +600,8 @@ func composesRequiredness(s *jsonschema.Schema) bool {
 				subs = append(subs, sub.Schema)
 			}
 		}
-		for _, sub := range subs {
-			if composesRequiredness(sub) {
-				return true
-			}
+		if slices.ContainsFunc(subs, composesRequiredness) {
+			return true
 		}
 	}
 	return false

@@ -282,6 +282,9 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 		if setPassword, ok := action.(*SetPasswordUserAction); ok {
 			setPassword.EndPersonalAccessTokensIn(s.tokenProjectID)
 		}
+		if deleteUser, ok := action.(*DeleteUserAction); ok {
+			deleteUser.EndPersonalAccessTokensIn(s.tokenProjectID)
+		}
 		err = action.Prepare(ctx)
 		if err != nil {
 			return err
@@ -306,13 +309,15 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 }
 
 func emitUserCreateFailedBestEffort(ctx context.Context, stmts AllStatements, projectID string, unique *database.UniqueError) {
-	_ = audit.Emit(ctx, stmts, audit.EmitSpec{
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserCreateFailed,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  projectID,
 		EntityType: "user",
 		Payload:    domain.UserCreateFailedPayload{KeyName: unique.Constraint()},
-	})
+	}); err != nil {
+		slog.WarnContext(ctx, "failed to emit user.create.failed", slog.String("project_id", projectID), slog.Any("error", err))
+	}
 }
 
 func (s *userService) CreateUser(ctx context.Context, input CreateUserInput) (_ *domain.User, err error) {
@@ -1309,7 +1314,7 @@ func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error
 		return err
 	}
 	attrKeys, attrValues := audit.UserAttributeAuditFields(o.Attributes, o.schemaJSON)
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserCreated,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  o.CreateUser.ProjectID,
@@ -1322,7 +1327,15 @@ func (o *CreateUserAction) Apply(ctx context.Context, stmts AllStatements) error
 			Attributes:           attrValues,
 			LifecycleOwnerTeamID: ownerTeamID,
 		},
-	})
+	}); err != nil {
+		return err
+	}
+	// The create inserted the user's membership of the team it names, which
+	// is recorded as adding them to it would be.
+	if team := o.CreateUser.InitialMembershipTeamID; team != nil && *team != "" {
+		return emitMembershipUpdated(ctx, stmts, o.CreateUser.ProjectID, *team, o.CreateUser.ID, domain.MembershipStatusActive)
+	}
+	return nil
 }
 
 func applyCreateUser(ctx context.Context, stmts UserStatements, user *domain.CreateUser) error {
@@ -1487,6 +1500,10 @@ func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error 
 		return domain.ErrInternal(err).WithMessage("failed to patch user in the database")
 	}
 	attrKeys, attrValues := audit.UserAttributeAuditFields(o.Attributes, o.schemaJSON)
+	var movedTo string
+	if o.patch.SchemaURL != o.current.SchemaURL {
+		movedTo = o.patch.SchemaURL
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeUserUpdated,
 		Category:   domain.EventCategoryEntity,
@@ -1495,6 +1512,7 @@ func (o *PatchUserAction) Apply(ctx context.Context, stmts AllStatements) error 
 		EntityID:   o.UserID,
 		UserID:     o.UserID,
 		Payload: domain.UserUpdatedPayload{
+			SchemaID:      movedTo,
 			AttributeKeys: attrKeys,
 			Attributes:    attrValues,
 		},
@@ -1621,69 +1639,6 @@ func (o *SetPasswordUserAction) checkReplacedPassword(ctx context.Context, stmts
 		return domain.ErrUserConflict()
 	}
 	return nil
-}
-
-// ---- Delete ACTION -------------------------------------------------------------
-
-type DeleteUserAction struct {
-	DeleteUserInput
-}
-
-func NewDeleteUserAction(input DeleteUserInput) *DeleteUserAction {
-	return &DeleteUserAction{
-		DeleteUserInput: input,
-	}
-}
-
-func (o *DeleteUserAction) Prepare(_ context.Context) error {
-	return nil
-}
-
-func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error {
-	exists, err := stmts.UserExists(ctx, o.ProjectID, o.UserID)
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to delete user")
-	}
-	// A missing user stays the idempotent success below, and deletes nothing,
-	// so there is no owner to keep. The check runs first: DeleteUserByID
-	// drops the membership edges it reads.
-	if exists {
-		if err := ensureProjectOwnerRemains(ctx, stmts, o.UserID, ""); err != nil {
-			return err
-		}
-	}
-	err = stmts.DeleteUserByID(ctx, o.ProjectID, o.UserID)
-	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return nil
-		}
-		return domain.ErrInternal(err).WithMessage("failed to delete user")
-	}
-	// Only after the delete matched: the user is known to live in the
-	// caller's project, so the revoke cannot reach another project's user.
-	// Deleting a user removes their access (ADR 024), and an id is never
-	// minted twice, so a grant left behind could never apply again.
-	revoked, err := stmts.RevokeAuthzAssignmentsByPrincipal(ctx, domain.AuthzPrincipalTypeUser, o.UserID)
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to revoke the user's grants")
-	}
-	for _, asgn := range revoked {
-		if err := emitManagedGrant(ctx, stmts, domain.EventTypeAuthzRevoked, asgn, domain.AuthzRevokedPayload{
-			PrincipalType: asgn.PrincipalType.String(),
-			PrincipalID:   asgn.PrincipalID,
-			Relation:      asgn.Relation,
-		}); err != nil {
-			return err
-		}
-	}
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
-		Type:       domain.EventTypeUserDeleted,
-		Category:   domain.EventCategoryEntity,
-		ProjectID:  o.ProjectID,
-		EntityType: "user",
-		EntityID:   o.UserID,
-		UserID:     o.UserID,
-	})
 }
 
 // UserStatementsLookup adapts [UserStatements] to [UserLookup] for AuthAttemptService.

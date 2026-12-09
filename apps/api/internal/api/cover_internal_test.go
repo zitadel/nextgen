@@ -28,12 +28,7 @@ func coverFixture(t *testing.T, targetRole, callerRole string) *gateFixture {
 	mock.ListAuthorizedProjects(gomock.Any(), contractTarget, "user_target", gomock.Any()).
 		Return(&database.ListResult[*domain.Project]{Items: []*domain.Project{{ID: "proj_elsewhere"}}}, nil).AnyTimes()
 	holds := func(role, wanted string) bool {
-		for _, r := range domain.ProjectRolesAtLeast(wanted) {
-			if r == role {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(domain.ProjectRolesAtLeast(wanted), role)
 	}
 	mock.CheckAuthzProjects(gomock.Any(), gomock.Any(), []string{"proj_elsewhere"}).
 		DoAndReturn(func(_ context.Context, params domain.AuthzCheckParams, _ []string) ([]domain.AuthzCheckResult, error) {

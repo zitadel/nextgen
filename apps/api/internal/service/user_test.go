@@ -1221,6 +1221,9 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 		gomock.InOrder(
 			stmts.EXPECT().UserExists(gomock.Any(), "proj_platform", "user_1").Return(true, nil),
 			stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", ""),
+			stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_platform", "user_1").Return(&domain.UserAccess{}, nil),
+			stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_platform", "user_1"),
+			stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_platform", "user_1", gomock.Any()),
 			stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_platform", "user_1"),
 			stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1").
 				Return([]*domain.AuthzAssignment{
@@ -1229,8 +1232,9 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 				}, nil),
 		)
 
-		err := service.NewDeleteUserAction(service.DeleteUserInput{ProjectID: "proj_platform", UserID: "user_1"}).
-			Apply(t.Context(), stmts)
+		action := service.NewDeleteUserAction(service.DeleteUserInput{ProjectID: "proj_platform", UserID: "user_1"})
+		action.EndPersonalAccessTokensIn("proj_platform")
+		err := action.Apply(t.Context(), stmts)
 		require.NoError(t, err)
 
 		require.Len(t, events, 3)
@@ -1247,6 +1251,59 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 			assert.Equal(t, domain.AuthzRevokedPayload{PrincipalType: "user", PrincipalID: "user_1", Relation: want.relation}, payload)
 		}
 		assert.Equal(t, domain.EventTypeUserDeleted, events[2].EventType)
+	})
+
+	// What the user could still sign in or act with ends with them, and each
+	// ending is recorded with reason user_deleted: their refresh grants and
+	// personal access tokens, each session with its tokens, and each team
+	// membership that was not removed already.
+	t.Run("a deleted user's access ends, each ending with its event", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		stmts := servicemocks.NewMockAllStatements(ctrl)
+		var events []*domain.Event
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, ev *domain.Event) error {
+				events = append(events, ev)
+				return nil
+			},
+		).AnyTimes()
+		stmts.EXPECT().UserExists(gomock.Any(), "proj_1", "user_1").Return(true, nil)
+		stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", "")
+		stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_1", "user_1").Return(&domain.UserAccess{
+			SessionIDs: []string{"sess_1"},
+			TeamIDs:    []string{"team_1"},
+		}, nil)
+		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(2), nil)
+		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(1), nil)
+		stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_1", "user_1")
+		stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1")
+
+		action := service.NewDeleteUserAction(service.DeleteUserInput{ProjectID: "proj_1", UserID: "user_1"})
+		action.EndPersonalAccessTokensIn("proj_1")
+		err := action.Apply(t.Context(), stmts)
+		require.NoError(t, err)
+
+		type recorded struct{ eventType, sessionID, payload string }
+		var got []recorded
+		for _, ev := range events {
+			assert.Equal(t, "proj_1", ev.ProjectID)
+			require.NotNil(t, ev.UserID, ev.EventType)
+			assert.Equal(t, "user_1", *ev.UserID)
+			r := recorded{eventType: string(ev.EventType), payload: string(ev.Payload)}
+			if ev.SessionID != nil {
+				r.sessionID = *ev.SessionID
+			}
+			got = append(got, r)
+		}
+		assert.Equal(t, []recorded{
+			{"auth.token.revoked", "", `{"reason":"user_deleted","count":2}`},
+			{"auth.token.revoked", "", `{"reason":"user_deleted","type":"personal_access_token","count":1}`},
+			{"auth.token.revoked", "sess_1", `{"reason":"user_deleted"}`},
+			{"session.deleted", "sess_1", `{"reason":"user_deleted"}`},
+			{"team.membership.updated", "", `{"user_id":"user_1","team_id":"team_1","status":"removed"}`},
+			{"user.deleted", "", `{}`},
+		}, got)
 	})
 
 	// The revoke is keyed on the user alone, so a delete that matched no user

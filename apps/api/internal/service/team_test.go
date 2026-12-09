@@ -263,7 +263,7 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "ok",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
 			},
 		},
@@ -271,7 +271,7 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "already deactivated does not emit",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(false, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(nil, nil)
 				// InsertEvent must not be required; AnyTimes helper still allows zero calls.
 			},
 		},
@@ -279,14 +279,14 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "unknown team",
 			teamID: "missing",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "missing").Return(false, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "missing").Return(nil, nil)
 			},
 		},
 		{
 			name:   "deactivate fails",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(false, assert.AnError)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(nil, assert.AnError)
 			},
 			wantErr: domain.ErrInternal(assert.AnError),
 		},
@@ -296,7 +296,7 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "team that owns a project is refused",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(true, nil)
 				// No event: the transaction rolls back, so nothing is recorded.
 			},
@@ -306,7 +306,7 @@ func TestTeamService_Delete(t *testing.T) {
 			name:   "ownership lookup fails",
 			teamID: "team_1",
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, assert.AnError)
 			},
 			wantErr: domain.ErrInternal(assert.AnError),
@@ -320,7 +320,7 @@ func TestTeamService_Delete(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				lifecycleUser(s, "user_owner")
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(true, nil)
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
 				s.EXPECT().HasActiveTeamMember(gomock.Any(), "proj_1", "team_owner").Return(false, nil)
 				s.EXPECT().ListActiveAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeTeam, "team_owner").
@@ -334,7 +334,7 @@ func TestTeamService_Delete(t *testing.T) {
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				lifecycleUser(s, "user_owner")
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_owner").Return(true, nil)
-				s.EXPECT().DeactivateTeam(gomock.Any(), "proj_1", "team_1").Return(true, nil)
+				s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{}, nil)
 				s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
 				s.EXPECT().HasActiveTeamMember(gomock.Any(), "proj_1", "team_owner").Return(true, nil)
 			},
@@ -360,6 +360,54 @@ func TestTeamService_Delete(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+// Deactivating a team records its cascade from the rows the storage
+// changed: each membership it removed and each user it deactivated.
+func TestTeamService_DeleteRecordsTheCascade(t *testing.T) {
+	t.Parallel()
+	var events []*domain.Event
+	svc := newStrictTeamService(t, func(s *servicemocks.MockAllStatements) {
+		s.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			events = append(events, ev)
+			return nil
+		}).AnyTimes()
+		s.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.User]{}, nil)
+		s.EXPECT().DeactivateTeamCascade(gomock.Any(), "proj_1", "team_1").Return(&domain.TeamDeactivation{
+			RemovedMemberships: []domain.TeamMembership{
+				{TeamID: "team_1", UserID: "user_owned"},
+				{TeamID: "team_1", UserID: "user_other"},
+				{TeamID: "team_3", UserID: "user_gone"},
+			},
+			DeactivatedUserIDs: []string{"user_owned"},
+		}, nil)
+		s.EXPECT().HasActiveOwningTeamGrant(gomock.Any(), "team_1").Return(false, nil)
+	})
+
+	require.NoError(t, svc.Delete(t.Context(), "proj_1", "team_1"))
+
+	type recorded struct{ eventType, entityID, userID, payload string }
+	var got []recorded
+	for _, ev := range events {
+		r := recorded{eventType: string(ev.EventType), payload: string(ev.Payload)}
+		if ev.EntityID != nil {
+			r.entityID = *ev.EntityID
+		}
+		if ev.UserID != nil {
+			r.userID = *ev.UserID
+		}
+		got = append(got, r)
+	}
+	removed := func(teamID, userID string) recorded {
+		return recorded{"team.membership.updated", teamID, userID, `{"user_id":"` + userID + `","team_id":"` + teamID + `","status":"removed"}`}
+	}
+	assert.Equal(t, []recorded{
+		{eventType: "team.deactivated", entityID: "team_1", payload: "{}"},
+		removed("team_1", "user_owned"),
+		removed("team_1", "user_other"),
+		removed("team_3", "user_gone"),
+		{"user.deactivated", "user_owned", "user_owned", `{"reason":"team_deactivated"}`},
+	}, got)
 }
 
 func TestTeamService_List(t *testing.T) {

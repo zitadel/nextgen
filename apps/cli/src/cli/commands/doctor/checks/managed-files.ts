@@ -1,8 +1,5 @@
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
-
 import { loadPatchContext } from "@/cli/commands/doctor/patch-context";
-import { readIfReadable } from "@/lib/fs";
+import { Folder } from "@/lib/folder";
 import type { ConfigWiringStatus, EjectActions } from "@/lib/orca/patchers/types";
 import { updateScaffold } from "@/lib/sync/state";
 import type { ScaffoldFileClass, ScaffoldFileEntry, ScaffoldManifest } from "@/lib/sync/types";
@@ -210,6 +207,9 @@ export class ManagedFilesCheck implements SanityCheck {
    * entry whose file stays absent is dropped, and a path the repair newly
    * introduced is adopted with its class and on-disk hash, a conditional one
    * only when this repair wrote it.
+   *
+   * @param ctx - The project to repair.
+   * @returns Once the files are restored, or once the preview is made on a dry run.
    */
   async fix(ctx: CheckContext): Promise<void> {
     const manifest = await Orca.readManifest(ctx.cwd);
@@ -232,7 +232,7 @@ export class ManagedFilesCheck implements SanityCheck {
     if (!ctx.dryRun) {
       for (const boundary of boundaries) {
         if (boundary.disposition === "removable") {
-          await rm(join(ctx.cwd, boundary.retired), { force: true });
+          await Folder.of(ctx.cwd).remove(boundary.retired, { force: true });
           removed.push(boundary.retired);
         }
       }
@@ -240,7 +240,7 @@ export class ManagedFilesCheck implements SanityCheck {
     const conditional = new Set(actions.conditionalFiles ?? []);
     const conditionalAbsent: string[] = [];
     for (const path of conditional) {
-      if ((await readIfReadable(join(ctx.cwd, path))) === undefined) {
+      if ((await Folder.of(ctx.cwd).readIfReadable(path)) === undefined) {
         conditionalAbsent.push(path);
       }
     }
@@ -260,7 +260,7 @@ export class ManagedFilesCheck implements SanityCheck {
     }
     const conditionalWritten = new Set<string>();
     for (const path of conditionalAbsent) {
-      if ((await readIfReadable(join(ctx.cwd, path))) !== undefined) {
+      if ((await Folder.of(ctx.cwd).readIfReadable(path)) !== undefined) {
         conditionalWritten.add(path);
       }
     }
@@ -270,7 +270,7 @@ export class ManagedFilesCheck implements SanityCheck {
     const current = new Set(actions.markedFiles);
     const files: Record<string, ScaffoldFileEntry> = {};
     for (const [path, entry] of Object.entries(manifest.files)) {
-      const contents = await readIfReadable(join(ctx.cwd, path));
+      const contents = await Folder.of(ctx.cwd).readIfReadable(path);
       const retiredAndGone =
         contents === undefined && (!current.has(path) || conditional.has(path));
       if (retiredAndGone) {
@@ -288,7 +288,7 @@ export class ManagedFilesCheck implements SanityCheck {
       if (files[path] || (conditional.has(path) && !conditionalWritten.has(path))) {
         continue;
       }
-      const contents = await readIfReadable(join(ctx.cwd, path));
+      const contents = await Folder.of(ctx.cwd).readIfReadable(path);
       if (contents !== undefined && Orca.isManaged(contents)) {
         files[path] = {
           hash: Orca.scaffoldHash(contents),
@@ -317,6 +317,14 @@ type BoundaryConflict = {
   disposition: "removable" | "conflict";
 };
 
+/**
+ * Finds the retired alternates (an old request boundary's filename) that are still on disk.
+ *
+ * @param actions - What the patcher says the app holds, with its retired alternates.
+ * @param cwd - The project folder.
+ * @param manifest - The scaffold manifest, or `undefined` for an app that has none.
+ * @returns Each retired file found, with whether `--fix` may delete it.
+ */
 async function detectBoundaryConflicts(
   actions: EjectActions,
   cwd: string,
@@ -325,7 +333,7 @@ async function detectBoundaryConflicts(
   const conflicts: BoundaryConflict[] = [];
   for (const [current, retiredPaths] of Object.entries(actions.retiredAlternates ?? {})) {
     for (const retired of retiredPaths) {
-      const contents = await readIfReadable(join(cwd, retired));
+      const contents = await Folder.of(cwd).readIfReadable(retired);
       if (contents === undefined) {
         continue;
       }
@@ -375,6 +383,10 @@ async function probeConfigWiring(ctx: CheckContext): Promise<ReadonlyArray<Confi
  * later would go undetected. Until then the app stays on the template
  * fallback, whose presence checks keep enforcing the boundary. Best-effort:
  * an unreadable state file leaves the app in template mode, same as before.
+ *
+ * @param ctx - The project to record.
+ * @param patchCtx - The framework and renderer the repair used.
+ * @returns Once the manifest is written, or at once when it cannot be.
  */
 async function materializeManifest(
   ctx: CheckContext,
@@ -391,7 +403,7 @@ async function materializeManifest(
       if (conditional.has(path)) {
         continue;
       }
-      const contents = await readIfReadable(join(ctx.cwd, path));
+      const contents = await Folder.of(ctx.cwd).readIfReadable(path);
       if (contents !== undefined && Orca.isManaged(contents)) {
         marked.push(path);
       }
@@ -416,13 +428,20 @@ async function materializeManifest(
   }
 }
 
+/**
+ * Classifies each file the manifest records by comparing what is on disk to its recorded hash.
+ *
+ * @param cwd - The project folder.
+ * @param manifest - The scaffold manifest.
+ * @returns One row per recorded file, in manifest mode.
+ */
 async function evaluateManifest(
   cwd: string,
   manifest: ScaffoldManifest,
 ): Promise<{ mode: "manifest"; rows: ScaffoldFileRow[] }> {
   const rows: ScaffoldFileRow[] = [];
   for (const [path, entry] of Object.entries(manifest.files)) {
-    const contents = await readIfReadable(join(cwd, path));
+    const contents = await Folder.of(cwd).readIfReadable(path);
     rows.push({
       path,
       class: entry.class,
@@ -441,6 +460,10 @@ async function evaluateManifest(
  * files (e.g. the framework home page) are excluded — without a manifest
  * there is no way to know whether setup ever wrote them. Presence-only:
  * no recorded hash means `pristine` vs `edited` cannot be told apart.
+ *
+ * @param ctx - The project to inspect.
+ * @returns One row per expected file, in template mode, or `undefined` when the framework or
+ *   renderer cannot be resolved.
  */
 async function evaluateTemplates(
   ctx: CheckContext,
@@ -455,7 +478,7 @@ async function evaluateTemplates(
     if (conditional.has(path)) {
       continue;
     }
-    const contents = await readIfReadable(join(ctx.cwd, path));
+    const contents = await Folder.of(ctx.cwd).readIfReadable(path);
     rows.push({
       path,
       class: actions.fileClasses?.[path] ?? "presentation",
@@ -503,10 +526,17 @@ function stateFor(contents: string | undefined, hash: string | undefined): Scaff
   return Orca.scaffoldHash(contents) === hash ? "pristine" : "edited";
 }
 
+/**
+ * Names the files the manifest records that are no longer on disk.
+ *
+ * @param cwd - The project folder.
+ * @param manifest - The scaffold manifest.
+ * @returns The recorded paths with no file.
+ */
 async function missingManifestPaths(cwd: string, manifest: ScaffoldManifest): Promise<string[]> {
   const missing: string[] = [];
   for (const path of Object.keys(manifest.files)) {
-    if ((await readIfReadable(join(cwd, path))) === undefined) {
+    if ((await Folder.of(cwd).readIfReadable(path)) === undefined) {
       missing.push(path);
     }
   }

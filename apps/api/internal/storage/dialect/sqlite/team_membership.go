@@ -32,7 +32,7 @@ JOIN teams t ON t.project_id = m.project_id AND t.id = m.team_id`
 type teamMembershipStatements struct{ statement }
 
 func newTeamMembershipStatements(client queryExecutor) teamMembershipStatements {
-	return teamMembershipStatements{statement: statement{client: client}}
+	return teamMembershipStatements{client: client}
 }
 
 // CreateTeamMembership implements [service.TeamMembershipStatements].

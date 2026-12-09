@@ -424,8 +424,9 @@ func (c SchemaConfig) Validate() error {
 }
 
 type MasterKeyConfig struct {
-	// File is the path to a file which contains the RSA private key in either a
-	// JWK or a PEM file.
+	// File is the path to a file which contains the master key: an AES-256
+	// key as a JWK ({"kty":"oct",...}, the default), or a legacy RSA private
+	// key as a JWK or PEM.
 	//
 	// Not required when PrivateKey is provided.
 	// When PrivateKey is provided, File is ignored.
@@ -434,7 +435,11 @@ type MasterKeyConfig struct {
 	// encryption. Exactly one key must be marked for encryption, otherwise the
 	// application won't start.
 	UseForEncryption bool `mapstructure:"use_for_encryption"`
-	// PrivateKey is the RSA private key used to decrypt wrapped data.
-	// It may be provided as PEM (including OpenSSH) or as a private JWK.
+	// PrivateKey is the master key itself. An AES-256 key as a JWK
+	// ({"kty":"oct","k":...}) wraps with A256KW, which stays safe against a
+	// quantum computer, and is what generated keys use. A legacy RSA private
+	// key (PEM, including OpenSSH, or a private JWK) wraps with RSA-OAEP-256,
+	// which does not; the server warns while one encrypts. See
+	// docs/operations/encryption-keys.md.
 	PrivateKey string `mapstructure:"private_key"`
 }

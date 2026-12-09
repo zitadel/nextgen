@@ -1,5 +1,4 @@
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { frameworkCli } from "./framework-clis";
@@ -60,7 +59,7 @@ export class NuxtScaffolder extends AbstractCLIScaffolder {
       ],
       cwd,
     );
-    await rm(join(cwd, "app/app.vue"), { force: true });
-    await rm(join(cwd, "app.vue"), { force: true });
+    await Folder.of(cwd).remove("app/app.vue", { force: true });
+    await Folder.of(cwd).remove("app.vue", { force: true });
   }
 }

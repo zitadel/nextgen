@@ -85,7 +85,7 @@ func TestWriteAllowsThePagesInlineCodeAndNothingElse(t *testing.T) {
 
 	policy := rec.Header().Get(securityheaders.PolicyHeader)
 	directives := map[string]string{}
-	for _, directive := range strings.Split(policy, "; ") {
+	for directive := range strings.SplitSeq(policy, "; ") {
 		name, sources, _ := strings.Cut(directive, " ")
 		directives[name] = sources
 	}
