@@ -3,6 +3,18 @@
 package api
 
 // setDefaults set default value of fields.
+func (s *ApplicationAPI) setDefaults() {
+	{
+		val := bool(false)
+		s.ThirdParty.SetTo(val)
+	}
+	{
+		val := string("5m")
+		s.AccessTokenLifetime.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *Branding) setDefaults() {
 	{
 		val := BrandingLayout("centered")
