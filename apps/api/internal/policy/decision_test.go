@@ -101,16 +101,18 @@ func TestDecisionRules_Context(t *testing.T) {
 
 func TestCompileDecisionActions_Refuses(t *testing.T) {
 	cases := map[string]func(a *domain.DecisionAction){
-		"bad name":            func(a *domain.DecisionAction) { a.Name = "Refund" },
-		"bad context type":    func(a *domain.DecisionAction) { a.Context["amount"] = "int" },
-		"bad context key":     func(a *domain.DecisionAction) { a.Context["Amount"] = "number" },
-		"no rules":            func(a *domain.DecisionAction) { a.Rules = nil },
-		"bad decide":          func(a *domain.DecisionAction) { a.Rules[0].Decide = "maybe" },
-		"approvals on allow":  func(a *domain.DecisionAction) { a.Rules[0].Approvals = gu.Ptr(1) },
-		"zero approvals":      func(a *domain.DecisionAction) { a.Rules[1].Approvals = gu.Ptr(0) },
-		"too many approvals":  func(a *domain.DecisionAction) { a.Rules[1].Approvals = gu.Ptr(policy.MaxDecisionApprovals + 1) },
-		"duplicate rule":      func(a *domain.DecisionAction) { a.Rules[1].Name = "small" },
-		"unreachable rule":    func(a *domain.DecisionAction) { a.Rules = append(a.Rules, domain.DecisionRule{Name: "after", Decide: "allow"}) },
+		"bad name":           func(a *domain.DecisionAction) { a.Name = "Refund" },
+		"bad context type":   func(a *domain.DecisionAction) { a.Context["amount"] = "int" },
+		"bad context key":    func(a *domain.DecisionAction) { a.Context["Amount"] = "number" },
+		"no rules":           func(a *domain.DecisionAction) { a.Rules = nil },
+		"bad decide":         func(a *domain.DecisionAction) { a.Rules[0].Decide = "maybe" },
+		"approvals on allow": func(a *domain.DecisionAction) { a.Rules[0].Approvals = gu.Ptr(1) },
+		"zero approvals":     func(a *domain.DecisionAction) { a.Rules[1].Approvals = gu.Ptr(0) },
+		"too many approvals": func(a *domain.DecisionAction) { a.Rules[1].Approvals = gu.Ptr(policy.MaxDecisionApprovals + 1) },
+		"duplicate rule":     func(a *domain.DecisionAction) { a.Rules[1].Name = "small" },
+		"unreachable rule": func(a *domain.DecisionAction) {
+			a.Rules = append(a.Rules, domain.DecisionRule{Name: "after", Decide: "allow"})
+		},
 		"undeclared variable": func(a *domain.DecisionAction) { a.Rules[0].When = "context.total <= 500" },
 		"not bool":            func(a *domain.DecisionAction) { a.Rules[0].When = "context.amount" },
 		"syntax":              func(a *domain.DecisionAction) { a.Rules[0].When = "context.amount <=" },
