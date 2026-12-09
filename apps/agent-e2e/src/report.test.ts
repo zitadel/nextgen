@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { collectRuns, rates, renderMarkdown } from "./report.ts";
+import { cell, collectRuns, rates, renderMarkdown } from "./report.ts";
 
 const zitadelTurn = [
   JSON.stringify({
@@ -47,5 +47,16 @@ describe("the report", () => {
     const markdown = renderMarkdown(rows);
     expect(markdown).toContain("| b | opus | r1 | 1. s1 | pending |");
     expect(markdown).toContain("| opus | no | 3 | 67% | 33% |");
+  });
+});
+
+describe("a table cell", () => {
+  it("escapes backslashes before pipes, so a trailing backslash cannot unescape a pipe", () => {
+    expect(cell("a\\|b")).toBe("a\\\\\\|b");
+    expect(cell("ends with \\")).toBe("ends with \\\\");
+  });
+
+  it("keeps a cell on one line", () => {
+    expect(cell("one\r\ntwo\nthree\rfour")).toBe("one two three four");
   });
 });
