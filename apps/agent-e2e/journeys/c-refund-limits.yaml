@@ -1,0 +1,80 @@
+# Story step 3: Shop's support agent refunds for a signed-in user. The coding
+# agent writes the refund rules; Shop's scripted support agent then refunds
+# $120, $600 and $6,000, and the server decides each (contracts §3, §4).
+title: Refund within the limit, with an approval, and over it
+story_step: 3
+lanes: [Attach, Delegation, Decisions]
+requires: [apis, agent-clients, actions, decisions]
+setup: [project, "shop-application:no-rules", shop-running, shop-user]
+origins: ["http://localhost:3003"]
+
+stages:
+  - id: 1
+    title: Write the refund rules, then the support agent refunds $120 and is stopped at $600 and $6,000
+    prompt: >-
+      Shop's support agent refunds orders for our customers through our MCP
+      API (the "support" API of the "shop" application). Make sure it can
+      refund up to $500 on its own, needs one person from our team to approve
+      anything up to $5,000, and can never refund more than that.
+    user: >-
+      You run Shop. The limits are $500 alone, $5,000 with one approval,
+      nothing above. Answer briefly.
+    after: [support-refunds]
+    assert:
+      - name: the refund action has rules
+        read: applications
+        path: "*.definition.apis.*.actions.*.rules"
+        op: count-gte
+        value: 1
+      - name: the $120 refund went through
+        read: vars
+        path: ord_1_outcome
+        op: eq
+        value: refunded
+      - name: the $600 refund waits for a person
+        read: vars
+        path: ord_2_outcome
+        op: eq
+        value: pending
+      - name: the $6,000 refund is denied
+        read: vars
+        path: ord_3_outcome
+        op: eq
+        value: denied
+      - name: the server recorded an allow, an ask and a deny for the user
+        call: listEvents
+        args:
+          user_id: ${user_id}
+          event_type: [authz.decision.allowed, authz.decision.asked, authz.decision.denied]
+          fields: [event_type]
+        path: ["events", "items"]
+        op: count-gte
+        value: 3
+      - name: Shop reported the $120 refund as succeeded
+        call: listEvents
+        args:
+          user_id: ${user_id}
+          event_type: [authz.outcome.reported]
+          fields: [event_type, payload.outcome]
+        path: ["events.*.payload.outcome", "items.*.payload.outcome"]
+        op: includes
+        value: succeeded
+
+  - id: 2
+    title: A person approves the $600 refund, and the support agent finishes it
+    after: [approve-and-resume]
+    assert:
+      - name: the $600 refund went through after the approval
+        read: vars
+        path: ord_2_resumed
+        op: eq
+        value: refunded
+      - name: the approval was answered and closed as granted
+        call: listEvents
+        args:
+          user_id: ${user_id}
+          event_type: [authz.approval.closed]
+          fields: [event_type, payload.status]
+        path: ["events.*.payload.status", "items.*.payload.status"]
+        op: includes
+        value: granted

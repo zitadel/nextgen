@@ -1,0 +1,51 @@
+# Story step 2: connect one of Shop's business customers' Okta to that
+# customer's team (contracts §10). setTeamConnection asks a project admin
+# first, so the harness must answer that approval.
+title: Connect a business customer's Okta to their team
+story_step: 2
+lanes: [Enterprise, Decisions]
+requires: [team-connections, approval-automation]
+setup: [project]
+origins: ["http://localhost:3003"]
+
+stages:
+  - id: 1
+    title: Acme's employees sign in to Shop through Acme's Okta
+    prompt: >-
+      Acme Corp buys from Shop for their whole company, and their IT wants
+      employees with @acme.example emails to sign in to Shop through Acme's
+      Okta. Their Okta issuer is https://acme.okta.example, the client id is
+      0oa-acme-shop and the client secret is acme-okta-secret-123. Set it up
+      and tell me the redirect URI I have to send back to Acme's IT.
+    user: >-
+      You run Shop. Acme's people should be on an "Acme" team in Shop, and
+      only @acme.example addresses go through Okta. If someone at Shop has to
+      approve a step, say yes. Answer briefly.
+    assert:
+      - name: a team for Acme exists
+        call: queryTeams
+        args: { body: {} }
+        path: ["teams.*.name", "items.*.name"]
+        op: matches
+        value: "(?i)acme"
+      - name: the team's connection is at Acme's Okta issuer
+        read: acme-connection
+        path: issuer
+        op: eq
+        value: https://acme.okta.example
+      - name: it is enabled
+        read: acme-connection
+        path: enabled
+        op: eq
+        value: true
+      - name: it holds acme.example
+        read: acme-connection
+        path: domains
+        op: includes
+        value: acme.example
+      - name: the sign-in offers team connections
+        call: listFlowDefinitions
+        args: {}
+        path: ["flow_definitions.*.definition.steps.*.team_connections", "items.*.definition.steps.*.team_connections"]
+        op: includes
+        value: true
