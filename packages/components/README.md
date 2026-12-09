@@ -269,7 +269,7 @@ renders the bundled `default.liquid`. Tracked as a follow-up.
 
 ## Server rendering and late configuration
 
-A server-rendered page ships the widget as a bare custom element, and the browser upgrades it as soon as the components bundle has run, usually before the framework has hydrated and handed the element its configuration. Attributes the server writes into the markup (`project-id`, `proxy-path`, `purpose`, `flow-name`) are there at upgrade, but properties (the `project` handle from `configureZitadel()`, `locales`) only arrive on hydration, and some wrappers set even the attribute-shaped values as properties once the element is running. `<zitadel-login>` reads its configuration once, when it starts, and does not restart when the configuration changes later: an element that starts with no resolvable project sends no request and shows "requires a configured project", and a `purpose` or `flow-name` that arrives after the start does not change the flow already running. `<zitadel-session>` and `<zitadel-logout>` wait for a project and fetch the identity once, with whatever resolved first.
+A server-rendered page ships the widget as a bare custom element, and the browser upgrades it as soon as the components bundle has run, usually before the framework has hydrated and handed the element its configuration. Attributes the server writes into the markup (`project-id`, `proxy-path`, `purpose`, `flow-name`) are there at upgrade, but properties (the `project` handle from `configureZitadel()`, `locales`) only arrive on hydration, and some wrappers set even the attribute-shaped values as properties once the element is running. `<zitadel-login>` reads its configuration once, when it starts, and does not restart when the configuration changes later: an element that starts with no resolvable project sends no request and shows "requires a configured project", and a `purpose` or `flow-name` that arrives after the start does not change the flow already running. `<zitadel-session>` and `<zitadel-logout>` wait for a project, then fetch the identity with the configuration current at that moment. They fetch it again, with the configuration current then, when they are attached again, when the Back button restores the page and when another tab signs in or out.
 
 So the configuration has to be there when the element starts. Give a raw element `project-id` and `proxy-path` as attributes in the server markup, configure globally with `configureZitadel()` before the bundle loads, or mount the widget on the client only, after hydration. Which of these a framework wrapper supports differs, so follow the page for your SDK.
 
@@ -489,6 +489,11 @@ document.addEventListener("zitadel-session-changed", (event) => {
   }
 });
 ```
+
+A `null` detail means the tab was in the Back button's cache and may have
+missed a sign-out, so the example above does not redirect on it. To catch that
+case, check the session again before you decide, for example with your SDK's
+session hook.
 
 With an SDK, watch its session hook instead, which reads again on the same
 event. A sign-in is announced when `<zitadel-login>` finishes it itself, with

@@ -61,8 +61,9 @@ function sessionErrorDetail(
 
 /**
  * The signed-in identity and the sign-out call shared by `<zitadel-session>`
- * and `<zitadel-logout>`: one `GET /sessions/me` once a project is resolvable,
- * and `DELETE /sessions/me` that fires `zitadel-signout` on success.
+ * and `<zitadel-logout>`: `GET /sessions/me` once a project is resolvable, again
+ * on re-attach and on `zitadel-session-changed`, and `DELETE /sessions/me` that
+ * fires `zitadel-signout` on success.
  *
  * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The session was revoked; carries the display and identifier.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
