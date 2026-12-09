@@ -342,6 +342,39 @@ func TestPrepareServerLeavesThePurgeToTheCronJob(t *testing.T) {
 	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret leaves the environment once it is on disk")
 }
 
+// Off Vercel no cron job calls the server: without CRON_SECRET it purges and
+// drains jobs itself, and with it waits for the calls as on Vercel.
+func TestPrepareServerOffVercelRunsThePurgeWithoutACronSecret(t *testing.T) {
+	for secret, want := range map[string]string{"": "", testCronSecret: testCronSecret} {
+		dataDir := t.TempDir()
+		setLauncherEnv(t, dataDir)
+		t.Setenv("VERCEL", "")
+		t.Setenv("NEXTGEN_DEPLOYMENT_ENV", "production")
+		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+		t.Setenv("NEXTGEN_SERVER_PUBLIC_BASE", "https://api.example.test")
+		t.Setenv("CRON_SECRET", secret)
+
+		_, err := prepareServer(nil)
+		require.NoError(t, err)
+
+		raw, err := os.ReadFile(filepath.Join(dataDir, "nextgen.yaml"))
+		require.NoError(t, err)
+		var config struct {
+			Events struct {
+				Retention struct {
+					TriggerSecret string `yaml:"trigger_secret"`
+				} `yaml:"retention"`
+			} `yaml:"events"`
+			Jobs struct {
+				TriggerSecret string `yaml:"trigger_secret"`
+			} `yaml:"jobs"`
+		}
+		require.NoError(t, yaml.Unmarshal(raw, &config))
+		assert.Equal(t, want, config.Events.Retention.TriggerSecret)
+		assert.Equal(t, want, config.Jobs.TriggerSecret)
+	}
+}
+
 func TestPrepareServerServesAPreviewFromItsOwnDatabase(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 	t.Setenv("VERCEL_ENV", "preview")

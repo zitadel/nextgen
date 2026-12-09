@@ -41,7 +41,11 @@ Vercel defaults: the server reads its container's limits, keeps its own
 idle timeout, writes a request's audit event after the response, exports
 logs over OTLP like spans and metrics when an endpoint is set, and sends
 nothing to Vercel's Datadog intake for `DD_API_KEY` (point
-`OTEL_EXPORTER_OTLP_ENDPOINT` at the Datadog agent instead). It mints its own
+`OTEL_EXPORTER_OTLP_ENDPOINT` at the Datadog agent instead). No cron job
+calls it there, so without `CRON_SECRET` the server drains its background
+jobs and purges expired audit events itself; with it, something must call
+`/cron/jobs` and `/cron/events-retention` (and each under `/<cell>/`) with
+the secret as bearer token, as `vercel.json` schedules them. It mints its own
 request IDs, migrates production from whatever image runs it (the check
 that production deploys from its branch is Vercel's), and serves the
 console only when the image embeds it (`build-launcher.sh` builds without;

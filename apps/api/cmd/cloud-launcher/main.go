@@ -669,10 +669,11 @@ func parseServing(env string) (*serving, error) {
 		s.adminID = admin.Header.ID
 	}
 
-	// Without it a deployment would never purge or drain jobs: the cron jobs
-	// are the only callers, and the server refuses a call without the secret.
+	// Without it a Vercel deployment would never purge or drain jobs: the
+	// cron jobs are the only callers, and the server refuses a call without
+	// the secret. Off Vercel the server runs both itself unless it is set.
 	s.cronSecret = os.Getenv("CRON_SECRET")
-	if s.cronSecret == "" && deployed(env) {
+	if s.cronSecret == "" && deployed(env) && onVercel() {
 		return nil, fmt.Errorf("CRON_SECRET must be set for a %s deployment: the cron jobs that purge expired audit events and drain due background jobs authenticate with it", env)
 	}
 	if s.cronSecret != "" {
