@@ -30,8 +30,8 @@ const (
 	probeEvery     = time.Second
 	probeTimeout   = 1500 * time.Millisecond
 	probeFresh     = time.Second
-	// primaryProbeTimeout allows a new connection across regions (TLS from
-	// Singapore to Virginia takes several round trips).
+	// primaryProbeTimeout allows a new connection across regions (TLS
+	// takes several round trips).
 	primaryProbeTimeout = 5 * time.Second
 	// primaryProbeEvery is how often an instance reads the primary's beat in
 	// the background: one cross-region read per instance every few seconds.

@@ -309,7 +309,7 @@ var projectAccess = resourceAccess{
 	denied:    domain.ErrProjectPermissionDenied,
 }
 
-// resourceAccessStmts is the statement surface requireResourceAccess needs.
+// resourceAccessStmts is the statement surface requireResourceAccessAmong needs.
 type resourceAccessStmts interface {
 	service.AuthzResolverStatements
 	service.ResourceScopeStatements
@@ -384,10 +384,6 @@ func lookupResourceScope(ctx context.Context, stmts resourceAccessStmts, project
 		}
 	}
 	return stmts.GetResourceScope(ctx, resourceID)
-}
-
-func requireResourceAccess(ctx context.Context, stmts resourceAccessStmts, projectHint, resourceID string, res resourceAccess, op accessOp) (string, error) {
-	return requireResourceAccessAmong(ctx, stmts, projectHint, []string{resourceID}, res, op)
 }
 
 // requireResourceAccessAmong checks access to a resource that may be indexed
@@ -946,26 +942,6 @@ func mapAuthzDecisionAfterRSI(dec resolver.Decision, res resourceAccess) error {
 	default:
 		return res.readMiss()
 	}
-}
-
-// withAuthzListFilter attaches the EXISTS list predicate using the same
-// CheckParams builder as resolver.Check (including ConstraintTeamID).
-func withAuthzListFilter(ctx context.Context, r *resolver.Resolver, stmts service.AuthzResolverStatements, projectID string, kind domain.ResourceKind, op accessOp) (context.Context, error) {
-	params, err := authzListFilterParams(ctx, r, stmts, projectID, op)
-	if err != nil {
-		return ctx, err
-	}
-	// On a cell the person's grants are the control plane's: the filter
-	// narrows by the scopes it names instead of the local grant tables.
-	scopes, err := resolver.ListFilterScopes(ctx, params)
-	if err != nil {
-		return ctx, domain.ErrInternal(err).WithMessage("authz grant scopes lookup failed")
-	}
-	return service.WithAuthzListFilter(ctx, service.AuthzListFilter{
-		AuthzCheckParams: params,
-		ResourceKind:     kind,
-		Scopes:           scopes,
-	}), nil
 }
 
 // authzListFilterParams are the check parameters a list filter narrows a

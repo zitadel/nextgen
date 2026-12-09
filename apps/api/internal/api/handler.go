@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
 	"sync/atomic"
 
@@ -70,9 +69,6 @@ type Handler struct {
 	// cell is this server's cell layer (see WithCell); nil is a server
 	// without cells.
 	cell *cell.Runtime
-	// residencyOf answers a project's residency in place of the cell layer;
-	// tests set it.
-	residencyOf func(ctx context.Context, projectID string) api.OptResidencyID
 }
 
 // WithCell gives the handler its server's cell layer: where projects are
