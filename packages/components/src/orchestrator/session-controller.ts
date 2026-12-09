@@ -168,7 +168,8 @@ export class SessionController implements ReactiveController {
    * The revoke is sent whatever the identity read found, since the cookie may
    * have changed since: a session that is already gone, or one of another
    * project that the server refuses to revoke, leaves nobody signed in here, so
-   * sign-out completes and the other project's session stays. Once revoked, a
+   * sign-out completes and the other project's session stays. Other tabs are
+   * told only when no session of this project is left. Once revoked, a
    * read still running is stopped, so its answer cannot show the user again.
    *
    * @param onRevoked - Called once the session is revoked, before
@@ -180,9 +181,10 @@ export class SessionController implements ReactiveController {
     this.errorMessage = "";
     this.host.requestUpdate();
 
+    let ended: boolean;
     try {
       const { client, project } = this.resolve();
-      await revokeSession(client, project.projectId);
+      ended = await revokeSession(client, project.projectId);
     } catch (error) {
       const detail = sessionErrorDetail(error, "signout");
       this.errorMessage = detail.message;
@@ -194,7 +196,9 @@ export class SessionController implements ReactiveController {
 
     this.stopRead();
     onRevoked?.();
-    SessionBroadcast.shared()?.announce("signed-out");
+    if (ended) {
+      SessionBroadcast.shared()?.announce("signed-out");
+    }
     await emit(
       this.host,
       "zitadel-signout",

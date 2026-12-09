@@ -469,6 +469,23 @@ describe("<zitadel-session>", () => {
     await expect.poll(() => otherTab.heard).toEqual([{ change: "signed-out" }]);
   });
 
+  it("tells the other tabs nothing when the session belongs to another project", async ({
+    otherTab,
+  }) => {
+    revokeStatus = 403;
+    const element = mount();
+    await flush(element);
+    const signedOut = new Promise((resolve) => {
+      element.addEventListener("zitadel-signout", resolve, { once: true });
+    });
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await signedOut;
+    await otherTab.caughtUp();
+
+    expect(otherTab.heard).toEqual([]);
+  });
+
   it("tells the other tabs nothing when the sign-out fails", async ({ otherTab }) => {
     revokeStatus = 500;
     const element = mount();

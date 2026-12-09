@@ -7113,7 +7113,7 @@
           "name": "revokeSession",
           "return": {
             "type": {
-              "text": "Promise<void>"
+              "text": ""
             }
           },
           "parameters": [
@@ -7121,13 +7121,15 @@
               "name": "client",
               "type": {
                 "text": "ZitadelClient"
-              }
+              },
+              "description": "The API client to send the calls with."
             },
             {
               "name": "projectId",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The project whose session to revoke."
             }
           ],
           "description": "Revokes the current session (`DELETE /sessions/me`) with credentials. The\nserver deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.\nSign-out is a write, so it carries the session's CSRF token (ADR 053 §5),\nread first from `GET /sessions/me/csrf` and sent on this one request only:\nthe element shares the page with the host app's own API client.\n\nBoth calls name the element's project. Two refusals leave nothing of this\napp's to revoke, so the call resolves: a session that is already gone, signed\nout in another tab or expired (`401 auth.unauthorized`), and a session of\nanother project on the same server (`403 sess.project_mismatch`), which stays\nlive and keeps its cookie. Any other failure rejects."
@@ -9481,7 +9483,7 @@
                   "description": "Called once the session is revoked, before\n`zitadel-signout` fires; `<zitadel-logout>` uses it to close its menu."
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays. Once revoked, a\nread still running is stopped, so its answer cannot show the user again."
+              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays. Other tabs are\ntold only when no session of this project is left. Once revoked, a\nread still running is stopped, so its answer cannot show the user again."
             },
             {
               "kind": "method",

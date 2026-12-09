@@ -152,8 +152,14 @@ export async function getSession(
  * out in another tab or expired (`401 auth.unauthorized`), and a session of
  * another project on the same server (`403 sess.project_mismatch`), which stays
  * live and keeps its cookie. Any other failure rejects.
+ *
+ * @param client - The API client to send the calls with.
+ * @param projectId - The project whose session to revoke.
+ * @returns `true` once no session of this project is left, `false` when the
+ *   cookie holds another project's session, which stays.
+ * @throws {ApiError} When the revoke fails for any other reason.
  */
-export async function revokeSession(client: ZitadelClient, projectId: string): Promise<void> {
+export async function revokeSession(client: ZitadelClient, projectId: string): Promise<boolean> {
   const params = projectId ? { project_id: projectId } : undefined;
   try {
     const { csrf_token } = await getMySessionCsrfToken(client, params, apiRequestInit);
@@ -161,10 +167,14 @@ export async function revokeSession(client: ZitadelClient, projectId: string): P
       ...apiRequestInit,
       headers: { [CSRF_HEADER]: csrf_token },
     });
+    return true;
   } catch (error) {
     const code = apiErrorCode(error);
-    if (code === "auth.unauthorized" || code === "sess.project_mismatch") {
-      return;
+    if (code === "auth.unauthorized") {
+      return true;
+    }
+    if (code === "sess.project_mismatch") {
+      return false;
     }
     throw error;
   }
