@@ -114,14 +114,25 @@ prefixed form in `example:` fields, never the retired dictionary slug
 - Name a resource's own ID `id`. A session, auth attempt, challenge and passkey
   registration use `session_id`, `attempt_id`, `challenge_id`, `registration_id`.
 
-## CLI commands — `x-zitadel-cli`
+## Who calls an operation — `x-zitadel-surface`
 
-An operation the `zitadel` CLI runs names its command in `x-zitadel-cli`, on
-the line after its `operationId` (`x-zitadel-cli: user create`); the API
-reference shows it beside the samples. The CLI's
-[`api-coverage` test](../../../../apps/cli/tests/unit/cli/commands/api-coverage.test.ts)
-fails until every command names exactly one operation it calls, and on a name
-no command answers to.
+Agents configure a project through the MCP endpoint, whose tools are this
+spec's operations; the public API reference shows only what an app, a backend
+or CI calls at runtime.
+
+- Mark an operation of that HTTP API `x-zitadel-surface: runtime`, after its
+  `operationId`; `apps/docs/scripts/bundle-openapi.mjs` publishes only those.
+- Mark the machinery behind the login config (releases, deployments, the
+  per-kind publish operations) `x-zitadel-surface: engine`; the MCP endpoint
+  offers no tool for it (`internal/mcp/catalog.go`).
+- Leave the key off an operation an agent calls through MCP and no app calls.
+- `x-zitadel-cli` is left from the removed CLI and names no command.
+
+## Tool input for agents — `x-zitadel-agent-schema`
+
+`x-zitadel-agent-schema: shallow` cuts a tool's input schema below two levels
+to stubs (type and description), for a body too large to send whole; its
+description must name the skill that holds the full shape.
 
 ## Destructive operations — `x-zitadel-destructive`
 

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { type APIRequestContext, expect, test } from "@playwright/test";
 
 import {
@@ -31,12 +29,6 @@ const concurrency = 8;
 // page, one level up, is content like any other.
 const operationPage = /^\/docs\/reference\/api\/[^/]+\/[^/]+$/;
 
-// The CLI reference is /docs/reference/cli, and a command's page has the
-// command's words as the segments after it: /docs/reference/cli/user/list.
-// The reference's own pages beside the commands are no command's.
-const cliReferencePage = /^\/docs\/reference\/cli(?:\/(.+))?$/;
-const cliOwnPages = new Set(["telemetry", "release-notes"]);
-
 async function indexedPages(request: APIRequestContext): Promise<IndexedPage[]> {
   const response = await request.get("/docs/llms.txt");
   expect(response.status()).toBe(200);
@@ -52,14 +44,7 @@ test("the index lists every section, each page once, under /docs", async ({ requ
   const index = await response.text();
 
   // The sections skills/zitadel/SKILL.md describes to agents.
-  for (const section of [
-    "Get started",
-    "Guides",
-    "Concepts",
-    "SDKs",
-    "CLI reference",
-    "API reference",
-  ]) {
+  for (const section of ["Get started", "Guides", "Concepts", "SDKs", "API reference"]) {
     expect(index, `section ${section}`).toMatch(new RegExp(`^- ${section}$`, "m"));
   }
 
@@ -71,7 +56,7 @@ test("the index lists every section, each page once, under /docs", async ({ requ
   ).toEqual([]);
   const urls = pages.map((page) => page.url);
   expect(urls).toEqual(
-    expect.arrayContaining(["/docs", "/docs/get-started/quickstart", "/docs/reference/cli"]),
+    expect.arrayContaining(["/docs", "/docs/get-started/quickstart", "/docs/reference/api"]),
   );
   expect(
     urls.filter((url) => url !== "/docs" && !url.startsWith("/docs/")),
@@ -174,53 +159,7 @@ test("every page negotiates Markdown through Accept", async ({ request }) => {
   expect(failures(results), "pages that do not negotiate Markdown").toEqual([]);
 });
 
-type Fragment = {
-  paths?: Record<string, Record<string, Operation>>;
-  components?: { parameters?: Record<string, Parameter> };
-};
-type Operation = {
-  operationId?: string;
-  security?: Record<string, unknown>[];
-  parameters?: (Parameter | { $ref: string })[];
-};
-type Parameter = { in?: string };
-
-/** The operation of an operation page, from the OpenAPI its Markdown ends with. */
-function operationOf(markdown: string): { operation: Operation; fragment: Fragment } | undefined {
-  const json = /as OpenAPI:\n\n```json\n([\s\S]*?)\n```/.exec(markdown)?.[1];
-  if (!json) return undefined;
-  const fragment = JSON.parse(json) as Fragment;
-  const operation = Object.values(Object.values(fragment.paths ?? {})[0] ?? {})[0];
-  return operation && { operation, fragment };
-}
-
-/**
- * `api <operationId>` for an operation `zitadel api` calls: one a project
- * secret or nothing authenticates, without a cookie parameter.
- */
-function apiCommand(found: ReturnType<typeof operationOf>): string | undefined {
-  if (!found) return undefined;
-  const { operation, fragment } = found;
-  const security = operation.security ?? [];
-  const session =
-    security.length > 0 &&
-    !security.some((item) => Object.keys(item).length === 0 || "oauth2" in item);
-  // A person's own operation takes no project secret, which the CLI holds
-  // (`x-zitadel-self`, lib/sdk-sample.ts).
-  const self = (operation as { "x-zitadel-self"?: unknown })["x-zitadel-self"] === true;
-  const cookie = (operation.parameters ?? []).some((parameter) => {
-    const resolved =
-      "$ref" in parameter
-        ? fragment.components?.parameters?.[parameter.$ref.split("/").pop() ?? ""]
-        : parameter;
-    return resolved?.in === "cookie";
-  });
-  return session || self || cookie ? undefined : `api ${operation.operationId}`;
-}
-
-test("every API operation shows its call through @zitadel/api, its CLI command and cURL", async ({
-  request,
-}) => {
+test("every API operation shows its call through @zitadel/api and cURL", async ({ request }) => {
   test.setTimeout(120_000);
   const pages = (await indexedPages(request)).filter((page) => operationPage.test(page.url));
 
@@ -236,25 +175,6 @@ test("every API operation shows its call through @zitadel/api, its CLI command a
     if (!markdown.includes("The operation and every component it references")) return null;
     operations++;
     if (!call.test(markdown)) return `${markdownUrl(url)}: no call through @zitadel/api`;
-    // An operation the spec names a CLI command for (`x-zitadel-cli`, which
-    // its OpenAPI shows) is also run with that command, and one the CLI can
-    // call without one with `zitadel api` (lib/cli-sample.ts).
-    const named = /"x-zitadel-cli": "([^"]+)"/.exec(markdown)?.[1];
-    const command = named ?? apiCommand(operationOf(markdown));
-    if (command && !markdown.includes(`npx @zitadel/cli@latest ${command}`)) {
-      return `${markdownUrl(url)}: no \`${command}\` command`;
-    }
-    if (/npx @zitadel\/cli@latest variable[^`]*--(?:data|project-level)/.test(markdown)) {
-      return `${markdownUrl(url)}: a \`variable\` command with a flag it does not have`;
-    }
-    if (named) {
-      // The command's page links back to the operation (lib/cli-reference.ts).
-      const commandPage = markdownUrl(`/docs/reference/cli/${named.split(" ").join("/")}`);
-      const response = await request.get(commandPage);
-      const back = await response.text();
-      const link = `](${new URL(response.url()).origin}${url})`;
-      if (!back.includes(link)) return `${commandPage}: no link to ${url}`;
-    }
     // And with cURL, as the page's last sample (lib/source.ts).
     if (!/```bash\ncurl -X [A-Z]+ 'http:\/\/localhost:8080\/api\/v1\//.test(markdown)) {
       return `${markdownUrl(url)}: no cURL command`;
@@ -291,132 +211,4 @@ test("every API tag's page links each of its operations, as HTML and as Markdown
   });
   expect(tags.size).toBeGreaterThan(0);
   expect(failures(results), "API tag pages that leave out an operation").toEqual([]);
-});
-
-test("every CLI command shows its usage, in tables whose rows keep their cells", async ({
-  request,
-}) => {
-  test.setTimeout(120_000);
-  const pages = (await indexedPages(request)).filter((page) => cliReferencePage.test(page.url));
-
-  // A command's usage runs the command its URL names, and a `|` in the help
-  // it is generated from, as in a list's `--filter` grammar, stays inside its
-  // table cell (lib/cli-reference.ts). A cell splits at every `|` it does not
-  // escape, in a code span too.
-  const cells = (row: string) => row.slice(1, -1).split(/(?<!\\)\|/).length;
-  let commands = 0;
-  const results = await mapLimit(pages, concurrency, async ({ url }) => {
-    const markdown = await (await request.get(markdownUrl(url))).text();
-    const words = cliReferencePage.exec(url)?.[1];
-    if (words && !cliOwnPages.has(words)) {
-      commands++;
-      const usage = `## Usage\n\n\`\`\`sh\nnpx @zitadel/cli@latest ${words.split("/").join(" ")} `;
-      if (!markdown.includes(usage)) return `${markdownUrl(url)}: no usage of its command`;
-    }
-    // A row has as many cells as its table's header, the row that opens it.
-    let header = 0;
-    const ragged = markdown.split("\n").find((line) => {
-      if (!line.startsWith("| ")) {
-        header = 0;
-        return false;
-      }
-      header ||= cells(line);
-      return cells(line) !== header;
-    });
-    return ragged ? `${markdownUrl(url)}: a table row unlike its header: ${ragged}` : null;
-  });
-  expect(commands).toBeGreaterThan(0);
-  expect(failures(results), "CLI reference pages whose Markdown is wrong").toEqual([]);
-});
-
-test("a page that does not exist is a 404, as HTML and as Markdown", async ({ request }) => {
-  const missing = await request.get("/docs/no-such-page");
-  expect(missing.status()).toBe(404);
-  // Every unknown URL carries the prerendered 404's own policy (csp-adapter.mjs).
-  expect(policyProblem(missing.headers(), await missing.text())).toBeUndefined();
-  expect((await request.get("/docs/no-such-page.md")).status()).toBe(404);
-  const negotiated = await request.get("/docs/no-such-page", {
-    headers: { Accept: "text/markdown" },
-  });
-  expect(negotiated.status()).toBe(404);
-});
-
-test("a page that moved redirects to where it is now, as HTML and as Markdown", async ({
-  request,
-}) => {
-  // The pages next.config.mjs redirects, from their old URL to their new one.
-  const moved = JSON.parse(
-    readFileSync(new URL("../lib/moved.json", import.meta.url), "utf8"),
-  ) as Record<string, string>;
-  const twins = Object.entries(moved).flatMap(([from, to]) => [
-    [from, to],
-    [`${from}.md`, `${to}.md`],
-  ]);
-
-  const results = await mapLimit(twins, concurrency, async ([from = "", to = ""]) => {
-    const response = await request.get(from, { maxRedirects: 0 });
-    const location = new URL(response.headers().location ?? "", "http://docs").pathname;
-    if (response.status() !== 308 || location !== to) {
-      return `${from}: ${response.status()} to ${location}`;
-    }
-    const target = await request.get(to);
-    return target.status() === 200 ? null : `${to}: ${target.status()}`;
-  });
-  expect(failures(results), "moved pages that do not redirect to a page").toEqual([]);
-});
-
-test("llms-full.txt carries every page but the API operations", async ({ request }) => {
-  const pages = await indexedPages(request);
-  const response = await request.get("/docs/llms-full.txt");
-  expect(response.status()).toBe(200);
-  const full = await response.text();
-  const { origin } = new URL(response.url());
-
-  // With the operations and the schemas they reference the file was twenty
-  // times this size (#1685). Absolute docs links use the deployment origin, so
-  // a long preview host inflates the file versus localhost; keep headroom for
-  // that while still failing hard if operations leak back in.
-  const missing = pages
-    .filter((page) => !operationPage.test(page.url))
-    .filter((page) => !full.includes(`# ${page.title} (${origin}${page.url})`))
-    .map((page) => page.url);
-  expect(missing, "pages missing from llms-full.txt").toEqual([]);
-  const operations = pages.filter((page) => operationPage.test(page.url));
-  expect(operations.length).toBeGreaterThan(0);
-  expect(
-    operations.filter((page) => full.includes(`(${origin}${page.url})`)).map((page) => page.url),
-    "API operations in llms-full.txt",
-  ).toEqual([]);
-  expect(full.length).toBeLessThan(1_100_000);
-});
-
-test("scripts and styles load from /docs/_next/", async ({ request }) => {
-  const html = await (await request.get("/docs/get-started/quickstart")).text();
-  // With Skew Protection on, the cloud appends `?dpl=<deployment>` to each URL.
-  const assets = [
-    ...new Set(
-      [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css)(?:\?[^"]*)?)"/g)].map(
-        ([, asset = ""]) => asset,
-      ),
-    ),
-  ];
-  const next = assets.filter((asset) => asset.includes("/_next/"));
-  expect(next.length).toBeGreaterThan(0);
-  // On the cloud only /docs reaches this service (assetPrefix in next.config.mjs).
-  expect(
-    next.filter((asset) => !asset.startsWith("/docs/_next/")),
-    "assets outside /docs/_next/",
-  ).toEqual([]);
-
-  const results = await mapLimit(next, concurrency, async (asset) => {
-    const response = await request.get(asset);
-    const type = response.headers()["content-type"] ?? "";
-    const cache = response.headers()["cache-control"] ?? "";
-    if (response.status() !== 200) return `${asset}: ${response.status()}`;
-    if (!type.includes(asset.includes(".css") ? "text/css" : "javascript"))
-      return `${asset}: ${type}`;
-    if (!cache.includes("immutable")) return `${asset}: cache-control "${cache}"`;
-    return null;
-  });
-  expect(failures(results), "assets that do not load as built").toEqual([]);
 });

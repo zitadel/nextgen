@@ -9,6 +9,14 @@ type AddProjectOriginParams struct {
 	ProjectID ProjectID
 }
 
+// ApplyLoginConfigParams is parameters of applyLoginConfig operation.
+type ApplyLoginConfigParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // BuildReleaseParams is parameters of buildRelease operation.
 type BuildReleaseParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -223,7 +231,8 @@ type GetApplicationParams struct {
 	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
-	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns.
+	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns or
+	// `queryApplications` lists.
 	ApplicationID string
 }
 
@@ -274,7 +283,8 @@ type GetEventParams struct {
 
 // GetFlowDefinitionParams is parameters of getFlowDefinition operation.
 type GetFlowDefinitionParams struct {
-	// The `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns.
+	// The `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns, that `listFlowDefinitions`
+	// lists, or a flow's `revision_id` in the login config.
 	FlowDefinitionID string
 }
 
@@ -328,6 +338,14 @@ type GetInvitationParams struct {
 	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
 	// or `listInvitations` (`GET /invitations`) lists.
 	InvitationID InvitationID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
+// GetLoginConfigParams is parameters of getLoginConfig operation.
+type GetLoginConfigParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
 	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
@@ -1236,7 +1254,8 @@ type RotateApplicationClientSecretParams struct {
 	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
-	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns.
+	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns or
+	// `queryApplications` lists.
 	ApplicationID string
 }
 
@@ -1281,6 +1300,14 @@ type SubmitFlowStepParams struct {
 	// External sign-in above). Browsers send it automatically on the fetch POST; no client action is
 	// required.
 	Origin OptURI `json:",omitempty,omitzero"`
+}
+
+// UndoLoginConfigParams is parameters of undoLoginConfig operation.
+type UndoLoginConfigParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
 }
 
 // UpdateMyUserParams is parameters of updateMyUser operation.

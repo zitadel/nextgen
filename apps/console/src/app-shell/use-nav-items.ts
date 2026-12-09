@@ -1,5 +1,5 @@
 import type { AnyRoute } from "@tanstack/react-router";
-import { useMatch, useRouter, useSearch } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 
 import { usePlatformAccess } from "@/features/platform/access";
 import { withoutTrailingSlash } from "@/lib/base-path";
@@ -100,22 +100,6 @@ export function useSettingsListItems(): NavItem[] {
   const project = useNavItems("project-settings");
   const platform = usePlatformAccess();
   return platform ? [...project.map((item) => ({ ...item, project: platform })), ...addon] : addon;
-}
-
-/**
- * The entry a screen was opened from while Projects asks for a project first:
- * the one `?next=` names on Projects (`/teams?status=…` → Teams, and a screen
- * beneath an entry, `/users/usr_1`, → Users). The page names it, as the person
- * asked for that screen rather than for Projects.
- * `undefined` anywhere else, and for a `next` no entry holds.
- */
-export function useRequestedNavItem(items: NavItem[]): NavItem | undefined {
-  const onProjects = useMatch({ from: "/_authed/projects/", shouldThrow: false });
-  const next = useSearch({ strict: false, select: (search) => search.next });
-  if (!onProjects || !next) return undefined;
-  // `next` is router-relative and sanitized on the way in (`sanitizeNextPath`).
-  const { pathname } = new URL(next, "http://console.invalid");
-  return navItemFor(items, pathname);
 }
 
 /**

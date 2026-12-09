@@ -256,9 +256,9 @@ func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool,
 // URL with no wildcard. A `preview` pattern may include a single DNS-label wildcard.
 //
 // While the project has no patterns, it admits no origin except a loopback origin, so the first
-// pattern you add opens it to the origins that pattern matches. Admitting an origin is not serving it:
-// a new `primary` origin answers `rel.not_deployed` until the next deploy to primary
-// (`zitadel deploy`).
+// pattern you add opens it to the origins that pattern matches. A new `primary` origin serves the
+// project's login config as soon as the call returns; a `preview` origin serves nothing until
+// something is deployed to it.
 //
 // Adding a pattern that already exists with the same kind is idempotent and answers `201` with the
 // stored origin. If the pattern exists with the other kind, the request is refused with
@@ -473,6 +473,228 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 	}
 
 	if err := encodeAddProjectOriginResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleApplyLoginConfigRequest handles applyLoginConfig operation.
+//
+// Changes the project's login config and makes it live on every origin of the project, in one call.
+// There is no build and no deploy step.
+//
+// Send only what changes. Each resource in `set` replaces the live resource of the same kind and
+// handle (a schema's `objectType`, a flow's `name`, an identity provider's or application's `slug`, a
+// policy's `policy`), or adds one. `remove` drops resources. Everything else stays as it is live.
+// Resources reference each other by handle: a flow names its user schema by `objectType`, a flow step
+// offers identity providers by `slug`.
+//
+// The whole config is checked before anything goes live, as one: a flow against the schema it names,
+// every reference against what it names. A failure answers `400` with `rel.invalid` and changes
+// nothing that serves; `details.resources` lists each resource that failed.
+//
+// Pass `expected_version` to apply only on top of the version you read. A config identical to the live
+// one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
+// (`POST /login_config/undo`).
+//
+// Applying writes revisions and makes them live, so besides `release.write` and `deployment.write` it
+// needs the write scope of every kind `set` carries or `remove` names: `schema.write`,
+// `flow_definition.write`, `branding.write`, `idp.write`, `application.write`, `policy.write` and
+// `oauth_settings.write`.
+//
+// PUT /login_config
+func (s *Server) handleApplyLoginConfigRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("applyLoginConfig"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.HTTPRouteKey.String("/login_config"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ApplyLoginConfigOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ApplyLoginConfigOperation,
+			ID:   "applyLoginConfig",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, ApplyLoginConfigOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeApplyLoginConfigParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeApplyLoginConfigRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ApplyLoginConfigRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ApplyLoginConfigOperation,
+			OperationSummary: "Apply a change to the login config",
+			OperationID:      "applyLoginConfig",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "query",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ApplyLoginConfigRequest
+			Params   = ApplyLoginConfigParams
+			Response = ApplyLoginConfigRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackApplyLoginConfigParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ApplyLoginConfig(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ApplyLoginConfig(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeApplyLoginConfigResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -1803,8 +2025,8 @@ func (s *Server) handleCreateAuthAttemptChallengeRequest(args [1]string, argsEsc
 //   - Created once: a second call answers `409 att.already_handed_off`, even with the same idempotency
 //     key.
 //
-// A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
-// that `zitadel deploy` publishes.
+// A revoked release is refused when the handoff is exchanged, not here. A release is the login config
+// that `applyLoginConfig` publishes.
 //
 // POST /auth_attempts/{attempt_id}/handoff
 func (s *Server) handleCreateAuthAttemptHandoffRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -2277,14 +2499,14 @@ func (s *Server) handleCreateDeploymentRequest(args [0]string, argsEscaped bool,
 // keep the same configuration.
 //
 //   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
-//     the project lists no origins. Add the origin with `zitadel origin add`.
+//     the project lists no origins. Add the origin with `addProjectOrigin`.
 //   - An origin that matches a preview pattern with no live preview answers `403` with
-//     `proj.preview_not_live`. Run `zitadel preview` on the branch.
-//   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
-//     `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
+//     `proj.preview_not_live`: no login config is live there.
+//   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`.
+//     Apply a login config with `applyLoginConfig`: it serves every primary origin, and a primary
+//     origin added later serves the live config as soon as it is added.
 //   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
-//     deployment can name it. Add it with `zitadel origin add <origin> --kind primary`, then run
-//     `zitadel deploy`.
+//     deployment can name it. Add it as a primary origin with `addProjectOrigin`.
 //   - A revoked release answers `409` with `rel.revoked`.
 //
 // A request with no `Origin` passes the check, and so does the server's own origin, from which its
@@ -6272,9 +6494,10 @@ func (s *Server) handleEvaluatePolicyRequest(args [0]string, argsEscaped bool, w
 // secret. A query `project_id` that disagrees answers `403` with `proj.mismatch`.
 //
 // The exchange resolves a deployment the same way as other runtime operations. A deployment makes a
-// release live, and a release is the configuration that `zitadel deploy` publishes. With no browser
+// release live, and a release is the login config that `applyLoginConfig` publishes. With no browser
 // `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
-// run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
+// apply a login config with `applyLoginConfig`, then retry. A revoked release answers `409` with
+// `rel.revoked`.
 //
 // POST /sessions/exchange
 func (s *Server) handleExchangeHandoffRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9088,6 +9311,216 @@ func (s *Server) handleGetLiveRequest(args [0]string, argsEscaped bool, w http.R
 	}
 
 	if err := encodeGetLiveResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetLoginConfigRequest handles getLoginConfig operation.
+//
+// Returns the project's live login config: its version, the origins it is live on and the resources it
+// holds, each with the revision live.
+//
+// A project created with default settings has a login config from the start: the default user schema,
+// the default flow (sign-in and sign-up with email and password), the recommended password policy and
+// the sign-up protection.
+//
+// GET /login_config
+func (s *Server) handleGetLoginConfigRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getLoginConfig"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/login_config"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), GetLoginConfigOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetLoginConfigOperation,
+			ID:   "getLoginConfig",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, GetLoginConfigOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, GetLoginConfigOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeGetLoginConfigParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetLoginConfigRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetLoginConfigOperation,
+			OperationSummary: "Get the login config",
+			OperationID:      "getLoginConfig",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "query",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetLoginConfigParams
+			Response = GetLoginConfigRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetLoginConfigParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetLoginConfig(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetLoginConfig(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetLoginConfigResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -24278,13 +24711,12 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 //
 // If the request is refused:
 //
-//   - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
-//     `zitadel origin add`.
-//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-//     `zitadel preview` on the branch.
-//   - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
-//   - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
-//     `zitadel deploy`.
+//   - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with `addProjectOrigin`.
+//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+//   - `409 rel.not_deployed`: nothing is deployed to the origin. Apply a login config with
+//     `applyLoginConfig`.
+//   - `409 rel.no_default`: the request names no origin and the project has no primary deployment.
+//     Apply a login config with `applyLoginConfig`.
 //   - `409 rel.revoked`: the release that serves the origin is revoked.
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
@@ -24937,6 +25369,216 @@ func (s *Server) handleSubmitFlowStepRequest(args [1]string, argsEscaped bool, w
 	}
 
 	if err := encodeSubmitFlowStepResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleUndoLoginConfigRequest handles undoLoginConfig operation.
+//
+// Makes the login config live before the current one live again, on every origin of the project.
+// Undoing twice goes back two changes; a change that only served the same config on a new origin is no
+// change of its own.
+//
+// Pass `expected_version` to undo only while the version you read is live.
+//
+// An undo may change any kind the config holds, so besides `release.write` and `deployment.write` it
+// needs the write scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`,
+// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+//
+// POST /login_config/undo
+func (s *Server) handleUndoLoginConfigRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("undoLoginConfig"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/login_config/undo"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), UndoLoginConfigOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UndoLoginConfigOperation,
+			ID:   "undoLoginConfig",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, UndoLoginConfigOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeUndoLoginConfigParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUndoLoginConfigRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UndoLoginConfigRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UndoLoginConfigOperation,
+			OperationSummary: "Undo the last login config change",
+			OperationID:      "undoLoginConfig",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "query",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = OptUndoLoginConfigReq
+			Params   = UndoLoginConfigParams
+			Response = UndoLoginConfigRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUndoLoginConfigParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UndoLoginConfig(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UndoLoginConfig(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUndoLoginConfigResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

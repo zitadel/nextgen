@@ -1,5 +1,6 @@
 post:
   operationId: publishApplication
+  x-zitadel-surface: engine
   x-zitadel-returns-secret: true
   summary: Publish an application
   description: |

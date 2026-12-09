@@ -40,9 +40,9 @@ func (UnimplementedHandler) AcceptInvitation(ctx context.Context, req *Invitatio
 // URL with no wildcard. A `preview` pattern may include a single DNS-label wildcard.
 //
 // While the project has no patterns, it admits no origin except a loopback origin, so the first
-// pattern you add opens it to the origins that pattern matches. Admitting an origin is not serving it:
-// a new `primary` origin answers `rel.not_deployed` until the next deploy to primary
-// (`zitadel deploy`).
+// pattern you add opens it to the origins that pattern matches. A new `primary` origin serves the
+// project's login config as soon as the call returns; a `preview` origin serves nothing until
+// something is deployed to it.
 //
 // Adding a pattern that already exists with the same kind is idempotent and answers `201` with the
 // stored origin. If the pattern exists with the other kind, the request is refused with
@@ -51,6 +51,35 @@ func (UnimplementedHandler) AcceptInvitation(ctx context.Context, req *Invitatio
 //
 // POST /projects/{project_id}/origins
 func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOrigin, params AddProjectOriginParams) (r AddProjectOriginRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ApplyLoginConfig implements applyLoginConfig operation.
+//
+// Changes the project's login config and makes it live on every origin of the project, in one call.
+// There is no build and no deploy step.
+//
+// Send only what changes. Each resource in `set` replaces the live resource of the same kind and
+// handle (a schema's `objectType`, a flow's `name`, an identity provider's or application's `slug`, a
+// policy's `policy`), or adds one. `remove` drops resources. Everything else stays as it is live.
+// Resources reference each other by handle: a flow names its user schema by `objectType`, a flow step
+// offers identity providers by `slug`.
+//
+// The whole config is checked before anything goes live, as one: a flow against the schema it names,
+// every reference against what it names. A failure answers `400` with `rel.invalid` and changes
+// nothing that serves; `details.resources` lists each resource that failed.
+//
+// Pass `expected_version` to apply only on top of the version you read. A config identical to the live
+// one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
+// (`POST /login_config/undo`).
+//
+// Applying writes revisions and makes them live, so besides `release.write` and `deployment.write` it
+// needs the write scope of every kind `set` carries or `remove` names: `schema.write`,
+// `flow_definition.write`, `branding.write`, `idp.write`, `application.write`, `policy.write` and
+// `oauth_settings.write`.
+//
+// PUT /login_config
+func (UnimplementedHandler) ApplyLoginConfig(ctx context.Context, req *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (r ApplyLoginConfigRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -222,8 +251,8 @@ func (UnimplementedHandler) CreateAuthAttemptChallenge(ctx context.Context, req 
 //   - Created once: a second call answers `409 att.already_handed_off`, even with the same idempotency
 //     key.
 //
-// A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
-// that `zitadel deploy` publishes.
+// A revoked release is refused when the handoff is exchanged, not here. A release is the login config
+// that `applyLoginConfig` publishes.
 //
 // POST /auth_attempts/{attempt_id}/handoff
 func (UnimplementedHandler) CreateAuthAttemptHandoff(ctx context.Context, params CreateAuthAttemptHandoffParams) (r CreateAuthAttemptHandoffRes, _ error) {
@@ -303,14 +332,14 @@ func (UnimplementedHandler) CreateDeployment(ctx context.Context, req *CreateDep
 // keep the same configuration.
 //
 //   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
-//     the project lists no origins. Add the origin with `zitadel origin add`.
+//     the project lists no origins. Add the origin with `addProjectOrigin`.
 //   - An origin that matches a preview pattern with no live preview answers `403` with
-//     `proj.preview_not_live`. Run `zitadel preview` on the branch.
-//   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
-//     `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
+//     `proj.preview_not_live`: no login config is live there.
+//   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`.
+//     Apply a login config with `applyLoginConfig`: it serves every primary origin, and a primary
+//     origin added later serves the live config as soon as it is added.
 //   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
-//     deployment can name it. Add it with `zitadel origin add <origin> --kind primary`, then run
-//     `zitadel deploy`.
+//     deployment can name it. Add it as a primary origin with `addProjectOrigin`.
 //   - A revoked release answers `409` with `rel.revoked`.
 //
 // A request with no `Origin` passes the check, and so does the server's own origin, from which its
@@ -802,9 +831,10 @@ func (UnimplementedHandler) EvaluatePolicy(ctx context.Context, req EvaluatePoli
 // secret. A query `project_id` that disagrees answers `403` with `proj.mismatch`.
 //
 // The exchange resolves a deployment the same way as other runtime operations. A deployment makes a
-// release live, and a release is the configuration that `zitadel deploy` publishes. With no browser
+// release live, and a release is the login config that `applyLoginConfig` publishes. With no browser
 // `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
-// run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
+// apply a login config with `applyLoginConfig`, then retry. A revoked release answers `409` with
+// `rel.revoked`.
 //
 // POST /sessions/exchange
 func (UnimplementedHandler) ExchangeHandoff(ctx context.Context, req *ExchangeRequest, params ExchangeHandoffParams) (r ExchangeHandoffRes, _ error) {
@@ -1003,6 +1033,20 @@ func (UnimplementedHandler) GetInvitation(ctx context.Context, params GetInvitat
 //
 // GET /livez
 func (UnimplementedHandler) GetLive(ctx context.Context) (r GetLiveRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetLoginConfig implements getLoginConfig operation.
+//
+// Returns the project's live login config: its version, the origins it is live on and the resources it
+// holds, each with the revision live.
+//
+// A project created with default settings has a login config from the start: the default user schema,
+// the default flow (sign-in and sign-up with email and password), the recommended password policy and
+// the sign-up protection.
+//
+// GET /login_config
+func (UnimplementedHandler) GetLoginConfig(ctx context.Context, params GetLoginConfigParams) (r GetLoginConfigRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2359,13 +2403,12 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 //
 // If the request is refused:
 //
-//   - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
-//     `zitadel origin add`.
-//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-//     `zitadel preview` on the branch.
-//   - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
-//   - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
-//     `zitadel deploy`.
+//   - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with `addProjectOrigin`.
+//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+//   - `409 rel.not_deployed`: nothing is deployed to the origin. Apply a login config with
+//     `applyLoginConfig`.
+//   - `409 rel.no_default`: the request names no origin and the project has no primary deployment.
+//     Apply a login config with `applyLoginConfig`.
 //   - `409 rel.revoked`: the release that serves the origin is revoked.
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
@@ -2476,6 +2519,23 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 //
 // POST /flows/{flow_id}/submit
 func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitFlowStepParams) (r SubmitFlowStepRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UndoLoginConfig implements undoLoginConfig operation.
+//
+// Makes the login config live before the current one live again, on every origin of the project.
+// Undoing twice goes back two changes; a change that only served the same config on a new origin is no
+// change of its own.
+//
+// Pass `expected_version` to undo only while the version you read is live.
+//
+// An undo may change any kind the config holds, so besides `release.write` and `deployment.write` it
+// needs the write scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`,
+// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+//
+// POST /login_config/undo
+func (UnimplementedHandler) UndoLoginConfig(ctx context.Context, req OptUndoLoginConfigReq, params UndoLoginConfigParams) (r UndoLoginConfigRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

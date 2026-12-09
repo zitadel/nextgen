@@ -7,7 +7,7 @@ import type { TestProject } from "vitest/node";
 import type { InstanceHandle } from "../../src/types";
 import { injectZitadel, zitadelGlobalSetup } from "../../src/vitest";
 import { bootstrapHandlers } from "./helpers/bootstrap-api";
-import { fakeCliBin, type FakeCli } from "./helpers/fake-cli";
+import { fakeServerBin, type FakeServer } from "./helpers/fake-server";
 
 // The entry's reader goes through Vitest's own inject(); stand in for the
 // worker side of provide/inject so a test can play both halves of a run.
@@ -17,7 +17,7 @@ vi.mock("vitest", async (importOriginal) => ({
   inject: (key: string) => provided.get(key),
 }));
 
-// The fake CLI never binds ports, so a fixed port keeps msw handlers exact.
+// A fixed port keeps msw handlers exact; msw answers the fake server's /readyz.
 const PORT = 18096;
 const BASE = `http://localhost:${PORT}`;
 
@@ -35,25 +35,35 @@ function fakeProject(): TestProject {
   } as unknown as TestProject;
 }
 
-/** The CLI calls so far, read synchronously from the fake's record. */
-function callsNow(fake: FakeCli): string[][] {
-  return readFileSync(join(dirname(fake.binPath), "calls.jsonl"), "utf8")
+/** The state dir the fake server was started with, read synchronously. */
+function startedDir(fake: FakeServer): string {
+  const line = readFileSync(join(dirname(fake.binPath), "starts.jsonl"), "utf8")
     .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line) as string[]);
+    .split("\n")[0]!;
+  return dirname((JSON.parse(line) as Record<string, string>).NEXTGEN_SERVER_DATA_DIR!);
 }
 
-/** The state dir the fake CLI was started with. */
-function startedDir(fake: FakeCli): string {
-  const start = callsNow(fake).find((args) => args[0] === "start") ?? [];
-  return start[start.indexOf("-c") + 1] as string;
+/** The pid of the server started in dir. */
+function startedPid(dir: string): number {
+  return Number(readFileSync(join(dir, "server.pid"), "utf8"));
+}
+
+/** Whether a process is running, asked of the real process.kill. */
+const realKill = process.kill.bind(process);
+function alive(pid: number): boolean {
+  try {
+    realKill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 describe("zitadelGlobalSetup", () => {
   it("boots one instance, provides its handle, and stops it on teardown", async () => {
-    const fake = await fakeCliBin();
+    const fake = await fakeServerBin();
     const teardown = await zitadelGlobalSetup({
-      cliBin: fake.binPath,
+      serverBinary: fake.binPath,
       port: PORT,
       appOrigins: ["http://localhost:3002"],
     })(fakeProject());
@@ -71,27 +81,51 @@ describe("zitadelGlobalSetup", () => {
     });
     expect(JSON.parse(JSON.stringify(handle))).toEqual(handle);
 
-    let calls = await fake.calls();
-    expect(calls.filter((args) => args[0] === "start")).toHaveLength(1);
-    expect(calls.filter((args) => args[0] === "stop")).toHaveLength(0);
+    expect(await fake.starts()).toHaveLength(1);
+    const pid = startedPid(startedDir(fake));
+    expect(alive(pid)).toBe(true);
 
     await teardown();
-    calls = await fake.calls();
-    expect(calls.filter((args) => args[0] === "stop")).toHaveLength(1);
+    // A child that exited is reaped on a later tick of the event loop.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(alive(pid)).toBe(false);
   });
 
   describe.each(["SIGINT", "SIGTERM"] as const)("on %s", (signal) => {
     // Run with only the listeners a test installs, and keep process.kill from
     // delivering a real signal to the test worker.
     let saved: NodeJS.SignalsListener[];
+    // process.kill is mocked, so no stop ends a fake: afterEach does.
+    const fakes: FakeServer[] = [];
+    const started: number[] = [];
     let kill: ReturnType<typeof vi.spyOn>;
     beforeEach(() => {
       saved = process.listeners(signal);
       process.removeAllListeners(signal);
-      kill = vi.spyOn(process, "kill").mockImplementation(() => true);
+      // Signal 0 answers "gone", so the sync stop does not wait out its grace.
+      kill = vi.spyOn(process, "kill").mockImplementation((_pid, sig) => {
+        if (sig === 0) {
+          throw Object.assign(new Error("ESRCH"), { code: "ESRCH" });
+        }
+        return true;
+      });
     });
     afterEach(() => {
       kill.mockRestore();
+      for (const fake of fakes.splice(0)) {
+        for (const line of readFileSync(join(dirname(fake.binPath), "starts.jsonl"), "utf8")
+          .trim()
+          .split("\n")) {
+          started.push(Number((JSON.parse(line) as Record<string, string>).PID));
+        }
+      }
+      for (const pid of started.splice(0)) {
+        try {
+          realKill(pid, "SIGKILL");
+        } catch {
+          // Gone already.
+        }
+      }
       process.removeAllListeners(signal);
       for (const listener of saved) {
         process.on(signal, listener);
@@ -99,24 +133,27 @@ describe("zitadelGlobalSetup", () => {
     });
 
     it("stops the instance before the handler returns and removes its dir", async () => {
-      const fake = await fakeCliBin();
-      await zitadelGlobalSetup({ cliBin: fake.binPath, port: PORT })(fakeProject());
+      const fake = await fakeServerBin();
+      fakes.push(fake);
+      await zitadelGlobalSetup({ serverBinary: fake.binPath, port: PORT })(fakeProject());
       const dir = startedDir(fake);
+      const pid = startedPid(dir);
+      started.push(pid);
       expect(existsSync(dir)).toBe(true);
 
       process.emit(signal, signal);
 
       // No await in between: Vitest exits a tick after the signal.
-      expect(callsNow(fake).filter((args) => args[0] === "stop")).toEqual([
-        ["stop", "--non-interactive", "--json", "-c", dir],
-      ]);
+      expect(kill).toHaveBeenCalledWith(process.platform === "win32" ? pid : -pid, "SIGTERM");
       expect(existsSync(dir)).toBe(false);
       expect(process.listenerCount(signal)).toBe(0);
     });
 
     it("re-raises the signal when nothing else ends the process", async () => {
-      const fake = await fakeCliBin();
-      await zitadelGlobalSetup({ cliBin: fake.binPath, port: PORT })(fakeProject());
+      const fake = await fakeServerBin();
+      fakes.push(fake);
+      await zitadelGlobalSetup({ serverBinary: fake.binPath, port: PORT })(fakeProject());
+      started.push(startedPid(startedDir(fake)));
 
       process.emit(signal, signal);
 
@@ -126,19 +163,23 @@ describe("zitadelGlobalSetup", () => {
     it("leaves the exit to the runner's own handler", async () => {
       const runnerExit = vi.fn();
       process.on(signal, runnerExit);
-      const fake = await fakeCliBin();
-      await zitadelGlobalSetup({ cliBin: fake.binPath, port: PORT })(fakeProject());
+      const fake = await fakeServerBin();
+      fakes.push(fake);
+      await zitadelGlobalSetup({ serverBinary: fake.binPath, port: PORT })(fakeProject());
+      const pid = startedPid(startedDir(fake));
+      started.push(pid);
 
       process.emit(signal, signal);
 
       expect(runnerExit).toHaveBeenCalledOnce();
-      expect(kill).not.toHaveBeenCalled();
-      expect(callsNow(fake).filter((args) => args[0] === "stop")).toHaveLength(1);
+      expect(kill).not.toHaveBeenCalledWith(process.pid, signal);
+      expect(kill).toHaveBeenCalledWith(process.platform === "win32" ? pid : -pid, "SIGTERM");
     });
 
     it("drops its handler on teardown", async () => {
-      const fake = await fakeCliBin();
-      const teardown = await zitadelGlobalSetup({ cliBin: fake.binPath, port: PORT })(
+      const fake = await fakeServerBin();
+      fakes.push(fake);
+      const teardown = await zitadelGlobalSetup({ serverBinary: fake.binPath, port: PORT })(
         fakeProject(),
       );
       expect(process.listenerCount(signal)).toBe(1);
@@ -152,8 +193,10 @@ describe("zitadelGlobalSetup", () => {
 
 describe("injectZitadel", () => {
   it("connects to the handle the global setup provided", async () => {
-    const fake = await fakeCliBin();
-    const teardown = await zitadelGlobalSetup({ cliBin: fake.binPath, port: PORT })(fakeProject());
+    const fake = await fakeServerBin();
+    const teardown = await zitadelGlobalSetup({ serverBinary: fake.binPath, port: PORT })(
+      fakeProject(),
+    );
     try {
       const zitadel = injectZitadel();
       expect(zitadel.handle).toEqual([...provided.values()][0]);

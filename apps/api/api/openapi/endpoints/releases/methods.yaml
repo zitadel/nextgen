@@ -1,5 +1,6 @@
 post:
   operationId: createRelease
+  x-zitadel-surface: engine
   summary: Create a release
   description: |
     Creates a release from existing revisions, given as `(kind, revision_id)`
@@ -154,6 +155,7 @@ post:
 
 get:
   operationId: listReleases
+  x-zitadel-surface: engine
   x-zitadel-cli: release list
   summary: List releases
   description: |

@@ -22,17 +22,13 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/apps/api/api/openapi/bundled/openapi.json",
         "$TURBO_ROOT$/apps/api/api/openapi/components/schemas/errors/**/*.yaml",
-        "$TURBO_ROOT$/apps/api/api/openapi/endpoints/**/*-error-response.yaml",
-        "$TURBO_ROOT$/apps/cli/command-reference.json",
-        "$TURBO_ROOT$/apps/cli/CHANGELOG.md"
+        "$TURBO_ROOT$/apps/api/api/openapi/endpoints/**/*-error-response.yaml"
       ],
       "outputs": [
         ".generated/openapi.mjs",
         ".generated/openapi.d.mts",
         ".generated/errors.mjs",
-        ".generated/errors.d.mts",
-        ".generated/cli.mjs",
-        ".generated/cli.d.mts"
+        ".generated/errors.d.mts"
       ]
     },
     // The API reference's TypeScript samples compile against the client

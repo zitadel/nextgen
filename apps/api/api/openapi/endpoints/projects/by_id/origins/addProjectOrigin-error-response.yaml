@@ -7,8 +7,15 @@ content:
         - $ref: '../../../../components/schemas/errors/auth-csrf_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../../components/schemas/errors/auth-unauthorized.yaml'
+        - $ref: '../../../../components/schemas/errors/dep-conflict.yaml'
+        - $ref: '../../../../components/schemas/errors/dep-invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/dep-not_found.yaml'
+        - $ref: '../../../../components/schemas/errors/dep-variables_missing.yaml'
+        - $ref: '../../../../components/schemas/errors/dep-variables_not_secret.yaml'
         - $ref: '../../../../components/schemas/errors/evt-invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/var-decryption_failed.yaml'
         - $ref: '../../../../components/schemas/errors/internal.yaml'
+        - $ref: '../../../../components/schemas/errors/rel-login_config_conflict.yaml'
         - $ref: '../../../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../../../components/schemas/errors/origin-invalid.yaml'
         - $ref: '../../../../components/schemas/errors/origin-kind_conflict.yaml'
@@ -17,16 +24,27 @@ content:
         - $ref: '../../../../components/schemas/errors/origin-primary_not_exact.yaml'
         - $ref: '../../../../components/schemas/errors/proj-missing_id.yaml'
         - $ref: '../../../../components/schemas/errors/proj-not_found.yaml'
+        - $ref: '../../../../components/schemas/errors/proj-origin_not_allowed.yaml'
+        - $ref: '../../../../components/schemas/errors/rel-not_found.yaml'
+        - $ref: '../../../../components/schemas/errors/rel-revoked.yaml'
         - $ref: '../../../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../../../components/schemas/errors/unavailable.yaml'
+        - $ref: '../../../../components/schemas/errors/var-document_too_deep.yaml'
       discriminator:
         propertyName: code
         mapping:
           auth.csrf_invalid: '../../../../components/schemas/errors/auth-csrf_invalid.yaml'
           auth.scope_insufficient: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../../components/schemas/errors/auth-unauthorized.yaml'
+          dep.conflict: '../../../../components/schemas/errors/dep-conflict.yaml'
+          dep.invalid: '../../../../components/schemas/errors/dep-invalid.yaml'
+          dep.not_found: '../../../../components/schemas/errors/dep-not_found.yaml'
+          dep.variables_missing: '../../../../components/schemas/errors/dep-variables_missing.yaml'
+          dep.variables_not_secret: '../../../../components/schemas/errors/dep-variables_not_secret.yaml'
           evt.invalid: '../../../../components/schemas/errors/evt-invalid.yaml'
+          var.decryption_failed: '../../../../components/schemas/errors/var-decryption_failed.yaml'
           internal: '../../../../components/schemas/errors/internal.yaml'
+          rel.login_config_conflict: '../../../../components/schemas/errors/rel-login_config_conflict.yaml'
           not_implemented: '../../../../components/schemas/errors/not_implemented.yaml'
           origin.invalid: '../../../../components/schemas/errors/origin-invalid.yaml'
           origin.kind_conflict: '../../../../components/schemas/errors/origin-kind_conflict.yaml'
@@ -35,8 +53,12 @@ content:
           origin.primary_not_exact: '../../../../components/schemas/errors/origin-primary_not_exact.yaml'
           proj.missing_id: '../../../../components/schemas/errors/proj-missing_id.yaml'
           proj.not_found: '../../../../components/schemas/errors/proj-not_found.yaml'
+          proj.origin_not_allowed: '../../../../components/schemas/errors/proj-origin_not_allowed.yaml'
+          rel.not_found: '../../../../components/schemas/errors/rel-not_found.yaml'
+          rel.revoked: '../../../../components/schemas/errors/rel-revoked.yaml'
           req.invalid: '../../../../components/schemas/errors/req-invalid.yaml'
           unavailable: '../../../../components/schemas/errors/unavailable.yaml'
+          var.document_too_deep: '../../../../components/schemas/errors/var-document_too_deep.yaml'
     examples:
       auth.csrf_invalid:
         $ref: '../../../../components/examples/errors/auth-csrf_invalid.yaml'
@@ -44,10 +66,24 @@ content:
         $ref: '../../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../../../components/examples/errors/auth-unauthorized.yaml'
+      dep.conflict:
+        $ref: '../../../../components/examples/errors/dep-conflict.yaml'
+      dep.invalid:
+        $ref: '../../../../components/examples/errors/dep-invalid.yaml'
+      dep.not_found:
+        $ref: '../../../../components/examples/errors/dep-not_found.yaml'
+      dep.variables_missing:
+        $ref: '../../../../components/examples/errors/dep-variables_missing.yaml'
+      dep.variables_not_secret:
+        $ref: '../../../../components/examples/errors/dep-variables_not_secret.yaml'
       evt.invalid:
         $ref: '../../../../components/examples/errors/evt-invalid.yaml'
+      var.decryption_failed:
+        $ref: '../../../../components/examples/errors/var-decryption_failed.yaml'
       internal:
         $ref: '../../../../components/examples/errors/internal.yaml'
+      rel.login_config_conflict:
+        $ref: '../../../../components/examples/errors/rel-login_config_conflict.yaml'
       not_implemented:
         $ref: '../../../../components/examples/errors/not_implemented.yaml'
       origin.invalid:
@@ -64,7 +100,15 @@ content:
         $ref: '../../../../components/examples/errors/proj-missing_id.yaml'
       proj.not_found:
         $ref: '../../../../components/examples/errors/proj-not_found.yaml'
+      proj.origin_not_allowed:
+        $ref: '../../../../components/examples/errors/proj-origin_not_allowed.yaml'
+      rel.not_found:
+        $ref: '../../../../components/examples/errors/rel-not_found.yaml'
+      rel.revoked:
+        $ref: '../../../../components/examples/errors/rel-revoked.yaml'
       req.invalid:
         $ref: '../../../../components/examples/errors/req-invalid.yaml'
       unavailable:
         $ref: '../../../../components/examples/errors/unavailable.yaml'
+      var.document_too_deep:
+        $ref: '../../../../components/examples/errors/var-document_too_deep.yaml'

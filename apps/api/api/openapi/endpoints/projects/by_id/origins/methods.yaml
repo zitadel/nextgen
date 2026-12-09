@@ -11,9 +11,9 @@ post:
 
     While the project has no patterns, it admits no origin except a loopback
     origin, so the first pattern you add opens it to the origins that
-    pattern matches. Admitting an origin is not serving it: a new `primary`
-    origin answers `rel.not_deployed` until the next deploy to primary
-    (`zitadel deploy`).
+    pattern matches. A new `primary` origin serves the project's login config
+    as soon as the call returns; a `preview` origin serves nothing until
+    something is deployed to it.
 
     Adding a pattern that already exists with the same kind is idempotent and
     answers `201` with the stored origin. If the pattern exists with the other

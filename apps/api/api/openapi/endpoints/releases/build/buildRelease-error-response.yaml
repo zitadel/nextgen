@@ -28,6 +28,7 @@ content:
         - $ref: '../../../components/schemas/errors/rel-not_found.yaml'
         - $ref: '../../../components/schemas/errors/rel-permission_denied.yaml'
         - $ref: '../../../components/schemas/errors/rel-project_not_found.yaml'
+        - $ref: '../../../components/schemas/errors/rel-revision_not_found.yaml'
         - $ref: '../../../components/schemas/errors/rel-revision_unpinnable.yaml'
         - $ref: '../../../components/schemas/errors/rel-unresolved_reference.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
@@ -60,6 +61,7 @@ content:
           rel.not_found: '../../../components/schemas/errors/rel-not_found.yaml'
           rel.permission_denied: '../../../components/schemas/errors/rel-permission_denied.yaml'
           rel.project_not_found: '../../../components/schemas/errors/rel-project_not_found.yaml'
+          rel.revision_not_found: '../../../components/schemas/errors/rel-revision_not_found.yaml'
           rel.revision_unpinnable: '../../../components/schemas/errors/rel-revision_unpinnable.yaml'
           rel.unresolved_reference: '../../../components/schemas/errors/rel-unresolved_reference.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
@@ -114,6 +116,8 @@ content:
         $ref: '../../../components/examples/errors/rel-permission_denied.yaml'
       rel.project_not_found:
         $ref: '../../../components/examples/errors/rel-project_not_found.yaml'
+      rel.revision_not_found:
+        $ref: '../../../components/examples/errors/rel-revision_not_found.yaml'
       rel.revision_unpinnable:
         $ref: '../../../components/examples/errors/rel-revision_unpinnable.yaml'
       rel.unresolved_reference:

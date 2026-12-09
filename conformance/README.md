@@ -65,11 +65,8 @@ dependencies. Beside the app, a fixture has three files of its own:
 extends the suite's.
 
 This lane runs the workspace's versions: the catalog's, and the lockfile's
-for a dependency the catalog does not hold. For the frameworks CI runs a
-journey for (`ciFrameworkIds` in `e2e/journey/scripts/frameworks.mjs`), the
-journeys run the generator's, installed as a customer installs them. Bump the
-catalog when a lane fails on the workspace's version, not to follow a
-generator.
+for a dependency the catalog does not hold. Bump the catalog when a lane
+fails on the workspace's version.
 
 The lane runs the app with the SDKs linked from the workspace, so it proves
 the SDKs' code, not the packed package (exports, `files`, peer ranges); the

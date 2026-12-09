@@ -132,9 +132,8 @@ async function commandPack() {
   const outDir = releaseDir(repoRoot, release.version);
   await assertServerBinaries({ repoRoot });
   const tarballsDir = await packPublicPackages({ repoRoot, outDir, version: release.version });
-  // Exactly the public release packages, each installable: what CI checks of
-  // the full set (each journey checks only the tarballs it installs).
-  await run("node", ["e2e/journey/scripts/verify-tarballs.mjs", tarballsDir], { cwd: repoRoot });
+  // Exactly the public release packages, each installable.
+  await run("node", ["scripts/verify-tarballs.mjs", tarballsDir], { cwd: repoRoot });
   console.log(`npm tarballs ready: ${tarballsDir}`);
 }
 

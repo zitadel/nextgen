@@ -52,7 +52,7 @@ The login app that serves the issuer usually already uses port 3000. Pick anothe
 Create always writes `.zitadel/applications/<slug>.json`. It does **not** call `POST /applications`.
 It may also write `.zitadel/oauth/oauth.json` when OAuth was off locally, plus `.zitadel/meta/application.json` and `.zitadel/meta/oauth-settings.json` when those schemas are missing.
 Commit every path create wrote. With `--json`, read them from `data.files_written`.
-Flag tables: [application create](/docs/reference/cli/application/create).
+Through the MCP server, the same application is an `applyLoginConfig` change that sets it under `applications`.
 
 A successful run prints a shape like this (`<client-id>` and `<project-id>` are yours):
 
@@ -178,7 +178,7 @@ curl -sS -X POST "<token-endpoint>" \
 
 Then verify the access token (`aud`, expiry) and read `sub`. This is OAuth only — ID tokens and the `openid` scope are not the path yet.
 
-Registered Applications via the API are a separate path ([Applications API](/docs/reference/api/applications)); this guide is the declared file + deploy path.
+An agent can register the same application through the MCP server's `applyLoginConfig` tool; this guide is the declared file + deploy path.
 
 ## Check it works
 

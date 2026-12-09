@@ -8,6 +8,7 @@ type OperationName = string
 const (
 	AcceptInvitationOperation                OperationName = "AcceptInvitation"
 	AddProjectOriginOperation                OperationName = "AddProjectOrigin"
+	ApplyLoginConfigOperation                OperationName = "ApplyLoginConfig"
 	BuildReleaseOperation                    OperationName = "BuildRelease"
 	CancelInvitationOperation                OperationName = "CancelInvitation"
 	CompleteProjectClaimOperation            OperationName = "CompleteProjectClaim"
@@ -48,6 +49,7 @@ const (
 	GetIdpRevisionOperation                  OperationName = "GetIdpRevision"
 	GetInvitationOperation                   OperationName = "GetInvitation"
 	GetLiveOperation                         OperationName = "GetLive"
+	GetLoginConfigOperation                  OperationName = "GetLoginConfig"
 	GetMyPasswordStateOperation              OperationName = "GetMyPasswordState"
 	GetMySessionOperation                    OperationName = "GetMySession"
 	GetMySessionCsrfTokenOperation           OperationName = "GetMySessionCsrfToken"
@@ -121,6 +123,7 @@ const (
 	SetUserPasswordOperation                 OperationName = "SetUserPassword"
 	SetVariablesOperation                    OperationName = "SetVariables"
 	SubmitFlowStepOperation                  OperationName = "SubmitFlowStep"
+	UndoLoginConfigOperation                 OperationName = "UndoLoginConfig"
 	UpdateMyUserOperation                    OperationName = "UpdateMyUser"
 	UpdateProjectOperation                   OperationName = "UpdateProject"
 	UpdateTeamOperation                      OperationName = "UpdateTeam"

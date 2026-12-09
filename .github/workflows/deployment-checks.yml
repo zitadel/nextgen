@@ -18,9 +18,8 @@ name: deployment-checks
 # the way the service runs it locally, but against the
 # deployment instead of a local server (`@zitadel/docs#e2e-deployment`); the
 # console's, which has no local counterpart, signed out
-# (`@zitadel/e2e#console-deployment`); the built-in schemas', over HTTP alone
-# (`@zitadel/e2e#schemas-deployment`); and, on previews alone, this commit's
-# packed CLI driving a project it sets up there (`@zitadel/e2e#cli-deployment`).
+# (`@zitadel/e2e#console-deployment`); and the built-in schemas', over HTTP alone
+# (`@zitadel/e2e#schemas-deployment`).
 # They are the tasks `pnpm check:cloud` runs from a checkout, so the command in
 # the run's summary is the one a person types. What is checked is the artifact
 # Vercel built, routed by the repo-root vercel.json, behind Vercel's
@@ -39,11 +38,6 @@ on:
         description: "The deployment to test, e.g. https://cloud-abc1234de-zitadel.vercel.app"
         required: true
         type: string
-      cli:
-        description: "Run the CLI's suite too. It leaves a project behind in the deployment's database: a preview's only"
-        required: false
-        type: boolean
-        default: false
   workflow_call:
     inputs:
       url:
@@ -137,24 +131,5 @@ jobs:
       url: ${{ inputs.url || github.event.deployment_status.environment_url }}
       sha: ${{ inputs.sha || github.event.deployment.sha || github.ref }}
       environment: ${{ inputs.environment || (github.event_name == 'deployment_status' && 'Preview') || 'dispatch' }}
-    secrets:
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-
-  cli:
-    name: cli
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.cli) ||
-      (github.event_name == 'deployment_status' &&
-       github.event.deployment_status.state == 'success' &&
-       github.event.deployment.creator.login == 'vercel[bot]' &&
-       startsWith(github.event.deployment.environment, 'Preview') &&
-       startsWith(github.event.deployment_status.environment_url, 'https://cloud-'))
-    uses: ./.github/workflows/deployment-suite.yml
-    with:
-      suite: cli
-      url: ${{ inputs.url || github.event.deployment_status.environment_url }}
-      sha: ${{ inputs.sha || github.event.deployment.sha || github.ref }}
-      environment: ${{ inputs.environment || (github.event_name == 'deployment_status' && 'Preview') || 'dispatch' }}
-      timeout: 20
     secrets:
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}

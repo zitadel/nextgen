@@ -89,8 +89,8 @@ test("the sidebar steps down into a section and back up", async ({ page }) => {
   const sidebar = page.locator("#nd-sidebar");
   await page.goto("/docs/get-started/quickstart");
 
-  await sidebar.getByRole("link", { name: "CLI reference" }).click();
-  await expect(page).toHaveURL(/\/docs\/reference\/cli$/);
+  await sidebar.getByRole("link", { name: "API reference" }).click();
+  await expect(page).toHaveURL(/\/docs\/reference\/api$/);
   await expect(sidebar.getByRole("link", { name: "Overview" })).toHaveAttribute(
     "data-active",
     "true",
@@ -98,16 +98,16 @@ test("the sidebar steps down into a section and back up", async ({ page }) => {
   await expect(sidebar.getByRole("link", { name: "Quickstart" })).toHaveCount(0);
 
   // The row back up lines up with the rows under it.
-  const back = sidebar.getByRole("button", { name: "Back to all sections from CLI reference" });
+  const back = sidebar.getByRole("button", { name: "Back to all sections from API reference" });
   const left = async (row: typeof back) => (await row.boundingBox())?.x;
   expect(await left(back)).toBe(await left(sidebar.getByRole("link", { name: "Overview" })));
 
   await back.click();
-  await expect(sidebar.getByRole("link", { name: "API reference" })).toBeVisible();
-  await expect(page).toHaveURL(/\/docs\/reference\/cli$/);
+  await expect(sidebar.getByRole("link", { name: "Concepts" })).toBeVisible();
+  await expect(page).toHaveURL(/\/docs\/reference\/api$/);
 
-  await sidebar.getByRole("button", { name: "CLI reference", exact: true }).click();
-  await expect(sidebar.getByRole("link", { name: "Overview" })).toBeVisible();
+  await sidebar.getByRole("button", { name: "API reference", exact: true }).click();
+  await expect(sidebar.getByRole("link", { name: "Errors" })).toBeVisible();
 });
 
 /**

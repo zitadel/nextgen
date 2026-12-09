@@ -127,42 +127,14 @@ Add the following configuration to your `.vscode/launch.json` to enable it:
 The debug binary stamps `version=debug` so it is distinguishable from a production
 build (semver) and a plain `go run` build (`dev`).
 
-### Testing the CLI from source
+### Trying the MCP server from source
 
-Contributors testing the published CLI flow against local workspace packages use
-`pnpm run cli -- start` and `pnpm run cli -- setup --server local`
-instead of `npx`; from an app directory outside the checkout,
-`node <checkout>/scripts/run-cli.mjs …` does the same. This requires the source
-repository to be checked out, and corepack: without a `pnpm` on `PATH`, the
-wrapper puts [`scripts/shims/pnpm`](scripts/shims/pnpm) there for every build
-and for the generated app's install.
-
-For `setup`, the wrapper builds (cached) and packs only the packages a generated
-app installs (`APP_RELEASE_PACKAGES` in
-[`scripts/release-manifest.mjs`](scripts/release-manifest.mjs)), publishes them
-to a local Verdaccio registry under `tmp/cli-local-registry`, and points the
-generated app install at that registry. Test the release tarballs with
-`turbo run pack --filter=@zitadel/release` or the [journey](e2e/journey/AGENTS.md) instead.
-Set `ZITADEL_CLI_USE_PUBLIC_PACKAGES=1` to install public npm packages in the
-generated app instead of local ones. The scaffolded app's lockfile points at the
-wrapper's local registry, so reinstalling it after the wrapper exits fails until
-that version is published on npm.
-
-The wrapper sets `ZITADEL_TELEMETRY_ENV=development` unless you set it, so local
-builds, which report their unreleased version, stay out of the production
-telemetry project and send no copy to Vercel Web Analytics.
-
-Pass `--runtime docker`, `--image <tag>`, or set `ZITADEL_LOCAL_IMAGE=<tag>` when
-intentionally testing the Docker backend.
-
-The published `zitadel` commands must not need Docker, Go, Turborepo or this
-checkout; only the root wrappers (`pnpm run cli`, `pnpm run server`) may.
-
-To capture the CLI's JSON through the root wrapper, run
-`corepack pnpm --silent run cli -- … --json`: plain `pnpm run` prints its own
-script prelude to stdout first. Running `apps/cli/bin/run.js` directly uses the
-last-built `dist/`, so after a fresh checkout or a source change run
-`pnpm install` and `turbo run build --filter=@zitadel/cli` first.
+Start the server as above with `oauth.enabled: true` and
+`platform.bootstrap_project: true`, then point an agent at it:
+`claude mcp add --transport http zitadel-local http://localhost:8080/api/v1/mcp`.
+The first sign-in lets you sign up as the platform's first person. The skills
+the server serves are in
+[`apps/api/internal/mcp/skills`](apps/api/internal/mcp/skills).
 
 ---
 
@@ -202,21 +174,19 @@ pnpm run doctor
 turbo run lint typecheck build test
 ```
 
-Docker is needed for container builds, Docker-fallback journeys, and
-container-backed integration tests; it is not required for the default
-npm-binary local runtime. Playwright browsers remain advisory for opt-in e2e and
-journey workflows.
+Docker is needed for container builds and container-backed integration tests.
+Playwright browsers remain advisory for opt-in e2e workflows.
 
 If you are new to Turborepo, list the packages and see what a run would do:
 
 ```sh
 turbo ls
-turbo ls @zitadel/cli
-turbo run test --filter=@zitadel/cli --dry
+turbo ls @zitadel/testing
+turbo run test --filter=@zitadel/testing --dry
 ```
 
-Run one package's task with `turbo run test --filter=@zitadel/cli`; turbo
-names it `@zitadel/cli#test` in its output. The graph's rules are in
+Run one package's task with `turbo run test --filter=@zitadel/testing`; turbo
+names it `@zitadel/testing#test` in its output. The graph's rules are in
 [turborepo.md](docs/design/build/turborepo.md).
 
 Use `corepack pnpm exec changeset status --since origin/main` when you want to
@@ -263,16 +233,13 @@ dependencies and runs the root `ci` script (`pnpm run ci`, in
     service, the server's SQLite lane included, and the release's npm and
     changesets checks.
   - the e2e lanes, the kit's real-instance suite
-    (`@zitadel/testing#test:integration`), the 13 CI journeys
-    (`@zitadel/e2e#journey:<id>`), the Postgres lane
+    (`@zitadel/testing#test:integration`), the Postgres lane
     (`@zitadel/server#test:postgres`), the proof-of-work race run
     (`@zitadel/server#test:pow`) and the upgrade from the last release
-    (`//#smoke-upgrade`). Each journey packs the npm tarballs
-    it installs from the builds it depends on, so an SDK change runs only
-    the journeys that install that SDK; `@zitadel/release#pack` packs and
-    checks the full release set. The console and demo lanes, the kit's
-    suite and the journeys are cached, so a push that leaves their inputs
-    alone restores them; the Postgres lane runs whenever it is affected.
+    (`//#smoke-upgrade`). `@zitadel/release#pack` packs and checks the full
+    release set. The console and demo lanes and the kit's suite are cached,
+    so a push that leaves their inputs alone restores them; the Postgres
+    lane runs whenever it is affected.
     The deployment lanes run [per deployment](#cloud-deployment-checks).
 
 The run selects with `--affected`, measured from the pull request's
@@ -281,12 +248,9 @@ the tasks whose inputs the diff touches and every task that depends on them,
 so a docs-only PR runs almost nothing and a frontend-only PR skips the Go
 suites. A change to the `ci` script or to ci.yml reruns everything (both are
 global inputs), and so do a dispatch and the nightly run on `main`; the
-nightly also skips the cache, so a scaffolder release that breaks a journey
-shows there first. How inputs
-and edges decide it:
-[turborepo.md](docs/design/build/turborepo.md#commands). The CI journeys skip
-the frameworks in `ciExcludedFrameworkIds`
-([`frameworks.mjs`](e2e/journey/scripts/frameworks.mjs)).
+nightly also skips the cache, so a framework release that breaks a
+conformance fixture shows there first. How inputs and edges decide it:
+[turborepo.md](docs/design/build/turborepo.md#commands).
 
 Each run's summary page shows the turbo run's totals, critical path and
 slowest tasks ([`turbo-run-summary.mjs`](scripts/turbo-run-summary.mjs));
@@ -316,17 +280,15 @@ The PR title check is not part of `full-pr` either. It runs in the separate
 [Title format](#title-format).
 
 A Changesets version PR runs like any other. Its version bumps reach every
-task, so it packs the release with all five server platforms, the journeys
-verify and install those tarballs, and `@zitadel/release#check-npm` (the
+task, so it packs the release with all five server platforms and checks
+those tarballs, and `@zitadel/release#check-npm` (the
 publish preflight's npm check: npm must already know every public package
 the version publishes) runs because public manifests changed.
 
 CI consumes the workflow's packed npm tarballs, not public Zitadel packages.
 Changesets PR comments are informational release-intent feedback, not a
-blocking gate. The npm tarballs the journeys install from stay on the
-runner; a failed run uploads the journey's diagnostics and every e2e lane's
-results, which expire after 7 days. The Docker-fallback journey does not run in
-CI; it stays an opt-in local check (see below).
+blocking gate. A failed run uploads every e2e lane's results, which expire
+after 7 days.
 
 ## Running integration and end-to-end tests
 
@@ -394,31 +356,6 @@ corepack pnpm --filter @zitadel/e2e exec playwright install chromium
 CLOUD_URL=https://preview.zitadel.com pnpm check:cloud
 ```
 
-### Fresh-app journey
-
-The journey test creates one fresh app directory per selected framework outside
-the repo, runs the full CLI setup flow against local workspace packages, starts
-each generated app, and runs Playwright to verify the result. By default it runs
-the full framework matrix; use
-`turbo run journey --filter=@zitadel/e2e -- --framework next` for a single
-Next.js run:
-
-```sh
-turbo run journey --filter=@zitadel/e2e
-```
-
-To exercise the Docker fallback path, provide a local backend image tag:
-
-```sh
-turbo run journey --filter=@zitadel/e2e -- --runtime docker --image nextgen:local
-```
-
-One of CI's journeys runs alone as its task, on the release's npm tarballs:
-`turbo run journey:vue --filter=@zitadel/e2e`.
-
-Use `--keep` to preserve the temporary work directory after success. On failure
-the runner keeps diagnostics automatically and prints the path.
-
 ## Building a release artifact
 
 To build the versioned release binary (the same artifact published to GitHub
@@ -437,23 +374,6 @@ publishing, and release notes — see
 [ADR 002](docs/adrs/002-multi-package-release-strategy.md),
 [ADR 089](docs/adrs/089-turborepo-task-runner.md) and
 [`.changeset/README.md`](.changeset/README.md).
-
-### Building a Docker image from source
-
-By default, `pnpm run cli -- start` uses the npm binary runtime and
-does not build a Docker image. To build and start a local Docker image instead,
-pass `--runtime docker`:
-
-```sh
-pnpm run cli -- start --runtime docker
-```
-
-Use an existing image explicitly when you do not want to rebuild:
-
-```sh
-pnpm run cli -- start --runtime docker --image custom:tag
-ZITADEL_LOCAL_IMAGE=custom:tag pnpm run cli -- start --runtime docker
-```
 
 ## Project documentation and conventions
 
@@ -486,7 +406,6 @@ changes, bump it everywhere at once:
 
 - `.nvmrc` and `devbox.json` (`nodejs@<major>`)
 - `.devcontainer/devcontainer.json` (the `node` feature's `version`)
-- `apps/cli-skill-e2e/scripts/run.mjs` (the `node:<major>` image)
 - every `engines.node` of `<major>.x` (the Vercel-deployed apps)
 - `@types/node` in the pnpm catalog, so code cannot type-check against APIs the
   runtime lacks

@@ -170,17 +170,17 @@ func TestReadSkillsRefusesASkillTheExtensionCannotServe(t *testing.T) {
 
 // operationLike is a word a skill writes as an operation's ID: one of the
 // verbs operation IDs open with, then a capital letter.
-var operationLike = regexp.MustCompile("`((?:accept|add|build|cancel|complete|create|deactivate|delete|evaluate|exchange|get|list|lookup|publish|query|reject|remove|revoke|rollback|set|submit|update|verify)[A-Z][A-Za-z]*|search)`")
+var operationLike = regexp.MustCompile("`((?:accept|add|aggregate|apply|build|cancel|complete|create|deactivate|delete|evaluate|exchange|get|list|lookup|publish|query|reject|remove|revoke|rollback|rotate|set|submit|undo|update|verify)[A-Z][A-Za-z]*|search)`")
 
-// A skill that names an operation the API does not have sends an agent to a
-// tool that is not there, so every operation a skill names is one of the
-// document's.
+// A skill that names an operation no tool calls sends an agent to a tool
+// that is not there, so every operation a skill names is a tool: one the
+// document offers, or the endpoint's own.
 func TestSkillsNameOnlyOperationsTheAPIHas(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
-	exists := map[string]bool{}
+	exists := map[string]bool{aggregateTool: true}
 	for _, op := range c.operations {
-		exists[op.id] = true
+		exists[op.id] = op.offered()
 	}
 
 	for _, s := range servedSkills(t) {

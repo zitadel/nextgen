@@ -1,122 +1,45 @@
-import {
-  Outlet,
-  createFileRoute,
-  redirect,
-  retainSearchParams,
-  useRouter,
-} from "@tanstack/react-router";
+import { Link, Outlet, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 
 import { fetchSession, signOut } from "@/auth/session";
-import { AppShell } from "@/app-shell/app-shell";
+import { Button } from "@/components/ui/button";
 import { clearInvitationToken } from "@/features/invitations/token";
-import { routerRelativeHref, withoutTrailingSlash } from "@/lib/base-path";
-import { readPlatformAccess } from "@/features/platform/access";
-import {
-  PROJECT_SCOPE_PARAM,
-  isRootPath,
-  resolveDefaultProjectScope,
-  selectsPlatformProject,
-  validateProjectScopeSearch,
-} from "@/features/projects/project-scope";
+import { routerRelativeHref } from "@/lib/base-path";
 
 /**
- * Pathless layout route owning console authentication (Console ADR 0003).
+ * Pathless layout route owning sign-in for the few screens a person still
+ * sees in a browser (Console ADR 0003): their home, which says how to reach
+ * Zitadel through an agent, and their account. Everything else is the
+ * agent's, over MCP: the console no longer holds a project's screens.
  *
- * Every console screen lives under this layout, so the guard below runs
- * before any of them load: `fetchSession()` confirms the session
- * cookie against `GET /sessions/me`, and an unauthenticated visitor is
- * redirected to `/login` with the originally requested path in `?next=` so
- * deep links survive the round trip.
- *
- * It also owns the selected project (`src/features/projects/project-scope.ts`): `?project=`
- * is validated here and retained on every navigation beneath the layout, so a
- * sidebar link or a row link keeps the selection without naming it. The
- * root's own screens (Projects, Settings, the profile) are the exception:
- * they hold the root, the platform project for someone who may act on it and
- * no selection for anyone else, so going up never leaves a project selected
- * that the bar does not name (D44). Any
- * screen opened without a selection is redirected to itself with the default
- * one, so a single-project person gets it wherever they arrive. With no default
- * — several projects to choose from — an unscoped screen renders as it is, and
- * one declaring `staticData.scope: "project"` goes to Projects, carrying the
- * requested location in `?next=` so choosing a project ends there. The landing,
- * `/`, carries none: choosing a project then opens its Overview.
- *
- * The layout also renders the `AppShell` (moved here from `__root` so the
- * login screen stays shell-less) and feeds it the signed-in identity from the
- * route context plus the sign-out action.
+ * `fetchSession()` confirms the session cookie against `GET /sessions/me`; a
+ * visitor without one goes to `/login` with the requested path in `?next=`.
  */
 export const Route = createFileRoute("/_authed")({
-  validateSearch: validateProjectScopeSearch,
-  search: { middlewares: [retainSearchParams([PROJECT_SCOPE_PARAM])] },
-  beforeLoad: async ({ location, search, matches }) => {
+  beforeLoad: async ({ location }) => {
     const session = await fetchSession();
     if (!session) {
       throw redirect({ to: "/login", search: { next: routerRelativeHref(location.href) } });
-    }
-    const leaf = matches[matches.length - 1];
-    // The root's screens hold the root, never a project (D44): the platform
-    // project for someone who may act on it (D42), none for anyone else. So
-    // they take no default either.
-    if (leaf && isRootPath(withoutTrailingSlash(leaf.fullPath))) {
-      const root = await readPlatformAccess().catch(() => undefined);
-      if (search.project !== root) {
-        throw redirect({
-          to: withoutTrailingSlash(leaf.fullPath),
-          params: leaf.params,
-          search: { ...leaf.search, project: root },
-          replace: true,
-        });
-      }
-      return { session };
-    }
-    // The reserved platform project is the root (D42): its screens are the
-    // root's, for someone who may act on it. For anyone else a URL naming it
-    // goes on without it, and gets the default like any project they cannot
-    // choose. `undefined` removes the retained key, which leaving it out
-    // would keep.
-    if (
-      leaf &&
-      selectsPlatformProject(location.search) &&
-      !(await readPlatformAccess().catch(() => undefined))
-    ) {
-      throw redirect({
-        to: withoutTrailingSlash(leaf.fullPath),
-        params: leaf.params,
-        search: { ...leaf.search, project: undefined },
-        replace: true,
-      });
-    }
-    if (!search.project && leaf) {
-      const project = await resolveDefaultProjectScope();
-      if (project) {
-        throw redirect({
-          to: withoutTrailingSlash(leaf.fullPath),
-          params: leaf.params,
-          search: { ...leaf.search, project },
-          replace: true,
-        });
-      }
-      if (leaf.staticData.scope === "project") {
-        // `/`, the project's Overview, is where arriving at the console lands:
-        // it asked for no screen, so it is Projects itself rather than the way
-        // to Overview (D22).
-        const landing = withoutTrailingSlash(leaf.fullPath) === "/";
-        throw redirect({
-          to: "/projects",
-          search: landing ? {} : { next: routerRelativeHref(location.href) },
-          replace: true,
-        });
-      }
     }
     return { session };
   },
   component: AuthedLayout,
 });
 
+/** The console's own screens, which the header links by name. */
+const OWN_SCREENS = new Set(["/_authed/", "/_authed/account/"]);
+
 function AuthedLayout() {
   const { session } = Route.useRouteContext();
   const router = useRouter();
+  // The add-on's screens (`mountAddonScreens`), such as the hosted cloud's
+  // billing: each carries its entry as `staticData.nav`.
+  const addonScreens = Object.values(router.routesById)
+    .filter((route) => route.parentRoute?.id === "/_authed" && !OWN_SCREENS.has(route.id))
+    .flatMap((route) => {
+      const nav = route.options.staticData?.nav;
+      return nav ? [{ path: route.fullPath, nav }] : [];
+    })
+    .sort((a, b) => a.nav.order - b.nav.order);
 
   const handleSignOut = async () => {
     await signOut();
@@ -126,15 +49,46 @@ function AuthedLayout() {
   };
 
   return (
-    <AppShell
-      user={{
-        display: session.user?.display,
-        identifier: session.user?.identifier,
-        userId: session.user_id ?? undefined,
-      }}
-      onSignOut={handleSignOut}
-    >
-      <Outlet />
-    </AppShell>
+    <div className="flex min-h-svh flex-col bg-background">
+      <header className="flex items-center justify-between gap-4 border-b px-6 py-3">
+        <nav className="flex items-center gap-4 text-sm">
+          <Link to="/" className="font-serif text-base text-foreground">
+            Zitadel
+          </Link>
+          <Link to="/" className="text-muted-foreground [&.active]:text-foreground">
+            Home
+          </Link>
+          <Link to="/account" className="text-muted-foreground [&.active]:text-foreground">
+            Account
+          </Link>
+        </nav>
+        {/* The add-on's screens, such as the hosted cloud's billing: a header
+            link each, in their entries' order. */}
+        {addonScreens.length > 0 && (
+          <nav aria-label="Settings" className="flex items-center gap-4 text-sm">
+            {addonScreens.map((screen) => (
+              <Link
+                key={screen.path}
+                to={screen.path as never}
+                className="text-muted-foreground [&.active]:text-foreground"
+              >
+                {screen.nav.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+        <div className="flex items-center gap-3 text-sm">
+          <span className="text-muted-foreground">
+            {session.user?.display ?? session.user?.identifier}
+          </span>
+          <Button variant="outline" size="sm" onClick={handleSignOut}>
+            Sign out
+          </Button>
+        </div>
+      </header>
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
+        <Outlet />
+      </main>
+    </div>
   );
 }

@@ -80,7 +80,7 @@ test("the playground uses the reader's session after visiting a live example", a
   await context.route(
     (url) =>
       url.origin === origin &&
-      ["/api/v1/sessions/me", "/api/v1/teams/query"].includes(url.pathname),
+      ["/api/v1/sessions/me", "/api/v1/users/query"].includes(url.pathname),
     async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
@@ -90,7 +90,7 @@ test("the playground uses the reader's session after visiting a live example", a
           json: { user: { user_id: "usr_docs_test", display: "Docs regression reader" } },
         });
       } else {
-        await route.fulfill({ json: { teams: [] } });
+        await route.fulfill({ json: { users: [] } });
       }
     },
   );
@@ -106,13 +106,13 @@ test("the playground uses the reader's session after visiting a live example", a
   const document = await page.locator("html").elementHandle();
   const sidebar = page.locator("#nd-sidebar");
   await sidebar.getByRole("link", { name: "API reference", exact: true }).click();
-  await sidebar.getByRole("link", { name: "Teams", exact: true }).click();
-  await sidebar.getByRole("link", { name: /^Query teams/ }).click();
-  await expect(page).toHaveURL(/\/docs\/reference\/api\/teams\/queryTeams$/);
+  await sidebar.getByRole("link", { name: "Users", exact: true }).click();
+  await sidebar.getByRole("link", { name: /^Query users/ }).click();
+  await expect(page).toHaveURL(/\/docs\/reference\/api\/users\/queryUsers$/);
   expect(await document!.evaluate((element) => element.isConnected)).toBe(true);
 
   await page.getByRole("button", { name: "Try in Playground" }).click();
-  const playground = page.getByRole("dialog", { name: "Query teams" });
+  const playground = page.getByRole("dialog", { name: "Query users" });
   await expect(playground.getByText("Sent with your session", { exact: false })).toContainText(
     "Docs regression reader",
   );
@@ -120,7 +120,7 @@ test("the playground uses the reader's session after visiting a live example", a
 
   await expect
     .poll(() => calls)
-    .toEqual(["GET /api/v1/sessions/me", "GET /api/v1/sessions/me", "POST /api/v1/teams/query"]);
+    .toEqual(["GET /api/v1/sessions/me", "GET /api/v1/sessions/me", "POST /api/v1/users/query"]);
 });
 
 test("the design guide's login wears the stylesheet it shows", async ({ page }) => {

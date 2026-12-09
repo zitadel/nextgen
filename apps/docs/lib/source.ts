@@ -12,9 +12,7 @@ import type { RequestData } from "fumadocs-openapi/requests";
 import { pathnameFromRequest } from "fumadocs-openapi/requests/generators";
 import { curl } from "fumadocs-openapi/requests/generators/curl";
 
-import { cliCommandUrl, cliSidebarNames, cliSource, commandOperations } from "./cli-reference";
 import { codeOptions } from "./code-theme";
-import { cliCommand, cliSample } from "./cli-sample";
 import { defaultRequest, withRefValues } from "./default-request";
 import { firstSentence, shortDescription } from "./description";
 import { type ApiOperation, errorSource } from "./error-reference";
@@ -144,13 +142,10 @@ export const source = loader(
     // The reference's Errors page, generated from the API's error codes
     // (lib/error-reference.ts).
     errors: errorSource(apiBaseDir, `${docsRoute}/${apiBaseDir}`, apiOperations()),
-    // A page per command of the CLI, under reference/cli, which links the
-    // operation the command calls (lib/cli-reference.ts).
-    cli: cliSource(commandOperations(operationPages)),
   },
   {
     baseUrl: docsRoute,
-    plugins: [lucideIconsPlugin(), openapi.loaderPlugin(), cliSidebarNames()],
+    plugins: [lucideIconsPlugin(), openapi.loaderPlugin()],
   },
 );
 
@@ -174,14 +169,13 @@ ${await pageText(page, full)}`,
   });
 }
 
-// A CLI reference page and the Errors page are Markdown already, with a
+// The Errors page is Markdown already, with a
 // version for llms-full.txt; a content page's is its processed MDX, with an
 // API tag's operations in place of <Operations />.
 async function pageText(page: Page, full: boolean) {
   switch (page.type) {
     case "openapi":
       return operationText(page);
-    case "cli":
     case "errors":
       return full ? page.data.llmsFullMarkdown : page.data.markdown;
     default:
@@ -321,12 +315,6 @@ function operationText(page: OpenAPIPage) {
     return [
       "Called through [`@zitadel/api`](/docs/sdks/api-client), with the request the page shows:",
       `\`\`\`ts\n${sample.typescript}\n\`\`\``,
-      ...(sample.cli && sample.command
-        ? [
-            `Run with [\`zitadel ${sample.command}\`](${cliCommandUrl(sample.command)}):`,
-            `\`\`\`bash\n${sample.cli}\n\`\`\``,
-          ]
-        : []),
       "With cURL, against a local server:",
       `\`\`\`bash\n${sample.curl}\n\`\`\``,
     ];
@@ -345,8 +333,8 @@ function operationText(page: OpenAPIPage) {
 
 const resolvable = new WeakMap<OpenAPIV3_2.Document, OpenAPIV3_2.Document>();
 
-// The page's TypeScript, CLI and cURL samples (lib/sdk-sample.ts,
-// lib/cli-sample.ts, components/api-page.tsx) with the operation's default
+// The page's TypeScript and cURL samples (lib/sdk-sample.ts,
+// components/api-page.tsx) with the operation's default
 // request: the Markdown has no example selector or playground.
 function operationSamples(
   document: OpenAPIV3_2.Document,
@@ -364,8 +352,6 @@ function operationSamples(
   const request = defaultRequest(operation, pathItem, method);
   return {
     typescript: sdkSample(operation, path, pathItem, request),
-    command: cliCommand(operation, pathItem),
-    cli: cliSample(operation, path, pathItem, request),
     curl: curlSample(operation, path, request),
   };
 }

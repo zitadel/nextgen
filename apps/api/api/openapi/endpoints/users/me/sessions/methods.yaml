@@ -1,5 +1,6 @@
 get:
   operationId: listMySessions
+  x-zitadel-surface: runtime
   x-zitadel-self: true
   summary: List my sessions
   description: |

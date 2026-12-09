@@ -17,7 +17,7 @@ const API_BUNDLE = resolve(SPEC_ROOT, "bundled/openapi.json");
 const DOCS_OUT = resolve(docsRoot, ".generated");
 
 async function main() {
-  const document = JSON.parse(await readFile(API_BUNDLE, "utf8"));
+  const document = publicSurface(JSON.parse(await readFile(API_BUNDLE, "utf8")));
   for (const parameter of Object.values(document.components?.parameters ?? {})) {
     if (parameter.in === "query" && parameter.name === "project_id" && !parameter.required) {
       delete parameter.example;
@@ -43,6 +43,35 @@ async function main() {
 
   await writeErrorCatalog();
   console.log(`wrote ${DOCS_OUT}/openapi.mjs and errors.mjs`);
+}
+
+const METHODS = ["get", "put", "post", "patch", "delete", "head", "options", "trace"];
+
+// The API reference documents the HTTP API an app, a backend or CI calls at
+// runtime, the operations marked `x-zitadel-surface: runtime`: the flows,
+// sessions, users and the login config. Everything else is configured
+// through the MCP server, whose tools are generated from the same spec.
+function publicSurface(document) {
+  const used = new Set();
+  for (const [path, item] of Object.entries(document.paths ?? {})) {
+    for (const method of METHODS) {
+      const operation = item[method];
+      if (!operation) continue;
+      if (operation["x-zitadel-surface"] !== "runtime") {
+        delete item[method];
+        continue;
+      }
+      for (const tag of operation.tags ?? []) used.add(tag);
+    }
+    if (!METHODS.some((method) => item[method])) delete document.paths[path];
+  }
+  for (const webhook of Object.values(document.webhooks ?? {})) {
+    for (const method of METHODS) {
+      for (const tag of webhook[method]?.tags ?? []) used.add(tag);
+    }
+  }
+  document.tags = (document.tags ?? []).filter((tag) => used.has(tag.name));
+  return document;
 }
 
 async function writeErrorCatalog() {

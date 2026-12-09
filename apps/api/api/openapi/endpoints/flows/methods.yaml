@@ -1,5 +1,6 @@
 post:
   operationId: createFlow
+  x-zitadel-surface: runtime
   x-zitadel-returns-secret: true
   summary: Start a flow
   description: |
@@ -26,15 +27,16 @@ post:
 
     - An origin that matches no pattern answers `403` with
       `proj.origin_not_allowed`, including when the project lists no origins.
-      Add the origin with `zitadel origin add`.
+      Add the origin with `addProjectOrigin`.
     - An origin that matches a preview pattern with no live preview answers
-      `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.
+      `403` with `proj.preview_not_live`: no login config is live there.
     - Nothing deployed to a listed origin or a live preview answers `409`
-      with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added
-      since the last deploy serves nothing until the next one.
+      with `rel.not_deployed`. Apply a login config with `applyLoginConfig`:
+      it serves every primary origin, and a primary origin added later serves
+      the live config as soon as it is added.
     - A loopback origin the project does not list answers `409` with
-      `rel.not_deployed` too, as no deployment can name it. Add it with
-      `zitadel origin add <origin> --kind primary`, then run `zitadel deploy`.
+      `rel.not_deployed` too, as no deployment can name it. Add it as a
+      primary origin with `addProjectOrigin`.
     - A revoked release answers `409` with `rel.revoked`.
 
     A request with no `Origin` passes the check, and so does the server's own
@@ -120,7 +122,7 @@ post:
               summary: Preview pattern matched but no live preview
               value:
                 code: proj.preview_not_live
-                message: 'no live preview for https://acme-k3x9v2-acmeinc.vercel.app; run zitadel preview on this branch'
+                message: 'no live preview for https://acme-k3x9v2-acmeinc.vercel.app'
     '409':
       description: |
         Nothing is deployed to the resolved target (`rel.not_deployed`), the

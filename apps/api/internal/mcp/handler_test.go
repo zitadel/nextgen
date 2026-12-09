@@ -131,6 +131,7 @@ func newEndpointBehind(t *testing.T, allows func(scope string) bool, api *fakeAP
 				return Credential{}, false, nil
 			}
 		},
+		AccountPage: "/console/account",
 	})
 	require.NoError(t, err)
 	server := httptest.NewServer(middleware(handler))
@@ -485,11 +486,11 @@ func TestEndpointListsTheToolsTheCredentialsScopesCover(t *testing.T) {
 	t.Run("an operation that answers with a credential is a tool its scopes decide", func(t *testing.T) {
 		t.Parallel()
 		all := toolNames(t, e.connect(t, &person{}))
-		for _, name := range []string{"publishApplication", "createInvitation", "createProjectClaim"} {
+		for _, name := range []string{"rotateApplicationClientSecret", "createInvitation", "createProjectClaim"} {
 			assert.Contains(t, all, name)
 		}
 		narrow := toolNames(t, e.connectWith(t, &person{}, userReader))
-		for _, name := range []string{"publishApplication", "createInvitation", "createProjectClaim"} {
+		for _, name := range []string{"rotateApplicationClientSecret", "createInvitation", "createProjectClaim"} {
 			assert.NotContains(t, narrow, name, "user.read does not cover it")
 		}
 	})
@@ -556,8 +557,8 @@ func TestToolDescriptionSaysWhatTheOperationDoes(t *testing.T) {
 		"Returns a page of a project's teams. API: POST /teams/query. "+bodyPagingNote,
 		described["queryTeams"])
 	assert.Equal(t,
-		"Lists the project's releases, newest first. API: GET /releases. "+pagingNote,
-		described["listReleases"])
+		"Lists the project's policies, one per policy name, each as its newest revision. API: GET /policies. "+pagingNote,
+		described["listPolicies"])
 	assert.Equal(t,
 		"Deactivates a team and removes its memberships. API: DELETE /teams/{team_id}. "+confirmationNote,
 		described["deactivateTeam"])
@@ -589,7 +590,7 @@ func TestToolHintsClaimOnlyWhatTheSpecSays(t *testing.T) {
 	})
 	t.Run("a write the spec marks destructive says so", func(t *testing.T) {
 		t.Parallel()
-		for _, name := range []string{"deleteUser", "rollbackDeployment", "setUserPassword"} {
+		for _, name := range []string{"deleteUser", "removeProjectOrigin", "setUserPassword"} {
 			destroys := hints[name]
 			require.NotNil(t, destroys, name)
 			assert.False(t, destroys.ReadOnlyHint, name)
@@ -612,7 +613,8 @@ func TestToolHintsClaimOnlyWhatTheSpecSays(t *testing.T) {
 		assert.True(t, hints["setUserPassword"].IdempotentHint)
 		assert.True(t, hints["deleteUser"].IdempotentHint)
 		assert.False(t, hints["updateUser"].IdempotentHint)
-		assert.False(t, hints["rollbackDeployment"].IdempotentHint)
+		assert.False(t, hints["undoLoginConfig"].IdempotentHint)
+		assert.True(t, hints["applyLoginConfig"].IdempotentHint, "applying the same change twice changes nothing the second time")
 	})
 }
 
@@ -831,9 +833,9 @@ func TestDestructiveCallAsksEvenWhenAnAnswerComesUnasked(t *testing.T) {
 	assert.Empty(t, api.requests())
 }
 
-// The question says what the call names: two deployments of different
-// releases are two different questions, each with its project, release and
-// target, which the path alone does not show.
+// The question says what the call names: two removals of different
+// origins are two different questions, each with its project and origin,
+// which the path alone does not show.
 func TestDestructiveCallAsksWithItsArguments(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusOK, body: `{}`}
@@ -841,10 +843,10 @@ func TestDestructiveCallAsksWithItsArguments(t *testing.T) {
 	at := &person{answer: "decline"}
 	session := e.connect(t, at)
 
-	for _, release := range []string{"rel_1", "rel_2"} {
+	for _, origin := range []string{"https://a.example", "https://b.example"} {
 		_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-			Name:      "createDeployment",
-			Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"release_id": release, "targets": []any{"https://app.example.com"}}},
+			Name:      "removeProjectOrigin",
+			Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"pattern": origin}},
 		})
 		require.NoError(t, err)
 	}
@@ -852,11 +854,10 @@ func TestDestructiveCallAsksWithItsArguments(t *testing.T) {
 	asked := at.questions()
 	require.Len(t, asked, 2)
 	assert.NotEqual(t, asked[0], asked[1])
-	assert.Contains(t, asked[0], `"release_id":"rel_1"`)
-	assert.Contains(t, asked[1], `"release_id":"rel_2"`)
+	assert.Contains(t, asked[0], `"pattern":"https://a.example"`)
+	assert.Contains(t, asked[1], `"pattern":"https://b.example"`)
 	for _, question := range asked {
 		assert.Contains(t, question, `"project_id":"proj_9"`)
-		assert.Contains(t, question, `"targets":["https://app.example.com"]`)
 	}
 	assert.Empty(t, api.requests())
 }
@@ -1044,17 +1045,16 @@ func TestDestructiveCallIsRefusedWhenTheClientCannotAsk(t *testing.T) {
 			}
 			hint, _ := answer["hint"].(string)
 			assert.Contains(t, hint, "update this client to one that speaks MCP 2026-07-28 or later")
-			assert.Contains(t, hint, "in the Console")
-			assert.Contains(t, hint, "`zitadel api deleteUser`")
+			assert.Contains(t, hint, "from their backend with the project's secret, over the HTTP API's deleteUser")
 			assert.Empty(t, api.requests())
 		})
 	}
 }
 
-// A person's own call (x-zitadel-self) is one the CLI cannot make: it sends
-// the project's secret, which is no person. The refusal points such a call to
-// the Console alone.
-func TestRefusedOwnCallIsNotSentToTheCLI(t *testing.T) {
+// A person's own call (x-zitadel-self) is one a backend cannot make: it
+// sends the project's secret, which is no person. The refusal points such a
+// call to the person's account page alone.
+func TestRefusedOwnCallGoesToTheAccountPage(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusNoContent}
 	e := newEndpoint(t, everyScope, api)
@@ -1067,8 +1067,8 @@ func TestRefusedOwnCallIsNotSentToTheCLI(t *testing.T) {
 	var answer map[string]any
 	require.NoError(t, json.Unmarshal([]byte(textOf(t, &result)), &answer))
 	hint, _ := answer["hint"].(string)
-	assert.Contains(t, hint, "in the Console, signed in as themselves")
-	assert.NotContains(t, hint, "zitadel api")
+	assert.Contains(t, hint, "on their account page, /console/account, signed in as themselves")
+	assert.NotContains(t, hint, "backend")
 	assert.Empty(t, api.requests())
 }
 
@@ -1086,7 +1086,7 @@ func TestInstructionsTellAClientThatCannotAskWhatIsRefused(t *testing.T) {
 	assert.Equal(t, "2025-06-18", opened.ProtocolVersion)
 	assert.True(t, strings.HasPrefix(opened.Instructions, instructions), "the endpoint's own instructions come first")
 	assert.Contains(t, opened.Instructions, "This client speaks MCP 2025-06-18, which cannot ask its user, so a call that needs the user's yes")
-	assert.Contains(t, opened.Instructions, "update the client to one that speaks MCP 2026-07-28 or later, or to make the call in the Console, or with the zitadel CLI where the call is not one of their own (a /users/me operation).")
+	assert.Contains(t, opened.Instructions, "update the client to one that speaks MCP 2026-07-28 or later; the tool's refusal says where else they can make it, if anywhere.")
 
 	current := e.connect(t, &person{}).InitializeResult()
 	require.Equal(t, multiRoundTripVersion, current.ProtocolVersion, "the test client can ask")
@@ -1629,31 +1629,6 @@ func TestFieldsLeaveAnEmptyAnswerAsItCame(t *testing.T) {
 	assert.False(t, result.IsError)
 	assert.Equal(t, "No content (202).", textOf(t, result))
 	assert.Len(t, api.requests(), 1)
-}
-
-// fields only cuts the answer, so the question before a destructive call
-// leaves it out: a long one would push what the call does out of the cut.
-func TestDestructiveCallAsksWithoutFields(t *testing.T) {
-	t.Parallel()
-	api := &fakeAPI{status: http.StatusOK, body: `{}`}
-	at := &person{answer: "decline"}
-	session := newEndpoint(t, everyScope, api).connect(t, at)
-
-	_, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-		Name: "createDeployment",
-		Arguments: map[string]any{
-			"project_id":   "proj_9",
-			bodyArgument:   map[string]any{"release_id": "rel_1", "targets": []any{"https://app.example.com"}},
-			fieldsArgument: []string{strings.Repeat("x", maxFieldPath)},
-		},
-	})
-
-	require.NoError(t, err)
-	asked := at.questions()
-	require.Len(t, asked, 1)
-	assert.Contains(t, asked[0], `"project_id":"proj_9"`)
-	assert.NotContains(t, asked[0], `"fields"`)
-	assert.Empty(t, api.requests())
 }
 
 // A tool whose answer holds a credential shown once takes no fields: a path

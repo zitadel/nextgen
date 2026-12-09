@@ -63,12 +63,14 @@ func TestURLChoosesTheToolSets(t *testing.T) {
 		return toolNames(t, e.connectTo(t, below, &person{}, testSecret))
 	}
 
-	t.Run("a plain URL lists every set but a heavy tool's", func(t *testing.T) {
+	t.Run("a plain URL lists every set, and no operation of the login config's engine", func(t *testing.T) {
 		t.Parallel()
 		all := names(t, "")
 		assert.Contains(t, all, "createUser")
-		assert.Contains(t, all, "publishBranding")
+		assert.Contains(t, all, "applyLoginConfig")
+		assert.NotContains(t, all, "publishBranding")
 		assert.NotContains(t, all, "buildRelease")
+		assert.NotContains(t, all, "createDeployment")
 	})
 	t.Run("a URL that names sets lists theirs", func(t *testing.T) {
 		t.Parallel()
@@ -92,13 +94,6 @@ func TestURLChoosesTheToolSets(t *testing.T) {
 		assert.Contains(t, reads, "evaluatePolicy", "a POST the spec marks read-only")
 		assert.NotContains(t, reads, "createUser")
 		assert.NotContains(t, reads, "deleteUser")
-	})
-	t.Run("a heavy tool is listed where the URL names its set", func(t *testing.T) {
-		t.Parallel()
-		assert.Equal(t, []string{"buildRelease"}, names(t, "/x/build_release"))
-		both := names(t, "/x/all,build_release")
-		assert.Contains(t, both, "buildRelease")
-		assert.Contains(t, both, "createUser")
 	})
 	t.Run("the scopes still narrow what the URL chooses", func(t *testing.T) {
 		t.Parallel()
@@ -136,11 +131,6 @@ func TestURLRefusesACallOutsideWhatItChooses(t *testing.T) {
 		said := refused(t, "/x/users", "getTeam", map[string]any{"team_id": "team_1"})
 		assert.Contains(t, said, "teams")
 		assert.Contains(t, said, "/x/users,teams")
-	})
-	t.Run("a heavy tool on a URL that does not name it", func(t *testing.T) {
-		t.Parallel()
-		said := refused(t, "", "buildRelease", map[string]any{"body": map[string]any{}})
-		assert.Contains(t, said, "/x/all,build_release")
 	})
 	t.Run("and none of them reached the API", func(t *testing.T) {
 		t.Parallel()
@@ -203,17 +193,12 @@ func TestInstructionsSayWhichSetsAConnectionLists(t *testing.T) {
 	plain := instructionsOf("", testSecret)
 	assert.True(t, strings.HasPrefix(plain, instructions), "the endpoint's own instructions come first")
 	assert.Contains(t, plain, "This connection lists every tool set.")
-	assert.Contains(t, plain, "buildRelease is too large for every session to carry, so it is listed only where the URL names its set, build_release: /x/all,build_release.")
 	assert.Contains(t, plain, "/x/{set,...}")
 
 	narrowed := instructionsOf("/x/users,teams", testSecret)
 	assert.Contains(t, narrowed, "the tool sets users, teams.")
 	assert.Contains(t, narrowed, "identity_providers", "it names the sets it does not list")
-	assert.Contains(t, narrowed, ": /x/users,teams,build_release.", "the URL that lists the heavy tool beside these sets")
-
-	assert.NotContains(t, instructionsOf("/x/users/readonly", testSecret), "buildRelease", "a URL that reads only never lists a write")
-	assert.NotContains(t, instructionsOf("/x/all,build_release", testSecret), "buildRelease is too large", "a URL that lists it")
-	assert.NotContains(t, instructionsOf("", userReader), "buildRelease", "a credential whose scopes do not cover it")
+	assert.NotContains(t, plain, "too large", "no tool is heavy since the login config's tool lists its resources by name")
 }
 
 // A URL below the endpoint is a resource of its own, as RFC 9728 §3.3 has a

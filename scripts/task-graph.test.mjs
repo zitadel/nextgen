@@ -76,11 +76,7 @@ function run(command, args, extraEnv = {}) {
 function dry(extraEnv) {
   return new Map(
     JSON.parse(
-      run(
-        turbo,
-        ["run", ...gate, "snapshot", "journey-local", "--dry=json", "--cache=local:rw"],
-        extraEnv,
-      ),
+      run(turbo, ["run", ...gate, "snapshot", "--dry=json", "--cache=local:rw"], extraEnv),
     ).tasks.map((task) => [task.taskId, task]),
   );
 }
@@ -360,7 +356,7 @@ describe.sequential("task graph cache and ordering contracts", () => {
     for (const pkg of ["@zitadel/components", "@zitadel/sdk-qwik"]) {
       expect(lint(pkg), pkg).toContain("@zitadel/api-mock#build");
     }
-    for (const pkg of ["@zitadel/sdk-react", "@zitadel/cli"]) {
+    for (const pkg of ["@zitadel/sdk-react"]) {
       expect(lint(pkg), pkg).not.toContain("@zitadel/api-mock#build");
     }
   });
@@ -430,7 +426,6 @@ describe.sequential("task graph cache and ordering contracts", () => {
       for (const id of [
         "//#test",
         "@zitadel/console#test",
-        "@zitadel/cli#test",
         "@zitadel/sdk-core#test",
         "@zitadel/components#typecheck",
       ]) {
@@ -457,9 +452,6 @@ describe.sequential("task graph cache and ordering contracts", () => {
         expect(next.get("@zitadel/server#test").hash).not.toBe(
           baseline.get("@zitadel/server#test").hash,
         );
-        expect(next.get("@zitadel/e2e#journey-local").hash).toBe(
-          baseline.get("@zitadel/e2e#journey-local").hash,
-        );
       });
     }
     // The client module's tests are its own: the server compiles only its
@@ -480,16 +472,9 @@ describe.sequential("task graph cache and ordering contracts", () => {
     });
   });
 
-  // Each journey depends on the builds of what it installs, not one pack of
-  // every public package (e2e/turbo.json, frameworks.test.mjs).
-  test("an SDK change reaches only the journeys that install that SDK", () => {
+  test("an SDK change reaches only the conformance fixtures that install that SDK", () => {
     changed("packages/sdk-svelte/src/lib/index.ts", "export {};\n", () => {
       const next = dry();
-      const changedJourneys = [...next.values()]
-        .filter(({ taskId }) => /^@zitadel\/e2e#journey:/.test(taskId))
-        .filter(({ taskId, hash }) => hash !== baseline.get(taskId).hash)
-        .map(({ taskId }) => taskId);
-      expect(changedJourneys).toEqual(["@zitadel/e2e#journey:svelte"]);
       // The conformance fixtures reach their SDKs through `^build`
       // (conformance/suite/turbo.json), so only the ones that install it move:
       // the Svelte and the SvelteKit app.
@@ -509,7 +494,7 @@ describe.sequential("task graph cache and ordering contracts", () => {
     });
   });
 
-  // The cached e2e lanes, the CI journeys, the kit's suite and the
+  // The cached e2e lanes, the kit's suite and the
   // conformance lane and its drift check boot what a switch replaces (another
   // server binary, a server setting, a lane's port), so their key holds the
   // switches; the telemetry opt-outs change no result.
@@ -519,11 +504,11 @@ describe.sequential("task graph cache and ordering contracts", () => {
         resolvedTaskDefinition.cache &&
         // Their input-only bases run nothing.
         command !== "<NONEXISTENT>" &&
-        /^@zitadel\/(e2e#((console|demo)-|journey:)|testing#test:integration$|conformance-[^#]+#(conformance|check-generate)$)/.test(
+        /^@zitadel\/(e2e#(console|demo)-|testing#test:integration$|conformance-[^#]+#(conformance|check-generate)$)/.test(
           taskId,
         ),
     );
-    expect(lanes.length).toBeGreaterThanOrEqual(25);
+    expect(lanes.length).toBeGreaterThanOrEqual(20);
     const switched = dry({ ZITADEL_SERVER_BINARY: "/elsewhere/nextgen" });
     const optedOut = dry({ ZITADEL_TELEMETRY: "0", ZITADEL_TELEMETRY_ENV: "development" });
     for (const { taskId, hash } of lanes) {
@@ -532,39 +517,9 @@ describe.sequential("task graph cache and ordering contracts", () => {
     }
   });
 
-  // A journey's key also holds the runner's own switches (another runtime,
-  // image or tarball set), but not the work dir CI sets, so CI's runs and a
-  // bare shell's share entries.
-  test("a cached journey's key holds the runner's switches, not CI's work dir", () => {
-    const journeys = [...baseline.values()].filter(
-      ({ taskId, resolvedTaskDefinition }) =>
-        resolvedTaskDefinition.cache && taskId.startsWith("@zitadel/e2e#journey:"),
-    );
-    expect(journeys.length).toBeGreaterThanOrEqual(13);
-    const docker = dry({ JOURNEY_RUNTIME: "docker" });
-    const ci = dry({
-      JOURNEY_WORK_DIR: "/home/runner/work/_temp/ci-journey",
-      TESTCONTAINERS_RYUK_DISABLED: "true",
-    });
-    for (const { taskId, hash } of journeys) {
-      expect(docker.get(taskId).hash, taskId).not.toBe(hash);
-      expect(ci.get(taskId).hash, taskId).toBe(hash);
-    }
-  });
-
-  // Two suites read files outside their package that only their inputs can
-  // name: frameworks.test.mjs derives each journey's edges from the manifests
-  // of what it installs, and this file builds its fixture from every module's
-  // go.mod.
-  test("the graph's own tests rerun when a manifest or a go.mod they read changes", () => {
-    const manifest = "packages/sdk-svelte/package.json";
-    const described = {
-      ...JSON.parse(readFileSync(join(root, manifest), "utf8")),
-      description: "",
-    };
-    changed(manifest, JSON.stringify(described, null, 2), () => {
-      expect(dry().get("@zitadel/e2e#test").hash).not.toBe(baseline.get("@zitadel/e2e#test").hash);
-    });
+  // This file builds its fixture from every module's go.mod, which only its
+  // inputs can name.
+  test("the graph's own tests rerun when a go.mod they read changes", () => {
     const module = "tools/bench/go.mod";
     changed(module, `${readFileSync(join(root, module), "utf8")}\n// changed\n`, () => {
       expect(dry().get("//#test").hash).not.toBe(baseline.get("//#test").hash);

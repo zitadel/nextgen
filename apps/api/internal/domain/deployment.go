@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -59,6 +60,23 @@ const (
 // ErrDeploymentInvalid refuses a deployment; WithMessage says why.
 func ErrDeploymentInvalid() Error {
 	return newError(PrefixDeployment.ErrorCodePrefix("invalid"), "deployment: invalid", nil, nil)
+}
+
+// errNoPrimaryOrigin marks the refusal of a primary deployment of a project
+// that lists no primary origin, so [IsDeploymentNoPrimaryOrigin] can tell it
+// from the other invalid deployments.
+var errNoPrimaryOrigin = errors.New("no primary origin")
+
+func deploymentNoPrimaryOrigin() Error {
+	refusal := ErrDeploymentInvalid().WithMessage("the project has no primary origin")
+	refusal.Parent = errNoPrimaryOrigin
+	return refusal
+}
+
+// IsDeploymentNoPrimaryOrigin reports whether err refuses a primary
+// deployment because the project lists no primary origin to serve it on.
+func IsDeploymentNoPrimaryOrigin(err error) bool {
+	return errors.Is(err, errNoPrimaryOrigin)
 }
 
 func ErrDeploymentNotFound() Error {
@@ -321,7 +339,7 @@ func PrimaryOrigins(projectOrigins []Origin) ([]string, error) {
 		}
 	}
 	if len(origins) == 0 {
-		return nil, ErrDeploymentInvalid().WithMessage("the project has no primary origin")
+		return nil, deploymentNoPrimaryOrigin()
 	}
 	// TODO(#1572): cap primary origins at MaxDeploymentTargets.
 	return origins, nil

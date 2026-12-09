@@ -21,6 +21,10 @@ type ApplicationUpdatedRes interface {
 	applicationUpdatedRes()
 }
 
+type ApplyLoginConfigRes interface {
+	applyLoginConfigRes()
+}
+
 type AuthAttemptCreatedRes interface {
 	authAttemptCreatedRes()
 }
@@ -283,6 +287,10 @@ type GetInvitationRes interface {
 
 type GetLiveRes interface {
 	getLiveRes()
+}
+
+type GetLoginConfigRes interface {
+	getLoginConfigRes()
 }
 
 type GetMyPasswordStateRes interface {
@@ -691,6 +699,10 @@ type TeamMembershipUpdatedRes interface {
 
 type TeamUpdatedRes interface {
 	teamUpdatedRes()
+}
+
+type UndoLoginConfigRes interface {
+	undoLoginConfigRes()
 }
 
 type UpdateMyUserRes interface {

@@ -57,8 +57,8 @@
       "dependsOn": ["@zitadel/sdk-react#build"],
       "passThroughEnv": ["CONSOLE_*"]
     },
-    // Real-data dev loop: boots a seeded ephemeral instance through the built
-    // CLI, then the dev server against it. scripts/dev-real.mts builds the
+    // Real-data dev loop: boots a seeded ephemeral instance from the server
+    // binary, then the dev server against it. scripts/dev-real.mts builds the
     // server itself, and the server build is an explicit dependency here
     // too: turbo's edges join tasks, not packages, so it does not cycle
     // although the server embeds the console. Native Go commands run when
@@ -66,13 +66,13 @@
     "dev:real": {
       "cache": false,
       "persistent": true,
-      "dependsOn": ["@zitadel/sdk-react#build", "@zitadel/cli#build", "@zitadel/server#build"],
+      "dependsOn": ["@zitadel/sdk-react#build", "@zitadel/server#build"],
       "passThroughEnv": ["CONSOLE_*", "ZITADEL_*", "NEXTGEN_*", "GOFLAGS"]
     },
     "dev:claim": {
       "cache": false,
       "persistent": true,
-      "dependsOn": ["@zitadel/sdk-react#build", "@zitadel/cli#build", "@zitadel/server#build"],
+      "dependsOn": ["@zitadel/sdk-react#build", "@zitadel/server#build"],
       "passThroughEnv": ["CONSOLE_*", "ZITADEL_*", "NEXTGEN_*", "GOFLAGS"]
     },
     "preview": {

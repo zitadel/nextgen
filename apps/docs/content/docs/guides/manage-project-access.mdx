@@ -117,7 +117,7 @@ Invitation and grant changes write audit events. Filter them:
 npx @zitadel/cli@latest event list --filter event_type=invitation.accepted
 ```
 
-Useful types: `invitation.created`, `invitation.accepted`, `invitation.rejected`, `invitation.cancelled`, `authz.granted`, `authz.revoked`. See [Events](/docs/reference/api/events) and [Event webhooks](/docs/reference/api/event-webhooks).
+Useful types: `invitation.created`, `invitation.accepted`, `invitation.rejected`, `invitation.cancelled`, `authz.granted`, `authz.revoked`. The MCP server's `listEvents` and `aggregateEvents` tools read them; see also [Event webhooks](/docs/reference/api/event-webhooks).
 
 ## Recover from a refusal
 

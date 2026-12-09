@@ -52,8 +52,8 @@
   },
   "dependencies": {
     "@zitadel/api": "workspace:*",
-    "@zitadel/cli": "workspace:*",
-    "@zitadel/config": "workspace:*"
+    "@zitadel/config": "workspace:*",
+    "@zitadel/server": "workspace:*"
   },
   "peerDependencies": {
     "@playwright/test": ">=1.60",
