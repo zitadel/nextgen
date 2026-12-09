@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -13,7 +12,6 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/invitation"
 )
@@ -108,9 +106,10 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 		return nil, domain.ErrInvitationProjectUnclaimed()
 	}
 
+	// Fail-fast login URL validation; user eligibility runs under the lock.
 	var activationLinkBase string
 	if input.Type == domain.InvitationTypeUserActivation {
-		activationLinkBase, err = s.prepareUserActivation(ctx, input.ProjectID, input.UserActivation.UserID)
+		activationLinkBase, err = s.activationLoginURL(ctx, input.ProjectID)
 		if err != nil {
 			return nil, err
 		}
@@ -189,12 +188,10 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 				metadata = moved.Metadata
 			}
 		}
-		// One pending activation link per user. Replace deletes the original
-		// first, so renewing that user's link still succeeds.
-		if entity.Type == domain.InvitationTypeUserActivation {
-			if err := refuseDuplicatePendingActivation(ctx, stmts, entity.ProjectID, entity.UserActivation.UserID, now); err != nil {
-				return err
-			}
+		// Type prep runs after replace so a renew of the same user's link
+		// still succeeds, and under the lock with the insert.
+		if err := s.prepareInvitationType(ctx, stmts, entity, now); err != nil {
+			return err
 		}
 
 		pending, err := stmts.CountPendingInvitations(ctx, input.ProjectID, now)
@@ -231,105 +228,23 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	}, nil
 }
 
-// prepareUserActivation loads the project and user, refuses when the user
-// already has a durable sign-in method, and returns the validated login URL.
-func (s *InvitationService) prepareUserActivation(ctx context.Context, projectID, userID string) (string, error) {
-	project, err := s.db.Statements().GetProjectByID(ctx, projectID)
-	if err != nil {
-		return "", mapInvitationError(err, "failed to load project for invitation")
-	}
-	if project.InvitationLoginURL == "" {
-		return "", domain.ErrInvitationLoginURLRequired()
-	}
-	loginURL, err := validateInvitationLoginURL(project.InvitationLoginURL, project.Origins)
-	if err != nil {
-		return "", err
-	}
-	if _, err := s.db.Statements().GetUser(ctx, database.And(
-		database.Equal(database.Col(domain.UserFieldProjectID), projectID),
-		database.Equal(database.Col(domain.UserFieldID), userID),
-	), UserQueryOptions{}); err != nil {
-		return "", mapInvitationError(err, "failed to load user for invitation")
-	}
-	active, err := userHasDurableSignInMethod(ctx, s.db.Statements(), projectID, userID)
-	if err != nil {
-		return "", err
-	}
-	if active {
-		return "", domain.ErrInvitationUserAlreadyActive()
-	}
-	return loginURL, nil
-}
-
-func validateInvitationLoginURL(raw string, origins []domain.Origin) (string, error) {
-	parsed, err := httputil.ParseRedirectTarget(raw)
-	if err != nil {
-		return "", domain.ErrInvitationLoginURLInvalid().WithParent(err)
-	}
-	origin := parsed.Scheme + "://" + parsed.Host
-	if domain.IsLoopbackOrigin(origin) {
-		return parsed.String(), nil
-	}
-	if _, ok := domain.MatchOrigin(origins, origin); !ok {
-		return "", domain.ErrInvitationLoginURLInvalid()
-	}
-	return parsed.String(), nil
-}
-
-func invitationLink(consoleBaseURL, activationLoginURL string, typ domain.InvitationType, token string) (string, error) {
-	switch typ {
+// prepareInvitationType is the Create type-prep hook: lock → replace → here →
+// count → insert. project_member needs nothing; user_activation checks the
+// user under the same lock as the insert.
+func (s *InvitationService) prepareInvitationType(
+	ctx context.Context,
+	stmts AllStatements,
+	entity *domain.Invitation,
+	now time.Time,
+) error {
+	switch entity.Type {
 	case domain.InvitationTypeProjectMember:
-		return consoleBaseURL + "/invitations/accept#token=" + token, nil
+		return nil
 	case domain.InvitationTypeUserActivation:
-		u, err := url.Parse(activationLoginURL)
-		if err != nil {
-			return "", domain.ErrInvitationLoginURLInvalid().WithParent(err)
-		}
-		q := u.Query()
-		q.Set("purpose", "invite")
-		u.RawQuery = q.Encode()
-		u.Fragment = "token=" + token
-		return u.String(), nil
+		return s.prepareUserActivationUnderLock(ctx, stmts, entity, now)
 	default:
-		return "", domain.ErrNotImplemented()
+		return domain.ErrNotImplemented()
 	}
-}
-
-func userHasDurableSignInMethod(ctx context.Context, stmts AllStatements, projectID, userID string) (bool, error) {
-	_, err := stmts.GetUserPassword(ctx, database.And(
-		database.Equal(database.Col(domain.UserPasswordFieldProjectID), projectID),
-		database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
-	))
-	if err == nil {
-		return true, nil
-	}
-	if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
-		return false, domain.ErrInternal(err).WithMessage("failed to check user password")
-	}
-	passkeys, err := stmts.ListUserPasskeys(ctx, &database.ListOptions[domain.UserPasskeyField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
-			database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
-		),
-		Pagination: database.Page[domain.UserPasskeyField]{Limit: 1},
-	})
-	if err != nil {
-		return false, domain.ErrInternal(err).WithMessage("failed to check user passkeys")
-	}
-	if len(passkeys.Items) > 0 {
-		return true, nil
-	}
-	links, err := stmts.ListIDPIdentityLinks(ctx, &database.ListOptions[domain.IDPIdentityLinkField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), projectID),
-			database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), userID),
-		),
-		Pagination: database.Page[domain.IDPIdentityLinkField]{Limit: 1},
-	})
-	if err != nil {
-		return false, domain.ErrInternal(err).WithMessage("failed to check identity links")
-	}
-	return len(links.Items) > 0, nil
 }
 
 // releaseReplaced deletes the original a replace names, unless it was accepted.
@@ -358,54 +273,6 @@ func (s *InvitationService) releaseReplaced(
 		return nil, notPendingOnMiss(err)
 	}
 	return original, nil
-}
-
-func matchInvitationReplacement(original, replacement *domain.Invitation) error {
-	if original.Type != replacement.Type {
-		return domain.ErrInvitationInvalid().WithDetails("replacement must keep the original invitation type")
-	}
-	if original.Type != domain.InvitationTypeUserActivation {
-		return nil
-	}
-	var originalUser, replacementUser string
-	if original.UserActivation != nil {
-		originalUser = original.UserActivation.UserID
-	}
-	if replacement.UserActivation != nil {
-		replacementUser = replacement.UserActivation.UserID
-	}
-	if originalUser == "" || originalUser != replacementUser {
-		return domain.ErrInvitationInvalid().WithDetails("replacement must keep the original user_activation user")
-	}
-	return nil
-}
-
-// refuseDuplicatePendingActivation refuses a second live activation link for
-// the same user. Call it after any replace has deleted the original so a
-// renew of that user's link still succeeds.
-func refuseDuplicatePendingActivation(
-	ctx context.Context,
-	stmts AllStatements,
-	projectID, userID string,
-	now time.Time,
-) error {
-	typ := domain.InvitationTypeUserActivation
-	result, err := stmts.ListInvitations(ctx, invitation.ListOptions(
-		projectID,
-		[]domain.InvitationStatus{domain.InvitationStatusPending},
-		&typ,
-		now,
-		MaxPendingInvitations,
-	))
-	if err != nil {
-		return err
-	}
-	for _, inv := range result.Items {
-		if inv.UserActivation != nil && inv.UserActivation.UserID == userID {
-			return domain.ErrInvitationInvalid().WithDetails("a pending user_activation invitation already exists for this user")
-		}
-	}
-	return nil
 }
 
 func (s *InvitationService) Get(ctx context.Context, projectID, id string) (_ *Invitation, err error) {
@@ -561,8 +428,8 @@ func (s *InvitationService) Lookup(ctx context.Context, token, userID string) (_
 	if err != nil {
 		return nil, mapInvitationError(err, "failed to look up invitation")
 	}
-	if entity.Type == domain.InvitationTypeUserActivation {
-		return nil, domain.ErrInvitationRedeemViaFlow()
+	if err := refuseAPIRedeem(entity); err != nil {
+		return nil, err
 	}
 	project, err := stmts.GetProjectByID(ctx, entity.ProjectID)
 	if err != nil {
@@ -601,8 +468,8 @@ func (s *InvitationService) Accept(ctx context.Context, token, userID string) (_
 		if err != nil {
 			return err
 		}
-		if entity.Type == domain.InvitationTypeUserActivation {
-			return domain.ErrInvitationRedeemViaFlow()
+		if err := refuseAPIRedeem(entity); err != nil {
+			return err
 		}
 		if entity.CreatedBy != nil && *entity.CreatedBy == userID {
 			return domain.ErrInvitationSelfAccept()
@@ -711,8 +578,8 @@ func (s *InvitationService) Reject(ctx context.Context, token, userID string) (_
 		if err != nil {
 			return err
 		}
-		if entity.Type == domain.InvitationTypeUserActivation {
-			return domain.ErrInvitationRedeemViaFlow()
+		if err := refuseAPIRedeem(entity); err != nil {
+			return err
 		}
 		// An administrator cancels their own invitation instead.
 		if entity.CreatedBy != nil && *entity.CreatedBy == userID {

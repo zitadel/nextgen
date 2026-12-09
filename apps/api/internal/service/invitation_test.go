@@ -152,7 +152,7 @@ func activationProject() *domain.Project {
 	}
 }
 
-// expectInactiveSignIn answers userHasDurableSignInMethod with no password,
+// expectInactiveSignIn answers UserHasDurableSignInMethod with no password,
 // passkey or identity link.
 func expectInactiveSignIn(s *servicemocks.MockAllStatements) {
 	s.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
@@ -160,6 +160,8 @@ func expectInactiveSignIn(s *servicemocks.MockAllStatements) {
 	s.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
 }
 
+// expectActivationUser is the under-lock eligibility load: GetUser then the
+// durable-sign-in probes.
 func expectActivationUser(s *servicemocks.MockAllStatements, userID string) {
 	s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
 		ProjectID: invitationProjectID,
@@ -185,11 +187,23 @@ func expectInvitationInsert(s *servicemocks.MockAllStatements, pending int64) *d
 	return written
 }
 
-// expectActivationInsert is expectInvitationInsert plus the duplicate-pending
-// scan Create runs for user_activation.
-func expectActivationInsert(s *servicemocks.MockAllStatements, pending int64) *domain.Invitation {
-	s.EXPECT().ListInvitations(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Invitation]{}, nil)
-	return expectInvitationInsert(s, pending)
+// expectActivationInsert locks, runs under-lock eligibility for userID, then
+// the pending EXISTS and insert.
+func expectActivationInsert(s *servicemocks.MockAllStatements, userID string, pending int64) *domain.Invitation {
+	written := new(domain.Invitation)
+	s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
+	expectActivationUser(s, userID)
+	s.EXPECT().HasPendingUserActivation(gomock.Any(), invitationProjectID, userID, gomock.Any()).Return(false, nil)
+	s.EXPECT().CountPendingInvitations(gomock.Any(), invitationProjectID, gomock.Any()).Return(pending, nil)
+	s.EXPECT().CreateInvitation(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, entity *domain.Invitation) error {
+			entity.ID = "inv_new"
+			entity.Status = domain.InvitationStatusPending
+			entity.CreatedAt = time.Now()
+			*written = *entity
+			return nil
+		})
+	return written
 }
 
 func TestInvitationService_Create(t *testing.T) {
@@ -322,11 +336,10 @@ func TestInvitationService_CreateUserActivation(t *testing.T) {
 	t.Run("mints a login link with purpose=invite and the token fragment", func(t *testing.T) {
 		t.Parallel()
 		// Platform project is the invitation's project so claim is exempt and
-		// GetProjectByID is only the prepareUserActivation load.
+		// GetProjectByID is only the activation login-URL load.
 		svc, s, _, events := newMockedInvitationService(t, invitationProjectID)
 		s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(activationProject(), nil)
-		expectActivationUser(s, "user_inactive")
-		written := expectActivationInsert(s, 0)
+		written := expectActivationInsert(s, "user_inactive", 0)
 
 		got, err := svc.Create(t.Context(), userActivationInput("user_inactive"))
 		require.NoError(t, err)
@@ -380,15 +393,17 @@ func TestInvitationService_CreateUserActivation(t *testing.T) {
 			input: userActivationInput("user_missing"),
 			setup: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(activationProject(), nil)
+				s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
 				s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
 			},
-			wantErr: domain.ErrInvitationNotFound(),
+			wantErr: domain.ErrUserNotFound(),
 		},
 		{
 			name:  "user already has a password",
 			input: userActivationInput("user_active"),
 			setup: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(activationProject(), nil)
+				s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
 				s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
 					ProjectID: invitationProjectID,
 					ID:        "user_active",
@@ -402,6 +417,7 @@ func TestInvitationService_CreateUserActivation(t *testing.T) {
 			input: userActivationInput("user_active"),
 			setup: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(activationProject(), nil)
+				s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
 				s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
 					ProjectID: invitationProjectID,
 					ID:        "user_active",
@@ -418,6 +434,7 @@ func TestInvitationService_CreateUserActivation(t *testing.T) {
 			input: userActivationInput("user_active"),
 			setup: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(activationProject(), nil)
+				s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
 				s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
 					ProjectID: invitationProjectID,
 					ID:        "user_active",
@@ -435,18 +452,11 @@ func TestInvitationService_CreateUserActivation(t *testing.T) {
 			input: userActivationInput("user_inactive"),
 			setup: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(activationProject(), nil)
-				expectActivationUser(s, "user_inactive")
 				s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
-				s.EXPECT().ListInvitations(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.Invitation]{
-					Items: []*domain.Invitation{{
-						ID:             "inv_existing",
-						Type:           domain.InvitationTypeUserActivation,
-						UserActivation: &domain.InvitationUserActivation{UserID: "user_inactive"},
-						Status:         domain.InvitationStatusPending,
-					}},
-				}, nil)
+				expectActivationUser(s, "user_inactive")
+				s.EXPECT().HasPendingUserActivation(gomock.Any(), invitationProjectID, "user_inactive", gomock.Any()).Return(true, nil)
 			},
-			wantErr: domain.ErrInvitationInvalid(),
+			wantErr: domain.ErrInvitationPendingExists(),
 		},
 	}
 	for _, tc := range refusals {
@@ -611,8 +621,9 @@ func TestInvitationService_Replace(t *testing.T) {
 		{
 			name: "activation cannot replace a project_member original",
 			setup: func(s *servicemocks.MockAllStatements) {
+				// Login URL is validated before the tx; type mismatch fails in
+				// releaseReplaced before under-lock eligibility runs.
 				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(activationProject(), nil)
-				expectActivationUser(s, "user_inactive")
 				s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
 				s.EXPECT().GetInvitationByID(gomock.Any(), invitationProjectID, "inv_old").
 					Return(original(domain.InvitationStatusPending, now.Add(time.Hour), nil), nil).Times(2)
@@ -628,7 +639,6 @@ func TestInvitationService_Replace(t *testing.T) {
 			name: "user_activation replace cannot change the user",
 			setup: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(activationProject(), nil)
-				expectActivationUser(s, "user_b")
 				s.EXPECT().LockProject(gomock.Any(), invitationProjectID).Return(nil)
 				s.EXPECT().GetInvitationByID(gomock.Any(), invitationProjectID, "inv_old").Return(&domain.Invitation{
 					ProjectID:      invitationProjectID,
