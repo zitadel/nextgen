@@ -395,12 +395,16 @@ export class Folder {
    *
    * @param path - A path relative to the folder.
    * @returns The entry names, in no guaranteed order, or `undefined` when the folder does not exist.
-   * @throws A refusal when the path leaves the folder.
+   * @throws A refusal when the path leaves the folder, and `ENOTDIR` when a file is where the
+   *   folder belongs, so a broken layout is not mistaken for an empty folder.
    */
   async list(path: string): Promise<string[] | undefined> {
     try {
       return await readdir(await this.resolved(path, true));
     } catch (error) {
+      if (isErrno(error, "ENOTDIR") && (await this.stat(path))?.isFile === true) {
+        throw Object.assign(new Error(`${path} is a file, not a folder`), { code: "ENOTDIR" });
+      }
       if (isMissing(error)) {
         return undefined;
       }

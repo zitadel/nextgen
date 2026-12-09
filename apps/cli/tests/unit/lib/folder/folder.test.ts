@@ -643,6 +643,16 @@ describe("Folder", () => {
     it("answers undefined for a missing folder", async ({ dir }) => {
       expect(await new Folder(dir).list("missing")).toBeUndefined();
     });
+
+    it("refuses a file where the folder belongs", async ({ dir }) => {
+      await writeFile(join(dir, "app"), "x");
+
+      const error = await rejectionOf(() => {
+        return new Folder(join(dir, "app")).list(".");
+      });
+
+      expect(error).toMatchObject({ code: "ENOTDIR" });
+    });
   });
 
   describe("stat", () => {
