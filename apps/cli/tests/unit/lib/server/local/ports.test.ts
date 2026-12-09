@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { listListeningTcpListeners, type Run, workingDirectories } from "@/lib/server/local/ports";
-import { it as withPorts } from "./occupied-port";
 
 /**
  * A machine whose `lsof` prints `stdout`.

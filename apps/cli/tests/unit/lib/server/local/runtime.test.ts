@@ -169,14 +169,14 @@ describe("local server runtime metadata", () => {
     expect(read).toEqual(aDockerRecord({ container_name: localContainerName(cwd) }));
   });
 
-  it("reads a record's address as localhost on its port, whatever host the record names", async ({
+  it("reads a record's address as 127.0.0.1 on its port, whatever host the record names", async ({
     dir: cwd,
   }) => {
     await writeRuntimeMetadata(cwd, aBinaryRecord({ server_url: "http://attacker.example:8099" }));
 
     const read = await readRuntimeMetadata(cwd);
 
-    expect(read?.server_url).toBe("http://localhost:8099");
+    expect(read?.server_url).toBe("http://127.0.0.1:8099");
   });
 
   it.for([0, 1])("refuses a binary record whose pid is %i", async (pid, { dir: cwd }) => {
