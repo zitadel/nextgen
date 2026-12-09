@@ -1,7 +1,8 @@
 # Code Review Instructions
 
-Zitadel nextgen is pre-release. Review for correctness, security and contract
-stability more than polish.
+Zitadel nextgen is heading for its public release. Hold every change to
+release quality: correctness, security, contract stability, tests and clear
+code all count, and every real problem gets reported.
 
 ## Rules to apply
 
@@ -10,9 +11,23 @@ beyond naming the rule broken:
 
 - `AGENTS.md`, and for every changed file the nearest scoped `AGENTS.md` in
   its directory or a parent directory. A scoped file wins on conflict.
-- `.github/copilot-instructions.md`.
 - Every `.github/instructions/*.instructions.md` whose `applyTo` glob in the
   front matter matches a changed file.
+
+## Always check
+
+- Claims: the claim lifecycle is shipped
+  (`docs/adrs/046-claim-lifecycle-v2.md`). Review claim changes against it, and
+  never ask for its removal.
+- PR title: challenge the type in both directions against
+  `.changeset/README.md#decision-table` and `CONTRIBUTING.md#title-format`. It
+  decides what reaches customer release notes.
+- Versions (`CONTRIBUTING.md#nodejs-and-dependency-versions`): flag a Node major
+  bump that misses one of the places listed there, an exact dependency pin
+  without a comment saying why, and a dependency shared by several packages
+  that is not a `catalog:` entry. Never ask for exact-version matches.
+- Journey gate: changes to the journey steps in `.github/workflows/ci.yml`
+  follow `e2e/journey/AGENTS.md`.
 
 ## What Important means here
 
