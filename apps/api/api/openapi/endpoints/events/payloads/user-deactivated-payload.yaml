@@ -4,3 +4,8 @@ description: Payload for `user.deactivated` events.
 properties:
   reason:
     type: string
+    enum:
+      - team_deactivated
+    description: |
+      Why the user was deactivated. `team_deactivated`: the team that owns the
+      user's lifecycle was deactivated.

@@ -570,17 +570,19 @@ func unlinkedParked(claims map[string]any, verified map[string]bool) *flowengine
 // completeClaims carries every required property of ssoSchemaContent, the
 // x-unique ones verified.
 func completeClaims() (map[string]any, map[string]bool) {
-	return map[string]any{
+	claims := map[string]any{
 		"email":       "alice@example.com",
 		"username":    "alice",
 		"given_name":  "Alice",
 		"family_name": "Liddell",
 		"badge":       "b-7",
-	}, map[string]bool{
+	}
+	verified := map[string]bool{
 		"email":    true,
 		"username": true,
 		"badge":    true,
 	}
+	return claims, verified
 }
 
 // withSSOOutcomeSteps routes the two creation outcomes to their own steps.

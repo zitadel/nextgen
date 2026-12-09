@@ -24,12 +24,14 @@ WHERE project_id = $2 AND id = $3 AND status = $4`
 	deactivateTeamMembershipsStmt = `
 UPDATE zitadel_nextgen.team_memberships
 SET status = $1, updated_at = now()
-WHERE project_id = $2 AND team_id = $3 AND status <> $1`
+WHERE project_id = $2 AND team_id = $3 AND status <> $1
+RETURNING team_id, user_id`
 
 	deactivateTeamOwnedUsersStmt = `
 UPDATE zitadel_nextgen.users
 SET status = $1, updated_at = now()
-WHERE project_id = $2 AND lifecycle_owner_team_id = $3 AND status <> $1`
+WHERE project_id = $2 AND lifecycle_owner_team_id = $3 AND status <> $1
+RETURNING id`
 
 	deactivateOwnedUsersMembershipsStmt = `
 UPDATE zitadel_nextgen.team_memberships
@@ -38,7 +40,8 @@ WHERE project_id = $2 AND status <> $1
   AND user_id IN (
     SELECT id FROM zitadel_nextgen.users
     WHERE project_id = $3 AND lifecycle_owner_team_id = $4
-  )`
+  )
+RETURNING team_id, user_id`
 )
 
 type teamStatements struct{ statement }
@@ -155,12 +158,18 @@ func (ts teamStatements) ListTeams(ctx context.Context, filter *database.ListOpt
 // Deactivating a team that is not active is a no-op, so updated_at records when
 // the team was deactivated, not when delete was last called.
 func (ts teamStatements) DeactivateTeam(ctx context.Context, projectID, id string) (bool, error) {
+	deactivation, err := ts.DeactivateTeamCascade(ctx, projectID, id)
+	return deactivation != nil, err
+}
+
+// DeactivateTeamCascade implements [service.TeamStatements].
+func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, id string) (*domain.TeamDeactivation, error) {
 	membershipRemoved := domain.MembershipStatusRemoved.String()
 	userDeactivated := domain.UserStatusDeactivated.String()
 	teamDeactivated := domain.TeamStatusDeactivated.String()
 	teamActive := domain.TeamStatusActive.String()
 
-	var changed bool
+	var deactivation *domain.TeamDeactivation
 	err := withTransaction(ctx, ts.client, func(ctx context.Context, tx queryExecutor) error {
 		tag, err := tx.Exec(ctx, deactivateTeamStmt, teamDeactivated, projectID, id, teamActive)
 		if err != nil {
@@ -170,24 +179,46 @@ func (ts teamStatements) DeactivateTeam(ctx context.Context, projectID, id strin
 		if tag.RowsAffected() == 0 {
 			return nil
 		}
-		changed = true
-
-		for _, step := range []struct {
-			sql  string
-			args []any
-		}{
-			{deactivateTeamMembershipsStmt, []any{membershipRemoved, projectID, id}},
-			{deactivateTeamOwnedUsersStmt, []any{userDeactivated, projectID, id}},
-			{deactivateOwnedUsersMembershipsStmt, []any{membershipRemoved, projectID, projectID, id}},
-		} {
-			if _, err := tx.Exec(ctx, step.sql, step.args...); err != nil {
+		result := &domain.TeamDeactivation{}
+		memberships := func(sql string, args ...any) error {
+			rows, err := tx.Query(ctx, sql, args...)
+			if err != nil {
 				return wrapError(err)
 			}
+			removed, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.TeamMembership, error) {
+				m := domain.TeamMembership{ProjectID: projectID, Status: domain.MembershipStatusRemoved}
+				return m, row.Scan(&m.TeamID, &m.UserID)
+			})
+			if err != nil {
+				return wrapError(err)
+			}
+			result.RemovedMemberships = append(result.RemovedMemberships, removed...)
+			return nil
 		}
+		// Users before memberships: LockUserAccess locks a deleted user's row
+		// then their memberships, so locking owned users here first keeps the
+		// two cascades from deadlocking on Postgres.
+		rows, err := tx.Query(ctx, deactivateTeamOwnedUsersStmt, userDeactivated, projectID, id)
+		if err != nil {
+			return wrapError(err)
+		}
+		if result.DeactivatedUserIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			return wrapError(err)
+		}
+		if err := memberships(deactivateTeamMembershipsStmt, membershipRemoved, projectID, id); err != nil {
+			return err
+		}
+		if err := memberships(deactivateOwnedUsersMembershipsStmt, membershipRemoved, projectID, projectID, id); err != nil {
+			return err
+		}
+		deactivation = result
 		edges := newAuthzMembershipEdgeStatements(tx)
 		return edges.DeleteAuthzMembershipEdgesForTeamDeactivate(ctx, projectID, id)
 	})
-	return changed, err
+	if err != nil {
+		return nil, err
+	}
+	return deactivation, nil
 }
 
 func (ts teamStatements) scanTeam(row pgx.CollectableRow) (*domain.Team, error) {

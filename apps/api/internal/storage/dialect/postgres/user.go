@@ -176,6 +176,17 @@ DELETE FROM zitadel_nextgen.team_memberships
 WHERE project_id = $1 AND user_id = $2
 `
 
+	// The user's row first: a session or membership names it by a foreign
+	// key, whose check waits for this lock, so none is written for the user
+	// until the delete commits.
+	lockUserStmt         = `SELECT 1 FROM zitadel_nextgen.users WHERE project_id = $1 AND id = $2 FOR UPDATE`
+	lockUserSessionsStmt = `SELECT id FROM zitadel_nextgen.sessions WHERE project_id = $1 AND user_id = $2 ORDER BY id FOR UPDATE`
+	// Lock every membership row, including already-removed ones: a concurrent
+	// AddMember can reactivate a removed membership, and that status-only
+	// update must wait for this lock so DeleteUserByID either records the
+	// removal or sees the membership already gone.
+	lockUserTeamsStmt = `SELECT team_id, status FROM zitadel_nextgen.team_memberships WHERE project_id = $1 AND user_id = $2 ORDER BY team_id FOR UPDATE`
+
 	deleteUserStmt = `
 DELETE FROM zitadel_nextgen.users
 WHERE project_id = $1 AND id = $2
@@ -655,6 +666,40 @@ func (us userStatements) DeleteUserByID(ctx context.Context, projectID, userID s
 		}
 		return nil
 	})
+}
+
+// LockUserAccess implements [service.UserStatements].
+func (us userStatements) LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error) {
+	if _, err := us.client.Exec(ctx, lockUserStmt, projectID, userID); err != nil {
+		return nil, wrapError(err)
+	}
+	access := &domain.UserAccess{}
+	rows, err := us.client.Query(ctx, lockUserSessionsStmt, projectID, userID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	if access.SessionIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		return nil, wrapError(err)
+	}
+	rows, err = us.client.Query(ctx, lockUserTeamsStmt, projectID, userID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var teamID, status string
+		if err := rows.Scan(&teamID, &status); err != nil {
+			return nil, wrapError(err)
+		}
+		if status == domain.MembershipStatusRemoved.String() {
+			continue
+		}
+		access.TeamIDs = append(access.TeamIDs, teamID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
+	}
+	return access, nil
 }
 
 func (us userStatements) UserExists(ctx context.Context, projectID, userID string) (bool, error) {
