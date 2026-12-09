@@ -329,9 +329,16 @@ before it says no.**
   it just wrote and keeps no cookie, so a request with a token is never
   answered from a copy.
 - **Connections and memory.** The read side holds a connection pool of its
-  own on the copy (at most four connections per instance, as every pool),
-  beside the pool the cell already reads the copy with, and a second set
-  of caches. A read side that is not up yet, or whose configuration could
+  own on the copy (at most four connections per instance), beside the
+  cell's own on each of the control plane's databases (one connection for
+  its probes and placements, two for platform credentials and Checks), and
+  a second set of caches. An instance in another region holds at most 3
+  connections on the writer and 9 on its copy (the read side's 4 and its
+  directory's 2, and the cell's 3); the lead's at most 12 on the control
+  plane's cluster (the control plane's 4 and its directory's 2, and the
+  cell's 3 each on the copy and the writer). A connection that does not open
+  within 5 s is given up, and a full cluster (`too many connections`)
+  answers 503. A read side that is not up yet, or whose configuration could
   not be rendered, costs nothing but the hop: the lead answers.
 - **Off switch.** `NEXTGEN_PLATFORM_READS=lead` and a redeploy send every
   platform read to the lead again.

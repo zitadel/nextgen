@@ -253,10 +253,10 @@ func newPlatform(cfg Config) *Platform {
 }
 
 // OpenPlatformPool opens a pool on one of the control plane's databases for
-// a cell: few connections, each living
+// a cell's probes and placements: one connection, living
 // platformConnLifetime, so a moved writer is found by name again.
 func OpenPlatformPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
-	cfg, err := PlatformPoolConfig(dsn, 2)
+	cfg, err := PlatformPoolConfig(dsn, 1)
 	if err != nil {
 		return nil, err
 	}

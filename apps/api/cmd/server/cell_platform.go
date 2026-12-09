@@ -17,9 +17,10 @@ import (
 )
 
 // platformPoolConns bounds each of a cell's pools on the control plane's
-// databases: the reads are a credential, a
-// grant question and its keys per request.
-const platformPoolConns = 8
+// databases for credentials and Checks: a few short reads per request, and
+// every instance holds its own against the cluster's max_connections
+// (docs/runbooks/cloud.md, Connections).
+const platformPoolConns = 2
 
 // cellPlatform wires a cell's platform reader (cfg.Cell's Platform): the control plane's own credential checks and Check
 // code over the cell's copy of the control plane's database (switching to
