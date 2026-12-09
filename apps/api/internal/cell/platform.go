@@ -598,10 +598,6 @@ func (p *Platform) Confirm(kind ConfirmKind, client, key string) ConfirmVerdict 
 	return p.confirm.decide(kind, client, key, time.Now())
 }
 
-func (p *Platform) allowConfirm(kind ConfirmKind, key string) bool {
-	return p.Confirm(kind, "", key) == ConfirmAsk
-}
-
 // ConfirmedNegative records that the primary said no to key too.
 func (p *Platform) ConfirmedNegative(key string) {
 	p.confirm.negative(key, time.Now())
@@ -776,7 +772,7 @@ func (p *Platform) Placement(ctx context.Context, projectID string) (Placement, 
 	pl, found, cerr := p.readPlacement(rctx, open, projectID)
 	err := cerr
 	var perr error
-	if !found && !src.Primary && !src.PrimaryDown && p.allowConfirm(confirmPlacement, "placement:"+projectID) {
+	if !found && !src.Primary && !src.PrimaryDown && p.Confirm(confirmPlacement, "", "placement:"+projectID) == ConfirmAsk {
 		pl, found, perr = p.readPlacement(rctx, p.primaryPool, projectID)
 		RequestSpan(ctx).SetAttributes(attribute.Bool(AttrPlatformConfirmed, true))
 		switch {

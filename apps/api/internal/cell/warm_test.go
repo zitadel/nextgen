@@ -35,10 +35,5 @@ func TestWarmLeavesAnUnreachableDatabaseToTheRequests(t *testing.T) {
 
 	dir.db.mu.Lock()
 	defer dir.db.mu.Unlock()
-	if dir.db.pool != nil {
-		// pgxpool opens without connecting: the pool is there, its ping failed.
-		return
-	}
-	assert.Error(t, dir.db.err)
-	assert.WithinDuration(t, time.Now().Add(lazyRetry), dir.db.retryAt, lazyRetry)
+	assert.NotNil(t, dir.db.pool, "pgxpool opens without connecting: the pool is there, its ping failed")
 }
