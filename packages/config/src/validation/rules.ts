@@ -45,9 +45,9 @@ export const VALIDATION_RULES = {
   "warn/login-without-credential": { scope: "flow-schema", goRef: null },
 
   // SSO across schemas, flows and connection files. Only the CLI holds the
-  // whole tree, so none has a server counterpart yet; #1014 is the server side
-  // of the ones that need no more than a flow and its schema.
-  "sso/flow-enables-sso": { scope: "project", goRef: null },
+  // whole tree, so most have no server counterpart yet; #1014 is the server
+  // side of the ones that need no more than a flow and its schema.
+  "sso/flow-enables-sso": { scope: "project", goRef: "validateSSOProvidersEnabled" },
   "sso/provider-id": { scope: "project", goRef: null },
   "sso/connection-resolves": { scope: "project", goRef: null },
   "sso/duplicate-slug": { scope: "project", goRef: null },

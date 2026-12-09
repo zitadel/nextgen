@@ -6,8 +6,8 @@
  *
  * Contract with the Go source:
  *
- * - Every rule id in {@link FLOW_VALIDATION_RULES} names the Go function
- *   it ports (`goRef`); a drift-audit test asserts those functions still
+ * - Every rule id in `VALIDATION_RULES` that ports a Go function names it
+ *   (`goRef`); a drift-audit test asserts those functions still
  *   exist and that the shared literals below still match.
  * - Error messages mirror the Go detail strings verbatim, so a user who
  *   bypasses plan sees identical text from the server.

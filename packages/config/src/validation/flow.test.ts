@@ -9,6 +9,7 @@ import {
   FLOW_PURPOSES,
   FLOW_VALIDATION_RULES,
   PURPOSE_FLIP_TARGETS,
+  VALIDATION_RULES,
   RESERVED_OUTCOMES,
   validateFlowDefinition,
   type FlowValidationRuleId,
@@ -1162,7 +1163,7 @@ describe("drift audit (Go validator)", () => {
 
   it.skipIf(!inMonorepo)("every goRef function still exists in the Go source", () => {
     const source = readFileSync(goSource, "utf8");
-    for (const [rule, { goRef }] of Object.entries(FLOW_VALIDATION_RULES)) {
+    for (const [rule, { goRef }] of Object.entries(VALIDATION_RULES)) {
       if (goRef === null) continue;
       expect(source, `rule ${rule} → Go func ${goRef}`).toMatch(new RegExp(`func ${goRef}\\(`));
     }
@@ -1171,7 +1172,7 @@ describe("drift audit (Go validator)", () => {
   it.skipIf(!inMonorepo)("the Go validator gained no unported functions", () => {
     const source = readFileSync(goSource, "utf8");
     const goFuncs = [...source.matchAll(/^func (\w+)\(/gm)].map((m) => m[1]).sort();
-    const ported = Object.values(FLOW_VALIDATION_RULES)
+    const ported = Object.values(VALIDATION_RULES)
       .map((rule) => rule.goRef)
       .filter((ref) => ref !== null);
     // Traversal/aggregation helpers of already-ported rules, plus the
@@ -1200,6 +1201,10 @@ describe("drift audit (Go validator)", () => {
     // The passkey-action rule's message must stay verbatim-identical.
     expect(source).toContain(
       'offers passkey but "passkey" is not an enabled authentication method',
+    );
+    // So must the sso_providers rule's, up to the schema path the CLI appends.
+    expect(source).toContain(
+      'offers sso_providers but "sso" is not an enabled authentication method',
     );
   });
 
