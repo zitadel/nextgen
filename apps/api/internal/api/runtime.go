@@ -56,3 +56,15 @@ func (h *Handler) withSealedRuntime(ctx context.Context, projectID, deploymentID
 	}
 	return service.WithRuntimeResolution(ctx, resolution), nil
 }
+
+// withResolvedProject puts project on the request's runtime resolution, so
+// services that need the project take it from there instead of reading it
+// again. The resolution on ctx is copied, never changed in place.
+func withResolvedProject(ctx context.Context, project *domain.Project) context.Context {
+	resolution := service.RuntimeResolution{}
+	if served := service.RuntimeResolutionFromContext(ctx); served != nil {
+		resolution = *served
+	}
+	resolution.Project = project
+	return service.WithRuntimeResolution(ctx, &resolution)
+}
