@@ -83,7 +83,7 @@
         "description": "Assign roles on a project to users and teams."
       },
       "project": {
-        "description": "View and update projects."
+        "description": "List, view and choose the projects you can act on."
       },
       "schema": {
         "description": "View user schemas."

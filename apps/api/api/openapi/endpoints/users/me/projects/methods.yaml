@@ -1,5 +1,6 @@
 get:
   operationId: listMyProjects
+  x-zitadel-cli: project list
   x-zitadel-self: true
   summary: List the projects I can act on
   # Platform operators are decided in ADR 075.

@@ -19,6 +19,21 @@ const EXPIRY_MARGIN_MS = 30_000;
 export type SignInRun = Readonly<{ env: NodeJS.ProcessEnv; signal: AbortSignal }>;
 
 /**
+ * The variable a person's token is read from, ahead of the sign-in
+ * `zitadel login` keeps: a personal access token, for a CI job or an agent
+ * with no person to sign in. It is read from the process environment alone,
+ * never from a project's `.env` files, because the token is the person's and
+ * not the project's.
+ */
+export const PERSON_TOKEN_VARIABLE = "ZITADEL_TOKEN";
+
+/** A person's token for one run, and where it came from. */
+export type PersonToken = Readonly<{
+  token: string;
+  source: typeof PERSON_TOKEN_VARIABLE | "sign-in";
+}>;
+
+/**
  * A person's sign-in at one server (`zitadel login`): the authorization code
  * flow with PKCE and a loopback redirect, as a native app signs in (RFC 8252),
  * so the browser does the signing in through the server's own login and the
@@ -61,6 +76,29 @@ export class SignIn {
       );
     }
     return new SignIn(server, new SignInStore(signInsPath(dir)), run.signal);
+  }
+
+  /**
+   * The token a run acts as a person with: `ZITADEL_TOKEN`, else the sign-in
+   * at `server`, refreshed if it expired. A machine with no config directory
+   * has no sign-in, which is not an error here: the caller decides what acting
+   * as nobody means.
+   *
+   * @param server - The server's URL.
+   * @param run - The run's environment and signal.
+   * @returns The token and its source, or undefined when there is neither.
+   * @throws {ZitadelError} When the sign-in ended and the person must sign in again.
+   */
+  static async personToken(server: string, run: SignInRun): Promise<PersonToken | undefined> {
+    const given = run.env[PERSON_TOKEN_VARIABLE]?.trim();
+    if (given !== undefined && given !== "") {
+      return { token: given, source: PERSON_TOKEN_VARIABLE };
+    }
+    if (telemetryConfigDir(run.env) === undefined) {
+      return undefined;
+    }
+    const token = await SignIn.at(server, run).accessToken();
+    return token === undefined ? undefined : { token, source: "sign-in" };
   }
 
   /**

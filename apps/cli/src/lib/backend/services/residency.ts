@@ -35,26 +35,3 @@ export class ResidencyService extends ApiService {
     }
   }
 }
-
-/**
- * The residency to preselect: the one nearest this machine by its time zone.
- * Only a default for a question the person answers, never a choice made for
- * them, so it needs no address lookup.
- *
- * @param ids - The residencies offered.
- * @param timeZone - The machine's IANA time zone.
- * @returns The id to preselect, or undefined when none is offered.
- */
-export function nearestResidency(
-  ids: readonly string[],
-  timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "",
-): string | undefined {
-  const region = timeZone.split("/")[0] ?? "";
-  const wanted =
-    region === "America" ? "us" : ["Asia", "Australia", "Pacific"].includes(region) ? "ap" : "eu";
-  return (
-    ids.find((id) => {
-      return id === wanted;
-    }) ?? ids[0]
-  );
-}

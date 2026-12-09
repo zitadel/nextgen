@@ -257,7 +257,7 @@ says so: `(required with oidc.*)`.
 
 ```sh
 zitadel user create --schema human-user --attributes email=ada@example.com
-zitadel grant create --relation viewer --user-identifier alice@acme.com
+zitadel role-assignment create --role viewer --user-identifier alice@acme.com
 zitadel project update prj_01J… --password-hash-algorithm bcrypt --password-hash-params-cost 12
 ```
 
@@ -356,9 +356,9 @@ the caller is missing rather than as schema issues. A nested field counts once
 its optional object is given:
 
 ```console
-$ zitadel grant create --expires-at 2030-01-01T00:00:00Z --json | jq -r '.message, .hint'
-grant create is missing required field: --relation
-Pass --relation, or include it in --data / --file. See `grant create --help`.
+$ zitadel role-assignment create --expires-at 2030-01-01T00:00:00Z --json | jq -r '.message, .hint'
+role-assignment create is missing required field: --role
+Pass --role, or include it in --data / --file. See `role-assignment create --help`.
 ```
 
 The assembled body is then validated against the generated request schema

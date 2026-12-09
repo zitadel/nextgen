@@ -460,7 +460,7 @@ properties:
     description: The failed checks' names, comma-separated, never their messages.
   credential:
     type: string
-    description: Which credential a command connected with, `project` or `preview`; never a token.
+    description: Which credential a command connected with, `project`, `preview`, or `person` when a project command acted on a project as the person signed in or with `ZITADEL_TOKEN`; never a token.
   has_env_file:
     type: boolean
     description: Whether `--env-file` was given; never the file's path.

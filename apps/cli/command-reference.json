@@ -9,6 +9,9 @@
     "Project settings",
     "Releases",
     "API and events",
+    "You",
+    "Projects",
+    "Platform accounts",
     "CLI"
   ],
   "globalFlags": [
@@ -298,6 +301,11 @@
           "type": "option"
         },
         {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
+        },
+        {
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
@@ -533,6 +541,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -742,6 +755,11 @@
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -795,6 +813,11 @@
           "char": "f",
           "description": "Delete the user without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -835,6 +858,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -910,6 +938,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -1002,6 +1035,11 @@
           "char": "f",
           "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1071,6 +1109,11 @@
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1124,6 +1167,11 @@
           "char": "f",
           "description": "Deactivate the team without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1164,6 +1212,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -1239,6 +1292,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -1324,6 +1382,11 @@
           "char": "f",
           "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1428,6 +1491,11 @@
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1481,6 +1549,11 @@
           "char": "f",
           "description": "Delete the role assignment without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1521,6 +1594,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -1597,6 +1675,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1643,6 +1726,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -1719,6 +1807,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1772,6 +1865,11 @@
           "char": "f",
           "description": "Revoke the session without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1824,6 +1922,11 @@
           "type": "option"
         },
         {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
+        },
+        {
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
@@ -1838,287 +1941,6 @@
         },
         {
           "command": "invitation create --replaces inv_01JCQK5R7T9V1X3Z5B7D9F1H3J --role editor"
-        }
-      ]
-    },
-    {
-      "id": "platform user create",
-      "group": "Users and access",
-      "description": "Create a platform user.",
-      "args": [],
-      "flags": [
-        {
-          "name": "schema",
-          "description": "(required) The ID of the schema that defines the content of `attributes`: the `id` that `publishSchema` (`POST…",
-          "type": "option",
-          "helpGroup": "REQUIRED FIELD"
-        },
-        {
-          "name": "attributes",
-          "description": "(required) Repeatable attributes entry: key=value for a string, key:=value for JSON. The user's schema-defined content.",
-          "type": "option",
-          "multiple": true,
-          "helpGroup": "REQUIRED FIELD"
-        },
-        {
-          "name": "data",
-          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
-          "type": "option",
-          "exclusive": [
-            "file"
-          ],
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "file",
-          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
-          "type": "option",
-          "exclusive": [
-            "data"
-          ],
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "set",
-          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
-          "type": "option",
-          "multiple": true,
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform user create --schema <schema> --attributes <key>=<value> --json"
-        },
-        {
-          "command": "platform user create --data '{...}' --json"
-        },
-        {
-          "command": "platform user create --file ./platform-user.json"
-        }
-      ]
-    },
-    {
-      "id": "platform user delete",
-      "group": "Users and access",
-      "description": "Delete a platform user by id.",
-      "args": [
-        {
-          "name": "id",
-          "description": "platform user id",
-          "required": true
-        }
-      ],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Delete the platform user without the confirmation prompt. Required when non-interactive.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform user delete <id> --force --json"
-        }
-      ]
-    },
-    {
-      "id": "platform user get",
-      "group": "Users and access",
-      "description": "Get one platform user by id.",
-      "args": [
-        {
-          "name": "id",
-          "description": "platform user id",
-          "required": true
-        }
-      ],
-      "flags": [
-        {
-          "name": "fields",
-          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
-          "type": "option"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform user get <id>"
-        },
-        {
-          "command": "platform user get <id> --json"
-        }
-      ]
-    },
-    {
-      "id": "platform user list",
-      "group": "Users and access",
-      "description": "List platform users.",
-      "args": [],
-      "flags": [
-        {
-          "name": "limit",
-          "description": "Page size (server default 20, max 100).",
-          "type": "option",
-          "min": 1,
-          "max": 100
-        },
-        {
-          "name": "page-token",
-          "description": "Continue from a previous page's next_page_token.",
-          "type": "option"
-        },
-        {
-          "name": "all",
-          "char": "a",
-          "description": "Fetch every page instead of one.",
-          "type": "boolean",
-          "exclusive": [
-            "page-token"
-          ]
-        },
-        {
-          "name": "fields",
-          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
-          "type": "option"
-        },
-        {
-          "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), identifier (starts_with), schema (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), schema_object_type (equals|not_equals|contains), status (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), lifecycle_owner_team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
-          "type": "option",
-          "multiple": true
-        },
-        {
-          "name": "sort",
-          "description": "Sort as field:direction (asc|desc). Fields: created_at, id, schema, status, lifecycle_owner_team_id.",
-          "type": "option"
-        },
-        {
-          "name": "plain",
-          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
-          "type": "boolean"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform user list --json"
-        },
-        {
-          "command": "platform user list --all --json"
-        },
-        {
-          "command": "platform user list --filter created_at=equals:<value> --sort created_at:desc"
-        }
-      ]
-    },
-    {
-      "id": "platform user update",
-      "group": "Users and access",
-      "description": "Update a platform user by id.",
-      "args": [
-        {
-          "name": "id",
-          "description": "platform user id",
-          "required": true
-        }
-      ],
-      "flags": [
-        {
-          "name": "schema",
-          "description": "The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST…",
-          "type": "option",
-          "helpGroup": "OPTIONAL FIELD"
-        },
-        {
-          "name": "attributes",
-          "description": "Repeatable attributes entry: key=value for a string, key:=value for JSON. The changed attributes only.",
-          "type": "option",
-          "multiple": true,
-          "helpGroup": "OPTIONAL FIELD"
-        },
-        {
-          "name": "data",
-          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
-          "type": "option",
-          "exclusive": [
-            "file"
-          ],
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "file",
-          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
-          "type": "option",
-          "exclusive": [
-            "data"
-          ],
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "set",
-          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
-          "type": "option",
-          "multiple": true,
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform user update <id> --data '{...}' --json"
-        },
-        {
-          "command": "platform user update <id> --file ./platform-user.json"
         }
       ]
     },
@@ -2196,6 +2018,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -2210,273 +2037,6 @@
         },
         {
           "command": "invitation list --all --json"
-        }
-      ]
-    },
-    {
-      "id": "platform team create",
-      "group": "Users and access",
-      "description": "Create a platform team.",
-      "args": [],
-      "flags": [
-        {
-          "name": "name",
-          "description": "(required) The name of the team.",
-          "type": "option",
-          "helpGroup": "REQUIRED FIELD"
-        },
-        {
-          "name": "data",
-          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
-          "type": "option",
-          "exclusive": [
-            "file"
-          ],
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "file",
-          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
-          "type": "option",
-          "exclusive": [
-            "data"
-          ],
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "set",
-          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
-          "type": "option",
-          "multiple": true,
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform team create --name <name> --json"
-        },
-        {
-          "command": "platform team create --data '{...}' --json"
-        },
-        {
-          "command": "platform team create --file ./platform-team.json"
-        }
-      ]
-    },
-    {
-      "id": "platform team deactivate",
-      "group": "Users and access",
-      "description": "Deactivate a platform team by id.",
-      "args": [
-        {
-          "name": "id",
-          "description": "platform team id",
-          "required": true
-        }
-      ],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Deactivate the platform team without the confirmation prompt. Required when non-interactive.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform team deactivate <id> --force --json"
-        }
-      ]
-    },
-    {
-      "id": "platform team get",
-      "group": "Users and access",
-      "description": "Get one platform team by id.",
-      "args": [
-        {
-          "name": "id",
-          "description": "platform team id",
-          "required": true
-        }
-      ],
-      "flags": [
-        {
-          "name": "fields",
-          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
-          "type": "option"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform team get <id>"
-        },
-        {
-          "command": "platform team get <id> --json"
-        }
-      ]
-    },
-    {
-      "id": "platform team list",
-      "group": "Users and access",
-      "description": "List platform teams.",
-      "args": [],
-      "flags": [
-        {
-          "name": "limit",
-          "description": "Page size (server default 20, max 100).",
-          "type": "option",
-          "min": 1,
-          "max": 100
-        },
-        {
-          "name": "page-token",
-          "description": "Continue from a previous page's next_page_token.",
-          "type": "option"
-        },
-        {
-          "name": "all",
-          "char": "a",
-          "description": "Fetch every page instead of one.",
-          "type": "boolean",
-          "exclusive": [
-            "page-token"
-          ]
-        },
-        {
-          "name": "fields",
-          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
-          "type": "option"
-        },
-        {
-          "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), name (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), status (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
-          "type": "option",
-          "multiple": true
-        },
-        {
-          "name": "sort",
-          "description": "Sort as field:direction (asc|desc). Fields: created_at, name, status.",
-          "type": "option"
-        },
-        {
-          "name": "plain",
-          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
-          "type": "boolean"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform team list --json"
-        },
-        {
-          "command": "platform team list --all --json"
-        },
-        {
-          "command": "platform team list --filter created_at=equals:<value> --sort created_at:desc"
-        }
-      ]
-    },
-    {
-      "id": "platform team update",
-      "group": "Users and access",
-      "description": "Update a platform team by id.",
-      "args": [
-        {
-          "name": "id",
-          "description": "platform team id",
-          "required": true
-        }
-      ],
-      "flags": [
-        {
-          "name": "name",
-          "description": "The new name of the team.",
-          "type": "option",
-          "helpGroup": "OPTIONAL FIELD"
-        },
-        {
-          "name": "data",
-          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
-          "type": "option",
-          "exclusive": [
-            "file"
-          ],
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "file",
-          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
-          "type": "option",
-          "exclusive": [
-            "data"
-          ],
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "set",
-          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
-          "type": "option",
-          "multiple": true,
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform team update <id> --data '{...}' --json"
-        },
-        {
-          "command": "platform team update <id> --file ./platform-team.json"
         }
       ]
     },
@@ -2513,147 +2073,16 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
         {
           "command": "invitation get inv_01JCQK5R7T9V1X3Z5B7D9F1H3J"
-        }
-      ]
-    },
-    {
-      "id": "platform session get",
-      "group": "Users and access",
-      "description": "Get one platform session by id.",
-      "args": [
-        {
-          "name": "id",
-          "description": "platform session id",
-          "required": true
-        }
-      ],
-      "flags": [
-        {
-          "name": "fields",
-          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
-          "type": "option"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform session get <id>"
-        },
-        {
-          "command": "platform session get <id> --json"
-        }
-      ]
-    },
-    {
-      "id": "platform session list",
-      "group": "Users and access",
-      "description": "List platform sessions.",
-      "args": [],
-      "flags": [
-        {
-          "name": "limit",
-          "description": "Page size (server default 20, max 100).",
-          "type": "option",
-          "min": 1,
-          "max": 100
-        },
-        {
-          "name": "page-token",
-          "description": "Continue from a previous page's next_page_token.",
-          "type": "option"
-        },
-        {
-          "name": "all",
-          "char": "a",
-          "description": "Fetch every page instead of one.",
-          "type": "boolean",
-          "exclusive": [
-            "page-token"
-          ]
-        },
-        {
-          "name": "fields",
-          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
-          "type": "option"
-        },
-        {
-          "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), user_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), state (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), lifecycle_owner_team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
-          "type": "option",
-          "multiple": true
-        },
-        {
-          "name": "sort",
-          "description": "Sort as field:direction (asc|desc). Fields: created_at, user_id.",
-          "type": "option"
-        },
-        {
-          "name": "plain",
-          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
-          "type": "boolean"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform session list --json"
-        },
-        {
-          "command": "platform session list --all --json"
-        },
-        {
-          "command": "platform session list --filter created_at=equals:<value> --sort created_at:desc"
-        }
-      ]
-    },
-    {
-      "id": "platform session revoke",
-      "group": "Users and access",
-      "description": "Revoke a platform session by id.",
-      "args": [
-        {
-          "name": "id",
-          "description": "platform session id",
-          "required": true
-        }
-      ],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Revoke the platform session without the confirmation prompt. Required when non-interactive.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "platform session revoke <id> --force --json"
         }
       ]
     },
@@ -2686,6 +2115,11 @@
           "type": "option"
         },
         {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
+        },
+        {
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
@@ -2710,208 +2144,6 @@
       ]
     },
     {
-      "id": "login",
-      "group": "Users and access",
-      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you, such as personal-access-token create, use it.",
-      "args": [],
-      "flags": [
-        {
-          "name": "no-open",
-          "description": "Print the sign-in link instead of opening a browser.",
-          "type": "boolean"
-        },
-        {
-          "name": "timeout",
-          "description": "Seconds to wait for the browser. Defaults to 300.",
-          "type": "option",
-          "min": 1
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "login"
-        },
-        {
-          "command": "login --server https://example.zitadel.cloud"
-        },
-        {
-          "command": "login --no-open"
-        }
-      ]
-    },
-    {
-      "id": "personal-access-token create",
-      "group": "Users and access",
-      "description": "Create a personal access token for a CI job or an agent, acting as you.\n\nThe token carries the scopes you give it, never more than your sign-in holds, and expires after --expires-in days (at most 90). It is shown once. Send it as an Authorization: Bearer header to the API or the MCP endpoint.",
-      "args": [],
-      "flags": [
-        {
-          "name": "name",
-          "description": "A name that tells this token from your others.",
-          "type": "option"
-        },
-        {
-          "name": "scope",
-          "description": "A scope the token may be used with; repeat it for several. At most what your sign-in holds.",
-          "type": "option",
-          "multiple": true
-        },
-        {
-          "name": "expires-in",
-          "description": "Days until the token stops working, 1 to 90. Defaults to 30.",
-          "type": "option"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "personal-access-token create --name \"Deploy from CI\" --scope deployment.read --scope release.read"
-        },
-        {
-          "command": "personal-access-token create --name \"Nightly report\" --scope project.read --expires-in 7 --json"
-        }
-      ]
-    },
-    {
-      "id": "personal-access-token list",
-      "group": "Users and access",
-      "description": "List your personal access tokens, newest first. A token is never shown again.",
-      "args": [],
-      "flags": [
-        {
-          "name": "limit",
-          "description": "Page size (server default 20, max 100).",
-          "type": "option",
-          "min": 1,
-          "max": 100
-        },
-        {
-          "name": "page-token",
-          "description": "Continue from a previous page's next_page_token.",
-          "type": "option"
-        },
-        {
-          "name": "all",
-          "char": "a",
-          "description": "Fetch every page instead of one.",
-          "type": "boolean",
-          "exclusive": [
-            "page-token"
-          ]
-        },
-        {
-          "name": "fields",
-          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
-          "type": "option"
-        },
-        {
-          "name": "plain",
-          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
-          "type": "boolean"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "personal-access-token list"
-        },
-        {
-          "command": "personal-access-token list --all --json"
-        }
-      ]
-    },
-    {
-      "id": "personal-access-token revoke",
-      "group": "Users and access",
-      "description": "Revoke one of your personal access tokens, so it stops working at once.",
-      "args": [
-        {
-          "name": "token_id",
-          "description": "The token to revoke, tkn_…. Omit it to pick one of yours."
-        }
-      ],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Revoke the token without the confirmation prompt. Required when non-interactive.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "personal-access-token revoke"
-        },
-        {
-          "command": "personal-access-token revoke tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E --force"
-        }
-      ]
-    },
-    {
-      "id": "logout",
-      "group": "Users and access",
-      "description": "Forget your sign-in at a Zitadel server on this machine.\n\nYour personal access tokens keep working; revoke them with personal-access-token revoke.",
-      "args": [],
-      "flags": [
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "logout"
-        },
-        {
-          "command": "logout --server https://example.zitadel.cloud"
-        }
-      ]
-    },
-    {
       "id": "auth-method passkey disable",
       "group": "Sign-in",
       "description": "Disable passkey sign-in for a user schema.",
@@ -2921,6 +2153,11 @@
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         },
         {
@@ -2962,6 +2199,11 @@
           "type": "option"
         },
         {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
+        },
+        {
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
@@ -2991,6 +2233,11 @@
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         },
         {
@@ -3032,6 +2279,11 @@
           "type": "option"
         },
         {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
+        },
+        {
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
@@ -3066,6 +2318,11 @@
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         },
         {
@@ -3149,6 +2406,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         },
         {
@@ -3369,6 +2631,11 @@
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -3415,6 +2682,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -3491,6 +2763,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -3537,6 +2814,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -3607,6 +2889,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -3680,6 +2967,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -3744,6 +3036,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -3787,6 +3084,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -3858,6 +3160,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -3904,6 +3211,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -3975,6 +3287,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -4020,6 +3337,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -4070,6 +3392,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -4146,6 +3473,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -4217,266 +3549,6 @@
       ]
     },
     {
-      "id": "project get",
-      "group": "Project settings",
-      "description": "Get one project by id.",
-      "args": [
-        {
-          "name": "id",
-          "description": "project id",
-          "required": true
-        }
-      ],
-      "flags": [
-        {
-          "name": "fields",
-          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
-          "type": "option"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "project get <id>"
-        },
-        {
-          "command": "project get <id> --json"
-        }
-      ]
-    },
-    {
-      "id": "project list",
-      "group": "Project settings",
-      "description": "List projects.",
-      "args": [],
-      "flags": [
-        {
-          "name": "limit",
-          "description": "Page size (server default 20, max 100).",
-          "type": "option",
-          "min": 1,
-          "max": 100
-        },
-        {
-          "name": "page-token",
-          "description": "Continue from a previous page's next_page_token.",
-          "type": "option"
-        },
-        {
-          "name": "all",
-          "char": "a",
-          "description": "Fetch every page instead of one.",
-          "type": "boolean",
-          "exclusive": [
-            "page-token"
-          ]
-        },
-        {
-          "name": "fields",
-          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
-          "type": "option"
-        },
-        {
-          "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
-          "type": "option",
-          "multiple": true
-        },
-        {
-          "name": "sort",
-          "description": "Sort as field:direction (asc|desc). Fields: created_at.",
-          "type": "option"
-        },
-        {
-          "name": "plain",
-          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
-          "type": "boolean"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "project list --json"
-        },
-        {
-          "command": "project list --all --json"
-        },
-        {
-          "command": "project list --filter created_at=equals:<value> --sort created_at:desc"
-        }
-      ]
-    },
-    {
-      "id": "project update",
-      "group": "Project settings",
-      "description": "Update a project by id.",
-      "args": [
-        {
-          "name": "id",
-          "description": "project id",
-          "required": true
-        }
-      ],
-      "flags": [
-        {
-          "name": "name",
-          "description": "The name of the project.",
-          "type": "option",
-          "helpGroup": "OPTIONAL FIELD"
-        },
-        {
-          "name": "password-hash-algorithm",
-          "description": "(required with password_hash.*) The hashing algorithm.",
-          "type": "option",
-          "options": [
-            "argon2i",
-            "argon2id",
-            "bcrypt",
-            "scrypt",
-            "pbkdf2",
-            "sha2"
-          ],
-          "helpGroup": "PASSWORD HASH FIELD"
-        },
-        {
-          "name": "password-hash-params-time",
-          "description": "argon2 passes over memory.",
-          "type": "option",
-          "helpGroup": "PASSWORD HASH FIELD"
-        },
-        {
-          "name": "password-hash-params-memory",
-          "description": "argon2 memory in KiB.",
-          "type": "option",
-          "helpGroup": "PASSWORD HASH FIELD"
-        },
-        {
-          "name": "password-hash-params-threads",
-          "description": "argon2 lanes.",
-          "type": "option",
-          "helpGroup": "PASSWORD HASH FIELD"
-        },
-        {
-          "name": "password-hash-params-cost",
-          "description": "bcrypt cost, or scrypt's log2 of the CPU/memory cost.",
-          "type": "option",
-          "helpGroup": "PASSWORD HASH FIELD"
-        },
-        {
-          "name": "password-hash-params-rounds",
-          "description": "pbkdf2 or sha2 iteration count.",
-          "type": "option",
-          "helpGroup": "PASSWORD HASH FIELD"
-        },
-        {
-          "name": "password-hash-params-hash",
-          "description": "The underlying hash.",
-          "type": "option",
-          "options": [
-            "sha1",
-            "sha224",
-            "sha256",
-            "sha384",
-            "sha512"
-          ],
-          "helpGroup": "PASSWORD HASH FIELD"
-        },
-        {
-          "name": "data",
-          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
-          "type": "option",
-          "exclusive": [
-            "file"
-          ],
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "file",
-          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
-          "type": "option",
-          "exclusive": [
-            "data"
-          ],
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "set",
-          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
-          "type": "option",
-          "multiple": true,
-          "helpGroup": "RAW BODY"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "project update <id> --data '{...}' --json"
-        },
-        {
-          "command": "project update <id> --file ./project.json"
-        }
-      ]
-    },
-    {
       "id": "env",
       "group": "Project settings",
       "description": "Show which server and project resolve, and where each value came from.",
@@ -4497,6 +3569,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -4597,6 +3674,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -4648,6 +3730,11 @@
           "type": "option"
         },
         {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
+        },
+        {
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
@@ -4694,6 +3781,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -4732,6 +3824,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         },
         {
@@ -4793,6 +3890,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -4843,6 +3945,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -4900,6 +4007,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -4949,6 +4061,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         },
         {
@@ -5027,6 +4144,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         },
         {
@@ -5112,6 +4234,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         },
         {
@@ -5350,6 +4477,11 @@
           "type": "option"
         },
         {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
+        },
+        {
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
@@ -5394,6 +4526,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         },
         {
@@ -5443,6 +4580,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -5508,6 +4650,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -5546,6 +4693,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         },
         {
@@ -5605,6 +4757,11 @@
           "type": "option"
         },
         {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
+        },
+        {
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
@@ -5648,6 +4805,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -5720,6 +4882,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -5769,6 +4936,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         },
         {
@@ -5827,6 +4999,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         }
       ],
@@ -5903,6 +5080,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -5967,6 +5149,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with your sign-in or with ZITADEL_TOKEN.",
           "type": "option"
         },
         {
@@ -6085,6 +5272,1150 @@
         },
         {
           "command": "resources --json | jq -r '.data.items[] | \"\\(.topic): \\(.verbs | join(\", \"))\"'"
+        }
+      ]
+    },
+    {
+      "id": "login",
+      "group": "You",
+      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you, such as personal-access-token create, use it.",
+      "args": [],
+      "flags": [
+        {
+          "name": "no-open",
+          "description": "Print the sign-in link instead of opening a browser.",
+          "type": "boolean"
+        },
+        {
+          "name": "timeout",
+          "description": "Seconds to wait for the browser. Defaults to 300.",
+          "type": "option",
+          "min": 1
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "login"
+        },
+        {
+          "command": "login --server https://example.zitadel.cloud"
+        },
+        {
+          "command": "login --no-open"
+        }
+      ]
+    },
+    {
+      "id": "personal-access-token create",
+      "group": "You",
+      "description": "Create a personal access token for a CI job or an agent, acting as you.\n\nThe token carries the scopes you give it, never more than your sign-in holds, and expires after --expires-in days (at most 90). It is shown once. Send it as an Authorization: Bearer header to the API or the MCP endpoint.",
+      "args": [],
+      "flags": [
+        {
+          "name": "name",
+          "description": "A name that tells this token from your others.",
+          "type": "option"
+        },
+        {
+          "name": "scope",
+          "description": "A scope the token may be used with; repeat it for several. At most what your sign-in holds.",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "expires-in",
+          "description": "Days until the token stops working, 1 to 90. Defaults to 30.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "personal-access-token create --name \"Deploy from CI\" --scope deployment.read --scope release.read"
+        },
+        {
+          "command": "personal-access-token create --name \"Nightly report\" --scope project.read --expires-in 7 --json"
+        }
+      ]
+    },
+    {
+      "id": "personal-access-token list",
+      "group": "You",
+      "description": "List your personal access tokens, newest first. A token is never shown again.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "personal-access-token list"
+        },
+        {
+          "command": "personal-access-token list --all --json"
+        }
+      ]
+    },
+    {
+      "id": "personal-access-token revoke",
+      "group": "You",
+      "description": "Revoke one of your personal access tokens, so it stops working at once.",
+      "args": [
+        {
+          "name": "token_id",
+          "description": "The token to revoke, tkn_…. Omit it to pick one of yours."
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Revoke the token without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "personal-access-token revoke"
+        },
+        {
+          "command": "personal-access-token revoke tkn_01JD3B7K2M9P4R6T8V0X2Z4C6E --force"
+        }
+      ]
+    },
+    {
+      "id": "logout",
+      "group": "You",
+      "description": "Forget your sign-in at a Zitadel server on this machine.\n\nYour personal access tokens keep working; revoke them with personal-access-token revoke.",
+      "args": [],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "logout"
+        },
+        {
+          "command": "logout --server https://example.zitadel.cloud"
+        }
+      ]
+    },
+    {
+      "id": "project get",
+      "group": "Projects",
+      "description": "Get one project by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "project id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "project get <id>"
+        },
+        {
+          "command": "project get <id> --json"
+        }
+      ]
+    },
+    {
+      "id": "project list",
+      "group": "Projects",
+      "description": "List projects.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "sort",
+          "description": "Sort as field:direction (asc|desc). Fields: created_at.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "project list --json"
+        },
+        {
+          "command": "project list --all --json"
+        }
+      ]
+    },
+    {
+      "id": "project update",
+      "group": "Projects",
+      "description": "Update a project by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "project id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "name",
+          "description": "The name of the project.",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "password-hash-algorithm",
+          "description": "(required with password_hash.*) The hashing algorithm.",
+          "type": "option",
+          "options": [
+            "argon2i",
+            "argon2id",
+            "bcrypt",
+            "scrypt",
+            "pbkdf2",
+            "sha2"
+          ],
+          "helpGroup": "PASSWORD HASH FIELD"
+        },
+        {
+          "name": "password-hash-params-time",
+          "description": "argon2 passes over memory.",
+          "type": "option",
+          "helpGroup": "PASSWORD HASH FIELD"
+        },
+        {
+          "name": "password-hash-params-memory",
+          "description": "argon2 memory in KiB.",
+          "type": "option",
+          "helpGroup": "PASSWORD HASH FIELD"
+        },
+        {
+          "name": "password-hash-params-threads",
+          "description": "argon2 lanes.",
+          "type": "option",
+          "helpGroup": "PASSWORD HASH FIELD"
+        },
+        {
+          "name": "password-hash-params-cost",
+          "description": "bcrypt cost, or scrypt's log2 of the CPU/memory cost.",
+          "type": "option",
+          "helpGroup": "PASSWORD HASH FIELD"
+        },
+        {
+          "name": "password-hash-params-rounds",
+          "description": "pbkdf2 or sha2 iteration count.",
+          "type": "option",
+          "helpGroup": "PASSWORD HASH FIELD"
+        },
+        {
+          "name": "password-hash-params-hash",
+          "description": "The underlying hash.",
+          "type": "option",
+          "options": [
+            "sha1",
+            "sha224",
+            "sha256",
+            "sha384",
+            "sha512"
+          ],
+          "helpGroup": "PASSWORD HASH FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "project update <id> --data '{...}' --json"
+        },
+        {
+          "command": "project update <id> --file ./project.json"
+        }
+      ]
+    },
+    {
+      "id": "project use",
+      "group": "Projects",
+      "description": "Choose the project commands act on outside a linked folder. --project and a folder linked to a project still win; an agent always names its project with --project.",
+      "args": [
+        {
+          "name": "project_id",
+          "description": "The project to use, proj_…. Omit it to pick one of yours."
+        }
+      ],
+      "flags": [
+        {
+          "name": "unset",
+          "description": "Forget the project chosen, so only a folder or --project names one.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "project use"
+        },
+        {
+          "command": "project use proj_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+        },
+        {
+          "command": "project use --unset"
+        }
+      ]
+    },
+    {
+      "id": "platform user create",
+      "group": "Platform accounts",
+      "description": "Create a platform user.",
+      "args": [],
+      "flags": [
+        {
+          "name": "schema",
+          "description": "(required) The ID of the schema that defines the content of `attributes`: the `id` that `publishSchema` (`POST…",
+          "type": "option",
+          "helpGroup": "REQUIRED FIELD"
+        },
+        {
+          "name": "attributes",
+          "description": "(required) Repeatable attributes entry: key=value for a string, key:=value for JSON. The user's schema-defined content.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "REQUIRED FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user create --schema <schema> --attributes <key>=<value> --json"
+        },
+        {
+          "command": "platform user create --data '{...}' --json"
+        },
+        {
+          "command": "platform user create --file ./platform-user.json"
+        }
+      ]
+    },
+    {
+      "id": "platform user delete",
+      "group": "Platform accounts",
+      "description": "Delete a platform user by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform user id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Delete the platform user without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user delete <id> --force --json"
+        }
+      ]
+    },
+    {
+      "id": "platform user get",
+      "group": "Platform accounts",
+      "description": "Get one platform user by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform user id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user get <id>"
+        },
+        {
+          "command": "platform user get <id> --json"
+        }
+      ]
+    },
+    {
+      "id": "platform user list",
+      "group": "Platform accounts",
+      "description": "List platform users.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "filter",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), identifier (starts_with), schema (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), schema_object_type (equals|not_equals|contains), status (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), lifecycle_owner_team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "sort",
+          "description": "Sort as field:direction (asc|desc). Fields: created_at, id, schema, status, lifecycle_owner_team_id.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user list --json"
+        },
+        {
+          "command": "platform user list --all --json"
+        },
+        {
+          "command": "platform user list --filter created_at=equals:<value> --sort created_at:desc"
+        }
+      ]
+    },
+    {
+      "id": "platform user update",
+      "group": "Platform accounts",
+      "description": "Update a platform user by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform user id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "schema",
+          "description": "The ID of the schema the user follows after this patch: the `id` that `publishSchema` (`POST…",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "attributes",
+          "description": "Repeatable attributes entry: key=value for a string, key:=value for JSON. The changed attributes only.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform user update <id> --data '{...}' --json"
+        },
+        {
+          "command": "platform user update <id> --file ./platform-user.json"
+        }
+      ]
+    },
+    {
+      "id": "platform team create",
+      "group": "Platform accounts",
+      "description": "Create a platform team.",
+      "args": [],
+      "flags": [
+        {
+          "name": "name",
+          "description": "(required) The name of the team.",
+          "type": "option",
+          "helpGroup": "REQUIRED FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team create --name <name> --json"
+        },
+        {
+          "command": "platform team create --data '{...}' --json"
+        },
+        {
+          "command": "platform team create --file ./platform-team.json"
+        }
+      ]
+    },
+    {
+      "id": "platform team deactivate",
+      "group": "Platform accounts",
+      "description": "Deactivate a platform team by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform team id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Deactivate the platform team without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team deactivate <id> --force --json"
+        }
+      ]
+    },
+    {
+      "id": "platform team get",
+      "group": "Platform accounts",
+      "description": "Get one platform team by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform team id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team get <id>"
+        },
+        {
+          "command": "platform team get <id> --json"
+        }
+      ]
+    },
+    {
+      "id": "platform team list",
+      "group": "Platform accounts",
+      "description": "List platform teams.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "filter",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), name (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), status (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "sort",
+          "description": "Sort as field:direction (asc|desc). Fields: created_at, name, status.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team list --json"
+        },
+        {
+          "command": "platform team list --all --json"
+        },
+        {
+          "command": "platform team list --filter created_at=equals:<value> --sort created_at:desc"
+        }
+      ]
+    },
+    {
+      "id": "platform team update",
+      "group": "Platform accounts",
+      "description": "Update a platform team by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform team id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "name",
+          "description": "The new name of the team.",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "data",
+          "description": "Whole body as a JSON object. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "file"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "file",
+          "description": "Read the body from a JSON file; `-` reads stdin. Field flags and --set apply over it.",
+          "type": "option",
+          "exclusive": [
+            "data"
+          ],
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "set",
+          "description": "Set one field by its dot path: path=value, or path:=json for JSON. Repeatable; applied after the field flags, in order. A key that contains a dot is set through its parent: --set 'parent:={\"a.b\":\"x\"}'.",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "RAW BODY"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform team update <id> --data '{...}' --json"
+        },
+        {
+          "command": "platform team update <id> --file ./platform-team.json"
+        }
+      ]
+    },
+    {
+      "id": "platform session get",
+      "group": "Platform accounts",
+      "description": "Get one platform session by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform session id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform session get <id>"
+        },
+        {
+          "command": "platform session get <id> --json"
+        }
+      ]
+    },
+    {
+      "id": "platform session list",
+      "group": "Platform accounts",
+      "description": "List platform sessions.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "filter",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: created_at (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), user_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), state (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal), lifecycle_owner_team_id (equals|not_equals|contains|not_contains|less_than|less_than_or_equal|greater_than|greater_than_or_equal).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "sort",
+          "description": "Sort as field:direction (asc|desc). Fields: created_at, user_id.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform session list --json"
+        },
+        {
+          "command": "platform session list --all --json"
+        },
+        {
+          "command": "platform session list --filter created_at=equals:<value> --sort created_at:desc"
+        }
+      ]
+    },
+    {
+      "id": "platform session revoke",
+      "group": "Platform accounts",
+      "description": "Revoke a platform session by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "platform session id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Revoke the platform session without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform session revoke <id> --force --json"
         }
       ]
     },

@@ -36,7 +36,7 @@ const LIMIT = {
 export default class PatList extends Telemetered(PersonReadCommand) {
   static override description =
     "List your personal access tokens, newest first. A token is never shown again.";
-  static override group = CommandGroups.usersAndAccess;
+  static override group = CommandGroups.you;
   static override groupOrder = 12;
 
   static override examples = [

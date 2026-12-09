@@ -13,6 +13,16 @@ type GroupedCommand = Command.Loadable & { group?: string; groupOrder?: number }
 type Row = { name: string; summary: string; order: number };
 
 /**
+ * A part of the root screen: groups under an optional heading, with a line on
+ * what the commands in it act on. `{bin}` in that line is the CLI's name.
+ */
+export type HelpSection = Readonly<{
+  heading?: string;
+  about?: string;
+  groups: readonly string[];
+}>;
+
+/**
  * Summaries for oclif plugin commands that ship without one. `version` prints
  * a blank line otherwise.
  */
@@ -38,8 +48,18 @@ const UTILITY_ORDER: readonly string[] = ["commands", "search", "autocomplete", 
  * `package.json`.
  */
 export abstract class GroupedHelp extends Help {
-  /** The groups the root screen lists, in print order; commands with no group are listed with the last. */
-  protected abstract readonly groups: readonly string[];
+  /**
+   * The parts of the root screen, in print order, each listing its groups;
+   * commands with no group are listed with the last group of the last part.
+   */
+  protected abstract readonly sections: readonly HelpSection[];
+
+  /** Every group the root screen lists, in print order. */
+  private get groups(): readonly string[] {
+    return this.sections.flatMap((section) => {
+      return section.groups;
+    });
+  }
 
   /**
    * Shows help for `argv`. With `--json` among them the wrapped `help` command
@@ -73,16 +93,14 @@ export abstract class GroupedHelp extends Help {
   protected override async showRootHelp(): Promise<void> {
     const { bin } = this.config;
     const commands = this.rootCommands();
-    const groups = this.groups
-      .map((group) => {
+    const rowsOf = new Map(
+      this.groups.map((group) => {
         return [group, this.rowsOf(this.commandsOf(commands, group))] as const;
-      })
-      .filter(([, rows]) => {
-        return rows.length > 0;
-      });
+      }),
+    );
     const width = Math.max(
       0,
-      ...groups.flatMap(([, rows]) => {
+      ...[...rowsOf.values()].flatMap((rows) => {
         return rows.map((row) => {
           return row.name.length;
         });
@@ -95,14 +113,35 @@ export abstract class GroupedHelp extends Help {
         })
         .join("\n");
     };
+    const parts = this.sections.flatMap((section) => {
+      const groups = section.groups
+        .map((group) => {
+          return [group, rowsOf.get(group) ?? []] as const;
+        })
+        .filter(([, rows]) => {
+          return rows.length > 0;
+        })
+        .map(([group, rows]) => {
+          return this.section(group, list(rows));
+        });
+      if (groups.length === 0 || section.heading === undefined) {
+        return groups;
+      }
+      const about = section.about?.replaceAll("{bin}", bin);
+      return [
+        [
+          ux.colorize("bold", section.heading.toUpperCase()),
+          ...(about === undefined ? [] : [this.render(about)]),
+        ].join("\n"),
+        ...groups,
+      ];
+    });
 
     const sections = [
       this.render(this.config.pjson.oclif.description ?? this.config.pjson.description ?? ""),
       this.section("Usage", `${bin} <command> [flags]`),
       `Run a command below. Use \`${bin} <command> --help\` to see its options.`,
-      ...groups.map(([group, rows]) => {
-        return this.section(group, list(rows));
-      }),
+      ...parts,
       this.section(
         "Flags",
         ["-h, --help  Show help for command", `--version   Show ${bin} version`].join("\n"),

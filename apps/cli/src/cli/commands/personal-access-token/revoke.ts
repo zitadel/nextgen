@@ -55,7 +55,7 @@ export default class PatRevoke extends Telemetered(
 ) {
   static override description =
     "Revoke one of your personal access tokens, so it stops working at once.";
-  static override group = CommandGroups.usersAndAccess;
+  static override group = CommandGroups.you;
   static override groupOrder = 13;
 
   static override examples = [

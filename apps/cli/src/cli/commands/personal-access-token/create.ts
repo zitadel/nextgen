@@ -86,7 +86,7 @@ const SHOWN_ONCE =
 export default class PatCreate extends Telemetered(Promptable(PersonChangeCommand)) {
   static override description =
     "Create a personal access token for a CI job or an agent, acting as you.\n\nThe token carries the scopes you give it, never more than your sign-in holds, and expires after --expires-in days (at most 90). It is shown once. Send it as an Authorization: Bearer header to the API or the MCP endpoint.";
-  static override group = CommandGroups.usersAndAccess;
+  static override group = CommandGroups.you;
   static override groupOrder = 11;
 
   static override examples = [

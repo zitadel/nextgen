@@ -71,7 +71,7 @@ describe("chooseResidency", () => {
     });
   });
 
-  it("asks a person, with the nearest residency preselected", async ({ server, client }) => {
+  it("asks a person, with no residency preselected", async ({ server, client }) => {
     answering(server, "getResidencies", CLOUD);
     const select = vi.fn(async () => "eu");
     const ask = { select } as unknown as Questions;
@@ -87,6 +87,9 @@ describe("chooseResidency", () => {
           { value: "us", label: "United States (us)" },
         ],
       }),
+    );
+    expect(select).not.toHaveBeenCalledWith(
+      expect.objectContaining({ initialValue: expect.anything() }),
     );
   });
 });

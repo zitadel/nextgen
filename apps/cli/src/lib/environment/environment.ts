@@ -34,6 +34,12 @@ export class Environment {
   /** Every value a command reads from an environment, in the order they are reported. */
   static readonly KEYS: readonly EnvironmentKey[] = ENVIRONMENT_KEYS;
 
+  /** The source a value the project `zitadel project use` chose came from. */
+  static readonly CHOSEN_PROJECT = "zitadel project use";
+
+  /** The source a value `--project` gave came from. */
+  static readonly PROJECT_FLAG = "--project";
+
   /** The environment's name, and what named it. */
   readonly name: Resolved;
 
@@ -69,9 +75,10 @@ export class Environment {
 
   /**
    * Resolves the server, project and credentials a command addresses, each
-   * value from the first source that supplies it: `--server`, `--env-file`,
-   * the process environment, `.env.<env>.local`, `.env.local`, `.env.<env>`,
-   * `.env`, then `.zitadel/secret`. `.env.local` and `.zitadel/secret` hold
+   * value from the first source that supplies it: `--server`, `--project`,
+   * `--env-file`, the process environment, `.env.<env>.local`, `.env.local`,
+   * `.env.<env>`, `.env`, `.zitadel/secret`, then the project
+   * `zitadel project use` chose. `.env.local` and `.zitadel/secret` hold
    * the project setup created, so only the default development environment,
    * without `--env-file`, reads them.
    *
@@ -106,6 +113,12 @@ export class Environment {
           : undefined,
       },
     ];
+    if (input.projectFlag !== undefined) {
+      sources.push({
+        source: Environment.PROJECT_FLAG,
+        values: { ZITADEL_PROJECT_ID: input.projectFlag },
+      });
+    }
     if (input.envFile) {
       // From the shell's directory, not `--cwd`: Node reads `--env-file` from
       // the command line itself before the CLI starts, there, and exits when
@@ -160,6 +173,29 @@ export class Environment {
         }
       }
       consulted.push({ source, present: supplied !== undefined, supplied: taken });
+    }
+    // The project a person chose comes last, and only where nothing named one
+    // and no server other than its own was named: a linked folder, a named
+    // environment or an env file always acts on its own project.
+    const chosen = input.chosenProject;
+    if (
+      setupFiles &&
+      chosen !== undefined &&
+      values.ZITADEL_PROJECT_ID === undefined &&
+      (values.ZITADEL_URL === undefined ||
+        new URL(values.ZITADEL_URL.value).origin === new URL(chosen.server).origin)
+    ) {
+      const source = Environment.CHOSEN_PROJECT;
+      const taken: EnvironmentKey[] = ["ZITADEL_PROJECT_ID"];
+      values.ZITADEL_PROJECT_ID = { value: chosen.projectId, source };
+      if (values.ZITADEL_URL === undefined) {
+        values.ZITADEL_URL = {
+          value: Environment.originFrom(input.servers, chosen.server, source),
+          source,
+        };
+        taken.push("ZITADEL_URL");
+      }
+      consulted.push({ source, present: true, supplied: taken });
     }
 
     return new Environment({

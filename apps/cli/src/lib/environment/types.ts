@@ -63,6 +63,13 @@ export type ResolveEnvironmentInput = Readonly<{
   servers: ServerAddresses;
   envName?: string;
   envFile?: string;
+  /** What `--project` was given: the project to act on, ahead of every other source. */
+  projectFlag?: string;
+  /**
+   * The project `zitadel project use` chose, the last source of all: read only
+   * where nothing else names a project, and on the server it was chosen on.
+   */
+  chosenProject?: Readonly<{ server: string; projectId: string }>;
 }>;
 
 /** What {@link Environment.requireInteractive} asks with, and whether it may. */

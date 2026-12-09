@@ -3,15 +3,17 @@ import { Destructive } from "@/cli/core/destructive";
 import { Previewable } from "@/cli/core/previewable";
 import { Tabulatable } from "@/cli/core/tabulatable";
 
+import { OnAProject } from "./on-a-project";
 import { ServerCommand } from "./server-command";
 import { SignedIn } from "./signed-in";
 
 /**
  * A command about one project on one server: the server comes from `--server`
- * or the environment, the project from the environment. Every command in a
- * topic that talks to a project starts here, so none composes the pair itself.
+ * or the environment, the project from `--project`, else the environment,
+ * else `zitadel project use`. Every command in a topic that talks to a project
+ * starts here, so none composes the three itself.
  */
-export const ProjectCommand = ServerCommand(EnvironmentCommand);
+export const ProjectCommand = OnAProject(ServerCommand(EnvironmentCommand));
 
 /**
  * A command that reads from the project and shows what it read: a record or a
