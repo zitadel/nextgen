@@ -23,7 +23,9 @@ func TestInvitationErrorResponse(t *testing.T) {
 		{"self_accept", domain.ErrInvitationSelfAccept(), http.StatusForbidden, domain.ErrInvitationSelfAccept().Code},
 		{"project_unclaimed", domain.ErrInvitationProjectUnclaimed(), http.StatusConflict, domain.ErrInvitationProjectUnclaimed().Code},
 		{"pending_limit", domain.ErrInvitationPendingLimit(), http.StatusConflict, domain.ErrInvitationPendingLimit().Code},
+		{"pending_exists", domain.ErrInvitationPendingExists(), http.StatusConflict, domain.ErrInvitationPendingExists().Code},
 		{"platform_required", domain.ErrInvitationPlatformRequired(), http.StatusConflict, domain.ErrInvitationPlatformRequired().Code},
+		{"user_already_active", domain.ErrInvitationUserAlreadyActive(), http.StatusConflict, domain.ErrInvitationUserAlreadyActive().Code},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

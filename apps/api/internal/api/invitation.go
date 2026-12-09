@@ -93,9 +93,13 @@ func createInvitationInput(projectID string, req api.CreateInvitationRequest) (s
 }
 
 func createInvitationResponse(created *service.CreatedInvitation, now time.Time) (api.CreateInvitationRes, error) {
-	switch created.Type {
-	case domain.InvitationTypeProjectMember:
-		inv := invitationProjectMemberResponse(&created.Invitation, now)
+	listed, err := invitationResponse(&created.Invitation, now)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case listed.IsInvitationProjectMember():
+		inv := listed.InvitationProjectMember
 		resp := api.NewCreateInvitationProjectMemberResponseCreateInvitationResponse(api.CreateInvitationProjectMemberResponse{
 			ID:            inv.ID,
 			ProjectID:     inv.ProjectID,
@@ -117,8 +121,8 @@ func createInvitationResponse(created *service.CreatedInvitation, now time.Time)
 			resp.CreateInvitationProjectMemberResponse.CreatedByType.SetToNull()
 		}
 		return &resp, nil
-	case domain.InvitationTypeUserActivation:
-		inv := invitationUserActivationResponse(&created.Invitation, now)
+	case listed.IsInvitationUserActivation():
+		inv := listed.InvitationUserActivation
 		resp := api.NewCreateInvitationUserActivationResponseCreateInvitationResponse(api.CreateInvitationUserActivationResponse{
 			ID:             inv.ID,
 			ProjectID:      inv.ProjectID,
@@ -248,72 +252,79 @@ func invitationResponse(inv *service.Invitation, now time.Time) (*api.Invitation
 	}
 }
 
-func invitationCommonFields(inv *service.Invitation, now time.Time) (
-	id api.InvitationID,
-	projectID api.ProjectID,
-	status api.InvitationStatus,
-	createdAt, expiresAt time.Time,
-	journeyID string,
-	metadata api.OptNilInvitationMetadata,
-	createdBy api.OptNilString,
-	createdByType string,
-	createdByTypeSet bool,
-	respondedBy api.OptNilString,
-	respondedAt api.OptNilDateTime,
-) {
-	id = api.InvitationID(inv.ID)
-	projectID = api.ProjectID(inv.ProjectID)
-	status = api.InvitationStatus(inv.StatusAt(now))
-	createdAt = inv.CreatedAt
-	expiresAt = inv.ExpiresAt
-	journeyID = inv.JourneyID
+// invitationAPIFields holds the common wire fields every invitation response
+// shares. Mapped once, then copied onto each type's response shape.
+type invitationAPIFields struct {
+	id              api.InvitationID
+	projectID       api.ProjectID
+	status          api.InvitationStatus
+	createdAt       time.Time
+	expiresAt       time.Time
+	journeyID       string
+	metadata        api.OptNilInvitationMetadata
+	createdBy       api.OptNilString
+	createdByType   string
+	createdByTypeOK bool
+	respondedBy     api.OptNilString
+	respondedAt     api.OptNilDateTime
+}
+
+func invitationCommonFields(inv *service.Invitation, now time.Time) invitationAPIFields {
+	fields := invitationAPIFields{
+		id:        api.InvitationID(inv.ID),
+		projectID: api.ProjectID(inv.ProjectID),
+		status:    api.InvitationStatus(inv.StatusAt(now)),
+		createdAt: inv.CreatedAt,
+		expiresAt: inv.ExpiresAt,
+		journeyID: inv.JourneyID,
+	}
 	if inv.Metadata != nil {
-		metadata.SetTo(api.InvitationMetadata{Name: inv.Metadata.Name})
+		fields.metadata.SetTo(api.InvitationMetadata{Name: inv.Metadata.Name})
 	} else {
-		metadata.SetToNull()
+		fields.metadata.SetToNull()
 	}
 	if inv.CreatedBy != nil {
-		createdBy.SetTo(*inv.CreatedBy)
+		fields.createdBy.SetTo(*inv.CreatedBy)
 	} else {
-		createdBy.SetToNull()
+		fields.createdBy.SetToNull()
 	}
 	if inv.CreatedByType != nil {
-		createdByType = string(*inv.CreatedByType)
-		createdByTypeSet = true
+		fields.createdByType = string(*inv.CreatedByType)
+		fields.createdByTypeOK = true
 	}
 	if inv.RespondedBy != nil {
-		respondedBy.SetTo(*inv.RespondedBy)
+		fields.respondedBy.SetTo(*inv.RespondedBy)
 	} else {
-		respondedBy.SetToNull()
+		fields.respondedBy.SetToNull()
 	}
 	if inv.RespondedAt != nil {
-		respondedAt.SetTo(*inv.RespondedAt)
+		fields.respondedAt.SetTo(*inv.RespondedAt)
 	} else {
-		respondedAt.SetToNull()
+		fields.respondedAt.SetToNull()
 	}
-	return
+	return fields
 }
 
 func invitationProjectMemberResponse(inv *service.Invitation, now time.Time) api.InvitationProjectMember {
-	id, projectID, status, createdAt, expiresAt, journeyID, metadata, createdBy, createdByType, createdByTypeSet, respondedBy, respondedAt := invitationCommonFields(inv, now)
+	f := invitationCommonFields(inv, now)
 	resp := api.InvitationProjectMember{
-		ID:        id,
-		ProjectID: projectID,
-		Status:    status,
-		CreatedAt: createdAt,
-		ExpiresAt: expiresAt,
-		JourneyID: journeyID,
-		Metadata:  metadata,
-		CreatedBy: createdBy,
+		ID:        f.id,
+		ProjectID: f.projectID,
+		Status:    f.status,
+		CreatedAt: f.createdAt,
+		ExpiresAt: f.expiresAt,
+		JourneyID: f.journeyID,
+		Metadata:  f.metadata,
+		CreatedBy: f.createdBy,
 		Type:      api.InvitationProjectMemberTypeProjectMember,
 		ProjectMember: api.InvitationProjectMemberPayload{
 			Relation: api.InvitationProjectMemberPayloadRelation(inv.ProjectMember.Relation),
 		},
-		RespondedBy: respondedBy,
-		RespondedAt: respondedAt,
+		RespondedBy: f.respondedBy,
+		RespondedAt: f.respondedAt,
 	}
-	if createdByTypeSet {
-		resp.CreatedByType.SetTo(api.InvitationProjectMemberCreatedByType(createdByType))
+	if f.createdByTypeOK {
+		resp.CreatedByType.SetTo(api.InvitationProjectMemberCreatedByType(f.createdByType))
 	} else {
 		resp.CreatedByType.SetToNull()
 	}
@@ -321,25 +332,25 @@ func invitationProjectMemberResponse(inv *service.Invitation, now time.Time) api
 }
 
 func invitationUserActivationResponse(inv *service.Invitation, now time.Time) api.InvitationUserActivation {
-	id, projectID, status, createdAt, expiresAt, journeyID, metadata, createdBy, createdByType, createdByTypeSet, respondedBy, respondedAt := invitationCommonFields(inv, now)
+	f := invitationCommonFields(inv, now)
 	resp := api.InvitationUserActivation{
-		ID:        id,
-		ProjectID: projectID,
-		Status:    status,
-		CreatedAt: createdAt,
-		ExpiresAt: expiresAt,
-		JourneyID: journeyID,
-		Metadata:  metadata,
-		CreatedBy: createdBy,
+		ID:        f.id,
+		ProjectID: f.projectID,
+		Status:    f.status,
+		CreatedAt: f.createdAt,
+		ExpiresAt: f.expiresAt,
+		JourneyID: f.journeyID,
+		Metadata:  f.metadata,
+		CreatedBy: f.createdBy,
 		Type:      api.InvitationUserActivationTypeUserActivation,
 		UserActivation: api.InvitationUserActivationPayload{
 			UserID: api.UserID(inv.UserActivation.UserID),
 		},
-		RespondedBy: respondedBy,
-		RespondedAt: respondedAt,
+		RespondedBy: f.respondedBy,
+		RespondedAt: f.respondedAt,
 	}
-	if createdByTypeSet {
-		resp.CreatedByType.SetTo(api.InvitationUserActivationCreatedByType(createdByType))
+	if f.createdByTypeOK {
+		resp.CreatedByType.SetTo(api.InvitationUserActivationCreatedByType(f.createdByType))
 	} else {
 		resp.CreatedByType.SetToNull()
 	}
@@ -452,6 +463,7 @@ func invitationErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrInvitationAlreadyMember("").Code,
 		domain.ErrInvitationProjectUnclaimed().Code,
 		domain.ErrInvitationPendingLimit().Code,
+		domain.ErrInvitationPendingExists().Code,
 		domain.ErrInvitationPlatformRequired().Code,
 		domain.ErrInvitationLoginURLRequired().Code,
 		domain.ErrInvitationUserAlreadyActive().Code:
