@@ -338,9 +338,6 @@ func (s *TeamService) AddMember(ctx context.Context, input AddTeamMemberInput) (
 			database.Equal(database.Col(domain.UserFieldID), input.UserID),
 		), UserQueryOptions{})
 		if err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return domain.ErrUserNotFound()
-			}
 			return err
 		}
 		if user.Metadata.Status != domain.UserStatusActive {
