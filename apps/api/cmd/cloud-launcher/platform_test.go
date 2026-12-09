@@ -121,7 +121,7 @@ func TestTheControlPlaneBesideACellIsRenderedFromTheDeploymentsEnvironment(t *te
 	t.Setenv(launcherRoleVar, "")
 	stampCell(t, "eu1")
 	before := os.Environ()
-	b, err := prepareBeside(before)
+	b, err := prepareBeside(before, "")
 	require.NoError(t, err)
 	assert.True(t, strings.HasPrefix(b.ConfigPath, platformDataDir(before)+"/"), b.ConfigPath)
 	assert.Contains(t, b.Env, launcherRoleVar+"="+platformRole)
@@ -196,7 +196,7 @@ func TestTheReadSideIsRenderedOverTheRegionsCopy(t *testing.T) {
 	require.NoError(t, err)
 
 	before := os.Environ()
-	b, err := prepareReader(before, platformCopyDSN())
+	b, err := prepareBeside(before, platformCopyDSN())
 	require.NoError(t, err)
 	assert.True(t, b.Reader)
 	assert.True(t, strings.HasPrefix(b.ConfigPath, platformDataDir(before)+"/"), b.ConfigPath)

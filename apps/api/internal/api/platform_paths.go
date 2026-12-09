@@ -7,6 +7,7 @@ import (
 
 	"github.com/zitadel/nextgen/api/client"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 )
 
@@ -37,12 +38,12 @@ func platformProjectPath(path, platformProjectID string) (string, bool) {
 	}
 	segs := strings.Split(strings.TrimSuffix(rest, "/"), "/")
 	for _, own := range platformOwnPaths {
-		if templateMatches(own, segs) {
+		if httputil.TemplateMatches(own, segs) {
 			return "", false
 		}
 	}
 	for _, r := range platformRoutes {
-		if !templateMatches(r.Platform, segs) {
+		if !httputil.TemplateMatches(r.Platform, segs) {
 			continue
 		}
 		from, to := "/platform", ""
@@ -52,27 +53,6 @@ func platformProjectPath(path, platformProjectID string) (string, bool) {
 		return client.PathPrefix + "/projects/" + platformProjectID + to + strings.TrimPrefix(rest, from), true
 	}
 	return "", false
-}
-
-// templateMatches reports whether segs (a path split at "/") is template's:
-// a {parameter} segment matches any non-empty one.
-func templateMatches(template string, segs []string) bool {
-	tsegs := strings.Split(template, "/")
-	if len(tsegs) != len(segs) {
-		return false
-	}
-	for i, t := range tsegs {
-		if strings.HasPrefix(t, "{") {
-			if segs[i] == "" {
-				return false
-			}
-			continue
-		}
-		if t != segs[i] {
-			return false
-		}
-	}
-	return true
 }
 
 // platformProjectRest is what path, a request path under client.PathPrefix,
@@ -100,7 +80,7 @@ func PlatformPath(path, platformProjectID string) (string, bool) {
 	}
 	segs := strings.Split(rest, "/")
 	for _, r := range platformRoutes {
-		if !templateMatches(r.Project, segs) {
+		if !httputil.TemplateMatches(r.Project, segs) {
 			continue
 		}
 		from, to := "", "/platform"

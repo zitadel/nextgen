@@ -18,7 +18,7 @@ import (
 func TestTheControlPlaneTakesOverAStoppedDatabaseBeat(t *testing.T) {
 	ctx := context.Background()
 	dsn, admin := migratedDSN(t)
-	cp := Config{Cells: []string{"eu1", "us1"}, Directory: dsn}
+	cp := Config{Cells: []string{"eu1", "us1"}, OwnDSN: dsn}
 	require.NoError(t, migrate(ctx, cp))
 	dir := &Directory{dsn: dsn}
 	p := newPlatform(Config{Self: "us1", PlatformDSN: dsn, PlatformPrimaryDSN: dsn})

@@ -53,7 +53,7 @@ func TestACellRelaysASecretRequestAsItCame(t *testing.T) {
 	assert.Equal(t, "http", got.Header.Get("X-Forwarded-Proto"))
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, []string{"__Host-zitadel_session=s1; Path=/; Secure; HttpOnly", "_zflow_x=; Max-Age=0"}, w.Header().Values("Set-Cookie"))
-	assert.Equal(t, "us1", w.Header().Get(ServedByHeader))
+	assert.Equal(t, "us1", w.Header().Get(servedByHeader))
 }
 
 // edgeOf stands in for the deployment's edge (vercel.json): the cell's

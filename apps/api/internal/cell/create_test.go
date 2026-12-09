@@ -21,7 +21,7 @@ func TestOnlyTheControlPlaneCreatesInACell(t *testing.T) {
 	eu1 := Config{Self: "eu1", HopKey: cp.hopKey("eu1")}
 	now := time.Now()
 	body := []byte(`{"name":"acme"}`)
-	v, err := cp.SignCreate("eu1", "proj_acme", now, body)
+	v, err := cp.signCreate("eu1", "proj_acme", now, body)
 	require.NoError(t, err)
 	id, err := eu1.VerifyCreate(v, now, body)
 	require.NoError(t, err)
@@ -32,12 +32,12 @@ func TestOnlyTheControlPlaneCreatesInACell(t *testing.T) {
 	assert.Error(t, err, "expires")
 	_, err = eu1.VerifyCreate(strings.Replace(v, "proj_acme", "proj_other", 1), now, body)
 	assert.Error(t, err, "bound to the id")
-	us, _ := cp.SignCreate("us1", "proj_acme", now, body)
+	us, _ := cp.signCreate("us1", "proj_acme", now, body)
 	_, err = eu1.VerifyCreate(us, now, body)
 	assert.Error(t, err, "us1's create is not eu1's")
-	_, err = eu1.SignCreate("eu1", "proj_acme", now, body)
+	_, err = eu1.signCreate("eu1", "proj_acme", now, body)
 	assert.Error(t, err, "a cell cannot sign a create")
-	_, err = cp.SignCreate("eu1", "", now, body)
+	_, err = cp.signCreate("eu1", "", now, body)
 	assert.Error(t, err, "a create names its project")
 
 	for _, c := range []struct {
@@ -75,7 +75,7 @@ func TestSignedCreateWithoutPrefixIsServedByTheCell(t *testing.T) {
 	// No route to anywhere: a relay would fail the test instead of looping.
 	us1 := Config{Self: "us1", Cells: []string{"eu1", "us1"}, HopKey: cp.hopKey("us1"), Base: "http://127.0.0.1:1"}
 	body := []byte(`{"name":"acme","residency":"us"}`)
-	signed, err := cp.SignCreate("us1", "proj_acme", time.Now(), body)
+	signed, err := cp.signCreate("us1", "proj_acme", time.Now(), body)
 	require.NoError(t, err)
 
 	served := false
@@ -93,7 +93,7 @@ func TestSignedCreateWithoutPrefixIsServedByTheCell(t *testing.T) {
 
 	assert.True(t, served, "served by the cell, not relayed")
 	assert.Equal(t, http.StatusCreated, rec.Code)
-	assert.Equal(t, "us1", rec.Header().Get(ServedByHeader))
+	assert.Equal(t, "us1", rec.Header().Get(servedByHeader))
 }
 
 // TestNoHopSecretTrustsNothing: a cell without a hop secret or key takes no
@@ -113,7 +113,7 @@ func TestNoHopSecretTrustsNothing(t *testing.T) {
 		t.Fatal("a create signed with the empty secret's key was taken")
 	}
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	r.Header.Set(ClientIPHeader, "203.0.113.7 "+ts+" "+forged("client-ip:eu1.203.0.113.7."+ts))
+	r.Header.Set(clientIPHeader, "203.0.113.7 "+ts+" "+forged("client-ip:eu1.203.0.113.7."+ts))
 	if got := bare.trustClientIP(r, "eu1", now); got.Header.Get("X-Forwarded-For") == "203.0.113.7" {
 		t.Fatal("a client IP signed with the empty secret's key was taken")
 	}

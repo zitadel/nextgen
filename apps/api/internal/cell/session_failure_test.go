@@ -76,7 +76,7 @@ func TestErrorsACallerMeetsAreInTheAPIsWords(t *testing.T) {
 		"BadGateway": http.StatusBadGateway, "ServiceUnavailable": http.StatusServiceUnavailable, "LoopDetected": http.StatusLoopDetected}
 	for code, status := range codes {
 		if betweenServers(code) {
-			_, ok := PublicError(code)
+			_, ok := publicErrors[code]
 			assert.False(t, ok, code)
 			continue
 		}

@@ -17,18 +17,18 @@ import (
 // beside the lead's own cell.
 func TestTheLeadsFunctionRunsTheControlPlane(t *testing.T) {
 	other := Config{Self: "us1", Lead: "eu1", Base: "https://edge.example"}
-	assert.Equal(t, "https://edge.example/eu1/cp", other.CellBase(ControlPlanePath))
-	assert.Equal(t, "https://edge.example/eu1/cp", other.ControlPlaneBase())
-	assert.Equal(t, "https://edge.example/us1", other.CellBase("us1"), "cells keep their own paths")
+	assert.Equal(t, "https://edge.example/eu1/cp", other.cellBase(controlPlanePath))
+	assert.Equal(t, "https://edge.example/eu1/cp", other.controlPlaneBase())
+	assert.Equal(t, "https://edge.example/us1", other.cellBase("us1"), "cells keep their own paths")
 
 	lead := withLocal(Config{Self: "eu1", Lead: "eu1", Base: "https://edge.example"}, http.NotFoundHandler())
-	assert.Equal(t, "https://edge.example/eu1/cp", lead.CellBase(ControlPlanePath))
-	assert.Equal(t, "https://edge.example/eu1/cp", lead.ControlPlaneBase())
+	assert.Equal(t, "https://edge.example/eu1/cp", lead.cellBase(controlPlanePath))
+	assert.Equal(t, "https://edge.example/eu1/cp", lead.controlPlaneBase())
 
 	// A direct base still wins, and without a lead nothing changes.
-	direct := Config{Self: "us1", Lead: "eu1", Base: "https://edge.example", Bases: map[string]string{ControlPlanePath: "https://cp.run.app"}}
-	assert.Equal(t, "https://cp.run.app", direct.CellBase(ControlPlanePath))
-	assert.Equal(t, "https://edge.example/cp", Config{Self: "us1", Base: "https://edge.example"}.CellBase(ControlPlanePath))
+	direct := Config{Self: "us1", Lead: "eu1", Base: "https://edge.example", Bases: map[string]string{controlPlanePath: "https://cp.run.app"}}
+	assert.Equal(t, "https://cp.run.app", direct.cellBase(controlPlanePath))
+	assert.Equal(t, "https://edge.example/cp", Config{Self: "us1", Base: "https://edge.example"}.cellBase(controlPlanePath))
 }
 
 // TestTheLeadsCellHandsTheControlPlaneItsPath: a request on the control
@@ -52,7 +52,7 @@ func TestTheLeadsCellHandsTheControlPlaneItsPath(t *testing.T) {
 	for _, path := range []string{"/cp/api/v1/platform/me?x=1", "/eu1/cp/api/v1/platform/me?x=1"} {
 		got, body = nil, ""
 		r := httptest.NewRequest(http.MethodPost, "https://app.example"+path, strings.NewReader("payload"))
-		r.Header.Set(RelayedHeader, "signed")
+		r.Header.Set(relayedHeader, "signed")
 		r.Header.Set("Cookie", "zitadel_session=s")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
@@ -63,7 +63,7 @@ func TestTheLeadsCellHandsTheControlPlaneItsPath(t *testing.T) {
 		assert.Equal(t, "/cp/api/v1/platform/me", got.URL.Path, path)
 		assert.Equal(t, "x=1", got.URL.RawQuery, path)
 		assert.Equal(t, "app.example", got.Host, path)
-		assert.Equal(t, "signed", got.Header.Get(RelayedHeader), path)
+		assert.Equal(t, "signed", got.Header.Get(relayedHeader), path)
 		assert.Equal(t, "zitadel_session=s", got.Header.Get("Cookie"), path)
 		assert.Equal(t, "payload", body, path)
 	}
@@ -138,7 +138,7 @@ func TestACellSendsWhatWasTheServersToTheLead(t *testing.T) {
 		assert.Equal(t, "/eu1/cp"+tc.path, got.URL.Path, tc.name)
 		assert.Equal(t, "k1", got.Header.Get("Idempotency-Key"), tc.name)
 		assert.Equal(t, "m1", got.Header.Get("Mcp-Session-Id"), tc.name)
-		host, ok := cfg.trustedHost(got, ControlPlanePath, time.Now())
+		host, ok := cfg.trustedHost(got, controlPlanePath, time.Now())
 		assert.True(t, ok, tc.name)
 		assert.Equal(t, "app.example", host, tc.name)
 		assert.Equal(t, http.StatusFound, w.Code, "%s: the redirect is the caller's to follow", tc.name)
@@ -156,7 +156,7 @@ func TestACellSendsWhatWasTheServersToTheLead(t *testing.T) {
 	h.ServeHTTP(w, r)
 	require.NotNil(t, got)
 	assert.Equal(t, http.StatusFound, w.Code)
-	trusted := cfg.trustClientIP(got, ControlPlanePath, time.Now())
+	trusted := cfg.trustClientIP(got, controlPlanePath, time.Now())
 	assert.Equal(t, "203.0.113.7", trusted.Header.Get("X-Forwarded-For"))
 }
 
@@ -198,16 +198,16 @@ func TestTheLeadsCellGivesTheControlPlaneTheCallersHost(t *testing.T) {
 	h := wrap(cfg, http.NotFoundHandler())
 
 	r := httptest.NewRequest(http.MethodGet, "https://lead.example/eu1/cp/api/v1/platform/me", nil)
-	r.Header.Set(HostHeader, cfg.signHost(ControlPlanePath, "app.example", time.Now()))
+	r.Header.Set(hostHeader, cfg.signHost(controlPlanePath, "app.example", time.Now()))
 	h.ServeHTTP(httptest.NewRecorder(), r)
 	require.NotNil(t, got)
 	assert.Equal(t, "app.example", got.Host)
 	assert.Equal(t, "app.example", got.Header.Get("X-Forwarded-Host"))
-	assert.Empty(t, got.Header.Get(HostHeader))
+	assert.Empty(t, got.Header.Get(hostHeader))
 
 	got = nil
 	r = httptest.NewRequest(http.MethodGet, "https://lead.example/eu1/cp/api/v1/platform/me", nil)
-	r.Header.Set(HostHeader, "evil.example 1 forged")
+	r.Header.Set(hostHeader, "evil.example 1 forged")
 	h.ServeHTTP(httptest.NewRecorder(), r)
 	require.NotNil(t, got)
 	assert.Equal(t, "lead.example", got.Host, "a forged host is not believed")
@@ -251,7 +251,7 @@ func TestTheControlPlaneAloneTakesTheLeadsPath(t *testing.T) {
 	// The other region's function, forwarding as the launcher makes it.
 	us := Config{Lead: "eu1", Base: srv.URL, Secret: []byte("hop-secret")}
 	fwd := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		passOn(w, r, us, us.CellBase(ControlPlanePath), true)
+		passToLead(w, r, us, us.cellBase(controlPlanePath))
 	})
 	r := httptest.NewRequest(http.MethodGet, "https://app.example/api/v1/projects?x=1", nil)
 	r.Header.Set("X-Forwarded-For", "198.51.100.4")

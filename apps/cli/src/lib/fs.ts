@@ -1,4 +1,17 @@
-import { access, lstat, readdir, readFile, stat } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import {
+  access,
+  chmod,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { dirname } from "node:path";
 
 import { isErrno } from "./errno";
 
@@ -13,6 +26,27 @@ export async function pathExists(path: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Writes `value` as JSON to `path`, readable by its owner only: `0600` from the
+ * first byte, in a directory created `0700`. It is written beside the file and
+ * renamed into place, so a concurrent reader sees the old file or the new one.
+ *
+ * @param path The file to write.
+ * @param value What to write.
+ */
+export async function writePrivateJSON(path: string, value: unknown): Promise<void> {
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  const staging = `${path}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    await writeFile(staging, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+    await chmod(staging, 0o600);
+    await rename(staging, path);
+  } catch (error) {
+    await rm(staging, { force: true });
+    throw error;
   }
 }
 

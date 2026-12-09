@@ -51,8 +51,8 @@ func WithPlatformBeside(b Beside) Option {
 // before anything else of the server does.
 func loadBeside(b Beside, overrides ...configOverride) (Config, error) {
 	saved := os.Environ()
-	defer setEnviron(saved)
-	setEnviron(b.Env)
+	defer SetEnviron(saved)
+	SetEnviron(b.Env)
 	cfg, err := loadConfig(b.ConfigPath, overrides...)
 	if err != nil {
 		return Config{}, err
@@ -64,7 +64,8 @@ func loadBeside(b Beside, overrides ...configOverride) (Config, error) {
 	return cfg, nil
 }
 
-func setEnviron(env []string) {
+// SetEnviron makes env the process's environment.
+func SetEnviron(env []string) {
 	os.Clearenv()
 	for _, kv := range env {
 		if k, v, ok := strings.Cut(kv, "="); ok && k != "" {

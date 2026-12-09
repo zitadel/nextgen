@@ -1,8 +1,8 @@
-import { randomBytes } from "node:crypto";
-import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
 
 import { ZitadelError } from "@/lib/errors";
+import { writePrivateJSON } from "@/lib/fs";
 import { telemetryConfigDir } from "@/lib/telemetry/identity";
 
 /** The project `zitadel project use` chose, and the server it is on. */
@@ -109,9 +109,8 @@ export class DefaultProject {
   }
 
   /**
-   * Chooses `projectId` on `server`, in place of any earlier choice. Written
-   * beside the file and renamed into place, so a concurrent reader sees the old
-   * choice or the new one.
+   * Chooses `projectId` on `server`, in place of any earlier choice: a
+   * concurrent reader sees the old choice or the new one (`writePrivateJSON`).
    *
    * @param server - The server's URL.
    * @param projectId - The project's id.
@@ -123,18 +122,8 @@ export class DefaultProject {
       project_id: projectId,
       chosen_at: new Date().toISOString(),
     };
-    const dir = dirname(this.path);
-    await mkdir(dir, { recursive: true, mode: 0o700 });
-    const staging = `${this.path}.${randomBytes(6).toString("hex")}.tmp`;
     const file: DefaultProjectFile = { version: 1, project };
-    try {
-      await writeFile(staging, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 });
-      await chmod(staging, 0o600);
-      await rename(staging, this.path);
-    } catch (error) {
-      await rm(staging, { force: true });
-      throw error;
-    }
+    await writePrivateJSON(this.path, file);
     return project;
   }
 

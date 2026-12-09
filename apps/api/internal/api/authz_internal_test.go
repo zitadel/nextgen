@@ -722,20 +722,16 @@ func TestRequireProjectListAccess_UserPrincipal(t *testing.T) {
 	})
 }
 
-func TestWithAuthzListFilterCopiesConstraintTeamID(t *testing.T) {
+func TestAuthzListFilterParamsCopyConstraintTeamID(t *testing.T) {
 	stmts := stubAuthzStmts{}
 	ctx := WithScopeContext(context.Background(), ScopeContext{
 		ProjectID: "proj_a", Scope: []string{"project.write", "project.read"},
 		PrincipalType: domain.AuthzPrincipalTypeSKTeam, PrincipalID: "sk_team_1",
 		TeamID: "team_eng",
 	})
-	ctx, err := withAuthzListFilter(ctx, resolver.New(), stmts, "proj_a", domain.ResourceKindUser, opRead)
+	filter, err := authzListFilterParams(ctx, resolver.New(), stmts, "proj_a", opRead)
 	if err != nil {
-		t.Fatalf("withAuthzListFilter: %v", err)
-	}
-	filter, ok := service.AuthzListFilterFromContext(ctx)
-	if !ok {
-		t.Fatal("expected list filter")
+		t.Fatalf("authzListFilterParams: %v", err)
 	}
 	if filter.ConstraintTeamID != "team_eng" {
 		t.Fatalf("ConstraintTeamID = %q, want team_eng", filter.ConstraintTeamID)
@@ -756,7 +752,7 @@ func TestListUserTeamsGateShape(t *testing.T) {
 		PrincipalType: domain.AuthzPrincipalTypeSKProj, PrincipalID: "proj_a",
 	})
 
-	// listUserTeams uses requireResourceAccess with the user miss shape.
+	// listUserTeams uses requireResourceAccessAmong with the user miss shape.
 	if err := requireProjectAccess(both, stmts, "proj_a", userAccess, opRead); err != nil {
 		t.Fatalf("user read: %v", err)
 	}
@@ -813,7 +809,7 @@ func TestRequireResourceAccess(t *testing.T) {
 		PrincipalType: domain.AuthzPrincipalTypeSKProj, PrincipalID: "proj_a",
 	})
 
-	projectID, err := requireResourceAccess(operator, stmts, "", "usr_a", userAccess, opRead)
+	projectID, err := requireResourceAccessAmong(operator, stmts, "", []string{"usr_a"}, userAccess, opRead)
 	if err != nil {
 		t.Fatalf("own-project resource: %v", err)
 	}
@@ -821,37 +817,37 @@ func TestRequireResourceAccess(t *testing.T) {
 		t.Fatalf("projectID = %q, want proj_a", projectID)
 	}
 
-	_, err = requireResourceAccess(operator, stmts, "", "usr_missing", userAccess, opRead)
+	_, err = requireResourceAccessAmong(operator, stmts, "", []string{"usr_missing"}, userAccess, opRead)
 	assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 
-	_, err = requireResourceAccess(operator, stmts, "", "usr_missing", userAccess, opWrite)
+	_, err = requireResourceAccessAmong(operator, stmts, "", []string{"usr_missing"}, userAccess, opWrite)
 	assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 
-	_, err = requireResourceAccess(operator, stmts, "", "usr_missing", userAccess, opDelete)
+	_, err = requireResourceAccessAmong(operator, stmts, "", []string{"usr_missing"}, userAccess, opDelete)
 	if !errors.Is(err, errResourceGone) {
 		t.Fatalf("operator delete RSI miss: %v, want errResourceGone", err)
 	}
 
-	_, err = requireResourceAccess(preview, stmts, "", "usr_missing", userAccess, opDelete)
+	_, err = requireResourceAccessAmong(preview, stmts, "", []string{"usr_missing"}, userAccess, opDelete)
 	assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 
-	_, err = requireResourceAccess(context.Background(), stmts, "", "usr_missing", userAccess, opDelete)
+	_, err = requireResourceAccessAmong(context.Background(), stmts, "", []string{"usr_missing"}, userAccess, opDelete)
 	assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 
-	_, err = requireResourceAccess(operator, stmts, "", "usr_b", userAccess, opRead)
+	_, err = requireResourceAccessAmong(operator, stmts, "", []string{"usr_b"}, userAccess, opRead)
 	assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 
 	// Foreign delete of a real id must not 204 — anti-oracle readMiss.
-	_, err = requireResourceAccess(operator, stmts, "", "usr_b", userAccess, opDelete)
+	_, err = requireResourceAccessAmong(operator, stmts, "", []string{"usr_b"}, userAccess, opDelete)
 	assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 
-	_, err = requireResourceAccess(operator, stmts, "", "usr_b", userAccess, opWrite)
+	_, err = requireResourceAccessAmong(operator, stmts, "", []string{"usr_b"}, userAccess, opWrite)
 	assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 
-	_, err = requireResourceAccess(preview, stmts, "", "usr_a", userAccess, opRead)
+	_, err = requireResourceAccessAmong(preview, stmts, "", []string{"usr_a"}, userAccess, opRead)
 	assertDomainCode(t, err, domain.ErrUserPermissionDenied().Code)
 
-	_, err = requireResourceAccess(preview, stmts, "", "usr_a", userAccess, opDelete)
+	_, err = requireResourceAccessAmong(preview, stmts, "", []string{"usr_a"}, userAccess, opDelete)
 	assertDomainCode(t, err, domain.ErrUserPermissionDenied().Code)
 }
 
@@ -883,7 +879,7 @@ func TestRequireResourceAccessAmong(t *testing.T) {
 	assertDomainCode(t, err, domain.ErrJSONSchemaNotFound().Code)
 
 	// The one-id form is unchanged.
-	_, err = requireResourceAccess(operator, stmts, "", asked, schemaAccess, opRead)
+	_, err = requireResourceAccessAmong(operator, stmts, "", []string{asked}, schemaAccess, opRead)
 	assertDomainCode(t, err, domain.ErrJSONSchemaNotFound().Code)
 }
 
@@ -901,7 +897,7 @@ func TestRequireResourceAccessHonoursTheNamedProject(t *testing.T) {
 		PrincipalType: domain.AuthzPrincipalTypeSKProj, PrincipalID: "proj_a",
 	})
 
-	projectID, err := requireResourceAccess(operator, stmts, "proj_a", "pol_a", policyAccess, opRead)
+	projectID, err := requireResourceAccessAmong(operator, stmts, "proj_a", []string{"pol_a"}, policyAccess, opRead)
 	if err != nil {
 		t.Fatalf("own project: %v", err)
 	}
@@ -910,7 +906,7 @@ func TestRequireResourceAccessHonoursTheNamedProject(t *testing.T) {
 	}
 
 	for _, named := range []string{"proj_b", "proj_unknown"} {
-		_, err = requireResourceAccess(operator, stmts, named, "pol_a", policyAccess, opRead)
+		_, err = requireResourceAccessAmong(operator, stmts, named, []string{"pol_a"}, policyAccess, opRead)
 		assertDomainCode(t, err, domain.ErrPolicyNotFound().Code)
 	}
 }
@@ -925,10 +921,10 @@ func TestRequireResourceAccessWrongKind(t *testing.T) {
 		PrincipalType: domain.AuthzPrincipalTypeSKProj, PrincipalID: "proj_a",
 	})
 
-	_, err := requireResourceAccess(operator, stmts, "", "id_shared", userAccess, opRead)
+	_, err := requireResourceAccessAmong(operator, stmts, "", []string{"id_shared"}, userAccess, opRead)
 	assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 
-	_, err = requireResourceAccess(operator, stmts, "", "id_shared", userAccess, opDelete)
+	_, err = requireResourceAccessAmong(operator, stmts, "", []string{"id_shared"}, userAccess, opDelete)
 	assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 }
 
@@ -944,7 +940,7 @@ func TestRequireResourceAccessDeleteSharedURLElsewhere(t *testing.T) {
 		PrincipalType: domain.AuthzPrincipalTypeSKProj, PrincipalID: "proj_a",
 	})
 
-	_, err := requireResourceAccess(operator, stmts, "", "https://example.com/x.json", schemaAccess, opDelete)
+	_, err := requireResourceAccessAmong(operator, stmts, "", []string{"https://example.com/x.json"}, schemaAccess, opDelete)
 	assertDomainCode(t, err, domain.ErrJSONSchemaNotFound().Code)
 }
 

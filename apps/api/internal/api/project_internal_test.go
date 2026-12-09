@@ -196,7 +196,7 @@ func TestProjectDetailResponseCarriesProjectResponse(t *testing.T) {
 			Params:    map[string]any{"cost": float64(10)},
 		},
 	}
-	h := &Handler{residencyOf: func(context.Context, string) api.OptResidencyID { return api.NewOptResidencyID("eu") }}
+	h := &Handler{cell: cell.New(cell.Config{Self: "eu1"})}
 	base := reflect.ValueOf(*h.projectResponse(context.Background(), project))
 	project.OwningTeamID = "team_owner"
 	detail := reflect.ValueOf(*h.projectDetailResponse(context.Background(), project))

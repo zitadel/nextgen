@@ -807,7 +807,7 @@ func buildApp(ctx context.Context, proc *process, cfg Config, userFiles []string
 				})
 			}
 		}
-		jobsEngine, err = startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC, periodic...)
+		jobsEngine, err = startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC, periodic)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("start jobs engine: %w", err)
@@ -1063,7 +1063,7 @@ type periodicJob struct {
 // when jobs.trigger_secret is unset (self-hosted). RetentionJob is separate.
 // A schedule that cannot be written is retried in the background: a
 // background sweeper must not stop sign-in.
-func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig, periodic ...periodicJob) (*jobs.Engine, error) {
+func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig, periodic []periodicJob) (*jobs.Engine, error) {
 	if gcCfg = service.ApplySessionsGCDefaults(gcCfg); gcCfg.Enabled {
 		periodic = append(periodic, periodicJob{worker: "sessions-gc", name: service.JobNameSessionsGC,
 			period: gcCfg.Period, perform: service.NewSessionsGC(pool, gcCfg).Perform})

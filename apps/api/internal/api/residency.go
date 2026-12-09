@@ -87,9 +87,6 @@ func (h *Handler) createdByOperator(ctx context.Context) (bool, error) {
 // own on a cell, the directory's answer on the control plane, and none on a
 // server that keeps every project where it runs.
 func (h *Handler) projectResidency(ctx context.Context, projectID string) api.OptResidencyID {
-	if h.residencyOf != nil {
-		return h.residencyOf(ctx, projectID)
-	}
 	cfg := h.cell.Config()
 	var cellID string
 	switch {

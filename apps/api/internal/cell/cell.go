@@ -1,13 +1,6 @@
-// Package cell runs the cloud's project cells (ADR 097, 098): a control
-// plane that owns the platform project and the directory of which cell holds
-// each project, and cells that hold the projects' data. A person creates a
-// project in a residency, never in a cell.
-//
-// A cell reads platform data from its region's copy of the control plane's
-// database (Platform). Routing is done here on every request: a cell serves
-// what its placements say it holds and relays the rest once (cellRouter); the
-// control plane forwards a person's call about a cell's project on a signed
-// hop (controlPlane). The configuration comes from the environment (fromEnv).
+// Package cell runs the cloud's project cells (ADR 097, 098): the control
+// plane, which owns the platform project and the directory of which cell
+// holds each project, and the cells, which hold the projects' data.
 package cell
 
 import (
@@ -58,9 +51,10 @@ type Config struct {
 	// without an entry is Base + "/" + id, which an edge's path routing
 	// (vercel.json, a load balancer's URL map) sends on to it.
 	Bases map[string]string
-	// Directory is the control plane's own database
+	// OwnDSN is this server's own database for the cell tables: the
+	// control plane's directory and heartbeat, a cell's event outbox
 	// (NEXTGEN_CELL_DIRECTORY_DSN).
-	Directory string
+	OwnDSN string
 	// PlatformDSN is a cell's read-only copy of the control plane's database
 	// in its own region (NEXTGEN_CELL_PLATFORM_DSN); PlatformPrimaryDSN is
 	// the writer, where it confirms what the copy does not have
@@ -83,58 +77,58 @@ type Config struct {
 	s *shared
 }
 
-// DefaultPlatformFailClosedAfter is PlatformFailClosedAfter's default: above
+// defaultPlatformFailClosedAfter is PlatformFailClosedAfter's default: above
 // the 47 to 93 s a planned Aurora Global Database switchover left the other
 // copies stale in our test.
-const DefaultPlatformFailClosedAfter = 120 * time.Second
+const defaultPlatformFailClosedAfter = 120 * time.Second
 
 // platformFailClosedAfter reads NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER: a
 // positive Go duration, else the default.
 func platformFailClosedAfter(v string) time.Duration {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return DefaultPlatformFailClosedAfter
+		return defaultPlatformFailClosedAfter
 	}
 	d, err := time.ParseDuration(v)
 	if err != nil || d <= 0 {
 		slog.Error("cell: NEXTGEN_CELL_PLATFORM_FAIL_CLOSED_AFTER is not a positive duration; using the default",
-			slog.String("value", v), slog.Duration("default", DefaultPlatformFailClosedAfter))
-		return DefaultPlatformFailClosedAfter
+			slog.String("value", v), slog.Duration("default", defaultPlatformFailClosedAfter))
+		return defaultPlatformFailClosedAfter
 	}
 	return d
 }
 
-// CellBase is where a request for the cell (or ControlPlanePath) goes.
-func (c Config) CellBase(id string) string {
+// cellBase is where a request for the cell (or controlPlanePath) goes.
+func (c Config) cellBase(id string) string {
 	if b := c.Bases[id]; b != "" {
 		return b
 	}
-	if id == ControlPlanePath {
+	if id == controlPlanePath {
 		// The control plane in this process is handed requests in memory
 		// (localPlatform); its address is still the lead's path.
 		if c.localPlatform() != nil {
-			return c.CellBase(c.Self) + "/" + ControlPlanePath
+			return c.cellBase(c.Self) + "/" + controlPlanePath
 		}
 		// The lead's function runs the control plane: its cell path,
 		// which passes "/cp" on to it (wrap).
 		if c.Lead != "" && c.Lead != c.Self {
-			return c.CellBase(c.Lead) + "/" + ControlPlanePath
+			return c.cellBase(c.Lead) + "/" + controlPlanePath
 		}
 	}
 	return c.Base + "/" + id
 }
 
-// ControlPlaneBase is where a cell asks the control plane (claims): its
+// controlPlaneBase is where a cell asks the control plane (claims): its
 // direct base when one is set, else Base, whose
 // edge routes those well-known paths to the control plane.
-func (c Config) ControlPlaneBase() string {
-	if b := c.Bases[ControlPlanePath]; b != "" {
+func (c Config) controlPlaneBase() string {
+	if b := c.Bases[controlPlanePath]; b != "" {
 		return b
 	}
 	// A control plane that runs beside a cell is reached on its explicit
 	// path, which it strips.
 	if c.localPlatform() != nil || c.Lead != "" && c.Lead != c.Self {
-		return c.CellBase(ControlPlanePath)
+		return c.cellBase(controlPlanePath)
 	}
 	return c.Base
 }
@@ -146,12 +140,12 @@ func FromEnv() Config {
 
 func fromEnv(getenv func(string) string) Config {
 	loaded := Config{
-		Self:      strings.TrimSpace(getenv("NEXTGEN_CELL_ID")),
-		Secret:    []byte(getenv("NEXTGEN_CELL_HOP_SECRET")),
-		HopKey:    []byte(getenv("NEXTGEN_CELL_HOP_KEY")),
-		Bypass:    strings.TrimSpace(getenv("NEXTGEN_CELL_BYPASS")),
-		Base:      strings.TrimRight(strings.TrimSpace(getenv("NEXTGEN_CELL_BASE")), "/"),
-		Directory: getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
+		Self:   strings.TrimSpace(getenv("NEXTGEN_CELL_ID")),
+		Secret: []byte(getenv("NEXTGEN_CELL_HOP_SECRET")),
+		HopKey: []byte(getenv("NEXTGEN_CELL_HOP_KEY")),
+		Bypass: strings.TrimSpace(getenv("NEXTGEN_CELL_BYPASS")),
+		Base:   strings.TrimRight(strings.TrimSpace(getenv("NEXTGEN_CELL_BASE")), "/"),
+		OwnDSN: getenv("NEXTGEN_CELL_DIRECTORY_DSN"),
 
 		PlatformDSN:        strings.TrimSpace(getenv("NEXTGEN_CELL_PLATFORM_DSN")),
 		PlatformPrimaryDSN: strings.TrimSpace(getenv("NEXTGEN_CELL_PLATFORM_PRIMARY_DSN")),
@@ -187,9 +181,9 @@ func fromEnv(getenv func(string) string) Config {
 	return loaded
 }
 
-// ReadsPlatform reports whether this cell can read platform data: both of
+// readsPlatform reports whether this cell can read platform data: both of
 // the control plane's databases are named.
-func (c Config) ReadsPlatform() bool {
+func (c Config) readsPlatform() bool {
 	return c.IsCell() && c.PlatformDSN != "" && c.PlatformPrimaryDSN != ""
 }
 
@@ -199,8 +193,8 @@ func (c Config) IsCell() bool { return c.Self != "" }
 // IsControlPlane reports whether this server places projects in cells.
 func (c Config) IsControlPlane() bool { return !c.IsCell() && len(c.Cells) > 0 }
 
-// Knows reports whether id is a cell this control plane may use.
-func (c Config) Knows(id string) bool { return slices.Contains(c.Cells, id) }
+// knows reports whether id is a cell this control plane may use.
+func (c Config) knows(id string) bool { return slices.Contains(c.Cells, id) }
 
 type hopClaims struct {
 	Project string `json:"p"`
@@ -400,13 +394,13 @@ func RequestedCell(ctx context.Context) string {
 
 type creatorKey struct{}
 
-// WithCreator records the person a console session signs in, for a create
+// withCreator records the person a console session signs in, for a create
 // the control plane places in a cell.
-func WithCreator(ctx context.Context, userID string) context.Context {
+func withCreator(ctx context.Context, userID string) context.Context {
 	return context.WithValue(ctx, creatorKey{}, userID)
 }
 
-// Creator is the person WithCreator recorded, if any.
+// Creator is the person withCreator recorded, if any.
 func Creator(ctx context.Context) string {
 	id, _ := ctx.Value(creatorKey{}).(string)
 	return id

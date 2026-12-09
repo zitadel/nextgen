@@ -30,7 +30,7 @@ func TestEventsAreHandedToTheControlPlaneSignedByTheirCell(t *testing.T) {
 	srv := httptest.NewServer(&controlPlane{cfg: cpCfg, dir: &Directory{}})
 	t.Cleanup(srv.Close)
 
-	eu := Config{Self: "eu1", Secret: secret, Bases: map[string]string{ControlPlanePath: srv.URL}}
+	eu := Config{Self: "eu1", Secret: secret, Bases: map[string]string{controlPlanePath: srv.URL}}
 	batch := []QueuedEvent{
 		{Event: json.RawMessage(`{"id":"evt_1","event_type":"request.api"}`), WaitedMs: 12},
 		{Event: json.RawMessage(`{"id":"evt_2","event_type":"request.api"}`)},
@@ -70,6 +70,6 @@ func TestEventsGoNowhereWithoutAControlPlaneThatTakesThem(t *testing.T) {
 	cpCfg := sharedOf(Config{Secret: []byte("hop-secret"), Cells: []string{"eu1"}})
 	srv := httptest.NewServer(&controlPlane{cfg: cpCfg, dir: &Directory{}})
 	t.Cleanup(srv.Close)
-	cfg.Bases = map[string]string{ControlPlanePath: srv.URL}
+	cfg.Bases = map[string]string{controlPlanePath: srv.URL}
 	assert.ErrorContains(t, askEvents(t.Context(), cfg, events), "503")
 }

@@ -27,7 +27,7 @@ func TestOnlyTheControlPlaneAbandonsInACell(t *testing.T) {
 	assert.Error(t, eu1.verifyAbandon(us, "proj_acme", now), "us1's abandon is not eu1's")
 	_, err = eu1.signAbandon("eu1", "proj_acme", now)
 	assert.Error(t, err, "a cell cannot sign an abandon")
-	create, err := cp.SignCreate("eu1", "proj_acme", now, []byte(`{"project_id":"proj_acme"}`))
+	create, err := cp.signCreate("eu1", "proj_acme", now, []byte(`{"project_id":"proj_acme"}`))
 	require.NoError(t, err)
 	assert.Error(t, eu1.verifyAbandon(create, "proj_acme", now), "a create's signature is not an abandon's")
 

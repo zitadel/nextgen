@@ -130,9 +130,9 @@ var runPlatformStep = func(base []string, args []string) error {
 }
 
 // platformBeside is the control plane a cell's function runs beside its
-// cell: the control plane itself in the lead's function, its read side
-// (prepareReader) in every other that has the region's copy of the control
-// plane's database, nil where there is neither.
+// cell (prepareBeside): the control plane itself in the lead's function, its
+// read side in every other that has the region's copy of the control plane's
+// database, nil where there is neither.
 var platformBeside *server.Beside
 
 // platformReadsVar says where a region's platform reads are answered:
@@ -168,10 +168,17 @@ func servingArgs(args []string) bool {
 // prepareBeside renders the control plane's configuration as a server of
 // its own would get it (the deployment's environment as it came, with the
 // control plane's role and data directory), then puts the environment back
-// for the cell's.
-func prepareBeside(start []string) (*server.Beside, error) {
-	defer setEnviron(start)
-	setEnviron(platformEnv(start, "NEXTGEN_SERVER_DATA_DIR="+platformDataDir(start)))
+// for the cell's. With copyDSN it is the control plane's read side in a
+// region that is not the lead's, with the region's copy as its database (a
+// preview's branch database swapped in as for every database URL), which
+// starts nothing that writes (cmd/server's Beside.Reader).
+func prepareBeside(start []string, copyDSN string) (*server.Beside, error) {
+	env := []string{"NEXTGEN_SERVER_DATA_DIR=" + platformDataDir(start)}
+	if copyDSN != "" {
+		env = append(env, databaseURLVar+"="+copyDSN)
+	}
+	defer server.SetEnviron(start)
+	server.SetEnviron(platformEnv(start, env...))
 	args, err := prepareServer(nil)
 	if err != nil {
 		return nil, err
@@ -180,41 +187,12 @@ func prepareBeside(start []string) (*server.Beside, error) {
 	if i < 0 || i+1 >= len(args) {
 		return nil, fmt.Errorf("no configuration rendered for the control plane: %v", args)
 	}
-	fmt.Fprintf(os.Stderr, "launcher: cell %s leads: the control plane runs beside it in this process\n", platformLead())
-	return &server.Beside{ConfigPath: args[i+1], Env: os.Environ()}, nil
-}
-
-// prepareReader renders the control plane's configuration for its read side
-// in a region that is not the lead's: the deployment's environment as it
-// came, as prepareBeside takes it, with the region's copy as its database.
-// A preview's branch database is swapped in as for every database URL. The
-// server starts nothing there that writes (cmd/server's Beside.Reader).
-func prepareReader(start []string, copyDSN string) (*server.Beside, error) {
-	defer setEnviron(start)
-	setEnviron(platformEnv(start,
-		"NEXTGEN_SERVER_DATA_DIR="+platformDataDir(start),
-		databaseURLVar+"="+copyDSN,
-	))
-	args, err := prepareServer(nil)
-	if err != nil {
-		return nil, err
+	if copyDSN != "" {
+		fmt.Fprintf(os.Stderr, "launcher: cell %s answers platform reads from its region's copy; cell %s leads\n", cellID(), platformLead())
+	} else {
+		fmt.Fprintf(os.Stderr, "launcher: cell %s leads: the control plane runs beside it in this process\n", platformLead())
 	}
-	i := slices.Index(args, "--config")
-	if i < 0 || i+1 >= len(args) {
-		return nil, fmt.Errorf("no configuration rendered for the control plane's read side: %v", args)
-	}
-	fmt.Fprintf(os.Stderr, "launcher: cell %s answers platform reads from its region's copy; cell %s leads\n", cellID(), platformLead())
-	return &server.Beside{ConfigPath: args[i+1], Env: os.Environ(), Reader: true}, nil
-}
-
-// setEnviron makes env the process's environment.
-func setEnviron(env []string) {
-	os.Clearenv()
-	for _, kv := range env {
-		if k, v, ok := strings.Cut(kv, "="); ok && k != "" {
-			_ = os.Setenv(k, v)
-		}
-	}
+	return &server.Beside{ConfigPath: args[i+1], Env: os.Environ(), Reader: copyDSN != ""}, nil
 }
 
 // platformDataDir is the control plane's own data directory, beside the

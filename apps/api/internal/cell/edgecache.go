@@ -9,27 +9,27 @@ import (
 // that relays it (another cell, the control plane) enforces the policy from
 // the answer itself, whatever its own copy of the placements says.
 const (
-	EdgeCacheHeader    = "X-Zitadel-Edge-Cache"
-	JurisdictionHeader = "X-Zitadel-Jurisdiction"
+	edgeCacheHeader    = "X-Zitadel-Edge-Cache"
+	jurisdictionHeader = "X-Zitadel-Jurisdiction"
 )
 
 // Edge cache policies a placement carries (Placement.EdgeCache).
 const (
-	EdgeCacheNone         = "none"
-	EdgeCacheJurisdiction = "jurisdiction"
-	EdgeCacheGlobal       = "global"
+	edgeCacheNone         = "none"
+	edgeCacheJurisdiction = "jurisdiction"
+	edgeCacheGlobal       = "global"
 )
 
-// MayCacheIn reports whether a cache in jurisdiction may keep an answer of a
+// mayCacheIn reports whether a cache in jurisdiction may keep an answer of a
 // project with the given policy and jurisdiction. An unknown policy or an
 // unknown jurisdiction on either side is "none": only the home cell keeps it.
 // Vercel's CDN caches in whatever region a request entered and cannot be
 // held to one, so it counts as outside every jurisdiction (jurisdiction "").
-func MayCacheIn(policy, projectJurisdiction, jurisdiction string) bool {
+func mayCacheIn(policy, projectJurisdiction, jurisdiction string) bool {
 	switch policy {
-	case EdgeCacheGlobal:
+	case edgeCacheGlobal:
 		return true
-	case EdgeCacheJurisdiction:
+	case edgeCacheJurisdiction:
 		return projectJurisdiction != "" && projectJurisdiction == jurisdiction
 	default:
 		return false
@@ -50,12 +50,12 @@ func credentialed(r *http.Request, h http.Header) bool {
 // copy of an answer that says so. It runs before the headers are written.
 func limitEdgeCaching(r *http.Request, h http.Header, policy, projectJurisdiction string) {
 	if policy != "" {
-		h.Set(EdgeCacheHeader, policy)
+		h.Set(edgeCacheHeader, policy)
 	}
 	if projectJurisdiction != "" {
-		h.Set(JurisdictionHeader, projectJurisdiction)
+		h.Set(jurisdictionHeader, projectJurisdiction)
 	}
-	if MayCacheIn(policy, projectJurisdiction, "") && !credentialed(r, h) {
+	if mayCacheIn(policy, projectJurisdiction, "") && !credentialed(r, h) {
 		return
 	}
 	h.Del("Vercel-CDN-Cache-Control")
@@ -94,11 +94,11 @@ func privateCacheControl(cc string) string {
 // answer without one (a cell of an older version, the control plane's own)
 // is "none".
 func policyFromAnswer(h http.Header) (policy, jurisdiction string) {
-	policy = h.Get(EdgeCacheHeader)
+	policy = h.Get(edgeCacheHeader)
 	switch policy {
-	case EdgeCacheNone, EdgeCacheJurisdiction, EdgeCacheGlobal:
+	case edgeCacheNone, edgeCacheJurisdiction, edgeCacheGlobal:
 	default:
-		policy = EdgeCacheNone
+		policy = edgeCacheNone
 	}
-	return policy, h.Get(JurisdictionHeader)
+	return policy, h.Get(jurisdictionHeader)
 }

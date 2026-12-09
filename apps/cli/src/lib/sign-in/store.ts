@@ -1,9 +1,9 @@
-import { randomBytes } from "node:crypto";
-import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { isErrno } from "@/lib/errno";
+import { writePrivateJSON } from "@/lib/fs";
 
 /** A person's sign-in at one server, as `zitadel login` stores it. */
 export type StoredSignIn = Readonly<{
@@ -152,17 +152,12 @@ export class SignInStore {
   }
 
   /**
-   * Writes beside the file and renames into place, so a concurrent reader sees
-   * the old file or the new one, and `0600` from the first byte.
+   * Writes the file (`writePrivateJSON`) and holds its directory, which may
+   * hold other files, to `0700` as well.
    */
   private async save(file: CredentialsFile): Promise<void> {
-    const dir = dirname(this.path);
-    await mkdir(dir, { recursive: true, mode: 0o700 });
-    await chmod(dir, 0o700);
-    const staging = `${this.path}.${randomBytes(6).toString("hex")}.tmp`;
-    await writeFile(staging, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 });
-    await chmod(staging, 0o600);
-    await rename(staging, this.path);
+    await writePrivateJSON(this.path, file);
+    await chmod(dirname(this.path), 0o700);
   }
 }
 
