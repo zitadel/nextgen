@@ -127,7 +127,10 @@ Every server reads its database and master key as a single server does
    fail until the control plane is up. A cell whose own database is down
    still starts: it relays what is the control plane's or another cell's,
    answers its own projects 503 (`cell.starting`) and connects again with
-   backoff.
+   backoff, up to every 30 s. Each try that fails logs `this cell did not
+   start; trying again` (the control plane beside the lead: `the control
+   plane beside this cell did not start`) at ERROR. A configuration error
+   is retried the same way and never ends the process: alert on the line.
 5. Wait for the control plane's copy to reach each region before sending
    traffic there; until it does, the cell asks the writer for every miss.
 
