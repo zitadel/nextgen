@@ -1,0 +1,157 @@
+/**
+ * Shop (apps/demo-shop), run on the host for the journeys where the story's
+ * product acts rather than the coding agent: its scripted support agent
+ * refunds, and the harness signs a user in through its pages, in a real
+ * browser, to give the support agent someone to act for.
+ */
+import { type ChildProcess, spawn } from "node:child_process";
+import { openSync } from "node:fs";
+import { join } from "node:path";
+
+import { type Browser, chromium, type Page } from "playwright";
+
+import { packageRoot } from "../../src/paths.ts";
+
+export interface ShopEnv {
+  readonly url: string;
+  readonly zitadelUrl: string;
+  readonly projectId: string;
+  readonly clients: Readonly<
+    Record<"web" | "supportAgent" | "api", { id: string; secret: string }>
+  >;
+}
+
+export interface RunningShop {
+  readonly url: string;
+  readonly page: Page;
+  stop(): Promise<void>;
+}
+
+const START_TIMEOUT_MS = 3 * 60 * 1000;
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitFor(url: string, child: ChildProcess): Promise<void> {
+  const deadline = Date.now() + START_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) {
+      throw new Error(`Shop exited with ${child.exitCode} before it answered (see shop.log)`);
+    }
+    try {
+      await fetch(url, { signal: AbortSignal.timeout(3_000) });
+      return;
+    } catch {
+      await sleep(1_000);
+    }
+  }
+  throw new Error(`Shop did not answer at ${url} within ${START_TIMEOUT_MS / 1000}s`);
+}
+
+/** Start `next dev` for Shop with the project's clients, and a browser to use it with. */
+export async function startShop(env: ShopEnv, results: string): Promise<RunningShop> {
+  const log = openSync(join(results, "shop.log"), "a");
+  const port = new URL(env.url).port || "3003";
+  const child = spawn("pnpm", ["exec", "next", "dev", "--port", port], {
+    cwd: join(packageRoot, "../demo-shop"),
+    stdio: ["ignore", log, log],
+    detached: true,
+    env: {
+      ...process.env,
+      SHOP_URL: env.url,
+      ZITADEL_URL: env.zitadelUrl,
+      NEXT_PUBLIC_ZITADEL_PROJECT_ID: env.projectId,
+      SHOP_WEB_CLIENT_ID: env.clients.web.id,
+      SHOP_WEB_CLIENT_SECRET: env.clients.web.secret,
+      SHOP_SUPPORT_AGENT_CLIENT_ID: env.clients.supportAgent.id,
+      SHOP_SUPPORT_AGENT_CLIENT_SECRET: env.clients.supportAgent.secret,
+      SHOP_API_CLIENT_ID: env.clients.api.id,
+      SHOP_API_CLIENT_SECRET: env.clients.api.secret,
+    },
+  });
+  const kill = (): void => {
+    try {
+      process.kill(-(child.pid as number), "SIGTERM");
+    } catch {
+      child.kill("SIGTERM");
+    }
+  };
+  let browser: Browser | undefined;
+  try {
+    await waitFor(env.url, child);
+    browser = await chromium.launch();
+    const page = await browser.newPage();
+    const opened = browser;
+    return {
+      url: env.url,
+      page,
+      async stop() {
+        await opened.close().catch(() => undefined);
+        kill();
+      },
+    };
+  } catch (error) {
+    await browser?.close().catch(() => undefined);
+    kill();
+    throw error;
+  }
+}
+
+/**
+ * Sign a new user up through Shop's sign-in: `/signin` starts the code flow,
+ * the issuer sends the browser to Shop's `/login`, where the sdk-next widget
+ * registers the user, and `/callback` lands on `/orders`. The widget's
+ * fields are found by their labels, as a person finds them.
+ */
+export async function signUp(shop: RunningShop, email: string, password: string): Promise<void> {
+  const { page } = shop;
+  await page.goto(`${shop.url}/signin`);
+  await page.waitForURL(/\/login\?/);
+  const signUpLink = page
+    .getByRole("link", { name: /sign up|register|create/i })
+    .or(page.getByRole("button", { name: /sign up|register|create/i }));
+  if (
+    await signUpLink
+      .first()
+      .isVisible()
+      .catch(() => false)
+  ) {
+    await signUpLink.first().click();
+  }
+  const fill = async (label: RegExp, value: string) => {
+    const field = page.getByLabel(label).first();
+    if (await field.isVisible().catch(() => false)) {
+      await field.fill(value);
+    }
+  };
+  await fill(/e-?mail/i, email);
+  await fill(/first name|given name/i, "Story");
+  await fill(/last name|family name/i, "User");
+  await page
+    .getByRole("button", { name: /continue|next|sign up|register|create/i })
+    .first()
+    .click();
+  for (const field of await page.getByLabel(/password/i).all()) {
+    await field.fill(password);
+  }
+  await page
+    .getByRole("button", { name: /continue|next|sign up|register|create|submit/i })
+    .first()
+    .click();
+  await page.waitForURL(/\/orders/, { timeout: 60_000 });
+}
+
+/** Press "Ask support for a refund" on an order and read what the support agent answered. */
+export async function askSupport(
+  shop: RunningShop,
+  orderId: string,
+): Promise<{ status: string; text: string }> {
+  const { page } = shop;
+  await page.goto(`${shop.url}/orders`);
+  await page.getByTestId(`refund-${orderId}`).click();
+  const note = page.getByTestId(`note-${orderId}`);
+  await note.waitFor({ timeout: 60_000 });
+  return {
+    status: (await note.getAttribute("data-note")) ?? "",
+    text: (await note.textContent()) ?? "",
+  };
+}
