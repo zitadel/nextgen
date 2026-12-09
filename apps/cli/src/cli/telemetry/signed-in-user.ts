@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { closeSync, constants, openSync, readFileSync } from "node:fs";
 
 import { z } from "zod";
 
@@ -59,14 +59,26 @@ export class SignedInUser {
   }
 
   /**
-   * Reads the sign-in file as JSON.
+   * Reads the sign-in file as JSON. The file holds credentials, so it is never read through a
+   * link: it is opened with `O_NOFOLLOW`, and a link at the path counts as unreadable. It is
+   * opened without waiting, so a named pipe there reads as nothing. `Folder` reads only
+   * asynchronously, and this runs inside the synchronous `emit`.
    *
    * @param path - The sign-in file.
-   * @returns The parsed value, or `undefined` when the file is missing or not JSON.
+   * @returns The parsed value, or `undefined` when the file is missing, a link, unreadable or
+   *   not JSON.
    */
   private static readFile(path: string): unknown {
     try {
-      return JSON.parse(readFileSync(path, "utf8"));
+      const fd = openSync(
+        path,
+        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+      );
+      try {
+        return JSON.parse(readFileSync(fd, "utf8"));
+      } finally {
+        closeSync(fd);
+      }
     } catch {
       return undefined;
     }

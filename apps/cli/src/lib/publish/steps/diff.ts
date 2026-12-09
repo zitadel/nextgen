@@ -7,6 +7,7 @@ import type {
   StepContext,
   StepResult,
 } from "@/lib/publish/pipeline";
+import { escapeControlCharacters } from "@/lib/terminal-text";
 import { CONFIG_DIRECTORIES, POLICY_TEST_SUFFIX } from "@/lib/zitadel";
 
 /**
@@ -190,7 +191,25 @@ function learnedFrom(
 }
 
 /**
+ * A Select Graphic Rendition sequence, which sets only colour and weight: the
+ * one escape sequence `git diff --color` writes.
+ */
+const SGR = new RegExp(`(${String.fromCharCode(0x1b)}\\[[0-9;]*m)`);
+
+/**
+ * A carriage return at the end of a line, with any colour sequences between it and the newline.
+ * A file with CRLF line endings ends each line in one, and `git diff --color` paints the one on
+ * an added line in its own sequence, as trailing whitespace.
+ */
+const CR_AT_LINE_END = new RegExp(`\r((?:${String.fromCharCode(0x1b)}\\[[0-9;]*m)*)\n`, "g");
+
+/**
  * The diff as the terminal shows it, ending in a newline.
+ *
+ * The patch is the project's files as written, so a changed file can carry an
+ * escape sequence of its own, such as OSC 52, which writes the reader's
+ * clipboard. Every control character in it is spelled out; only the colour
+ * sequences are kept, which cannot do more than paint.
  *
  * @param diff - The coloured diff.
  * @param short - The short sha it is against.
@@ -200,10 +219,20 @@ function shownDiff(diff: string, short: string): string {
   if (diff.trim() === "") {
     return `No changes to .zitadel/ since ${short}.\n`;
   }
-  if (diff.endsWith("\n")) {
-    return diff;
+  const spelled = diff
+    .replace(CR_AT_LINE_END, "$1\n")
+    .split(SGR)
+    .map((part, at) => {
+      if (at % 2 === 1) {
+        return part;
+      }
+      return escapeControlCharacters(part);
+    })
+    .join("");
+  if (spelled.endsWith("\n")) {
+    return spelled;
   }
-  return `${diff}\n`;
+  return `${spelled}\n`;
 }
 
 /**

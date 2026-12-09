@@ -94,6 +94,16 @@ export interface Launcher<R extends ServerRecord> {
   describe(record: R): Readonly<Record<string, unknown>>;
   /** Stops it, `stale` when there was nothing left to stop. */
   terminate(record: R): Promise<StopOutcome>;
+  /**
+   * Stops a server that `launch` has just returned, for cleaning up a failed
+   * start. Like {@link Launcher.isLaunchedAlive} it does not check identity: this
+   * run spawned the server, so it is ours by construction, and a machine that
+   * cannot list its processes must not leave it running.
+   *
+   * @param server - The server `launch` returned.
+   * @returns What stopping it did, `stale` when there was nothing left to stop.
+   */
+  terminateLaunched(server: Launched<R>): Promise<StopOutcome>;
   /** The end of its own log, for explaining a failed start; read before it is cleaned up. */
   logTail?(record: R, lines: number): Promise<string | undefined>;
 }
@@ -441,10 +451,16 @@ export class Lifecycle<R extends ServerRecord> {
     }
   }
 
-  /** Stops a server on a path that is already failing, where a second error would hide the first. */
-  private async terminateQuietly(record: R): Promise<StopOutcome> {
+  /**
+   * Stops a server this run launched, on a path that is already failing, where a second error
+   * would hide the first.
+   *
+   * @param record - The server `launch` returned.
+   * @returns What stopping it did, `failed` when stopping it threw.
+   */
+  private async terminateQuietly(record: Launched<R>): Promise<StopOutcome> {
     try {
-      return await this.deps.launcher.terminate(record);
+      return await this.deps.launcher.terminateLaunched(record);
     } catch {
       return { status: "failed" };
     }
@@ -534,7 +550,7 @@ export class Lifecycle<R extends ServerRecord> {
   /** Builds the failure for a server that did not become ready, reading its log before cleaning it up. */
   private async startFailure(
     reason: "exited" | "timeout",
-    record: R,
+    record: Launched<R>,
   ): Promise<ServerStartError<R>> {
     // The log goes first: cleaning up may remove it with the server.
     const logTail = await this.deps.launcher.logTail?.(record, 40).catch(() => {

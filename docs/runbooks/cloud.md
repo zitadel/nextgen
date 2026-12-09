@@ -839,7 +839,9 @@ the root admin.
   - The launcher sets the version telemetry carries
     (`instrumentation.service_version`) to the first 12 characters of the
     commit the deployment was built from, which Datadog shows as `version`
-    and compares deployments by; the release stays in the logs. Every
+    on spans and logs and compares deployments by; the release stays in the
+    logs. Metrics carry no `version`: one per commit made every preview
+    deploy new custom-metric series of every instrument. Every
     signal also names the full commit and the repository, which Datadog
     links errors and spans to the source on GitHub by.
   - Vercel's own request metrics (`vercel.*` in Datadog) come from the

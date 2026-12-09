@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { execa } from "execa";
 
+import { File } from "@/lib/folder";
 import { GitDidNotStartError, RepositoryError } from "./errors";
 
 /**
@@ -199,8 +199,22 @@ export class Git {
     return `:(exclude,literal)${path}`;
   }
 
-  /** Whether `path`, relative to the directory, names something that exists. */
-  exists(path: string): boolean {
-    return path !== "" && existsSync(resolve(this.dir, path));
+  /**
+   * Whether `path`, relative to the directory, names something that exists. A link is followed,
+   * so one that points nowhere, a loop of links, or an entry the user may not inspect answers
+   * `false`, as `existsSync` did.
+   *
+   * @param path - A path relative to the directory, as git prints one, so it may climb out of it.
+   * @returns Whether something readable is there.
+   */
+  async exists(path: string): Promise<boolean> {
+    if (path === "") {
+      return false;
+    }
+    try {
+      return (await File.of(resolve(this.dir, path)).stat()) !== undefined;
+    } catch {
+      return false;
+    }
   }
 }
