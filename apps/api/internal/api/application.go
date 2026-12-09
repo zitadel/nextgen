@@ -120,7 +120,7 @@ func toAPIApplicationResponse(entity *domain.Application) (api.ApplicationRespon
 
 func applicationErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
-	case domain.ErrApplicationNotFound().Code, domain.ErrApplicationClientNotFound().Code:
+	case domain.ErrApplicationNotFound().Code, domain.ErrApplicationClientNotFound().Code, domain.ErrApplicationAPINotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrApplicationClientSecretInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusUnauthorized, err)

@@ -1,0 +1,37 @@
+import type { DecideOptions, ZitadelCaller, ZitadelResource } from "./sdk-resource";
+import { getOrder, type Refund, RefundError, refund } from "./store";
+
+export const REFUND_ACTION = "refund.create";
+export const REFUND_SCOPE = "refunds.write";
+export const READ_SCOPE = "orders.read";
+
+/** Who did it, as the refund records it: the client, and the user it acted for. */
+export const actorOf = (caller: ZitadelCaller): string =>
+  caller.act ? `${caller.clientId} for ${caller.userId}` : caller.userId;
+
+/**
+ * Refund one of the caller's user's orders, once Zitadel decides it may. The
+ * decision context is exactly what the `refund.create` action declares
+ * (amount, currency, order_id), so the rules see the amount.
+ */
+export async function refundOrder(
+  zitadel: ZitadelResource,
+  caller: ZitadelCaller,
+  orderId: string,
+  options: Pick<DecideOptions, "decisionId"> = {},
+): Promise<Refund> {
+  if (!caller.scopes.includes(REFUND_SCOPE)) {
+    throw new RefundError(`the token lacks ${REFUND_SCOPE}`);
+  }
+  const order = getOrder(caller.userId, orderId);
+  if (order === undefined) {
+    throw new RefundError(`no order ${orderId}`);
+  }
+  return zitadel.decided(
+    caller,
+    REFUND_ACTION,
+    { amount: order.amount, currency: order.currency, order_id: order.id },
+    async () => refund(caller.userId, order.id, actorOf(caller)),
+    { ...options, resource: `order:${order.id}` },
+  );
+}

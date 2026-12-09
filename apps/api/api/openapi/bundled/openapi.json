@@ -19754,6 +19754,254 @@
           }
         }
       },
+      "application-api-scope": {
+        "title": "ApplicationAPIScope",
+        "description": "One scope an API defines.",
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$",
+            "x-zitadel-pattern-message": "must be dot-separated lowercase words of letters, digits, _ or -, such as orders.read",
+            "maxLength": 128,
+            "description": "The scope's name, unique in the API, by the naming rule\n`<resource>.<verb>`: `.read` reads, `.delete` deletes, any other verb\nchanges, which decides whether the consent screen ticks it before the\nuser chooses. The OpenID Connect scopes are built in and not declared.\n",
+            "examples": [
+              "orders.read"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "What the scope lets a client do, shown to the user on the consent screen.",
+            "examples": [
+              "See your orders"
+            ]
+          }
+        }
+      },
+      "application-api-rule": {
+        "title": "ApplicationAPIRule",
+        "description": "One rule of an action.",
+        "type": "object",
+        "required": [
+          "name",
+          "decide"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "maxLength": 64,
+            "description": "The rule's name, unique in the action, recorded with every decision it makes.",
+            "examples": [
+              "small"
+            ]
+          },
+          "when": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "A CEL expression over `context`, `caller` (`user_id`, `client_id`,\n`delegated`, `scopes`) and `action` that must be true for the rule to\nmatch. A rule without it always matches.\n",
+            "examples": [
+              "context.amount <= 500"
+            ]
+          },
+          "decide": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "deny",
+              "ask"
+            ],
+            "description": "`allow` lets the call run once, `deny` refuses it, and `ask` waits for people who hold `approver` on the API."
+          },
+          "approvals": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "How many people must approve, only with `decide` `ask`. Defaults to 1."
+          }
+        }
+      },
+      "application-api-action": {
+        "title": "ApplicationAPIAction",
+        "description": "A call of the API that Zitadel decides each time it is made. The API asks\nwith `requestDecision`, passing the context this declares, and Zitadel\nanswers allow, deny or ask by the first rule that matches.\n",
+        "type": "object",
+        "required": [
+          "name",
+          "scope",
+          "rules"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.-]*$",
+            "x-zitadel-pattern-message": "must start with a lowercase letter, followed by lowercase letters, digits, _ . or -",
+            "maxLength": 64,
+            "description": "The action's name, unique in the API.",
+            "examples": [
+              "refund.create"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "What the action does, shown to a person asked to approve it.",
+            "examples": [
+              "Refund an order"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "One of the API's scopes. The caller's token must hold it.",
+            "examples": [
+              "refunds.write"
+            ]
+          },
+          "context": {
+            "type": "object",
+            "maxProperties": 32,
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "x-zitadel-pattern-message": "must start with a lowercase letter, followed by lowercase letters, digits or _",
+              "maxLength": 64
+            },
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "description": "The values the API passes with each call, by name and type. A call that\nsends a key not declared here, or a value of another type, is refused.\n",
+            "examples": [
+              {
+                "amount": "number",
+                "currency": "string",
+                "order_id": "string"
+              }
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/application-api-rule"
+            },
+            "description": "Tried in order; the first that matches decides. When none matches, the answer is deny."
+          }
+        }
+      },
+      "application-api": {
+        "title": "ApplicationAPI",
+        "description": "An API or MCP server the application serves, which Zitadel issues access\ntokens for (ADR 082 §5, §10). A client names it with the `resource`\nparameter (RFC 8707), and the token's `aud` is its `identifier`. Its\n`scopes` are the only ones a token for it carries, and its `actions` are\nthe calls Zitadel decides at use.\n",
+        "type": "object",
+        "required": [
+          "slug",
+          "identifier",
+          "kind",
+          "name",
+          "scopes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "maxLength": 64,
+            "description": "Stable identifier of the API, unique among the application's APIs.",
+            "examples": [
+              "support"
+            ]
+          },
+          "identifier": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "The API's resource indicator (RFC 8707): the value a client sends as\n`resource` and the `aud` of every token issued for the API. An `https`\nURL, or an `http` URL on a loopback host for local development, with no\nquery or fragment, in its canonical form. Unique in the project. For an\nMCP server it is the server's URL.\n",
+            "examples": [
+              "https://shop.example/mcp"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mcp",
+              "http"
+            ],
+            "description": "`mcp` for an MCP server, `http` for any other HTTP API."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The API's name, shown to the user on the consent screen.",
+            "examples": [
+              "Shop support"
+            ]
+          },
+          "third_party": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether a third-party client, such as an MCP client that presents a\nclient ID metadata document, may ask for a token for the API. A\nproject with such an API admits client ID metadata documents. A\nfirst-party client of the application may always ask.\n"
+          },
+          "access_token_lifetime": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*(s|m|h)$",
+            "x-zitadel-pattern-message": "must be a whole number of seconds, minutes or hours, such as 300s, 5m or 1h",
+            "default": "5m",
+            "description": "How long an access token for the API lives, at most `1h`. A token never\noutlives the session it was issued in, unless a refresh grant carries it.\n",
+            "examples": [
+              "5m"
+            ]
+          },
+          "clients": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]*$",
+              "maxLength": 64
+            },
+            "description": "Slugs of this application's clients that serve the API: they verify\nits tokens and ask Zitadel for decisions, authenticating with their\nown secret.\n",
+            "examples": [
+              [
+                "mcp"
+              ]
+            ]
+          },
+          "scopes": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/application-api-scope"
+            },
+            "description": "The scopes the API defines. A token for the API carries only these; a\nrequest for any other is refused with `invalid_scope`.\n"
+          },
+          "actions": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/application-api-action"
+            },
+            "description": "The calls of the API that Zitadel decides at use, each with its rules\n(`requestDecision`).\n"
+          }
+        }
+      },
       "application": {
         "x-meta-schema": true,
         "title": "Application",
@@ -19797,6 +20045,14 @@
               "$ref": "#/components/schemas/application-client"
             },
             "description": "The application's OAuth clients. Each slug is unique within the application."
+          },
+          "apis": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/application-api"
+            },
+            "description": "The APIs and MCP servers the application serves, which Zitadel issues\naccess tokens for. Each slug is unique within the application, and each\nidentifier within the project.\n"
           }
         }
       },

@@ -90,7 +90,13 @@ write `${{ NAME }}` in their place. See `references/sso.md`.
 **Application** (`applications`): an app that signs users in through OAuth,
 `slug`, `name` and `clients`, each with `slug`, `type`, `grant_types` and
 `redirect_uris`. An app that embeds `<zitadel-login>` through an SDK needs
-none.
+none. Its `apis` are the APIs and MCP servers it serves, each with `slug`,
+`identifier` (the URL a client sends as `resource`, which becomes the token's
+`aud`; unique in the project), `kind` (`mcp` or `http`), `name` and `scopes`
+(each `name` and the `description` the consent screen shows), optionally
+`third_party: true` to let MCP clients and other outside clients ask for it,
+`access_token_lifetime` (at most `1h`, default `5m`), `clients` (slugs of the
+application's clients that serve it) and `actions` (calls Zitadel decides).
 
 **OAuth** (`oauth`): `{"enabled": true}` turns on the OAuth server.
 
