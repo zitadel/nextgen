@@ -238,6 +238,21 @@ describe("local server runtime metadata", () => {
     );
   });
 
+  it.skipIf(process.platform === "win32")(
+    "writes nothing through a container identity file a repository planted as a link",
+    async ({ dir: cwd }) => {
+      await writeFile(join(cwd, ".env.local"), "SECRET=1\n");
+      await mkdir(join(cwd, ".zitadel", "local"), { recursive: true });
+      await symlink("../../.env.local", localRuntimePaths(cwd).containerPasswdFile);
+
+      await rejectionOf(() => {
+        return ensureContainerIdentity(cwd, { uid: 501, gid: 20 });
+      });
+
+      expect(await readFile(join(cwd, ".env.local"), "utf8")).toBe("SECRET=1\n");
+    },
+  );
+
   it("checks the closest folder that exists, and leaves nothing in it", async ({ dir: cwd }) => {
     const probe = await assertLocalStateWritable(cwd);
 

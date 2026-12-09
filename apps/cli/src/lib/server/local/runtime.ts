@@ -259,7 +259,9 @@ export async function assertLocalStateWritable(cwd: string): Promise<WritablePat
 }
 
 /**
- * Writes the passwd and group files that give a container the caller's user and group.
+ * Writes the passwd and group files that give a container the caller's user and group. They
+ * are written as credentials, never through a link, so a link a repository planted under their
+ * fixed names cannot make the CLI overwrite another file, such as `.env.local`.
  *
  * @param cwd - The directory the server runs from.
  * @param user - The user and group ids to give the container.
@@ -285,12 +287,12 @@ export async function ensureContainerIdentity(
       `zitadel-local:x:${String(user.uid)}:${String(gid)}:Zitadel local user:/tmp:/usr/sbin/nologin`,
       "",
     ].join("\n"),
-    { mode: 0o644 },
+    { mode: 0o644, credential: true },
   );
   await folder.writeText(
     LOCAL_CONTAINER_GROUP_FILE,
     ["root:x:0:", "nonroot:x:65532:", `zitadel-local:x:${String(gid)}:`, ""].join("\n"),
-    { mode: 0o644 },
+    { mode: 0o644, credential: true },
   );
   return {
     uid: user.uid,
