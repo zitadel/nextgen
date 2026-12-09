@@ -330,7 +330,7 @@ export default class BrandingEject extends Telemetered(Promptable(Previewable(Ba
     const brandingMeta = MetaSchemas.of(this.cliVersion).only((file) => {
       return file.path === `${META_SCHEMA_DIR}/branding.json`;
     });
-    const metaWrites = await brandingMeta.write(this.cwd, { dryRun: dryRun });
+    const metaWrites = await brandingMeta.write(this.folder, { dryRun: dryRun });
     for (const artifact of metaWrites.written) {
       if (artifact.kind === "file") {
         filesWritten.push(artifact.path);

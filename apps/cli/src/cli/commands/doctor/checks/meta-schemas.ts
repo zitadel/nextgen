@@ -62,7 +62,7 @@ export class MetaSchemasCheck implements SanityCheck {
     const newer =
       missing.length > 0 || outdated.length > 0
         ? (
-            await MetaSchemas.from([...missing, ...outdated]).write(ctx.folder.rootDir, {
+            await MetaSchemas.from([...missing, ...outdated]).write(ctx.folder, {
               dryRun: true,
             })
           ).newerPin
@@ -116,7 +116,7 @@ export class MetaSchemasCheck implements SanityCheck {
    */
   async fix(ctx: CheckContext): Promise<void> {
     const { missing, outdated } = await drift(ctx);
-    await MetaSchemas.from([...missing, ...outdated]).write(ctx.folder.rootDir, {
+    await MetaSchemas.from([...missing, ...outdated]).write(ctx.folder, {
       dryRun: ctx.dryRun,
     });
   }
@@ -136,9 +136,9 @@ async function drift(ctx: CheckContext): Promise<MetaSchemaDrift> {
   };
   for (const file of MetaSchemas.of(ctx.cliVersion).files) {
     try {
-      const state = await MetaSchemas.state(ctx.folder.rootDir, file);
+      const state = await MetaSchemas.state(ctx.folder, file);
       if (state === "linked") {
-        const link = (await MetaSchemas.linkOnPath(ctx.folder.rootDir, file.path)) ?? file.path;
+        const link = (await MetaSchemas.linkOnPath(ctx.folder, file.path)) ?? file.path;
         if (!result.links.includes(link)) {
           result.links.push(link);
         }

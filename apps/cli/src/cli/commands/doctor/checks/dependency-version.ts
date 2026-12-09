@@ -53,7 +53,7 @@ export class DependencyVersionCheck implements SanityCheck {
         message: `CLI version ${ctx.cliVersion} is not an exact release; skipping the pin comparison`,
       };
     }
-    const dependencies = await Dependencies.read(ctx.folder.rootDir, ZITADEL_SCOPE).catch(() => {
+    const dependencies = await Dependencies.read(ctx.folder, ZITADEL_SCOPE).catch(() => {
       return undefined;
     });
     if (dependencies === undefined) {

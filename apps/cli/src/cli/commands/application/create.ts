@@ -714,7 +714,7 @@ export default class ApplicationCreate extends Telemetered(
         file.path === `${META_SCHEMA_DIR}/oauth-settings.json`
       );
     });
-    const metaWrites = await meta.write(this.cwd, { dryRun: false });
+    const metaWrites = await meta.write(this.folder, { dryRun: false });
     for (const artifact of metaWrites.written) {
       if (artifact.kind === "file") {
         written.push(artifact.path);

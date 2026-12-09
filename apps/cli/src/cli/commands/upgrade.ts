@@ -77,7 +77,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
   protected async preview({ flags }: Admitted<typeof Upgrade>): Promise<CommandResult> {
     const upgrader = new Upgrader({
       cliVersion: this.cliVersion,
-      cwd: this.cwd,
+      folder: this.folder,
       scope: ZITADEL_SCOPE,
       dryRun: true,
       channel: releaseChannel(this.cliVersion, this.env),
@@ -158,7 +158,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
   protected async apply({ flags }: Admitted<typeof Upgrade>): Promise<CommandResult> {
     const upgrader = new Upgrader({
       cliVersion: this.cliVersion,
-      cwd: this.cwd,
+      folder: this.folder,
       scope: ZITADEL_SCOPE,
       dryRun: false,
       channel: releaseChannel(this.cliVersion, this.env),

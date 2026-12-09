@@ -1,7 +1,7 @@
 import semver from "semver";
 
 import { PM } from "@/lib/pm";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 
 /**
  * One dependency of a project: its package name and the specifier its
@@ -88,13 +88,13 @@ export class Dependencies {
    * Reads the project's `package.json`. A dependency whose value is not a string
    * is not a specifier at all, so it is ignored rather than crashing the read.
    *
-   * @param cwd - The project directory.
+   * @param folder - The project folder.
    * @param scope - The package name prefix to keep, such as `@acme/`.
    * @returns The dependencies, or `undefined` without a `package.json`.
    * @throws A `SyntaxError` when the `package.json` is not valid JSON.
    */
-  static async read(cwd: string, scope: string): Promise<Dependencies | undefined> {
-    const pkg = await PM.manifestIfExists(Folder.of(cwd));
+  static async read(folder: Folder, scope: string): Promise<Dependencies | undefined> {
+    const pkg = await PM.manifestIfExists(folder);
     if (pkg === undefined) {
       return undefined;
     }

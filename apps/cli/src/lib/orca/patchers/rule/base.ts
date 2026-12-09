@@ -143,7 +143,7 @@ export abstract class AbstractRulePatcher implements Patcher {
   async patch(ctx: PatchContext, opts: PatchExecOptions): Promise<PatchResult> {
     await this.preflight(ctx, opts.folder);
     const result = await new FileWriter(opts).scaffold(this.plan(ctx));
-    const meta = await MetaSchemas.of(ctx.cliVersion).write(opts.folder.rootDir, {
+    const meta = await MetaSchemas.of(ctx.cliVersion).write(opts.folder, {
       dryRun: opts.dryRun,
     });
     const metaFiles = meta.written.map((artifact) => {
