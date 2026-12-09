@@ -173,10 +173,14 @@ event's payload equals its `correlation_id`.
 - A project claim the person finished: `claim.completed`.
 - A policy decision on the password of an existing user:
   `policy.evaluate.denied`, `policy.evaluate.allowed`.
+- An action an agent or a client took for a user, and its approval:
+  `authz.decision.allowed`, `authz.decision.denied`, `authz.decision.asked`,
+  `authz.approval.closed`,
+  `authz.outcome.reported`, `authz.outcome.unknown`.
 
 An event of these types that concerns no user leaves it empty: an anonymous
 session, a check before the identifier resolved, a grant to a team or a key,
-a policy decision at sign-up.
+a policy decision at sign-up, a decision for a client acting on its own.
 `TestUserEventsSetUserID` holds the emitters to this list. The payload's
 `user_id` stays where it is.
 
@@ -303,6 +307,10 @@ tracked below.
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| DecisionService `requestDecision` (`POST /decisions`), in the transaction of the decision row; `correlation_id` = decision id, `delegation_id` and `grantor` from the token | `authz.decision.allowed`, `authz.decision.denied`, `authz.decision.asked` | `authz` | `decision` | `api`, `action`, `rule`, `resource`, `context`, `application_revision_id`; `reason` on denied (`rule`, `no_rule`, `scope`, `delegation`); `approval_id`, `required` on asked |
+| The decision lapse job, when an approval expires unanswered (actor type `system`) | `authz.approval.closed` | `authz` | `approval` | `decision_id`, `status` |
+| DecisionService `reportOutcome` (`POST /decisions/{decision_id}/outcome`) | `authz.outcome.reported` | `authz` | `decision` | `outcome` (`succeeded`, `failed`), `detail` |
+| The decision lapse job, for an allowed decision that expired with no outcome (actor type `system`) | `authz.outcome.unknown` | `authz` | `decision` | `expired_at` |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog
 internals without a product mutate API; signal category deferred until ADR 019

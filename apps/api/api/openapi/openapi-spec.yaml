@@ -151,6 +151,12 @@ tags:
       Invitations are 72-hour links that grant a project role (or, later, a team
       role) to whoever redeems them. These operations create, list, read and
       cancel invitations, and look up, accept or decline one by its token.
+  - name: Decisions
+    description: |
+      Decisions answer an API that asks whether its caller may run a risky
+      action: allow, deny, or ask a person first. The API declares its
+      actions and their rules in the application document; these operations
+      ask, read a decision, and report how the action ended.
   - name: Events
     description: |
       Events are the project's audit trail: identity, session, admin and entity
@@ -350,6 +356,12 @@ paths:
     $ref: endpoints/grants/query/methods.yaml
   /grants/{grant_id}:
     $ref: endpoints/grants/by_id/methods.yaml
+  /decisions:
+    $ref: endpoints/decisions/methods.yaml
+  /decisions/{decision_id}:
+    $ref: endpoints/decisions/by_id/methods.yaml
+  /decisions/{decision_id}/outcome:
+    $ref: endpoints/decisions/by_id/outcome/methods.yaml
   /invitations:
     $ref: endpoints/invitations/methods.yaml
   /invitations/lookup:
@@ -420,8 +432,20 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-token-issued.yaml
   auth.token.revoked:
     $ref: endpoints/events/webhooks/auth-token-revoked.yaml
+  authz.approval.closed:
+    $ref: endpoints/events/webhooks/authz-approval-closed.yaml
+  authz.decision.allowed:
+    $ref: endpoints/events/webhooks/authz-decision-allowed.yaml
+  authz.decision.asked:
+    $ref: endpoints/events/webhooks/authz-decision-asked.yaml
+  authz.decision.denied:
+    $ref: endpoints/events/webhooks/authz-decision-denied.yaml
   authz.granted:
     $ref: endpoints/events/webhooks/authz-granted.yaml
+  authz.outcome.reported:
+    $ref: endpoints/events/webhooks/authz-outcome-reported.yaml
+  authz.outcome.unknown:
+    $ref: endpoints/events/webhooks/authz-outcome-unknown.yaml
   authz.revoked:
     $ref: endpoints/events/webhooks/authz-revoked.yaml
   branding.created:
@@ -517,3 +541,5 @@ components:
       $ref: security/oauth2.yaml
     sessionCookie:
       $ref: security/session-cookie.yaml
+    clientBasic:
+      $ref: security/client-basic.yaml

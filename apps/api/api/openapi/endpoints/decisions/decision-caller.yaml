@@ -1,0 +1,21 @@
+type: object
+description: Who the decision was asked for, as Zitadel verified it from the token.
+required:
+  - client_id
+properties:
+  user_id:
+    type: string
+    description: The user acted for; absent for an agent acting as itself.
+    example: user_01JD3B7K2M9P4R6T8V0X2Z4C6E
+  client_id:
+    type: string
+    description: Who acts.
+    example: client_01JD3B7K2M9P4R6T8V0X2Z4C6E
+  act:
+    type: object
+    description: The token's `act` claim, nested as issued; absent when nobody acts for the user.
+    additionalProperties: true
+  delegation_id:
+    type: string
+    description: The delegation the caller acts under.
+    example: dlg_01JD3B7K2M9P4R6T8V0X2Z4C6E

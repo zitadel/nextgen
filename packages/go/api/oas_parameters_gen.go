@@ -272,6 +272,13 @@ type GetBrandingParams struct {
 	BrandingID string
 }
 
+// GetDecisionParams is parameters of getDecision operation.
+type GetDecisionParams struct {
+	// The decision ID (`dec_<opaque>`): the `decision_id` that `requestDecision` (`POST /decisions`)
+	// returns.
+	DecisionID DecisionID
+}
+
 // GetDeploymentParams is parameters of getDeployment operation.
 type GetDeploymentParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -1167,6 +1174,13 @@ type RemoveProjectPreviewParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// ReportOutcomeParams is parameters of reportOutcome operation.
+type ReportOutcomeParams struct {
+	// The decision ID (`dec_<opaque>`): the `decision_id` that `requestDecision` (`POST /decisions`)
+	// returns.
+	DecisionID DecisionID
 }
 
 // RevokeMyConsentParams is parameters of revokeMyConsent operation.

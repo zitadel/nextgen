@@ -41,6 +41,7 @@ properties:
       - entity
       - signal
       - policy
+      - authz
     example: entity
   occurred_at:
     type: string

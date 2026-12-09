@@ -556,6 +556,34 @@ func encodeRemoveProjectPreviewRequest(
 	return nil
 }
 
+func encodeReportOutcomeRequest(
+	req *ReportOutcomeRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeRequestDecisionRequest(
+	req *RequestDecisionRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeRollbackDeploymentRequest(
 	req OptRollbackDeploymentRequest,
 	r *http.Request,

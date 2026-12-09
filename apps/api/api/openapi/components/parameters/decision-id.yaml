@@ -1,0 +1,9 @@
+name: decision_id
+in: path
+required: true
+description: |
+  The decision ID (`dec_<opaque>`): the `decision_id` that `requestDecision`
+  (`POST /decisions`) returns.
+schema:
+  $ref: '../schemas/decision-id.yaml'
+example: dec_01JD3B7K2M9P4R6T8V0X2Z4C6E

@@ -85,8 +85,32 @@ type AuthTokenRevokedRes interface {
 	authTokenRevokedRes()
 }
 
+type AuthzApprovalClosedRes interface {
+	authzApprovalClosedRes()
+}
+
+type AuthzDecisionAllowedRes interface {
+	authzDecisionAllowedRes()
+}
+
+type AuthzDecisionAskedRes interface {
+	authzDecisionAskedRes()
+}
+
+type AuthzDecisionDeniedRes interface {
+	authzDecisionDeniedRes()
+}
+
 type AuthzGrantedRes interface {
 	authzGrantedRes()
+}
+
+type AuthzOutcomeReportedRes interface {
+	authzOutcomeReportedRes()
+}
+
+type AuthzOutcomeUnknownRes interface {
+	authzOutcomeUnknownRes()
 }
 
 type AuthzRevokedRes interface {
@@ -251,6 +275,10 @@ type GetAuthAttemptRes interface {
 
 type GetBrandingRes interface {
 	getBrandingRes()
+}
+
+type GetDecisionRes interface {
+	getDecisionRes()
 }
 
 type GetDeploymentRes interface {
@@ -613,8 +641,16 @@ type RemoveProjectPreviewRes interface {
 	removeProjectPreviewRes()
 }
 
+type ReportOutcomeRes interface {
+	reportOutcomeRes()
+}
+
 type RequestApiRes interface {
 	requestApiRes()
+}
+
+type RequestDecisionRes interface {
+	requestDecisionRes()
 }
 
 type RevokeMyConsentRes interface {

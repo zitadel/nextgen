@@ -23,6 +23,11 @@ type FakeSecuritySource struct {
 	// OmitCSRF stops the client sending X-Zitadel-CSRF with the session
 	// cookie, for tests of the server refusing a write without it.
 	OmitCSRF bool
+
+	// ClientID and ClientSecret authenticate an API client with HTTP Basic,
+	// as the decision operations ask; empty skips the scheme.
+	ClientID     string
+	ClientSecret string
 }
 
 func (f FakeSecuritySource) OAuth2(ctx context.Context, operationName api.OperationName) (api.OAuth2, error) {
@@ -49,6 +54,15 @@ func (f FakeSecuritySource) SessionCookie(ctx context.Context, operationName api
 	return api.SessionCookie{
 		APIKey: f.SessionToken,
 	}, nil
+}
+
+// ClientBasic provides an API client's credentials, or skips the scheme
+// when none are set.
+func (f FakeSecuritySource) ClientBasic(ctx context.Context, operationName api.OperationName) (api.ClientBasic, error) {
+	if f.ClientID == "" {
+		return api.ClientBasic{}, ogenerrors.ErrSkipClientSecurity
+	}
+	return api.ClientBasic{Username: f.ClientID, Password: f.ClientSecret}, nil
 }
 
 var _ api.SecuritySource = (*FakeSecuritySource)(nil)

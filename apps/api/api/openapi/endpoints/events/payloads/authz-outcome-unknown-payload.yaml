@@ -1,0 +1,13 @@
+title: AuthzOutcomeUnknownPayload
+type: object
+description: |
+  Payload for `authz.outcome.unknown`: an allowed decision expired with no
+  outcome reported. The decision ID is the event's `entity_id` and
+  `correlation_id`.
+required:
+  - expired_at
+properties:
+  expired_at:
+    type: string
+    format: date-time
+    description: When the decision expired.

@@ -25,6 +25,10 @@ func (admitAll) HandleSessionCookie(ctx context.Context, _ api.OperationName, _ 
 	return ctx, nil
 }
 
+func (admitAll) HandleClientBasic(ctx context.Context, _ api.OperationName, _ api.ClientBasic) (context.Context, error) {
+	return ctx, nil
+}
+
 // deployTargets records the targets createDeployment decoded, and answers
 // with a refusal no test reads.
 type deployTargets struct {

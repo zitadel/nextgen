@@ -20,6 +20,9 @@ const (
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
 	EventCategoryPolicy  EventCategory = "policy"
+	// EventCategoryAuthz holds delegations, decisions, approvals and
+	// outcomes (docs/design/api/agent-authority.md §8).
+	EventCategoryAuthz EventCategory = "authz"
 )
 
 // EventCategories lists every category an event is stored under. A read that
@@ -34,6 +37,7 @@ func EventCategories() []EventCategory {
 		EventCategoryEntity,
 		EventCategorySignal,
 		EventCategoryPolicy,
+		EventCategoryAuthz,
 	}
 }
 
@@ -160,6 +164,13 @@ const (
 
 	EventTypePolicyEvaluateDenied  EventType = "policy.evaluate.denied"
 	EventTypePolicyEvaluateAllowed EventType = "policy.evaluate.allowed"
+
+	EventTypeAuthzDecisionAllowed EventType = "authz.decision.allowed"
+	EventTypeAuthzDecisionDenied  EventType = "authz.decision.denied"
+	EventTypeAuthzDecisionAsked   EventType = "authz.decision.asked"
+	EventTypeAuthzApprovalClosed  EventType = "authz.approval.closed"
+	EventTypeAuthzOutcomeReported EventType = "authz.outcome.reported"
+	EventTypeAuthzOutcomeUnknown  EventType = "authz.outcome.unknown"
 
 	EventTypeReleaseCreated EventType = "release.created"
 	EventTypeReleaseRevoked EventType = "release.revoked"

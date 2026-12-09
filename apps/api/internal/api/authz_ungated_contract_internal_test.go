@@ -106,6 +106,9 @@ const (
 	classTokenCredential = "token credential"
 	classNotImplemented  = "not implemented"
 	classOwnCredentials  = "own credentials"
+	// classAPIClient authenticates with HTTP Basic as one of an API's
+	// clients, in the project of the token or decision the call names.
+	classAPIClient = "an API's client"
 )
 
 type reasonOnly struct{ class, reason string }
@@ -127,6 +130,10 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"CreateMyPersonalAccessToken": {classOwnCredentials, "a Console session creates a PAT for its own person; the session is the authorization (ADR 095 §5)"},
 	"ListMyPersonalAccessTokens":  {classOwnCredentials, "a person lists their own PATs with any credential of theirs (ADR 095 §5)"},
 	"RevokeMyPersonalAccessToken": {classOwnCredentials, "a person revokes their own PATs with any credential of theirs (ADR 095 §5)"},
+
+	"RequestDecision": {classAPIClient, "the API's client authenticates with its secret in the token's project and must be one of the API's clients (TestDecisionService_Refuses)"},
+	"GetDecision":     {classAPIClient, "the API's client authenticates in the decision's project; another API's client reads not found (TestDecisionService_GetDecisionForStrangers)"},
+	"ReportOutcome":   {classAPIClient, "as GetDecision"},
 
 	"PublishApplication": {classNotImplemented, "answers 501"},
 	"GetApplication":     {classNotImplemented, "answers 501"},
