@@ -1566,7 +1566,7 @@ describe("event drawer", () => {
     expect(
       panel.getByRole("button", { name: "Copy the event document as JSON" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/deploy your changes/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/deploy via CLI/)).not.toBeInTheDocument();
   });
 
   it("leads on to the events that share one of its values, in every view", async () => {

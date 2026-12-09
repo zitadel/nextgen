@@ -116,6 +116,17 @@ describe("branding screen", () => {
     expect(within(panel).queryByRole("combobox")).not.toBeInTheDocument();
   });
 
+  it("says how the values are changed, with the command to copy", async () => {
+    serveRevision();
+    await renderAt("/branding");
+
+    const panel = await screen.findByRole("region", { name: "Branding" });
+    expect(within(panel).getByText("Edit locally and deploy via CLI.")).toBeInTheDocument();
+    expect(
+      within(panel).getByRole("button", { name: "Copy npx @zitadel/cli@latest deploy" }),
+    ).toBeInTheDocument();
+  });
+
   it("shows the maintained defaults when nothing has been published", async () => {
     server.use(
       http.get(FLOWS_URL, () => HttpResponse.json({ flow_definitions: [FLOW] })),
