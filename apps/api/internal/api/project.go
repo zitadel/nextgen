@@ -20,8 +20,13 @@ import (
 // CreateProject creates a project for whoever asks. A person's token, the one
 // credential the security handler lets through here, makes it theirs: their
 // personal team owns it from the start (ADR 094 §5). With no credential it is
-// the cloud sign-up's project, unowned until it is claimed.
+// the cloud sign-up's project, unowned until it is claimed. On a cell only
+// the control plane's signed create makes one (cell.CreateID), whichever way
+// the request came in, the MCP endpoint's in-process calls included.
 func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectRequest) (api.CreateProjectRes, error) {
+	if h.cell.Config().IsCell() && cell.CreateID(ctx) == "" {
+		return nil, domain.ErrProjectCellForbidden().WithMessage("Projects are created by the control plane only.")
+	}
 	cellID, err := h.placeProject(ctx, req.Residency)
 	if err != nil {
 		return nil, err
