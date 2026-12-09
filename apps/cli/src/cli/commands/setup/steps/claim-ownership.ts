@@ -7,7 +7,6 @@ import { WizardStep } from "@/lib/wizard";
 
 import type { Fact, SetupServices } from "@/cli/commands/setup/shared";
 import { Project } from "@/lib/project";
-import { Folder } from "@/lib/folder";
 
 /**
  * How long to wait for the runtime document that says whether the server hosts the platform.
@@ -22,7 +21,7 @@ type Needs = Fact<"answers" | "project">;
 /**
  * What the step is given by the command.
  */
-type Deps = Pick<SetupServices, "cwd" | "dryRun" | "signal" | "suggest" | "ui">;
+type Deps = Pick<SetupServices, "cwd" | "folder" | "dryRun" | "signal" | "suggest" | "ui">;
 
 /**
  * Attaches the project to the local admin, on a local server that hosts the
@@ -128,7 +127,7 @@ export class ClaimOwnership extends WizardStep<
         projectId: project.id,
         projectSecret: project.project_secret,
       });
-      const secret = await Project.at(Folder.of(this.deps.cwd)).secret();
+      const secret = await Project.at(this.deps.folder).secret();
       await secret.with({ team_id: owner.team_id, claimed_at: owner.claimed_at }).write();
       this.deps.ui
         .begin("Attaching the project to the local admin")

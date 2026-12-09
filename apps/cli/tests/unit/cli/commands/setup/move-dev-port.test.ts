@@ -75,6 +75,7 @@ async function movingTo3101(
       return Promise.resolve(undefined);
     },
     cwd: dir,
+    folder: Folder.of(dir),
     dryRun: true,
     realRun: () => {
       return Promise.resolve(suggest({ id: "setup" }));

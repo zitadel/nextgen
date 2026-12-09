@@ -1,7 +1,6 @@
 import { WizardStep } from "@/lib/wizard";
 
 import type { Fact, SetupServices } from "@/cli/commands/setup/shared";
-import { Folder } from "@/lib/folder";
 
 /**
  * What the step reads from what is known.
@@ -11,7 +10,7 @@ type Needs = Fact<"patcher" | "patchContext" | "framework" | "issuer">;
 /**
  * What the step is given by the command.
  */
-type Deps = Pick<SetupServices, "cwd" | "dryRun" | "force">;
+type Deps = Pick<SetupServices, "folder" | "dryRun" | "force">;
 
 /**
  * Patches as a dry run first, against a placeholder project: a file setup would
@@ -70,7 +69,7 @@ export class CheckPatch extends WizardStep<"patchCheck", object, Needs> {
           created_at: "2026-04-21T14:03:11.000Z",
         }),
         {
-          folder: Folder.of(this.deps.cwd),
+          folder: this.deps.folder,
           dryRun: true,
           force: this.deps.force,
         },

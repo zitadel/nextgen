@@ -3467,6 +3467,7 @@ const CREATED_PROJECT = { ...aPatchContext("next").project, name: "demo" };
 async function readingCredentialFiles(dir: string) {
   const step = new PatchApp({
     cwd: dir,
+    folder: Folder.of(dir),
     dryRun: false,
     force: false,
     ui: new Ui({ interactive: false, force: false }),
@@ -3962,6 +3963,7 @@ describe("ClaimOwnership", () => {
 
       const owned = await new ClaimOwnership({
         cwd: join(dir, "zitadel-no-local-admin"),
+        folder: Folder.of(join(dir, "zitadel-no-local-admin")),
         dryRun: false,
         signal: new AbortController().signal,
         suggest: aSuggest(),

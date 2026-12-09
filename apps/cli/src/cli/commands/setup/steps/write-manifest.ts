@@ -1,4 +1,3 @@
-import { Folder } from "@/lib/folder";
 import type { Fact, SetupServices } from "@/cli/commands/setup/shared";
 import { toZitadelError } from "@/lib/errors";
 import { warnings } from "@/lib/ui";
@@ -15,7 +14,7 @@ type Needs = Fact<
 /**
  * What the step is given by the command.
  */
-type Deps = Pick<SetupServices, "cwd" | "dryRun">;
+type Deps = Pick<SetupServices, "folder" | "dryRun">;
 
 /**
  * Records what was actually scaffolded, so `doctor` can later verify the app
@@ -56,7 +55,7 @@ export class WriteManifest extends WizardStep<"manifest", object, Needs> {
     if (framework !== undefined && !this.deps.dryRun) {
       try {
         await Orca.writeManifest({
-          folder: Folder.of(this.deps.cwd),
+          folder: this.deps.folder,
           actions: orca.patcherFor(framework.id).artifacts({
             framework,
             rendererId,
