@@ -1,8 +1,6 @@
-import { cp, glob } from "node:fs/promises";
+import { cp, glob, mkdir, readFile, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { parse } from "yaml";
-
-import { File, Folder } from "@/lib/folder";
 
 /**
  * Where the repository keeps its agent skills, one `<name>/SKILL.md` per
@@ -60,8 +58,8 @@ export async function publicSkills(repoRoot: string): Promise<SkillSource[]> {
  */
 export async function bundleSkills(repoRoot: string, outDir: string): Promise<string[]> {
   const skills = await publicSkills(repoRoot);
-  await Folder.of(dirname(outDir)).remove(basename(outDir), { recursive: true, force: true });
-  await Folder.create(outDir);
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(outDir, { recursive: true });
   for (const skill of skills) {
     await cp(skill.dir, join(outDir, skill.name), { recursive: true });
   }
@@ -72,19 +70,8 @@ export async function bundleSkills(repoRoot: string, outDir: string): Promise<st
 
 type Frontmatter = { name?: unknown; metadata?: { internal?: unknown } };
 
-/**
- * Reads a skill's frontmatter.
- *
- * @param file - The skill's `SKILL.md`.
- * @returns The parsed frontmatter.
- * @throws When the file is missing or has no frontmatter.
- */
 async function readFrontmatter(file: string): Promise<Frontmatter> {
-  const text = await File.of(file).readIfExists();
-  if (text === undefined) {
-    throw Object.assign(new Error(`${file} does not exist`), { code: "ENOENT" });
-  }
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(await readFile(file, "utf8"));
   if (!match) {
     throw new Error(`${file} has no frontmatter`);
   }
