@@ -58,7 +58,14 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 
 const (
 	deleteByIDProjectStmt = `DELETE FROM zitadel_nextgen.projects WHERE id = $1`
-	projectQuery          = "SELECT id, name, password_hash_policy, created_at, updated_at FROM zitadel_nextgen.projects"
+	projectQuery          = "SELECT id, name, password_hash_policy, created_at, updated_at, " + projectOriginsColumn + " FROM zitadel_nextgen.projects"
+
+	// projectOriginsColumn reads a project's origins in the same statement as
+	// its row, ordered as ListOrigins orders them, so a project read is one
+	// round trip instead of a second ListOrigins. storageproject.DecodeOrigins
+	// decodes it.
+	projectOriginsColumn = `COALESCE((SELECT json_agg(json_build_array(o.pattern, o.kind) ORDER BY o.created_at, o.pattern)
+FROM zitadel_nextgen.project_origins o WHERE o.project_id = projects.id), '[]')`
 
 	// FOR NO KEY UPDATE holds the project row until the transaction ends. A
 	// second caller waits here, then reads the first one's result. A plain SELECT
@@ -93,9 +100,6 @@ func (ps projectStatements) GetProjectByID(ctx context.Context, id string) (*dom
 	project, err := pgx.CollectExactlyOneRow(rows, ps.scanProject)
 	if err != nil {
 		return nil, wrapError(err)
-	}
-	if err := ps.hydrateOrigins(ctx, project); err != nil {
-		return nil, err
 	}
 	return project, nil
 }
@@ -158,9 +162,6 @@ func (ps projectStatements) ListProjects(ctx context.Context, filter *database.L
 	if err != nil {
 		return nil, err
 	}
-	if err := ps.hydrateOrigins(ctx, projects...); err != nil {
-		return nil, err
-	}
 	return &database.ListResult[*domain.Project]{
 		Items:      projects,
 		NextCursor: nextCursor,
@@ -187,11 +188,12 @@ func (ps projectStatements) scanProject(row pgx.CollectableRow) (*domain.Project
 	return ps.scanProjectWith(row)
 }
 
-// scanProjectWith scans a project row followed by the extra columns.
+// scanProjectWith scans a project row with its origins column (projectQuery)
+// followed by the extra columns.
 func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any) (*domain.Project, error) {
 	project := new(domain.Project)
-	var policy []byte
-	if err := row.Scan(append([]any{&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt}, extra...)...); err != nil {
+	var policy, origins []byte
+	if err := row.Scan(append([]any{&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt, &origins}, extra...)...); err != nil {
 		return nil, err
 	}
 	decoded, err := storageproject.UnmarshalPasswordHashPolicy(policy)
@@ -199,7 +201,9 @@ func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any
 		return nil, err
 	}
 	project.PasswordHashPolicy = decoded
-	project.Origins = []domain.Origin{}
+	if project.Origins, err = storageproject.DecodeOrigins(origins); err != nil {
+		return nil, err
+	}
 	return project, nil
 }
 
@@ -207,7 +211,7 @@ func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any
 // column, in one round trip. GetProject runs it only when asked for the owning
 // team: GetProjectByID runs on hot paths and stays a plain read.
 func writeProjectWithOwningTeam(c *statementCompiler, id string) {
-	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, (")
+	c.WriteString("SELECT id, name, password_hash_policy, created_at, updated_at, " + projectOriginsColumn + ", (")
 	authz.WriteActiveOwningTeamID(c, postgresAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
 	c.WriteString(") FROM zitadel_nextgen.projects WHERE id = ")
 	c.WriteArg(id)
@@ -230,9 +234,6 @@ func (ps projectStatements) GetProject(ctx context.Context, id string, opts serv
 	})
 	if err != nil {
 		return nil, wrapError(err)
-	}
-	if err := ps.hydrateOrigins(ctx, project); err != nil {
-		return nil, err
 	}
 	if owningTeamID != nil {
 		project.OwningTeamID = *owningTeamID
