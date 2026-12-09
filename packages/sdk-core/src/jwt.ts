@@ -37,7 +37,7 @@
  *
  * | Claim | Purpose | How |
  * |-------|---------|-----|
- * | `iss` | Issuer, the URL of the auth server that issued the token | Must be present and equal {@link ZitadelVerifyJwtOptions.issuerUrl} |
+ * | `iss` | Issuer, the URL of the auth server that issued the token | Must be present and equal {@link ZitadelVerifyJwtOptions.issuerUrl} or one of {@link ZitadelVerifyJwtOptions.additionalIssuers} |
  * | `exp` | Expiration time, a Unix timestamp | Must be present and in the future, with {@link ZitadelVerifyJwtOptions.clockSkewMs} tolerance |
  * | `nbf` | Not before, a Unix timestamp | Must be in the past, with {@link ZitadelVerifyJwtOptions.clockSkewMs} tolerance |
  * | `iat` | Issued at, a Unix timestamp | Must not be in the future beyond {@link ZitadelVerifyJwtOptions.clockSkewMs} |
@@ -56,7 +56,8 @@
  * {@link JWKS_TTL_MS} milliseconds. The keys are imported once and reused. Keying by the URI keeps
  * two issuers that publish the same `kid` apart.
  *
- * The document is fetched from `{issuerUrl}/auth/keys` on first use and after the time to live
+ * The document is fetched from {@link ZitadelVerifyJwtOptions.jwksUri}, by default
+ * `{issuerUrl}/auth/keys`, on first use and after the time to live
  * ends. A token that names a `kid` the cached document lacks refreshes it, which is how a rotated
  * key is picked up, but no sooner than {@link JWKS_MIN_REFRESH_MS} after the last fetch. The `kid`
  * header is attacker-controlled, so a cache per `kid` would let any request with a made-up `kid`
@@ -255,7 +256,7 @@ export interface ZitadelVerifyJwtOptions {
   /**
    * The base URL of the auth backend.
    *
-   * It serves two purposes. It determines the JWKS endpoint, `{issuerUrl}/auth/keys`, and it is
+   * It serves two purposes. It determines the default JWKS endpoint, `{issuerUrl}/auth/keys`, and it is
    * compared with the `iss` claim of the token. The comparison is strict: a trailing slash on the
    * configured address is ignored, but a difference in case or whitespace rejects the token,
    * because it is either a misconfiguration or a token from another server.
@@ -269,8 +270,8 @@ export interface ZitadelVerifyJwtOptions {
    *
    * A token whose algorithm is not in the list is rejected before the JWKS is fetched. When it is
    * unset or empty, every supported algorithm is accepted, but the `none` algorithm is rejected in
-   * all cases. The supported algorithms are `RS256`, `RS384`, `RS512`, `ES256`, `ES384` and
-   * `ES512`. The middleware layer defaults to `["RS256", "ES256"]` before it passes the options
+   * all cases. The supported algorithms are `RS256`, `RS384`, `RS512`, `ES256`, `ES384`,
+   * `ES512` and `EdDSA` with an Ed25519 key, which Zitadel signs a project's OAuth tokens with. The middleware layer defaults to `["RS256", "ES256"]` before it passes the options
    * here.
    *
    * @example ["RS256", "ES256"]
@@ -319,6 +320,29 @@ export interface ZitadelVerifyJwtOptions {
    * @defaultValue 5000
    */
   readonly jwksTimeoutMs?: number;
+
+  /**
+   * The JWKS endpoint, when it is not `{issuerUrl}/auth/keys`.
+   *
+   * An OAuth server publishes it as `jwks_uri` in its metadata, and it need not sit under the
+   * issuer: a Zitadel project issuer serves its keys from the server's own public base. Set it from
+   * that metadata. When it is unset, the keys come from `{issuerUrl}/auth/keys`.
+   *
+   * @example "https://zitadel.example.com/oauth/proj_123/jwks"
+   */
+  readonly jwksUri?: string;
+
+  /**
+   * Other values of the `iss` claim that are accepted besides {@link ZitadelVerifyJwtOptions.issuerUrl}.
+   *
+   * A Zitadel project names itself with two issuers: the one a browser sees, on the app's origin,
+   * and the server's back-channel one, which a token from the client credentials grant carries.
+   * Both sign with the same keys. Each value is compared as strictly as the issuer URL, apart from
+   * a trailing slash. When it is unset, only the issuer URL is accepted.
+   *
+   * @example ["https://zitadel.example.com/oauth/proj_123"]
+   */
+  readonly additionalIssuers?: readonly string[];
 }
 
 /**
@@ -501,7 +525,8 @@ const IMPORT_PARAMS = {
   ES256: { name: "ECDSA", namedCurve: "P-256" },
   ES384: { name: "ECDSA", namedCurve: "P-384" },
   ES512: { name: "ECDSA", namedCurve: "P-521" },
-} satisfies Record<string, RsaHashedImportParams | EcKeyImportParams>;
+  EdDSA: { name: "Ed25519" },
+} satisfies Record<string, RsaHashedImportParams | EcKeyImportParams | Algorithm>;
 
 /**
  * The Web Crypto parameters for verifying a JWT signature, keyed by the `alg` header value.
@@ -513,6 +538,7 @@ const VERIFY_PARAMS = {
   ES256: { name: "ECDSA", hash: "SHA-256" },
   ES384: { name: "ECDSA", hash: "SHA-384" },
   ES512: { name: "ECDSA", hash: "SHA-512" },
+  EdDSA: { name: "Ed25519" },
 } satisfies Record<string, EcdsaParams | Algorithm>;
 
 /**
@@ -547,7 +573,10 @@ const CURVE_ALGORITHMS: Readonly<Record<string, string>> = {
  * When the JWK names an `alg`, the token must use that one. A mismatch is a
  * token that cannot verify against this key, not an error worth logging.
  */
-function importParams(jwk: Jwk, alg: string): RsaHashedImportParams | EcKeyImportParams | null {
+function importParams(
+  jwk: Jwk,
+  alg: string,
+): RsaHashedImportParams | EcKeyImportParams | Algorithm | null {
   if (!Object.hasOwn(IMPORT_PARAMS, alg)) {
     return null;
   }
@@ -557,7 +586,9 @@ function importParams(jwk: Jwk, alg: string): RsaHashedImportParams | EcKeyImpor
   const fits =
     jwk.kty === "RSA"
       ? alg.startsWith("RS")
-      : jwk.kty === "EC" && CURVE_ALGORITHMS[jwk.crv ?? ""] === alg;
+      : jwk.kty === "OKP"
+        ? jwk.crv === "Ed25519" && alg === "EdDSA"
+        : jwk.kty === "EC" && CURVE_ALGORITHMS[jwk.crv ?? ""] === alg;
   return fits ? IMPORT_PARAMS[alg as keyof typeof IMPORT_PARAMS] : null;
 }
 
@@ -770,6 +801,8 @@ export async function verifyJwt(
       audience,
       allowedTokenTypes,
       jwksTimeoutMs = 5000,
+      jwksUri = joinURL(issuerUrl, "/auth/keys"),
+      additionalIssuers = [],
     } = opts;
 
     const segments = splitToken(token);
@@ -806,7 +839,7 @@ export async function verifyJwt(
     }
 
     const kid = header.kid;
-    const cryptoKey = await resolveJwk(joinURL(issuerUrl, "/auth/keys"), kid, alg, jwksTimeoutMs);
+    const cryptoKey = await resolveJwk(jwksUri, kid, alg, jwksTimeoutMs);
     if (!cryptoKey) {
       return null;
     }
@@ -826,7 +859,8 @@ export async function verifyJwt(
     // is not part of an issuer. We deliberately do not normalise case or
     // surrounding whitespace — any difference is either a misconfiguration or
     // a token issued by a different server and must be rejected.
-    if (payload.iss !== withoutTrailingSlash(issuerUrl)) {
+    const issuers = [issuerUrl, ...additionalIssuers].map((issuer) => withoutTrailingSlash(issuer));
+    if (payload.iss === undefined || !issuers.includes(payload.iss)) {
       return null;
     }
 

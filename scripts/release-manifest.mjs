@@ -109,6 +109,10 @@ export const PUBLIC_RELEASE_PACKAGES = [
     dir: "packages/sdk-tanstack-start",
   },
   {
+    name: "@zitadel/sdk-resource",
+    dir: "packages/sdk-resource",
+  },
+  {
     name: "@zitadel/testing",
     dir: "packages/testing",
   },
