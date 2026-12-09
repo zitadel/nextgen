@@ -78,6 +78,13 @@ Rules the server enforces:
   `scopes`; anything else answers `invalid_scope`. A third-party client may
   ask only for an API with `third_party: true`. The consent screen shows each
   scope's `description`.
+- A client may ask for an API when the API has `third_party: true` or the
+  client is a first-party client of the application that declares it. A
+  first-party client of another application in the project needs
+  `third_party: true` in the MVP.
+- Only the login config declares `apis`; an application registered on its
+  own (`POST /applications`) cannot, so `identifier` uniqueness is checked
+  when the config is applied.
 - An access token for an API carries `iss`, `sub`, `aud` (the
   `identifier`), `exp`, `iat`, `jti`, `client_id`, `scope`, `sid` (the
   user's session), `grant_id` when a refresh grant exists, `delegation_id`
