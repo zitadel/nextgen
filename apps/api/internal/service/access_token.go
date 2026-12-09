@@ -343,3 +343,116 @@ func verifierFault(err error, message string) error {
 }
 
 var _ AccessTokenVerifier = (*accessTokenVerifier)(nil)
+
+// ProjectAccessToken is a verified access token of any of a project's
+// issuers, as an API's backend presents it for a decision: a user's, a
+// token an agent got for a user by exchange, or a client's own.
+type ProjectAccessToken struct {
+	ProjectID string
+	TokenID   string
+	Issuer    string
+	// Subject is the token's sub: the user, or for a client's own token
+	// (client_credentials) the client.
+	Subject string
+	// UserID is the user the token acts for, empty for a client's own token.
+	UserID   string
+	ClientID string
+	Audience []string
+	Scopes   []string
+	// SessionID and GrantID are the session the token was issued in and the
+	// refresh grant it came from; empty for a client's own token.
+	SessionID string
+	GrantID   string
+	// DelegationID is the delegation the token was issued under, Grantor
+	// the user who granted it, and Actor who acts for the user; empty when
+	// nobody acts for anyone.
+	DelegationID string
+	Grantor      string
+	Actor        *domain.Actor
+}
+
+// Delegated reports whether someone acts for the token's user.
+func (t *ProjectAccessToken) Delegated() bool {
+	return t.Actor != nil || t.DelegationID != ""
+}
+
+// ProjectTokenVerifier verifies the access tokens of every issuer of a
+// project, with the project's signing keys: iss is copied by an exchange
+// and differs by origin, so it is read, not judged.
+type ProjectTokenVerifier interface {
+	// Verify checks token's signature, type and expiry and that what it was
+	// issued under still stands: its session or grant for a user's token,
+	// and its delegation when it names one. A client's own token stands
+	// until it expires. A token it refuses is [domain.ErrInvalidToken]; one
+	// whose session or grant ended is [domain.ErrTokenRevoked]; one whose
+	// delegation was revoked or expired is [domain.ErrTokenRevoked] that is
+	// also [domain.ErrDelegationNotActive]. Any other error is a fault.
+	Verify(ctx context.Context, projectID, token string) (*ProjectAccessToken, error)
+}
+
+type projectTokenVerifier struct {
+	keys KeyService
+	db   StatementPool
+	now  func() time.Time
+}
+
+// NewProjectTokenVerifier verifies the access tokens of any project's
+// issuers.
+func NewProjectTokenVerifier(keys KeyService, db StatementPool) ProjectTokenVerifier {
+	return &projectTokenVerifier{keys: keys, db: db, now: time.Now}
+}
+
+// Verify implements [ProjectTokenVerifier].
+func (v *projectTokenVerifier) Verify(ctx context.Context, projectID, token string) (_ *ProjectAccessToken, err error) {
+	ctx, end := startSpan(ctx, "ProjectTokenVerifier.Verify")
+	defer end(&err)
+
+	claims, err := parseAccessToken(ctx, v.keys, projectID, token)
+	if err != nil {
+		return nil, err
+	}
+	now := v.now()
+	if claims.Subject == "" || claims.ClientID == "" || claims.Expiry == nil || !now.Before(claims.Expiry.Time()) {
+		return nil, domain.ErrInvalidToken()
+	}
+	verified := &ProjectAccessToken{
+		ProjectID:    projectID,
+		TokenID:      claims.ID,
+		Issuer:       claims.Issuer,
+		Subject:      claims.Subject,
+		ClientID:     claims.ClientID,
+		Audience:     claims.Audience,
+		Scopes:       strings.Fields(claims.Scope),
+		SessionID:    claims.SessionID,
+		GrantID:      claims.GrantID,
+		DelegationID: claims.DelegationID,
+		Actor:        claims.Actor,
+	}
+	// A client's own token names no session; it acts for nobody.
+	if claims.SessionID == "" {
+		if claims.Subject != claims.ClientID || claims.GrantID != "" || claims.DelegationID != "" || claims.Actor != nil {
+			return nil, domain.ErrInvalidToken()
+		}
+		return verified, nil
+	}
+	verified.UserID = claims.Subject
+	checker := &accessTokenVerifier{keys: v.keys, db: v.db, projectID: projectID, now: v.now}
+	if claims.GrantID != "" {
+		_, err = checker.grantSession(ctx, claims, now)
+	} else {
+		_, err = checker.session(ctx, claims, now)
+	}
+	if err != nil {
+		return nil, err
+	}
+	delegation, err := liveDelegation(ctx, v.db, projectID, claims, now)
+	if err != nil {
+		return nil, err
+	}
+	if delegation != nil {
+		verified.Grantor = delegation.Grantor
+	}
+	return verified, nil
+}
+
+var _ ProjectTokenVerifier = (*projectTokenVerifier)(nil)

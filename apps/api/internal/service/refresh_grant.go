@@ -387,6 +387,14 @@ type accessTokenGrant struct {
 	// Lifetime is how long the token lives before its session or grant
 	// shortens it; zero is [domain.AccessTokenTTL].
 	Lifetime time.Duration
+	// NotAfter, when set, is when the token must end at the latest: the end
+	// of the delegation it is issued under.
+	NotAfter time.Time
+	// DelegationID is the delegation the token is issued under, and Actor
+	// who acts for the user (RFC 8693 §4.1); both empty for a token the
+	// client gets for the person who signed in.
+	DelegationID string
+	Actor        *domain.Actor
 }
 
 // signAccessToken signs an access token for grant and returns it with its id
@@ -399,8 +407,11 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 		return "", "", 0, err
 	}
 	expiresAt := now.Add(cmp.Or(grant.Lifetime, domain.AccessTokenTTL))
-	if grant.GrantID == "" && !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
+	if grant.GrantID == "" && session != nil && !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
 		expiresAt = session.ExpiresAt
+	}
+	if !grant.NotAfter.IsZero() && grant.NotAfter.Before(expiresAt) {
+		expiresAt = grant.NotAfter
 	}
 	// The token is for the API the request named (RFC 8707), and for the
 	// client when it named none (ADR 082 §5): an API must not take a token
@@ -414,9 +425,20 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	// session when there is none, on every call ([AccessTokenVerifier]),
 	// and which a token exchange checks still stand (agent-authority
 	// contracts §1, §2).
-	private := map[string]any{AccessTokenSessionClaim: grant.SessionID}
+	// A token a client gets in its own name (client_credentials) has no
+	// user: its subject is the client, and it names no session.
+	subject := grant.UserID
+	private := map[string]any{}
+	if subject == "" {
+		subject = grant.ClientID
+	} else {
+		private[AccessTokenSessionClaim] = grant.SessionID
+	}
 	if grant.GrantID != "" {
 		private[AccessTokenGrantClaim] = grant.GrantID
+	}
+	if grant.DelegationID != "" {
+		private[AccessTokenDelegationClaim] = grant.DelegationID
 	}
 	scopes := grant.Scopes
 	if scopes == nil {
@@ -425,7 +447,8 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	// Set field by field: oidc.NewAccessTokenClaims would add nbf.
 	token, err = crypto.Sign(&oidc.AccessTokenClaims{
 		Issuer:     grant.Issuer,
-		Subject:    grant.UserID,
+		Subject:    subject,
+		Actor:      actorClaims(grant.Actor),
 		Audience:   audience,
 		ClientID:   grant.ClientID,
 		IssuedAt:   oidc.FromTime(now),
@@ -438,6 +461,14 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 		return "", "", 0, domain.ErrInternal(err).WithMessage("failed to sign the access token")
 	}
 	return token, tokenID, expiresAt.Sub(now), nil
+}
+
+// actorClaims is actor as the act claim nests it (RFC 8693 §4.1).
+func actorClaims(actor *domain.Actor) *oidc.ActorClaims {
+	if actor == nil {
+		return nil
+	}
+	return &oidc.ActorClaims{Subject: actor.Subject, Actor: actorClaims(actor.Actor)}
 }
 
 // sessionCarries reports whether session is an active session of userID that
