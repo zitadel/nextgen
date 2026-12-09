@@ -122,8 +122,8 @@ if (preset === "passkey-first" && process.env.JOURNEY_ENABLE_PASSKEY !== "0") {
 
     // Returning user: discoverable-credential one-tap. Passkey-first may
     // auto-start the ceremony (auto_action / auto-issued challenge) and
-    // leave /login before a click is possible — wait for either the entry
-    // action or the signed-in surface, and only drive the helper while
+    // leave for /profile before a click is possible — wait for either the
+    // entry action or the signed-in surface, and only drive the helper while
     // login is still up. The single-button entry regression is covered on
     // the fresh visit above.
     await gotoLogin(page);
