@@ -405,57 +405,6 @@ func (r *FlowSSOIdentityResolver) FindUniqueOwner(ctx context.Context, projectID
 	return user.ID, nil
 }
 
-// UserHasPasskey reads one passkey row of the user. A passkey ceremony on a
-// step with this user bound lists the same rows as allowCredentials, so the
-// answer tells the visitor nothing that choosing the action would not.
-func (r *FlowSSOIdentityResolver) UserHasPasskey(ctx context.Context, projectID, userID string) (bool, error) {
-	opts := &database.ListOptions[domain.UserPasskeyField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
-			database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
-		),
-	}
-	result, err := r.db.Statements().ListUserPasskeys(ctx, opts.WithLimit(1))
-	if err != nil {
-		return false, fmt.Errorf("read user passkeys: %w", err)
-	}
-	return len(result.Items) > 0, nil
-}
-
-// UserHasPassword reports whether the user has a password row.
-func (r *FlowSSOIdentityResolver) UserHasPassword(ctx context.Context, projectID, userID string) (bool, error) {
-	_, err := r.db.Statements().GetUserPassword(ctx, database.And(
-		database.Equal(database.Col(domain.UserPasswordFieldProjectID), projectID),
-		database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
-	))
-	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("read user password: %w", err)
-	}
-	return true, nil
-}
-
-// UserLinkedConnectionIDs lists every IdP connection linked to the user.
-func (r *FlowSSOIdentityResolver) UserLinkedConnectionIDs(ctx context.Context, projectID, userID string) ([]string, error) {
-	opts := &database.ListOptions[domain.IDPIdentityLinkField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), projectID),
-			database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), userID),
-		),
-	}
-	result, err := r.db.Statements().ListIDPIdentityLinks(ctx, opts)
-	if err != nil {
-		return nil, fmt.Errorf("read user identity links: %w", err)
-	}
-	ids := make([]string, 0, len(result.Items))
-	for _, link := range result.Items {
-		ids = append(ids, link.ConnectionID)
-	}
-	return ids, nil
-}
-
 // storedUserSchemaMatches compares a stored user's schema with the flow's.
 // Both ids come from stored records, never from the request, so a schema the
 // project does not hold is an inconsistency on the server's side and not a

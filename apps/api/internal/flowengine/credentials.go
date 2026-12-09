@@ -24,44 +24,41 @@ type enrolledCredentials struct {
 // step offers credential methods. It returns ok=false when there is no bound
 // user, or when the account has none of the step's methods — callers then
 // leave the authored step alone so an empty enrollment cannot blank the UI.
+//
+// factors is always filled when a bound user was probed (even when ok=false),
+// so conflict gating can still read passkey presence without a second round
+// trip.
 func (r *Runtime) loadEnrolledCredentials(
 	ctx context.Context,
 	state *State,
 	step *domain.FlowDefinitionStep,
 	providers []domain.FlowSSOProvider,
-) (enrolledCredentials, bool, error) {
+) (enrolled enrolledCredentials, factors EnrolledFactors, ok bool, err error) {
 	userID := state.CollectedData.UserID
-	if userID == "" || r.ssoIdentities == nil {
-		return enrolledCredentials{}, false, nil
+	if userID == "" || r.enrollment == nil {
+		return enrolledCredentials{}, EnrolledFactors{}, false, nil
 	}
 	offersPassword := stepHasPasswordField(step)
 	offersPasskeyAction := stepHasActionKind(step, domain.FlowActionKindPasskey)
 	if !offersPassword && !offersPasskeyAction && len(providers) == 0 {
-		return enrolledCredentials{}, false, nil
+		return enrolledCredentials{}, EnrolledFactors{}, false, nil
+	}
+
+	factors, err = r.enrollment.LoadEnrolledFactors(ctx, state.ProjectID, userID)
+	if err != nil {
+		return enrolledCredentials{}, EnrolledFactors{}, false, fmt.Errorf("flow state machine: read enrolled factors of the bound user: %w", err)
 	}
 
 	var out enrolledCredentials
 	if offersPassword {
-		has, err := r.ssoIdentities.UserHasPassword(ctx, state.ProjectID, userID)
-		if err != nil {
-			return enrolledCredentials{}, false, fmt.Errorf("flow state machine: read password of the bound user: %w", err)
-		}
-		out.password = has
+		out.password = factors.Password
 	}
 	if offersPasskeyAction {
-		has, err := r.ssoIdentities.UserHasPasskey(ctx, state.ProjectID, userID)
-		if err != nil {
-			return enrolledCredentials{}, false, fmt.Errorf("flow state machine: read passkeys of the bound user: %w", err)
-		}
-		out.passkey = has
+		out.passkey = factors.Passkey
 	}
 	if len(providers) > 0 {
-		linked, err := r.ssoIdentities.UserLinkedConnectionIDs(ctx, state.ProjectID, userID)
-		if err != nil {
-			return enrolledCredentials{}, false, fmt.Errorf("flow state machine: read identity links of the bound user: %w", err)
-		}
-		linkedSet := make(map[string]struct{}, len(linked))
-		for _, id := range linked {
+		linkedSet := make(map[string]struct{}, len(factors.LinkedConnectionIDs))
+		for _, id := range factors.LinkedConnectionIDs {
 			linkedSet[id] = struct{}{}
 		}
 		kept := make([]domain.FlowSSOProvider, 0, len(providers))
@@ -75,10 +72,11 @@ func (r *Runtime) loadEnrolledCredentials(
 
 	if !out.password && !out.passkey && len(out.providers) == 0 {
 		// Nothing enrolled among what the step offers: keep the authored
-		// shape so the visitor is not stranded on an empty card.
-		return enrolledCredentials{}, false, nil
+		// shape so the visitor is not stranded on an empty card. factors
+		// still carries the probe result for conflict passkey gating.
+		return enrolledCredentials{}, factors, false, nil
 	}
-	return out, true, nil
+	return out, factors, true, nil
 }
 
 func stepHasPasswordField(step *domain.FlowDefinitionStep) bool {
@@ -144,16 +142,12 @@ func ensurePrimaryAction(actions []StepAction) {
 }
 
 // shouldAutoIssuePasskey reports whether the rendered step should start the
-// WebAuthn ceremony immediately: the visitor is identified, the only remaining
-// credential method is passkey, and a passkey action is still offered.
+// WebAuthn ceremony immediately: no fields, no providers, and a passkey
+// action remains. Same predicate drives description keys, routing auto-issue,
+// and [stepAutoAction].
 func shouldAutoIssuePasskey(fields []domain.FlowField, actions []StepAction, providers []domain.FlowSSOProvider) bool {
-	if len(providers) > 0 {
+	if len(fields) > 0 || len(providers) > 0 {
 		return false
-	}
-	for _, f := range fields {
-		if f.Challenge == domain.FlowFieldChallengePassword {
-			return false
-		}
 	}
 	for _, a := range actions {
 		if a.Kind == domain.FlowActionKindPasskey {
@@ -161,4 +155,41 @@ func shouldAutoIssuePasskey(fields []domain.FlowField, actions []StepAction, pro
 		}
 	}
 	return false
+}
+
+// StepAutoActionKind is the wire kind of [StepAutoAction].
+type StepAutoActionKind string
+
+const (
+	StepAutoActionPasskey StepAutoActionKind = "passkey"
+	StepAutoActionSSO     StepAutoActionKind = "sso"
+)
+
+// StepAutoAction mirrors OpenAPI `flow-step.auto_action`: the single method
+// the client should run once the step has rendered.
+type StepAutoAction struct {
+	Kind       StepAutoActionKind
+	ProviderID string
+}
+
+// stepAutoAction returns the auto-start hint after enrollment narrowing, or
+// nil when the visitor must choose. Passkey-only and single-IdP (no fields,
+// no passkey) are the auto-startable shapes.
+func stepAutoAction(fields []domain.FlowField, actions []StepAction, providers []domain.FlowSSOProvider) *StepAutoAction {
+	if shouldAutoIssuePasskey(fields, actions, providers) {
+		return &StepAutoAction{Kind: StepAutoActionPasskey}
+	}
+	if len(fields) > 0 || len(providers) != 1 {
+		return nil
+	}
+	for _, a := range actions {
+		if a.Kind == domain.FlowActionKindPasskey {
+			return nil
+		}
+	}
+	id := providers[0].ID
+	if id == "" {
+		return nil
+	}
+	return &StepAutoAction{Kind: StepAutoActionSSO, ProviderID: id}
 }

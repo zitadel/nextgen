@@ -143,6 +143,9 @@ func TestFlowStateMachine_Process_PasskeyOnlyHidesPasswordAndAutoIssuesChallenge
 	assert.Equal(t, "ch-auto", issued.Step.Challenge.ChallengeID)
 	assert.Equal(t, flowengine.ChallengeMethodPasskey, issued.Step.Challenge.Method)
 	assert.Equal(t, "password.description.passkey", issued.Step.Texts.DescriptionKey)
+	require.NotNil(t, issued.Step.AutoAction)
+	assert.Equal(t, flowengine.StepAutoActionPasskey, issued.Step.AutoAction.Kind)
+	assert.Empty(t, issued.Step.AutoAction.ProviderID)
 }
 
 func TestFlowStateMachine_Process_PasswordOnlyHidesPasskeyAndProviders(t *testing.T) {
@@ -162,6 +165,7 @@ func TestFlowStateMachine_Process_PasswordOnlyHidesPasskeyAndProviders(t *testin
 	assert.False(t, hasPasskey)
 	assert.Empty(t, result.Step.SSOProviders)
 	assert.Nil(t, result.Step.Challenge)
+	assert.Nil(t, result.Step.AutoAction, "password-only is not auto-started")
 }
 
 func TestFlowStateMachine_Process_PasswordAndPasskeyKeepsBoth(t *testing.T) {
@@ -181,6 +185,7 @@ func TestFlowStateMachine_Process_PasswordAndPasskeyKeepsBoth(t *testing.T) {
 	assert.True(t, hasSubmit)
 	assert.Empty(t, result.Step.SSOProviders)
 	assert.Nil(t, result.Step.Challenge, "mixed methods do not auto-start passkey")
+	assert.Nil(t, result.Step.AutoAction)
 }
 
 func TestFlowStateMachine_Process_PasskeyAndLinkedIdPShowsChooser(t *testing.T) {
@@ -201,6 +206,7 @@ func TestFlowStateMachine_Process_PasskeyAndLinkedIdPShowsChooser(t *testing.T) 
 	require.Len(t, result.Step.SSOProviders, 1)
 	assert.Equal(t, "google", result.Step.SSOProviders[0].ID)
 	assert.Nil(t, result.Step.Challenge, "passkey+IdP stays a chooser")
+	assert.Nil(t, result.Step.AutoAction)
 }
 
 func TestFlowStateMachine_Process_IdPOnlyKeepsSingleProvider(t *testing.T) {
@@ -221,4 +227,28 @@ func TestFlowStateMachine_Process_IdPOnlyKeepsSingleProvider(t *testing.T) {
 	require.Len(t, result.Step.SSOProviders, 1)
 	assert.Equal(t, "google", result.Step.SSOProviders[0].ID)
 	assert.Nil(t, result.Step.Challenge)
+	require.NotNil(t, result.Step.AutoAction)
+	assert.Equal(t, flowengine.StepAutoActionSSO, result.Step.AutoAction.Kind)
+	assert.Equal(t, "google", result.Step.AutoAction.ProviderID)
+}
+
+func TestFlowStateMachine_Process_NothingEnrolledKeepsAuthoredChooser(t *testing.T) {
+	t.Parallel()
+	w := newFlowTestWorld(t)
+	def := credentialChooserDefinition()
+	// Default enrollment is empty; leave it so the password step stays as authored.
+	w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
+
+	state := startAtPassword(t, w, def, "user-empty")
+	result, err := w.sm.Render(t.Context(), served(def), state)
+	require.NoError(t, err)
+	require.Len(t, result.Step.Fields, 1)
+	assert.Equal(t, "x-auth-methods#password", result.Step.Fields[0].Name)
+	_, hasPasskey := findAction(result.Step.Actions, flowengine.ActionPasskey)
+	assert.True(t, hasPasskey)
+	_, hasSubmit := findAction(result.Step.Actions, flowengine.ActionSubmit)
+	assert.True(t, hasSubmit)
+	require.Len(t, result.Step.SSOProviders, 1)
+	assert.Equal(t, "google", result.Step.SSOProviders[0].ID)
+	assert.Nil(t, result.Step.AutoAction, "authored chooser is not auto-started")
 }
