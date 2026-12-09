@@ -837,10 +837,10 @@ export default class Doctor extends Telemetered(
       );
     const projectServer = hasConfig
       ? await Project.at(this.cwd)
-          .config()
+          .server()
           .then(
-            (config) => {
-              return config.server ?? ZitadelRuntime.DEFAULT;
+            (server) => {
+              return server;
             },
             () => {
               return flags.server;
