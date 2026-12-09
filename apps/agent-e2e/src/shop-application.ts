@@ -30,6 +30,13 @@ const client = (key: keyof typeof SHOP_CLIENTS) => ({
   type: "confidential",
 });
 
+/**
+ * Which parts of the document to include, so each lane's probe asks for only
+ * what that lane adds. `agentClients` adds the support agent and the MCP
+ * server's own client: ordinary entries in `clients` with the
+ * client_credentials and token-exchange grant types (Delegation). `actions`
+ * adds `apis[].actions` with their rules (Decisions).
+ */
 export interface ShopApplicationParts {
   readonly apis?: boolean;
   readonly agentClients?: boolean;

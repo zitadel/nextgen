@@ -77,14 +77,14 @@ const DEFINITIONS: ReadonlyArray<Capability & { readonly probe: Probe }> = [
   {
     name: "agent-clients",
     lane: "Delegation",
-    what: "clients with client_credentials and token exchange (§2)",
-    probe: accepts({ apis: true, agentClients: true, actions: false }),
+    what: "an application client with the client_credentials and token-exchange grant types (§2), without any API",
+    probe: accepts({ apis: false, agentClients: true, actions: false }),
   },
   {
     name: "actions",
     lane: "Decisions",
-    what: "an API declares actions with rules (§3)",
-    probe: accepts({ apis: true, agentClients: true, actions: true }),
+    what: "an API declares actions with rules, apis[].actions (§3)",
+    probe: accepts({ apis: true, agentClients: false, actions: true }),
   },
   {
     name: "decisions",
