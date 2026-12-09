@@ -16,6 +16,10 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
+// A child that exited is reaped on a later tick of the event loop; until then
+// it is a zombie, which signal 0 still finds.
+const tick = () => new Promise((resolve) => setTimeout(resolve, 100));
+
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -46,6 +50,7 @@ describe("startLocalZitadel", () => {
     expect(typeof zitadel[Symbol.asyncDispose]).toBe("function");
 
     await zitadel[Symbol.asyncDispose]();
+    await tick();
 
     expect(alive(zitadel.runtime.pid)).toBe(false);
   });
