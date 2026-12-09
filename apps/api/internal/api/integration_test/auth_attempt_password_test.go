@@ -82,7 +82,7 @@ func TestAuthAttemptIdentifierOnly_CannotHandoff(t *testing.T) {
 	require.NoError(t, err)
 	// createAuthAttemptHandoff declares 409 explicitly (att.not_completed), so ogen decodes
 	// that conflict as ErrorDetails rather than the default
-	// CreateHandoffErrorResponseStatusCode wrapper.
+	// CreateHandoffErrorResponseStatusCodeWithHeaders wrapper.
 	rejected, ok := handoffResp.(*api.ErrorDetails)
 	require.True(t, ok, "expected handoff refused, got %s", helpers.MustMarshal(t, handoffResp))
 	require.Equal(t, api.ErrorCode("att.not_completed"), rejected.Code, helpers.MustMarshal(t, rejected))

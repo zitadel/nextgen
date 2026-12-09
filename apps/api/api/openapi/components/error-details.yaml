@@ -11,5 +11,8 @@ properties:
     description: Human-readable explanation of the error.
   details:
     type: object
-    description: Additional error-specific context.
+    description: |
+      Additional error-specific context. `reason`, where present, names the
+      cause for whoever operates the service (such as a region that could not
+      be reached). It is informational and may change: branch on `code`.
     additionalProperties: true

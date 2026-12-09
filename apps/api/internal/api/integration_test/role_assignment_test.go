@@ -915,7 +915,7 @@ func assertRoleAssignmentNotFound(t *testing.T, resp any) {
 		assert.Equal(t, api.ErrorCode("role_assignment.not_found"), v.Code)
 	case *api.DeleteRoleAssignmentNotFound:
 		assert.Equal(t, api.ErrorCode("role_assignment.not_found"), v.Code)
-	case *api.QueryRoleAssignmentsErrorResponseStatusCode:
+	case *api.QueryRoleAssignmentsErrorResponseStatusCodeWithHeaders:
 		assert.Equal(t, http.StatusNotFound, v.StatusCode)
 		require.True(t, v.Response.IsRoleAssignmentNotFound(), helpers.MustMarshal(t, resp))
 		assert.Equal(t, "role_assignment.not_found", v.Response.RoleAssignmentNotFound.Code)

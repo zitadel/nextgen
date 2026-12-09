@@ -50,6 +50,14 @@ Every operation answers one of its response types (`res` above): the
 successful one, or an error response the API documents, which is why the
 example asserts the type.
 
+An error the API documents is a response, not an `err`: a `503` (the service
+could not complete the request right now) or a `502` (the region that holds
+the project did not answer) comes back with `err == nil` as the operation's
+`*api.<Operation>ErrorResponseStatusCodeWithHeaders`, with the code
+`unavailable`. Both are worth retrying: wait the seconds in its `RetryAfter`,
+the response's `Retry-After` header, then send a read again, and a write when
+repeating it is safe. The client itself never retries.
+
 Operations on a project take its ID as `ProjectID` in their params, and the
 platform's own resources have their own methods (`GetPlatformUser`,
 `QueryPlatformTeams`, …). A client made by `api.New` refuses a request whose

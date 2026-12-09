@@ -642,7 +642,7 @@ func TestGetAuthzTeamScopedOnlyAllow(t *testing.T) {
 // response the generated client returns. Three shapes exist:
 //
 //   - an operation whose contract declares an operation-specific default
-//     response decodes into a <Operation>ErrorResponseStatusCode wrapper, which
+//     response decodes into a <Operation>ErrorResponseStatusCodeWithHeaders wrapper, which
 //     carries the status beside a discriminated union of that operation's
 //     errors;
 //   - an operation still on the shared default decodes into the generic

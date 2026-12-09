@@ -217,14 +217,14 @@ func TestCredentialTierCoversTheTarget(t *testing.T) {
 
 	// What this pins for the plain user is that the cover check let the
 	// write by, whatever the password policy then answers.
-	if answered, ok := setPassword(t, platformUser(t)).(*api.SetUserPasswordErrorResponseStatusCode); ok {
+	if answered, ok := setPassword(t, platformUser(t)).(*api.SetUserPasswordErrorResponseStatusCodeWithHeaders); ok {
 		assert.NotEqual(t, http.StatusForbidden, answered.StatusCode, helpers.MustMarshal(t, answered))
 	}
 
 	grantee := platformUser(t)
 	harness.SeedProjectViewer(t, elsewhere.ID, grantee)
 	resp := setPassword(t, grantee)
-	denied, ok := resp.(*api.SetUserPasswordErrorResponseStatusCode)
+	denied, ok := resp.(*api.SetUserPasswordErrorResponseStatusCodeWithHeaders)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
 	code, reason := coverRefusal(t, denied.StatusCode, string(helpers.MustMarshal(t, denied.Response)))
 	assert.Equal(t, "user.permission_denied", code)

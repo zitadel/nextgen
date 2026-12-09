@@ -127,8 +127,8 @@ func TestPolicies(t *testing.T) {
 
 	t.Run("contradicting settings fail the template", func(t *testing.T) {
 		resp := publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(20), MaxLength: api.NewOptInt(10)})
-		require.IsType(t, &api.PublishPolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.PublishPolicyErrorResponseStatusCode)
+		require.IsType(t, &api.PublishPolicyErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.PublishPolicyErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusBadRequest, denied.StatusCode)
 		assert.True(t, denied.Response.IsPolInvalid(), helpers.MustMarshal(t, resp))
 		details, ok := denied.Response.PolInvalid.Details.Get()
@@ -206,13 +206,13 @@ func TestPolicies(t *testing.T) {
 	t.Run("an unknown policy is not found", func(t *testing.T) {
 		resp, err := client.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(project.ID), PolicyID: "pol_unknown"})
 		require.NoError(t, err)
-		require.IsType(t, &api.GetPolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, http.StatusNotFound, resp.(*api.GetPolicyErrorResponseStatusCode).StatusCode)
+		require.IsType(t, &api.GetPolicyErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, http.StatusNotFound, resp.(*api.GetPolicyErrorResponseStatusCodeWithHeaders).StatusCode)
 
 		revisions, err := client.ListPolicyRevisions(t.Context(), api.ListPolicyRevisionsParams{ProjectID: api.ProjectID(project.ID), PolicyID: "pol_unknown"})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListPolicyRevisionsErrorResponseStatusCode{}, revisions, helpers.MustMarshal(t, revisions))
-		notFound := revisions.(*api.ListPolicyRevisionsErrorResponseStatusCode)
+		require.IsType(t, &api.ListPolicyRevisionsErrorResponseStatusCodeWithHeaders{}, revisions, helpers.MustMarshal(t, revisions))
+		notFound := revisions.(*api.ListPolicyRevisionsErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusNotFound, notFound.StatusCode)
 		assert.True(t, notFound.Response.IsPolNotFound(), "not an empty page")
 	})
@@ -229,8 +229,8 @@ func TestPolicies(t *testing.T) {
 		// land. To B, project A does not exist, so the write is refused the way
 		// schemas, flows, users and branding refuse it.
 		resp := publishPolicy(t, otherClient, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(1)})
-		require.IsType(t, &api.PublishPolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.PublishPolicyErrorResponseStatusCode)
+		require.IsType(t, &api.PublishPolicyErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.PublishPolicyErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusBadRequest, denied.StatusCode, helpers.MustMarshal(t, resp))
 		assert.True(t, denied.Response.IsPolInvalid(), helpers.MustMarshal(t, resp))
 		assert.Contains(t, denied.Response.PolInvalid.Message, "project does not exist")
@@ -254,8 +254,8 @@ func TestPolicies(t *testing.T) {
 			RevisionID: rev1.RevisionID,
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.GetPolicyRevisionErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		notFound := resp.(*api.GetPolicyRevisionErrorResponseStatusCode)
+		require.IsType(t, &api.GetPolicyRevisionErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		notFound := resp.(*api.GetPolicyRevisionErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusNotFound, notFound.StatusCode)
 		assert.True(t, notFound.Response.IsPolNotFound())
 	})
@@ -269,15 +269,15 @@ func TestPolicies(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				resp, err := client.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(projectID), PolicyID: rev1.ID})
 				require.NoError(t, err)
-				require.IsType(t, &api.GetPolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-				notFound := resp.(*api.GetPolicyErrorResponseStatusCode)
+				require.IsType(t, &api.GetPolicyErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+				notFound := resp.(*api.GetPolicyErrorResponseStatusCodeWithHeaders)
 				assert.Equal(t, http.StatusNotFound, notFound.StatusCode)
 				assert.True(t, notFound.Response.IsPolNotFound())
 
 				revisions, err := client.ListPolicyRevisions(t.Context(), api.ListPolicyRevisionsParams{ProjectID: api.ProjectID(projectID), PolicyID: rev1.ID})
 				require.NoError(t, err)
-				require.IsType(t, &api.ListPolicyRevisionsErrorResponseStatusCode{}, revisions, helpers.MustMarshal(t, revisions))
-				assert.Equal(t, http.StatusNotFound, revisions.(*api.ListPolicyRevisionsErrorResponseStatusCode).StatusCode)
+				require.IsType(t, &api.ListPolicyRevisionsErrorResponseStatusCodeWithHeaders{}, revisions, helpers.MustMarshal(t, revisions))
+				assert.Equal(t, http.StatusNotFound, revisions.(*api.ListPolicyRevisionsErrorResponseStatusCodeWithHeaders).StatusCode)
 			})
 		}
 	})
@@ -292,15 +292,15 @@ func TestPolicies(t *testing.T) {
 
 		resp, err := otherClient.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(other.ID), PolicyID: rev1.ID})
 		require.NoError(t, err)
-		require.IsType(t, &api.GetPolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		notFound := resp.(*api.GetPolicyErrorResponseStatusCode)
+		require.IsType(t, &api.GetPolicyErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		notFound := resp.(*api.GetPolicyErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusNotFound, notFound.StatusCode)
 		assert.True(t, notFound.Response.IsPolNotFound())
 
 		revisions, err := otherClient.ListPolicyRevisions(t.Context(), api.ListPolicyRevisionsParams{ProjectID: api.ProjectID(other.ID), PolicyID: rev1.ID})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListPolicyRevisionsErrorResponseStatusCode{}, revisions, helpers.MustMarshal(t, revisions))
-		assert.Equal(t, http.StatusNotFound, revisions.(*api.ListPolicyRevisionsErrorResponseStatusCode).StatusCode)
+		require.IsType(t, &api.ListPolicyRevisionsErrorResponseStatusCodeWithHeaders{}, revisions, helpers.MustMarshal(t, revisions))
+		assert.Equal(t, http.StatusNotFound, revisions.(*api.ListPolicyRevisionsErrorResponseStatusCodeWithHeaders).StatusCode)
 
 		list, err := otherClient.ListPolicies(t.Context(), api.ListPoliciesParams{ProjectID: api.ProjectID(other.ID)})
 		require.NoError(t, err)
@@ -564,8 +564,8 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 		assert.IsType(t, &api.SetUserPasswordNoContent{}, setFrom(origin), "Origin %q", origin)
 	}
 	unlisted := setFrom("https://elsewhere.acme.test")
-	require.IsType(t, &api.SetUserPasswordErrorResponseStatusCode{}, unlisted, helpers.MustMarshal(t, unlisted))
-	assert.Equal(t, http.StatusForbidden, unlisted.(*api.SetUserPasswordErrorResponseStatusCode).StatusCode)
+	require.IsType(t, &api.SetUserPasswordErrorResponseStatusCodeWithHeaders{}, unlisted, helpers.MustMarshal(t, unlisted))
+	assert.Equal(t, http.StatusForbidden, unlisted.(*api.SetUserPasswordErrorResponseStatusCodeWithHeaders).StatusCode)
 }
 
 // deployPolicies builds a release of the register flow and policies and deploys
@@ -670,8 +670,8 @@ func TestEvaluatePolicy(t *testing.T) {
 	t.Run("an invalid config is refused as a publish refuses it", func(t *testing.T) {
 		resp := evaluatePasswordPolicy(t, client, project.ID,
 			api.PasswordSetConfig{MinLength: api.NewOptInt(20), MaxLength: api.NewOptInt(10)}, "x", api.OptPasswordSetEvaluateFacts{})
-		require.IsType(t, &api.EvaluatePolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.EvaluatePolicyErrorResponseStatusCode)
+		require.IsType(t, &api.EvaluatePolicyErrorResponseStatusCodeWithHeaders{}, resp, helpers.MustMarshal(t, resp))
+		denied := resp.(*api.EvaluatePolicyErrorResponseStatusCodeWithHeaders)
 		assert.Equal(t, http.StatusBadRequest, denied.StatusCode)
 		assert.True(t, denied.Response.IsPolInvalid(), helpers.MustMarshal(t, resp))
 	})

@@ -98,7 +98,7 @@ func newAnonymousSession(t *testing.T, client *helpers.ApiClient, project *domai
 // or another validation error cannot pass for it.
 func requireAttemptRefused(t *testing.T, resp api.CreateAuthAttemptRes) {
 	t.Helper()
-	refused, ok := resp.(*api.CreateAuthAttemptErrorResponseStatusCode)
+	refused, ok := resp.(*api.CreateAuthAttemptErrorResponseStatusCodeWithHeaders)
 	require.True(t, ok, "expected a refusal, got %s", helpers.MustMarshal(t, resp))
 	require.Equal(t, http.StatusBadRequest, refused.StatusCode, helpers.MustMarshal(t, refused))
 	require.Equal(t, api.AttInvalidRequestCreateAuthAttemptErrorResponse, refused.Response.Type, helpers.MustMarshal(t, refused))

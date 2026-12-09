@@ -25234,6 +25234,57 @@
         "description": "The session cookie issued at session creation or superseding handoff exchange.\n\nA browser holds it as `__Host-zitadel_session`, with `Secure`. Over plain\nhttp to a loopback host (`localhost`, `127.0.0.1`, `::1`) the server sets it\nas `zitadel_session` instead, without `Secure` or the prefix, so that Safari\nkeeps it, and accepts that name there too; `__Host-zitadel_session` takes\nprecedence. A program sends `__Host-zitadel_session` over any transport.\n\nA missing or invalid cookie yields `401` with code `auth.unauthorized` and the message\n`Missing or invalid session token.`\n\nCross-site request forgery (CSRF) protection: a state-changing request that\nthis cookie authenticates must come from the same origin. A cross-site\nbrowser request is refused with `403` and code `auth.csrf_invalid`. Every\nsuch request must also send the session's token from `GET /projects/{project_id}/sessions/me/csrf`\nin the `X-Zitadel-CSRF` header, or it answers the same `403`. The only\nexceptions are the `POST …/query` reads and `POST /platform/invitations/lookup`,\nwhich need no token. Safe methods (`GET`) are not checked. A request a\nproject secret authenticates is not affected.\n"
       }
     },
+    "headers": {
+      "retry-after": {
+        "description": "Whole seconds to wait before retrying the request; at least 1. The server\nsends it with every 503 it answers itself, with a 502 when the region that\nholds the project did not answer, and with the 429s that name it; a\nresponse from a proxy or edge in front of it may come without one.\n",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 1
+      },
+      "cache-control-private-no-store": {
+        "description": "Prevents browsers and shared caches from storing session-specific responses.",
+        "schema": {
+          "type": "string",
+          "const": "private, no-store"
+        },
+        "example": "private, no-store"
+      },
+      "set-cookie-flow": {
+        "description": "The cookies this response sets, one `Set-Cookie` line per element; the\ngenerated server emits the lines separately, since the comma-joined form\nOpenAPI prescribes for array headers is invalid for `Set-Cookie`\n(RFC 6265). Browsers never expose the header to script, so this shape\nconcerns server-side and generated non-browser clients only.\n\nThe first element is always the flow's cookie, `_zflow_{id}` for the\nresponse's `id`, holding the encrypted flow state: HttpOnly, Secure,\nSameSite=Strict, Path=/. Starting a flow and every submit response that\nreturns a step rotate it, including validation failures; a submission\nrefused with an error sets no cookie. `GET /projects/{project_id}/flows/{flow_id}` sets it only\nwhen the render resolved a parked SSO identity. A response whose `id`\ndiffers from the request's deletes the cookie under the old one. Starting\na flow deletes the oldest flow cookies the request carried, so a browser\nholds at most three. The `sso-redirect` response appends the\nbrowser-binding cookie the callback checks.\n",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "examples": {
+          "step": {
+            "summary": "Any step response",
+            "value": [
+              "_zflow_flow_01H8Z=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600"
+            ]
+          },
+          "sso-redirect": {
+            "summary": "The sso-redirect step adds the binding cookie",
+            "value": [
+              "_zflow_flow_01H8Z=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600",
+              "__Host-_zsso=<nonce>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=900"
+            ]
+          }
+        }
+      },
+      "set-cookie-session-token": {
+        "description": "The session cookie holding the token of the latest session:\n`__Host-zitadel_session` with `Secure`, or `zitadel_session` without it over\nplain http to a loopback host.\nThe server rotates it on every session exchange, and clients use it to authenticate API requests.\nThe server clears it when the session is revoked (sign-out).\n",
+        "schema": {
+          "type": "string",
+          "example": "__Host-zitadel_session=<session-token>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=<ttl-seconds>"
+        },
+        "required": true
+      }
+    },
     "schemas": {
       "error-code": {
         "type": "string",
@@ -25256,7 +25307,7 @@
           },
           "details": {
             "type": "object",
-            "description": "Additional error-specific context.",
+            "description": "Additional error-specific context. `reason`, where present, names the\ncause for whoever operates the service (such as a region that could not\nbe reached). It is informational and may change: branch on `code`.\n",
             "additionalProperties": true
           }
         }
@@ -42013,6 +42064,11 @@
     "responses": {
       "getLive-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -42045,6 +42101,11 @@
       },
       "getReady-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -42077,6 +42138,11 @@
       },
       "createUser-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -42179,6 +42245,11 @@
       },
       "queryUsers-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -42260,6 +42331,11 @@
       },
       "getUser-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -42334,6 +42410,11 @@
       },
       "deleteUser-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -42429,6 +42510,11 @@
       },
       "updateUser-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -42538,6 +42624,11 @@
       },
       "revokeUserConsents-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -42619,6 +42710,11 @@
       },
       "listUserIdentityLinks-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -42693,6 +42789,11 @@
       },
       "listUserPasskeys-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -42767,6 +42868,11 @@
       },
       "createUserPasskeyRegistration-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -42876,6 +42982,11 @@
       },
       "completeUserPasskeyRegistration-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -43034,6 +43145,11 @@
       },
       "getUserPasswordState-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -43108,6 +43224,11 @@
       },
       "setUserPassword-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -43280,6 +43401,11 @@
       },
       "listUserTeams-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -43354,6 +43480,11 @@
       },
       "getMyUser-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -43428,6 +43559,11 @@
       },
       "updateMyUser-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -43537,6 +43673,11 @@
       },
       "listMyConsents-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -43604,6 +43745,11 @@
       },
       "revokeMyConsents-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -43678,6 +43824,11 @@
       },
       "revokeMyConsent-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -43752,6 +43903,11 @@
       },
       "listMyIdentityLinks-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -43826,6 +43982,11 @@
       },
       "listMyPasskeys-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -43900,6 +44061,11 @@
       },
       "getMyPasswordState-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -43974,6 +44140,11 @@
       },
       "listMyPersonalAccessTokens-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -44048,6 +44219,11 @@
       },
       "createMyPersonalAccessToken-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -44157,6 +44333,11 @@
       },
       "revokeMyPersonalAccessToken-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -44252,6 +44433,11 @@
       },
       "listMyProjects-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -44319,6 +44505,11 @@
       },
       "getMyUserSchema-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -44393,6 +44584,11 @@
       },
       "listMySessions-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -44467,6 +44663,11 @@
       },
       "listMyTeams-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -44541,6 +44742,11 @@
       },
       "createFlow-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -44783,6 +44989,11 @@
       },
       "getFlowStep-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -45151,6 +45362,11 @@
       },
       "submitFlowStep-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -45540,6 +45756,11 @@
       },
       "createAuthAttempt-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -45677,6 +45898,11 @@
       },
       "getAuthAttempt-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -45744,6 +45970,11 @@
       },
       "createAuthAttemptChallenge-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -45832,6 +46063,11 @@
       },
       "verifyAuthAttemptChallenge-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -45997,6 +46233,11 @@
       },
       "createAuthAttemptHandoff-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -46092,6 +46333,11 @@
       },
       "createProject-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -46271,6 +46517,11 @@
       },
       "getResidencies-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -46303,6 +46554,11 @@
       },
       "queryProjects-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -46377,6 +46633,11 @@
       },
       "getProject-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -46458,6 +46719,11 @@
       },
       "updateProject-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -46574,6 +46840,11 @@
       },
       "listProjectMembers-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -46655,6 +46926,11 @@
       },
       "createProjectClaim-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -46743,6 +47019,11 @@
       },
       "getProjectClaimStatus-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -46831,6 +47112,11 @@
       },
       "completeProjectClaim-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -46954,6 +47240,11 @@
       },
       "getProjectClaimWindow-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -46993,6 +47284,11 @@
       },
       "addProjectOrigin-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -47116,6 +47412,11 @@
       },
       "removeProjectOrigin-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -47218,6 +47519,11 @@
       },
       "listProjectPreviews-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -47292,6 +47598,11 @@
       },
       "removeProjectPreview-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -47380,6 +47691,11 @@
       },
       "createSession-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -47461,6 +47777,11 @@
       },
       "querySessions-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -47542,6 +47863,11 @@
       },
       "exchangeHandoff-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -47665,6 +47991,11 @@
       },
       "getSession-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -47739,6 +48070,11 @@
       },
       "revokeSession-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -47820,6 +48156,11 @@
       },
       "getMySession-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -47887,6 +48228,11 @@
       },
       "revokeMySession-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -47968,6 +48314,11 @@
       },
       "getMySessionCsrfToken-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -48035,6 +48386,11 @@
       },
       "listSchemas-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -48109,6 +48465,11 @@
       },
       "publishSchema-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -48246,6 +48607,11 @@
       },
       "getSchema-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -48320,6 +48686,11 @@
       },
       "listFlowDefinitions-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -48422,6 +48793,11 @@
       },
       "publishFlowDefinition-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -48531,6 +48907,11 @@
       },
       "getFlowDefinition-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -48619,6 +49000,11 @@
       },
       "createTeam-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -48728,6 +49114,11 @@
       },
       "queryTeams-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -48816,6 +49207,11 @@
       },
       "getTeam-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -48890,6 +49286,11 @@
       },
       "deactivateTeam-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -48985,6 +49386,11 @@
       },
       "updateTeam-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -49094,6 +49500,11 @@
       },
       "createTeamMembership-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -49196,6 +49607,11 @@
       },
       "deleteTeamMembership-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -49298,6 +49714,11 @@
       },
       "search-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -49414,6 +49835,11 @@
       },
       "listBranding-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -49488,6 +49914,11 @@
       },
       "publishBranding-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -49583,6 +50014,11 @@
       },
       "getBranding-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -49657,6 +50093,11 @@
       },
       "getOAuthSettings-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -49731,6 +50172,11 @@
       },
       "publishIdp-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -49833,6 +50279,11 @@
       },
       "queryIdps-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -49914,6 +50365,11 @@
       },
       "getIdp-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -49988,6 +50444,11 @@
       },
       "listIdpRevisions-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -50062,6 +50523,11 @@
       },
       "getIdpRevision-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -50136,6 +50602,11 @@
       },
       "publishApplication-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -50259,6 +50730,11 @@
       },
       "queryApplications-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -50340,6 +50816,11 @@
       },
       "getApplication-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -50414,6 +50895,11 @@
       },
       "rotateApplicationClientSecret-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -50516,6 +51002,11 @@
       },
       "getApplicationRevision-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -50590,6 +51081,11 @@
       },
       "listPolicies-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -50664,6 +51160,11 @@
       },
       "publishPolicy-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -50759,6 +51260,11 @@
       },
       "evaluatePolicy-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -50847,6 +51353,11 @@
       },
       "getPolicy-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -50921,6 +51432,11 @@
       },
       "listPolicyRevisions-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -50995,6 +51511,11 @@
       },
       "getPolicyRevision-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -51069,6 +51590,11 @@
       },
       "listReleases-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -51143,6 +51669,11 @@
       },
       "createRelease-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -51266,6 +51797,11 @@
       },
       "buildRelease-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -51487,6 +52023,11 @@
       },
       "getRelease-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -51561,6 +52102,11 @@
       },
       "revokeRelease-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -51663,6 +52209,11 @@
       },
       "createRoleAssignment-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -51779,6 +52330,11 @@
       },
       "queryRoleAssignments-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -51874,6 +52430,11 @@
       },
       "getRoleAssignment-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -51955,6 +52516,11 @@
       },
       "deleteRoleAssignment-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -52043,6 +52609,11 @@
       },
       "listInvitations-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -52117,6 +52688,11 @@
       },
       "createInvitation-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -52268,6 +52844,11 @@
       },
       "lookupInvitation-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -52342,6 +52923,11 @@
       },
       "acceptInvitation-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -52458,6 +53044,11 @@
       },
       "rejectInvitation-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -52553,6 +53144,11 @@
       },
       "getInvitation-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -52627,6 +53223,11 @@
       },
       "cancelInvitation-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -52715,6 +53316,11 @@
       },
       "listEvents-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -52796,6 +53402,11 @@
       },
       "getEvent-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -52877,6 +53488,11 @@
       },
       "listVariables-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -52951,6 +53567,11 @@
       },
       "setVariables-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -53095,6 +53716,11 @@
       },
       "getVariable-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -53169,6 +53795,11 @@
       },
       "deleteVariable-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -53250,6 +53881,11 @@
       },
       "listDeployments-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -53324,6 +53960,11 @@
       },
       "createDeployment-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -53489,6 +54130,11 @@
       },
       "getDeployment-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -53563,6 +54209,11 @@
       },
       "rollbackDeployment-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -53721,6 +54372,11 @@
       },
       "listDeploymentVariables-error-response": {
         "description": "Error response",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/retry-after"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -54154,57 +54810,6 @@
           "$ref": "#/components/schemas/deployment-id"
         },
         "example": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5"
-      }
-    },
-    "headers": {
-      "retry-after": {
-        "description": "Whole seconds to wait before retrying the request; at least 1. The server\nsends it with every 429 it answers itself; a 429 from a proxy or edge in\nfront of it may come without one.\n",
-        "required": false,
-        "schema": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "example": 1
-      },
-      "cache-control-private-no-store": {
-        "description": "Prevents browsers and shared caches from storing session-specific responses.",
-        "schema": {
-          "type": "string",
-          "const": "private, no-store"
-        },
-        "example": "private, no-store"
-      },
-      "set-cookie-flow": {
-        "description": "The cookies this response sets, one `Set-Cookie` line per element; the\ngenerated server emits the lines separately, since the comma-joined form\nOpenAPI prescribes for array headers is invalid for `Set-Cookie`\n(RFC 6265). Browsers never expose the header to script, so this shape\nconcerns server-side and generated non-browser clients only.\n\nThe first element is always the flow's cookie, `_zflow_{id}` for the\nresponse's `id`, holding the encrypted flow state: HttpOnly, Secure,\nSameSite=Strict, Path=/. Starting a flow and every submit response that\nreturns a step rotate it, including validation failures; a submission\nrefused with an error sets no cookie. `GET /projects/{project_id}/flows/{flow_id}` sets it only\nwhen the render resolved a parked SSO identity. A response whose `id`\ndiffers from the request's deletes the cookie under the old one. Starting\na flow deletes the oldest flow cookies the request carried, so a browser\nholds at most three. The `sso-redirect` response appends the\nbrowser-binding cookie the callback checks.\n",
-        "schema": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "examples": {
-          "step": {
-            "summary": "Any step response",
-            "value": [
-              "_zflow_flow_01H8Z=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600"
-            ]
-          },
-          "sso-redirect": {
-            "summary": "The sso-redirect step adds the binding cookie",
-            "value": [
-              "_zflow_flow_01H8Z=<encrypted-payload>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600",
-              "__Host-_zsso=<nonce>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=900"
-            ]
-          }
-        }
-      },
-      "set-cookie-session-token": {
-        "description": "The session cookie holding the token of the latest session:\n`__Host-zitadel_session` with `Secure`, or `zitadel_session` without it over\nplain http to a loopback host.\nThe server rotates it on every session exchange, and clients use it to authenticate API requests.\nThe server clears it when the session is revoked (sign-out).\n",
-        "schema": {
-          "type": "string",
-          "example": "__Host-zitadel_session=<session-token>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=<ttl-seconds>"
-        },
-        "required": true
       }
     }
   }
