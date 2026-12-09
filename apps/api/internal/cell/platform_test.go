@@ -2,6 +2,8 @@ package cell
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -154,6 +156,29 @@ func TestPlatformKeepsTheHighestEpochItRead(t *testing.T) {
 	got, err := p.EpochAt(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, raised, got)
+}
+
+// TestOneClientCannotSpendTheOthersConfirmations: a client that sends many
+// made-up credentials, each refused by the copy, spends its own looks at the
+// primary and then gets 503, while a credential another client was given a
+// moment ago, which the copy does not have yet, is still confirmed.
+func TestOneClientCannotSpendTheOthersConfirmations(t *testing.T) {
+	ctx := t.Context()
+	p := platformAt(platformState{replicaOK: true, primaryOK: true, primaryKnown: true})
+	check := func(client, credential string, primaryHasIt bool) error {
+		_, err := ReadConfirmed(ctx, p, ConfirmCredential, client, credential,
+			func(_ context.Context, primary bool) (bool, error) { return primary && primaryHasIt, nil },
+			func(found bool, err error) bool { return err == nil && !found })
+		return err
+	}
+	unavailable := 0
+	for i := range 200 {
+		if errors.Is(check("203.0.113.7", fmt.Sprintf("made-up-%d", i), false), domain.ErrUnavailable()) {
+			unavailable++
+		}
+	}
+	assert.Equal(t, 200-int(confirmClientBurst), unavailable, "past its own budget the flooding client gets 503")
+	assert.NoError(t, check("198.51.100.4", "fresh", true), "another client's fresh credential is confirmed")
 }
 
 // TestConfirmerRemembersNegativesAndKeepsItsRate: a key the primary refused

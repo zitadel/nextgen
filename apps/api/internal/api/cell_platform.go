@@ -93,11 +93,16 @@ func (s SecurityHandler) withCellPlatformRemote(ctx context.Context, scope Scope
 }
 
 // cellPlatformCheck runs verify on the reader, and on the primary for a
-// credential the reader refused or could not check (cell.ReadConfirmed). A
+// credential the reader refused or could not check (cell.ReadConfirmed),
+// within the caller's budget of such looks as well as the instance's. A
 // credential that can never be valid (not well formed, a wrong checksum) is
 // refused before, by its caller: it spends no second look.
 func cellPlatformCheck[T any](ctx context.Context, cp *CellPlatform, credential string, verify func(context.Context, CellPlatformSide) (T, error)) (T, error) {
-	return cell.ReadConfirmed(ctx, cp.platform, cell.ConfirmCredential, "credential:"+credentialKey(credential),
+	var client string
+	if ua, ok := middleware.UserAgentFromContext(ctx); ok {
+		client = ua.IP
+	}
+	return cell.ReadConfirmed(ctx, cp.platform, cell.ConfirmCredential, client, "credential:"+credentialKey(credential),
 		func(ctx context.Context, primary bool) (T, error) {
 			if primary {
 				return verify(ctx, cp.primary)
@@ -264,7 +269,9 @@ func (p cellPlatformPATs) Verify(ctx context.Context, bearer string) (*domain.To
 
 // cellPlatformAccessTokens verifies an access token the platform project's
 // issuer signed for a person, on the control plane's database. It is
-// short-lived, so the platform epoch does not reach it.
+// short-lived, so the platform epoch does not reach it. Only a token whose
+// key the copy does not have, or whose grant or session it does not, is
+// looked at on the primary: what fails on a key the copy has is final.
 type cellPlatformAccessTokens struct{ cp *CellPlatform }
 
 func (a cellPlatformAccessTokens) Verify(ctx context.Context, token string) (*service.AccessToken, error) {
@@ -272,7 +279,11 @@ func (a cellPlatformAccessTokens) Verify(ctx context.Context, token string) (*se
 		return nil, domain.ErrInvalidToken().WithParent(err)
 	}
 	return cellPlatformCheck(ctx, a.cp, token, func(ctx context.Context, side CellPlatformSide) (*service.AccessToken, error) {
-		return side.AccessTokens.Verify(ctx, token)
+		got, err := side.AccessTokens.Verify(ctx, token)
+		if errors.Is(err, domain.ErrInvalidToken()) && !errors.Is(err, service.ErrUnknownSigningKey) {
+			return nil, cell.Final(err)
+		}
+		return got, err
 	})
 }
 

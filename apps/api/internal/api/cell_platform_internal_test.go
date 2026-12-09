@@ -29,7 +29,7 @@ type fakePlatformData struct {
 }
 
 func (f *fakePlatformData) Source(context.Context) cell.PlatformSource { return f.src }
-func (f *fakePlatformData) Confirm(_ cell.ConfirmKind, key string) cell.ConfirmVerdict {
+func (f *fakePlatformData) Confirm(_ cell.ConfirmKind, _, key string) cell.ConfirmVerdict {
 	switch {
 	case f.neg[key]:
 		return cell.ConfirmKnownNegative
@@ -114,6 +114,48 @@ func TestCellPlatformConfirmsARefusalOnThePrimary(t *testing.T) {
 	_, err = cellPlatformCheck(ctx, cp, "stale", verify(nil, domain.ErrInvalidToken()))
 	assert.True(t, isRejectedToken(err))
 	assert.Equal(t, []string{"primary"}, asked, "a stale copy is not read at all")
+}
+
+// fixedAccessTokens answers every access token with err.
+type fixedAccessTokens struct {
+	err   error
+	asked *int
+}
+
+func (f fixedAccessTokens) Verify(context.Context, string) (*service.AccessToken, error) {
+	*f.asked++
+	return nil, f.err
+}
+
+// An access token the copy refuses is looked at on the primary only when the
+// copy may not know enough: the key it names, or its grant or session. A
+// signature, issuer or expiry that fails on a key the copy has fails on the
+// primary too, so a made-up token on a known key spends no second look.
+func TestCellPlatformLooksAgainOnlyAtAnAccessTokenTheCopyMayNotKnow(t *testing.T) {
+	const token = "eyJhbGciOiJFZERTQSIsImtpZCI6ImsxIiwidHlwIjoiYXQrand0In0.e30.AAAA"
+	for _, tt := range []struct {
+		name        string
+		copyErr     error
+		wantPrimary int
+	}{
+		{name: "a bad signature on a key the copy has", copyErr: domain.ErrInvalidToken()},
+		{name: "a key the copy does not have", copyErr: domain.ErrInvalidToken().WithParent(service.ErrUnknownSigningKey), wantPrimary: 1},
+		{name: "a grant the copy does not have", copyErr: domain.ErrTokenRevoked(), wantPrimary: 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var copyAsked, primaryAsked int
+			cp := &CellPlatform{
+				platform:          &fakePlatformData{neg: map[string]bool{}},
+				platformProjectID: "proj_platform",
+				reader:            CellPlatformSide{AccessTokens: fixedAccessTokens{err: tt.copyErr, asked: &copyAsked}},
+				primary:           CellPlatformSide{AccessTokens: fixedAccessTokens{err: domain.ErrInvalidToken(), asked: &primaryAsked}},
+			}
+			_, err := cellPlatformAccessTokens{cp: cp}.Verify(t.Context(), token)
+			assert.True(t, isRejectedToken(err))
+			assert.Equal(t, 1, copyAsked)
+			assert.Equal(t, tt.wantPrimary, primaryAsked)
+		})
+	}
 }
 
 // A platform credential issued before the platform epoch was last raised is

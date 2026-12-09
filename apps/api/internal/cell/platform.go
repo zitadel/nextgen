@@ -50,9 +50,14 @@ const (
 	confirmNegativeTTL = 2 * time.Second
 	confirmNegativeMax = 10000
 	// confirmRate and confirmBurst bound the primary reads negatives cost an
-	// instance, whatever the callers send.
-	confirmRate  = 20.0
-	confirmBurst = 40.0
+	// instance, whatever the callers send; confirmClientRate and
+	// confirmClientBurst what one client's credentials cost it, so a client
+	// that sends made-up ones does not spend the others' looks.
+	confirmRate        = 20.0
+	confirmBurst       = 40.0
+	confirmClientRate  = 2.0
+	confirmClientBurst = 10.0
+	confirmClientsMax  = 10000
 	// placementTTL is how long a cell keeps a project's cell from the copy.
 	placementTTL = 30 * time.Second
 	// placementMissTTL is how long a project no cell holds stays so: a
@@ -581,13 +586,14 @@ const (
 
 // Confirm says whether a negative answer about key (a hash of the
 // credential, a grant question, a project id) may be read again on the
-// primary.
-func (p *Platform) Confirm(kind ConfirmKind, key string) ConfirmVerdict {
-	return p.confirm.decide(kind, key, time.Now())
+// primary. A client (the caller's address) has a budget of its own as well;
+// "" is none.
+func (p *Platform) Confirm(kind ConfirmKind, client, key string) ConfirmVerdict {
+	return p.confirm.decide(kind, client, key, time.Now())
 }
 
 func (p *Platform) allowConfirm(kind ConfirmKind, key string) bool {
-	return p.Confirm(kind, key) == ConfirmAsk
+	return p.Confirm(kind, "", key) == ConfirmAsk
 }
 
 // ConfirmedNegative records that the primary said no to key too.
@@ -598,17 +604,27 @@ func (p *Platform) ConfirmedNegative(key string) {
 // Confirmer is what ReadConfirmed asks of the platform reader.
 type Confirmer interface {
 	Source(ctx context.Context) PlatformSource
-	Confirm(kind ConfirmKind, key string) ConfirmVerdict
+	Confirm(kind ConfirmKind, client, key string) ConfirmVerdict
 	ConfirmedNegative(key string)
 }
 
+// Final marks err, a refusal read on the copy, as one the primary would
+// repeat (a signature that does not hold on a key the copy has):
+// ReadConfirmed returns it without a second look.
+func Final(err error) error { return finalError{err} }
+
+type finalError struct{ error }
+
+func (e finalError) Unwrap() error { return e.error }
+
 // ReadConfirmed reads on the source the platform picks. What the copy
 // refuses (refused) or could not say is read once more on the primary,
-// within the instance's budget of second looks for kind and not while the
-// primary is down; a refusal the primary repeats is remembered under key.
-// Only an answer refuses: when nobody can tell, the answer is 503, which
-// clients retry, never a 401 or 403, which would sign the console out.
-func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, key string,
+// within the budget of second looks for kind, the instance's and client's,
+// and not while the primary is down; a refusal the primary repeats is
+// remembered under key. Only an answer refuses: when nobody can tell, the
+// answer is 503, which clients retry, never a 401 or 403, which would sign
+// the console out.
+func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, client, key string,
 	read func(ctx context.Context, primary bool) (T, error), refused func(T, error) bool) (T, error) {
 	var zero T
 	src := pf.Source(ctx)
@@ -624,7 +640,10 @@ func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, k
 	if err == nil && !refused(got, err) {
 		return got, nil
 	}
-	verdict := pf.Confirm(kind, key)
+	if final, ok := errors.AsType[finalError](err); ok {
+		return got, final.error
+	}
+	verdict := pf.Confirm(kind, client, key)
 	if verdict == ConfirmKnownNegative && refused(got, err) {
 		return got, err
 	}
@@ -651,6 +670,7 @@ func ReadConfirmed[T any](ctx context.Context, pf Confirmer, kind ConfirmKind, k
 type confirmer struct {
 	mu      sync.Mutex
 	buckets [confirmKinds]bucket
+	clients map[string]*bucket
 	neg     map[string]time.Time
 }
 
@@ -659,7 +679,18 @@ type bucket struct {
 	last   time.Time
 }
 
-func (c *confirmer) decide(kind ConfirmKind, key string, now time.Time) ConfirmVerdict {
+// fill refills b for now and says whether it holds a look.
+func (b *bucket) fill(now time.Time, rate, burst float64) bool {
+	if b.last.IsZero() {
+		b.tokens = burst
+	} else {
+		b.tokens = min(burst, b.tokens+now.Sub(b.last).Seconds()*rate)
+	}
+	b.last = now
+	return b.tokens >= 1
+}
+
+func (c *confirmer) decide(kind ConfirmKind, client, key string, now time.Time) ConfirmVerdict {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if until, ok := c.neg[key]; ok {
@@ -669,14 +700,22 @@ func (c *confirmer) decide(kind ConfirmKind, key string, now time.Time) ConfirmV
 		delete(c.neg, key)
 	}
 	b := &c.buckets[kind]
-	if b.last.IsZero() {
-		b.tokens = confirmBurst
-	} else {
-		b.tokens = min(confirmBurst, b.tokens+now.Sub(b.last).Seconds()*confirmRate)
-	}
-	b.last = now
-	if b.tokens < 1 {
+	if !b.fill(now, confirmRate, confirmBurst) {
 		return ConfirmOverBudget
+	}
+	if client != "" {
+		cb := c.clients[client]
+		if cb == nil {
+			if c.clients == nil || len(c.clients) >= confirmClientsMax {
+				c.clients = map[string]*bucket{}
+			}
+			cb = &bucket{}
+			c.clients[client] = cb
+		}
+		if !cb.fill(now, confirmClientRate, confirmClientBurst) {
+			return ConfirmOverBudget
+		}
+		cb.tokens--
 	}
 	b.tokens--
 	return ConfirmAsk

@@ -41,5 +41,5 @@ func (p *Platform) probe(ctx context.Context) platformState {
 
 // allow is decide for a credential: true only for ConfirmAsk.
 func (c *confirmer) allow(key string, now time.Time) bool {
-	return c.decide(ConfirmCredential, key, now) == ConfirmAsk
+	return c.decide(ConfirmCredential, "", key, now) == ConfirmAsk
 }

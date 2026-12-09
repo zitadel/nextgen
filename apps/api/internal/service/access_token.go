@@ -122,6 +122,10 @@ type accessTokenClaims struct {
 	GrantID   string           `json:"grant_id"`
 }
 
+// ErrUnknownSigningKey is why a token that names a key the issuer does not
+// have (or a copy of its database does not have yet) is refused.
+var ErrUnknownSigningKey = errors.New("the token names no signing key of its issuer")
+
 // AccessTokenAlgorithms are the algorithms a project's token signing key may
 // use (ADR 082 §7). A token that names another is refused before any key is
 // read.
@@ -154,7 +158,7 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 	}
 	index := slices.IndexFunc(keys, func(key jose.JSONWebKey) bool { return key.KeyID != "" && key.KeyID == header.KeyID })
 	if index < 0 {
-		return nil, domain.ErrInvalidToken()
+		return nil, domain.ErrInvalidToken().WithParent(ErrUnknownSigningKey)
 	}
 	var claims accessTokenClaims
 	if err := parsed.Claims(keys[index].Key, &claims); err != nil {
