@@ -32,6 +32,14 @@ const PolicyClientAdmission = "client_admission"
 // OperationClientAdmit is the operation that admits a client by its document.
 const OperationClientAdmit = "auth.client.admit"
 
+// PolicyAuthentication is the policy that sets what every session in the
+// project has to prove (ADR 097). Sign-in does not read it yet.
+const PolicyAuthentication = "authentication"
+
+// PolicyFactorEnrollment is the policy a method enrollment is evaluated
+// against (ADR 097). Enrollment does not read it yet.
+const PolicyFactorEnrollment = "factor_enrollment"
+
 func ErrPolicyNotFound() Error {
 	return newError(PrefixPolicy.ErrorCodePrefix("not_found"), "policy: not found", nil, nil)
 }

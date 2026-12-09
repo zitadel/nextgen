@@ -339,6 +339,39 @@ func TestBuildRelease(t *testing.T) {
 		assert.Equal(t, 12, applied(t))
 	})
 
+	t.Run("pins the authentication and factor enrollment policies by name", func(t *testing.T) {
+		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		harness.SetProjectSecretOnApiClient(t, ownClient, own)
+
+		resp, err := ownClient.BuildRelease(t.Context(), &api.BuildReleaseRequest{
+			Bundle: api.ConfigurationBundle{Policies: []api.PublishPolicyRequest{
+				api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
+					Policy: api.AuthenticationPolicyNameAuthentication,
+					Config: api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+				}),
+				api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
+					Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,
+					Config: api.FactorEnrollmentConfig{
+						FirstEnrollment: api.NewOptFactorEnrollmentConfigFirstEnrollment(api.FactorEnrollmentConfigFirstEnrollmentNone),
+					},
+				}),
+			}},
+		}, api.BuildReleaseParams{ProjectID: api.ProjectID(own.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.BuildReleaseCreated{}, resp, helpers.MustMarshal(t, resp))
+
+		var pinned []string
+		for _, pointer := range api.Release(*resp.(*api.BuildReleaseCreated)).Pointers {
+			if pointer.Kind == api.ReleasePointerKindPolicy {
+				pinned = append(pinned, pointer.Handle)
+			}
+		}
+		assert.ElementsMatch(t, []string{domain.PolicyAuthentication, domain.PolicyFactorEnrollment}, pinned)
+	})
+
 	t.Run("refuses a policy its template refuses, and two for one operation", func(t *testing.T) {
 		resp, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
 			Bundle: api.ConfigurationBundle{Policies: []api.PublishPolicyRequest{

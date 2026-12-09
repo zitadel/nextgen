@@ -1,0 +1,12 @@
+title: FactorEnrollmentPolicyInput
+type: object
+description: A publish of the factor enrollment policy, evaluated before a user enrolls a method.
+required:
+  - policy
+  - config
+properties:
+  policy:
+    description: The name of the policy.
+    $ref: ../../components/schemas/factor-enrollment-policy-name.yaml
+  config:
+    $ref: factor-enrollment-config.yaml

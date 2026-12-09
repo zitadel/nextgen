@@ -1,0 +1,14 @@
+title: AuthenticationPolicyInput
+type: object
+description: |
+  A publish of the authentication policy, evaluated before an attempt
+  completes, on a token refresh and on a session read.
+required:
+  - policy
+  - config
+properties:
+  policy:
+    description: The name of the policy.
+    $ref: ../../components/schemas/authentication-policy-name.yaml
+  config:
+    $ref: authentication-config.yaml
