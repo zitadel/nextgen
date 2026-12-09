@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/ianlancetaylor/jsonschema"
 )
@@ -112,19 +113,44 @@ func validateReleaseFlowDefinitions(content ReleaseContent, documents map[string
 }
 
 // validateReleaseMFA refuses a release whose users could never meet
-// mfa_enabled in its authentication policy (ADR 097 §2): the
+// mfa_enabled in its authentication policy (ADR 097 §2). The
 // factor_enrollment policy must set first_enrollment, and every schema whose
-// users sign in must enable passkey, the only method that meets mfa_enabled
-// so far. Users also sign in when a flow definition of the schema offers an
-// SSO provider: the flow engine does not read x-auth-methods.sso.
+// users sign in must pass validateReleaseMFASchema.
 func validateReleaseMFA(content ReleaseContent, documents map[string]*jsonschema.Schema) error {
+	mfaEnabled, firstEnrollment, err := releaseMFASettings(content.Policies)
+	if err != nil || !mfaEnabled {
+		return err
+	}
+	if firstEnrollment == "" {
+		return ErrReleaseInvalid("set first_enrollment in the factor_enrollment policy, or add that policy if the release has none, because mfa_enabled: true needs it", nil).
+			WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindPolicy, PolicyFactorEnrollment))
+	}
+	for _, schema := range content.Schemas {
+		objectType := *schema.ObjectType
+		var flows []*FlowDefinition
+		for _, flow := range content.FlowDefinitions {
+			if flow.UserSchema == objectType {
+				flows = append(flows, flow)
+			}
+		}
+		if err := validateReleaseMFASchema(objectType, documents[objectType], flows); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// releaseMFASettings reads mfa_enabled from the authentication policy and
+// first_enrollment from the factor_enrollment policy. A release without the
+// policy leaves the setting at its zero value.
+func releaseMFASettings(policies []*Policy) (mfaEnabled bool, firstEnrollment string, err error) {
 	var authentication struct {
 		MFAEnabled bool `json:"mfa_enabled"`
 	}
 	var enrollment struct {
 		FirstEnrollment string `json:"first_enrollment"`
 	}
-	for _, policy := range content.Policies {
+	for _, policy := range policies {
 		var config any
 		switch policy.Name {
 		case PolicyAuthentication:
@@ -135,34 +161,103 @@ func validateReleaseMFA(content ReleaseContent, documents map[string]*jsonschema
 			continue
 		}
 		if err := json.Unmarshal(policy.Config, config); err != nil {
-			return ErrInternal(err).WithMessage("failed to decode policy config")
+			return false, "", ErrInternal(err).WithMessage("failed to decode policy config")
 		}
 	}
-	if !authentication.MFAEnabled {
+	return authentication.MFAEnabled, enrollment.FirstEnrollment, nil
+}
+
+// validateReleaseMFASchema requires a schema whose users sign in to enable
+// passkey, the only method that meets mfa_enabled so far, and each of its
+// flow definitions to offer one. Users also sign in when a flow definition
+// offers an SSO provider: the flow engine does not read x-auth-methods.sso.
+func validateReleaseMFASchema(objectType string, document *jsonschema.Schema, flows []*FlowDefinition) error {
+	authMethods, err := NewSchemaReader(document).AuthMethods()
+	if err != nil {
+		return ErrInternal(err).WithMessage("failed to read user schema auth methods")
+	}
+	offersSSO := slices.ContainsFunc(flows, func(flow *FlowDefinition) bool {
+		return slices.ContainsFunc(flow.Steps, func(step FlowDefinitionStep) bool { return len(step.SSOProviders) > 0 })
+	})
+	// A schema whose users cannot start a sign-in has no requirement to meet.
+	if !authMethods.IsEnabled("password") && !authMethods.IsEnabled("passkey") && !authMethods.IsEnabled("sso") && !offersSSO {
 		return nil
 	}
-	if enrollment.FirstEnrollment == "" {
-		return ErrReleaseInvalid("set first_enrollment in the factor_enrollment policy, or add that policy if the release has none, because mfa_enabled: true needs it", nil).
-			WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindPolicy, PolicyFactorEnrollment))
+	if !authMethods.IsEnabled("passkey") {
+		return ErrReleaseInvalid("enable passkey in x-auth-methods, because only a passkey meets mfa_enabled: true so far", nil).
+			WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindSchema, objectType))
 	}
-	for _, schema := range content.Schemas {
-		objectType := *schema.ObjectType
-		authMethods, err := NewSchemaReader(documents[objectType]).AuthMethods()
-		if err != nil {
-			return ErrInternal(err).WithMessage("failed to read user schema auth methods")
-		}
-		offersSSO := slices.ContainsFunc(content.FlowDefinitions, func(flow *FlowDefinition) bool {
-			return flow.UserSchema == objectType &&
-				slices.ContainsFunc(flow.Steps, func(step FlowDefinitionStep) bool { return len(step.SSOProviders) > 0 })
-		})
-		// A schema whose users cannot start a sign-in has no requirement to meet.
-		if !authMethods.IsEnabled("password") && !authMethods.IsEnabled("passkey") && !authMethods.IsEnabled("sso") && !offersSSO {
-			continue
-		}
-		if !authMethods.IsEnabled("passkey") {
-			return ErrReleaseInvalid("enable passkey in x-auth-methods, because only a passkey meets mfa_enabled: true so far", nil).
-				WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindSchema, objectType))
+	for _, flow := range flows {
+		if err := validateReleaseMFAFlow(flow); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// mfaFlowNeeds is the passkey action each purpose needs under mfa_enabled,
+// and the outcomes the walk does not follow under the purpose. Some change
+// the purpose (applyOutcomeFlip in the flow engine). Under login, only an SSO
+// collision or a passkey registration raises user_already_exists, so a typed
+// sign-in never takes it. The engine never raises user_not_found under
+// register (dispatchChallenges).
+var mfaFlowNeeds = []struct {
+	purpose FlowDefinitionPurpose
+	kind    FlowActionKind
+	skipped []string
+}{
+	{FlowDefinitionPurposeLogin, FlowActionKindPasskey, []string{FlowImplicitOutcomeUserNotFound, FlowImplicitOutcomeSSOUserNotFound, FlowImplicitOutcomeUserAlreadyExists}},
+	{FlowDefinitionPurposeRegister, FlowActionKindPasskeyRegister, []string{FlowImplicitOutcomeUserAlreadyExists, FlowImplicitOutcomeUserNotFound}},
+}
+
+// validateReleaseMFAFlow requires each purpose in mfaFlowNeeds that the flow
+// serves to reach a step with the purpose's passkey action. One path is
+// enough.
+//
+// TODO(#3757): the refusal holds while the flow definition has to provide the
+// passkey step. Narrow or remove it if the engine provides the step.
+func validateReleaseMFAFlow(flow *FlowDefinition) error {
+	for _, need := range mfaFlowNeeds {
+		entry, ok := flow.Purposes[need.purpose]
+		if !ok {
+			continue
+		}
+		reachable := flowStepsWithinPurpose(flow, entry, need.skipped)
+		// The error lists the steps that count, because the walk skips
+		// transitions that a flow author sees as part of the purpose.
+		var counted []string
+		found := false
+		for _, step := range flow.Steps {
+			if _, ok := reachable[step.Name]; !ok || step.Complete != nil {
+				continue
+			}
+			counted = append(counted, step.Name)
+			found = found || slices.ContainsFunc(step.Actions, func(a FlowStepAction) bool { return a.Kind == need.kind })
+		}
+		if !found {
+			return ErrReleaseInvalid(fmt.Sprintf("add an action of kind %s to a step the %s purpose reaches (%s), because mfa_enabled: true needs it",
+				need.kind, need.purpose, strings.Join(counted, ", ")), nil).
+				WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindFlowDefinition, flow.Name))
+		}
+	}
+	return nil
+}
+
+// flowStepsWithinPurpose returns the steps that entry reaches without the
+// skipped outcomes and without leaving the purpose or the flow.
+func flowStepsWithinPurpose(flow *FlowDefinition, entry string, skipped []string) map[string]struct{} {
+	adj := make(map[string][]string, len(flow.Steps))
+	for _, step := range flow.Steps {
+		for key, t := range step.Transitions {
+			// A transition with a purpose goes to that purpose's entry step:
+			// out of this purpose, or back to its start.
+			if !t.IsCurrentFlow() || t.Purpose != nil || slices.Contains(skipped, key) {
+				continue
+			}
+			adj[step.Name] = append(adj[step.Name], flow.TransitionTarget(t))
+		}
+	}
+	reachable := make(map[string]struct{})
+	bfsReachable(entry, adj, reachable)
+	return reachable
 }
