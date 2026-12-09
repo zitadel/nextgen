@@ -1,8 +1,8 @@
 title: AuthenticationPolicyInput
 type: object
 description: |
-  A publish of the authentication policy, evaluated before an attempt
-  completes, on a token refresh and on a session read.
+  A publish of the authentication policy, which sets what a session has to
+  prove.
 required:
   - policy
   - config

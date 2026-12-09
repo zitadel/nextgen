@@ -26,8 +26,8 @@ Two more policies are ones that `setup` does not write. `authentication` sets
 what a session has to prove, with the setting `mfa_enabled`.
 `factor_enrollment` sets how a user enrolls an authentication method, with the
 settings `first_enrollment` and `factor_enrollment_link_seconds`. Zitadel
-accepts and deploys both files, but does not evaluate them yet, so they change
-no sign-in and no enrollment in your project.
+accepts and deploys both files, but does not evaluate them yet. They do not
+change a sign-in or an enrollment in your project.
 
 With `"mfa_enabled": true`, Zitadel refuses a release unless both of these
 hold:
