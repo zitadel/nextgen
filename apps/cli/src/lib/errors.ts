@@ -315,6 +315,12 @@ export function toZitadelError(error: unknown): ZitadelError {
         details,
       });
     }
+    if (error.code === "ELOOP") {
+      return new ZitadelError("E_VALIDATION", error.message, {
+        hint: "Replace one of the links the message names with a real file or folder, then run the command again.",
+        details,
+      });
+    }
     if (error.code === "EOUTSIDE") {
       return new ZitadelError("E_VALIDATION", error.message, {
         hint: "Name a path inside the project; the CLI does not read or write outside it.",

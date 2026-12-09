@@ -100,6 +100,10 @@ describe("toZitadelError", () => {
       "Replace the link the message names with a real file or folder inside the project, then run the command again.",
     ],
     ["EOUTSIDE", "Name a path inside the project; the CLI does not read or write outside it."],
+    [
+      "ELOOP",
+      "Replace one of the links the message names with a real file or folder, then run the command again.",
+    ],
   ])("gives a %s refusal its hint", (code, hint) => {
     const errno = Object.assign(new Error("refused"), { code });
 

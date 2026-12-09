@@ -99,6 +99,25 @@ function isMissing(error: unknown): boolean {
 }
 
 /**
+ * Names a link loop the kernel refused, so no raw `ELOOP` reaches the user.
+ *
+ * @param path - The path whose links go round in a loop.
+ * @param error - The error the kernel gave.
+ * @returns A refusal that names the path, when `error` is `ELOOP`, or `error` as it is.
+ */
+function namedLoop(path: string, error: unknown): unknown {
+  if (!isErrno(error, "ELOOP")) {
+    return error;
+  }
+  return Object.assign(
+    new Error(
+      `${path} leads through links that go round in a loop. Replace one of the links with a real folder or file`,
+    ),
+    { code: "ELOOP" },
+  );
+}
+
+/**
  * Reads a regular file whole.
  *
  * @param target - The file's absolute path.
@@ -188,8 +207,9 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
  *   into place in one step.
  * - P5: a reader that tolerated an unreadable file keeps doing so, and a probe answers "absent"
  *   on `ELOOP` instead of throwing.
- * - P6 (CWE-755): no raw errno reaches the user. The command maps `ELINK`, `EOUTSIDE` and `EACCES`
- *   to an error with a hint that names the path.
+ * - P6 (CWE-755): no raw errno reaches the user. A link loop is refused with `ELOOP` and a
+ *   message that names the path, and the command maps `ELINK`, `EOUTSIDE`, `ELOOP` and `EACCES`
+ *   to an error with a hint.
  * - P7 (CWE-276): a private folder, such as `.zitadel`, is created with mode 0700.
  * - P8 (CWE-22): a path is split on a backslash only on Windows, and whether an entry is a link,
  *   a file or a folder is decided by looking at the entry, not by comparing names. Windows path
@@ -632,12 +652,18 @@ export class Folder {
    */
   private async resolved(path: string, followLast: boolean): Promise<string> {
     const segments = Folder.segmentsOf(path);
-    const top = await realpath(this.rootDir);
+    const top = await realpath(this.rootDir).catch((error: unknown) => {
+      throw namedLoop(this.rootDir, error);
+    });
     const named = join(top, ...segments);
-    const reached =
-      followLast || segments.length === 0
-        ? await Folder.realpathOfMissing(named, 0)
-        : join(await Folder.realpathOfMissing(dirname(named), 0), basename(named));
+    const reached = await (followLast || segments.length === 0
+      ? Folder.realpathOfMissing(named, 0)
+      : Folder.realpathOfMissing(dirname(named), 0).then((parent) => {
+          return join(parent, basename(named));
+        })
+    ).catch((error: unknown) => {
+      throw namedLoop(named, error);
+    });
     const fromTop = relative(top, reached);
     if (fromTop === ".." || fromTop.startsWith(`..${sep}`) || isAbsolute(fromTop)) {
       throw Object.assign(
@@ -675,9 +701,7 @@ export class Folder {
       return here;
     }
     if (links >= MAX_LINKS) {
-      throw Object.assign(new Error(`${path} leads through links that go round in a loop`), {
-        code: "ELOOP",
-      });
+      throw Object.assign(new Error("too many links that point to nothing"), { code: "ELOOP" });
     }
     const text = await readlink(here);
     // Joined as text, not with `resolve`: `resolve` drops `l/..` before `l` is followed, while
@@ -892,7 +916,7 @@ export class File {
       if (isMissing(error)) {
         return undefined;
       }
-      throw error;
+      throw namedLoop(this.path, error);
     }
   }
 

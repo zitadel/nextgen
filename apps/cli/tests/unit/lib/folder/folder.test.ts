@@ -132,6 +132,32 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
+      "names the path of a link loop instead of the kernel's ELOOP",
+      async ({ dir }) => {
+        await symlink("a", join(dir, "a"));
+
+        const error = await rejectionOf(() => {
+          return new Folder(dir).readIfExists("a");
+        });
+
+        expect(error).toMatchObject({ message: expect.stringContaining("go round in a loop") });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "names the path of a link loop the user's own file leads through",
+      async ({ dir }) => {
+        await symlink("a", join(dir, "a"));
+
+        const error = await rejectionOf(() => {
+          return Folder.file(join(dir, "a")).readIfExists();
+        });
+
+        expect(error).toMatchObject({ message: expect.stringContaining("go round in a loop") });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
       "answers undefined for the stat of a link that names itself through a missing folder",
       async ({ dir }) => {
         await symlink("x/../a", join(dir, "a"));
