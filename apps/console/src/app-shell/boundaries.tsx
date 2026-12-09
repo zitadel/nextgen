@@ -92,9 +92,7 @@ function ErrorPage({
 function ProjectsLink() {
   return (
     <Button asChild>
-      <Link to="/projects" search={{ project: undefined }}>
-        Go to Projects
-      </Link>
+      <Link to="/">Go home</Link>
     </Button>
   );
 }

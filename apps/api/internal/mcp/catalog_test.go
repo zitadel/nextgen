@@ -64,7 +64,11 @@ func TestCatalogOffersWhatAnOperatorCalls(t *testing.T) {
 		{name: "a create", id: "createUser", offered: true},
 		{name: "a delete", id: "deleteUser", offered: true},
 		{name: "an operation an application calls while a user signs in", id: "createAuthAttempt"},
-		{name: "an operation that returns a client secret", id: "publishApplication", offered: true},
+		{name: "an operation that returns a client secret", id: "rotateApplicationClientSecret", offered: true},
+		{name: "an operation of the login config's engine", id: "publishApplication"},
+		{name: "a release, which the login config builds", id: "buildRelease"},
+		{name: "a deployment, which the login config makes", id: "createDeployment"},
+		{name: "the login config", id: "applyLoginConfig", offered: true},
 		{name: "an operation that returns a link anyone can redeem", id: "createInvitation", offered: true},
 		{name: "an operation that returns a link whoever opens claims the project with", id: "createProjectClaim", offered: true},
 		{name: "an application's operation that returns a session token", id: "createSession"},
@@ -456,9 +460,10 @@ func TestOnlyTheseToolsAreHeavy(t *testing.T) {
 		}
 	}
 
-	// buildRelease takes the files of .zitadel/ as written on disk, and its
-	// input repeats the schema of every kind of config.
-	assert.Equal(t, []string{"buildRelease"}, heavy)
+	// applyLoginConfig takes every kind of config, and lists each kind's
+	// resources by name only (x-zitadel-agent-schema: shallow), so it stays
+	// in the list every session carries.
+	assert.Empty(t, heavy)
 }
 
 // The tool sets are the spec's tags, each operation in the set of its one
@@ -470,10 +475,10 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	sets, err := ToolSets(openapibundled.Reader())
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"applications", "branding", "build_release", "deployments", "events",
-		"flow_definitions", "grants", "identity_providers", "invitations",
-		"oauth_settings", "policies", "previews", "projects", "releases",
-		"schemas", "search", "sessions", "teams", "users", "variables",
+		"applications", "branding", "events", "flow_definitions", "grants",
+		"identity_providers", "invitations", "login_config", "oauth_settings",
+		"policies", "projects", "schemas", "search", "sessions", "teams",
+		"users", "variables",
 	}, sets)
 	for _, op := range embeddedCatalog(t).operations {
 		if op.offered() {
@@ -520,7 +525,7 @@ func TestToolsThatAnswerWithACredentialSaySo(t *testing.T) {
 		}
 	}
 	slices.Sort(saying)
-	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "publishApplication", "rotateApplicationClientSecret"}, saying)
+	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "rotateApplicationClientSecret"}, saying)
 	for _, op := range c.operations {
 		if op.returnsSecret && op.appPlane {
 			assert.False(t, op.offered(), "%s is an application's, and no tool", op.id)

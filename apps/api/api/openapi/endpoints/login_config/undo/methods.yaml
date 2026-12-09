@@ -1,0 +1,39 @@
+post:
+  operationId: undoLoginConfig
+  x-zitadel-surface: runtime
+  x-zitadel-destructive: true
+  summary: Undo the last login config change
+  description: |
+    Makes the login config live before the current one live again, on every
+    origin of the project. Undoing twice goes back two changes; a change
+    that only served the same config on a new origin is no change of its
+    own.
+
+    Pass `expected_version` to undo only while the version you read is live.
+  tags:
+    - Login Config
+  security:
+    - oauth2:
+        - release.write
+  parameters:
+    - $ref: ../../../components/parameters/project-id.yaml
+  requestBody:
+    required: false
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          properties:
+            expected_version:
+              description: Undo only while this version is live.
+              $ref: ../../../components/schemas/release-id.yaml
+  responses:
+    '200':
+      description: The login config live after the undo.
+      content:
+        application/json:
+          schema:
+            $ref: ../login-config.yaml
+    default:
+      $ref: undoLoginConfig-error-response.yaml

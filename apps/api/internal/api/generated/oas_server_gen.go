@@ -32,9 +32,9 @@ type Handler interface {
 	// URL with no wildcard. A `preview` pattern may include a single DNS-label wildcard.
 	//
 	// While the project has no patterns, it admits no origin except a loopback origin, so the first
-	// pattern you add opens it to the origins that pattern matches. Admitting an origin is not serving it:
-	// a new `primary` origin answers `rel.not_deployed` until the next deploy to primary
-	// (`zitadel deploy`).
+	// pattern you add opens it to the origins that pattern matches. A new `primary` origin serves the
+	// project's login config as soon as the call returns; a `preview` origin serves nothing until
+	// something is deployed to it.
 	//
 	// Adding a pattern that already exists with the same kind is idempotent and answers `201` with the
 	// stored origin. If the pattern exists with the other kind, the request is refused with
@@ -43,6 +43,31 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/origins
 	AddProjectOrigin(ctx context.Context, req *ProjectOrigin, params AddProjectOriginParams) (AddProjectOriginRes, error)
+	// ApplyLoginConfig implements applyLoginConfig operation.
+	//
+	// Changes the project's login config and makes it live on every origin of the project, in one call.
+	// There is no build and no deploy step.
+	//
+	// Send only what changes. Each resource in `set` replaces the live resource of the same kind and
+	// handle (a schema's `objectType`, a flow's `name`, an identity provider's or application's `slug`, a
+	// policy's `policy`), or adds one. `remove` drops resources. Everything else stays as it is live.
+	// Resources reference each other by handle: a flow names its user schema by `objectType`, a flow step
+	// offers identity providers by `slug`.
+	//
+	// The whole config is checked before anything goes live, as one: a flow against the schema it names,
+	// every reference against what it names. A failure answers `400` with `rel.invalid` and changes
+	// nothing that serves; `details.resources` lists each resource that failed.
+	//
+	// Pass `expected_version` to apply only on top of the version you read. A config identical to the live
+	// one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
+	// (`POST /login_config/undo`).
+	//
+	// Applying writes revisions, so besides `release.write` it needs the write scope of every kind `set`
+	// carries: `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`,
+	// `application.write`, `policy.write` and `oauth_settings.write`.
+	//
+	// PUT /login_config
+	ApplyLoginConfig(ctx context.Context, req *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (ApplyLoginConfigRes, error)
 	// BuildRelease implements buildRelease operation.
 	//
 	// Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
@@ -875,6 +900,17 @@ type Handler interface {
 	//
 	// GET /livez
 	GetLive(ctx context.Context) (GetLiveRes, error)
+	// GetLoginConfig implements getLoginConfig operation.
+	//
+	// Returns the project's live login config: its version, the origins it is live on and the resources it
+	// holds, each with the revision live.
+	//
+	// A project created with default settings has a login config from the start: the default user schema,
+	// the default flow (sign-in and sign-up with email and password), the recommended password policy and
+	// the sign-up protection.
+	//
+	// GET /login_config
+	GetLoginConfig(ctx context.Context, params GetLoginConfigParams) (GetLoginConfigRes, error)
 	// GetMyPasswordState implements getMyPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
@@ -2129,6 +2165,16 @@ type Handler interface {
 	//
 	// POST /flows/{flow_id}/submit
 	SubmitFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
+	// UndoLoginConfig implements undoLoginConfig operation.
+	//
+	// Makes the login config live before the current one live again, on every origin of the project.
+	// Undoing twice goes back two changes; a change that only served the same config on a new origin is no
+	// change of its own.
+	//
+	// Pass `expected_version` to undo only while the version you read is live.
+	//
+	// POST /login_config/undo
+	UndoLoginConfig(ctx context.Context, req OptUndoLoginConfigReq, params UndoLoginConfigParams) (UndoLoginConfigRes, error)
 	// UpdateMyUser implements updateMyUser operation.
 	//
 	// Partially updates the caller's own schema-defined attributes. The merged result is validated against

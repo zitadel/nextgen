@@ -102,6 +102,13 @@ tags:
       A policy holds the settings an operation is checked against, such as a
       password policy's minimum length. A project publishes them per guarded
       operation, and every publish is an immutable revision.
+  - name: Login Config
+    description: |
+      A project's login config: its user schemas, flows, branding, identity
+      providers, applications, policies and OAuth settings, as one document
+      that is live the moment it is applied. Read it, apply a change, undo
+      the last change. There is no release to build and no deployment to
+      make.
   - name: Releases
     description: |
       A release is a snapshot of a project's configuration: one revision of
@@ -325,6 +332,10 @@ paths:
     $ref: endpoints/policies/by_id/revisions/methods.yaml
   /policies/revisions/{revision_id}:
     $ref: endpoints/policies/revisions/by_id/methods.yaml
+  /login_config:
+    $ref: endpoints/login_config/methods.yaml
+  /login_config/undo:
+    $ref: endpoints/login_config/undo/methods.yaml
   /releases:
     $ref: endpoints/releases/methods.yaml
   /releases/build:

@@ -72,7 +72,11 @@ describe("watchPageViews", () => {
   it("reports a detail page without its id", async () => {
     const { router, send } = await watched("/users");
 
-    await router.navigate({ to: "/users/$userId", params: { userId: "user_secret" } });
+    // The spec's own route tree, not the console's registered one.
+    await router.navigate({
+      to: "/users/$userId" as never,
+      params: { userId: "user_secret" } as never,
+    });
 
     expect(send).toHaveBeenLastCalledWith("viewed_page", {
       page: "/users/$userId",
@@ -98,7 +102,7 @@ describe("watchPageViews", () => {
   it("sends nothing when only the search changes", async () => {
     const { router, send } = await watched("/users");
 
-    await router.navigate({ to: "/users", search: { q: "ada" } });
+    await router.navigate({ to: "/users" as never, search: { q: "ada" } as never });
 
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -116,7 +120,7 @@ describe("watchPageViews", () => {
     const { router, send, stop } = await watched("/users");
 
     stop();
-    await router.navigate({ to: "/branding" });
+    await router.navigate({ to: "/branding" as never });
 
     expect(send).toHaveBeenCalledTimes(1);
   });

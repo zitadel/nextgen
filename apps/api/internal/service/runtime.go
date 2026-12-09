@@ -142,12 +142,11 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 	if dep != nil {
 		return r.finish(ctx, project, matched.origin, matched.pattern, "origin", dep)
 	}
-	message := "nothing is deployed to " + matched.origin + "; run zitadel deploy"
+	message := "the project has no login config live on " + matched.origin + "; apply one with applyLoginConfig"
 	if matched.pattern == "" {
-		// A loopback origin the project does not list: no deployment can name
-		// it until it is a primary origin.
-		message = "nothing is deployed to " + matched.origin + "; add it with zitadel origin add " +
-			matched.origin + " --kind primary, then run zitadel deploy"
+		// A loopback origin the project does not list: no login config is
+		// live on it until it is a primary origin.
+		message = "the project does not list " + matched.origin + "; add it with addProjectOrigin (kind primary), and its login config is live there at once"
 	}
 	return nil, domain.ErrReleaseNotDeployed(map[string]string{"origin": matched.origin}).
 		WithMessage(message)

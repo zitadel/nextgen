@@ -1,5 +1,6 @@
 get:
   operationId: getReady
+  x-zitadel-surface: runtime
   tags:
     - System
   summary: Check the server's readiness

@@ -1,5 +1,6 @@
 get:
   operationId: getRelease
+  x-zitadel-surface: engine
   x-zitadel-cli: release get
   summary: Get a release by ID
   description: |

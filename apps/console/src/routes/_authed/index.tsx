@@ -1,64 +1,86 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Boxes, LayoutGrid } from "lucide-react";
 
-import { DETAIL_BODY, DETAIL_STACK, DetailHeader } from "@/components/detail-page";
-import { Page } from "@/components/layout";
-import { loadProjectOverview } from "@/features/overview/api";
-import { ProductionCard } from "@/features/overview/components/production-card";
-import { RecentActivityCard } from "@/features/overview/components/recent-activity-card";
-import { primaryHost } from "@/features/projects/model";
-import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
-import { formatDate } from "@/lib/date";
+import { api } from "@/api/zitadel";
+import { consoleSessionProject } from "@/auth/session";
+import { Card } from "@/components/ui/card";
+import { CopyButton } from "@/components/ui/copy-button";
 
 /**
- * Overview: the project's landing, and the first row of its sidebar, where
- * Projects stands above every project (D35). As Vercel's project Overview, it
- * says what the project is and what it is doing, and hands each part over to
- * the screen it summarizes: what the primary origins serve now (Deployments)
- * and the newest audit events (Events).
- *
- * It holds no figures: the API's lists return pages, with no count or
- * aggregate behind them (D5). Every block here is a read a screen already
- * makes, cut short.
- *
- * `/` is where sign-in, `zitadel console`, the logo of a project and the claim
- * flow's "Open the console" land, and where choosing a project goes when no
- * screen was asked for. With no project selected and several to choose from,
- * the `_authed` guard sends `/` to Projects itself rather than by way of
- * "Continue to Overview": arriving at the console asked for no screen (D22).
+ * Home: where sign-in lands. Zitadel is run by an agent over MCP, so this
+ * page says where the MCP endpoint is and lists the person's projects; it
+ * changes nothing itself.
  */
 export const Route = createFileRoute("/_authed/")({
-  // First: the project's own page, in the slot Projects holds above it.
-  staticData: {
-    view: "none",
-    scope: "project",
-    nav: { label: "Overview", order: 1, icon: LayoutGrid },
+  staticData: { view: "none" },
+  loader: async () => {
+    const page = await api.listMyProjects({
+      exclude_platform: true,
+      limit: 50,
+      ...consoleSessionProject(),
+    });
+    return { projects: page.projects ?? [] };
   },
-  loaderDeps: projectScopeDeps,
-  loader: ({ deps }) => loadProjectOverview(requireProjectScope(deps.project)),
-  component: OverviewScreen,
+  component: HomeScreen,
 });
 
-function OverviewScreen() {
-  const { project, live, activity } = Route.useLoaderData();
+/** The MCP endpoint of the server that serves this page. */
+function mcpEndpoint(): string {
+  return `${window.location.origin}/api/v1/mcp`;
+}
+
+function HomeScreen() {
+  const { projects } = Route.useLoaderData();
+  const endpoint = mcpEndpoint();
+  const claudeCode = `claude mcp add --transport http zitadel ${endpoint}`;
 
   return (
-    <Page>
-      <DetailHeader
-        icon={Boxes}
-        title={project.name}
-        // The site the project signs people into, as Projects names it (D21).
-        subtitle={primaryHost(project.origins)}
-        meta={[
-          { label: "Project ID", value: project.id, copyable: true },
-          { label: "Created", value: formatDate(project.created_at) },
-        ]}
-      />
+    <>
+      <section className="flex flex-col gap-2">
+        <h1 className="font-serif text-2xl text-foreground">Run Zitadel from your agent</h1>
+        <p className="text-muted-foreground text-sm">
+          Projects, sign-in, users and events are managed through the Zitadel MCP server. Connect
+          your agent, sign in as yourself when it asks, and tell it what you need, such as
+          &ldquo;add sign-up and sign-in to my Next.js app&rdquo;.
+        </p>
+      </section>
 
-      <div className={`${DETAIL_BODY} ${DETAIL_STACK}`}>
-        <ProductionCard live={live} />
-        <RecentActivityCard activity={activity} />
-      </div>
-    </Page>
+      <Card className="flex flex-col gap-3 p-5">
+        <h2 className="font-medium text-foreground text-sm">MCP endpoint</h2>
+        <div className="flex items-center gap-2">
+          <code className="flex-1 truncate rounded bg-muted px-2 py-1 text-sm">{endpoint}</code>
+          <CopyButton value={endpoint} label="Copy the MCP endpoint" />
+        </div>
+        <h2 className="font-medium text-foreground text-sm">Claude Code</h2>
+        <div className="flex items-center gap-2">
+          <code className="flex-1 truncate rounded bg-muted px-2 py-1 text-sm">{claudeCode}</code>
+          <CopyButton value={claudeCode} label="Copy the command" />
+        </div>
+        <p className="text-muted-foreground text-xs">
+          Any client that speaks MCP over HTTP connects the same way. It signs you in here and asks
+          you to allow what it may do; you can disconnect it under Account.
+        </p>
+      </Card>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-medium text-foreground text-sm">Your projects</h2>
+        {projects.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            None yet. Ask your agent to create one for your app.
+          </p>
+        ) : (
+          <ul className="flex flex-col divide-y rounded-md border">
+            {projects.map((project) => (
+              <li
+                key={project.id}
+                className="flex items-center justify-between gap-4 px-4 py-3 text-sm"
+              >
+                <span className="text-foreground">{project.name}</span>
+                <code className="text-muted-foreground text-xs">{project.id}</code>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
   );
 }

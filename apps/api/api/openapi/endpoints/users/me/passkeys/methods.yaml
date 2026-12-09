@@ -1,5 +1,6 @@
 get:
   operationId: listMyPasskeys
+  x-zitadel-surface: runtime
   x-zitadel-self: true
   summary: List my passkeys
   description: |

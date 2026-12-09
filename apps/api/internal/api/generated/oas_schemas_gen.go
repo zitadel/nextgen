@@ -545,8 +545,15 @@ type AddProjectOriginErrorResponse struct {
 	AuthCsrfInvalid        AuthCsrfInvalid
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
+	DepConflict            DepConflict
+	DepInvalid             DepInvalid
+	DepNotFound            DepNotFound
+	DepVariablesMissing    DepVariablesMissing
+	DepVariablesNotSecret  DepVariablesNotSecret
 	EvtInvalid             EvtInvalid
+	VarDecryptionFailed    VarDecryptionFailed
 	Internal               Internal
+	RelLoginConfigConflict RelLoginConfigConflict
 	NotImplemented         NotImplemented
 	OriginInvalid          OriginInvalid
 	OriginKindConflict     OriginKindConflict
@@ -555,8 +562,12 @@ type AddProjectOriginErrorResponse struct {
 	OriginPrimaryNotExact  OriginPrimaryNotExact
 	ProjMissingID          ProjMissingID
 	ProjNotFound           ProjNotFound
+	ProjOriginNotAllowed   ProjOriginNotAllowed
+	RelNotFound            RelNotFound
+	RelRevoked             RelRevoked
 	ReqInvalid             ReqInvalid
 	Unavailable            Unavailable
+	VarDocumentTooDeep     VarDocumentTooDeep
 }
 
 // AddProjectOriginErrorResponseType is oneOf type of AddProjectOriginErrorResponse.
@@ -567,8 +578,15 @@ const (
 	AuthCsrfInvalidAddProjectOriginErrorResponse        AddProjectOriginErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientAddProjectOriginErrorResponse  AddProjectOriginErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedAddProjectOriginErrorResponse       AddProjectOriginErrorResponseType = "auth.unauthorized"
+	DepConflictAddProjectOriginErrorResponse            AddProjectOriginErrorResponseType = "dep.conflict"
+	DepInvalidAddProjectOriginErrorResponse             AddProjectOriginErrorResponseType = "dep.invalid"
+	DepNotFoundAddProjectOriginErrorResponse            AddProjectOriginErrorResponseType = "dep.not_found"
+	DepVariablesMissingAddProjectOriginErrorResponse    AddProjectOriginErrorResponseType = "dep.variables_missing"
+	DepVariablesNotSecretAddProjectOriginErrorResponse  AddProjectOriginErrorResponseType = "dep.variables_not_secret"
 	EvtInvalidAddProjectOriginErrorResponse             AddProjectOriginErrorResponseType = "evt.invalid"
+	VarDecryptionFailedAddProjectOriginErrorResponse    AddProjectOriginErrorResponseType = "var.decryption_failed"
 	InternalAddProjectOriginErrorResponse               AddProjectOriginErrorResponseType = "internal"
+	RelLoginConfigConflictAddProjectOriginErrorResponse AddProjectOriginErrorResponseType = "rel.login_config_conflict"
 	NotImplementedAddProjectOriginErrorResponse         AddProjectOriginErrorResponseType = "not_implemented"
 	OriginInvalidAddProjectOriginErrorResponse          AddProjectOriginErrorResponseType = "origin.invalid"
 	OriginKindConflictAddProjectOriginErrorResponse     AddProjectOriginErrorResponseType = "origin.kind_conflict"
@@ -577,8 +595,12 @@ const (
 	OriginPrimaryNotExactAddProjectOriginErrorResponse  AddProjectOriginErrorResponseType = "origin.primary_not_exact"
 	ProjMissingIDAddProjectOriginErrorResponse          AddProjectOriginErrorResponseType = "proj.missing_id"
 	ProjNotFoundAddProjectOriginErrorResponse           AddProjectOriginErrorResponseType = "proj.not_found"
+	ProjOriginNotAllowedAddProjectOriginErrorResponse   AddProjectOriginErrorResponseType = "proj.origin_not_allowed"
+	RelNotFoundAddProjectOriginErrorResponse            AddProjectOriginErrorResponseType = "rel.not_found"
+	RelRevokedAddProjectOriginErrorResponse             AddProjectOriginErrorResponseType = "rel.revoked"
 	ReqInvalidAddProjectOriginErrorResponse             AddProjectOriginErrorResponseType = "req.invalid"
 	UnavailableAddProjectOriginErrorResponse            AddProjectOriginErrorResponseType = "unavailable"
+	VarDocumentTooDeepAddProjectOriginErrorResponse     AddProjectOriginErrorResponseType = "var.document_too_deep"
 )
 
 // IsAuthCsrfInvalid reports whether AddProjectOriginErrorResponse is AuthCsrfInvalid.
@@ -596,14 +618,49 @@ func (s AddProjectOriginErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedAddProjectOriginErrorResponse
 }
 
+// IsDepConflict reports whether AddProjectOriginErrorResponse is DepConflict.
+func (s AddProjectOriginErrorResponse) IsDepConflict() bool {
+	return s.Type == DepConflictAddProjectOriginErrorResponse
+}
+
+// IsDepInvalid reports whether AddProjectOriginErrorResponse is DepInvalid.
+func (s AddProjectOriginErrorResponse) IsDepInvalid() bool {
+	return s.Type == DepInvalidAddProjectOriginErrorResponse
+}
+
+// IsDepNotFound reports whether AddProjectOriginErrorResponse is DepNotFound.
+func (s AddProjectOriginErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundAddProjectOriginErrorResponse
+}
+
+// IsDepVariablesMissing reports whether AddProjectOriginErrorResponse is DepVariablesMissing.
+func (s AddProjectOriginErrorResponse) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingAddProjectOriginErrorResponse
+}
+
+// IsDepVariablesNotSecret reports whether AddProjectOriginErrorResponse is DepVariablesNotSecret.
+func (s AddProjectOriginErrorResponse) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretAddProjectOriginErrorResponse
+}
+
 // IsEvtInvalid reports whether AddProjectOriginErrorResponse is EvtInvalid.
 func (s AddProjectOriginErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidAddProjectOriginErrorResponse
 }
 
+// IsVarDecryptionFailed reports whether AddProjectOriginErrorResponse is VarDecryptionFailed.
+func (s AddProjectOriginErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedAddProjectOriginErrorResponse
+}
+
 // IsInternal reports whether AddProjectOriginErrorResponse is Internal.
 func (s AddProjectOriginErrorResponse) IsInternal() bool {
 	return s.Type == InternalAddProjectOriginErrorResponse
+}
+
+// IsRelLoginConfigConflict reports whether AddProjectOriginErrorResponse is RelLoginConfigConflict.
+func (s AddProjectOriginErrorResponse) IsRelLoginConfigConflict() bool {
+	return s.Type == RelLoginConfigConflictAddProjectOriginErrorResponse
 }
 
 // IsNotImplemented reports whether AddProjectOriginErrorResponse is NotImplemented.
@@ -646,6 +703,21 @@ func (s AddProjectOriginErrorResponse) IsProjNotFound() bool {
 	return s.Type == ProjNotFoundAddProjectOriginErrorResponse
 }
 
+// IsProjOriginNotAllowed reports whether AddProjectOriginErrorResponse is ProjOriginNotAllowed.
+func (s AddProjectOriginErrorResponse) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedAddProjectOriginErrorResponse
+}
+
+// IsRelNotFound reports whether AddProjectOriginErrorResponse is RelNotFound.
+func (s AddProjectOriginErrorResponse) IsRelNotFound() bool {
+	return s.Type == RelNotFoundAddProjectOriginErrorResponse
+}
+
+// IsRelRevoked reports whether AddProjectOriginErrorResponse is RelRevoked.
+func (s AddProjectOriginErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedAddProjectOriginErrorResponse
+}
+
 // IsReqInvalid reports whether AddProjectOriginErrorResponse is ReqInvalid.
 func (s AddProjectOriginErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidAddProjectOriginErrorResponse
@@ -654,6 +726,11 @@ func (s AddProjectOriginErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether AddProjectOriginErrorResponse is Unavailable.
 func (s AddProjectOriginErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableAddProjectOriginErrorResponse
+}
+
+// IsVarDocumentTooDeep reports whether AddProjectOriginErrorResponse is VarDocumentTooDeep.
+func (s AddProjectOriginErrorResponse) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepAddProjectOriginErrorResponse
 }
 
 // SetAuthCsrfInvalid sets AddProjectOriginErrorResponse to AuthCsrfInvalid.
@@ -719,6 +796,111 @@ func NewAuthUnauthorizedAddProjectOriginErrorResponse(v AuthUnauthorized) AddPro
 	return s
 }
 
+// SetDepConflict sets AddProjectOriginErrorResponse to DepConflict.
+func (s *AddProjectOriginErrorResponse) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictAddProjectOriginErrorResponse
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if AddProjectOriginErrorResponse is DepConflict.
+func (s AddProjectOriginErrorResponse) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from DepConflict.
+func NewDepConflictAddProjectOriginErrorResponse(v DepConflict) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetDepConflict(v)
+	return s
+}
+
+// SetDepInvalid sets AddProjectOriginErrorResponse to DepInvalid.
+func (s *AddProjectOriginErrorResponse) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidAddProjectOriginErrorResponse
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if AddProjectOriginErrorResponse is DepInvalid.
+func (s AddProjectOriginErrorResponse) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from DepInvalid.
+func NewDepInvalidAddProjectOriginErrorResponse(v DepInvalid) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepNotFound sets AddProjectOriginErrorResponse to DepNotFound.
+func (s *AddProjectOriginErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundAddProjectOriginErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if AddProjectOriginErrorResponse is DepNotFound.
+func (s AddProjectOriginErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from DepNotFound.
+func NewDepNotFoundAddProjectOriginErrorResponse(v DepNotFound) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetDepVariablesMissing sets AddProjectOriginErrorResponse to DepVariablesMissing.
+func (s *AddProjectOriginErrorResponse) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingAddProjectOriginErrorResponse
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if AddProjectOriginErrorResponse is DepVariablesMissing.
+func (s AddProjectOriginErrorResponse) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from DepVariablesMissing.
+func NewDepVariablesMissingAddProjectOriginErrorResponse(v DepVariablesMissing) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets AddProjectOriginErrorResponse to DepVariablesNotSecret.
+func (s *AddProjectOriginErrorResponse) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretAddProjectOriginErrorResponse
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if AddProjectOriginErrorResponse is DepVariablesNotSecret.
+func (s AddProjectOriginErrorResponse) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from DepVariablesNotSecret.
+func NewDepVariablesNotSecretAddProjectOriginErrorResponse(v DepVariablesNotSecret) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetDepVariablesNotSecret(v)
+	return s
+}
+
 // SetEvtInvalid sets AddProjectOriginErrorResponse to EvtInvalid.
 func (s *AddProjectOriginErrorResponse) SetEvtInvalid(v EvtInvalid) {
 	s.Type = EvtInvalidAddProjectOriginErrorResponse
@@ -740,6 +922,27 @@ func NewEvtInvalidAddProjectOriginErrorResponse(v EvtInvalid) AddProjectOriginEr
 	return s
 }
 
+// SetVarDecryptionFailed sets AddProjectOriginErrorResponse to VarDecryptionFailed.
+func (s *AddProjectOriginErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedAddProjectOriginErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if AddProjectOriginErrorResponse is VarDecryptionFailed.
+func (s AddProjectOriginErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedAddProjectOriginErrorResponse(v VarDecryptionFailed) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
 // SetInternal sets AddProjectOriginErrorResponse to Internal.
 func (s *AddProjectOriginErrorResponse) SetInternal(v Internal) {
 	s.Type = InternalAddProjectOriginErrorResponse
@@ -758,6 +961,27 @@ func (s AddProjectOriginErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalAddProjectOriginErrorResponse(v Internal) AddProjectOriginErrorResponse {
 	var s AddProjectOriginErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetRelLoginConfigConflict sets AddProjectOriginErrorResponse to RelLoginConfigConflict.
+func (s *AddProjectOriginErrorResponse) SetRelLoginConfigConflict(v RelLoginConfigConflict) {
+	s.Type = RelLoginConfigConflictAddProjectOriginErrorResponse
+	s.RelLoginConfigConflict = v
+}
+
+// GetRelLoginConfigConflict returns RelLoginConfigConflict and true boolean if AddProjectOriginErrorResponse is RelLoginConfigConflict.
+func (s AddProjectOriginErrorResponse) GetRelLoginConfigConflict() (v RelLoginConfigConflict, ok bool) {
+	if !s.IsRelLoginConfigConflict() {
+		return v, false
+	}
+	return s.RelLoginConfigConflict, true
+}
+
+// NewRelLoginConfigConflictAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from RelLoginConfigConflict.
+func NewRelLoginConfigConflictAddProjectOriginErrorResponse(v RelLoginConfigConflict) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetRelLoginConfigConflict(v)
 	return s
 }
 
@@ -929,6 +1153,69 @@ func NewProjNotFoundAddProjectOriginErrorResponse(v ProjNotFound) AddProjectOrig
 	return s
 }
 
+// SetProjOriginNotAllowed sets AddProjectOriginErrorResponse to ProjOriginNotAllowed.
+func (s *AddProjectOriginErrorResponse) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedAddProjectOriginErrorResponse
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if AddProjectOriginErrorResponse is ProjOriginNotAllowed.
+func (s AddProjectOriginErrorResponse) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedAddProjectOriginErrorResponse(v ProjOriginNotAllowed) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetRelNotFound sets AddProjectOriginErrorResponse to RelNotFound.
+func (s *AddProjectOriginErrorResponse) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundAddProjectOriginErrorResponse
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if AddProjectOriginErrorResponse is RelNotFound.
+func (s AddProjectOriginErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from RelNotFound.
+func NewRelNotFoundAddProjectOriginErrorResponse(v RelNotFound) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelRevoked sets AddProjectOriginErrorResponse to RelRevoked.
+func (s *AddProjectOriginErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedAddProjectOriginErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if AddProjectOriginErrorResponse is RelRevoked.
+func (s AddProjectOriginErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from RelRevoked.
+func NewRelRevokedAddProjectOriginErrorResponse(v RelRevoked) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetRelRevoked(v)
+	return s
+}
+
 // SetReqInvalid sets AddProjectOriginErrorResponse to ReqInvalid.
 func (s *AddProjectOriginErrorResponse) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidAddProjectOriginErrorResponse
@@ -968,6 +1255,27 @@ func (s AddProjectOriginErrorResponse) GetUnavailable() (v Unavailable, ok bool)
 func NewUnavailableAddProjectOriginErrorResponse(v Unavailable) AddProjectOriginErrorResponse {
 	var s AddProjectOriginErrorResponse
 	s.SetUnavailable(v)
+	return s
+}
+
+// SetVarDocumentTooDeep sets AddProjectOriginErrorResponse to VarDocumentTooDeep.
+func (s *AddProjectOriginErrorResponse) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepAddProjectOriginErrorResponse
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if AddProjectOriginErrorResponse is VarDocumentTooDeep.
+func (s AddProjectOriginErrorResponse) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepAddProjectOriginErrorResponse returns new AddProjectOriginErrorResponse from VarDocumentTooDeep.
+func NewVarDocumentTooDeepAddProjectOriginErrorResponse(v VarDocumentTooDeep) AddProjectOriginErrorResponse {
+	var s AddProjectOriginErrorResponse
+	s.SetVarDocumentTooDeep(v)
 	return s
 }
 
@@ -3641,6 +3949,1277 @@ func (s *ApplicationUpdatedEventDelegationType) UnmarshalText(data []byte) error
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// ApplyLoginConfigErrorResponse represents sum type.
+type ApplyLoginConfigErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     ApplyLoginConfigErrorResponseType
+	AppFieldImmutable        AppFieldImmutable
+	AppInvalid               AppInvalid
+	AppRegistered            AppRegistered
+	AppRevisionConflict      AppRevisionConflict
+	AuthScopeInsufficient    AuthScopeInsufficient
+	AuthUnauthorized         AuthUnauthorized
+	DepConflict              DepConflict
+	DepInvalid               DepInvalid
+	DepNotFound              DepNotFound
+	DepVariablesMissing      DepVariablesMissing
+	DepVariablesNotSecret    DepVariablesNotSecret
+	EvtInvalid               EvtInvalid
+	VarDecryptionFailed      VarDecryptionFailed
+	FlowdefInvalid           FlowdefInvalid
+	IdpFieldImmutable        IdpFieldImmutable
+	IdpNotFound              IdpNotFound
+	Internal                 Internal
+	SchFetchDenied           SchFetchDenied
+	SchFetchDowngrade        SchFetchDowngrade
+	SchFetchTimeout          SchFetchTimeout
+	SchFetchTooLarge         SchFetchTooLarge
+	SchFetchTooManyRedirects SchFetchTooManyRedirects
+	SchNotFound              SchNotFound
+	RelLoginConfigConflict   RelLoginConfigConflict
+	NotImplemented           NotImplemented
+	PolInvalid               PolInvalid
+	PolRevisionConflict      PolRevisionConflict
+	ProjNotFound             ProjNotFound
+	ProjOriginNotAllowed     ProjOriginNotAllowed
+	RelInvalid               RelInvalid
+	RelNotFound              RelNotFound
+	RelPermissionDenied      RelPermissionDenied
+	RelProjectNotFound       RelProjectNotFound
+	RelRevisionNotFound      RelRevisionNotFound
+	RelRevisionUnpinnable    RelRevisionUnpinnable
+	RelRevoked               RelRevoked
+	RelUnresolvedReference   RelUnresolvedReference
+	ReqInvalid               ReqInvalid
+	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
+	Unavailable              Unavailable
+	VarDocumentTooDeep       VarDocumentTooDeep
+}
+
+// ApplyLoginConfigErrorResponseType is oneOf type of ApplyLoginConfigErrorResponse.
+type ApplyLoginConfigErrorResponseType string
+
+// Possible values for ApplyLoginConfigErrorResponseType.
+const (
+	AppFieldImmutableApplyLoginConfigErrorResponse        ApplyLoginConfigErrorResponseType = "app.field_immutable"
+	AppInvalidApplyLoginConfigErrorResponse               ApplyLoginConfigErrorResponseType = "app.invalid"
+	AppRegisteredApplyLoginConfigErrorResponse            ApplyLoginConfigErrorResponseType = "app.registered"
+	AppRevisionConflictApplyLoginConfigErrorResponse      ApplyLoginConfigErrorResponseType = "app.revision_conflict"
+	AuthScopeInsufficientApplyLoginConfigErrorResponse    ApplyLoginConfigErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedApplyLoginConfigErrorResponse         ApplyLoginConfigErrorResponseType = "auth.unauthorized"
+	DepConflictApplyLoginConfigErrorResponse              ApplyLoginConfigErrorResponseType = "dep.conflict"
+	DepInvalidApplyLoginConfigErrorResponse               ApplyLoginConfigErrorResponseType = "dep.invalid"
+	DepNotFoundApplyLoginConfigErrorResponse              ApplyLoginConfigErrorResponseType = "dep.not_found"
+	DepVariablesMissingApplyLoginConfigErrorResponse      ApplyLoginConfigErrorResponseType = "dep.variables_missing"
+	DepVariablesNotSecretApplyLoginConfigErrorResponse    ApplyLoginConfigErrorResponseType = "dep.variables_not_secret"
+	EvtInvalidApplyLoginConfigErrorResponse               ApplyLoginConfigErrorResponseType = "evt.invalid"
+	VarDecryptionFailedApplyLoginConfigErrorResponse      ApplyLoginConfigErrorResponseType = "var.decryption_failed"
+	FlowdefInvalidApplyLoginConfigErrorResponse           ApplyLoginConfigErrorResponseType = "flowdef.invalid"
+	IdpFieldImmutableApplyLoginConfigErrorResponse        ApplyLoginConfigErrorResponseType = "idp.field_immutable"
+	IdpNotFoundApplyLoginConfigErrorResponse              ApplyLoginConfigErrorResponseType = "idp.not_found"
+	InternalApplyLoginConfigErrorResponse                 ApplyLoginConfigErrorResponseType = "internal"
+	SchFetchDeniedApplyLoginConfigErrorResponse           ApplyLoginConfigErrorResponseType = "sch.fetch_denied"
+	SchFetchDowngradeApplyLoginConfigErrorResponse        ApplyLoginConfigErrorResponseType = "sch.fetch_downgrade"
+	SchFetchTimeoutApplyLoginConfigErrorResponse          ApplyLoginConfigErrorResponseType = "sch.fetch_timeout"
+	SchFetchTooLargeApplyLoginConfigErrorResponse         ApplyLoginConfigErrorResponseType = "sch.fetch_too_large"
+	SchFetchTooManyRedirectsApplyLoginConfigErrorResponse ApplyLoginConfigErrorResponseType = "sch.fetch_too_many_redirects"
+	SchNotFoundApplyLoginConfigErrorResponse              ApplyLoginConfigErrorResponseType = "sch.not_found"
+	RelLoginConfigConflictApplyLoginConfigErrorResponse   ApplyLoginConfigErrorResponseType = "rel.login_config_conflict"
+	NotImplementedApplyLoginConfigErrorResponse           ApplyLoginConfigErrorResponseType = "not_implemented"
+	PolInvalidApplyLoginConfigErrorResponse               ApplyLoginConfigErrorResponseType = "pol.invalid"
+	PolRevisionConflictApplyLoginConfigErrorResponse      ApplyLoginConfigErrorResponseType = "pol.revision_conflict"
+	ProjNotFoundApplyLoginConfigErrorResponse             ApplyLoginConfigErrorResponseType = "proj.not_found"
+	ProjOriginNotAllowedApplyLoginConfigErrorResponse     ApplyLoginConfigErrorResponseType = "proj.origin_not_allowed"
+	RelInvalidApplyLoginConfigErrorResponse               ApplyLoginConfigErrorResponseType = "rel.invalid"
+	RelNotFoundApplyLoginConfigErrorResponse              ApplyLoginConfigErrorResponseType = "rel.not_found"
+	RelPermissionDeniedApplyLoginConfigErrorResponse      ApplyLoginConfigErrorResponseType = "rel.permission_denied"
+	RelProjectNotFoundApplyLoginConfigErrorResponse       ApplyLoginConfigErrorResponseType = "rel.project_not_found"
+	RelRevisionNotFoundApplyLoginConfigErrorResponse      ApplyLoginConfigErrorResponseType = "rel.revision_not_found"
+	RelRevisionUnpinnableApplyLoginConfigErrorResponse    ApplyLoginConfigErrorResponseType = "rel.revision_unpinnable"
+	RelRevokedApplyLoginConfigErrorResponse               ApplyLoginConfigErrorResponseType = "rel.revoked"
+	RelUnresolvedReferenceApplyLoginConfigErrorResponse   ApplyLoginConfigErrorResponseType = "rel.unresolved_reference"
+	ReqInvalidApplyLoginConfigErrorResponse               ApplyLoginConfigErrorResponseType = "req.invalid"
+	FlowdefSchemaFetchFailedApplyLoginConfigErrorResponse ApplyLoginConfigErrorResponseType = "flowdef.schema_fetch_failed"
+	UnavailableApplyLoginConfigErrorResponse              ApplyLoginConfigErrorResponseType = "unavailable"
+	VarDocumentTooDeepApplyLoginConfigErrorResponse       ApplyLoginConfigErrorResponseType = "var.document_too_deep"
+)
+
+// IsAppFieldImmutable reports whether ApplyLoginConfigErrorResponse is AppFieldImmutable.
+func (s ApplyLoginConfigErrorResponse) IsAppFieldImmutable() bool {
+	return s.Type == AppFieldImmutableApplyLoginConfigErrorResponse
+}
+
+// IsAppInvalid reports whether ApplyLoginConfigErrorResponse is AppInvalid.
+func (s ApplyLoginConfigErrorResponse) IsAppInvalid() bool {
+	return s.Type == AppInvalidApplyLoginConfigErrorResponse
+}
+
+// IsAppRegistered reports whether ApplyLoginConfigErrorResponse is AppRegistered.
+func (s ApplyLoginConfigErrorResponse) IsAppRegistered() bool {
+	return s.Type == AppRegisteredApplyLoginConfigErrorResponse
+}
+
+// IsAppRevisionConflict reports whether ApplyLoginConfigErrorResponse is AppRevisionConflict.
+func (s ApplyLoginConfigErrorResponse) IsAppRevisionConflict() bool {
+	return s.Type == AppRevisionConflictApplyLoginConfigErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether ApplyLoginConfigErrorResponse is AuthScopeInsufficient.
+func (s ApplyLoginConfigErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientApplyLoginConfigErrorResponse
+}
+
+// IsAuthUnauthorized reports whether ApplyLoginConfigErrorResponse is AuthUnauthorized.
+func (s ApplyLoginConfigErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedApplyLoginConfigErrorResponse
+}
+
+// IsDepConflict reports whether ApplyLoginConfigErrorResponse is DepConflict.
+func (s ApplyLoginConfigErrorResponse) IsDepConflict() bool {
+	return s.Type == DepConflictApplyLoginConfigErrorResponse
+}
+
+// IsDepInvalid reports whether ApplyLoginConfigErrorResponse is DepInvalid.
+func (s ApplyLoginConfigErrorResponse) IsDepInvalid() bool {
+	return s.Type == DepInvalidApplyLoginConfigErrorResponse
+}
+
+// IsDepNotFound reports whether ApplyLoginConfigErrorResponse is DepNotFound.
+func (s ApplyLoginConfigErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundApplyLoginConfigErrorResponse
+}
+
+// IsDepVariablesMissing reports whether ApplyLoginConfigErrorResponse is DepVariablesMissing.
+func (s ApplyLoginConfigErrorResponse) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingApplyLoginConfigErrorResponse
+}
+
+// IsDepVariablesNotSecret reports whether ApplyLoginConfigErrorResponse is DepVariablesNotSecret.
+func (s ApplyLoginConfigErrorResponse) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretApplyLoginConfigErrorResponse
+}
+
+// IsEvtInvalid reports whether ApplyLoginConfigErrorResponse is EvtInvalid.
+func (s ApplyLoginConfigErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidApplyLoginConfigErrorResponse
+}
+
+// IsVarDecryptionFailed reports whether ApplyLoginConfigErrorResponse is VarDecryptionFailed.
+func (s ApplyLoginConfigErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedApplyLoginConfigErrorResponse
+}
+
+// IsFlowdefInvalid reports whether ApplyLoginConfigErrorResponse is FlowdefInvalid.
+func (s ApplyLoginConfigErrorResponse) IsFlowdefInvalid() bool {
+	return s.Type == FlowdefInvalidApplyLoginConfigErrorResponse
+}
+
+// IsIdpFieldImmutable reports whether ApplyLoginConfigErrorResponse is IdpFieldImmutable.
+func (s ApplyLoginConfigErrorResponse) IsIdpFieldImmutable() bool {
+	return s.Type == IdpFieldImmutableApplyLoginConfigErrorResponse
+}
+
+// IsIdpNotFound reports whether ApplyLoginConfigErrorResponse is IdpNotFound.
+func (s ApplyLoginConfigErrorResponse) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundApplyLoginConfigErrorResponse
+}
+
+// IsInternal reports whether ApplyLoginConfigErrorResponse is Internal.
+func (s ApplyLoginConfigErrorResponse) IsInternal() bool {
+	return s.Type == InternalApplyLoginConfigErrorResponse
+}
+
+// IsSchFetchDenied reports whether ApplyLoginConfigErrorResponse is SchFetchDenied.
+func (s ApplyLoginConfigErrorResponse) IsSchFetchDenied() bool {
+	return s.Type == SchFetchDeniedApplyLoginConfigErrorResponse
+}
+
+// IsSchFetchDowngrade reports whether ApplyLoginConfigErrorResponse is SchFetchDowngrade.
+func (s ApplyLoginConfigErrorResponse) IsSchFetchDowngrade() bool {
+	return s.Type == SchFetchDowngradeApplyLoginConfigErrorResponse
+}
+
+// IsSchFetchTimeout reports whether ApplyLoginConfigErrorResponse is SchFetchTimeout.
+func (s ApplyLoginConfigErrorResponse) IsSchFetchTimeout() bool {
+	return s.Type == SchFetchTimeoutApplyLoginConfigErrorResponse
+}
+
+// IsSchFetchTooLarge reports whether ApplyLoginConfigErrorResponse is SchFetchTooLarge.
+func (s ApplyLoginConfigErrorResponse) IsSchFetchTooLarge() bool {
+	return s.Type == SchFetchTooLargeApplyLoginConfigErrorResponse
+}
+
+// IsSchFetchTooManyRedirects reports whether ApplyLoginConfigErrorResponse is SchFetchTooManyRedirects.
+func (s ApplyLoginConfigErrorResponse) IsSchFetchTooManyRedirects() bool {
+	return s.Type == SchFetchTooManyRedirectsApplyLoginConfigErrorResponse
+}
+
+// IsSchNotFound reports whether ApplyLoginConfigErrorResponse is SchNotFound.
+func (s ApplyLoginConfigErrorResponse) IsSchNotFound() bool {
+	return s.Type == SchNotFoundApplyLoginConfigErrorResponse
+}
+
+// IsRelLoginConfigConflict reports whether ApplyLoginConfigErrorResponse is RelLoginConfigConflict.
+func (s ApplyLoginConfigErrorResponse) IsRelLoginConfigConflict() bool {
+	return s.Type == RelLoginConfigConflictApplyLoginConfigErrorResponse
+}
+
+// IsNotImplemented reports whether ApplyLoginConfigErrorResponse is NotImplemented.
+func (s ApplyLoginConfigErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedApplyLoginConfigErrorResponse
+}
+
+// IsPolInvalid reports whether ApplyLoginConfigErrorResponse is PolInvalid.
+func (s ApplyLoginConfigErrorResponse) IsPolInvalid() bool {
+	return s.Type == PolInvalidApplyLoginConfigErrorResponse
+}
+
+// IsPolRevisionConflict reports whether ApplyLoginConfigErrorResponse is PolRevisionConflict.
+func (s ApplyLoginConfigErrorResponse) IsPolRevisionConflict() bool {
+	return s.Type == PolRevisionConflictApplyLoginConfigErrorResponse
+}
+
+// IsProjNotFound reports whether ApplyLoginConfigErrorResponse is ProjNotFound.
+func (s ApplyLoginConfigErrorResponse) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundApplyLoginConfigErrorResponse
+}
+
+// IsProjOriginNotAllowed reports whether ApplyLoginConfigErrorResponse is ProjOriginNotAllowed.
+func (s ApplyLoginConfigErrorResponse) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedApplyLoginConfigErrorResponse
+}
+
+// IsRelInvalid reports whether ApplyLoginConfigErrorResponse is RelInvalid.
+func (s ApplyLoginConfigErrorResponse) IsRelInvalid() bool {
+	return s.Type == RelInvalidApplyLoginConfigErrorResponse
+}
+
+// IsRelNotFound reports whether ApplyLoginConfigErrorResponse is RelNotFound.
+func (s ApplyLoginConfigErrorResponse) IsRelNotFound() bool {
+	return s.Type == RelNotFoundApplyLoginConfigErrorResponse
+}
+
+// IsRelPermissionDenied reports whether ApplyLoginConfigErrorResponse is RelPermissionDenied.
+func (s ApplyLoginConfigErrorResponse) IsRelPermissionDenied() bool {
+	return s.Type == RelPermissionDeniedApplyLoginConfigErrorResponse
+}
+
+// IsRelProjectNotFound reports whether ApplyLoginConfigErrorResponse is RelProjectNotFound.
+func (s ApplyLoginConfigErrorResponse) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundApplyLoginConfigErrorResponse
+}
+
+// IsRelRevisionNotFound reports whether ApplyLoginConfigErrorResponse is RelRevisionNotFound.
+func (s ApplyLoginConfigErrorResponse) IsRelRevisionNotFound() bool {
+	return s.Type == RelRevisionNotFoundApplyLoginConfigErrorResponse
+}
+
+// IsRelRevisionUnpinnable reports whether ApplyLoginConfigErrorResponse is RelRevisionUnpinnable.
+func (s ApplyLoginConfigErrorResponse) IsRelRevisionUnpinnable() bool {
+	return s.Type == RelRevisionUnpinnableApplyLoginConfigErrorResponse
+}
+
+// IsRelRevoked reports whether ApplyLoginConfigErrorResponse is RelRevoked.
+func (s ApplyLoginConfigErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedApplyLoginConfigErrorResponse
+}
+
+// IsRelUnresolvedReference reports whether ApplyLoginConfigErrorResponse is RelUnresolvedReference.
+func (s ApplyLoginConfigErrorResponse) IsRelUnresolvedReference() bool {
+	return s.Type == RelUnresolvedReferenceApplyLoginConfigErrorResponse
+}
+
+// IsReqInvalid reports whether ApplyLoginConfigErrorResponse is ReqInvalid.
+func (s ApplyLoginConfigErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidApplyLoginConfigErrorResponse
+}
+
+// IsFlowdefSchemaFetchFailed reports whether ApplyLoginConfigErrorResponse is FlowdefSchemaFetchFailed.
+func (s ApplyLoginConfigErrorResponse) IsFlowdefSchemaFetchFailed() bool {
+	return s.Type == FlowdefSchemaFetchFailedApplyLoginConfigErrorResponse
+}
+
+// IsUnavailable reports whether ApplyLoginConfigErrorResponse is Unavailable.
+func (s ApplyLoginConfigErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableApplyLoginConfigErrorResponse
+}
+
+// IsVarDocumentTooDeep reports whether ApplyLoginConfigErrorResponse is VarDocumentTooDeep.
+func (s ApplyLoginConfigErrorResponse) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepApplyLoginConfigErrorResponse
+}
+
+// SetAppFieldImmutable sets ApplyLoginConfigErrorResponse to AppFieldImmutable.
+func (s *ApplyLoginConfigErrorResponse) SetAppFieldImmutable(v AppFieldImmutable) {
+	s.Type = AppFieldImmutableApplyLoginConfigErrorResponse
+	s.AppFieldImmutable = v
+}
+
+// GetAppFieldImmutable returns AppFieldImmutable and true boolean if ApplyLoginConfigErrorResponse is AppFieldImmutable.
+func (s ApplyLoginConfigErrorResponse) GetAppFieldImmutable() (v AppFieldImmutable, ok bool) {
+	if !s.IsAppFieldImmutable() {
+		return v, false
+	}
+	return s.AppFieldImmutable, true
+}
+
+// NewAppFieldImmutableApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from AppFieldImmutable.
+func NewAppFieldImmutableApplyLoginConfigErrorResponse(v AppFieldImmutable) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetAppFieldImmutable(v)
+	return s
+}
+
+// SetAppInvalid sets ApplyLoginConfigErrorResponse to AppInvalid.
+func (s *ApplyLoginConfigErrorResponse) SetAppInvalid(v AppInvalid) {
+	s.Type = AppInvalidApplyLoginConfigErrorResponse
+	s.AppInvalid = v
+}
+
+// GetAppInvalid returns AppInvalid and true boolean if ApplyLoginConfigErrorResponse is AppInvalid.
+func (s ApplyLoginConfigErrorResponse) GetAppInvalid() (v AppInvalid, ok bool) {
+	if !s.IsAppInvalid() {
+		return v, false
+	}
+	return s.AppInvalid, true
+}
+
+// NewAppInvalidApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from AppInvalid.
+func NewAppInvalidApplyLoginConfigErrorResponse(v AppInvalid) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetAppInvalid(v)
+	return s
+}
+
+// SetAppRegistered sets ApplyLoginConfigErrorResponse to AppRegistered.
+func (s *ApplyLoginConfigErrorResponse) SetAppRegistered(v AppRegistered) {
+	s.Type = AppRegisteredApplyLoginConfigErrorResponse
+	s.AppRegistered = v
+}
+
+// GetAppRegistered returns AppRegistered and true boolean if ApplyLoginConfigErrorResponse is AppRegistered.
+func (s ApplyLoginConfigErrorResponse) GetAppRegistered() (v AppRegistered, ok bool) {
+	if !s.IsAppRegistered() {
+		return v, false
+	}
+	return s.AppRegistered, true
+}
+
+// NewAppRegisteredApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from AppRegistered.
+func NewAppRegisteredApplyLoginConfigErrorResponse(v AppRegistered) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetAppRegistered(v)
+	return s
+}
+
+// SetAppRevisionConflict sets ApplyLoginConfigErrorResponse to AppRevisionConflict.
+func (s *ApplyLoginConfigErrorResponse) SetAppRevisionConflict(v AppRevisionConflict) {
+	s.Type = AppRevisionConflictApplyLoginConfigErrorResponse
+	s.AppRevisionConflict = v
+}
+
+// GetAppRevisionConflict returns AppRevisionConflict and true boolean if ApplyLoginConfigErrorResponse is AppRevisionConflict.
+func (s ApplyLoginConfigErrorResponse) GetAppRevisionConflict() (v AppRevisionConflict, ok bool) {
+	if !s.IsAppRevisionConflict() {
+		return v, false
+	}
+	return s.AppRevisionConflict, true
+}
+
+// NewAppRevisionConflictApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from AppRevisionConflict.
+func NewAppRevisionConflictApplyLoginConfigErrorResponse(v AppRevisionConflict) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetAppRevisionConflict(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets ApplyLoginConfigErrorResponse to AuthScopeInsufficient.
+func (s *ApplyLoginConfigErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientApplyLoginConfigErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ApplyLoginConfigErrorResponse is AuthScopeInsufficient.
+func (s ApplyLoginConfigErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientApplyLoginConfigErrorResponse(v AuthScopeInsufficient) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets ApplyLoginConfigErrorResponse to AuthUnauthorized.
+func (s *ApplyLoginConfigErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedApplyLoginConfigErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ApplyLoginConfigErrorResponse is AuthUnauthorized.
+func (s ApplyLoginConfigErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedApplyLoginConfigErrorResponse(v AuthUnauthorized) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetDepConflict sets ApplyLoginConfigErrorResponse to DepConflict.
+func (s *ApplyLoginConfigErrorResponse) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictApplyLoginConfigErrorResponse
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if ApplyLoginConfigErrorResponse is DepConflict.
+func (s ApplyLoginConfigErrorResponse) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from DepConflict.
+func NewDepConflictApplyLoginConfigErrorResponse(v DepConflict) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetDepConflict(v)
+	return s
+}
+
+// SetDepInvalid sets ApplyLoginConfigErrorResponse to DepInvalid.
+func (s *ApplyLoginConfigErrorResponse) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidApplyLoginConfigErrorResponse
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if ApplyLoginConfigErrorResponse is DepInvalid.
+func (s ApplyLoginConfigErrorResponse) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from DepInvalid.
+func NewDepInvalidApplyLoginConfigErrorResponse(v DepInvalid) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepNotFound sets ApplyLoginConfigErrorResponse to DepNotFound.
+func (s *ApplyLoginConfigErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundApplyLoginConfigErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if ApplyLoginConfigErrorResponse is DepNotFound.
+func (s ApplyLoginConfigErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from DepNotFound.
+func NewDepNotFoundApplyLoginConfigErrorResponse(v DepNotFound) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetDepVariablesMissing sets ApplyLoginConfigErrorResponse to DepVariablesMissing.
+func (s *ApplyLoginConfigErrorResponse) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingApplyLoginConfigErrorResponse
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if ApplyLoginConfigErrorResponse is DepVariablesMissing.
+func (s ApplyLoginConfigErrorResponse) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from DepVariablesMissing.
+func NewDepVariablesMissingApplyLoginConfigErrorResponse(v DepVariablesMissing) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets ApplyLoginConfigErrorResponse to DepVariablesNotSecret.
+func (s *ApplyLoginConfigErrorResponse) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretApplyLoginConfigErrorResponse
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if ApplyLoginConfigErrorResponse is DepVariablesNotSecret.
+func (s ApplyLoginConfigErrorResponse) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from DepVariablesNotSecret.
+func NewDepVariablesNotSecretApplyLoginConfigErrorResponse(v DepVariablesNotSecret) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetDepVariablesNotSecret(v)
+	return s
+}
+
+// SetEvtInvalid sets ApplyLoginConfigErrorResponse to EvtInvalid.
+func (s *ApplyLoginConfigErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidApplyLoginConfigErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if ApplyLoginConfigErrorResponse is EvtInvalid.
+func (s ApplyLoginConfigErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from EvtInvalid.
+func NewEvtInvalidApplyLoginConfigErrorResponse(v EvtInvalid) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets ApplyLoginConfigErrorResponse to VarDecryptionFailed.
+func (s *ApplyLoginConfigErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedApplyLoginConfigErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if ApplyLoginConfigErrorResponse is VarDecryptionFailed.
+func (s ApplyLoginConfigErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedApplyLoginConfigErrorResponse(v VarDecryptionFailed) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetFlowdefInvalid sets ApplyLoginConfigErrorResponse to FlowdefInvalid.
+func (s *ApplyLoginConfigErrorResponse) SetFlowdefInvalid(v FlowdefInvalid) {
+	s.Type = FlowdefInvalidApplyLoginConfigErrorResponse
+	s.FlowdefInvalid = v
+}
+
+// GetFlowdefInvalid returns FlowdefInvalid and true boolean if ApplyLoginConfigErrorResponse is FlowdefInvalid.
+func (s ApplyLoginConfigErrorResponse) GetFlowdefInvalid() (v FlowdefInvalid, ok bool) {
+	if !s.IsFlowdefInvalid() {
+		return v, false
+	}
+	return s.FlowdefInvalid, true
+}
+
+// NewFlowdefInvalidApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from FlowdefInvalid.
+func NewFlowdefInvalidApplyLoginConfigErrorResponse(v FlowdefInvalid) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetFlowdefInvalid(v)
+	return s
+}
+
+// SetIdpFieldImmutable sets ApplyLoginConfigErrorResponse to IdpFieldImmutable.
+func (s *ApplyLoginConfigErrorResponse) SetIdpFieldImmutable(v IdpFieldImmutable) {
+	s.Type = IdpFieldImmutableApplyLoginConfigErrorResponse
+	s.IdpFieldImmutable = v
+}
+
+// GetIdpFieldImmutable returns IdpFieldImmutable and true boolean if ApplyLoginConfigErrorResponse is IdpFieldImmutable.
+func (s ApplyLoginConfigErrorResponse) GetIdpFieldImmutable() (v IdpFieldImmutable, ok bool) {
+	if !s.IsIdpFieldImmutable() {
+		return v, false
+	}
+	return s.IdpFieldImmutable, true
+}
+
+// NewIdpFieldImmutableApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from IdpFieldImmutable.
+func NewIdpFieldImmutableApplyLoginConfigErrorResponse(v IdpFieldImmutable) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetIdpFieldImmutable(v)
+	return s
+}
+
+// SetIdpNotFound sets ApplyLoginConfigErrorResponse to IdpNotFound.
+func (s *ApplyLoginConfigErrorResponse) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundApplyLoginConfigErrorResponse
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if ApplyLoginConfigErrorResponse is IdpNotFound.
+func (s ApplyLoginConfigErrorResponse) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from IdpNotFound.
+func NewIdpNotFoundApplyLoginConfigErrorResponse(v IdpNotFound) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetIdpNotFound(v)
+	return s
+}
+
+// SetInternal sets ApplyLoginConfigErrorResponse to Internal.
+func (s *ApplyLoginConfigErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalApplyLoginConfigErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ApplyLoginConfigErrorResponse is Internal.
+func (s ApplyLoginConfigErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from Internal.
+func NewInternalApplyLoginConfigErrorResponse(v Internal) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetSchFetchDenied sets ApplyLoginConfigErrorResponse to SchFetchDenied.
+func (s *ApplyLoginConfigErrorResponse) SetSchFetchDenied(v SchFetchDenied) {
+	s.Type = SchFetchDeniedApplyLoginConfigErrorResponse
+	s.SchFetchDenied = v
+}
+
+// GetSchFetchDenied returns SchFetchDenied and true boolean if ApplyLoginConfigErrorResponse is SchFetchDenied.
+func (s ApplyLoginConfigErrorResponse) GetSchFetchDenied() (v SchFetchDenied, ok bool) {
+	if !s.IsSchFetchDenied() {
+		return v, false
+	}
+	return s.SchFetchDenied, true
+}
+
+// NewSchFetchDeniedApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from SchFetchDenied.
+func NewSchFetchDeniedApplyLoginConfigErrorResponse(v SchFetchDenied) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetSchFetchDenied(v)
+	return s
+}
+
+// SetSchFetchDowngrade sets ApplyLoginConfigErrorResponse to SchFetchDowngrade.
+func (s *ApplyLoginConfigErrorResponse) SetSchFetchDowngrade(v SchFetchDowngrade) {
+	s.Type = SchFetchDowngradeApplyLoginConfigErrorResponse
+	s.SchFetchDowngrade = v
+}
+
+// GetSchFetchDowngrade returns SchFetchDowngrade and true boolean if ApplyLoginConfigErrorResponse is SchFetchDowngrade.
+func (s ApplyLoginConfigErrorResponse) GetSchFetchDowngrade() (v SchFetchDowngrade, ok bool) {
+	if !s.IsSchFetchDowngrade() {
+		return v, false
+	}
+	return s.SchFetchDowngrade, true
+}
+
+// NewSchFetchDowngradeApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from SchFetchDowngrade.
+func NewSchFetchDowngradeApplyLoginConfigErrorResponse(v SchFetchDowngrade) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetSchFetchDowngrade(v)
+	return s
+}
+
+// SetSchFetchTimeout sets ApplyLoginConfigErrorResponse to SchFetchTimeout.
+func (s *ApplyLoginConfigErrorResponse) SetSchFetchTimeout(v SchFetchTimeout) {
+	s.Type = SchFetchTimeoutApplyLoginConfigErrorResponse
+	s.SchFetchTimeout = v
+}
+
+// GetSchFetchTimeout returns SchFetchTimeout and true boolean if ApplyLoginConfigErrorResponse is SchFetchTimeout.
+func (s ApplyLoginConfigErrorResponse) GetSchFetchTimeout() (v SchFetchTimeout, ok bool) {
+	if !s.IsSchFetchTimeout() {
+		return v, false
+	}
+	return s.SchFetchTimeout, true
+}
+
+// NewSchFetchTimeoutApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from SchFetchTimeout.
+func NewSchFetchTimeoutApplyLoginConfigErrorResponse(v SchFetchTimeout) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetSchFetchTimeout(v)
+	return s
+}
+
+// SetSchFetchTooLarge sets ApplyLoginConfigErrorResponse to SchFetchTooLarge.
+func (s *ApplyLoginConfigErrorResponse) SetSchFetchTooLarge(v SchFetchTooLarge) {
+	s.Type = SchFetchTooLargeApplyLoginConfigErrorResponse
+	s.SchFetchTooLarge = v
+}
+
+// GetSchFetchTooLarge returns SchFetchTooLarge and true boolean if ApplyLoginConfigErrorResponse is SchFetchTooLarge.
+func (s ApplyLoginConfigErrorResponse) GetSchFetchTooLarge() (v SchFetchTooLarge, ok bool) {
+	if !s.IsSchFetchTooLarge() {
+		return v, false
+	}
+	return s.SchFetchTooLarge, true
+}
+
+// NewSchFetchTooLargeApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from SchFetchTooLarge.
+func NewSchFetchTooLargeApplyLoginConfigErrorResponse(v SchFetchTooLarge) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetSchFetchTooLarge(v)
+	return s
+}
+
+// SetSchFetchTooManyRedirects sets ApplyLoginConfigErrorResponse to SchFetchTooManyRedirects.
+func (s *ApplyLoginConfigErrorResponse) SetSchFetchTooManyRedirects(v SchFetchTooManyRedirects) {
+	s.Type = SchFetchTooManyRedirectsApplyLoginConfigErrorResponse
+	s.SchFetchTooManyRedirects = v
+}
+
+// GetSchFetchTooManyRedirects returns SchFetchTooManyRedirects and true boolean if ApplyLoginConfigErrorResponse is SchFetchTooManyRedirects.
+func (s ApplyLoginConfigErrorResponse) GetSchFetchTooManyRedirects() (v SchFetchTooManyRedirects, ok bool) {
+	if !s.IsSchFetchTooManyRedirects() {
+		return v, false
+	}
+	return s.SchFetchTooManyRedirects, true
+}
+
+// NewSchFetchTooManyRedirectsApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from SchFetchTooManyRedirects.
+func NewSchFetchTooManyRedirectsApplyLoginConfigErrorResponse(v SchFetchTooManyRedirects) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetSchFetchTooManyRedirects(v)
+	return s
+}
+
+// SetSchNotFound sets ApplyLoginConfigErrorResponse to SchNotFound.
+func (s *ApplyLoginConfigErrorResponse) SetSchNotFound(v SchNotFound) {
+	s.Type = SchNotFoundApplyLoginConfigErrorResponse
+	s.SchNotFound = v
+}
+
+// GetSchNotFound returns SchNotFound and true boolean if ApplyLoginConfigErrorResponse is SchNotFound.
+func (s ApplyLoginConfigErrorResponse) GetSchNotFound() (v SchNotFound, ok bool) {
+	if !s.IsSchNotFound() {
+		return v, false
+	}
+	return s.SchNotFound, true
+}
+
+// NewSchNotFoundApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from SchNotFound.
+func NewSchNotFoundApplyLoginConfigErrorResponse(v SchNotFound) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetSchNotFound(v)
+	return s
+}
+
+// SetRelLoginConfigConflict sets ApplyLoginConfigErrorResponse to RelLoginConfigConflict.
+func (s *ApplyLoginConfigErrorResponse) SetRelLoginConfigConflict(v RelLoginConfigConflict) {
+	s.Type = RelLoginConfigConflictApplyLoginConfigErrorResponse
+	s.RelLoginConfigConflict = v
+}
+
+// GetRelLoginConfigConflict returns RelLoginConfigConflict and true boolean if ApplyLoginConfigErrorResponse is RelLoginConfigConflict.
+func (s ApplyLoginConfigErrorResponse) GetRelLoginConfigConflict() (v RelLoginConfigConflict, ok bool) {
+	if !s.IsRelLoginConfigConflict() {
+		return v, false
+	}
+	return s.RelLoginConfigConflict, true
+}
+
+// NewRelLoginConfigConflictApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from RelLoginConfigConflict.
+func NewRelLoginConfigConflictApplyLoginConfigErrorResponse(v RelLoginConfigConflict) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetRelLoginConfigConflict(v)
+	return s
+}
+
+// SetNotImplemented sets ApplyLoginConfigErrorResponse to NotImplemented.
+func (s *ApplyLoginConfigErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedApplyLoginConfigErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ApplyLoginConfigErrorResponse is NotImplemented.
+func (s ApplyLoginConfigErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from NotImplemented.
+func NewNotImplementedApplyLoginConfigErrorResponse(v NotImplemented) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetPolInvalid sets ApplyLoginConfigErrorResponse to PolInvalid.
+func (s *ApplyLoginConfigErrorResponse) SetPolInvalid(v PolInvalid) {
+	s.Type = PolInvalidApplyLoginConfigErrorResponse
+	s.PolInvalid = v
+}
+
+// GetPolInvalid returns PolInvalid and true boolean if ApplyLoginConfigErrorResponse is PolInvalid.
+func (s ApplyLoginConfigErrorResponse) GetPolInvalid() (v PolInvalid, ok bool) {
+	if !s.IsPolInvalid() {
+		return v, false
+	}
+	return s.PolInvalid, true
+}
+
+// NewPolInvalidApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from PolInvalid.
+func NewPolInvalidApplyLoginConfigErrorResponse(v PolInvalid) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetPolInvalid(v)
+	return s
+}
+
+// SetPolRevisionConflict sets ApplyLoginConfigErrorResponse to PolRevisionConflict.
+func (s *ApplyLoginConfigErrorResponse) SetPolRevisionConflict(v PolRevisionConflict) {
+	s.Type = PolRevisionConflictApplyLoginConfigErrorResponse
+	s.PolRevisionConflict = v
+}
+
+// GetPolRevisionConflict returns PolRevisionConflict and true boolean if ApplyLoginConfigErrorResponse is PolRevisionConflict.
+func (s ApplyLoginConfigErrorResponse) GetPolRevisionConflict() (v PolRevisionConflict, ok bool) {
+	if !s.IsPolRevisionConflict() {
+		return v, false
+	}
+	return s.PolRevisionConflict, true
+}
+
+// NewPolRevisionConflictApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from PolRevisionConflict.
+func NewPolRevisionConflictApplyLoginConfigErrorResponse(v PolRevisionConflict) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetPolRevisionConflict(v)
+	return s
+}
+
+// SetProjNotFound sets ApplyLoginConfigErrorResponse to ProjNotFound.
+func (s *ApplyLoginConfigErrorResponse) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundApplyLoginConfigErrorResponse
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if ApplyLoginConfigErrorResponse is ProjNotFound.
+func (s ApplyLoginConfigErrorResponse) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from ProjNotFound.
+func NewProjNotFoundApplyLoginConfigErrorResponse(v ProjNotFound) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets ApplyLoginConfigErrorResponse to ProjOriginNotAllowed.
+func (s *ApplyLoginConfigErrorResponse) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedApplyLoginConfigErrorResponse
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if ApplyLoginConfigErrorResponse is ProjOriginNotAllowed.
+func (s ApplyLoginConfigErrorResponse) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedApplyLoginConfigErrorResponse(v ProjOriginNotAllowed) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetRelInvalid sets ApplyLoginConfigErrorResponse to RelInvalid.
+func (s *ApplyLoginConfigErrorResponse) SetRelInvalid(v RelInvalid) {
+	s.Type = RelInvalidApplyLoginConfigErrorResponse
+	s.RelInvalid = v
+}
+
+// GetRelInvalid returns RelInvalid and true boolean if ApplyLoginConfigErrorResponse is RelInvalid.
+func (s ApplyLoginConfigErrorResponse) GetRelInvalid() (v RelInvalid, ok bool) {
+	if !s.IsRelInvalid() {
+		return v, false
+	}
+	return s.RelInvalid, true
+}
+
+// NewRelInvalidApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from RelInvalid.
+func NewRelInvalidApplyLoginConfigErrorResponse(v RelInvalid) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetRelInvalid(v)
+	return s
+}
+
+// SetRelNotFound sets ApplyLoginConfigErrorResponse to RelNotFound.
+func (s *ApplyLoginConfigErrorResponse) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundApplyLoginConfigErrorResponse
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if ApplyLoginConfigErrorResponse is RelNotFound.
+func (s ApplyLoginConfigErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from RelNotFound.
+func NewRelNotFoundApplyLoginConfigErrorResponse(v RelNotFound) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelPermissionDenied sets ApplyLoginConfigErrorResponse to RelPermissionDenied.
+func (s *ApplyLoginConfigErrorResponse) SetRelPermissionDenied(v RelPermissionDenied) {
+	s.Type = RelPermissionDeniedApplyLoginConfigErrorResponse
+	s.RelPermissionDenied = v
+}
+
+// GetRelPermissionDenied returns RelPermissionDenied and true boolean if ApplyLoginConfigErrorResponse is RelPermissionDenied.
+func (s ApplyLoginConfigErrorResponse) GetRelPermissionDenied() (v RelPermissionDenied, ok bool) {
+	if !s.IsRelPermissionDenied() {
+		return v, false
+	}
+	return s.RelPermissionDenied, true
+}
+
+// NewRelPermissionDeniedApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from RelPermissionDenied.
+func NewRelPermissionDeniedApplyLoginConfigErrorResponse(v RelPermissionDenied) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetRelPermissionDenied(v)
+	return s
+}
+
+// SetRelProjectNotFound sets ApplyLoginConfigErrorResponse to RelProjectNotFound.
+func (s *ApplyLoginConfigErrorResponse) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundApplyLoginConfigErrorResponse
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if ApplyLoginConfigErrorResponse is RelProjectNotFound.
+func (s ApplyLoginConfigErrorResponse) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from RelProjectNotFound.
+func NewRelProjectNotFoundApplyLoginConfigErrorResponse(v RelProjectNotFound) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetRelProjectNotFound(v)
+	return s
+}
+
+// SetRelRevisionNotFound sets ApplyLoginConfigErrorResponse to RelRevisionNotFound.
+func (s *ApplyLoginConfigErrorResponse) SetRelRevisionNotFound(v RelRevisionNotFound) {
+	s.Type = RelRevisionNotFoundApplyLoginConfigErrorResponse
+	s.RelRevisionNotFound = v
+}
+
+// GetRelRevisionNotFound returns RelRevisionNotFound and true boolean if ApplyLoginConfigErrorResponse is RelRevisionNotFound.
+func (s ApplyLoginConfigErrorResponse) GetRelRevisionNotFound() (v RelRevisionNotFound, ok bool) {
+	if !s.IsRelRevisionNotFound() {
+		return v, false
+	}
+	return s.RelRevisionNotFound, true
+}
+
+// NewRelRevisionNotFoundApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from RelRevisionNotFound.
+func NewRelRevisionNotFoundApplyLoginConfigErrorResponse(v RelRevisionNotFound) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetRelRevisionNotFound(v)
+	return s
+}
+
+// SetRelRevisionUnpinnable sets ApplyLoginConfigErrorResponse to RelRevisionUnpinnable.
+func (s *ApplyLoginConfigErrorResponse) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
+	s.Type = RelRevisionUnpinnableApplyLoginConfigErrorResponse
+	s.RelRevisionUnpinnable = v
+}
+
+// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if ApplyLoginConfigErrorResponse is RelRevisionUnpinnable.
+func (s ApplyLoginConfigErrorResponse) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
+	if !s.IsRelRevisionUnpinnable() {
+		return v, false
+	}
+	return s.RelRevisionUnpinnable, true
+}
+
+// NewRelRevisionUnpinnableApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from RelRevisionUnpinnable.
+func NewRelRevisionUnpinnableApplyLoginConfigErrorResponse(v RelRevisionUnpinnable) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetRelRevisionUnpinnable(v)
+	return s
+}
+
+// SetRelRevoked sets ApplyLoginConfigErrorResponse to RelRevoked.
+func (s *ApplyLoginConfigErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedApplyLoginConfigErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if ApplyLoginConfigErrorResponse is RelRevoked.
+func (s ApplyLoginConfigErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from RelRevoked.
+func NewRelRevokedApplyLoginConfigErrorResponse(v RelRevoked) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetRelRevoked(v)
+	return s
+}
+
+// SetRelUnresolvedReference sets ApplyLoginConfigErrorResponse to RelUnresolvedReference.
+func (s *ApplyLoginConfigErrorResponse) SetRelUnresolvedReference(v RelUnresolvedReference) {
+	s.Type = RelUnresolvedReferenceApplyLoginConfigErrorResponse
+	s.RelUnresolvedReference = v
+}
+
+// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if ApplyLoginConfigErrorResponse is RelUnresolvedReference.
+func (s ApplyLoginConfigErrorResponse) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
+	if !s.IsRelUnresolvedReference() {
+		return v, false
+	}
+	return s.RelUnresolvedReference, true
+}
+
+// NewRelUnresolvedReferenceApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from RelUnresolvedReference.
+func NewRelUnresolvedReferenceApplyLoginConfigErrorResponse(v RelUnresolvedReference) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetRelUnresolvedReference(v)
+	return s
+}
+
+// SetReqInvalid sets ApplyLoginConfigErrorResponse to ReqInvalid.
+func (s *ApplyLoginConfigErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidApplyLoginConfigErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ApplyLoginConfigErrorResponse is ReqInvalid.
+func (s ApplyLoginConfigErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from ReqInvalid.
+func NewReqInvalidApplyLoginConfigErrorResponse(v ReqInvalid) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetFlowdefSchemaFetchFailed sets ApplyLoginConfigErrorResponse to FlowdefSchemaFetchFailed.
+func (s *ApplyLoginConfigErrorResponse) SetFlowdefSchemaFetchFailed(v FlowdefSchemaFetchFailed) {
+	s.Type = FlowdefSchemaFetchFailedApplyLoginConfigErrorResponse
+	s.FlowdefSchemaFetchFailed = v
+}
+
+// GetFlowdefSchemaFetchFailed returns FlowdefSchemaFetchFailed and true boolean if ApplyLoginConfigErrorResponse is FlowdefSchemaFetchFailed.
+func (s ApplyLoginConfigErrorResponse) GetFlowdefSchemaFetchFailed() (v FlowdefSchemaFetchFailed, ok bool) {
+	if !s.IsFlowdefSchemaFetchFailed() {
+		return v, false
+	}
+	return s.FlowdefSchemaFetchFailed, true
+}
+
+// NewFlowdefSchemaFetchFailedApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from FlowdefSchemaFetchFailed.
+func NewFlowdefSchemaFetchFailedApplyLoginConfigErrorResponse(v FlowdefSchemaFetchFailed) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetFlowdefSchemaFetchFailed(v)
+	return s
+}
+
+// SetUnavailable sets ApplyLoginConfigErrorResponse to Unavailable.
+func (s *ApplyLoginConfigErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableApplyLoginConfigErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ApplyLoginConfigErrorResponse is Unavailable.
+func (s ApplyLoginConfigErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from Unavailable.
+func NewUnavailableApplyLoginConfigErrorResponse(v Unavailable) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetVarDocumentTooDeep sets ApplyLoginConfigErrorResponse to VarDocumentTooDeep.
+func (s *ApplyLoginConfigErrorResponse) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepApplyLoginConfigErrorResponse
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if ApplyLoginConfigErrorResponse is VarDocumentTooDeep.
+func (s ApplyLoginConfigErrorResponse) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepApplyLoginConfigErrorResponse returns new ApplyLoginConfigErrorResponse from VarDocumentTooDeep.
+func NewVarDocumentTooDeepApplyLoginConfigErrorResponse(v VarDocumentTooDeep) ApplyLoginConfigErrorResponse {
+	var s ApplyLoginConfigErrorResponse
+	s.SetVarDocumentTooDeep(v)
+	return s
+}
+
+// ApplyLoginConfigErrorResponseStatusCode wraps ApplyLoginConfigErrorResponse with StatusCode.
+type ApplyLoginConfigErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ApplyLoginConfigErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ApplyLoginConfigErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ApplyLoginConfigErrorResponseStatusCode) GetResponse() ApplyLoginConfigErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ApplyLoginConfigErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ApplyLoginConfigErrorResponseStatusCode) SetResponse(val ApplyLoginConfigErrorResponse) {
+	s.Response = val
+}
+
+func (*ApplyLoginConfigErrorResponseStatusCode) applyLoginConfigRes() {}
+
+// A change to the project's login config. `set` carries the resources to set, grouped by kind: each
+// replaces the live resource of the same kind and handle, or adds it. `remove` names resources to
+// drop. A resource neither names stays as it is.
+// Ref: #
+type ApplyLoginConfigRequest struct {
+	// The resources to set, grouped by kind (`schemas`, `flow_definitions`, `policies`, `idps`,
+	// `applications`, `branding`, `oauth`), each in the shape its kind's documentation gives.
+	Set OptConfigurationBundle `json:"set"`
+	// The resources to drop from the login config, by kind and handle.
+	Remove []ApplyLoginConfigRequestRemoveItem `json:"remove"`
+	// What the change does, recorded with the version it makes.
+	Message OptString `json:"message"`
+	// Apply only while this version is live, the `version` that `getLoginConfig` returned. Another change
+	// live in between answers `409` with `rel.login_config_conflict`: read the config again and reapply.
+	ExpectedVersion OptReleaseID `json:"expected_version"`
+}
+
+// GetSet returns the value of Set.
+func (s *ApplyLoginConfigRequest) GetSet() OptConfigurationBundle {
+	return s.Set
+}
+
+// GetRemove returns the value of Remove.
+func (s *ApplyLoginConfigRequest) GetRemove() []ApplyLoginConfigRequestRemoveItem {
+	return s.Remove
+}
+
+// GetMessage returns the value of Message.
+func (s *ApplyLoginConfigRequest) GetMessage() OptString {
+	return s.Message
+}
+
+// GetExpectedVersion returns the value of ExpectedVersion.
+func (s *ApplyLoginConfigRequest) GetExpectedVersion() OptReleaseID {
+	return s.ExpectedVersion
+}
+
+// SetSet sets the value of Set.
+func (s *ApplyLoginConfigRequest) SetSet(val OptConfigurationBundle) {
+	s.Set = val
+}
+
+// SetRemove sets the value of Remove.
+func (s *ApplyLoginConfigRequest) SetRemove(val []ApplyLoginConfigRequestRemoveItem) {
+	s.Remove = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ApplyLoginConfigRequest) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetExpectedVersion sets the value of ExpectedVersion.
+func (s *ApplyLoginConfigRequest) SetExpectedVersion(val OptReleaseID) {
+	s.ExpectedVersion = val
+}
+
+type ApplyLoginConfigRequestRemoveItem struct {
+	Kind   ReleasePointerKind `json:"kind"`
+	Handle string             `json:"handle"`
+}
+
+// GetKind returns the value of Kind.
+func (s *ApplyLoginConfigRequestRemoveItem) GetKind() ReleasePointerKind {
+	return s.Kind
+}
+
+// GetHandle returns the value of Handle.
+func (s *ApplyLoginConfigRequestRemoveItem) GetHandle() string {
+	return s.Handle
+}
+
+// SetKind sets the value of Kind.
+func (s *ApplyLoginConfigRequestRemoveItem) SetKind(val ReleasePointerKind) {
+	s.Kind = val
+}
+
+// SetHandle sets the value of Handle.
+func (s *ApplyLoginConfigRequestRemoveItem) SetHandle(val string) {
+	s.Handle = val
 }
 
 // Merged schema.
@@ -15079,7 +16658,8 @@ func (s *BuildReleaseBadRequest) SetDetails(val OptBuildReleaseBadRequestDetails
 	s.Details = val
 }
 
-func (*BuildReleaseBadRequest) buildReleaseRes() {}
+func (*BuildReleaseBadRequest) applyLoginConfigRes() {}
+func (*BuildReleaseBadRequest) buildReleaseRes()     {}
 
 // Merged schema.
 type BuildReleaseBadRequestDetails struct {
@@ -26854,25 +28434,58 @@ func (*CreateProjectClaimErrorResponseStatusCode) createProjectClaimRes() {}
 type CreateProjectErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                       CreateProjectErrorResponseType
+	AppFieldImmutable          AppFieldImmutable
+	AppInvalid                 AppInvalid
+	AppRegistered              AppRegistered
+	AppRevisionConflict        AppRevisionConflict
 	AuthScopeInsufficient      AuthScopeInsufficient
 	AuthUnauthorized           AuthUnauthorized
 	ClaimNoPersonalTeam        ClaimNoPersonalTeam
 	EncKeyDecryptFailed        EncKeyDecryptFailed
+	DepConflict                DepConflict
+	DepInvalid                 DepInvalid
+	DepNotFound                DepNotFound
+	DepVariablesMissing        DepVariablesMissing
+	DepVariablesNotSecret      DepVariablesNotSecret
 	EncKeyNotFound             EncKeyNotFound
 	EvtInvalid                 EvtInvalid
+	VarDecryptionFailed        VarDecryptionFailed
+	FlowdefInvalid             FlowdefInvalid
+	IdpFieldImmutable          IdpFieldImmutable
+	IdpNotFound                IdpNotFound
 	Internal                   Internal
 	TknInvalid                 TknInvalid
 	TknInvalidTknid            TknInvalidTknid
+	SchFetchDenied             SchFetchDenied
+	SchFetchDowngrade          SchFetchDowngrade
+	SchFetchTimeout            SchFetchTimeout
+	SchFetchTooLarge           SchFetchTooLarge
+	SchFetchTooManyRedirects   SchFetchTooManyRedirects
 	SchInvalidRequest          SchInvalidRequest
+	SchNotFound                SchNotFound
+	RelLoginConfigConflict     RelLoginConfigConflict
 	NotImplemented             NotImplemented
 	OriginInvalid              OriginInvalid
 	OriginKindConflict         OriginKindConflict
 	OriginPrimaryNotExact      OriginPrimaryNotExact
 	ClaimPersonalTeamNotActive ClaimPersonalTeamNotActive
+	PolInvalid                 PolInvalid
+	PolRevisionConflict        PolRevisionConflict
 	ProjNameInvalid            ProjNameInvalid
+	ProjNotFound               ProjNotFound
+	ProjOriginNotAllowed       ProjOriginNotAllowed
+	RelInvalid                 RelInvalid
+	RelNotFound                RelNotFound
+	RelProjectNotFound         RelProjectNotFound
+	RelRevisionNotFound        RelRevisionNotFound
+	RelRevisionUnpinnable      RelRevisionUnpinnable
+	RelRevoked                 RelRevoked
+	RelUnresolvedReference     RelUnresolvedReference
 	ReqInvalid                 ReqInvalid
+	FlowdefSchemaFetchFailed   FlowdefSchemaFetchFailed
 	EncKeyUnknownAlg           EncKeyUnknownAlg
 	Unavailable                Unavailable
+	VarDocumentTooDeep         VarDocumentTooDeep
 }
 
 // CreateProjectErrorResponseType is oneOf type of CreateProjectErrorResponse.
@@ -26880,26 +28493,79 @@ type CreateProjectErrorResponseType string
 
 // Possible values for CreateProjectErrorResponseType.
 const (
+	AppFieldImmutableCreateProjectErrorResponse          CreateProjectErrorResponseType = "app.field_immutable"
+	AppInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "app.invalid"
+	AppRegisteredCreateProjectErrorResponse              CreateProjectErrorResponseType = "app.registered"
+	AppRevisionConflictCreateProjectErrorResponse        CreateProjectErrorResponseType = "app.revision_conflict"
 	AuthScopeInsufficientCreateProjectErrorResponse      CreateProjectErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedCreateProjectErrorResponse           CreateProjectErrorResponseType = "auth.unauthorized"
 	ClaimNoPersonalTeamCreateProjectErrorResponse        CreateProjectErrorResponseType = "claim.no_personal_team"
 	EncKeyDecryptFailedCreateProjectErrorResponse        CreateProjectErrorResponseType = "enc_key.decrypt_failed"
+	DepConflictCreateProjectErrorResponse                CreateProjectErrorResponseType = "dep.conflict"
+	DepInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "dep.invalid"
+	DepNotFoundCreateProjectErrorResponse                CreateProjectErrorResponseType = "dep.not_found"
+	DepVariablesMissingCreateProjectErrorResponse        CreateProjectErrorResponseType = "dep.variables_missing"
+	DepVariablesNotSecretCreateProjectErrorResponse      CreateProjectErrorResponseType = "dep.variables_not_secret"
 	EncKeyNotFoundCreateProjectErrorResponse             CreateProjectErrorResponseType = "enc_key.not_found"
 	EvtInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "evt.invalid"
+	VarDecryptionFailedCreateProjectErrorResponse        CreateProjectErrorResponseType = "var.decryption_failed"
+	FlowdefInvalidCreateProjectErrorResponse             CreateProjectErrorResponseType = "flowdef.invalid"
+	IdpFieldImmutableCreateProjectErrorResponse          CreateProjectErrorResponseType = "idp.field_immutable"
+	IdpNotFoundCreateProjectErrorResponse                CreateProjectErrorResponseType = "idp.not_found"
 	InternalCreateProjectErrorResponse                   CreateProjectErrorResponseType = "internal"
 	TknInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "tkn.invalid"
 	TknInvalidTknidCreateProjectErrorResponse            CreateProjectErrorResponseType = "tkn.invalid_tknid"
+	SchFetchDeniedCreateProjectErrorResponse             CreateProjectErrorResponseType = "sch.fetch_denied"
+	SchFetchDowngradeCreateProjectErrorResponse          CreateProjectErrorResponseType = "sch.fetch_downgrade"
+	SchFetchTimeoutCreateProjectErrorResponse            CreateProjectErrorResponseType = "sch.fetch_timeout"
+	SchFetchTooLargeCreateProjectErrorResponse           CreateProjectErrorResponseType = "sch.fetch_too_large"
+	SchFetchTooManyRedirectsCreateProjectErrorResponse   CreateProjectErrorResponseType = "sch.fetch_too_many_redirects"
 	SchInvalidRequestCreateProjectErrorResponse          CreateProjectErrorResponseType = "sch.invalid_request"
+	SchNotFoundCreateProjectErrorResponse                CreateProjectErrorResponseType = "sch.not_found"
+	RelLoginConfigConflictCreateProjectErrorResponse     CreateProjectErrorResponseType = "rel.login_config_conflict"
 	NotImplementedCreateProjectErrorResponse             CreateProjectErrorResponseType = "not_implemented"
 	OriginInvalidCreateProjectErrorResponse              CreateProjectErrorResponseType = "origin.invalid"
 	OriginKindConflictCreateProjectErrorResponse         CreateProjectErrorResponseType = "origin.kind_conflict"
 	OriginPrimaryNotExactCreateProjectErrorResponse      CreateProjectErrorResponseType = "origin.primary_not_exact"
 	ClaimPersonalTeamNotActiveCreateProjectErrorResponse CreateProjectErrorResponseType = "claim.personal_team_not_active"
+	PolInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "pol.invalid"
+	PolRevisionConflictCreateProjectErrorResponse        CreateProjectErrorResponseType = "pol.revision_conflict"
 	ProjNameInvalidCreateProjectErrorResponse            CreateProjectErrorResponseType = "proj.name_invalid"
+	ProjNotFoundCreateProjectErrorResponse               CreateProjectErrorResponseType = "proj.not_found"
+	ProjOriginNotAllowedCreateProjectErrorResponse       CreateProjectErrorResponseType = "proj.origin_not_allowed"
+	RelInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "rel.invalid"
+	RelNotFoundCreateProjectErrorResponse                CreateProjectErrorResponseType = "rel.not_found"
+	RelProjectNotFoundCreateProjectErrorResponse         CreateProjectErrorResponseType = "rel.project_not_found"
+	RelRevisionNotFoundCreateProjectErrorResponse        CreateProjectErrorResponseType = "rel.revision_not_found"
+	RelRevisionUnpinnableCreateProjectErrorResponse      CreateProjectErrorResponseType = "rel.revision_unpinnable"
+	RelRevokedCreateProjectErrorResponse                 CreateProjectErrorResponseType = "rel.revoked"
+	RelUnresolvedReferenceCreateProjectErrorResponse     CreateProjectErrorResponseType = "rel.unresolved_reference"
 	ReqInvalidCreateProjectErrorResponse                 CreateProjectErrorResponseType = "req.invalid"
+	FlowdefSchemaFetchFailedCreateProjectErrorResponse   CreateProjectErrorResponseType = "flowdef.schema_fetch_failed"
 	EncKeyUnknownAlgCreateProjectErrorResponse           CreateProjectErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateProjectErrorResponse                CreateProjectErrorResponseType = "unavailable"
+	VarDocumentTooDeepCreateProjectErrorResponse         CreateProjectErrorResponseType = "var.document_too_deep"
 )
+
+// IsAppFieldImmutable reports whether CreateProjectErrorResponse is AppFieldImmutable.
+func (s CreateProjectErrorResponse) IsAppFieldImmutable() bool {
+	return s.Type == AppFieldImmutableCreateProjectErrorResponse
+}
+
+// IsAppInvalid reports whether CreateProjectErrorResponse is AppInvalid.
+func (s CreateProjectErrorResponse) IsAppInvalid() bool {
+	return s.Type == AppInvalidCreateProjectErrorResponse
+}
+
+// IsAppRegistered reports whether CreateProjectErrorResponse is AppRegistered.
+func (s CreateProjectErrorResponse) IsAppRegistered() bool {
+	return s.Type == AppRegisteredCreateProjectErrorResponse
+}
+
+// IsAppRevisionConflict reports whether CreateProjectErrorResponse is AppRevisionConflict.
+func (s CreateProjectErrorResponse) IsAppRevisionConflict() bool {
+	return s.Type == AppRevisionConflictCreateProjectErrorResponse
+}
 
 // IsAuthScopeInsufficient reports whether CreateProjectErrorResponse is AuthScopeInsufficient.
 func (s CreateProjectErrorResponse) IsAuthScopeInsufficient() bool {
@@ -26921,6 +28587,31 @@ func (s CreateProjectErrorResponse) IsEncKeyDecryptFailed() bool {
 	return s.Type == EncKeyDecryptFailedCreateProjectErrorResponse
 }
 
+// IsDepConflict reports whether CreateProjectErrorResponse is DepConflict.
+func (s CreateProjectErrorResponse) IsDepConflict() bool {
+	return s.Type == DepConflictCreateProjectErrorResponse
+}
+
+// IsDepInvalid reports whether CreateProjectErrorResponse is DepInvalid.
+func (s CreateProjectErrorResponse) IsDepInvalid() bool {
+	return s.Type == DepInvalidCreateProjectErrorResponse
+}
+
+// IsDepNotFound reports whether CreateProjectErrorResponse is DepNotFound.
+func (s CreateProjectErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundCreateProjectErrorResponse
+}
+
+// IsDepVariablesMissing reports whether CreateProjectErrorResponse is DepVariablesMissing.
+func (s CreateProjectErrorResponse) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingCreateProjectErrorResponse
+}
+
+// IsDepVariablesNotSecret reports whether CreateProjectErrorResponse is DepVariablesNotSecret.
+func (s CreateProjectErrorResponse) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretCreateProjectErrorResponse
+}
+
 // IsEncKeyNotFound reports whether CreateProjectErrorResponse is EncKeyNotFound.
 func (s CreateProjectErrorResponse) IsEncKeyNotFound() bool {
 	return s.Type == EncKeyNotFoundCreateProjectErrorResponse
@@ -26929,6 +28620,26 @@ func (s CreateProjectErrorResponse) IsEncKeyNotFound() bool {
 // IsEvtInvalid reports whether CreateProjectErrorResponse is EvtInvalid.
 func (s CreateProjectErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidCreateProjectErrorResponse
+}
+
+// IsVarDecryptionFailed reports whether CreateProjectErrorResponse is VarDecryptionFailed.
+func (s CreateProjectErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedCreateProjectErrorResponse
+}
+
+// IsFlowdefInvalid reports whether CreateProjectErrorResponse is FlowdefInvalid.
+func (s CreateProjectErrorResponse) IsFlowdefInvalid() bool {
+	return s.Type == FlowdefInvalidCreateProjectErrorResponse
+}
+
+// IsIdpFieldImmutable reports whether CreateProjectErrorResponse is IdpFieldImmutable.
+func (s CreateProjectErrorResponse) IsIdpFieldImmutable() bool {
+	return s.Type == IdpFieldImmutableCreateProjectErrorResponse
+}
+
+// IsIdpNotFound reports whether CreateProjectErrorResponse is IdpNotFound.
+func (s CreateProjectErrorResponse) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundCreateProjectErrorResponse
 }
 
 // IsInternal reports whether CreateProjectErrorResponse is Internal.
@@ -26946,9 +28657,44 @@ func (s CreateProjectErrorResponse) IsTknInvalidTknid() bool {
 	return s.Type == TknInvalidTknidCreateProjectErrorResponse
 }
 
+// IsSchFetchDenied reports whether CreateProjectErrorResponse is SchFetchDenied.
+func (s CreateProjectErrorResponse) IsSchFetchDenied() bool {
+	return s.Type == SchFetchDeniedCreateProjectErrorResponse
+}
+
+// IsSchFetchDowngrade reports whether CreateProjectErrorResponse is SchFetchDowngrade.
+func (s CreateProjectErrorResponse) IsSchFetchDowngrade() bool {
+	return s.Type == SchFetchDowngradeCreateProjectErrorResponse
+}
+
+// IsSchFetchTimeout reports whether CreateProjectErrorResponse is SchFetchTimeout.
+func (s CreateProjectErrorResponse) IsSchFetchTimeout() bool {
+	return s.Type == SchFetchTimeoutCreateProjectErrorResponse
+}
+
+// IsSchFetchTooLarge reports whether CreateProjectErrorResponse is SchFetchTooLarge.
+func (s CreateProjectErrorResponse) IsSchFetchTooLarge() bool {
+	return s.Type == SchFetchTooLargeCreateProjectErrorResponse
+}
+
+// IsSchFetchTooManyRedirects reports whether CreateProjectErrorResponse is SchFetchTooManyRedirects.
+func (s CreateProjectErrorResponse) IsSchFetchTooManyRedirects() bool {
+	return s.Type == SchFetchTooManyRedirectsCreateProjectErrorResponse
+}
+
 // IsSchInvalidRequest reports whether CreateProjectErrorResponse is SchInvalidRequest.
 func (s CreateProjectErrorResponse) IsSchInvalidRequest() bool {
 	return s.Type == SchInvalidRequestCreateProjectErrorResponse
+}
+
+// IsSchNotFound reports whether CreateProjectErrorResponse is SchNotFound.
+func (s CreateProjectErrorResponse) IsSchNotFound() bool {
+	return s.Type == SchNotFoundCreateProjectErrorResponse
+}
+
+// IsRelLoginConfigConflict reports whether CreateProjectErrorResponse is RelLoginConfigConflict.
+func (s CreateProjectErrorResponse) IsRelLoginConfigConflict() bool {
+	return s.Type == RelLoginConfigConflictCreateProjectErrorResponse
 }
 
 // IsNotImplemented reports whether CreateProjectErrorResponse is NotImplemented.
@@ -26976,14 +28722,74 @@ func (s CreateProjectErrorResponse) IsClaimPersonalTeamNotActive() bool {
 	return s.Type == ClaimPersonalTeamNotActiveCreateProjectErrorResponse
 }
 
+// IsPolInvalid reports whether CreateProjectErrorResponse is PolInvalid.
+func (s CreateProjectErrorResponse) IsPolInvalid() bool {
+	return s.Type == PolInvalidCreateProjectErrorResponse
+}
+
+// IsPolRevisionConflict reports whether CreateProjectErrorResponse is PolRevisionConflict.
+func (s CreateProjectErrorResponse) IsPolRevisionConflict() bool {
+	return s.Type == PolRevisionConflictCreateProjectErrorResponse
+}
+
 // IsProjNameInvalid reports whether CreateProjectErrorResponse is ProjNameInvalid.
 func (s CreateProjectErrorResponse) IsProjNameInvalid() bool {
 	return s.Type == ProjNameInvalidCreateProjectErrorResponse
 }
 
+// IsProjNotFound reports whether CreateProjectErrorResponse is ProjNotFound.
+func (s CreateProjectErrorResponse) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundCreateProjectErrorResponse
+}
+
+// IsProjOriginNotAllowed reports whether CreateProjectErrorResponse is ProjOriginNotAllowed.
+func (s CreateProjectErrorResponse) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedCreateProjectErrorResponse
+}
+
+// IsRelInvalid reports whether CreateProjectErrorResponse is RelInvalid.
+func (s CreateProjectErrorResponse) IsRelInvalid() bool {
+	return s.Type == RelInvalidCreateProjectErrorResponse
+}
+
+// IsRelNotFound reports whether CreateProjectErrorResponse is RelNotFound.
+func (s CreateProjectErrorResponse) IsRelNotFound() bool {
+	return s.Type == RelNotFoundCreateProjectErrorResponse
+}
+
+// IsRelProjectNotFound reports whether CreateProjectErrorResponse is RelProjectNotFound.
+func (s CreateProjectErrorResponse) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundCreateProjectErrorResponse
+}
+
+// IsRelRevisionNotFound reports whether CreateProjectErrorResponse is RelRevisionNotFound.
+func (s CreateProjectErrorResponse) IsRelRevisionNotFound() bool {
+	return s.Type == RelRevisionNotFoundCreateProjectErrorResponse
+}
+
+// IsRelRevisionUnpinnable reports whether CreateProjectErrorResponse is RelRevisionUnpinnable.
+func (s CreateProjectErrorResponse) IsRelRevisionUnpinnable() bool {
+	return s.Type == RelRevisionUnpinnableCreateProjectErrorResponse
+}
+
+// IsRelRevoked reports whether CreateProjectErrorResponse is RelRevoked.
+func (s CreateProjectErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedCreateProjectErrorResponse
+}
+
+// IsRelUnresolvedReference reports whether CreateProjectErrorResponse is RelUnresolvedReference.
+func (s CreateProjectErrorResponse) IsRelUnresolvedReference() bool {
+	return s.Type == RelUnresolvedReferenceCreateProjectErrorResponse
+}
+
 // IsReqInvalid reports whether CreateProjectErrorResponse is ReqInvalid.
 func (s CreateProjectErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidCreateProjectErrorResponse
+}
+
+// IsFlowdefSchemaFetchFailed reports whether CreateProjectErrorResponse is FlowdefSchemaFetchFailed.
+func (s CreateProjectErrorResponse) IsFlowdefSchemaFetchFailed() bool {
+	return s.Type == FlowdefSchemaFetchFailedCreateProjectErrorResponse
 }
 
 // IsEncKeyUnknownAlg reports whether CreateProjectErrorResponse is EncKeyUnknownAlg.
@@ -26994,6 +28800,95 @@ func (s CreateProjectErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether CreateProjectErrorResponse is Unavailable.
 func (s CreateProjectErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateProjectErrorResponse
+}
+
+// IsVarDocumentTooDeep reports whether CreateProjectErrorResponse is VarDocumentTooDeep.
+func (s CreateProjectErrorResponse) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepCreateProjectErrorResponse
+}
+
+// SetAppFieldImmutable sets CreateProjectErrorResponse to AppFieldImmutable.
+func (s *CreateProjectErrorResponse) SetAppFieldImmutable(v AppFieldImmutable) {
+	s.Type = AppFieldImmutableCreateProjectErrorResponse
+	s.AppFieldImmutable = v
+}
+
+// GetAppFieldImmutable returns AppFieldImmutable and true boolean if CreateProjectErrorResponse is AppFieldImmutable.
+func (s CreateProjectErrorResponse) GetAppFieldImmutable() (v AppFieldImmutable, ok bool) {
+	if !s.IsAppFieldImmutable() {
+		return v, false
+	}
+	return s.AppFieldImmutable, true
+}
+
+// NewAppFieldImmutableCreateProjectErrorResponse returns new CreateProjectErrorResponse from AppFieldImmutable.
+func NewAppFieldImmutableCreateProjectErrorResponse(v AppFieldImmutable) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetAppFieldImmutable(v)
+	return s
+}
+
+// SetAppInvalid sets CreateProjectErrorResponse to AppInvalid.
+func (s *CreateProjectErrorResponse) SetAppInvalid(v AppInvalid) {
+	s.Type = AppInvalidCreateProjectErrorResponse
+	s.AppInvalid = v
+}
+
+// GetAppInvalid returns AppInvalid and true boolean if CreateProjectErrorResponse is AppInvalid.
+func (s CreateProjectErrorResponse) GetAppInvalid() (v AppInvalid, ok bool) {
+	if !s.IsAppInvalid() {
+		return v, false
+	}
+	return s.AppInvalid, true
+}
+
+// NewAppInvalidCreateProjectErrorResponse returns new CreateProjectErrorResponse from AppInvalid.
+func NewAppInvalidCreateProjectErrorResponse(v AppInvalid) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetAppInvalid(v)
+	return s
+}
+
+// SetAppRegistered sets CreateProjectErrorResponse to AppRegistered.
+func (s *CreateProjectErrorResponse) SetAppRegistered(v AppRegistered) {
+	s.Type = AppRegisteredCreateProjectErrorResponse
+	s.AppRegistered = v
+}
+
+// GetAppRegistered returns AppRegistered and true boolean if CreateProjectErrorResponse is AppRegistered.
+func (s CreateProjectErrorResponse) GetAppRegistered() (v AppRegistered, ok bool) {
+	if !s.IsAppRegistered() {
+		return v, false
+	}
+	return s.AppRegistered, true
+}
+
+// NewAppRegisteredCreateProjectErrorResponse returns new CreateProjectErrorResponse from AppRegistered.
+func NewAppRegisteredCreateProjectErrorResponse(v AppRegistered) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetAppRegistered(v)
+	return s
+}
+
+// SetAppRevisionConflict sets CreateProjectErrorResponse to AppRevisionConflict.
+func (s *CreateProjectErrorResponse) SetAppRevisionConflict(v AppRevisionConflict) {
+	s.Type = AppRevisionConflictCreateProjectErrorResponse
+	s.AppRevisionConflict = v
+}
+
+// GetAppRevisionConflict returns AppRevisionConflict and true boolean if CreateProjectErrorResponse is AppRevisionConflict.
+func (s CreateProjectErrorResponse) GetAppRevisionConflict() (v AppRevisionConflict, ok bool) {
+	if !s.IsAppRevisionConflict() {
+		return v, false
+	}
+	return s.AppRevisionConflict, true
+}
+
+// NewAppRevisionConflictCreateProjectErrorResponse returns new CreateProjectErrorResponse from AppRevisionConflict.
+func NewAppRevisionConflictCreateProjectErrorResponse(v AppRevisionConflict) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetAppRevisionConflict(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets CreateProjectErrorResponse to AuthScopeInsufficient.
@@ -27080,6 +28975,111 @@ func NewEncKeyDecryptFailedCreateProjectErrorResponse(v EncKeyDecryptFailed) Cre
 	return s
 }
 
+// SetDepConflict sets CreateProjectErrorResponse to DepConflict.
+func (s *CreateProjectErrorResponse) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictCreateProjectErrorResponse
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if CreateProjectErrorResponse is DepConflict.
+func (s CreateProjectErrorResponse) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictCreateProjectErrorResponse returns new CreateProjectErrorResponse from DepConflict.
+func NewDepConflictCreateProjectErrorResponse(v DepConflict) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetDepConflict(v)
+	return s
+}
+
+// SetDepInvalid sets CreateProjectErrorResponse to DepInvalid.
+func (s *CreateProjectErrorResponse) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidCreateProjectErrorResponse
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if CreateProjectErrorResponse is DepInvalid.
+func (s CreateProjectErrorResponse) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidCreateProjectErrorResponse returns new CreateProjectErrorResponse from DepInvalid.
+func NewDepInvalidCreateProjectErrorResponse(v DepInvalid) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepNotFound sets CreateProjectErrorResponse to DepNotFound.
+func (s *CreateProjectErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundCreateProjectErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if CreateProjectErrorResponse is DepNotFound.
+func (s CreateProjectErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundCreateProjectErrorResponse returns new CreateProjectErrorResponse from DepNotFound.
+func NewDepNotFoundCreateProjectErrorResponse(v DepNotFound) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetDepVariablesMissing sets CreateProjectErrorResponse to DepVariablesMissing.
+func (s *CreateProjectErrorResponse) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingCreateProjectErrorResponse
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if CreateProjectErrorResponse is DepVariablesMissing.
+func (s CreateProjectErrorResponse) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingCreateProjectErrorResponse returns new CreateProjectErrorResponse from DepVariablesMissing.
+func NewDepVariablesMissingCreateProjectErrorResponse(v DepVariablesMissing) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets CreateProjectErrorResponse to DepVariablesNotSecret.
+func (s *CreateProjectErrorResponse) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretCreateProjectErrorResponse
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if CreateProjectErrorResponse is DepVariablesNotSecret.
+func (s CreateProjectErrorResponse) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretCreateProjectErrorResponse returns new CreateProjectErrorResponse from DepVariablesNotSecret.
+func NewDepVariablesNotSecretCreateProjectErrorResponse(v DepVariablesNotSecret) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetDepVariablesNotSecret(v)
+	return s
+}
+
 // SetEncKeyNotFound sets CreateProjectErrorResponse to EncKeyNotFound.
 func (s *CreateProjectErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
 	s.Type = EncKeyNotFoundCreateProjectErrorResponse
@@ -27119,6 +29119,90 @@ func (s CreateProjectErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidCreateProjectErrorResponse(v EvtInvalid) CreateProjectErrorResponse {
 	var s CreateProjectErrorResponse
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets CreateProjectErrorResponse to VarDecryptionFailed.
+func (s *CreateProjectErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedCreateProjectErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if CreateProjectErrorResponse is VarDecryptionFailed.
+func (s CreateProjectErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedCreateProjectErrorResponse returns new CreateProjectErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedCreateProjectErrorResponse(v VarDecryptionFailed) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetFlowdefInvalid sets CreateProjectErrorResponse to FlowdefInvalid.
+func (s *CreateProjectErrorResponse) SetFlowdefInvalid(v FlowdefInvalid) {
+	s.Type = FlowdefInvalidCreateProjectErrorResponse
+	s.FlowdefInvalid = v
+}
+
+// GetFlowdefInvalid returns FlowdefInvalid and true boolean if CreateProjectErrorResponse is FlowdefInvalid.
+func (s CreateProjectErrorResponse) GetFlowdefInvalid() (v FlowdefInvalid, ok bool) {
+	if !s.IsFlowdefInvalid() {
+		return v, false
+	}
+	return s.FlowdefInvalid, true
+}
+
+// NewFlowdefInvalidCreateProjectErrorResponse returns new CreateProjectErrorResponse from FlowdefInvalid.
+func NewFlowdefInvalidCreateProjectErrorResponse(v FlowdefInvalid) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetFlowdefInvalid(v)
+	return s
+}
+
+// SetIdpFieldImmutable sets CreateProjectErrorResponse to IdpFieldImmutable.
+func (s *CreateProjectErrorResponse) SetIdpFieldImmutable(v IdpFieldImmutable) {
+	s.Type = IdpFieldImmutableCreateProjectErrorResponse
+	s.IdpFieldImmutable = v
+}
+
+// GetIdpFieldImmutable returns IdpFieldImmutable and true boolean if CreateProjectErrorResponse is IdpFieldImmutable.
+func (s CreateProjectErrorResponse) GetIdpFieldImmutable() (v IdpFieldImmutable, ok bool) {
+	if !s.IsIdpFieldImmutable() {
+		return v, false
+	}
+	return s.IdpFieldImmutable, true
+}
+
+// NewIdpFieldImmutableCreateProjectErrorResponse returns new CreateProjectErrorResponse from IdpFieldImmutable.
+func NewIdpFieldImmutableCreateProjectErrorResponse(v IdpFieldImmutable) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetIdpFieldImmutable(v)
+	return s
+}
+
+// SetIdpNotFound sets CreateProjectErrorResponse to IdpNotFound.
+func (s *CreateProjectErrorResponse) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundCreateProjectErrorResponse
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if CreateProjectErrorResponse is IdpNotFound.
+func (s CreateProjectErrorResponse) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundCreateProjectErrorResponse returns new CreateProjectErrorResponse from IdpNotFound.
+func NewIdpNotFoundCreateProjectErrorResponse(v IdpNotFound) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetIdpNotFound(v)
 	return s
 }
 
@@ -27185,6 +29269,111 @@ func NewTknInvalidTknidCreateProjectErrorResponse(v TknInvalidTknid) CreateProje
 	return s
 }
 
+// SetSchFetchDenied sets CreateProjectErrorResponse to SchFetchDenied.
+func (s *CreateProjectErrorResponse) SetSchFetchDenied(v SchFetchDenied) {
+	s.Type = SchFetchDeniedCreateProjectErrorResponse
+	s.SchFetchDenied = v
+}
+
+// GetSchFetchDenied returns SchFetchDenied and true boolean if CreateProjectErrorResponse is SchFetchDenied.
+func (s CreateProjectErrorResponse) GetSchFetchDenied() (v SchFetchDenied, ok bool) {
+	if !s.IsSchFetchDenied() {
+		return v, false
+	}
+	return s.SchFetchDenied, true
+}
+
+// NewSchFetchDeniedCreateProjectErrorResponse returns new CreateProjectErrorResponse from SchFetchDenied.
+func NewSchFetchDeniedCreateProjectErrorResponse(v SchFetchDenied) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetSchFetchDenied(v)
+	return s
+}
+
+// SetSchFetchDowngrade sets CreateProjectErrorResponse to SchFetchDowngrade.
+func (s *CreateProjectErrorResponse) SetSchFetchDowngrade(v SchFetchDowngrade) {
+	s.Type = SchFetchDowngradeCreateProjectErrorResponse
+	s.SchFetchDowngrade = v
+}
+
+// GetSchFetchDowngrade returns SchFetchDowngrade and true boolean if CreateProjectErrorResponse is SchFetchDowngrade.
+func (s CreateProjectErrorResponse) GetSchFetchDowngrade() (v SchFetchDowngrade, ok bool) {
+	if !s.IsSchFetchDowngrade() {
+		return v, false
+	}
+	return s.SchFetchDowngrade, true
+}
+
+// NewSchFetchDowngradeCreateProjectErrorResponse returns new CreateProjectErrorResponse from SchFetchDowngrade.
+func NewSchFetchDowngradeCreateProjectErrorResponse(v SchFetchDowngrade) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetSchFetchDowngrade(v)
+	return s
+}
+
+// SetSchFetchTimeout sets CreateProjectErrorResponse to SchFetchTimeout.
+func (s *CreateProjectErrorResponse) SetSchFetchTimeout(v SchFetchTimeout) {
+	s.Type = SchFetchTimeoutCreateProjectErrorResponse
+	s.SchFetchTimeout = v
+}
+
+// GetSchFetchTimeout returns SchFetchTimeout and true boolean if CreateProjectErrorResponse is SchFetchTimeout.
+func (s CreateProjectErrorResponse) GetSchFetchTimeout() (v SchFetchTimeout, ok bool) {
+	if !s.IsSchFetchTimeout() {
+		return v, false
+	}
+	return s.SchFetchTimeout, true
+}
+
+// NewSchFetchTimeoutCreateProjectErrorResponse returns new CreateProjectErrorResponse from SchFetchTimeout.
+func NewSchFetchTimeoutCreateProjectErrorResponse(v SchFetchTimeout) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetSchFetchTimeout(v)
+	return s
+}
+
+// SetSchFetchTooLarge sets CreateProjectErrorResponse to SchFetchTooLarge.
+func (s *CreateProjectErrorResponse) SetSchFetchTooLarge(v SchFetchTooLarge) {
+	s.Type = SchFetchTooLargeCreateProjectErrorResponse
+	s.SchFetchTooLarge = v
+}
+
+// GetSchFetchTooLarge returns SchFetchTooLarge and true boolean if CreateProjectErrorResponse is SchFetchTooLarge.
+func (s CreateProjectErrorResponse) GetSchFetchTooLarge() (v SchFetchTooLarge, ok bool) {
+	if !s.IsSchFetchTooLarge() {
+		return v, false
+	}
+	return s.SchFetchTooLarge, true
+}
+
+// NewSchFetchTooLargeCreateProjectErrorResponse returns new CreateProjectErrorResponse from SchFetchTooLarge.
+func NewSchFetchTooLargeCreateProjectErrorResponse(v SchFetchTooLarge) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetSchFetchTooLarge(v)
+	return s
+}
+
+// SetSchFetchTooManyRedirects sets CreateProjectErrorResponse to SchFetchTooManyRedirects.
+func (s *CreateProjectErrorResponse) SetSchFetchTooManyRedirects(v SchFetchTooManyRedirects) {
+	s.Type = SchFetchTooManyRedirectsCreateProjectErrorResponse
+	s.SchFetchTooManyRedirects = v
+}
+
+// GetSchFetchTooManyRedirects returns SchFetchTooManyRedirects and true boolean if CreateProjectErrorResponse is SchFetchTooManyRedirects.
+func (s CreateProjectErrorResponse) GetSchFetchTooManyRedirects() (v SchFetchTooManyRedirects, ok bool) {
+	if !s.IsSchFetchTooManyRedirects() {
+		return v, false
+	}
+	return s.SchFetchTooManyRedirects, true
+}
+
+// NewSchFetchTooManyRedirectsCreateProjectErrorResponse returns new CreateProjectErrorResponse from SchFetchTooManyRedirects.
+func NewSchFetchTooManyRedirectsCreateProjectErrorResponse(v SchFetchTooManyRedirects) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetSchFetchTooManyRedirects(v)
+	return s
+}
+
 // SetSchInvalidRequest sets CreateProjectErrorResponse to SchInvalidRequest.
 func (s *CreateProjectErrorResponse) SetSchInvalidRequest(v SchInvalidRequest) {
 	s.Type = SchInvalidRequestCreateProjectErrorResponse
@@ -27203,6 +29392,48 @@ func (s CreateProjectErrorResponse) GetSchInvalidRequest() (v SchInvalidRequest,
 func NewSchInvalidRequestCreateProjectErrorResponse(v SchInvalidRequest) CreateProjectErrorResponse {
 	var s CreateProjectErrorResponse
 	s.SetSchInvalidRequest(v)
+	return s
+}
+
+// SetSchNotFound sets CreateProjectErrorResponse to SchNotFound.
+func (s *CreateProjectErrorResponse) SetSchNotFound(v SchNotFound) {
+	s.Type = SchNotFoundCreateProjectErrorResponse
+	s.SchNotFound = v
+}
+
+// GetSchNotFound returns SchNotFound and true boolean if CreateProjectErrorResponse is SchNotFound.
+func (s CreateProjectErrorResponse) GetSchNotFound() (v SchNotFound, ok bool) {
+	if !s.IsSchNotFound() {
+		return v, false
+	}
+	return s.SchNotFound, true
+}
+
+// NewSchNotFoundCreateProjectErrorResponse returns new CreateProjectErrorResponse from SchNotFound.
+func NewSchNotFoundCreateProjectErrorResponse(v SchNotFound) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetSchNotFound(v)
+	return s
+}
+
+// SetRelLoginConfigConflict sets CreateProjectErrorResponse to RelLoginConfigConflict.
+func (s *CreateProjectErrorResponse) SetRelLoginConfigConflict(v RelLoginConfigConflict) {
+	s.Type = RelLoginConfigConflictCreateProjectErrorResponse
+	s.RelLoginConfigConflict = v
+}
+
+// GetRelLoginConfigConflict returns RelLoginConfigConflict and true boolean if CreateProjectErrorResponse is RelLoginConfigConflict.
+func (s CreateProjectErrorResponse) GetRelLoginConfigConflict() (v RelLoginConfigConflict, ok bool) {
+	if !s.IsRelLoginConfigConflict() {
+		return v, false
+	}
+	return s.RelLoginConfigConflict, true
+}
+
+// NewRelLoginConfigConflictCreateProjectErrorResponse returns new CreateProjectErrorResponse from RelLoginConfigConflict.
+func NewRelLoginConfigConflictCreateProjectErrorResponse(v RelLoginConfigConflict) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetRelLoginConfigConflict(v)
 	return s
 }
 
@@ -27311,6 +29542,48 @@ func NewClaimPersonalTeamNotActiveCreateProjectErrorResponse(v ClaimPersonalTeam
 	return s
 }
 
+// SetPolInvalid sets CreateProjectErrorResponse to PolInvalid.
+func (s *CreateProjectErrorResponse) SetPolInvalid(v PolInvalid) {
+	s.Type = PolInvalidCreateProjectErrorResponse
+	s.PolInvalid = v
+}
+
+// GetPolInvalid returns PolInvalid and true boolean if CreateProjectErrorResponse is PolInvalid.
+func (s CreateProjectErrorResponse) GetPolInvalid() (v PolInvalid, ok bool) {
+	if !s.IsPolInvalid() {
+		return v, false
+	}
+	return s.PolInvalid, true
+}
+
+// NewPolInvalidCreateProjectErrorResponse returns new CreateProjectErrorResponse from PolInvalid.
+func NewPolInvalidCreateProjectErrorResponse(v PolInvalid) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetPolInvalid(v)
+	return s
+}
+
+// SetPolRevisionConflict sets CreateProjectErrorResponse to PolRevisionConflict.
+func (s *CreateProjectErrorResponse) SetPolRevisionConflict(v PolRevisionConflict) {
+	s.Type = PolRevisionConflictCreateProjectErrorResponse
+	s.PolRevisionConflict = v
+}
+
+// GetPolRevisionConflict returns PolRevisionConflict and true boolean if CreateProjectErrorResponse is PolRevisionConflict.
+func (s CreateProjectErrorResponse) GetPolRevisionConflict() (v PolRevisionConflict, ok bool) {
+	if !s.IsPolRevisionConflict() {
+		return v, false
+	}
+	return s.PolRevisionConflict, true
+}
+
+// NewPolRevisionConflictCreateProjectErrorResponse returns new CreateProjectErrorResponse from PolRevisionConflict.
+func NewPolRevisionConflictCreateProjectErrorResponse(v PolRevisionConflict) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetPolRevisionConflict(v)
+	return s
+}
+
 // SetProjNameInvalid sets CreateProjectErrorResponse to ProjNameInvalid.
 func (s *CreateProjectErrorResponse) SetProjNameInvalid(v ProjNameInvalid) {
 	s.Type = ProjNameInvalidCreateProjectErrorResponse
@@ -27332,6 +29605,195 @@ func NewProjNameInvalidCreateProjectErrorResponse(v ProjNameInvalid) CreateProje
 	return s
 }
 
+// SetProjNotFound sets CreateProjectErrorResponse to ProjNotFound.
+func (s *CreateProjectErrorResponse) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundCreateProjectErrorResponse
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if CreateProjectErrorResponse is ProjNotFound.
+func (s CreateProjectErrorResponse) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundCreateProjectErrorResponse returns new CreateProjectErrorResponse from ProjNotFound.
+func NewProjNotFoundCreateProjectErrorResponse(v ProjNotFound) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets CreateProjectErrorResponse to ProjOriginNotAllowed.
+func (s *CreateProjectErrorResponse) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedCreateProjectErrorResponse
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if CreateProjectErrorResponse is ProjOriginNotAllowed.
+func (s CreateProjectErrorResponse) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedCreateProjectErrorResponse returns new CreateProjectErrorResponse from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedCreateProjectErrorResponse(v ProjOriginNotAllowed) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetRelInvalid sets CreateProjectErrorResponse to RelInvalid.
+func (s *CreateProjectErrorResponse) SetRelInvalid(v RelInvalid) {
+	s.Type = RelInvalidCreateProjectErrorResponse
+	s.RelInvalid = v
+}
+
+// GetRelInvalid returns RelInvalid and true boolean if CreateProjectErrorResponse is RelInvalid.
+func (s CreateProjectErrorResponse) GetRelInvalid() (v RelInvalid, ok bool) {
+	if !s.IsRelInvalid() {
+		return v, false
+	}
+	return s.RelInvalid, true
+}
+
+// NewRelInvalidCreateProjectErrorResponse returns new CreateProjectErrorResponse from RelInvalid.
+func NewRelInvalidCreateProjectErrorResponse(v RelInvalid) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetRelInvalid(v)
+	return s
+}
+
+// SetRelNotFound sets CreateProjectErrorResponse to RelNotFound.
+func (s *CreateProjectErrorResponse) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundCreateProjectErrorResponse
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if CreateProjectErrorResponse is RelNotFound.
+func (s CreateProjectErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundCreateProjectErrorResponse returns new CreateProjectErrorResponse from RelNotFound.
+func NewRelNotFoundCreateProjectErrorResponse(v RelNotFound) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelProjectNotFound sets CreateProjectErrorResponse to RelProjectNotFound.
+func (s *CreateProjectErrorResponse) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundCreateProjectErrorResponse
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if CreateProjectErrorResponse is RelProjectNotFound.
+func (s CreateProjectErrorResponse) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundCreateProjectErrorResponse returns new CreateProjectErrorResponse from RelProjectNotFound.
+func NewRelProjectNotFoundCreateProjectErrorResponse(v RelProjectNotFound) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetRelProjectNotFound(v)
+	return s
+}
+
+// SetRelRevisionNotFound sets CreateProjectErrorResponse to RelRevisionNotFound.
+func (s *CreateProjectErrorResponse) SetRelRevisionNotFound(v RelRevisionNotFound) {
+	s.Type = RelRevisionNotFoundCreateProjectErrorResponse
+	s.RelRevisionNotFound = v
+}
+
+// GetRelRevisionNotFound returns RelRevisionNotFound and true boolean if CreateProjectErrorResponse is RelRevisionNotFound.
+func (s CreateProjectErrorResponse) GetRelRevisionNotFound() (v RelRevisionNotFound, ok bool) {
+	if !s.IsRelRevisionNotFound() {
+		return v, false
+	}
+	return s.RelRevisionNotFound, true
+}
+
+// NewRelRevisionNotFoundCreateProjectErrorResponse returns new CreateProjectErrorResponse from RelRevisionNotFound.
+func NewRelRevisionNotFoundCreateProjectErrorResponse(v RelRevisionNotFound) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetRelRevisionNotFound(v)
+	return s
+}
+
+// SetRelRevisionUnpinnable sets CreateProjectErrorResponse to RelRevisionUnpinnable.
+func (s *CreateProjectErrorResponse) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
+	s.Type = RelRevisionUnpinnableCreateProjectErrorResponse
+	s.RelRevisionUnpinnable = v
+}
+
+// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if CreateProjectErrorResponse is RelRevisionUnpinnable.
+func (s CreateProjectErrorResponse) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
+	if !s.IsRelRevisionUnpinnable() {
+		return v, false
+	}
+	return s.RelRevisionUnpinnable, true
+}
+
+// NewRelRevisionUnpinnableCreateProjectErrorResponse returns new CreateProjectErrorResponse from RelRevisionUnpinnable.
+func NewRelRevisionUnpinnableCreateProjectErrorResponse(v RelRevisionUnpinnable) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetRelRevisionUnpinnable(v)
+	return s
+}
+
+// SetRelRevoked sets CreateProjectErrorResponse to RelRevoked.
+func (s *CreateProjectErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedCreateProjectErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if CreateProjectErrorResponse is RelRevoked.
+func (s CreateProjectErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedCreateProjectErrorResponse returns new CreateProjectErrorResponse from RelRevoked.
+func NewRelRevokedCreateProjectErrorResponse(v RelRevoked) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetRelRevoked(v)
+	return s
+}
+
+// SetRelUnresolvedReference sets CreateProjectErrorResponse to RelUnresolvedReference.
+func (s *CreateProjectErrorResponse) SetRelUnresolvedReference(v RelUnresolvedReference) {
+	s.Type = RelUnresolvedReferenceCreateProjectErrorResponse
+	s.RelUnresolvedReference = v
+}
+
+// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if CreateProjectErrorResponse is RelUnresolvedReference.
+func (s CreateProjectErrorResponse) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
+	if !s.IsRelUnresolvedReference() {
+		return v, false
+	}
+	return s.RelUnresolvedReference, true
+}
+
+// NewRelUnresolvedReferenceCreateProjectErrorResponse returns new CreateProjectErrorResponse from RelUnresolvedReference.
+func NewRelUnresolvedReferenceCreateProjectErrorResponse(v RelUnresolvedReference) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetRelUnresolvedReference(v)
+	return s
+}
+
 // SetReqInvalid sets CreateProjectErrorResponse to ReqInvalid.
 func (s *CreateProjectErrorResponse) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidCreateProjectErrorResponse
@@ -27350,6 +29812,27 @@ func (s CreateProjectErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
 func NewReqInvalidCreateProjectErrorResponse(v ReqInvalid) CreateProjectErrorResponse {
 	var s CreateProjectErrorResponse
 	s.SetReqInvalid(v)
+	return s
+}
+
+// SetFlowdefSchemaFetchFailed sets CreateProjectErrorResponse to FlowdefSchemaFetchFailed.
+func (s *CreateProjectErrorResponse) SetFlowdefSchemaFetchFailed(v FlowdefSchemaFetchFailed) {
+	s.Type = FlowdefSchemaFetchFailedCreateProjectErrorResponse
+	s.FlowdefSchemaFetchFailed = v
+}
+
+// GetFlowdefSchemaFetchFailed returns FlowdefSchemaFetchFailed and true boolean if CreateProjectErrorResponse is FlowdefSchemaFetchFailed.
+func (s CreateProjectErrorResponse) GetFlowdefSchemaFetchFailed() (v FlowdefSchemaFetchFailed, ok bool) {
+	if !s.IsFlowdefSchemaFetchFailed() {
+		return v, false
+	}
+	return s.FlowdefSchemaFetchFailed, true
+}
+
+// NewFlowdefSchemaFetchFailedCreateProjectErrorResponse returns new CreateProjectErrorResponse from FlowdefSchemaFetchFailed.
+func NewFlowdefSchemaFetchFailedCreateProjectErrorResponse(v FlowdefSchemaFetchFailed) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetFlowdefSchemaFetchFailed(v)
 	return s
 }
 
@@ -27392,6 +29875,27 @@ func (s CreateProjectErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
 func NewUnavailableCreateProjectErrorResponse(v Unavailable) CreateProjectErrorResponse {
 	var s CreateProjectErrorResponse
 	s.SetUnavailable(v)
+	return s
+}
+
+// SetVarDocumentTooDeep sets CreateProjectErrorResponse to VarDocumentTooDeep.
+func (s *CreateProjectErrorResponse) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepCreateProjectErrorResponse
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if CreateProjectErrorResponse is VarDocumentTooDeep.
+func (s CreateProjectErrorResponse) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepCreateProjectErrorResponse returns new CreateProjectErrorResponse from VarDocumentTooDeep.
+func NewVarDocumentTooDeepCreateProjectErrorResponse(v VarDocumentTooDeep) CreateProjectErrorResponse {
+	var s CreateProjectErrorResponse
+	s.SetVarDocumentTooDeep(v)
 	return s
 }
 
@@ -48808,6 +51312,299 @@ func (s GetLiveOK) Read(p []byte) (n int, err error) {
 
 func (*GetLiveOK) getLiveRes() {}
 
+// GetLoginConfigErrorResponse represents sum type.
+type GetLoginConfigErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  GetLoginConfigErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	Internal              Internal
+	NotImplemented        NotImplemented
+	RelNoDefault          RelNoDefault
+	RelNotFound           RelNotFound
+	RelPermissionDenied   RelPermissionDenied
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+}
+
+// GetLoginConfigErrorResponseType is oneOf type of GetLoginConfigErrorResponse.
+type GetLoginConfigErrorResponseType string
+
+// Possible values for GetLoginConfigErrorResponseType.
+const (
+	AuthScopeInsufficientGetLoginConfigErrorResponse GetLoginConfigErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetLoginConfigErrorResponse      GetLoginConfigErrorResponseType = "auth.unauthorized"
+	InternalGetLoginConfigErrorResponse              GetLoginConfigErrorResponseType = "internal"
+	NotImplementedGetLoginConfigErrorResponse        GetLoginConfigErrorResponseType = "not_implemented"
+	RelNoDefaultGetLoginConfigErrorResponse          GetLoginConfigErrorResponseType = "rel.no_default"
+	RelNotFoundGetLoginConfigErrorResponse           GetLoginConfigErrorResponseType = "rel.not_found"
+	RelPermissionDeniedGetLoginConfigErrorResponse   GetLoginConfigErrorResponseType = "rel.permission_denied"
+	ReqInvalidGetLoginConfigErrorResponse            GetLoginConfigErrorResponseType = "req.invalid"
+	UnavailableGetLoginConfigErrorResponse           GetLoginConfigErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether GetLoginConfigErrorResponse is AuthScopeInsufficient.
+func (s GetLoginConfigErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetLoginConfigErrorResponse
+}
+
+// IsAuthUnauthorized reports whether GetLoginConfigErrorResponse is AuthUnauthorized.
+func (s GetLoginConfigErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedGetLoginConfigErrorResponse
+}
+
+// IsInternal reports whether GetLoginConfigErrorResponse is Internal.
+func (s GetLoginConfigErrorResponse) IsInternal() bool {
+	return s.Type == InternalGetLoginConfigErrorResponse
+}
+
+// IsNotImplemented reports whether GetLoginConfigErrorResponse is NotImplemented.
+func (s GetLoginConfigErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedGetLoginConfigErrorResponse
+}
+
+// IsRelNoDefault reports whether GetLoginConfigErrorResponse is RelNoDefault.
+func (s GetLoginConfigErrorResponse) IsRelNoDefault() bool {
+	return s.Type == RelNoDefaultGetLoginConfigErrorResponse
+}
+
+// IsRelNotFound reports whether GetLoginConfigErrorResponse is RelNotFound.
+func (s GetLoginConfigErrorResponse) IsRelNotFound() bool {
+	return s.Type == RelNotFoundGetLoginConfigErrorResponse
+}
+
+// IsRelPermissionDenied reports whether GetLoginConfigErrorResponse is RelPermissionDenied.
+func (s GetLoginConfigErrorResponse) IsRelPermissionDenied() bool {
+	return s.Type == RelPermissionDeniedGetLoginConfigErrorResponse
+}
+
+// IsReqInvalid reports whether GetLoginConfigErrorResponse is ReqInvalid.
+func (s GetLoginConfigErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidGetLoginConfigErrorResponse
+}
+
+// IsUnavailable reports whether GetLoginConfigErrorResponse is Unavailable.
+func (s GetLoginConfigErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableGetLoginConfigErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetLoginConfigErrorResponse to AuthScopeInsufficient.
+func (s *GetLoginConfigErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetLoginConfigErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetLoginConfigErrorResponse is AuthScopeInsufficient.
+func (s GetLoginConfigErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetLoginConfigErrorResponse returns new GetLoginConfigErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetLoginConfigErrorResponse(v AuthScopeInsufficient) GetLoginConfigErrorResponse {
+	var s GetLoginConfigErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets GetLoginConfigErrorResponse to AuthUnauthorized.
+func (s *GetLoginConfigErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedGetLoginConfigErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetLoginConfigErrorResponse is AuthUnauthorized.
+func (s GetLoginConfigErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedGetLoginConfigErrorResponse returns new GetLoginConfigErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedGetLoginConfigErrorResponse(v AuthUnauthorized) GetLoginConfigErrorResponse {
+	var s GetLoginConfigErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetInternal sets GetLoginConfigErrorResponse to Internal.
+func (s *GetLoginConfigErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalGetLoginConfigErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if GetLoginConfigErrorResponse is Internal.
+func (s GetLoginConfigErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalGetLoginConfigErrorResponse returns new GetLoginConfigErrorResponse from Internal.
+func NewInternalGetLoginConfigErrorResponse(v Internal) GetLoginConfigErrorResponse {
+	var s GetLoginConfigErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets GetLoginConfigErrorResponse to NotImplemented.
+func (s *GetLoginConfigErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedGetLoginConfigErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if GetLoginConfigErrorResponse is NotImplemented.
+func (s GetLoginConfigErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedGetLoginConfigErrorResponse returns new GetLoginConfigErrorResponse from NotImplemented.
+func NewNotImplementedGetLoginConfigErrorResponse(v NotImplemented) GetLoginConfigErrorResponse {
+	var s GetLoginConfigErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetRelNoDefault sets GetLoginConfigErrorResponse to RelNoDefault.
+func (s *GetLoginConfigErrorResponse) SetRelNoDefault(v RelNoDefault) {
+	s.Type = RelNoDefaultGetLoginConfigErrorResponse
+	s.RelNoDefault = v
+}
+
+// GetRelNoDefault returns RelNoDefault and true boolean if GetLoginConfigErrorResponse is RelNoDefault.
+func (s GetLoginConfigErrorResponse) GetRelNoDefault() (v RelNoDefault, ok bool) {
+	if !s.IsRelNoDefault() {
+		return v, false
+	}
+	return s.RelNoDefault, true
+}
+
+// NewRelNoDefaultGetLoginConfigErrorResponse returns new GetLoginConfigErrorResponse from RelNoDefault.
+func NewRelNoDefaultGetLoginConfigErrorResponse(v RelNoDefault) GetLoginConfigErrorResponse {
+	var s GetLoginConfigErrorResponse
+	s.SetRelNoDefault(v)
+	return s
+}
+
+// SetRelNotFound sets GetLoginConfigErrorResponse to RelNotFound.
+func (s *GetLoginConfigErrorResponse) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundGetLoginConfigErrorResponse
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if GetLoginConfigErrorResponse is RelNotFound.
+func (s GetLoginConfigErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundGetLoginConfigErrorResponse returns new GetLoginConfigErrorResponse from RelNotFound.
+func NewRelNotFoundGetLoginConfigErrorResponse(v RelNotFound) GetLoginConfigErrorResponse {
+	var s GetLoginConfigErrorResponse
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelPermissionDenied sets GetLoginConfigErrorResponse to RelPermissionDenied.
+func (s *GetLoginConfigErrorResponse) SetRelPermissionDenied(v RelPermissionDenied) {
+	s.Type = RelPermissionDeniedGetLoginConfigErrorResponse
+	s.RelPermissionDenied = v
+}
+
+// GetRelPermissionDenied returns RelPermissionDenied and true boolean if GetLoginConfigErrorResponse is RelPermissionDenied.
+func (s GetLoginConfigErrorResponse) GetRelPermissionDenied() (v RelPermissionDenied, ok bool) {
+	if !s.IsRelPermissionDenied() {
+		return v, false
+	}
+	return s.RelPermissionDenied, true
+}
+
+// NewRelPermissionDeniedGetLoginConfigErrorResponse returns new GetLoginConfigErrorResponse from RelPermissionDenied.
+func NewRelPermissionDeniedGetLoginConfigErrorResponse(v RelPermissionDenied) GetLoginConfigErrorResponse {
+	var s GetLoginConfigErrorResponse
+	s.SetRelPermissionDenied(v)
+	return s
+}
+
+// SetReqInvalid sets GetLoginConfigErrorResponse to ReqInvalid.
+func (s *GetLoginConfigErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetLoginConfigErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetLoginConfigErrorResponse is ReqInvalid.
+func (s GetLoginConfigErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetLoginConfigErrorResponse returns new GetLoginConfigErrorResponse from ReqInvalid.
+func NewReqInvalidGetLoginConfigErrorResponse(v ReqInvalid) GetLoginConfigErrorResponse {
+	var s GetLoginConfigErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets GetLoginConfigErrorResponse to Unavailable.
+func (s *GetLoginConfigErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableGetLoginConfigErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if GetLoginConfigErrorResponse is Unavailable.
+func (s GetLoginConfigErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableGetLoginConfigErrorResponse returns new GetLoginConfigErrorResponse from Unavailable.
+func NewUnavailableGetLoginConfigErrorResponse(v Unavailable) GetLoginConfigErrorResponse {
+	var s GetLoginConfigErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// GetLoginConfigErrorResponseStatusCode wraps GetLoginConfigErrorResponse with StatusCode.
+type GetLoginConfigErrorResponseStatusCode struct {
+	StatusCode int
+	Response   GetLoginConfigErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *GetLoginConfigErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *GetLoginConfigErrorResponseStatusCode) GetResponse() GetLoginConfigErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *GetLoginConfigErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GetLoginConfigErrorResponseStatusCode) SetResponse(val GetLoginConfigErrorResponse) {
+	s.Response = val
+}
+
+func (*GetLoginConfigErrorResponseStatusCode) getLoginConfigRes() {}
+
 // GetMyPasswordStateErrorResponse represents sum type.
 type GetMyPasswordStateErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -70084,6 +72881,99 @@ func (s *ListVariablesErrorResponseStatusCode) SetResponse(val ListVariablesErro
 
 func (*ListVariablesErrorResponseStatusCode) listVariablesRes() {}
 
+// A project's login config: everything that decides how its users register and sign in, live. It is
+// one document per project, made of resources addressed by kind and handle: the user schemas, the
+// flows (sign-in, sign-up, recovery), branding, identity providers, applications, policies and OAuth
+// settings.
+//
+// There is no release and no deployment to make. `applyLoginConfig` (`PUT /login_config`) checks the
+// whole config, then serves it on every origin of the project in the same call. A new project starts
+// with a default login config that signs users up and in with email and password.
+// Ref: #
+type LoginConfig struct {
+	ProjectID ProjectID `json:"project_id"`
+	// The live version. Pass it as `expected_version` to apply a change only while this version is live.
+	Version ReleaseID `json:"version"`
+	// When this version went live.
+	AppliedAt time.Time `json:"applied_at"`
+	// The message the change that made this version was applied with.
+	Message OptString `json:"message"`
+	// The origins this config is live on: the project's origins. Add one with `addProjectOrigin`
+	// (`POST /projects/{project_id}/origins`); the config is live on it at once.
+	Origins []string `json:"origins"`
+	// The resources of the config, each with the revision live. Read the live revision by its
+	// `revision_id`: a schema's is its `$id`, which `listSchemas` lists; a flow's is the
+	// `flow_definition_id` of `getFlowDefinition`; a branding's the `branding_id` of `getBranding`; a
+	// policy's, an identity provider's and an application's go to `getPolicyRevision`, `getIdpRevision`
+	// and `getApplicationRevision`. `getPolicy`, `getIdp` and `getApplication` answer the newest revision,
+	// which is not always the live one.
+	Resources []ReleasePointer `json:"resources"`
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *LoginConfig) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetVersion returns the value of Version.
+func (s *LoginConfig) GetVersion() ReleaseID {
+	return s.Version
+}
+
+// GetAppliedAt returns the value of AppliedAt.
+func (s *LoginConfig) GetAppliedAt() time.Time {
+	return s.AppliedAt
+}
+
+// GetMessage returns the value of Message.
+func (s *LoginConfig) GetMessage() OptString {
+	return s.Message
+}
+
+// GetOrigins returns the value of Origins.
+func (s *LoginConfig) GetOrigins() []string {
+	return s.Origins
+}
+
+// GetResources returns the value of Resources.
+func (s *LoginConfig) GetResources() []ReleasePointer {
+	return s.Resources
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *LoginConfig) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetVersion sets the value of Version.
+func (s *LoginConfig) SetVersion(val ReleaseID) {
+	s.Version = val
+}
+
+// SetAppliedAt sets the value of AppliedAt.
+func (s *LoginConfig) SetAppliedAt(val time.Time) {
+	s.AppliedAt = val
+}
+
+// SetMessage sets the value of Message.
+func (s *LoginConfig) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetOrigins sets the value of Origins.
+func (s *LoginConfig) SetOrigins(val []string) {
+	s.Origins = val
+}
+
+// SetResources sets the value of Resources.
+func (s *LoginConfig) SetResources(val []ReleasePointer) {
+	s.Resources = val
+}
+
+func (*LoginConfig) applyLoginConfigRes() {}
+func (*LoginConfig) getLoginConfigRes()   {}
+func (*LoginConfig) undoLoginConfigRes()  {}
+
 type LookupInvitationBadRequest ErrorDetails
 
 func (*LookupInvitationBadRequest) lookupInvitationRes() {}
@@ -74802,6 +77692,52 @@ func (o OptCompletedFactorPayload) Get() (v CompletedFactorPayload, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCompletedFactorPayload) Or(d CompletedFactorPayload) CompletedFactorPayload {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConfigurationBundle returns new OptConfigurationBundle with value set to v.
+func NewOptConfigurationBundle(v ConfigurationBundle) OptConfigurationBundle {
+	return OptConfigurationBundle{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConfigurationBundle is optional ConfigurationBundle.
+type OptConfigurationBundle struct {
+	Value ConfigurationBundle
+	Set   bool
+}
+
+// IsSet returns true if OptConfigurationBundle was set.
+func (o OptConfigurationBundle) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConfigurationBundle) Reset() {
+	var v ConfigurationBundle
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConfigurationBundle) SetTo(v ConfigurationBundle) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConfigurationBundle) Get() (v ConfigurationBundle, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConfigurationBundle) Or(d ConfigurationBundle) ConfigurationBundle {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -89714,6 +92650,52 @@ func (o OptRelInvalidDetails) Or(d RelInvalidDetails) RelInvalidDetails {
 	return d
 }
 
+// NewOptRelLoginConfigConflictDetails returns new OptRelLoginConfigConflictDetails with value set to v.
+func NewOptRelLoginConfigConflictDetails(v RelLoginConfigConflictDetails) OptRelLoginConfigConflictDetails {
+	return OptRelLoginConfigConflictDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRelLoginConfigConflictDetails is optional RelLoginConfigConflictDetails.
+type OptRelLoginConfigConflictDetails struct {
+	Value RelLoginConfigConflictDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRelLoginConfigConflictDetails was set.
+func (o OptRelLoginConfigConflictDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRelLoginConfigConflictDetails) Reset() {
+	var v RelLoginConfigConflictDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRelLoginConfigConflictDetails) SetTo(v RelLoginConfigConflictDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRelLoginConfigConflictDetails) Get() (v RelLoginConfigConflictDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRelLoginConfigConflictDetails) Or(d RelLoginConfigConflictDetails) RelLoginConfigConflictDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptRelNoDefaultDetails returns new OptRelNoDefaultDetails with value set to v.
 func NewOptRelNoDefaultDetails(v RelNoDefaultDetails) OptRelNoDefaultDetails {
 	return OptRelNoDefaultDetails{
@@ -92928,6 +95910,52 @@ func (o OptUnavailableDetails) Get() (v UnavailableDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptUnavailableDetails) Or(d UnavailableDetails) UnavailableDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUndoLoginConfigReq returns new OptUndoLoginConfigReq with value set to v.
+func NewOptUndoLoginConfigReq(v UndoLoginConfigReq) OptUndoLoginConfigReq {
+	return OptUndoLoginConfigReq{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUndoLoginConfigReq is optional UndoLoginConfigReq.
+type OptUndoLoginConfigReq struct {
+	Value UndoLoginConfigReq
+	Set   bool
+}
+
+// IsSet returns true if OptUndoLoginConfigReq was set.
+func (o OptUndoLoginConfigReq) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUndoLoginConfigReq) Reset() {
+	var v UndoLoginConfigReq
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUndoLoginConfigReq) SetTo(v UndoLoginConfigReq) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUndoLoginConfigReq) Get() (v UndoLoginConfigReq, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUndoLoginConfigReq) Or(d UndoLoginConfigReq) UndoLoginConfigReq {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -109455,6 +112483,59 @@ func (s *RelInvalidDetails) init() RelInvalidDetails {
 
 // Merged schema.
 // Ref: #
+type RelLoginConfigConflict struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRelLoginConfigConflictDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RelLoginConfigConflict) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RelLoginConfigConflict) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RelLoginConfigConflict) GetDetails() OptRelLoginConfigConflictDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RelLoginConfigConflict) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RelLoginConfigConflict) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RelLoginConfigConflict) SetDetails(val OptRelLoginConfigConflictDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RelLoginConfigConflictDetails map[string]jx.Raw
+
+func (s *RelLoginConfigConflictDetails) init() RelLoginConfigConflictDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type RelNoDefault struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -111520,15 +114601,27 @@ type RemoveProjectOriginErrorResponse struct {
 	AuthCsrfInvalid        AuthCsrfInvalid
 	AuthScopeInsufficient  AuthScopeInsufficient
 	AuthUnauthorized       AuthUnauthorized
+	DepConflict            DepConflict
+	DepInvalid             DepInvalid
+	DepNotFound            DepNotFound
+	DepVariablesMissing    DepVariablesMissing
+	DepVariablesNotSecret  DepVariablesNotSecret
 	EvtInvalid             EvtInvalid
+	VarDecryptionFailed    VarDecryptionFailed
 	Internal               Internal
+	RelLoginConfigConflict RelLoginConfigConflict
 	NotImplemented         NotImplemented
 	OriginInvalid          OriginInvalid
 	OriginNotFound         OriginNotFound
 	OriginPermissionDenied OriginPermissionDenied
 	ProjMissingID          ProjMissingID
+	ProjNotFound           ProjNotFound
+	ProjOriginNotAllowed   ProjOriginNotAllowed
+	RelNotFound            RelNotFound
+	RelRevoked             RelRevoked
 	ReqInvalid             ReqInvalid
 	Unavailable            Unavailable
+	VarDocumentTooDeep     VarDocumentTooDeep
 }
 
 // RemoveProjectOriginErrorResponseType is oneOf type of RemoveProjectOriginErrorResponse.
@@ -111539,15 +114632,27 @@ const (
 	AuthCsrfInvalidRemoveProjectOriginErrorResponse        RemoveProjectOriginErrorResponseType = "auth.csrf_invalid"
 	AuthScopeInsufficientRemoveProjectOriginErrorResponse  RemoveProjectOriginErrorResponseType = "auth.scope_insufficient"
 	AuthUnauthorizedRemoveProjectOriginErrorResponse       RemoveProjectOriginErrorResponseType = "auth.unauthorized"
+	DepConflictRemoveProjectOriginErrorResponse            RemoveProjectOriginErrorResponseType = "dep.conflict"
+	DepInvalidRemoveProjectOriginErrorResponse             RemoveProjectOriginErrorResponseType = "dep.invalid"
+	DepNotFoundRemoveProjectOriginErrorResponse            RemoveProjectOriginErrorResponseType = "dep.not_found"
+	DepVariablesMissingRemoveProjectOriginErrorResponse    RemoveProjectOriginErrorResponseType = "dep.variables_missing"
+	DepVariablesNotSecretRemoveProjectOriginErrorResponse  RemoveProjectOriginErrorResponseType = "dep.variables_not_secret"
 	EvtInvalidRemoveProjectOriginErrorResponse             RemoveProjectOriginErrorResponseType = "evt.invalid"
+	VarDecryptionFailedRemoveProjectOriginErrorResponse    RemoveProjectOriginErrorResponseType = "var.decryption_failed"
 	InternalRemoveProjectOriginErrorResponse               RemoveProjectOriginErrorResponseType = "internal"
+	RelLoginConfigConflictRemoveProjectOriginErrorResponse RemoveProjectOriginErrorResponseType = "rel.login_config_conflict"
 	NotImplementedRemoveProjectOriginErrorResponse         RemoveProjectOriginErrorResponseType = "not_implemented"
 	OriginInvalidRemoveProjectOriginErrorResponse          RemoveProjectOriginErrorResponseType = "origin.invalid"
 	OriginNotFoundRemoveProjectOriginErrorResponse         RemoveProjectOriginErrorResponseType = "origin.not_found"
 	OriginPermissionDeniedRemoveProjectOriginErrorResponse RemoveProjectOriginErrorResponseType = "origin.permission_denied"
 	ProjMissingIDRemoveProjectOriginErrorResponse          RemoveProjectOriginErrorResponseType = "proj.missing_id"
+	ProjNotFoundRemoveProjectOriginErrorResponse           RemoveProjectOriginErrorResponseType = "proj.not_found"
+	ProjOriginNotAllowedRemoveProjectOriginErrorResponse   RemoveProjectOriginErrorResponseType = "proj.origin_not_allowed"
+	RelNotFoundRemoveProjectOriginErrorResponse            RemoveProjectOriginErrorResponseType = "rel.not_found"
+	RelRevokedRemoveProjectOriginErrorResponse             RemoveProjectOriginErrorResponseType = "rel.revoked"
 	ReqInvalidRemoveProjectOriginErrorResponse             RemoveProjectOriginErrorResponseType = "req.invalid"
 	UnavailableRemoveProjectOriginErrorResponse            RemoveProjectOriginErrorResponseType = "unavailable"
+	VarDocumentTooDeepRemoveProjectOriginErrorResponse     RemoveProjectOriginErrorResponseType = "var.document_too_deep"
 )
 
 // IsAuthCsrfInvalid reports whether RemoveProjectOriginErrorResponse is AuthCsrfInvalid.
@@ -111565,14 +114670,49 @@ func (s RemoveProjectOriginErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedRemoveProjectOriginErrorResponse
 }
 
+// IsDepConflict reports whether RemoveProjectOriginErrorResponse is DepConflict.
+func (s RemoveProjectOriginErrorResponse) IsDepConflict() bool {
+	return s.Type == DepConflictRemoveProjectOriginErrorResponse
+}
+
+// IsDepInvalid reports whether RemoveProjectOriginErrorResponse is DepInvalid.
+func (s RemoveProjectOriginErrorResponse) IsDepInvalid() bool {
+	return s.Type == DepInvalidRemoveProjectOriginErrorResponse
+}
+
+// IsDepNotFound reports whether RemoveProjectOriginErrorResponse is DepNotFound.
+func (s RemoveProjectOriginErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundRemoveProjectOriginErrorResponse
+}
+
+// IsDepVariablesMissing reports whether RemoveProjectOriginErrorResponse is DepVariablesMissing.
+func (s RemoveProjectOriginErrorResponse) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingRemoveProjectOriginErrorResponse
+}
+
+// IsDepVariablesNotSecret reports whether RemoveProjectOriginErrorResponse is DepVariablesNotSecret.
+func (s RemoveProjectOriginErrorResponse) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretRemoveProjectOriginErrorResponse
+}
+
 // IsEvtInvalid reports whether RemoveProjectOriginErrorResponse is EvtInvalid.
 func (s RemoveProjectOriginErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidRemoveProjectOriginErrorResponse
 }
 
+// IsVarDecryptionFailed reports whether RemoveProjectOriginErrorResponse is VarDecryptionFailed.
+func (s RemoveProjectOriginErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedRemoveProjectOriginErrorResponse
+}
+
 // IsInternal reports whether RemoveProjectOriginErrorResponse is Internal.
 func (s RemoveProjectOriginErrorResponse) IsInternal() bool {
 	return s.Type == InternalRemoveProjectOriginErrorResponse
+}
+
+// IsRelLoginConfigConflict reports whether RemoveProjectOriginErrorResponse is RelLoginConfigConflict.
+func (s RemoveProjectOriginErrorResponse) IsRelLoginConfigConflict() bool {
+	return s.Type == RelLoginConfigConflictRemoveProjectOriginErrorResponse
 }
 
 // IsNotImplemented reports whether RemoveProjectOriginErrorResponse is NotImplemented.
@@ -111600,6 +114740,26 @@ func (s RemoveProjectOriginErrorResponse) IsProjMissingID() bool {
 	return s.Type == ProjMissingIDRemoveProjectOriginErrorResponse
 }
 
+// IsProjNotFound reports whether RemoveProjectOriginErrorResponse is ProjNotFound.
+func (s RemoveProjectOriginErrorResponse) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundRemoveProjectOriginErrorResponse
+}
+
+// IsProjOriginNotAllowed reports whether RemoveProjectOriginErrorResponse is ProjOriginNotAllowed.
+func (s RemoveProjectOriginErrorResponse) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedRemoveProjectOriginErrorResponse
+}
+
+// IsRelNotFound reports whether RemoveProjectOriginErrorResponse is RelNotFound.
+func (s RemoveProjectOriginErrorResponse) IsRelNotFound() bool {
+	return s.Type == RelNotFoundRemoveProjectOriginErrorResponse
+}
+
+// IsRelRevoked reports whether RemoveProjectOriginErrorResponse is RelRevoked.
+func (s RemoveProjectOriginErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedRemoveProjectOriginErrorResponse
+}
+
 // IsReqInvalid reports whether RemoveProjectOriginErrorResponse is ReqInvalid.
 func (s RemoveProjectOriginErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidRemoveProjectOriginErrorResponse
@@ -111608,6 +114768,11 @@ func (s RemoveProjectOriginErrorResponse) IsReqInvalid() bool {
 // IsUnavailable reports whether RemoveProjectOriginErrorResponse is Unavailable.
 func (s RemoveProjectOriginErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableRemoveProjectOriginErrorResponse
+}
+
+// IsVarDocumentTooDeep reports whether RemoveProjectOriginErrorResponse is VarDocumentTooDeep.
+func (s RemoveProjectOriginErrorResponse) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepRemoveProjectOriginErrorResponse
 }
 
 // SetAuthCsrfInvalid sets RemoveProjectOriginErrorResponse to AuthCsrfInvalid.
@@ -111673,6 +114838,111 @@ func NewAuthUnauthorizedRemoveProjectOriginErrorResponse(v AuthUnauthorized) Rem
 	return s
 }
 
+// SetDepConflict sets RemoveProjectOriginErrorResponse to DepConflict.
+func (s *RemoveProjectOriginErrorResponse) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictRemoveProjectOriginErrorResponse
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if RemoveProjectOriginErrorResponse is DepConflict.
+func (s RemoveProjectOriginErrorResponse) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from DepConflict.
+func NewDepConflictRemoveProjectOriginErrorResponse(v DepConflict) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetDepConflict(v)
+	return s
+}
+
+// SetDepInvalid sets RemoveProjectOriginErrorResponse to DepInvalid.
+func (s *RemoveProjectOriginErrorResponse) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidRemoveProjectOriginErrorResponse
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if RemoveProjectOriginErrorResponse is DepInvalid.
+func (s RemoveProjectOriginErrorResponse) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from DepInvalid.
+func NewDepInvalidRemoveProjectOriginErrorResponse(v DepInvalid) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepNotFound sets RemoveProjectOriginErrorResponse to DepNotFound.
+func (s *RemoveProjectOriginErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundRemoveProjectOriginErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if RemoveProjectOriginErrorResponse is DepNotFound.
+func (s RemoveProjectOriginErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from DepNotFound.
+func NewDepNotFoundRemoveProjectOriginErrorResponse(v DepNotFound) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetDepVariablesMissing sets RemoveProjectOriginErrorResponse to DepVariablesMissing.
+func (s *RemoveProjectOriginErrorResponse) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingRemoveProjectOriginErrorResponse
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if RemoveProjectOriginErrorResponse is DepVariablesMissing.
+func (s RemoveProjectOriginErrorResponse) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from DepVariablesMissing.
+func NewDepVariablesMissingRemoveProjectOriginErrorResponse(v DepVariablesMissing) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets RemoveProjectOriginErrorResponse to DepVariablesNotSecret.
+func (s *RemoveProjectOriginErrorResponse) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretRemoveProjectOriginErrorResponse
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if RemoveProjectOriginErrorResponse is DepVariablesNotSecret.
+func (s RemoveProjectOriginErrorResponse) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from DepVariablesNotSecret.
+func NewDepVariablesNotSecretRemoveProjectOriginErrorResponse(v DepVariablesNotSecret) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetDepVariablesNotSecret(v)
+	return s
+}
+
 // SetEvtInvalid sets RemoveProjectOriginErrorResponse to EvtInvalid.
 func (s *RemoveProjectOriginErrorResponse) SetEvtInvalid(v EvtInvalid) {
 	s.Type = EvtInvalidRemoveProjectOriginErrorResponse
@@ -111694,6 +114964,27 @@ func NewEvtInvalidRemoveProjectOriginErrorResponse(v EvtInvalid) RemoveProjectOr
 	return s
 }
 
+// SetVarDecryptionFailed sets RemoveProjectOriginErrorResponse to VarDecryptionFailed.
+func (s *RemoveProjectOriginErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedRemoveProjectOriginErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if RemoveProjectOriginErrorResponse is VarDecryptionFailed.
+func (s RemoveProjectOriginErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedRemoveProjectOriginErrorResponse(v VarDecryptionFailed) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
 // SetInternal sets RemoveProjectOriginErrorResponse to Internal.
 func (s *RemoveProjectOriginErrorResponse) SetInternal(v Internal) {
 	s.Type = InternalRemoveProjectOriginErrorResponse
@@ -111712,6 +115003,27 @@ func (s RemoveProjectOriginErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalRemoveProjectOriginErrorResponse(v Internal) RemoveProjectOriginErrorResponse {
 	var s RemoveProjectOriginErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetRelLoginConfigConflict sets RemoveProjectOriginErrorResponse to RelLoginConfigConflict.
+func (s *RemoveProjectOriginErrorResponse) SetRelLoginConfigConflict(v RelLoginConfigConflict) {
+	s.Type = RelLoginConfigConflictRemoveProjectOriginErrorResponse
+	s.RelLoginConfigConflict = v
+}
+
+// GetRelLoginConfigConflict returns RelLoginConfigConflict and true boolean if RemoveProjectOriginErrorResponse is RelLoginConfigConflict.
+func (s RemoveProjectOriginErrorResponse) GetRelLoginConfigConflict() (v RelLoginConfigConflict, ok bool) {
+	if !s.IsRelLoginConfigConflict() {
+		return v, false
+	}
+	return s.RelLoginConfigConflict, true
+}
+
+// NewRelLoginConfigConflictRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from RelLoginConfigConflict.
+func NewRelLoginConfigConflictRemoveProjectOriginErrorResponse(v RelLoginConfigConflict) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetRelLoginConfigConflict(v)
 	return s
 }
 
@@ -111820,6 +115132,90 @@ func NewProjMissingIDRemoveProjectOriginErrorResponse(v ProjMissingID) RemovePro
 	return s
 }
 
+// SetProjNotFound sets RemoveProjectOriginErrorResponse to ProjNotFound.
+func (s *RemoveProjectOriginErrorResponse) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundRemoveProjectOriginErrorResponse
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if RemoveProjectOriginErrorResponse is ProjNotFound.
+func (s RemoveProjectOriginErrorResponse) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from ProjNotFound.
+func NewProjNotFoundRemoveProjectOriginErrorResponse(v ProjNotFound) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets RemoveProjectOriginErrorResponse to ProjOriginNotAllowed.
+func (s *RemoveProjectOriginErrorResponse) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedRemoveProjectOriginErrorResponse
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if RemoveProjectOriginErrorResponse is ProjOriginNotAllowed.
+func (s RemoveProjectOriginErrorResponse) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedRemoveProjectOriginErrorResponse(v ProjOriginNotAllowed) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetRelNotFound sets RemoveProjectOriginErrorResponse to RelNotFound.
+func (s *RemoveProjectOriginErrorResponse) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundRemoveProjectOriginErrorResponse
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if RemoveProjectOriginErrorResponse is RelNotFound.
+func (s RemoveProjectOriginErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from RelNotFound.
+func NewRelNotFoundRemoveProjectOriginErrorResponse(v RelNotFound) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelRevoked sets RemoveProjectOriginErrorResponse to RelRevoked.
+func (s *RemoveProjectOriginErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedRemoveProjectOriginErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if RemoveProjectOriginErrorResponse is RelRevoked.
+func (s RemoveProjectOriginErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from RelRevoked.
+func NewRelRevokedRemoveProjectOriginErrorResponse(v RelRevoked) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetRelRevoked(v)
+	return s
+}
+
 // SetReqInvalid sets RemoveProjectOriginErrorResponse to ReqInvalid.
 func (s *RemoveProjectOriginErrorResponse) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidRemoveProjectOriginErrorResponse
@@ -111859,6 +115255,27 @@ func (s RemoveProjectOriginErrorResponse) GetUnavailable() (v Unavailable, ok bo
 func NewUnavailableRemoveProjectOriginErrorResponse(v Unavailable) RemoveProjectOriginErrorResponse {
 	var s RemoveProjectOriginErrorResponse
 	s.SetUnavailable(v)
+	return s
+}
+
+// SetVarDocumentTooDeep sets RemoveProjectOriginErrorResponse to VarDocumentTooDeep.
+func (s *RemoveProjectOriginErrorResponse) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepRemoveProjectOriginErrorResponse
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if RemoveProjectOriginErrorResponse is VarDocumentTooDeep.
+func (s RemoveProjectOriginErrorResponse) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepRemoveProjectOriginErrorResponse returns new RemoveProjectOriginErrorResponse from VarDocumentTooDeep.
+func NewVarDocumentTooDeepRemoveProjectOriginErrorResponse(v VarDocumentTooDeep) RemoveProjectOriginErrorResponse {
+	var s RemoveProjectOriginErrorResponse
+	s.SetVarDocumentTooDeep(v)
 	return s
 }
 
@@ -127433,6 +130850,622 @@ func (s *UnavailableDetails) init() UnavailableDetails {
 		*s = m
 	}
 	return m
+}
+
+// UndoLoginConfigErrorResponse represents sum type.
+type UndoLoginConfigErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   UndoLoginConfigErrorResponseType
+	AuthScopeInsufficient  AuthScopeInsufficient
+	AuthUnauthorized       AuthUnauthorized
+	DepConflict            DepConflict
+	DepInvalid             DepInvalid
+	DepNotFound            DepNotFound
+	DepVariablesMissing    DepVariablesMissing
+	DepVariablesNotSecret  DepVariablesNotSecret
+	EvtInvalid             EvtInvalid
+	VarDecryptionFailed    VarDecryptionFailed
+	Internal               Internal
+	RelLoginConfigConflict RelLoginConfigConflict
+	NotImplemented         NotImplemented
+	ProjNotFound           ProjNotFound
+	RelNotFound            RelNotFound
+	RelPermissionDenied    RelPermissionDenied
+	RelProjectNotFound     RelProjectNotFound
+	RelRevoked             RelRevoked
+	ReqInvalid             ReqInvalid
+	Unavailable            Unavailable
+	VarDocumentTooDeep     VarDocumentTooDeep
+}
+
+// UndoLoginConfigErrorResponseType is oneOf type of UndoLoginConfigErrorResponse.
+type UndoLoginConfigErrorResponseType string
+
+// Possible values for UndoLoginConfigErrorResponseType.
+const (
+	AuthScopeInsufficientUndoLoginConfigErrorResponse  UndoLoginConfigErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedUndoLoginConfigErrorResponse       UndoLoginConfigErrorResponseType = "auth.unauthorized"
+	DepConflictUndoLoginConfigErrorResponse            UndoLoginConfigErrorResponseType = "dep.conflict"
+	DepInvalidUndoLoginConfigErrorResponse             UndoLoginConfigErrorResponseType = "dep.invalid"
+	DepNotFoundUndoLoginConfigErrorResponse            UndoLoginConfigErrorResponseType = "dep.not_found"
+	DepVariablesMissingUndoLoginConfigErrorResponse    UndoLoginConfigErrorResponseType = "dep.variables_missing"
+	DepVariablesNotSecretUndoLoginConfigErrorResponse  UndoLoginConfigErrorResponseType = "dep.variables_not_secret"
+	EvtInvalidUndoLoginConfigErrorResponse             UndoLoginConfigErrorResponseType = "evt.invalid"
+	VarDecryptionFailedUndoLoginConfigErrorResponse    UndoLoginConfigErrorResponseType = "var.decryption_failed"
+	InternalUndoLoginConfigErrorResponse               UndoLoginConfigErrorResponseType = "internal"
+	RelLoginConfigConflictUndoLoginConfigErrorResponse UndoLoginConfigErrorResponseType = "rel.login_config_conflict"
+	NotImplementedUndoLoginConfigErrorResponse         UndoLoginConfigErrorResponseType = "not_implemented"
+	ProjNotFoundUndoLoginConfigErrorResponse           UndoLoginConfigErrorResponseType = "proj.not_found"
+	RelNotFoundUndoLoginConfigErrorResponse            UndoLoginConfigErrorResponseType = "rel.not_found"
+	RelPermissionDeniedUndoLoginConfigErrorResponse    UndoLoginConfigErrorResponseType = "rel.permission_denied"
+	RelProjectNotFoundUndoLoginConfigErrorResponse     UndoLoginConfigErrorResponseType = "rel.project_not_found"
+	RelRevokedUndoLoginConfigErrorResponse             UndoLoginConfigErrorResponseType = "rel.revoked"
+	ReqInvalidUndoLoginConfigErrorResponse             UndoLoginConfigErrorResponseType = "req.invalid"
+	UnavailableUndoLoginConfigErrorResponse            UndoLoginConfigErrorResponseType = "unavailable"
+	VarDocumentTooDeepUndoLoginConfigErrorResponse     UndoLoginConfigErrorResponseType = "var.document_too_deep"
+)
+
+// IsAuthScopeInsufficient reports whether UndoLoginConfigErrorResponse is AuthScopeInsufficient.
+func (s UndoLoginConfigErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientUndoLoginConfigErrorResponse
+}
+
+// IsAuthUnauthorized reports whether UndoLoginConfigErrorResponse is AuthUnauthorized.
+func (s UndoLoginConfigErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedUndoLoginConfigErrorResponse
+}
+
+// IsDepConflict reports whether UndoLoginConfigErrorResponse is DepConflict.
+func (s UndoLoginConfigErrorResponse) IsDepConflict() bool {
+	return s.Type == DepConflictUndoLoginConfigErrorResponse
+}
+
+// IsDepInvalid reports whether UndoLoginConfigErrorResponse is DepInvalid.
+func (s UndoLoginConfigErrorResponse) IsDepInvalid() bool {
+	return s.Type == DepInvalidUndoLoginConfigErrorResponse
+}
+
+// IsDepNotFound reports whether UndoLoginConfigErrorResponse is DepNotFound.
+func (s UndoLoginConfigErrorResponse) IsDepNotFound() bool {
+	return s.Type == DepNotFoundUndoLoginConfigErrorResponse
+}
+
+// IsDepVariablesMissing reports whether UndoLoginConfigErrorResponse is DepVariablesMissing.
+func (s UndoLoginConfigErrorResponse) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingUndoLoginConfigErrorResponse
+}
+
+// IsDepVariablesNotSecret reports whether UndoLoginConfigErrorResponse is DepVariablesNotSecret.
+func (s UndoLoginConfigErrorResponse) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretUndoLoginConfigErrorResponse
+}
+
+// IsEvtInvalid reports whether UndoLoginConfigErrorResponse is EvtInvalid.
+func (s UndoLoginConfigErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidUndoLoginConfigErrorResponse
+}
+
+// IsVarDecryptionFailed reports whether UndoLoginConfigErrorResponse is VarDecryptionFailed.
+func (s UndoLoginConfigErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedUndoLoginConfigErrorResponse
+}
+
+// IsInternal reports whether UndoLoginConfigErrorResponse is Internal.
+func (s UndoLoginConfigErrorResponse) IsInternal() bool {
+	return s.Type == InternalUndoLoginConfigErrorResponse
+}
+
+// IsRelLoginConfigConflict reports whether UndoLoginConfigErrorResponse is RelLoginConfigConflict.
+func (s UndoLoginConfigErrorResponse) IsRelLoginConfigConflict() bool {
+	return s.Type == RelLoginConfigConflictUndoLoginConfigErrorResponse
+}
+
+// IsNotImplemented reports whether UndoLoginConfigErrorResponse is NotImplemented.
+func (s UndoLoginConfigErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedUndoLoginConfigErrorResponse
+}
+
+// IsProjNotFound reports whether UndoLoginConfigErrorResponse is ProjNotFound.
+func (s UndoLoginConfigErrorResponse) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundUndoLoginConfigErrorResponse
+}
+
+// IsRelNotFound reports whether UndoLoginConfigErrorResponse is RelNotFound.
+func (s UndoLoginConfigErrorResponse) IsRelNotFound() bool {
+	return s.Type == RelNotFoundUndoLoginConfigErrorResponse
+}
+
+// IsRelPermissionDenied reports whether UndoLoginConfigErrorResponse is RelPermissionDenied.
+func (s UndoLoginConfigErrorResponse) IsRelPermissionDenied() bool {
+	return s.Type == RelPermissionDeniedUndoLoginConfigErrorResponse
+}
+
+// IsRelProjectNotFound reports whether UndoLoginConfigErrorResponse is RelProjectNotFound.
+func (s UndoLoginConfigErrorResponse) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundUndoLoginConfigErrorResponse
+}
+
+// IsRelRevoked reports whether UndoLoginConfigErrorResponse is RelRevoked.
+func (s UndoLoginConfigErrorResponse) IsRelRevoked() bool {
+	return s.Type == RelRevokedUndoLoginConfigErrorResponse
+}
+
+// IsReqInvalid reports whether UndoLoginConfigErrorResponse is ReqInvalid.
+func (s UndoLoginConfigErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidUndoLoginConfigErrorResponse
+}
+
+// IsUnavailable reports whether UndoLoginConfigErrorResponse is Unavailable.
+func (s UndoLoginConfigErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableUndoLoginConfigErrorResponse
+}
+
+// IsVarDocumentTooDeep reports whether UndoLoginConfigErrorResponse is VarDocumentTooDeep.
+func (s UndoLoginConfigErrorResponse) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepUndoLoginConfigErrorResponse
+}
+
+// SetAuthScopeInsufficient sets UndoLoginConfigErrorResponse to AuthScopeInsufficient.
+func (s *UndoLoginConfigErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientUndoLoginConfigErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if UndoLoginConfigErrorResponse is AuthScopeInsufficient.
+func (s UndoLoginConfigErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientUndoLoginConfigErrorResponse(v AuthScopeInsufficient) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets UndoLoginConfigErrorResponse to AuthUnauthorized.
+func (s *UndoLoginConfigErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedUndoLoginConfigErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if UndoLoginConfigErrorResponse is AuthUnauthorized.
+func (s UndoLoginConfigErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedUndoLoginConfigErrorResponse(v AuthUnauthorized) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetDepConflict sets UndoLoginConfigErrorResponse to DepConflict.
+func (s *UndoLoginConfigErrorResponse) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictUndoLoginConfigErrorResponse
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if UndoLoginConfigErrorResponse is DepConflict.
+func (s UndoLoginConfigErrorResponse) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from DepConflict.
+func NewDepConflictUndoLoginConfigErrorResponse(v DepConflict) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetDepConflict(v)
+	return s
+}
+
+// SetDepInvalid sets UndoLoginConfigErrorResponse to DepInvalid.
+func (s *UndoLoginConfigErrorResponse) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidUndoLoginConfigErrorResponse
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if UndoLoginConfigErrorResponse is DepInvalid.
+func (s UndoLoginConfigErrorResponse) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from DepInvalid.
+func NewDepInvalidUndoLoginConfigErrorResponse(v DepInvalid) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepNotFound sets UndoLoginConfigErrorResponse to DepNotFound.
+func (s *UndoLoginConfigErrorResponse) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundUndoLoginConfigErrorResponse
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if UndoLoginConfigErrorResponse is DepNotFound.
+func (s UndoLoginConfigErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from DepNotFound.
+func NewDepNotFoundUndoLoginConfigErrorResponse(v DepNotFound) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetDepVariablesMissing sets UndoLoginConfigErrorResponse to DepVariablesMissing.
+func (s *UndoLoginConfigErrorResponse) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingUndoLoginConfigErrorResponse
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if UndoLoginConfigErrorResponse is DepVariablesMissing.
+func (s UndoLoginConfigErrorResponse) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from DepVariablesMissing.
+func NewDepVariablesMissingUndoLoginConfigErrorResponse(v DepVariablesMissing) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets UndoLoginConfigErrorResponse to DepVariablesNotSecret.
+func (s *UndoLoginConfigErrorResponse) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretUndoLoginConfigErrorResponse
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if UndoLoginConfigErrorResponse is DepVariablesNotSecret.
+func (s UndoLoginConfigErrorResponse) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from DepVariablesNotSecret.
+func NewDepVariablesNotSecretUndoLoginConfigErrorResponse(v DepVariablesNotSecret) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetDepVariablesNotSecret(v)
+	return s
+}
+
+// SetEvtInvalid sets UndoLoginConfigErrorResponse to EvtInvalid.
+func (s *UndoLoginConfigErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidUndoLoginConfigErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if UndoLoginConfigErrorResponse is EvtInvalid.
+func (s UndoLoginConfigErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from EvtInvalid.
+func NewEvtInvalidUndoLoginConfigErrorResponse(v EvtInvalid) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets UndoLoginConfigErrorResponse to VarDecryptionFailed.
+func (s *UndoLoginConfigErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedUndoLoginConfigErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if UndoLoginConfigErrorResponse is VarDecryptionFailed.
+func (s UndoLoginConfigErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedUndoLoginConfigErrorResponse(v VarDecryptionFailed) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetInternal sets UndoLoginConfigErrorResponse to Internal.
+func (s *UndoLoginConfigErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalUndoLoginConfigErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if UndoLoginConfigErrorResponse is Internal.
+func (s UndoLoginConfigErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from Internal.
+func NewInternalUndoLoginConfigErrorResponse(v Internal) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetRelLoginConfigConflict sets UndoLoginConfigErrorResponse to RelLoginConfigConflict.
+func (s *UndoLoginConfigErrorResponse) SetRelLoginConfigConflict(v RelLoginConfigConflict) {
+	s.Type = RelLoginConfigConflictUndoLoginConfigErrorResponse
+	s.RelLoginConfigConflict = v
+}
+
+// GetRelLoginConfigConflict returns RelLoginConfigConflict and true boolean if UndoLoginConfigErrorResponse is RelLoginConfigConflict.
+func (s UndoLoginConfigErrorResponse) GetRelLoginConfigConflict() (v RelLoginConfigConflict, ok bool) {
+	if !s.IsRelLoginConfigConflict() {
+		return v, false
+	}
+	return s.RelLoginConfigConflict, true
+}
+
+// NewRelLoginConfigConflictUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from RelLoginConfigConflict.
+func NewRelLoginConfigConflictUndoLoginConfigErrorResponse(v RelLoginConfigConflict) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetRelLoginConfigConflict(v)
+	return s
+}
+
+// SetNotImplemented sets UndoLoginConfigErrorResponse to NotImplemented.
+func (s *UndoLoginConfigErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedUndoLoginConfigErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if UndoLoginConfigErrorResponse is NotImplemented.
+func (s UndoLoginConfigErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from NotImplemented.
+func NewNotImplementedUndoLoginConfigErrorResponse(v NotImplemented) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjNotFound sets UndoLoginConfigErrorResponse to ProjNotFound.
+func (s *UndoLoginConfigErrorResponse) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundUndoLoginConfigErrorResponse
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if UndoLoginConfigErrorResponse is ProjNotFound.
+func (s UndoLoginConfigErrorResponse) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from ProjNotFound.
+func NewProjNotFoundUndoLoginConfigErrorResponse(v ProjNotFound) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets UndoLoginConfigErrorResponse to RelNotFound.
+func (s *UndoLoginConfigErrorResponse) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundUndoLoginConfigErrorResponse
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if UndoLoginConfigErrorResponse is RelNotFound.
+func (s UndoLoginConfigErrorResponse) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from RelNotFound.
+func NewRelNotFoundUndoLoginConfigErrorResponse(v RelNotFound) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelPermissionDenied sets UndoLoginConfigErrorResponse to RelPermissionDenied.
+func (s *UndoLoginConfigErrorResponse) SetRelPermissionDenied(v RelPermissionDenied) {
+	s.Type = RelPermissionDeniedUndoLoginConfigErrorResponse
+	s.RelPermissionDenied = v
+}
+
+// GetRelPermissionDenied returns RelPermissionDenied and true boolean if UndoLoginConfigErrorResponse is RelPermissionDenied.
+func (s UndoLoginConfigErrorResponse) GetRelPermissionDenied() (v RelPermissionDenied, ok bool) {
+	if !s.IsRelPermissionDenied() {
+		return v, false
+	}
+	return s.RelPermissionDenied, true
+}
+
+// NewRelPermissionDeniedUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from RelPermissionDenied.
+func NewRelPermissionDeniedUndoLoginConfigErrorResponse(v RelPermissionDenied) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetRelPermissionDenied(v)
+	return s
+}
+
+// SetRelProjectNotFound sets UndoLoginConfigErrorResponse to RelProjectNotFound.
+func (s *UndoLoginConfigErrorResponse) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundUndoLoginConfigErrorResponse
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if UndoLoginConfigErrorResponse is RelProjectNotFound.
+func (s UndoLoginConfigErrorResponse) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from RelProjectNotFound.
+func NewRelProjectNotFoundUndoLoginConfigErrorResponse(v RelProjectNotFound) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetRelProjectNotFound(v)
+	return s
+}
+
+// SetRelRevoked sets UndoLoginConfigErrorResponse to RelRevoked.
+func (s *UndoLoginConfigErrorResponse) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedUndoLoginConfigErrorResponse
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if UndoLoginConfigErrorResponse is RelRevoked.
+func (s UndoLoginConfigErrorResponse) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from RelRevoked.
+func NewRelRevokedUndoLoginConfigErrorResponse(v RelRevoked) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetRelRevoked(v)
+	return s
+}
+
+// SetReqInvalid sets UndoLoginConfigErrorResponse to ReqInvalid.
+func (s *UndoLoginConfigErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidUndoLoginConfigErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if UndoLoginConfigErrorResponse is ReqInvalid.
+func (s UndoLoginConfigErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from ReqInvalid.
+func NewReqInvalidUndoLoginConfigErrorResponse(v ReqInvalid) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets UndoLoginConfigErrorResponse to Unavailable.
+func (s *UndoLoginConfigErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableUndoLoginConfigErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if UndoLoginConfigErrorResponse is Unavailable.
+func (s UndoLoginConfigErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from Unavailable.
+func NewUnavailableUndoLoginConfigErrorResponse(v Unavailable) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetVarDocumentTooDeep sets UndoLoginConfigErrorResponse to VarDocumentTooDeep.
+func (s *UndoLoginConfigErrorResponse) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepUndoLoginConfigErrorResponse
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if UndoLoginConfigErrorResponse is VarDocumentTooDeep.
+func (s UndoLoginConfigErrorResponse) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepUndoLoginConfigErrorResponse returns new UndoLoginConfigErrorResponse from VarDocumentTooDeep.
+func NewVarDocumentTooDeepUndoLoginConfigErrorResponse(v VarDocumentTooDeep) UndoLoginConfigErrorResponse {
+	var s UndoLoginConfigErrorResponse
+	s.SetVarDocumentTooDeep(v)
+	return s
+}
+
+// UndoLoginConfigErrorResponseStatusCode wraps UndoLoginConfigErrorResponse with StatusCode.
+type UndoLoginConfigErrorResponseStatusCode struct {
+	StatusCode int
+	Response   UndoLoginConfigErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *UndoLoginConfigErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *UndoLoginConfigErrorResponseStatusCode) GetResponse() UndoLoginConfigErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *UndoLoginConfigErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *UndoLoginConfigErrorResponseStatusCode) SetResponse(val UndoLoginConfigErrorResponse) {
+	s.Response = val
+}
+
+func (*UndoLoginConfigErrorResponseStatusCode) undoLoginConfigRes() {}
+
+type UndoLoginConfigReq struct {
+	// Undo only while this version is live.
+	ExpectedVersion OptReleaseID `json:"expected_version"`
+}
+
+// GetExpectedVersion returns the value of ExpectedVersion.
+func (s *UndoLoginConfigReq) GetExpectedVersion() OptReleaseID {
+	return s.ExpectedVersion
+}
+
+// SetExpectedVersion sets the value of ExpectedVersion.
+func (s *UndoLoginConfigReq) SetExpectedVersion(val OptReleaseID) {
+	s.ExpectedVersion = val
 }
 
 type UpdateMyUserBadRequest ErrorDetails

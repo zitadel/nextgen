@@ -1,0 +1,115 @@
+get:
+  operationId: getLoginConfig
+  x-zitadel-surface: runtime
+  x-zitadel-agent-note: Start here to learn how the project's users sign in; the resources field says which operation reads each live revision_id.
+  summary: Get the login config
+  description: |
+    Returns the project's live login config: its version, the origins it is
+    live on and the resources it holds, each with the revision live.
+
+    A project created with default settings has a login config from the
+    start: the default user schema, the default flow (sign-in and sign-up
+    with email and password), the recommended password policy and the
+    sign-up protection.
+  tags:
+    - Login Config
+  security:
+    - oauth2:
+        - release.read
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../components/parameters/project-id.yaml
+  responses:
+    '200':
+      description: The live login config.
+      content:
+        application/json:
+          schema:
+            $ref: login-config.yaml
+    default:
+      $ref: getLoginConfig-error-response.yaml
+put:
+  operationId: applyLoginConfig
+  x-zitadel-surface: runtime
+  x-zitadel-agent-schema: shallow
+  x-zitadel-agent-note: Read skill://zitadel-login-config/SKILL.md first; it holds each kind's fields and worked examples. Send only what changes; it is live on return.
+  summary: Apply a change to the login config
+  description: |
+    Changes the project's login config and makes it live on every origin of
+    the project, in one call. There is no build and no deploy step.
+
+    Send only what changes. Each resource in `set` replaces the live
+    resource of the same kind and handle (a schema's `objectType`, a flow's
+    `name`, an identity provider's or application's `slug`, a policy's
+    `policy`), or adds one. `remove` drops resources. Everything else stays
+    as it is live. Resources reference each other by handle: a flow names
+    its user schema by `objectType`, a flow step offers identity providers
+    by `slug`.
+
+    The whole config is checked before anything goes live, as one: a flow
+    against the schema it names, every reference against what it names. A
+    failure answers `400` with `rel.invalid` and changes nothing that
+    serves; `details.resources` lists each resource that failed.
+
+    Pass `expected_version` to apply only on top of the version you read.
+    A config identical to the live one answers `200` and changes nothing.
+    Undo the last change with `undoLoginConfig`
+    (`POST /login_config/undo`).
+
+    Applying writes revisions, so besides `release.write` it needs the write
+    scope of every kind `set` carries: `schema.write`,
+    `flow_definition.write`, `branding.write`, `idp.write`,
+    `application.write`, `policy.write` and `oauth_settings.write`.
+  tags:
+    - Login Config
+  security:
+    - oauth2:
+        - release.write
+  parameters:
+    - $ref: ../../components/parameters/project-id.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: apply-login-config-request.yaml
+        examples:
+          passkeyFirst:
+            summary: Turn on passkeys for the default user schema
+            value:
+              set:
+                schemas:
+                  - kind: user-schema
+                    objectType: human-user
+                    x-identifier: email
+                    x-auth-methods:
+                      password:
+                        enabled: true
+                      passkey:
+                        enabled: true
+                    type: object
+                    required:
+                      - email
+                    properties:
+                      email:
+                        type: string
+                        format: email
+              message: turn on passkeys
+  responses:
+    '200':
+      description: The login config live after the change.
+      content:
+        application/json:
+          schema:
+            $ref: login-config.yaml
+    '400':
+      description: |
+        The config cannot go live. A resource that fails its checks answers
+        `rel.invalid` with every failing resource in `details.resources`.
+        Nothing that serves changed.
+      content:
+        application/json:
+          schema:
+            $ref: ../releases/build/build-release-bad-request.yaml
+    default:
+      $ref: applyLoginConfig-error-response.yaml

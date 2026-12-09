@@ -1,0 +1,55 @@
+title: LoginConfig
+description: |
+  A project's login config: everything that decides how its users register
+  and sign in, live. It is one document per project, made of resources
+  addressed by kind and handle: the user schemas, the flows (sign-in,
+  sign-up, recovery), branding, identity providers, applications, policies
+  and OAuth settings.
+
+  There is no release and no deployment to make. `applyLoginConfig`
+  (`PUT /login_config`) checks the whole config, then serves it on every
+  origin of the project in the same call. A new project starts with a
+  default login config that signs users up and in with email and password.
+type: object
+required:
+  - project_id
+  - version
+  - applied_at
+  - origins
+  - resources
+properties:
+  project_id:
+    $ref: ../../components/schemas/project-id.yaml
+  version:
+    description: |
+      The live version. Pass it as `expected_version` to apply a change only
+      while this version is live.
+    $ref: ../../components/schemas/release-id.yaml
+  applied_at:
+    type: string
+    format: date-time
+    description: When this version went live.
+  message:
+    type: string
+    description: The message the change that made this version was applied with.
+  origins:
+    type: array
+    description: |
+      The origins this config is live on: the project's origins. Add one
+      with `addProjectOrigin` (`POST /projects/{project_id}/origins`); the
+      config is live on it at once.
+    items:
+      type: string
+  resources:
+    type: array
+    description: |
+      The resources of the config, each with the revision live. Read the
+      live revision by its `revision_id`: a schema's is its `$id`, which
+      `listSchemas` lists; a flow's is the `flow_definition_id` of
+      `getFlowDefinition`; a branding's the `branding_id` of `getBranding`;
+      a policy's, an identity provider's and an application's go to
+      `getPolicyRevision`, `getIdpRevision` and `getApplicationRevision`.
+      `getPolicy`, `getIdp` and `getApplication` answer the newest
+      revision, which is not always the live one.
+    items:
+      $ref: ../releases/release-pointer.yaml

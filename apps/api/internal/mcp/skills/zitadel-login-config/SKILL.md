@@ -1,0 +1,121 @@
+---
+name: zitadel-login-config
+description: >-
+  Change how a Zitadel project's users sign up and sign in with
+  applyLoginConfig: the user schema, the login flow and its steps, password
+  and sign-up policies, passkeys, identity providers such as Google,
+  applications for OAuth, branding. Read it before the first applyLoginConfig
+  of a task; it holds each kind's shape and worked changes.
+---
+
+# The login config
+
+A project's login config is every resource sign-in is made of, as one
+document, live on every primary origin of the project. `getLoginConfig` reads
+it; `applyLoginConfig` changes it and it is live when the call returns;
+`undoLoginConfig` goes back one change. There is no build, release or deploy
+to run.
+
+## How to change it
+
+1. `getLoginConfig` with the project's `project_id`. Note its `version`.
+2. Read each resource you change, by the `revision_id` the config lists
+   (a list tool answers each resource's newest revision, which need not be
+   the one live):
+
+   | kind | handle is its | read it with | answers it under |
+   | --- | --- | --- | --- |
+   | `schema` | `objectType` | `listSchemas` | `schemas[].schema` |
+   | `flow_definition` | `name` | `getFlowDefinition` | `flow_definition` |
+   | `policy` | `policy` | `getPolicyRevision` | `config` |
+   | `idp` | `slug` | `getIdpRevision` | the connection |
+   | `application` | `slug` | `getApplicationRevision` | the application |
+   | `branding` | (one per project) | `getBranding` | the branding |
+
+3. `applyLoginConfig` with `project_id` and a `body` that holds
+   `expected_version`, set to the `version` you read, and `set`, holding
+   each changed resource whole under its kind:
+   `schemas`, `flow_definitions`, `policies`, `idps`, `applications`,
+   `branding`, `oauth`. A resource you leave out stays as it is live.
+   `remove: [{"kind": "policy", "handle": "sign_up"}]` drops one.
+4. A refusal (`rel.invalid`) lists each resource and field that failed, and
+   changes nothing that serves. Fix them and apply again. A `409`
+   (`rel.login_config_conflict`) means someone else changed it in between:
+   read it again and reapply on top.
+
+Resources name each other by handle: a flow names its user schema by
+`objectType` in `user_schema`; a schema and a flow step name identity
+providers by `slug`. The whole config is checked as one before it goes live,
+so a flow that asks for a field its schema lacks is refused.
+
+## The resources
+
+**User schema**: what a user is made of. A JSON Schema with Zitadel's keys:
+`kind: "user-schema"`, `objectType` (its handle), `metaSchema` (keep what
+`listSchemas` answered), `x-identifier` (the property a user signs in with,
+such as `email`), `x-auth-methods` (each of `password`, `passkey`,
+`magic_link`, `otp`, `sso` with `enabled`; `sso` also lists `providers` by
+slug) and `properties`. A property with `"x-unique": "project"` is unique
+among the project's users. Send it without `$id` when you change the default
+schema.
+
+**Flow definition**: the steps of sign-in and sign-up. `name` (its handle),
+`user_schema`, `purposes` (the step each purpose starts at: `login`,
+`register`) and `steps`. A step has `name`, `fields` (schema properties, or
+`x-auth-methods#password` for a password box), `actions` (each `name`,
+`kind` such as `submit`, `passkey`, `passkey_register`, `navigate`, and a
+`text_key`), `transitions` (an action's or an outcome's name to `{"target":
+step}` or `{"purpose": purpose}`), optionally `on_success` (`create_user`
+on the step that completes a sign-up), `sso_providers` and `complete` on the
+last step (`{"name": "done", "complete": "show"}`). Outcomes the engine
+fires: `user_not_found`, `user_already_exists`, `sso_authenticated`,
+`sso_user_not_found`.
+
+**Policies**, each `{"policy": name, "config": {...}}`, every setting
+optional and `{}` switching every rule off:
+
+- `password`: `min_length` (1 to 64), `max_length`, `history_depth`.
+- `sign_up`: `challenge`, which proof a sign-up must bring (`zitadel_pow`
+  by default). Zitadel's own sign-up protection applies either way.
+- `client_admission`: `document_hosts`, the hosts whose client metadata
+  documents may sign in through OAuth unregistered.
+
+**Identity provider** (`idps`): `slug`, `protocol: "oidc"`,
+`display_name`, `template` (a logo hint such as `google`), `oidc` with
+`issuer`, `client_id`, `client_secret` and `scopes`, plus `claim_mapping`
+and `verified_claims` from the provider's claims to schema properties.
+Secrets are variables: store them with `setVariables` (`secret: true`) and
+write `${{ NAME }}` in their place. See `references/sso.md`.
+
+**Application** (`applications`): an app that signs users in through OAuth,
+`slug`, `name` and `clients`, each with `slug`, `type`, `grant_types` and
+`redirect_uris`. An app that embeds `<zitadel-login>` through an SDK needs
+none.
+
+**OAuth** (`oauth`): `{"enabled": true}` turns on the OAuth server.
+
+## Worked changes
+
+Longer passwords (the recommended policy asks for 15):
+
+```json
+{"project_id": "proj_…",
+ "body": {"expected_version": "rel_…", "message": "passwords of 20 or more",
+  "set": {"policies": [{"policy": "password", "config": {"min_length": 20}}]}}}
+```
+
+Ask for a name at sign-up: add the property to the schema (send the whole
+schema with `name` in `properties` and, if it must be given, in `required`)
+and add `"name"` to `fields` of the flow's `register` step, both in one
+`set`, since each is checked against the other.
+
+Sign in with a passkey first: set `x-auth-methods.passkey.enabled` on the
+schema, and give the flow's login step a `passkey` action with `"passkey":
+{"target": "done"}` in its transitions; the register step a
+`passkey_register` action the same way.
+
+No sign-up: drop `register` from the flow's `purposes`, the `register`
+action and transition from the login step, and the register steps. The
+project's users are then only those you create with `createUser`.
+
+Google or a company IdP: `references/sso.md`.

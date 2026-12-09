@@ -1,5 +1,6 @@
 post:
   operationId: exchangeHandoff
+  x-zitadel-surface: runtime
   x-zitadel-plane: app
   x-zitadel-returns-secret: true
   summary: Exchange a handoff token for a session

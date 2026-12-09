@@ -1,5 +1,6 @@
 post:
   operationId: revokeRelease
+  x-zitadel-surface: engine
   x-zitadel-cli: release revoke
   x-zitadel-destructive: true
   summary: Revoke a release

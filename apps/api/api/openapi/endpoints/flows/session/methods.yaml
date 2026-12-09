@@ -1,5 +1,6 @@
 get:
   operationId: getFlowStep
+  x-zitadel-surface: runtime
   x-zitadel-cookie: _zflow_{flow_id}
   x-zitadel-returns-secret: true
   summary: Get the current step of a flow

@@ -1,5 +1,6 @@
 get:
   operationId: getSession
+  x-zitadel-surface: runtime
   x-zitadel-cli: session get
   summary: Get a session by ID
   description: |
@@ -50,6 +51,7 @@ get:
 
 delete:
   operationId: revokeSession
+  x-zitadel-surface: runtime
   x-zitadel-cli: session revoke
   summary: Revoke a session
   description: |

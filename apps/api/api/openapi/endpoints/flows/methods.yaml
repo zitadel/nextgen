@@ -1,5 +1,6 @@
 post:
   operationId: createFlow
+  x-zitadel-surface: runtime
   x-zitadel-returns-secret: true
   summary: Start a flow
   description: |

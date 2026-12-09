@@ -296,7 +296,7 @@ describe("invitation page", () => {
     expect(screen.queryByText(/Invited by/)).not.toBeInTheDocument();
   });
 
-  it("joins the project, clears the token and lands on Projects", async () => {
+  it("joins the project, clears the token and lands home", async () => {
     stubLookup();
     const accepted = stubVerb("accept", () => HttpResponse.json(finished("accepted")));
     server.use(
@@ -309,7 +309,7 @@ describe("invitation page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Join project" }));
 
     expect(await screen.findByText("You joined acme-app")).toBeInTheDocument();
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/"));
     expect(accepted).toEqual([TOKEN]);
     expect(readInvitationToken()).toBeUndefined();
     expect(trackEvent).toHaveBeenCalledExactlyOnceWith("invitation_accepted", {
@@ -327,7 +327,7 @@ describe("invitation page", () => {
 
     expect(await screen.findByRole("heading", { name: "Invitation declined" })).toBeInTheDocument();
     expect(screen.getByText("You haven't joined acme-app.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Go to projects" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go home" })).toBeInTheDocument();
     expect(rejected).toEqual([TOKEN]);
     expect(readInvitationToken()).toBeUndefined();
     expect(trackEvent).toHaveBeenCalledExactlyOnceWith("invitation_rejected", {
@@ -416,7 +416,7 @@ describe("invitation page", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Join project" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Decline invitation" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Go to projects" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go home" })).toBeInTheDocument();
     // The link is still good for the person it was meant for.
     expect(screen.getByRole("button", { name: "Use another account" })).toBeEnabled();
     expect(readInvitationToken()).toBe(TOKEN);

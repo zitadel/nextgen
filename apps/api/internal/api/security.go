@@ -670,6 +670,12 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.BuildReleaseOperation:                  true,
 	api.SetUserPasswordOperation:               true,
 	api.DeactivateTeamOperation:                true,
+	// The login config is how a person, through the agent they signed in
+	// to the MCP endpoint, changes how the project's users sign in: there is
+	// no release or deployment for them to make.
+	api.GetLoginConfigOperation:   true,
+	api.ApplyLoginConfigOperation: true,
+	api.UndoLoginConfigOperation:  true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the

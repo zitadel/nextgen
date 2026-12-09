@@ -1,5 +1,6 @@
 post:
   operationId: publishSchema
+  x-zitadel-surface: engine
   summary: Publish a schema
   description: |
     Publishes a user schema, the JSON Schema that says which attributes a user

@@ -1,5 +1,6 @@
 post:
   operationId: buildRelease
+  x-zitadel-surface: engine
   x-zitadel-cli: deploy
   summary: Build a release from files
   description: |

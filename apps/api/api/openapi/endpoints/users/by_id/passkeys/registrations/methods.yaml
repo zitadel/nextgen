@@ -1,5 +1,6 @@
 post:
   operationId: createUserPasskeyRegistration
+  x-zitadel-surface: runtime
   x-zitadel-plane: app
   summary: Begin a passkey registration
   description: |

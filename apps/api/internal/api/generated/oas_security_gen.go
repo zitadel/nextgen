@@ -58,6 +58,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	AddProjectOriginOperation: []string{
 		"origin.write",
 	},
+	ApplyLoginConfigOperation: []string{
+		"release.write",
+	},
 	BuildReleaseOperation: []string{
 		"release.write",
 	},
@@ -165,6 +168,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetInvitationOperation: []string{
 		"grant.read",
+	},
+	GetLoginConfigOperation: []string{
+		"release.read",
 	},
 	GetMyPasswordStateOperation: []string{
 		"user.read",
@@ -363,6 +369,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	SetVariablesOperation: []string{
 		"variable.write",
 	},
+	UndoLoginConfigOperation: []string{
+		"release.write",
+	},
 	UpdateMyUserOperation: []string{
 		"user.write",
 	},
@@ -429,6 +438,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetIdpOperation:                      []string{},
 	GetIdpRevisionOperation:              []string{},
 	GetInvitationOperation:               []string{},
+	GetLoginConfigOperation:              []string{},
 	GetMyPasswordStateOperation:          []string{},
 	GetMySessionOperation:                []string{},
 	GetMySessionCsrfTokenOperation:       []string{},

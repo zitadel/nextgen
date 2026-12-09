@@ -262,6 +262,11 @@ var gateRows = []gateRow{
 	{op: "GetRelease", cookie: true, relation: viewer, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.readMiss},
 	{op: "RevokeRelease", cookie: true, relation: editor, why: whyReleaseRevoke, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss, open: openWriteIsNotDelete},
 
+	// The login config: the releases and deployments it makes for the caller.
+	{op: "GetLoginConfig", cookie: true, relation: viewer, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.readMiss},
+	{op: "ApplyLoginConfig", relation: editor, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss},
+	{op: "UndoLoginConfig", relation: editor, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss},
+
 	// User schemas.
 	{op: "ListSchemas", cookie: true, relation: viewer, target: onProject, list: true, miss: schemaCodes.readMiss},
 	{op: "PublishSchema", relation: editor, target: onProject, denied: schemaCodes.denied, miss: schemaCodes.writeMiss},

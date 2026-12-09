@@ -35,6 +35,13 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		// slot so request.api is tenant-scoped after create.
 		audit.BindPublicRequest(ctx, project.ID, "", "")
 	}
+	if seedDefaults {
+		// The project's default login config is live from the start: an
+		// app on any of its origins can sign users up and in at once.
+		if err := h.seedLiveConfig(ctx, project.ID); err != nil {
+			return nil, err
+		}
+	}
 
 	projectSecret, err := h.tokenService.GenerateJWE(ctx, project.Token())
 	if err != nil {
@@ -216,6 +223,10 @@ func (h *Handler) AddProjectOrigin(ctx context.Context, req *api.ProjectOrigin, 
 	if err != nil {
 		return nil, err
 	}
+	// The login config is live on every origin the project lists.
+	if err := h.serveLiveConfig(ctx, string(params.ProjectID)); err != nil {
+		return nil, err
+	}
 	return &api.AddOriginResponse{
 		Pattern: origin.Pattern,
 		Kind:    api.AddOriginResponseKind(origin.Kind),
@@ -229,6 +240,9 @@ func (h *Handler) RemoveProjectOrigin(ctx context.Context, req *api.RemoveProjec
 		return nil, err
 	}
 	if err := h.projectService.RemoveOrigin(ctx, string(params.ProjectID), req.Pattern); err != nil {
+		return nil, err
+	}
+	if err := h.serveLiveConfig(ctx, string(params.ProjectID)); err != nil {
 		return nil, err
 	}
 	return &api.RemoveProjectOriginNoContent{}, nil

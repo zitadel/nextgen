@@ -78,16 +78,18 @@ describe("the add-on's root", () => {
   // An index screen's match carries a trailing slash, whether the address does
   // or not. The add-on keys a view by route and path, so the shown screen must
   // keep one path from first render until the next screen commits.
-  it.each(["/users", "/users/"])(
+  it.each(["/account", "/account/"])(
     "keeps one path for the index screen at %s while the next screen loads",
     async (start) => {
-      server.use(http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })));
+      server.use(
+        http.get("*/api/v1/users/me", () => HttpResponse.json({ id: "user_1", attributes: {} })),
+      );
       const router = createAppRouter({
         history: createMemoryHistory({ initialEntries: [scopedPath(start)] }),
       });
       render(<RouterProvider router={router} />);
       await waitFor(() => expect(router.state.status).toBe("idle"));
-      await waitFor(() => expect(pages.at(-1)?.route).toMatch(/\/users\/$/));
+      await waitFor(() => expect(pages.at(-1)?.route).toMatch(/\/account\/$/));
       // The address the router settled on for the start, slash or none.
       const shown = router.state.resolvedLocation?.pathname;
 
@@ -95,7 +97,7 @@ describe("the add-on's root", () => {
         router.history.push(scopedPath("/settings/slow"));
       });
       await waitFor(() => expect(router.state.location.pathname).toMatch(/\/settings\/slow$/));
-      expect(router.state.matches.at(-1)?.fullPath).toMatch(/\/users\/$/);
+      expect(router.state.matches.at(-1)?.fullPath).toMatch(/\/account\/$/);
       await act(async () => releaseSlow());
       await screen.findByRole("heading", { name: "Slow" });
 
@@ -104,7 +106,7 @@ describe("the add-on's root", () => {
           .filter((page) => page.route !== undefined)
           .map((page) => `${page.route} ${page.path}`),
       );
-      expect([...views]).toEqual([`/users/ ${shown}`, "/settings/slow /settings/slow"]);
+      expect([...views]).toEqual([`/account/ ${shown}`, "/settings/slow /settings/slow"]);
     },
   );
 
